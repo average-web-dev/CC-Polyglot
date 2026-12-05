@@ -835,9 +835,33 @@ defined in their modules.
 - **`audio`** module: `playNote(instrument, { pitch, volume, speaker })`, `playSound(name, …)`, and the codec
   `audio/dfpwm` (`encode(pcm)`, `decode(bytes)`, streaming `Encoder`/`Decoder`).
 
-### Program metadata (M7)
+### Program metadata and argument parsing (M7, #79)
 
-Every program may export `usage` (`description`, `args`, `options` in the shape of Node's
-`util.parseArgs` config): it drives `--help`, argument parsing (`util.parseArgs`, which `util` gains), bash
-completion (plus an optional `export function complete(args, ctx)`) and the generated man page; longer texts live in
-`/rom/man/<name>.md`.
+Decided with the user on 2026-12-05. Everything lives in `util`, as in Node:
+
+- `util.parseArgs(config)`: Node's parser, Node-compatible (`args`, `options` with `type: 'string' | 'boolean'`,
+  `short`, `multiple`, `default`; `strict`, `allowPositionals`, `allowNegative`, `tokens`; returns `{ values,
+  positionals, tokens? }`). The low-level building block.
+- `util.defineCommand(definition)` returns a `Command` (own design on top of `parseArgs`). The definition uses the
+  same option keys as `parseArgs` plus extras:
+  - options: `type` (`'string' | 'boolean' | 'number' | 'integer'`, or `choices: [...]`), `short`, `multiple`,
+    `default`, `description`, `validate(value) → true | string` (message), `complete` (a built-in kind such as
+    `'file'`, `'directory'`, `'program'`, `'device'`, or `(partial, ctx) → string[]`), `placeholder`;
+  - `positionals: [{ name, description, required?, variadic?, type?, validate?, complete? }]`;
+  - `description`, `examples`, and `subcommands: { start: defineCommand({...}), … }` (nested, with help and
+    completion per level).
+- `command.parse(argv)` returns an `Args` object, typed from the definition (no casts): `args.has('recursive')`,
+  `args.get('depth')`, `args.values`, `args.positionals.path`, `args.subcommand` (`{ name, args }`). `--help` / `-h`
+  prints the generated usage and exits 0; bad usage prints `prog: message` plus a usage hint on stderr and exits 2;
+  `--` ends option parsing; combined short flags (`-rf`) work.
+- The exported definition **is** the program's metadata: `export const command = defineCommand({...})`. `main(args,
+  cwd)` keeps its signature and calls `command.parse(args)` itself (top-level programs can too). bash reads the
+  export through a side-effect-free require (cached; ROM programs through a manifest generated at build time) for
+  Tab completion, `--help` and the generated man page; longer texts live in `/rom/man/<name>.md`.
+
+**util alignment (M7):** `util` follows Node's `util` where it fits. Besides `parseArgs`, check and add what the
+ROM needs or already has elsewhere: `util.types` (`isPromise`, `isDate`, `isRegExp`, typed-array checks, … — also for
+`structuredClone`), `util.callbackify`, `util.deprecate`, `util.debuglog` (services, M3), `util.parseEnv`
+(environment files, M3), `util.aborted` and `util.TextEncoder` / `util.TextDecoder` (M2), `util.MIMEType`
+(`fetch`, M2), `util.getSystemErrorName` / `getSystemErrorMap` (fs error codes). ROM helpers with a Node equivalent
+move to or are re-exported from there instead of keeping own names.
