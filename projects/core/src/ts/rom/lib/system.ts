@@ -12,7 +12,7 @@
 //   system.process(pid)                       one of them, or undefined
 //   system.on('processStart', (p) => …)       a program started
 //   system.on('processEnd', (p, code) => …)   a program ended
-//   Signal.SIGTERM / SIGINT / SIGKILL         the signals (15, 2, 9) for process.kill() / child.kill()
+//   Signal.SIGTERM / SIGINT / SIGKILL / …     the signals (15, 2, 9, …) for process.kill() / child.kill()
 //
 // The bus is the native `internal/events`: a listener belongs to the thread that added it and goes away with its program;
 // `emit` calls the listeners at once (Node semantics), and those of the calling thread may block. `processStart` /
@@ -75,8 +75,11 @@ export function process(pid: number): ProcessInfo | undefined {
     return job === undefined ? undefined : table.infoOf(job);
 }
 
-/** The signals, as on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */
-export const Signal = Object.freeze({ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 } as const);
+/** The signals, by name, with their numbers on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */
+export const Signal = Object.freeze({
+    SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGUSR1: 10, SIGUSR2: 12, SIGTERM: 15, SIGCONT: 18, SIGSTOP: 19,
+    SIGTSTP: 20,
+} as const);
 export type Signal = typeof Signal[keyof typeof Signal];
 
 type BusListener = (...args: any[]) => void;

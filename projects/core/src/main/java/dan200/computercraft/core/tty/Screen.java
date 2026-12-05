@@ -36,6 +36,7 @@ public final class Screen {
     private boolean active;
     private @Nullable IntConsumer onShow;
     private @Nullable IntConsumer onInterrupt;
+    private @Nullable IntConsumer onSuspend;
 
     /** One virtual console: a TTY and the emulator rendering it into an off-screen buffer. */
     public final class Console {
@@ -53,6 +54,7 @@ public final class Screen {
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
             tty.setOnInterrupt(() -> interrupted(tty.id()));
+            tty.setOnSuspend(() -> suspended(tty.id()));
             tty.attach(text -> {
                 emulator.writeOut(text);
                 rendered(this);
@@ -128,6 +130,19 @@ public final class Screen {
     /** Called with the console's TTY id when Ctrl+C is typed on a console in cooked mode. */
     public synchronized void setOnInterrupt(@Nullable IntConsumer onInterrupt) {
         this.onInterrupt = onInterrupt;
+    }
+
+    /** Called with the console's TTY id when Ctrl+Z is typed on a console in cooked mode. */
+    public synchronized void setOnSuspend(@Nullable IntConsumer onSuspend) {
+        this.onSuspend = onSuspend;
+    }
+
+    private void suspended(int tty) {
+        IntConsumer callback;
+        synchronized (this) {
+            callback = onSuspend;
+        }
+        if (callback != null) callback.accept(tty);
     }
 
     private void interrupted(int tty) {

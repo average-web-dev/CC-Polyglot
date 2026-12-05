@@ -132,6 +132,22 @@ interface InternalLoopModule {
      */
     failContext(context: unknown, error: unknown): boolean;
     setContext(value: unknown, tty?: number): void;
+    /**
+     * Stop the program whose context is `context` (SIGSTOP, SIGTSTP): nothing of its thread tree runs — what becomes due
+     * is held back — until continueContext. Returns whether it was running and not stopped yet.
+     */
+    stopContext(context: unknown): boolean;
+    /** Continue a program stopped with stopContext (SIGCONT). Returns whether it was stopped. */
+    continueContext(context: unknown): boolean;
+    /** Whether the program whose context is `context` is stopped. */
+    isStopped(context: unknown): boolean;
+    /**
+     * Run `fn` soon as a strand of the thread whose context is `context` (like a setImmediate callback of that program:
+     * it may block). Returns false if no running program has that context.
+     */
+    post(context: unknown, fn: () => void): boolean;
+    /** The ROM delivers `terminate` (Ctrl+C) as SIGINT itself: the engine stops making blocked calls throw. */
+    handleSignals(): void;
 }
 
 declare function require(id: "internal/loop"): InternalLoopModule;

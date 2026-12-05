@@ -47,6 +47,15 @@ public final class CoreEvents {
     }
 
     /**
+     * Ctrl+Z was typed on a TTY in cooked mode: the foreground process group of the TTY should stop ({@code SIGTSTP}).
+     *
+     * @param tty The TTY.
+     */
+    @Event("tty_suspend")
+    public record TtySuspend(int tty) {
+    }
+
+    /**
      * A device was attached: on a side, or reached through a wired network.
      *
      * @param id The device's id ({@code monitor_3}).

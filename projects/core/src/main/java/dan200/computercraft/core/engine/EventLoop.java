@@ -69,7 +69,7 @@ public final class EventLoop {
     private record Job(JSThread owner, Runnable job) implements Micro {}
 
     /** An item of the run queue. */
-    private sealed interface Ready permits Start, Resume, Cancel {}
+    private sealed interface Ready permits Start, Resume, Cancel, Later {}
 
     /** Run {@code fn} as the main strand of {@code thread}. */
     private record Start(JSThread thread, Callable fn) implements Ready {}
@@ -79,6 +79,16 @@ public final class EventLoop {
 
     /** Reject the promise of an operation that was discarded because the thread that started it was stopped. */
     private record Cancel(Waiter.Promised waiter) implements Ready {}
+
+    /** Run work that was held back while its thread was stopped (see {@link #suspend}). */
+    private record Later(Held held) implements Ready {}
+
+    /**
+     * A piece of JS that was due while its thread was stopped (see {@link #suspend}): it runs once the thread is
+     * continued. {@code waiter} is the waiter it wakes, if any (so a discarded promise operation can be rejected), and
+     * {@code key} identifies a repeating source (a {@code setInterval} timer), which is held back only once.
+     */
+    private record Held(Strand strand, Body body, @Nullable Waiter waiter, @Nullable Object key) {}
 
     /** The application state of a {@code waitIdle} call (see {@link #isIdle}). */
     record IdleRequest() {}
@@ -138,6 +148,12 @@ public final class EventLoop {
 
     // parallel/promises groups, so their promise can be rejected if the calling thread is stopped
     private final List<JSTaskGroup> promiseGroups = new ArrayList<>();
+
+    // Work of stopped threads (job control), in the order it became due (see suspend)
+    private final ArrayDeque<Held> held = new ArrayDeque<>();
+
+    // Set once the ROM delivers terminate (Ctrl+C) itself, as a signal (see handleSignals)
+    private boolean signalsHandled = false;
 
     // Nesting depth of generator resumptions and promise jobs: JS running there is entered from Java and cannot block.
     private int generatorDepth = 0;
@@ -233,6 +249,65 @@ public final class EventLoop {
     /** Stop a thread: it and its descendants are killed and all their pending work is discarded. */
     void stop(JSThread thread) {
         if (thread.state == JSThread.State.RUNNING && !thread.isRoot()) kill(thread);
+    }
+
+    /**
+     * Stop {@code thread} for job control ({@code SIGSTOP}, {@code SIGTSTP}): it and its descendants keep everything
+     * they have parked (blocked calls, timers, listeners, pending operations), but nothing of it runs. Work that becomes
+     * due meanwhile — a resumption, a timer or listener callback, a microtask, a promise reaction — is held back and
+     * runs, in order, once the thread is {@linkplain #resumeThread continued}. A stopped thread can still be killed.
+     *
+     * @return Whether the thread was running and not stopped yet.
+     */
+    boolean suspend(JSThread thread) {
+        if (thread.state != JSThread.State.RUNNING || thread.isRoot() || thread.stopped) return false;
+        thread.stopped = true;
+        return true;
+    }
+
+    /**
+     * Continue a thread stopped with {@link #suspend} ({@code SIGCONT}): the work held back for it (and its descendants,
+     * unless they are stopped themselves) is queued to run.
+     *
+     * @return Whether the thread was stopped.
+     */
+    boolean resumeThread(JSThread thread) {
+        if (!thread.stopped) return false;
+        thread.stopped = false;
+        if (thread.state != JSThread.State.RUNNING) return true;
+        for (var it = held.iterator(); it.hasNext(); ) {
+            var item = it.next();
+            if (item.strand().thread().isSuspended()) continue;
+            it.remove();
+            ready.add(new Later(item));
+        }
+        return true;
+    }
+
+    /** The running (non-root) thread carrying {@code context} (see {@link JSThread#context}), or {@code null}. */
+    @Nullable JSThread threadOf(Object context) {
+        var thread = findContext(root, context);
+        return thread == null || thread.isRoot() ? null : thread;
+    }
+
+    /**
+     * Run {@code fn} soon as a strand of {@code thread}, entered from the event loop like a {@code setImmediate}
+     * callback (so it may block): the ROM delivers signal handlers and runs service work in another program this way.
+     */
+    void post(JSThread thread, Callable fn) {
+        if (!thread.isDead()) checkMap.put(nextCheckId++, new Task(thread, fn));
+    }
+
+    /**
+     * The ROM delivers {@code terminate} (Ctrl+C) itself, as {@code SIGINT} to a TTY's foreground process group: from
+     * now on {@link #terminate} is not applied to the event any more (it only reaches its listeners).
+     */
+    void handleSignals() {
+        signalsHandled = true;
+    }
+
+    boolean signalsHandled() {
+        return signalsHandled;
     }
 
     /**
@@ -343,7 +418,12 @@ public final class EventLoop {
         promiseGroups.removeIf(g -> g.settled || discard(g.waiter, g.wake, cancelled));
         microtaskQueue.removeIf(m -> m instanceof Task t && t.owner().isDead());
         checkMap.values().removeIf(t -> t.owner().isDead());
-        ready.removeIf(item -> item instanceof Resume r ? discard(r.strand(), r.waiter(), cancelled) : isDead(item));
+        ready.removeIf(item -> switch (item) {
+            case Resume r -> discard(r.strand(), r.waiter(), cancelled);
+            case Later l -> discard(l.held(), cancelled);
+            default -> isDead(item);
+        });
+        held.removeIf(item -> discard(item, cancelled));
         ready.addAll(cancelled);
         emitter.removeDead();
     }
@@ -355,11 +435,18 @@ public final class EventLoop {
         return true;
     }
 
+    private static boolean discard(Held item, List<Cancel> cancelled) {
+        if (!item.strand().thread().isDead()) return false;
+        if (item.waiter() instanceof Waiter.Promised promised) cancelled.add(new Cancel(promised));
+        return true;
+    }
+
     private static boolean isDead(Ready item) {
         return switch (item) {
             case Start start -> start.thread().state != JSThread.State.RUNNING;
             case Resume resume -> resume.strand().thread().isDead();
             case Cancel ignored -> false;
+            case Later later -> later.held().strand().thread().isDead();
         };
     }
 
@@ -547,6 +634,7 @@ public final class EventLoop {
         }
         if (timers.hasRef(thread)) return false;
         for (var handle : handles.values()) if (handle.ref && handle.owner.effective() == thread) return false;
+        for (var item : held) if (owns(thread, item.strand())) return false;
         return true;
     }
 
@@ -756,6 +844,10 @@ public final class EventLoop {
             any = true;
             var owner = entry.owner().effective();
             var caller = currentThread();
+            if (owner.isSuspended() && !isSelfOrAncestor(owner, caller)) {
+                holdCall(cx, scope, owner, entry.fn(), jsArgs);
+                continue;
+            }
             try {
                 callAs(owner, cx, scope, entry.fn(), scope, jsArgs);
             } catch (JSAbort e) {
@@ -817,6 +909,10 @@ public final class EventLoop {
         public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
             // An earlier listener may have stopped the owner.
             if (owner.isDead()) return Undefined.instance;
+            if (owner.isSuspended()) {
+                holdCall(cx, scope, owner, fn, args);
+                return Undefined.instance;
+            }
             try {
                 callAs(owner, cx, scope, fn, scope, args);
             } catch (JSAbort e) {
@@ -826,6 +922,52 @@ public final class EventLoop {
             }
             return Undefined.instance;
         }
+    }
+
+    /**
+     * Hold back a call of a listener of the stopped thread {@code owner} until it is continued. It is then called as a
+     * strand of the owner from Java (it cannot block); an error fails the owner.
+     */
+    private void holdCall(Context cx, Scriptable scope, JSThread owner, Callable fn, Object[] args) {
+        held.add(new Held(new Strand(owner, false), () -> {
+            promiseJobDepth++;
+            try {
+                fn.call(cx, scope, scope, args);
+            } catch (JSAbort e) {
+                throw noteAbort(e);
+            } catch (RhinoException e) {
+                threadFailed(owner, errorValue(cx, scope, e));
+            } finally {
+                promiseJobDepth--;
+            }
+        }, null, null));
+    }
+
+    /**
+     * A promise reaction of the stopped thread {@code owner} (see {@link JSPromises}) is due: hold it back until the
+     * thread is continued. Returns the promise the reaction's result settles then, for the reaction to return.
+     */
+    Scriptable holdReaction(Context cx, Scriptable scope, JSPromises support, JSThread owner, Callable fn,
+                            Scriptable thisObj, Object[] args) {
+        var deferred = support.deferred(cx);
+        held.add(new Held(new Strand(owner, false), () -> {
+            promiseJobDepth++;
+            try {
+                Object result;
+                try {
+                    result = fn.call(cx, scope, thisObj, args);
+                } catch (JSAbort e) {
+                    throw noteAbort(e);
+                } catch (RhinoException e) {
+                    deferred.waiter().reject().call(cx, scope, scope, new Object[]{ errorValue(cx, scope, e) });
+                    return;
+                }
+                deferred.waiter().resolve().call(cx, scope, scope, new Object[]{ result });
+            } finally {
+                promiseJobDepth--;
+            }
+        }, null, null));
+        return deferred.promise();
     }
 
     private static boolean isSelfOrAncestor(JSThread candidate, JSThread thread) {
@@ -860,7 +1002,7 @@ public final class EventLoop {
             if (timer.owner.isDead()) continue;
             var fn = timer.fn;
             var r = run(cx, scope, new Strand(timer.owner, false),
-                () -> cx.callFunctionWithContinuations(fn, scope, NO_ARGS));
+                () -> cx.callFunctionWithContinuations(fn, scope, NO_ARGS), null, timer);
             if (r.isError()) return r;
             r = drainMicrotasks(cx, scope);
             if (r.isError()) return r;
@@ -970,7 +1112,9 @@ public final class EventLoop {
      * thread.
      */
     private MachineResult runJob(Context cx, Scriptable scope, Job job) {
-        var owner = job.owner().isDead() ? root : job.owner();
+        // A stopped owner's own reactions are held back by JSPromises; the job itself (which may settle promises of other
+        // threads) runs as the root.
+        var owner = job.owner().isDead() || job.owner().isSuspended() ? root : job.owner();
         promiseJobDepth++;
         try {
             return run(cx, scope, new Strand(owner, false), job.job()::run);
@@ -990,6 +1134,8 @@ public final class EventLoop {
             }
             case Cancel cancel -> run(cx, scope, new Strand(root, false), () -> cancel.waiter().reject().call(
                 cx, scope, scope, new Object[]{ newError(cx, scope, "Error", TERMINATED) }));
+            case Later later -> isDead(later) ? MachineResult.OK
+                : run(cx, scope, later.held().strand(), later.held().body(), later.held().waiter(), later.held().key());
         };
     }
 
@@ -1047,7 +1193,7 @@ public final class EventLoop {
                 } else {
                     promised.resolve().call(cx, scope, scope, new Object[]{ jsResult });
                 }
-            });
+            }, promised, null);
         };
     }
 
@@ -1059,6 +1205,22 @@ public final class EventLoop {
      * there is nobody to report it to. Timeouts and hard aborts always stop the machine.
      */
     private MachineResult run(Context cx, Scriptable scope, Strand strand, Body body) {
+        return run(cx, scope, strand, body, null, null);
+    }
+
+    /**
+     * {@link #run(Context, Scriptable, Strand, Body)}, but if the strand's thread is stopped the work is held back
+     * until it is continued (see {@link Held} for {@code waiter} and {@code key}).
+     */
+    private MachineResult run(
+        Context cx, Scriptable scope, Strand strand, Body body, @Nullable Waiter waiter, @Nullable Object key
+    ) {
+        if (strand.thread().isSuspended()) {
+            if (key == null || held.stream().noneMatch(item -> item.key() == key)) {
+                held.add(new Held(strand, body, waiter, key));
+            }
+            return MachineResult.OK;
+        }
         var previous = current;
         current = strand;
         try {
@@ -1142,6 +1304,7 @@ public final class EventLoop {
         timers.clear();
         handles.clear();
         promiseGroups.clear();
+        held.clear();
         freshPromises.clear();
         rejections.clear();
     }

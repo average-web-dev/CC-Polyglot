@@ -126,6 +126,15 @@ export class ERR_UNKNOWN_SIGNAL extends TypeError {
     }
 }
 
+/** A write to a stream that was ended. */
+export class ERR_STREAM_WRITE_AFTER_END extends Error {
+    readonly code = 'ERR_STREAM_WRITE_AFTER_END';
+
+    constructor() {
+        super('write after end');
+    }
+}
+
 /** Required arguments that were not given. */
 export class ERR_MISSING_ARGS extends TypeError {
     readonly code = 'ERR_MISSING_ARGS';

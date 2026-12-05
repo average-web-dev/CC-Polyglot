@@ -34,6 +34,7 @@ public final class Tty {
     private int columns;
     private int rows;
     private @Nullable Runnable onInterrupt;
+    private @Nullable Runnable onSuspend;
     private @Nullable Runnable onResize;
     private @Nullable IntSupplier column;
     private @Nullable IntUnaryOperator palette;
@@ -58,7 +59,7 @@ public final class Tty {
         this.colour = colour;
         this.columns = columns;
         this.rows = rows;
-        discipline = new LineDiscipline(stdin, stdout::write, this::interrupt);
+        discipline = new LineDiscipline(stdin, stdout::write, this::interrupt, this::suspend);
     }
 
     /** The id of this TTY, unique within the server. */
@@ -145,6 +146,11 @@ public final class Tty {
         this.onInterrupt = onInterrupt;
     }
 
+    /** Called for Ctrl+Z in cooked mode, while the input is processed (so it must not call back into this TTY). */
+    public synchronized void setOnSuspend(@Nullable Runnable onSuspend) {
+        this.onSuspend = onSuspend;
+    }
+
     /** Where the attached device reports its cursor column ({@code null}: none). */
     public synchronized void setColumnSource(@Nullable IntSupplier column) {
         this.column = column;
@@ -180,6 +186,11 @@ public final class Tty {
 
     private void interrupt() {
         var callback = onInterrupt;
+        if (callback != null) callback.run();
+    }
+
+    private void suspend() {
+        var callback = onSuspend;
         if (callback != null) callback.run();
     }
 }

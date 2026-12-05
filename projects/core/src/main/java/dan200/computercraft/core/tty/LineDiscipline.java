@@ -17,7 +17,8 @@ import java.util.function.Consumer;
  *   <li>Backspace ({@code \x7f} or {@code \b}): erase the last character;</li>
  *   <li>Ctrl+U: erase the line;</li>
  *   <li>Ctrl+D: on an empty line, end of input (read once); otherwise deliver the line as it is;</li>
- *   <li>Ctrl+C: discard the line and report an interrupt;</li>
+ *   <li>Ctrl+C: discard the line and report an interrupt ({@code SIGINT} for the foreground process group);</li>
+ *   <li>Ctrl+Z: discard the line and report a suspend request ({@code SIGTSTP});</li>
  *   <li>other control characters and escape sequences (cursor keys, function keys) are ignored.</li>
  * </ul>
  * Not thread-safe: the owning {@link Tty} serialises input.
@@ -28,6 +29,7 @@ final class LineDiscipline {
     private final Pipe input;
     private final Consumer<String> echo;
     private final Runnable interrupt;
+    private final Runnable suspend;
 
     private final StringBuilder line = new StringBuilder();
     private volatile boolean raw;
@@ -46,11 +48,13 @@ final class LineDiscipline {
      * @param input     The pipe programs read from.
      * @param echo      Receives the echo of cooked input (written to the TTY's output).
      * @param interrupt Called for Ctrl+C in cooked mode.
+     * @param suspend   Called for Ctrl+Z in cooked mode.
      */
-    LineDiscipline(Pipe input, Consumer<String> echo, Runnable interrupt) {
+    LineDiscipline(Pipe input, Consumer<String> echo, Runnable interrupt, Runnable suspend) {
         this.input = input;
         this.echo = echo;
         this.interrupt = interrupt;
+        this.suspend = suspend;
     }
 
     boolean isRaw() {
@@ -121,6 +125,12 @@ final class LineDiscipline {
                 out.append("^C\n");
                 flush(out);
                 interrupt.run();
+            }
+            case 0x1a -> { // Ctrl+Z
+                line.setLength(0);
+                out.append("^Z\n");
+                flush(out);
+                suspend.run();
             }
             case ESC -> escape = EscapeState.START;
             default -> {
