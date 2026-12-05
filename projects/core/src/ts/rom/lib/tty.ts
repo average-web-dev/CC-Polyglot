@@ -21,7 +21,7 @@
 // discarded when that thread is stopped. Each listener holds a keep-alive handle while the stream flows, so a program
 // reading a TTY stays alive (as in Node).
 
-import events from 'events';
+import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import { Color } from '/rom/lib/color';

@@ -3,9 +3,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/system/promises.ts — `system/promises`: the native `internal/system/promises` (sleep, timers, … as
-// promises) plus the process table of `system`.
+// promises) plus the process table of `system`, and `emit` of its event bus (from `internal/events/promises`: it calls
+// every listener without letting it block and returns a settled promise). Adding and removing listeners never blocks,
+// so `on` / `once` / `off` are only in `system`.
 
 import native from 'internal/system/promises';
+import bus from 'internal/events/promises';
 import * as system from '/rom/lib/system';
 
 export const startTimer = native.startTimer;
@@ -27,6 +30,8 @@ export const epoch = native.epoch;
 export const sleep = native.sleep;
 const yield_ = native.yield;
 export { yield_ as yield };
+
+export const emit = bus.emit;
 
 export function processes(): Promise<ProcessInfo[]> {
     return Promise.resolve().then(() => system.processes());

@@ -150,7 +150,8 @@ public class JSMachine implements IMachine {
             var promises = JSPromises.install(cx, scope, eventLoop, shim);
 
             // Build the module loader and register all CC APIs as native modules. Every native module `x` also gets
-            // an `x/promises` flavour whose functions return promises instead of blocking.
+            // an `x/promises` flavour whose functions return promises instead of blocking. Native modules are named
+            // `internal/<name>`; programs use the ROM modules around them (/rom/lib/<name>, #62).
             var loader = new JSRequire(scope, environment.fileSystem());
             var context = environment.context();
             var methods = environment.luaMethods();
@@ -167,19 +168,20 @@ public class JSMachine implements IMachine {
                 if (moduleName != null) registerNative(loader, moduleName, obj, promiseObj);
             }
 
-            // Register the engine-internal 'events' module (emitter + scheduler).
+            // The native event bus (emitter + scheduler); programs reach it through the ROM's `system` module.
             var eventsApi = new EventsAPI(emitter, eventLoop);
-            var eventsModule = JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, "events", false);
-            // events.emit is JS, so the listeners it calls may block (see JSEventEmitter.installEmit).
+            var eventsModule = JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, EventsAPI.MODULE, false);
+            // emit is JS, so the listeners it calls may block (see JSEventEmitter.installEmit).
             emitter.installEmit(cx, scope, eventsModule);
-            registerNative(loader, "events", eventsModule,
-                JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, "events", true));
+            registerNative(loader, EventsAPI.MODULE, eventsModule,
+                JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, EventsAPI.MODULE, true));
             // Green threads (parallel.waitForAll/waitForAny/waitForN/spawn), implemented natively in the event loop.
-            registerNative(loader, "parallel",
+            registerNative(loader, "internal/parallel",
                 JSParallel.build(cx, scope, shim, eventLoop, false), JSParallel.build(cx, scope, shim, eventLoop, true));
             // Promise helpers: async.run / async.unwrap, and tslib for tsc's importHelpers output. These are about
-            // promises already, so they have no /promises flavour.
-            loader.registerNative("async", promises.asyncModule());
+            // promises already, so they have no /promises flavour. tslib keeps its public name: code compiled by tsc
+            // elsewhere requires it.
+            loader.registerNative("internal/async", promises.asyncModule());
             loader.registerNative("tslib", promises.tslibModule());
             // Babel's runtime helpers for code compiled with babel-preset-rhino (classes, spread, …), created on demand.
             loader.registerLazyNative(JSBabelHelpers.MODULE, JSBabelHelpers::create);
@@ -229,7 +231,7 @@ public class JSMachine implements IMachine {
                 // Start any threads the bios spawned or is waiting for.
                 var readyResult = eventLoop.drainMicrotasks(cx, scope);
                 if (readyResult.isError()) { close(); return readyResult; }
-                // Fire __start__ so any events.on("__start__", cb) listeners run.
+                // Fire __start__ so any system.on("__start__", cb) listeners run.
                 var startResult = emitSafe(JSEventEmitter.START_EVENT, new Object[0]);
                 if (startResult.isError()) return startResult;
                 var r = eventLoop.drainMicrotasks(cx, scope);
@@ -331,7 +333,7 @@ public class JSMachine implements IMachine {
     }
 
     /**
-     * Invoke the {@code events.on} listeners for {@code event}. Each runs as a strand of the thread that registered
+     * Invoke the {@code system.on} listeners for {@code event}. Each runs as a strand of the thread that registered
      * it, so blocking calls park and errors in a thread's listener fail that thread (see {@link EventLoop#emit}).
      */
     private MachineResult emitSafe(String event, Object[] jsArgs) {

@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `async` — bridges blocking and promise-based code. Native module implemented by the engine (JSPromises).
+// `async` — bridges blocking and promise-based code. ROM module /rom/lib/async around the native `internal/async`
+// (implemented by the engine: JSPromises).
 //
 // Every native module `x` has a promise flavour `require("x/promises")` with the same functions, each returning a
 // Promise instead of blocking (Node-style `fooSync` + callback `foo` pairs become one promise-returning `foo`, as in
@@ -31,3 +32,5 @@ interface AsyncModule {
      */
     unwrap<T>(value: T | PromiseLike<T>): T;
 }
+
+declare module "internal/async" { const async: AsyncModule; export = async; }

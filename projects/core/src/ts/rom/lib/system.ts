@@ -5,6 +5,8 @@
 // /rom/lib/system.ts — `system`: the computer. Everything of the native module `internal/system` (id, label, clock,
 // time, sleep, shutdown, timers, …), plus the running programs (#60):
 //
+//   system.on('redstone', () => …)            the computer's event bus (#62): every native event (EventMap) …
+//   system.emit('my_event', …)                … and events of your own (CustomEventMap), delivered synchronously
 //   system.formatTime(system.time())          the time of day as "6:30 PM" (or "18:30")
 //   system.processes()                        every running program (ProcessInfo: pid, ppid, argv, cwd, tty, …)
 //   system.process(pid)                       one of them, or undefined
@@ -12,13 +14,14 @@
 //   system.on('processEnd', (p, code) => …)   a program ended
 //   Signal.SIGTERM / SIGINT / SIGKILL         the signals (15, 2, 9) for process.kill() / child.kill()
 //
-// The events are `process_start` / `process_end` on the event bus, so a listener belongs to the thread that added it
-// and goes away with its program. The process table itself is internal/tty's; it is loaded on first use, so the bios
+// The bus is the native `internal/events`: a listener belongs to the thread that added it and goes away with its program;
+// `emit` calls the listeners at once (Node semantics), and those of the calling thread may block. `processStart` /
+// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table itself is internal/tty's; it is loaded on first use, so the bios
 // can use `system` before the ROM's job control exists.
 
 import native from 'internal/system';
-import events from 'events';
-import { validateInteger, validateOneOf } from '/rom/lib/internal/validators';
+import bus from 'internal/events';
+import { validateFunction, validateInteger, validateString } from '/rom/lib/internal/validators';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 import type * as Jobs from '/rom/lib/internal/tty';
 
@@ -75,26 +78,43 @@ export function process(pid: number): ProcessInfo | undefined {
 export const Signal = Object.freeze({ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 } as const);
 export type Signal = typeof Signal[keyof typeof Signal];
 
-const EVENTS = { processStart: 'process_start', processEnd: 'process_end' } as const;
-const EVENT_NAMES = Object.keys(EVENTS) as (keyof typeof EVENTS)[];
+// The friendlier names of some bus events.
+const EVENTS: Record<string, string> = { processStart: 'process_start', processEnd: 'process_end' };
 
-export function on<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule {
-    validateOneOf(event, 'event', EVENT_NAMES);
-    events.on(EVENTS[event], listener as any);
+function busName(event: unknown): string {
+    validateString(event, 'event');
+    return Object.prototype.hasOwnProperty.call(EVENTS, event) ? EVENTS[event] : event;
+}
+
+type BusListener = (...args: any[]) => void;
+
+export function on(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.on(name, listener);
     return module.exports as SystemModule;
 }
 
-export function once<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule {
-    validateOneOf(event, 'event', EVENT_NAMES);
-    events.once(EVENTS[event], listener as any);
+export function once(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.once(name, listener);
     return module.exports as SystemModule;
 }
 
-export function off<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule {
-    validateOneOf(event, 'event', EVENT_NAMES);
-    events.off(EVENTS[event], listener as any);
+export function off(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.off(name, listener);
     return module.exports as SystemModule;
 }
+
+export function listenerCount(event: string): number {
+    return bus.listenerCount(busName(event));
+}
+
+// The native emit itself (a JS function, so that the listeners it calls may block); it rejects native events.
+export const emit = bus.emit;
 
 // The exports implement the module's public type (types/system.d.ts).
 type Exports<T extends SystemModule> = T;

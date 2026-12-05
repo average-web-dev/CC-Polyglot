@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // A turtle movement suspends the program until the standard task_complete event arrives, and returns a Result.
-import events from 'events';
+import system from 'system';
 import turtle from 'turtle';
 
 let completions = 0;
-events.on('task_complete', function () { completions++; });
+system.on('task_complete', function () { completions++; });
 
 // setImmediate callbacks only run once the program yields, so this proves forward() suspended.
 let ranWhileSuspended = false;
-events.setImmediate(function () { ranWhileSuspended = true; });
+setImmediate(function () { ranWhileSuspended = true; });
 
 const moved = turtle.forward();
 test.assert(ranWhileSuspended, 'Other work ran while the move was in flight');

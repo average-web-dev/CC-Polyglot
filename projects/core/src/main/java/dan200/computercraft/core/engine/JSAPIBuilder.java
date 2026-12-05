@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 /** Builds a Rhino {@link Scriptable} object exposing all {@link ApiMethod}s of a CC API object. */
 final class JSAPIBuilder {
     private static final String SYNC_SUFFIX = "Sync";
+    private static final String INTERNAL_PREFIX = "internal/";
 
     private JSAPIBuilder() {}
 
@@ -68,8 +69,11 @@ final class JSAPIBuilder {
         var entries = new LinkedHashMap<String, Entry>();
         var found = methods.forEachMethod(java, (target, name, method, info) -> entries.put(name, new Entry(target, method, info)));
 
-        var hint = module != null
-            ? "require('" + module + "/promises')"
+        // Messages name the public ROM module around a native `internal/<name>` module (#62).
+        var publicName = module != null && module.startsWith(INTERNAL_PREFIX)
+            ? module.substring(INTERNAL_PREFIX.length()) : module;
+        var hint = publicName != null
+            ? "require('" + publicName + "/promises')"
             : "the /promises module the object came from";
         for (var e : entries.entrySet()) {
             var name = e.getKey();
@@ -84,7 +88,7 @@ final class JSAPIBuilder {
 
             var mayBlock = mayBlock(e.getKey(), entry);
             var bridge = new JSMethodBridge(
-                entry.method(), entry.target(), context, module == null ? name : module + "." + name, hint, mayBlock, promises
+                entry.method(), entry.target(), context, publicName == null ? name : publicName + "." + name, hint, mayBlock, promises
             );
             Object fn;
             if (promises) {

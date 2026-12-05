@@ -23,7 +23,7 @@ import java.util.Map;
  * <p>
  * The screen shows nothing of the consoles until {@link #activate()} is called (the bios does this when it boots).
  *
- * @cc.module screen
+ * @cc.module internal/screen
  */
 public class ScreenAPI implements IComputerAPI {
     private final IAPIEnvironment environment;
@@ -35,7 +35,7 @@ public class ScreenAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "screen" };
+        return new String[]{ "internal/screen" };
     }
 
     @Override

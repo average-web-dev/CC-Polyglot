@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 
 /**
- * Declarations of the events queued by the core runtime and APIs, which type {@code events.on} in the generated
+ * Declarations of the events queued by the core runtime and APIs, which type {@code system.on} in the generated
  * TypeScript {@code EventMap}. The components are the event's arguments, in order; they must match what the queueing
  * code passes to {@code queueEvent}.
  *
@@ -151,7 +151,7 @@ public final class CoreEvents {
 
     /**
      * A promise was rejected without a handler, and no running thread owns it (a program's own unhandled rejections
-     * fail that program instead). Emitted by the engine to {@code events.on} listeners only; it is not queued.
+     * fail that program instead). Emitted by the engine to {@code system.on} listeners only; it is not queued.
      * {@code error} is {@code Error("Unhandled promise rejection: …")} with the reason as its {@code cause}.
      *
      * @cc-r.param error Error

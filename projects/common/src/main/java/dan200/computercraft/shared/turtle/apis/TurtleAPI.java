@@ -73,7 +73,7 @@ import java.util.Optional;
  * [Turtle Graphics]: https://en.wikipedia.org/wiki/Turtle_graphics "Turtle graphics"
  * [datapacks]: https://datapacks.madefor.cc ""
  *
- * @cc.module turtle
+ * @cc.module internal/turtle
  * @cc.since 1.3
  */
 public class TurtleAPI implements IComputerAPI {
@@ -87,7 +87,7 @@ public class TurtleAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "turtle" };
+        return new String[]{ "internal/turtle" };
     }
 
     private MethodResult trackCommand(TurtleCommand command) {

@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // `parallel` — green threads with structured concurrency, modelled on CC's
-// parallel API. Native module implemented by the engine (JSParallel / EventLoop).
+// parallel API. ROM module /rom/lib/parallel around the native `internal/parallel`
+// (implemented by the engine: JSParallel / EventLoop).
 //
-// Every task runs as its own green thread. Anything a thread starts — events.on
+// Every task runs as its own green thread. Anything a thread starts — system.on
 // listeners, queueMicrotask/setImmediate callbacks, blocked calls, child threads —
 // belongs to it: when a thread is stopped (or fails) all of that is discarded and
 // never runs again. When a thread simply returns, whatever it leaves behind is
@@ -73,3 +74,6 @@ interface ParallelPromisesModule {
     waitForAll(...tasks: ParallelTask[]): Promise<void>;
     waitForN(count: number, ...tasks: ParallelTask[]): Promise<number>;
 }
+
+declare module "internal/parallel" { const parallel: ParallelModule; export = parallel; }
+declare module "internal/parallel/promises" { const parallelPromises: ParallelPromisesModule; export = parallelPromises; }

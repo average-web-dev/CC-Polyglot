@@ -18,7 +18,7 @@
 
 import native from 'internal/peripheral';
 import fs from 'fs';
-import events from 'events';
+import events from 'internal/events';
 import { infoOf as namedInfoOf } from '/rom/lib/internal/devices';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
 

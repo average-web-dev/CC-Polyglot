@@ -240,12 +240,14 @@ public class TypeScriptDoclet implements Doclet {
         // alongside the interface. Skip peripherals and GenericPeripheral method mixins (attached/
         // wrapped, not required), sub-handles like `fs.ReadHandle`, and `[kind=…]` event modules —
         // only a bare lowercase id (no dot, no bracket) on a standalone API names a require-able module.
-        var requireable = isObjectType(type) && module.matches("[a-z_]+");
+        // Native modules are `internal/<name>` (#62), wrapped by a ROM module of the same name that has its own,
+        // hand-written declarations.
+        var requireable = isObjectType(type) && module.matches("(internal/)?[a-z_]+");
         if (requireable) {
+            var binding = bindingName(module);
             out.append("declare function require(id: \"").append(module).append("\"): ").append(name).append(";\n");
-            // `module` matches [a-z_]+, so it is a valid JS identifier for the const binding.
-            out.append("declare module \"").append(module).append("\" { const ").append(module)
-                .append(": ").append(name).append("; export = ").append(module).append("; }\n");
+            out.append("declare module \"").append(module).append("\" { const ").append(binding)
+                .append(": ").append(name).append("; export = ").append(binding).append("; }\n");
         }
         // Modules and the objects their methods return (handles, …) also have a promise flavour.
         if (isObjectType(type)) emitPromisesType(module, name, methods, supers, properties, requireable);
@@ -261,6 +263,11 @@ public class TypeScriptDoclet implements Doclet {
     private boolean isObjectType(TypeElement type) {
         return blockTagText(docTrees.getDocCommentTree(type), "cc.module") != null
             && !isAssignableTo(type, "IPeripheral") && !isAssignableTo(type, "GenericPeripheral");
+    }
+
+    /** A JS identifier for a module's const binding: its last path segment ({@code internal/fs} → {@code fs}). */
+    private static String bindingName(String module) {
+        return module.substring(module.lastIndexOf('/') + 1);
     }
 
     /** Replace every script-object type in a TS type with its {@code <Name>Promises} flavour. */
@@ -305,7 +312,7 @@ public class TypeScriptDoclet implements Doclet {
         out.append("}\n");
 
         if (requireable) {
-            var binding = module + "Promises";
+            var binding = bindingName(module) + "Promises";
             out.append("declare function require(id: \"").append(module).append("/promises\"): ").append(promiseName).append(";\n");
             out.append("declare module \"").append(module).append("/promises\" { const ").append(binding)
                 .append(": ").append(promiseName).append("; export = ").append(binding).append("; }\n");

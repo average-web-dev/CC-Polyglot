@@ -28,8 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class JSEventLoopTimingTest {
     private static final String PRELUDE = """
         var system = require('internal/system');
-        var events = require('events');
-        var parallel = require('parallel');
+        var events = require('internal/events');
+        var parallel = require('internal/parallel');
         var probe = require('probe');
         var clock = require('clock');
         function at(label) { probe.record(label + '@' + clock.now()); }

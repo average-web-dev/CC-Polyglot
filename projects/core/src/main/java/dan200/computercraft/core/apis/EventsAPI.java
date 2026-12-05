@@ -13,7 +13,8 @@ import dan200.computercraft.core.engine.JSEventEmitter;
 import org.mozilla.javascript.Callable;
 
 /**
- * The {@code events} native module — {@code require('events')}.
+ * The native event bus, {@code internal/events}: programs use it through the ROM module {@code system}
+ * ({@code system.on('redstone', …)}, {@code system.emit}); {@code events} is Node's {@code EventEmitter} module.
  *
  * <p>Provides Node.js-style event-emitter and task-scheduler primitives:
  * {@code on/once/off/emit/listenerCount}, {@code queueMicrotask}, {@code setImmediate}/{@code clearImmediate}.
@@ -21,9 +22,12 @@ import org.mozilla.javascript.Callable;
  * <p>Callback parameters are typed as {@code Object} so the annotation processor extracts them via
  * {@link dan200.computercraft.core.engine.JSArguments#get}, which passes Rhino {@link Callable}
  * instances through without nulling them out (see {@code JSValues.toJava}).
- * @cc.module events
+ * @cc.module internal/events
  */
 public final class EventsAPI implements IComputerAPI {
+    /** The module name. */
+    public static final String MODULE = "internal/events";
+
     private final JSEventEmitter emitter;
     private final EventLoop eventLoop;
 
@@ -34,7 +38,7 @@ public final class EventsAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "events" };
+        return new String[]{ MODULE };
     }
 
     /**
@@ -93,7 +97,7 @@ public final class EventsAPI implements IComputerAPI {
      * program) run as their own thread and cannot block; an error there fails that thread instead.
      *
      * <p>This is the blocking module's declaration only: the engine installs {@code emit} as a JS function, so that
-     * listeners can block. In {@code events/promises}, {@code emit} calls every listener without letting it block and
+     * listeners can block. In {@code internal/events/promises}, {@code emit} calls every listener without letting it block and
      * returns a settled promise.
      *
      * @param args {@code (event, ...args)}.

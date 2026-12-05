@@ -21,7 +21,7 @@ import { decodeInput, InputType, isModifierKey, Key } from '/rom/lib/internal/ke
 import * as util from '/rom/lib/util';
 import { callable } from '/rom/lib/internal/callable';
 import asyncMod from 'async';
-import events from 'events';
+import events from 'internal/events';
 import { AbortError, ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE, ERR_USE_AFTER_CLOSE } from '/rom/lib/internal/errors';
 
 const kHistorySize = 30;

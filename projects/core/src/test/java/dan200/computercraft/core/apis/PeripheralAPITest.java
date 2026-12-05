@@ -22,7 +22,7 @@ public class PeripheralAPITest {
         ComputerBootstrap.run(
             """
                 var peripheral = require('internal/peripheral');
-                var events = require('events');
+                var events = require('system');
                 var system = require('system');
                 function same(a, b, message) { assert(JSON.stringify(a) === JSON.stringify(b), message + ': ' + JSON.stringify(a)); }
 

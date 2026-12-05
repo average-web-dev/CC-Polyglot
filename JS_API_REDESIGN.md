@@ -117,12 +117,22 @@ can carry extra properties, which `JSMethodBridge` / `JSErrors` copy onto the JS
 
 ---
 
-## `path` — split path logic out of `fs` (Node `path`)
+## `path` — Node's `path` (POSIX)
 
-In Node these do **not** belong in `fs`. Proposal: a dedicated `path` module.
+A ROM module (`/rom/lib/path`, pure TypeScript), Node's POSIX flavour: CC paths are `/`-separated.
 
 | Function | Parameters | Return | Replaces |
 |---|---|---|---|
+| `join` | `...parts` | `string` (normalized) | `fs.combine` |
+| `basename` | `path, suffix?` | `string` | `fs.getName` |
+| `dirname` | `path` | `string` | `fs.getDir` |
+| `extname` | `path` | `string` | (new) |
+| `resolve` | `...parts` | `string` (absolute, against `process.cwd()`) | (new) |
+| `normalize` / `isAbsolute` / `relative` | `path` / `path` / `from, to` | `string` / `boolean` / `string` | (new) |
+| `parse` / `format` | `path` / `{root, dir, base, name, ext}` | object / `string` | (new) |
+| `sep` / `delimiter` / `posix` | (properties) | `'/'` / `':'` / the module | (new) |
+
+---|---|---|---|
 | `join` | `...parts` | `string` | `fs.combine` |
 | `basename` | `path, ext?` | `string` | `fs.getName` |
 | `dirname` | `path` | `string` | `fs.getDir` |
@@ -132,8 +142,30 @@ In Node these do **not** belong in `fs`. Proposal: a dedicated `path` module.
 
 ---
 
-The old `os` is split up: **`system`** (computer control/info), **`events`** (event bus),
-and global **timer functions** (Node style, `setTimeout` & co.). Node's `process` exists as well, but for the terminal streams, argv,
+## Module layout (#62)
+
+Every native (Java) module is **internal**: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/turtle`,
+`internal/pocket`, `internal/commands`, `internal/http`, `internal/events`, `internal/parallel`, `internal/async`,
+`internal/system`, `internal/peripheral`, `internal/pty` (plus the engine's `internal/loop`). Programs use the
+**ROM module** of the same name (`/rom/lib/<name>`, a ROM core module in `JSRequire.ROM_CORE_MODULES`), which passes
+the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsModule extends FSAPI`) and is the place
+for conversions and Node-style validation. Each has a `<name>/promises` flavour that wraps the engine-generated
+`internal/<name>/promises`. The generated `.d.ts` (`:common:generateTsTypes`) declare the `internal/<name>` modules.
+
+| Public module | What it is |
+|---|---|
+| `fs`, `redstone` (also `rs`), `screen`, `parallel`, `async`, `turtle`, `pocket`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise) |
+| `system`, `peripheral` | wrappers that add the process table / device naming, and the event bus (`system.on`) |
+| `events` | Node's `events`: the `EventEmitter` class (the module itself) with `once`, `on`, `errorMonitor`, `getEventListeners`, `setMaxListeners`, `defaultMaxListeners` |
+| `os` | Node's `os` (see below) |
+| `path` | Node's `path` (POSIX) |
+| `http` | none: `internal/http` only; programs use `fetch` / `WebSocket` (M2) |
+
+Errors from a native function name the public module (`fs.readFileSync blocks … — use require('fs/promises')`).
+`tslib` and `babel-helpers` keep their names (compiled code requires them).
+
+The old CC `os` is split up: **`system`** (computer control/info and the event bus), Node's **`os`**, and global
+**timer functions** (Node style, `setTimeout` & co.). Node's `process` exists as well, but for the terminal streams, argv,
 env, cwd and exit codes (see [Node-style stdio](#node-style-stdio-process-console-util-readline-34)).
 
 ## `system` — computer control & info
@@ -148,7 +180,8 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getHost` | – | `string` | e.g. `ComputerCraft 1.x (Minecraft 1.21.1)` |
 | `formatTime` | `time, twentyFourHour?` | `string` | in-game time as `"6:30 PM"` / `"18:30"` |
 | `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
-| `on` / `once` / `off` | `'processStart' \| 'processEnd', listener` | the module | |
+| `on` / `once` / `off` | `event, listener` | the module | the event bus (see below); `'processStart'` / `'processEnd'` are `process_start` / `process_end` |
+| `emit` / `listenerCount` | `event, ...args` / `event` | `boolean` / `number` | the event bus (see below) |
 | `Signal` | – | `{ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 }` | for `process.kill` / `child.kill` |
 | `shutdown` | – | `void` | Lifecycle |
 | `reboot` | – | `void` | Lifecycle |
@@ -165,28 +198,26 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 Rationale: everything real-world (`utc`/`local`/`date`/`dateString`) is done better natively by
 JS. Only the **in-game** values are MC-specific and must stay.
 
-## `events` — event bus (global singleton)
+## The event bus — `system.on` / `emit`
 
-> **Moving (Phase 17, M1):** the bus moves into `system` (`system.on('redstone', …)`, `system.emit`, …) and
-> `require('events')` becomes Node's `events` module (`EventEmitter`). The semantics below stay.
-
-> **Note:** Node's `events` module exports the `EventEmitter` **class**. Here `events` is
-> (until M1) a **global singleton emitter** for the computer's events. There is deliberately no public
-> `pullEvent`/`queueEvent`: blocking APIs wait for their own events internally, and a program reacts to events
-> through listeners.
+The computer's events (`redstone`, `timer`, `peripheral`, `task_complete`, …) reach listeners through `system`
+(the native `internal/events`). There is deliberately no public `pullEvent`/`queueEvent`: blocking APIs wait for
+their own events internally, and a program reacts to events through listeners. `require('events')` is Node's
+`events` module (see [Module layout](#module-layout-62)).
 
 | Function | Parameters | Return | Kind |
 |---|---|---|---|
-| `on` | `event, cb` | `void` | EventEmitter (Phase 5) |
-| `once` | `event, cb` | `void` | EventEmitter |
-| `off` | `event, cb` | `void` | EventEmitter |
-| `listenerCount` | `event` | `number` | EventEmitter |
-| `emit` | `event, ...args` | `boolean` (had listeners) | EventEmitter, **synchronous** (Phase 13) |
-| `queueMicrotask` / `setImmediate` / `clearImmediate` | `cb` / `cb` / `id` | `void` / `number` / `void` | event-loop scheduling |
+| `system.on` | `event, cb` | `system` | EventEmitter (Phase 5) |
+| `system.once` | `event, cb` | `system` | EventEmitter |
+| `system.off` | `event, cb` | `system` | EventEmitter |
+| `system.listenerCount` | `event` | `number` | EventEmitter |
+| `system.emit` | `event, ...args` | `boolean` (had listeners) | EventEmitter, **synchronous** (Phase 13); `system/promises.emit` without blocking listeners |
+
+`internal/events` also has `queueMicrotask` / `setImmediate` / `clearImmediate`, which the ROM's globals use.
 
 **Native vs. custom events.** Native events come from the computer (input, timers, peripherals, `task_complete`,
 …): they are declared as `@Event` records, typed by the generated `EventMap`, queued on the computer and delivered
-on a later tick, where listeners may block. `events.emit` delivers a *script-defined* event synchronously, like
+on a later tick, where listeners may block. `system.emit` delivers a *script-defined* event synchronously, like
 Node's `EventEmitter.emit`: the listeners run in registration order before `emit` returns, receive the arguments
 unchanged, and `emit` returns whether there were any. Details:
 
@@ -205,7 +236,7 @@ unchanged, and `emit` returns whether there were any. Details:
   instead of the caller. Listeners of all threads run in registration order.
 - `emit` called where nothing can block — inside an `Array.prototype.forEach` callback & co. (see #38), a generator
   or a promise callback — cannot let its listeners block either (same clear error).
-- `require('events/promises').emit(...)` calls every listener without letting it block and returns an
+- `require('system/promises').emit(...)` calls every listener without letting it block and returns an
   already-settled `Promise<boolean>`.
 - Java code running inside the machine (a script method) can deliver an `@Event` record synchronously with
   `JSEventEmitter.current().fireNow(record)` (listeners cannot block there); everything else queues events on the
@@ -219,6 +250,22 @@ unchanged, and `emit` returns whether there were any. Details:
 | `cancelTimer` | `id` | `void` | |
 | `setAlarm` | `time` | `number` (id) | fires `alarm` event (in-game time) |
 | `cancelAlarm` | `id` | `void` | |
+
+## `os` — Node's `os`
+
+A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os.run`) is `child_process.run`.
+
+| Member | Value |
+|---|---|
+| `hostname()` | the computer's label, or `computer-<id>` |
+| `uptime()` | seconds since the computer started (`system.clock()`) |
+| `platform()` | `'computercraft'` (as `process.platform`) |
+| `type()` / `release()` / `version()` | `'CC: Rhino'` / the mod version / the full host string (`system.getHost()`) |
+| `arch()` | `'rhino'` |
+| `EOL` | `'\n'` |
+| `homedir()` / `tmpdir()` | `HOME` or `/` / `TMPDIR` or `/tmp` |
+| `constants.signals` | `{ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 }` (= `system.Signal`) |
+
 
 ## Timers: `setTimeout` & co. (Node style, #45)
 
@@ -239,7 +286,7 @@ native timer queue (`JSTimers` in the event loop, reached through the engine-int
   the next tick at the earliest, never synchronously. Invalid delays (NaN, negative, > 2³¹−1) become 1 ms, as in Node.
 - **Order**: timers run in due-time order, timers due in the same tick in creation (re-arm) order; each callback is
   followed by its microtasks. Every pending timer has one CC timer; an interval re-arms after each run.
-- **Threads**: like `events.on` listeners, a callback runs in the thread that created the timer, may block, and is
+- **Threads**: like `system.on` listeners, a callback runs in the thread that created the timer, may block, and is
   discarded when that thread is stopped (Ctrl+C, `parallel` stop, the end of a shell job).
 - **`Timeout`**: `ref()`/`unref()`/`hasRef()` (a ref'd pending timer keeps a shell job alive, see
   [job lifetime](#job-lifetime-46)), `refresh()` (restarts the countdown; re-arms a fired timeout), `close()`,
@@ -259,7 +306,7 @@ bash runs each program as a job in its own thread. Like a Node process, the job 
 module's top-level code) returns while its thread tree has **ref'd pending work** (`EventLoop.isIdle`): a ref'd timer,
 a blocked call or pending `/promises` operation, a queued immediate/microtask, a live child thread, or stdin it reads
 (each `process.stdin` listener holds a keep-alive handle while stdin flows and is ref'd; `stdin.unref()` releases
-it). Plain pending promises and `events.on` listeners do not keep it alive. If `main()` returns a promise
+it). Plain pending promises and `system.on` listeners do not keep it alive. If `main()` returns a promise
 (`async main`, #44), a rejection is the program's error (exit code 1); a fulfilment value is not an exit code (use
 `process.exitCode`). When nothing is left — or on `process.exit()` (from anywhere) — the job's thread is
 **stopped**: leftover listeners, unref'd timers, promise reactions and background threads are discarded, so nothing
@@ -300,7 +347,8 @@ pending work (stdin it reads, timers, …) — exactly when Node would keep the 
 (`rl.on('line', …)`, then return) work; they end with `rl.close()`, `process.stdin.pause()` or `process.exit()`.
 When the job ends, its TTY modes (raw, mouse, bracketed paste, alternate screen) are reset. `main(args, cwd)` stays
 supported; it receives the same values as `process.argv.slice(2)` / `process.cwd()`. Programs are started through
-`child_process` (`spawn`/`spawnSync`/`exec`/`execSync`) or `os.run`.
+`child_process` (`spawn`/`spawnSync`/`exec`/`execSync`, and `run`: wait for a program on the caller's TTY and return
+its exit code).
 
 ### `console`
 
@@ -387,7 +435,7 @@ async function confirm(): Promise<boolean> {
 
 ---
 
-## `http` — native, low level
+## `internal/http` — native, low level
 
 The native module is CC's HTTP API with records instead of tuples: `request(options | url, …)` and
 `websocket(options | url, headers?)` start a request and return a **handle** with a numeric `id` (unique per computer,
@@ -411,8 +459,8 @@ and removes its event listeners; a "failure" event for something the program can
 event to filter, and the `true`/`false` result says whether a response may still arrive (a late one is ignored by id).
 `WebsocketRequestHandle.close()` likewise cancels a connection attempt, or closes the socket once open, without any
 `websocket_*` event (as `WebsocketHandle.close()` always did). `id` is a read-only data property of the script objects
-(`ObjectProperties`, `@cc-r.property id number` in the generated types). Programs should not use the module
-directly: the web-standard **`fetch`** and **`WebSocket`** globals are built on it (Phase 17, see below).
+(`ObjectProperties`, `@cc-r.property id number` in the generated types). Not a public module: programs use the
+web-standard **`fetch`** and **`WebSocket`** globals are built on it (Phase 17, see below).
 
 ---
 
@@ -589,8 +637,9 @@ promises keeps working if Rhino ever gains `async`/`await`.
 | **Promises** | `require('turtle/promises').dig()` returns `Promise<Result>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
 | **Async functions** | TypeScript `async`/`await` (compiled by Babel to generators driven by the engine's `babel-helpers`), or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
 
-- **`<module>/promises`** is generated by the engine for every native module (`turtle`, `fs`, `system`, `peripheral`,
-  `events`, `parallel`, …): same function names, each returning a `Promise` of what the blocking form returns.
+- **`<module>/promises`** is generated by the engine for every native module (`internal/turtle/promises`, …) and
+  passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, `parallel/promises`, …): same
+  function names, each returning a `Promise` of what the blocking form returns.
   Functions that never block return an already-settled promise; failures reject with the same `Error` the blocking
   form would throw (including properties like fs `code`). Node-style pairs collapse as in Node's `fs/promises`:
   `fooSync` + callback `foo` → promise-returning `foo` (`fsP.readFile(path)`). Objects returned through a
@@ -662,10 +711,11 @@ async function mine(): Promise<number> {
 1. **`fs` split:** path logic → dedicated **`path` module**; `attributes`/`getSize`/`isDir` →
    `stat()` with a `Stats` object; `…Sync` + callback variant everywhere; `readFile`/`writeFile`
    convenience added.
-2. **`os` broken apart** into **`system`** (computer control + in-game time), **`events`**
-   (event bus, emitter preferred), and global **`setTimeout`/`setInterval`**. `date`,
+2. **`os` broken apart** into **`system`** (computer control + in-game time + the event bus), Node's **`os`**, and
+   global **`setTimeout`/`setInterval`**. `date`,
    `dateString` and `utc`/`local` dropped (→ `Date`).
-3. **`http`:** stays a low-level native module; programs use the web-standard `fetch` / `WebSocket` (Phase 17).
+3. **`http`:** the low-level native module is `internal/http`; programs use the web-standard `fetch` / `WebSocket`
+   (Phase 17).
 4. **Tuples → objects everywhere:** `getCursorPos`→`{x,y}`, `getBlockPosition`→`{x,y,z}`,
    turtle/pocket→`{success, reason}`.
 5. **`term` coordinates 0-based** (JS-idiomatic, diverging from CC).
@@ -697,17 +747,9 @@ async function mine(): Promise<number> {
 Decided 2026-12-05; milestones and acceptance criteria in `JS_MIGRATION.md` → Phase 17, program specs in
 `JS_ROM_FEATURES.md`. Not implemented yet.
 
-### Module layout (M1)
+### Foundations (M1)
 
-| Public module | Today | After M1 |
-|---|---|---|
-| `events` | native CC event bus | Node's `events` (`EventEmitter`, `once`, `on`); the bus is `system.on` / `once` / `off` / `emit` / `listenerCount` |
-| `os` | ROM, `os.run` | Node's `os`: `hostname()`, `uptime()`, `platform()`, `type()`, `release()`, `arch()`, `EOL`, `homedir()`, `tmpdir()`, `constants.signals`; `run` moves to `child_process` |
-| `http` | native CC HTTP | `internal/http`; programs use `fetch` / `WebSocket` |
-| `fs`, `path`, `redstone`, `turtle`, `pocket`, `commands`, `screen`, `parallel`, `async`, `peripheral`, `system` | native (some with a ROM wrapper) | ROM wrappers over `internal/<name>`; the wrapper owns the public types and conversions |
-
-The engine-generated `<module>/promises` modules move with them: a ROM wrapper re-exports the internal promise
-flavour (or provides its own, like `readline/promises`).
+The module layout (17.1) is done: see [Module layout](#module-layout-62).
 
 Binary values cross the Java boundary as `Uint8Array` (`byte[]` / `ByteBuffer` both ways); codecs with per-byte
 loops (UTF-8, base64, hex, DFPWM) are native (`internal/codec`). Native HTTP requests get a handle with an id and

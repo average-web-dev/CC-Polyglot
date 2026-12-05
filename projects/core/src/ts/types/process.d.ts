@@ -62,7 +62,7 @@ interface TtyWriteStream extends Writable {
     /**
      * `'resize'` fires when the TTY changes its size (the native `tty_resize` event: a monitor that grew or changed its
      * text scale, a virtual TTY given a new size; the consoles of the screen never change size). Its listeners belong
-     * to the calling thread, like `events.on` listeners. Other events are accepted but never fired.
+     * to the calling thread, like `system.on` listeners. Other events are accepted but never fired.
      */
     on(event: string, listener: (...args: any[]) => void): this;
     addListener(event: string, listener: (...args: any[]) => void): this;

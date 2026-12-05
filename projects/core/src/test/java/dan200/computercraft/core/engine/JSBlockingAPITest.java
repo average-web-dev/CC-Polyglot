@@ -165,7 +165,7 @@ class JSBlockingAPITest {
             .api(rec, rec.methods())
             .bios("""
                 var t = require('t');
-                var events = require('events');
+                var events = require('internal/events');
                 var p = require('probe');
                 events.on('go', function () {
                     try { t.wait(7); p.record('a:ok'); } catch (e) { p.record('a:' + e.message); }
