@@ -21,7 +21,8 @@
 
 import native from 'internal/system';
 import bus from 'internal/events';
-import { validateFunction, validateInteger, validateString } from '/rom/lib/internal/validators';
+import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
+import { busName } from '/rom/lib/internal/event_names';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 import type * as Jobs from '/rom/lib/internal/tty';
 
@@ -78,14 +79,6 @@ export function process(pid: number): ProcessInfo | undefined {
 export const Signal = Object.freeze({ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 } as const);
 export type Signal = typeof Signal[keyof typeof Signal];
 
-// The friendlier names of some bus events.
-const EVENTS: Record<string, string> = { processStart: 'process_start', processEnd: 'process_end' };
-
-function busName(event: unknown): string {
-    validateString(event, 'event');
-    return Object.prototype.hasOwnProperty.call(EVENTS, event) ? EVENTS[event] : event;
-}
-
 type BusListener = (...args: any[]) => void;
 
 export function on(event: string, listener: BusListener): SystemModule {
@@ -113,8 +106,9 @@ export function listenerCount(event: string): number {
     return bus.listenerCount(busName(event));
 }
 
-// The native emit itself (a JS function, so that the listeners it calls may block); it rejects native events.
-export const emit = bus.emit;
+// The native emit (a JS function, so that the listeners it calls may block) rejects native events; the wrapper only
+// maps the friendly names, so the listeners of the calling thread still may block.
+export const emit = ((event: string, ...args: unknown[]) => (bus.emit as (...a: unknown[]) => boolean)(busName(event), ...args)) as typeof bus.emit;
 
 // The exports implement the module's public type (types/system.d.ts).
 type Exports<T extends SystemModule> = T;

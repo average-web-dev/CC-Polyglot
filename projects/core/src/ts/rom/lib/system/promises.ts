@@ -10,6 +10,7 @@
 import native from 'internal/system/promises';
 import bus from 'internal/events/promises';
 import * as system from '/rom/lib/system';
+import { busName } from '/rom/lib/internal/event_names';
 
 export const startTimer = native.startTimer;
 export const cancelTimer = native.cancelTimer;
@@ -31,7 +32,7 @@ export const sleep = native.sleep;
 const yield_ = native.yield;
 export { yield_ as yield };
 
-export const emit = bus.emit;
+export const emit = ((event: string, ...args: unknown[]) => (bus.emit as (...a: unknown[]) => Promise<boolean>)(busName(event), ...args)) as typeof bus.emit;
 
 export function processes(): Promise<ProcessInfo[]> {
     return Promise.resolve().then(() => system.processes());

@@ -120,6 +120,10 @@ system.on('processStart', onStart);
 eq(system.listenerCount('process_start'), 1, 'same event under its bus name');
 system.off('process_start', onStart);
 eq(system.listenerCount('processStart'), 0);
+system.on('processStart', onStart);
+eq(system.emit('processStart' as never), true, 'emit maps the friendly name too');
+eq(started, 1);
+system.off('processStart', onStart);
 
 eq(typeof require('system/promises').emit, 'function');
 
