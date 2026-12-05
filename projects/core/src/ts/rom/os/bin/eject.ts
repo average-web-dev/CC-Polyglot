@@ -16,7 +16,9 @@ export function main(args: string[]): void {
     let drive = args[0];
     if (drive === undefined) {
         let drives = peripheral.find('drive');
-        let loaded = drives.filter((candidate) => candidate.isDiskPresent());
+        // Plain loops: device calls block and cannot run inside Array.prototype callbacks.
+        let loaded = [];
+        for (let candidate of drives) if (candidate.isDiskPresent()) loaded.push(candidate);
         let candidates = drives.length === 1 ? drives : loaded;
         if (drives.length === 0) return fail('eject', 'no disk drive');
         if (candidates.length !== 1) {

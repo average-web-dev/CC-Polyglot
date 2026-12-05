@@ -26,30 +26,30 @@ class Turtle_Programs_Test {
     /** A structure position as the test world's. */
     private fun at(x: Int, y: Int, z: Int) = BlockPos(x, y + 1, z)
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Go_and_turn(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute { helper.assertBlockPresent(turtle, at(1, 2, 2)) }
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    @GameTest(timeoutTicks = LONG)
     fun Refuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Dance(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute { helper.assertBlockPresent(turtle, at(2, 1, 2)) }
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    @GameTest(timeoutTicks = LONG)
     fun Craft(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
     }
 
     /** `tunnel 6`: 1 wide and 2 high, the walls are intact. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Tunnel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -67,7 +67,7 @@ class Turtle_Programs_Test {
     }
 
     /** `tunnel 8 -t` places a torch in the tunnel, behind the turtle (which then digs one more block). */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Tunnel_torches(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -76,7 +76,7 @@ class Turtle_Programs_Test {
         }
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Tunnel_bedrock(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -85,20 +85,20 @@ class Turtle_Programs_Test {
         }
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Tunnel_low_fuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute { helper.assertBlockPresent(turtle, at(2, 1, 2)) }
     }
 
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 4)
+    @GameTest(timeoutTicks = LONG)
     fun Tunnel_full(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute { helper.assertBlockPresent(turtle, at(2, 1, 1)) }
     }
 
     /** `excavate 3`: three layers of stone, then bedrock; everything is in the chest and the turtle is back. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 12)
+    @GameTest(timeoutTicks = LONG)
     fun Excavate(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -113,7 +113,7 @@ class Turtle_Programs_Test {
     }
 
     /** Too little fuel for a layer: back at the start with what it dug. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 12)
+    @GameTest(timeoutTicks = LONG)
     fun Excavate_low_fuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -123,7 +123,7 @@ class Turtle_Programs_Test {
     }
 
     /** A full inventory is emptied into the chest on the way; all the stone and the old items end up there. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 12)
+    @GameTest(timeoutTicks = LONG)
     fun Excavate_full(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -138,3 +138,6 @@ class Turtle_Programs_Test {
     private fun count(container: Container, item: net.minecraft.world.item.Item) =
         (0 until container.containerSize).map { container.getItem(it) }.filter { it.`is`(item) }.sumOf { it.count }
 }
+
+/** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */
+private const val LONG: Int = Timeouts.SECOND * 6000

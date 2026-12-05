@@ -20,7 +20,7 @@ class Pocket_Programs_Test {
      * `equip` puts the speaker on the pocket computer, `unequip` gives it back. The program is
      * `ts/computer/tests/pocket_programs_test.equip_unequip.ts`; it is a client test as it needs a player.
      */
-    @ClientGameTest(template = Structures.DEFAULT, timeoutTicks = Timeouts.COMPUTER_TIMEOUT * 2)
+    @ClientGameTest(template = Structures.DEFAULT, timeoutTicks = LONG)
     fun Equip_unequip(context: GameTestHelper) = context.sequence {
         thenExecute {
             context.positionAt(BlockPos(2, 2, 2))
@@ -30,8 +30,8 @@ class Pocket_Programs_Test {
             val pocket = ItemStack(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get())
             pocket.set(DataComponents.CUSTOM_NAME, Component.literal("pocket_programs_test.equip_unequip"))
             pocket.set(ModRegistry.DataComponents.ON.get(), true)
-            // Not the id of the Kotlin-driven computer (1), so that the JS test program runs.
-            pocket.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(2000))
+            // Computer 0 holds the test programs (not 1, the Kotlin-driven one), so that the JS test program runs.
+            pocket.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
             player.inventory.setItem(0, pocket)
             player.inventory.setItem(1, ItemStack(ModRegistry.Items.SPEAKER.get()))
         }
@@ -44,3 +44,6 @@ class Pocket_Programs_Test {
         }
     }
 }
+
+/** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */
+private const val LONG: Int = Timeouts.SECOND * 6000

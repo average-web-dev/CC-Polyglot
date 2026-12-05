@@ -20,7 +20,13 @@ export function main(args: string[], cwd: string): void {
         drive = target;
     } else {
         let path = resolve(cwd, target).replace(/^\/+|\/+$/g, '');
-        drive = peripheral.find('drive').find((candidate) => candidate.getMountPath() === path)?.id;
+        // A plain loop: device calls block and cannot run inside Array.prototype.find.
+        for (let candidate of peripheral.find('drive')) {
+            if (candidate.getMountPath() === path) {
+                drive = candidate.id;
+                break;
+            }
+        }
     }
     if (drive === undefined) return fail('umount', `${target}: Not a drive or a mount point`);
     if (!peripheral.call(drive, 'unmount')) return fail('umount', `${target}: Not mounted`);

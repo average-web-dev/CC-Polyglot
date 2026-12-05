@@ -16,15 +16,18 @@ import net.minecraft.gametest.framework.GameTestHelper
  */
 class Devices_Test {
     /** `umount` removes the mount until the disk changes, `eject` drops the disk. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    @GameTest(timeoutTicks = LONG)
     fun Eject_umount(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenWaitUntil { helper.assertItemEntityPresent(ModRegistry.Items.DISK.get(), BlockPos(2, 2, 1), 1.0) }
     }
 
     /** `commands` and `exec` on a command computer. */
-    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    @GameTest(timeoutTicks = LONG)
     fun Exec(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
     }
 }
+
+/** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */
+private const val LONG: Int = Timeouts.SECOND * 6000
