@@ -7,15 +7,16 @@ SPDX-License-Identifier: MPL-2.0
 # CC: Rhino — Lua/Cobalt → Rhino JS Migration
 
 Replace the Cobalt Lua runtime with a Mozilla Rhino-based JavaScript engine.
-Users write JavaScript (ES6 subset) instead of Lua inside the mod.
+Users write JavaScript / TypeScript instead of Lua inside the mod.
 
-**API design:**
+**API design** (details in [JS_API_REDESIGN.md](JS_API_REDESIGN.md)):
 
-- Events → `events.on("redstone", cb)` / `events.once("char", cb)` — `events` obtained via `require('events')` (the global event bus)
-- Blocking ops → synchronous `turtle.dig()` — Rhino continuations yield the script, let other events fire, then resume transparently
-- Modules → CommonJS `require()` for everything: Java-backed APIs (`turtle`, `process`, `events`, `term`, …) and user/ROM files alike
-- The old CC `os` is split into **`process`** (computer control + in-game time), **`events`** (event bus + timers/alarms) and global timer functions. See [JS_API_REDESIGN.md](JS_API_REDESIGN.md).
-- **No implicit globals** — `require` is the only global injected by the runtime; all APIs must be required explicitly
+- Standard first: ECMAScript / web-platform APIs where they exist, then Node's, then an own design
+- Events → listeners (`events.on('redstone', cb)`, stream events like `process.stdin.on('keydown', …)`)
+- Blocking ops → synchronous `turtle.dig()` — Rhino continuations yield the script, let other events fire, then resume transparently; `require('<module>/promises')` and `async`/`await` as the alternative
+- Modules → `require()` / ES `import` for everything: Java-backed APIs (`turtle`, `fs`, `events`, …), ROM libraries and user files alike
+- The old CC `os` is split into **`system`** (computer control + in-game time), **`events`** (event bus) and the Node timer globals; Node's **`process`** is the calling program
+- Globals as in Node: the engine injects `require`, the bios `process`, `console`, the timer functions and `queueMicrotask` (Phase 17 adds web-standard globals such as `fetch`)
 
 **Key constraints:**
 
@@ -269,8 +270,7 @@ after `JS_ROM_FEATURES.md` defines the feature contracts.
 
 - [x] **7.5.1** Create `projects/core/src/ts/rom/` (empty placeholder; populated in Phase 11)
 - [x] **7.5.2** Update `ComputerExecutor` to mount `js/rom` at `/rom` in the CC filesystem
-- [ ] **7.5.3** Update `bios.ts` to attempt `require("/startup")` (silently ignores `MODULE_NOT_FOUND`) then boot `/rom/programs/shell.js` — *bios now boots `/rom/os` → `/rom/bin/bash`; startup scripts are tracked in #1*
-- [ ] **Commit** — stage Phase 7.5 files; propose commit message; wait for user approval
+- [x] ~~**7.5.3** `bios.ts` runs `/startup`~~ — dropped: the bios boots `/rom/os`, boot-time programs are services (Phase 17, M2)
 
 ---
 
@@ -286,7 +286,6 @@ after `JS_ROM_FEATURES.md` defines the feature contracts.
   - Delete `CobaltLuaTableTest.java`, `VarargArgumentsTest.java`, `ErrorInfoLibTest.java`
   - Adapt `ComputerTestDelegate.java` to use `JSMachine` instead of `CobaltLuaMachine`
   - Delete `LuaCoverage.java` (Lua-specific)
-- [ ] **Commit** — stage Phase 8 files; propose commit message; wait for user approval
 
 ---
 
@@ -319,7 +318,6 @@ Defer until the API surface has stabilised (after Phase 9).
   - **Complex return types** — any method returning `Map<String, ?>`, `Object[]` tuple, or multi-value `MethodResult` that represents a structured value should instead return a typed Java record. The `JSValues.toJs()` record branch and `LuaUtil.toRecord()` infrastructure is already in place.
   - **Complex parameters** — any method taking a `Map<?, ?>` or manually destructuring an `IArguments` table should instead declare a typed Java record parameter; `Generator.java` already generates the coercion automatically.
   - Update the corresponding `.d.ts` interfaces to reflect the record shapes (field names must match Java record component names since `JSValues` uses reflection).
-- [ ] **Commit** — stage Phase 10 files; propose commit message; wait for user approval
 
 ---
 
@@ -448,38 +446,38 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
 
 #### Tier 2 — OS layer + shell (depends on Tier 0–1)
 
-- [ ] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, banner, `require.paths`, boot `/rom/os` — *partial: boot menu, `require.paths`, boots `/rom/os`; installs only the Node globals `process`/`console` (#34, no more `print`/`write`)*
-- [ ] **11.14** `src/ts/rom/os/index.ts` — device detection, PATH, aliases, completion registration, autorun, startup discovery, launch bash — *partial: device detection, `PATH` (`/rom/os/bin:/rom/bin`, programs) apart from `require.paths` (`/rom/lib`, modules), `/mnt`; aliases/autorun/startup in #1*
-- [ ] **11.15** `src/ts/rom/lib/cc/shell/completion.ts` — completion handler factories (`file`, `program`, `help`, `peripheral`)
-- [ ] **11.16** `src/ts/rom/bin/bash.ts` — readline loop, PATH search, alias resolution, tab-complete, built-ins (cd, exit, alias, set, help, clear, pwd) — *partial: built on `readline` (line editing, history with prefix search, tab completion, Ctrl+C), `$VAR`, cd/exit/export/unset/env, Ctrl+T, programs as jobs with `process.argv`/`process.exit` (#34); rest in #4*
+- [x] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, boot menu (disks with `boot.js`), `require.paths`, the Node globals (`process`, `console`, timers, #34/#45), boots `/rom/os`
+- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M2 services, M6 shell)
+- [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M6: completion from program `usage` metadata and `complete()` exports
+- [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M6
 
 #### Tier 3 — Peripheral + network libraries (depends on Tier 0–2)
 
 - [x] **11.17** `src/ts/rom/lib/peripheral.ts` — `wrap`, `find`, `getNames`, `isPresent`, `getType`, `call`; plus
   `list`, `get`, `on('attach' | 'detach')`, devices by id or `/dev` path (#61)
-- [ ] **11.18** `src/ts/rom/lib/rednet.ts` — open/close, send, broadcast, receive (with timeout), host/lookup, protocol filter
-- [ ] **11.19** `src/ts/rom/lib/http.ts` — `get`, `post`, `request`/`checkURL` wrappers with streaming; `websocket`
-- [ ] **11.20** `src/ts/rom/lib/gps.ts` — trilateration via `rednet` + modem; `locate()` blocking call
-- [ ] **11.21** `src/ts/rom/lib/disk.ts` — disk drive API wrappers
+- [x] ~~**11.18** `rednet`~~ → Phase 17 M4 (`dgram`, `dns`, a `rednet` helper; not wire-compatible with CC: Tweaked)
+- [x] ~~**11.19** `http` wrappers~~ → Phase 17 M1 (web-standard `fetch` and `WebSocket`)
+- [x] ~~**11.20** `gps`~~ → Phase 17 M4
+- [x] ~~**11.21** `disk`~~ — dropped: drives are devices (`peripheral.wrap('/dev/drive0')`), `mount` / `drive`; `eject` / `umount` in Phase 17 M5
 
 #### Tier 4 — I/O + settings (depends on Tier 0–3)
 
-- [ ] **11.22** `src/ts/rom/lib/settings.ts` — typed key-value store backed by `/.settings` JSON file; `define`, `get`, `set`, `unset`, `load`, `save`
-- [ ] **11.23** `src/ts/rom/lib/io.ts` — JS file handles (`io.open`, `io.lines`, `io.read`, `io.write`); stdout/stdin/stderr stream objects — *streams done as Node's `process.stdin/stdout/stderr` (#34); file handles are `fs`*
+- [x] ~~**11.22** `settings`~~ → Phase 17 M3 (`config`: a schema per module, `/etc/<name>.json`; no CC format)
+- [x] ~~**11.23** `io`~~ — dropped: streams are Node's `process.stdin/stdout/stderr` (#34), files are `fs`
 - [x] **11.23a** Node-style stdio (#34): `process`, `console`, `util`, `readline`, `readline/promises` in `src/ts/rom/lib` (+ `internal/tty.ts` terminal driver and job control, `internal/emitter.ts`), `.d.ts` in `src/ts/types`; ROM core modules resolved by `JSRequire`; all ROM programs and test bioses migrated from `print`/`write`
-- [ ] **11.24** `src/ts/rom/lib/help.ts` — `setPath`, `path`, `lookup`, `completeTopic`; topics are `.txt` files in help path
+- [x] ~~**11.24** `help` library~~ → Phase 17 M6 (`man`, program metadata)
 
 #### Tier 5 — Built-in programs (depends on Tier 0–4)
 
 - [x] **11.25** File management: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `echo`, `type`, `drive`, `mount` (#7) in `rom/os/bin`; disks mount under `/mnt` (`/mnt/disk`, `/mnt/disk2`, …; the OS creates `/mnt`), `mount <drive> <path>` moves them (`drive.setMountPath`)
 - [x] **11.26** Info/control (#7): `id`, `label`, `reboot`, `shutdown`, `clear`, `time`, `about` (`system.getHost()`, CC's `_HOST`)
-- [ ] **11.27** `help.ts` (program) — page help topics from `/rom/help/` (needs the help content, #11, and the `help` library, #6); `programs.ts` — list available commands — *partial: `programs`*
+- [x] **11.27** `programs` — list available commands; `help` / `man` → Phase 17 M6
 - [x] **11.28** `edit.ts` — full-screen text editor (MVP): load/create, cursor + scroll, insert/Enter/Backspace/Delete, paste, term_resize, Ctrl menu (Save/Exit). Established the **interactive-program model**: `main()` blocks on a `system.yield()` spin while its own `events.on('char'/'key'/'paste')` callbacks edit; `bash` suspends its own input listeners while a program runs. Follow-ups:
-  - [ ] **11.28a** Syntax highlighting for `.ts`/`.js` — `term.blit` per line + a tokenizer in a shared `rom/lib/cc/syntax.ts` (keyword/string/template/number/comment/identifier → colour). Must thread a multiline carry state (block comments, template literals) from the top of the viewport down. Reused by `js.ts` (11.29).
-  - [ ] **11.28b** Tab completion — `require('…')` module names (native + `require.paths`) and identifiers/keywords; reuse bash's `commonPrefix` + the `cc/shell/completion` factories (11.15).
-  - [ ] **11.28c** Copy / cut / paste **selection** (shift+arrows), plus `Run`/`Print` menu items and an unsaved-changes prompt on Exit.
-  - [ ] **11.28d** Mouse support (`CSI.mouse(true)` + `Term.readInput` mouse events: click to position caret, wheel to scroll).
-  - [ ] **11.28e** Depends on Tier-0 `keys.ts` (11.4) + `colors.ts` (11.3) — replace the inlined key codes / colour numbers once those land.
+  - [x] ~~**11.28a** syntax highlighting~~ → `vi` follow-up (#10); `edit` stays simple
+  - [x] ~~**11.28b** completion~~ → `vi` follow-up (#10)
+  - [x] ~~**11.28c** selection, Run/Print~~ — selection is in `vi` (11.28f); `edit` stays simple
+  - [x] ~~**11.28d** mouse~~ — in `vi` (11.28f)
+  - [x] **11.28e** `edit` uses `Key` and `ColorIndex` (#2)
   - [x] **11.28f** `vi.ts` / `vim.ts` (#10): a modal editor like vim (Normal / Insert / Replace / Visual modes, motions,
     operators, text objects, registers, `.`, search, ex commands with ranges, `:set`, mouse), event driven; see
     JS_ROM_FEATURES.md `vi`. Selection (11.28c) and the mouse (11.28d) exist there, `edit` stays simple.
@@ -487,23 +485,22 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
   an indirect eval (declarations stay); results via coloured `util.inspect`, `_`; history, tab completion, `... `
   continuation, `.help` / `.break` / `.exit`
 - [x] **11.30** `monitor` (#7): `monitor <name> <program>` runs the program on the monitor's TTY (touches are mouse input, size changes stdout `'resize'`; no keyboard), `monitor scale <name> <0.5-5>`
-- [ ] **11.31** Network programs: `wget.ts`, `pastebin.ts` (upload/download)
-- [ ] **11.32** Rednet programs: `chat.ts` (send/receive messages), `repeat.ts` (wireless relay daemon)
+- [x] ~~**11.31** `wget`, `pastebin`~~ → Phase 17 M4 (`wget`, `curl`; `pastebin` dropped)
+- [x] ~~**11.32** `chat`, `repeat`~~ → Phase 17 M4 (`repeat` becomes the service `rednet-repeat`)
 - [x] **11.33** Peripheral utilities: `peripherals` (list attached), `redstone` (#7: `probe`, `set <side> <0-15|on|off>`, `set <side> <dye> <on|off>`, `pulse` with timers)
-- [ ] **11.34** Turtle programs: `go.ts`, `turn.ts`, `excavate.ts`, `tunnel.ts`, `refuel.ts`, `craft.ts`, `dance.ts`, `equip.ts`, `unequip.ts`
-- [ ] **11.35** Pocket programs: `equip.ts`, `unequip.ts`, `falling.ts`
-- [ ] **11.36** Command-computer programs: `commands.ts`, `exec.ts`
+- [x] ~~**11.34** turtle programs~~ → Phase 17 M5
+- [x] ~~**11.35** pocket programs~~ → Phase 17 M5 (`equip` / `unequip` shared with turtles) and M9 (`falling`)
+- [x] ~~**11.36** command-computer programs~~ → Phase 17 M5
 - [x] ~~**11.37** Multishell + bg/fg~~ — replaced by the virtual consoles (Alt+1…9, `chvt`); background jobs are #59
-- [ ] **11.38** Fun programs: `hello.ts`, `dj.ts`, `speaker.ts`, `worm.ts`, `adventure.ts`, `paint.ts`, `redirection.ts`
+- [x] ~~**11.38** fun programs~~ → Phase 17 M8 (`speaker`, `dj`) and M9 (`hello`, `paint`, `worm`, `falling`); `adventure` and `redirection` dropped
 
 #### Tier 6 — Help content + validation
 
-- [ ] **11.39** Copy `lua/rom/help/` files to `src/ts/rom/help/` (verbatim, not transpiled); update references to APIs that were renamed
-- [ ] **11.40** Write `src/ts/rom/help/index.md` listing all JS programs and lib modules
-- [ ] **11.41** Verify: full in-game boot → OS banner → bash prompt; each Tier 5 program runs without error
-- [ ] **11.42** MOTD: copy/adapt `motd.txt`; `motd.ts` program reads it and prints on boot (called by OS layer)
+- [x] ~~**11.39** copy the Lua help files~~ → Phase 17 M6 (new man pages, nothing copied)
+- [x] ~~**11.40** help index~~ → Phase 17 M6
+- [x] ~~**11.41** boot validation~~ → acceptance criteria of every Phase 17 milestone
+- [x] ~~**11.42** MOTD~~ → Phase 17 M6
 
-- [ ] **Commit** — stage Phase 11 files; propose commit message; wait for user approval
 
 ---
 
@@ -566,7 +563,6 @@ Each continuation is bucketed by its phase rather than kept in a single flat lis
 - [x] **12.8** Verify: `os.sleep(0.05)` resumes exactly 1 tick later; multiple concurrent sleeps each fire at the right tick; `queueMicrotask` runs before the next I/O phase — *done: `JSEventLoopTimingTest` (#13)*
 - [x] **12.9** Update `JS_MIGRATION.md` cross-cutting reference table with event loop model
 
-- [ ] **Commit** — stage Phase 12 files; propose commit message; wait for user approval
 
 ---
 
@@ -728,7 +724,6 @@ calls waiting for an event (Phase 1/2), which `fireNow` does not do.
 - [x] **13.3** `events.emit(event, ...args)` (and `events/promises.emit`) in `EventsAPI`: Node semantics, implemented in JS so own/ancestor listeners may block, native names rejected (`Events.register` / `Events.isNative`, `ERR_RESERVED_EVENT`), typed through `CustomEventMap`
 - [x] **13.4** Audit all `queueEvent()` call sites — see the table above; all stay queued
 - [x] **13.5** `JSEventEmitTest`: synchronous delivery within the call (`fireNow` from a script method, `emit`) vs. queued delivery on the next `handleEvent`, return value, reserved names, argument identity, listener ownership and stopped threads, error propagation, blocking own and ancestor listeners (I/O wait, timer, Ctrl+T), unrelated-thread listeners and emit inside forEach cannot block, registration order across threads, the promise flavour, nested emit from native callbacks; `EventsTest` covers the registry
-- [ ] **Commit** — stage Phase 13 files; propose commit message; wait for user approval
 
 ---
 
@@ -815,7 +810,6 @@ computer keeps processing other events meanwhile — exactly as today, just on t
 - [x] **14.4** Move result shaping (Result / boolean / data) to the completion site — *done in `0497a0e22` (queued turtle commands return `Result`)*
 - [x] **14.5** Delete `CommandCallback`, the `turtle_response` event, the `commandsIssued` counter, and its `callbackID` plumbing (`TurtleCommandQueueEntry.callbackID:int` → `taskId:long`); refresh the `ITurtleAccess.executeCommand` javadoc
 - [x] **14.6** Verify at runtime: `turtle.forward()` halts and resumes via the standard continuation; multi-tick movement still lets other events dispatch — *covered by the `Turtle_Test` gametests (`Move_task_complete`, `Move_dispatches_events`, `Command_error`, `Terminate_command`, `Energy_*`)*
-- [ ] **Commit** — stage Phase 14 files; propose commit message; wait for user approval
 
 ---
 
@@ -832,9 +826,8 @@ function absorbUntil(side: string, amount: number): number { /* loop absorbEnerg
 function transferUntil(side: string, amount: number): number { /* loop transferEnergy + sleep, stop on 0 */ }
 ```
 
-- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to the turtle ROM library
+- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M5)
 - [ ] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
-- [ ] **Commit** — stage Phase 15 files; propose commit message; wait for user approval
 
 ---
 
@@ -900,6 +893,135 @@ class that draws by writing ANSI. Branch `feature/tty-term`.
 
 ---
 
+## Phase 17 — ROM completion
+
+Decided with the user on 2026-12-05. Specs: [JS_API_REDESIGN.md](JS_API_REDESIGN.md) → "Planned: ROM completion"
+(APIs) and [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) → "Programs / Planned". GitHub: milestone "ROM completion", one
+issue per milestone.
+
+**Principles**
+
+1. **Standard first:** an ECMAScript or web-platform API if one exists (`fetch`, `TextEncoder`,
+   `Uint8Array.fromBase64`, `URL`, `AbortController`, `WebSocket`, `Audio`), otherwise Node's API, only otherwise an
+   own design.
+2. **Breaking changes are fine**, no Lua formats: `config`, networking and audio are new designs.
+3. The compatibility layer (#33, after this phase) is for **Java mods** that expect CC: Tweaked's mod API.
+4. **Linux-like:** services instead of startup scripts, config in `/etc`, logs in `/var/log`, `man`, `--help`.
+5. Dropped: `pastebin`, `apis`, `multishell`, startup scripts (#1), `io`, `disk`, `adventure`, `redirection`.
+
+**Workflow:** one branch per milestone (`feature/m<n>-<topic>`, stacked on the previous one while it is not merged),
+commits without asking, pushed for CI; the user merges into `mc-1.21.x-Rhino`. Open design questions go to the user
+with 1–3 proposals while independent work continues.
+
+**Definition of done (every item)**
+
+- TypeScript (strict ROM tsconfig), ES modules, named exports, MPL-2.0 SPDX header.
+- Types in `src/ts/types/`; new ROM core modules in `JSRequire.ROM_CORE_MODULES` and `StdioLibraryTest.exports`; new
+  globals in `JSSandboxTest`.
+- Tests: libraries in `src/test/ts/stdio/`; programs through `TerminalHarness` (output, exit code, `--help`, errors);
+  world interaction (turtle, pocket, speaker, modem, drive) as gametests.
+- Programs: `usage` metadata (`--help`, parsing, completion, man page) once M6 provides it (earlier programs are
+  retrofitted in M6); exit codes 0 / 1 / 2; errors on stderr as `prog: message`.
+- `./gradlew :core:test` green after each item, `runGametest` at the end of each milestone (one Gradle build at a
+  time, `./gradlew --stop` afterwards); specs and this checklist updated.
+
+### M0 — Docs
+
+- [x] **17.0** `JS_MIGRATION.md`, `JS_API_REDESIGN.md`, `JS_ROM_FEATURES.md` in line with the code and these
+  decisions; open Phase 11 items moved here
+
+### M1 — Web-standard foundations
+
+- [ ] **17.1** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
+- [ ] **17.2** `URL` / `URLSearchParams`
+- [ ] **17.3** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
+  `signal` in `timers/promises`
+- [ ] **17.4** `structuredClone`
+- [ ] **17.5** `fetch`, `Request`, `Response`, `Headers` over the native `http`
+- [ ] **17.6** `WebSocket` (WHATWG)
+
+Accept: spec-style unit tests per API (encoding round trips, URL parsing incl. relative / IPv6 / search params,
+abort before and during a request, `fetch` and `WebSocket` against a local test server); `http` disabled →
+`fetch` rejects with `TypeError`; no Node `Buffer`.
+
+### M2 — Services
+
+- [ ] **17.7** Catchable signals: `process.on('SIGTERM' | 'SIGHUP' | 'SIGINT')`, `SIGKILL` after a stop timeout
+- [ ] **17.8** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs on
+  their own virtual TTY, output appended to `/var/log/<name>.log`; restart policy with back-off and limit
+- [ ] **17.9** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
+  'reload')`, `ready()`)
+- [ ] **17.10** `systemctl` (`enable <program>` creates the unit)
+
+Accept: an enabled service runs before the first shell; start / stop / restart / status / enable / disable / list /
+logs work; on-failure restarts with back-off and gives up; stop ends the process tree after `SIGTERM` handlers ran;
+a failing unit never blocks the boot; `ps` shows services.
+
+### M3 — Configuration
+
+- [ ] **17.11** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
+- [ ] **17.12** `config` program
+
+Accept: typed, validated values with defaults; persisted; change event across programs; ROM config keys defined in
+their modules (JS_ROM_FEATURES.md → "Config keys").
+
+### M4 — Networking
+
+- [ ] **17.13** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
+  (`/etc/hostname`, `/etc/hosts`, network lookup), `hostname`, `ping`
+- [ ] **17.14** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
+- [ ] **17.15** `gps` library, program and service `gps-host`
+- [ ] **17.16** `wget`, `curl`
+- [ ] **17.17** `chat`; service `rednet-repeat`
+
+Accept: gametests with several computers: messages, broadcast, hostname lookup, timeout, relaying across range;
+`gps locate` with four hosts returns the right position; `wget` saves a file from the local test server.
+
+### M5 — Devices
+
+- [ ] **17.18** `equip` / `unequip` for turtles and pocket computers
+- [ ] **17.19** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
+  (15.1, 15.2)
+- [ ] **17.20** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
+
+Accept: gametests per turtle program (tunnel, excavate n×n and return, refuel, stop on bedrock / full inventory /
+low fuel with a clear message); pocket equip / unequip; on the wrong device `prog: requires a turtle`.
+
+### M6 — Shell and help
+
+- [ ] **17.21** `util.parseArgs`; program `usage` metadata → `--help`, completion, man page; retrofit every ROM program
+- [ ] **17.22** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
+- [ ] **17.23** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
+- [ ] **17.24** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
+- [ ] **17.25** `man`, `help`, man pages for every program and module
+- [ ] **17.26** `motd`, `import`
+
+Accept: Tab completes options and arguments of every ROM program; `ls | grep x > f` works; `sleep 10 &` + `jobs` +
+`fg`; Ctrl+Z stops and `bg` continues; `man ls` pages.
+
+### M7 — Linux basics
+
+- [ ] **17.27** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
+- [ ] **17.28** `df`, `du`, `find`, `which`, `sleep`, `date`, `env`
+
+Accept: TerminalHarness tests per program, reading stdin when no file is given, combined in pipes.
+
+### M8 — Audio
+
+- [ ] **17.29** `audio/dfpwm` codec (encode / decode, streaming)
+- [ ] **17.30** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
+- [ ] **17.31** `speaker`, `dj`
+
+Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming never blocks the caller.
+
+### M9 — Games
+
+- [ ] **17.32** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
+
+Accept: they adapt to the terminal size, work with keyboard (and mouse where it makes sense), end cleanly.
+
+---
+
 ## Since the original plan (tracked as GitHub issues)
 
 Work done after this plan was written, mostly from the code review in October 2026 (see the issues for details):
@@ -931,5 +1053,5 @@ Work done after this plan was written, mostly from the code review in October 20
   terminal driver with VT/ANSI output and cooked/raw stdin whose listeners belong to the calling thread; bash on
   `readline`, programs run as jobs (fresh stdin, argv, cwd restore, alive while reading stdin, `process.exit`).
 - **TTYs (#50):** native TTYs, terminal emulator and virtual consoles replace the native `term`; see Phase 16.
-- **Planned:** native array loops ignoring aborts (#37); compatibility layer for CC: Tweaked addons (#33).
+- **Planned:** ROM completion (Phase 17), then the compatibility layer for CC: Tweaked addons (#33).
 
