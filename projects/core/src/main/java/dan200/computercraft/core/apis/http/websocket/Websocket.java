@@ -53,6 +53,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     private @Nullable ChannelFuture channelFuture;
 
     private final IAPIEnvironment environment;
+    private final int id;
     private final URI uri;
     private final String address;
     private final HttpHeaders headers;
@@ -61,9 +62,10 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     private final AtomicInteger inFlight = new AtomicInteger(0);
     private final GenericFutureListener<? extends io.netty.util.concurrent.Future<? super Void>> onSend = f -> inFlight.decrementAndGet();
 
-    public Websocket(ResourceGroup<Websocket> limiter, IAPIEnvironment environment, URI uri, String address, HttpHeaders headers, int timeout) {
+    public Websocket(ResourceGroup<Websocket> limiter, IAPIEnvironment environment, int id, URI uri, String address, HttpHeaders headers, int timeout) {
         super(limiter);
         this.environment = environment;
+        this.id = id;
         this.uri = uri;
         this.address = address;
         this.headers = headers;
@@ -139,20 +141,20 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         }
 
 
-        var handle = new WebsocketHandle(environment, address, this, headers, options);
-        environment().queueEvent(new CoreEvents.WebsocketSuccess(address, handle));
+        var handle = new WebsocketHandle(environment, id, this, headers, options);
+        environment().queueEvent(new CoreEvents.WebsocketSuccess(id, address, handle));
         createOwnerReference(handle);
 
         checkClosed();
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(address, message));
+        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
     }
 
     void close(int status, String reason) {
         if (tryClose()) {
-            environment.queueEvent(new CoreEvents.WebsocketClosed(address,
+            environment.queueEvent(new CoreEvents.WebsocketClosed(id, address,
                 Strings.isNullOrEmpty(reason) ? null : reason,
                 status < 0 ? null : status));
         }
@@ -172,6 +174,15 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
 
     String address() {
         return address;
+    }
+
+    /**
+     * The id of this websocket, unique on its computer; every event about it carries it.
+     *
+     * @return The websocket id.
+     */
+    public int id() {
+        return id;
     }
 
     private @Nullable Channel channel() {

@@ -47,6 +47,7 @@ public class HttpRequest extends Resource<HttpRequest> {
 
     private final IAPIEnvironment environment;
 
+    private final int id;
     private final String address;
     private final ByteBuf postBuffer;
     private final HttpHeaders headers;
@@ -56,11 +57,12 @@ public class HttpRequest extends Resource<HttpRequest> {
     final AtomicInteger redirects;
 
     public HttpRequest(
-        ResourceGroup<HttpRequest> limiter, IAPIEnvironment environment, String address, @Nullable ByteBuffer postBody,
+        ResourceGroup<HttpRequest> limiter, IAPIEnvironment environment, int id, String address, @Nullable ByteBuffer postBody,
         HttpHeaders headers, boolean binary, boolean followRedirects, int timeout
     ) {
         super(limiter);
         this.environment = environment;
+        this.id = id;
         this.address = address;
         postBuffer = postBody != null
             ? Unpooled.wrappedBuffer(postBody)
@@ -83,6 +85,26 @@ public class HttpRequest extends Resource<HttpRequest> {
 
     public IAPIEnvironment environment() {
         return environment;
+    }
+
+    /**
+     * The id of this request, unique on its computer; every event about it carries it.
+     *
+     * @return The request id.
+     */
+    public int id() {
+        return id;
+    }
+
+    /**
+     * Abort this request: cancel the network work, free its slot in the limiter and drop its outcome. No event is
+     * queued for an aborted request.
+     *
+     * @return Whether the request was still pending. {@code false} if it had already finished (its event is then
+     * already queued) or was aborted before.
+     */
+    public boolean abort() {
+        return tryClose();
     }
 
     public static URI checkUri(String address) throws HTTPRequestException {
@@ -174,15 +196,15 @@ public class HttpRequest extends Resource<HttpRequest> {
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(address, message, null));
+        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(id, address, message, null));
     }
 
     void failure(String message, HttpResponseHandle object) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(address, message, object));
+        if (tryClose()) environment.queueEvent(new CoreEvents.HttpFailure(id, address, message, object));
     }
 
     void success(HttpResponseHandle object) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.HttpSuccess(address, object));
+        if (tryClose()) environment.queueEvent(new CoreEvents.HttpSuccess(id, address, object));
     }
 
     @Override

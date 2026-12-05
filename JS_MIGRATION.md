@@ -968,7 +968,7 @@ Things the later milestones would otherwise have to work around.
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
 - [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
   UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it.
-- [ ] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
+- [x] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
   today `http_success` / `http_failure` only carry the URL, so two requests to one URL cannot be told apart.
 
 Accept: no behaviour visible to programs is lost (StdioLibraryTest, StdioShellTest, gametests green); `ls`/`cat`

@@ -59,12 +59,12 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
             var data = NetworkUtils.toBytes(textFrame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
-            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.address(), ByteBuffer.wrap(data), false));
+            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.id(), websocket.address(), ByteBuffer.wrap(data), false));
         } else if (frame instanceof BinaryWebSocketFrame) {
             var data = NetworkUtils.toBytes(frame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
-            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.address(), ByteBuffer.wrap(data), true));
+            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.id(), websocket.address(), ByteBuffer.wrap(data), true));
         } else if (frame instanceof CloseWebSocketFrame closeFrame) {
             websocket.close(closeFrame.statusCode(), closeFrame.reasonText());
         }

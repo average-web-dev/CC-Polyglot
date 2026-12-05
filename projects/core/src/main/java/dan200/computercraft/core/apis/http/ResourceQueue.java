@@ -42,10 +42,14 @@ public class ResourceQueue<T extends Resource<T>> extends ResourceGroup<T> {
 
         if (!active) return;
 
-        var limit = this.limit.getAsInt();
-        if (limit <= 0 || resources.size() < limit) {
+        // A queued resource may have been closed before its turn; it takes no slot, so try the next one.
+        while (true) {
+            var limit = this.limit.getAsInt();
+            if (limit > 0 && resources.size() >= limit) return;
+
             var next = pending.poll();
-            if (next != null) resources.add(next.get());
+            if (next == null) return;
+            addIfOpen(next.get());
         }
     }
 }

@@ -55,7 +55,7 @@ public class ResourceGroup<T extends Resource<T>> {
 
         var limit = this.limit.getAsInt();
         if (limit <= 0 || resources.size() < limit) {
-            resources.add(resource.get());
+            addIfOpen(resource.get());
             return true;
         }
 
@@ -64,5 +64,13 @@ public class ResourceGroup<T extends Resource<T>> {
 
     public synchronized void release(T resource) {
         resources.remove(resource);
+    }
+
+    /**
+     * Track a started resource. One that was closed in the meantime (a queued request aborted before it got its turn)
+     * is not tracked, as nothing would release it again.
+     */
+    final void addIfOpen(T resource) {
+        if (!resource.isClosed()) resources.add(resource);
     }
 }
