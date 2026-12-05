@@ -46,7 +46,7 @@ public class ReadWriteHandle extends AbstractHandle {
      */
     @Override
     @ScriptFunction
-    public final @Nullable String readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
+    public final @Nullable Object readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
         return super.readLine(withTrailingArg);
     }
 

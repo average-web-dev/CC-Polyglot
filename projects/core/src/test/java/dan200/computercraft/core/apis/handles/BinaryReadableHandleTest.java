@@ -81,6 +81,20 @@ public class BinaryReadableHandleTest {
         assertNull(handle.readLine(Optional.of(true)));
     }
 
+    @Test
+    public void testReadLineBinary() throws ScriptException {
+        var handle = new ReadHandle(new ArrayByteChannel(new byte[]{ 'a', (byte) 0xC3, (byte) 0xA9, '\r', '\n', (byte) 0xFF, '!' }), true);
+        assertArrayEquals(new byte[]{ 'a', (byte) 0xC3, (byte) 0xA9 }, cast(byte[].class, handle.readLine(Optional.empty())));
+        assertArrayEquals(new byte[]{ (byte) 0xFF, '!' }, cast(byte[].class, handle.readLine(Optional.empty())));
+        assertNull(handle.readLine(Optional.empty()));
+    }
+
+    @Test
+    public void testReadLineTextIsUtf8() throws ScriptException {
+        var handle = new ReadHandle(new ArrayByteChannel("h\u00e9\u20ac\n".getBytes(StandardCharsets.UTF_8)), false);
+        assertEquals("h\u00e9\u20ac", handle.readLine(Optional.empty()));
+    }
+
     private static ReadHandle fromLength(int length) {
         var input = new byte[length];
         Arrays.fill(input, (byte) 'A');

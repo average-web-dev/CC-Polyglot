@@ -211,12 +211,14 @@ public abstract class AbstractHandle {
      * Read a line from the file.
      *
      * @param withTrailingArg Whether to include the newline characters with the returned string. Defaults to {@code false}.
-     * @return The read string.
+     * @return The line: a {@code Uint8Array} on a binary-mode handle, otherwise a string (UTF-8); {@code null} at the
+     * end of the file.
      * @throws ScriptException If the file has been closed.
+     * @cc-r.return string | Uint8Array | null
      * @cc.since 1.80pr1.9
      * @cc.changed 1.81.0 `\r` is now stripped.
      */
-    public @Nullable String readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
+    public @Nullable Object readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
         checkOpen();
         boolean withTrailing = withTrailingArg.orElse(false);
         try {
@@ -230,7 +232,7 @@ public abstract class AbstractHandle {
                     // Nothing else to read, and we saw no \n. Return the array. If we saw a \r, then add it
                     // back.
                     if (readRc) stream.write('\r');
-                    return readAnything ? stream.toString() : null;
+                    return readAnything ? lineOf(stream) : null;
                 }
 
                 readAnything = true;
@@ -241,7 +243,7 @@ public abstract class AbstractHandle {
                         if (readRc) stream.write('\r');
                         stream.write(chr);
                     }
-                    return stream.toString();
+                    return lineOf(stream);
                 } else {
                     // We want to skip \r\n, but obviously need to include cases where \r is not followed by \n.
                     // Note, this behaviour is non-standard compliant (strictly speaking we should have no
@@ -255,6 +257,10 @@ public abstract class AbstractHandle {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    private Object lineOf(ByteArrayOutputStream stream) {
+        return binary ? stream.toByteArray() : stream.toString(StandardCharsets.UTF_8);
     }
 
     /**
