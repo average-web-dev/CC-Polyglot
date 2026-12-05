@@ -919,6 +919,25 @@ without asking, pushed for CI; a finished milestone (tests green) is merged into
 agent, and the user merges `phase17` into `master` after review. Open design questions go to the user with 1–3
 proposals while independent work continues.
 
+**Parallel work.** Milestones run in their own sessions / git worktrees where their dependencies allow it; the
+orchestrating session merges finished branches into `phase17` and starts the next wave:
+
+| Wave | Milestones | Needs |
+|---|---|---|
+| 1 | M1 (17.1 module layout; 17.2 binary data, 17.3 codecs, 17.4 HTTP ids in parallel worktrees, merged into `feature/m1-foundations`) | — |
+| 2 | M2 web globals · M3 process model + services · M4 config · M6 devices · M10 games | M1 |
+| 3 | M5 networking (M3 services, M4 config) · M7 shell + help (M3) · M9 audio (M2) | wave 2 |
+| 4 | M8 Linux basics (M7 pipes, metadata) | M7 |
+| 5 | M11 own namespace (everything else merged) | all |
+
+Programs written before M7 get their `usage` metadata in M7. Before a milestone is merged into `phase17` it gets a
+code review (correctness, the definition of done below) and its findings are fixed.
+
+**Gradle in parallel sessions:** only one Gradle build may run at a time on the machine (memory). Every session runs
+Gradle through the shared lock and stops its daemon inside it:
+`flock /tmp/cc-rhino-gradle.lock sh -c './gradlew <tasks>; ./gradlew --stop'`. Long builds (`runGametest`, full
+`test`) run in the background; while waiting, work on TS / docs continues.
+
 **Definition of done (every item)**
 
 - TypeScript (strict ROM tsconfig), ES modules, named exports, MPL-2.0 SPDX header.
