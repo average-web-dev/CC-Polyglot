@@ -966,8 +966,9 @@ Things the later milestones would otherwise have to work around.
   internal names; ROM wrappers carry the public types.
 - [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
-- [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
-  UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it.
+- [x] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
+  UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it. (`CodecAPI`, pure codecs in
+  `core/codec/`, types `types/codec.d.ts`; DFPWM bit-compatible with the speaker.)
 - [ ] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
   today `http_success` / `http_failure` only carry the URL, so two requests to one URL cannot be told apart.
 
