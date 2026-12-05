@@ -12,6 +12,8 @@ import io.netty.channel.nio.NioEventLoopGroup
 import io.netty.channel.socket.SocketChannel
 import io.netty.channel.socket.nio.NioServerSocketChannel
 import io.netty.handler.codec.http.*
+import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame
+import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame
 import io.netty.handler.codec.http.websocketx.WebSocketFrame
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler
@@ -32,6 +34,9 @@ class ServerStats {
 
     /** The number of `/hang` requests whose connection was closed by the client. */
     val hangClosed = AtomicInteger()
+
+    /** The websockets that are open on the server right now. */
+    val websocketsOpen = AtomicInteger()
 
     /** The body of the last request to `/echo`. */
     val lastBody = AtomicReference<ByteArray>()
@@ -73,7 +78,7 @@ class HttpServer(
                                 p.addLast(HttpServerHandler(stats))
                                 p.addLast(WebSocketServerCompressionHandler())
                                 p.addLast(WebSocketServerProtocolHandler("/ws", null, true))
-                                p.addLast(WebSocketFrameHandler(activeConnections))
+                                p.addLast(WebSocketFrameHandler(activeConnections, stats))
                             }
                         },
                     ).bind(0).sync().channel()
@@ -91,7 +96,8 @@ class HttpServer(
 }
 
 /**
- * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/echo` (keeps the request body in [ServerStats.lastBody]), `/hang` (never answers)
+ * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/echo` (keeps the request body in [ServerStats.lastBody]), `/hang` (never answers),
+ * `/info` (the method, headers and body of the request as JSON), `/json`, `/redirect` (to `/`), `/status/201`, `/status/404`, `/status/500`
  * and `/ws` (see [WebSocketFrameHandler])
  */
 private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelInboundHandler<FullHttpRequest>() {
@@ -126,6 +132,21 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
                 hanging = true
                 stats.hangStarted.incrementAndGet()
             }
+            "/info" -> {
+                val headers = request.headers().entries().joinToString(",") { "${jsonString(it.key.lowercase())}:${jsonString(it.value)}" }
+                val body = jsonString(request.content().toString(StandardCharsets.UTF_8))
+                respond(ctx, request, HttpResponseStatus.OK, "{\"method\":${jsonString(request.method().name())},\"headers\":{$headers},\"body\":$body}", "application/json")
+            }
+            "/json" -> respond(ctx, request, HttpResponseStatus.OK, "{\"hello\":\"world\",\"list\":[1,2,3]}", "application/json")
+            "/redirect" -> {
+                val response = DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.FOUND)
+                response.headers().set(HttpHeaderNames.LOCATION, "/")
+                HttpUtil.setContentLength(response, 0)
+                sendHttpResponse(ctx, request, response, true)
+            }
+            "/status/201" -> respond(ctx, request, HttpResponseStatus.CREATED, "created", "text/plain")
+            "/status/404" -> respond(ctx, request, HttpResponseStatus.NOT_FOUND, "nothing here", "text/plain")
+            "/status/500" -> respond(ctx, request, HttpResponseStatus.INTERNAL_SERVER_ERROR, "broken", "text/plain")
             else -> sendHttpResponse(ctx, request, DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.NOT_FOUND))
         }
     }
@@ -133,6 +154,26 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
     override fun channelInactive(ctx: ChannelHandlerContext) {
         if (hanging) stats.hangClosed.incrementAndGet()
         super.channelInactive(ctx)
+    }
+
+    private fun jsonString(text: String): String {
+        val out = StringBuilder("\"")
+        for (c in text) {
+            when {
+                c == '"' -> out.append("\\\"")
+                c == '\\' -> out.append("\\\\")
+                c < ' ' -> out.append("\\u%04x".format(c.code))
+                else -> out.append(c)
+            }
+        }
+        return out.append('"').toString()
+    }
+
+    private fun respond(ctx: ChannelHandlerContext, request: FullHttpRequest, status: HttpResponseStatus, body: String, type: String) {
+        val response = DefaultFullHttpResponse(request.protocolVersion(), status, Unpooled.wrappedBuffer(body.toByteArray(StandardCharsets.UTF_8)))
+        response.headers().set(HttpHeaderNames.CONTENT_TYPE, type)
+        HttpUtil.setContentLength(response, response.content().readableBytes().toLong())
+        sendHttpResponse(ctx, request, response, true)
     }
 
     private fun handleIndex(ctx: ChannelHandlerContext, request: FullHttpRequest) {
@@ -151,10 +192,10 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
         ctx.fireChannelRead(request.retain())
     }
 
-    private fun sendHttpResponse(ctx: ChannelHandlerContext, request: FullHttpRequest, response: FullHttpResponse) {
+    private fun sendHttpResponse(ctx: ChannelHandlerContext, request: FullHttpRequest, response: FullHttpResponse, keepBody: Boolean = false) {
         // Generate an error page if response getStatus code is not OK (200).
         val responseStatus = response.status()
-        if (responseStatus.code() != 200) {
+        if (responseStatus.code() != 200 && !keepBody) {
             ByteBufUtil.writeUtf8(response.content(), responseStatus.toString())
             HttpUtil.setContentLength(response, response.content().readableBytes().toLong())
         }
@@ -168,14 +209,21 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
 }
 
 /**
- * A basic WS server which just sends back the original message.
+ * A basic WS server: a text message comes back in upper case, except `close` (the server closes with code 4001 and the
+ * reason `bye`) and `binary` (answered with the bytes 1, 2, 3); a binary message comes back unchanged.
  */
-private class WebSocketFrameHandler(private val activeConnections: MutableSet<Channel>) : SimpleChannelInboundHandler<WebSocketFrame>() {
+private class WebSocketFrameHandler(private val activeConnections: MutableSet<Channel>, private val stats: ServerStats) : SimpleChannelInboundHandler<WebSocketFrame>() {
     override fun channelRead0(ctx: ChannelHandlerContext, frame: WebSocketFrame) {
         if (frame is TextWebSocketFrame) {
             // Send the uppercase string back.
             val request = frame.text()
-            ctx.channel().writeAndFlush(TextWebSocketFrame(request.uppercase()))
+            when (request) {
+                "close" -> ctx.channel().writeAndFlush(CloseWebSocketFrame(4001, "bye")).addListener(ChannelFutureListener.CLOSE)
+                "binary" -> ctx.channel().writeAndFlush(BinaryWebSocketFrame(Unpooled.wrappedBuffer(byteArrayOf(1, 2, 3))))
+                else -> ctx.channel().writeAndFlush(TextWebSocketFrame(request.uppercase()))
+            }
+        } else if (frame is BinaryWebSocketFrame) {
+            ctx.channel().writeAndFlush(BinaryWebSocketFrame(frame.content().retain()))
         } else {
             throw UnsupportedOperationException("unsupported frame type: ${frame.javaClass.name}")
         }
@@ -186,6 +234,7 @@ private class WebSocketFrameHandler(private val activeConnections: MutableSet<Ch
             // Channel upgrade to websocket, remove HttpServerHandler.
             ctx.pipeline().remove(HttpServerHandler::class.java)
             activeConnections.add(ctx.channel())
+            stats.websocketsOpen.incrementAndGet()
         } else {
             super.userEventTriggered(ctx, evt)
         }
@@ -193,6 +242,6 @@ private class WebSocketFrameHandler(private val activeConnections: MutableSet<Ch
 
     override fun channelInactive(ctx: ChannelHandlerContext) {
         super.channelInactive(ctx)
-        activeConnections.remove(ctx.channel())
+        if (activeConnections.remove(ctx.channel())) stats.websocketsOpen.decrementAndGet()
     }
 }

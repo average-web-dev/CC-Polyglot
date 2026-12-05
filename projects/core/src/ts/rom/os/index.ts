@@ -52,7 +52,7 @@ if (label) klog('info', `Label: ${label}`);
 // module's name (the `redstone` program, the native `redstone` module).
 // Programs of one kind of device live in /rom/bin/<device> and are on PATH only there.
 const deviceDir: Record<string, string | undefined> = { turtle: '/rom/bin/turtle', command: '/rom/bin/command' };
-env.set('PATH', [deviceDir[device], '/rom/os/bin', '/rom/bin'].filter((dir) => dir !== undefined).join(':'));
+env.set('PATH', [deviceDir[device], '/rom/os/bin', '/rom/bin', '/rom/games'].filter((dir) => dir !== undefined).join(':'));
 require.paths = ['/rom/lib'];
 klog('ok', 'PATH: ' + env.get('PATH'));
 klog('ok', 'Module paths: ' + require.paths.join(', '));

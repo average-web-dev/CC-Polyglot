@@ -121,6 +121,12 @@ class StdioLibraryTest {
         run("devices.js");
     }
 
+    /** The config module and program, and the keys the ROM defines (#69). */
+    @Test
+    void config() {
+        run("config.js");
+    }
+
     /** The peripheral module: devices by id, side or /dev path (#61). */
     @Test
     void peripheral() {
@@ -148,6 +154,12 @@ class StdioLibraryTest {
         run("vi.js");
     }
 
+    /** The rules of the games (worm, falling, paint), without a terminal. */
+    @Test
+    void games() {
+        run("games.js");
+    }
+
     /** Node's events, os and path, the event bus in system, the ROM wrappers around native modules (#62). */
     @Test
     void modules() {
@@ -164,5 +176,29 @@ class StdioLibraryTest {
     @Test
     void interop() {
         run("interop.js", "interop-lib.js");
+    }
+
+    /** TextEncoder, TextDecoder, atob / btoa and the Uint8Array base64 / hex methods (M2). */
+    @Test
+    void encoding() {
+        run("encoding.js");
+    }
+
+    /** URL and URLSearchParams (M2). */
+    @Test
+    void url() {
+        run("url.js");
+    }
+
+    /** DOMException, Event, EventTarget, AbortController / AbortSignal, the {@code signal} of timers/promises (M2). */
+    @Test
+    void abort() {
+        run("abort.js");
+    }
+
+    /** structuredClone (M2). */
+    @Test
+    void structuredClone() {
+        run("structured-clone.js");
     }
 }

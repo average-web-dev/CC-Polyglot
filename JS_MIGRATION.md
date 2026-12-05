@@ -447,7 +447,7 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
 #### Tier 2 — OS layer + shell (depends on Tier 0–1)
 
 - [x] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, boot menu (disks with `boot.js`), `require.paths`, the Node globals (`process`, `console`, timers, #34/#45), boots `/rom/os`
-- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
+- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
 - [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M7: completion from program `usage` metadata and `complete()` exports
 - [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M7
 
@@ -980,13 +980,17 @@ codecs tested against known vectors; two concurrent `fetch`-level requests to th
 
 ### M2 — Web-standard globals
 
-- [ ] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
-- [ ] **17.6** `URL` / `URLSearchParams`
-- [ ] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
-  `signal` in `timers/promises`
-- [ ] **17.8** `structuredClone`
-- [ ] **17.9** `fetch`, `Request`, `Response`, `Headers`
-- [ ] **17.10** `WebSocket` (WHATWG)
+- [x] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026) — `rom/lib/internal/encoding.ts`
+  over `internal/codec`; the ES2026 methods are installed lazily on `Uint8Array`
+- [x] **17.6** `URL` / `URLSearchParams` — `rom/lib/internal/url.ts`, the URL Standard's basic URL parser (hosts: IDNA is
+  NFKC + lower-case + Punycode, not the full UTS #46 tables)
+- [x] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
+  `signal` in `timers/promises` — `rom/lib/internal/dom.ts`
+- [x] **17.8** `structuredClone` — `rom/lib/internal/structured_clone.ts`
+- [x] **17.9** `fetch`, `Request`, `Response`, `Headers` — `rom/lib/internal/fetch.ts` over `internal/http` (no streams,
+  `Blob` or `FormData`; `redirected` is always false)
+- [x] **17.10** `WebSocket` (WHATWG) — `rom/lib/internal/websocket.ts` (plus `MessageEvent`, `CloseEvent`; binary messages
+  are `ArrayBuffer`s, `close()` sends no closing handshake)
 
 Globals are installed lazily (a getter that loads the module on first use), so boot time does not grow.
 Accept: spec-style unit tests per API (encoding round trips, URL parsing incl. relative / IPv6 / search params,
@@ -1018,8 +1022,8 @@ a pipe sees `isTTY === false`.
 
 ### M4 — Configuration
 
-- [ ] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
-- [ ] **17.18** `config` program
+- [x] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
+- [x] **17.18** `config` program
 
 Accept: typed, validated values with defaults; persisted; change event across programs; ROM config keys defined in
 their modules (JS_ROM_FEATURES.md → "Config keys").
@@ -1083,7 +1087,7 @@ Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming
 
 ### M10 — Games
 
-- [ ] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
+- [x] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations; on `PATH`)
 
 Accept: they adapt to the terminal size, work with keyboard (and mouse where it makes sense), end cleanly.
 

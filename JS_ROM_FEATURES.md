@@ -20,7 +20,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
-| `rom/games/` | games, on `PATH` (planned) |
+| `rom/games/` | games, on `PATH` |
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
 | `rom/services/` | system service units (planned) |
 | `rom/man/` | long-form manual pages (planned) |
@@ -32,7 +32,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
    `require.paths` (`/rom/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
    requires `/rom/os`.
 2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
-   (`/rom/os/bin:/rom/bin`), runs a shell on every console that is shown and not used (`console_show` /
+   (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
 3. **Planned (M3)**: before the first shell, init starts the enabled services in dependency order; `motd` is shown
    by the console login (M7). There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program
@@ -257,10 +257,17 @@ that dig and fight, `Stop`), `internal/equip.ts`.
 
 `hello`, `paint` (`.nfp`, mouse, palette, save), `worm` (snake), `falling` (falling-block puzzle). Original
 implementations in the spirit of CC's programs, colour terminals; they adapt to the terminal size.
+Implemented: rules are pure modules in `rom/lib/internal/games/` (`worm`, `falling`, `paint`; `canvas` = row-diffing blit
+buffer, `app` = argument check, alternate screen, quit/direction keys); the programs in `rom/games/` are event driven
+(stdin `'keydown'` / `'mouse'`, stdout `'resize'`, a 50 ms `setInterval`). Keys: `q` / Ctrl+C quit (`paint` warns about
+unsaved changes on `q`), `p` pauses, arrows / WASD / hjkl move. `paint [file.nfp]`: mouse left draws, right erases,
+palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / redo, `s` save, `o` open, `v` pen down.
 
 ---
 
-## Config keys (planned)
+## Config keys
+
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `edit.tabSize`. The rest are defined when their module arrives (`motd` with the login, `net` with M5 `dgram`, `gps` with M5).
 
 | Key | Type | Default | Used by |
 |---|---|---|---|
@@ -277,7 +284,7 @@ Native events are `@Event` records (`EventMap`); keys, mouse and paste are inter
 TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id), `tty_resize`, `console_show`,
 `tty_released`, `process_start` / `process_end`, `peripheral` / `peripheral_detach` (device ids), `disk` /
 `disk_eject`, `monitor_touch`, `modem_message`, `http_*` / `websocket_*`, `speaker_audio_empty`, `file_transfer`,
-`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. Planned: `config_change`,
+`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. `config_change` (the `config` module, a custom event on the bus). Planned:
 `service_state`.
 
 ## Coordinates
