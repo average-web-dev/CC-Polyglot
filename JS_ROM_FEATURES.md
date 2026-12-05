@@ -16,13 +16,13 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | Path | Contents |
 |---|---|
 | `bios.ts` → `/bios.js` | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/os` |
-| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, consoles (getty-like), later services |
+| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
 | `rom/games/` | games, on `PATH` (planned) |
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
-| `rom/services/` | system service units (planned) |
+| `rom/services/` | system service units (read by init; none shipped yet) |
 | `rom/man/` | long-form manual pages (planned) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
@@ -34,9 +34,10 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
    (`/rom/os/bin:/rom/bin`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
-3. **Planned (M3)**: before the first shell, init starts the enabled services in dependency order; `motd` is shown
-   by the console login (M7). There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program
-   that should run at boot is a service.
+3. Before the first shell, init starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
+   (#68); a unit that fails is reported and never holds up the boot. `motd` is shown by the console login (M7).
+   There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program that should run at boot is
+   a service (`systemctl enable <program>`).
 
 ## Lua ROM → CC: Rhino
 
@@ -171,12 +172,17 @@ Limits: input is not compiled by Babel; blocking calls only in expressions; glob
 
 Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows the program conventions above.
 
-#### M3 — services
+#### M3 — services (done, #68)
 
 - **`systemctl`** `start | stop | restart | reload | status | enable | disable | list | logs [-f] [name]`;
   `enable <program> [--restart=no|on-failure|always] [--after=unit] [-- args…]` creates `/etc/services/<name>.json`
   when the name is a program path instead of a unit. `status` shows state, pid, uptime, restarts and the last log
-  lines.
+  lines. Also `--name=<unit>` and `--now` (enable and start / disable and stop); `logs -n <lines>`.
+- **`ps`** shows PGID, STAT (`R` / `T` stopped, `s` session leader), `?` as the TTY of a service or detached program,
+  and the service's name; **`kill`** takes every signal (`-STOP`, `-CONT`, `-HUP`, …) and process groups
+  (`kill -- -<pgid>`).
+- **bash**: Ctrl+Z stops the foreground command (`[1]+  Stopped …`), `fg` continues it; programs ended by Ctrl+C are
+  not reported.
 
 #### M4 — configuration
 
