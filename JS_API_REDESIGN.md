@@ -10,10 +10,13 @@ Redesign of the `*API.java` surfaces for the Rhino/JS version — Node.js-orient
 callback variants and an engine-generated promise flavour of every module (`require('<module>/promises')`, see
 [Async model](#async-model-promises)).
 
-Source: analysis of `FSAPI`, `OSAPI`, `HTTPAPI`, `TermAPI`/`TermMethods`,
-`RedstoneAPI`/`RedstoneMethods`, `PeripheralAPI`, `TurtleAPI`, `CommandAPI`, `PocketAPI`.
+Started from an analysis of CC: Tweaked's `FSAPI`, `OSAPI`, `HTTPAPI`, `TermAPI`, `RedstoneAPI`, `PeripheralAPI`,
+`TurtleAPI`, `CommandAPI` and `PocketAPI`; it now describes the implemented surface. APIs that are decided but not
+built yet are collected under [Planned: ROM completion (Phase 17)](#planned-rom-completion-phase-17).
 
-The new structure does **not** need to stay compatible with the old Lua API.
+The new structure does **not** need to stay compatible with the old Lua API, and breaking changes are fine before
+the first release. The compatibility layer (#33) is for **Java mods** that expect CC: Tweaked's mod API, not for Lua
+programs or Lua file formats.
 
 ---
 
@@ -24,8 +27,9 @@ The new structure does **not** need to stay compatible with the old Lua API.
 | **Multiple return values** | Lua can `return x, y` | JS cannot → **object** `{x, y}` or **array** `[x, y]`. Biggest incompatibility. |
 | **Async** | Events/`pullEvent` | Thread-blocking by default; **error-first callback** `(err, result) => …` where Node has one; **Promises** via `require('<module>/promises')` |
 | **Errors** | `nil, "msg"` pattern | Real errors → `throw new Error()`. "Expected" failure (e.g. `turtle.forward` into a wall) → result object |
-| **Binary data** | string of bytes | `Buffer` / `Uint8Array` |
+| **Binary data** | string of bytes | `Uint8Array` (ES); no Node `Buffer` |
 | **Sync suffix** | – | Blocking variant is named `…Sync` (Node convention), callback variant without suffix |
+| **Which API?** | – | **Standard first:** an ECMAScript or web-platform API if one exists (`fetch`, `TextEncoder`, `URL`, `Audio`, …), otherwise Node's, only otherwise an own design |
 
 Chosen default conventions (overridable):
 - Result of "can-fail" actions = `{success: boolean, reason?: string}`
@@ -103,9 +107,9 @@ can carry extra properties, which `JSMethodBridge` / `JSErrors` copy onto the JS
 
 | Function | Parameters | Return |
 |---|---|---|
-| `read` | `count?` | `string \| Buffer \| number \| null` |
+| `read` | `count?` | `string \| Uint8Array \| number \| null` |
 | `readLine` | `withTrailing?` | `string \| null` |
-| `readAll` | – | `string \| Buffer` |
+| `readAll` | – | `string \| Uint8Array` |
 | `write` | `data` | `void` |
 | `seek` | `whence?, offset?` | `number` (new position) |
 | `flush` | – | `void` |
@@ -134,10 +138,18 @@ env, cwd and exit codes (see [Node-style stdio](#node-style-stdio-process-consol
 
 ## `system` — computer control & info
 
-Trimmed down: date/time removed (→ `new Date()`), only the MC-specific in-game values remain.
+A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed down: date/time removed
+(→ `new Date()`), only the MC-specific in-game values remain; it adds the process table (#60).
 
 | Function | Parameters | Return | Note |
 |---|---|---|---|
+| `sleep` | `ticks` | `void` | **blocking**; `system/promises` for a promise |
+| `yield` | – | `void` | let other threads and events run |
+| `getHost` | – | `string` | e.g. `ComputerCraft 1.x (Minecraft 1.21.1)` |
+| `formatTime` | `time, twentyFourHour?` | `string` | in-game time as `"6:30 PM"` / `"18:30"` |
+| `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
+| `on` / `once` / `off` | `'processStart' \| 'processEnd', listener` | the module | |
+| `Signal` | – | `{ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 }` | for `process.kill` / `child.kill` |
 | `shutdown` | – | `void` | Lifecycle |
 | `reboot` | – | `void` | Lifecycle |
 | `getComputerID` | – | `number` | kept |
@@ -155,8 +167,11 @@ JS. Only the **in-game** values are MC-specific and must stay.
 
 ## `events` — event bus (global singleton)
 
+> **Moving (Phase 17, M1):** the bus moves into `system` (`system.on('redstone', …)`, `system.emit`, …) and
+> `require('events')` becomes Node's `events` module (`EventEmitter`). The semantics below stay.
+
 > **Note:** Node's `events` module exports the `EventEmitter` **class**. Here `events` is
-> deliberately a **global singleton emitter** for the computer's events. There is deliberately no public
+> (until M1) a **global singleton emitter** for the computer's events. There is deliberately no public
 > `pullEvent`/`queueEvent`: blocking APIs wait for their own events internally, and a program reacts to events
 > through listeners.
 
@@ -183,7 +198,7 @@ unchanged, and `emit` returns whether there were any. Details:
 - **Own listeners may block.** Listeners of the emitting thread or of a thread it belongs to (e.g. the program that
   started it with `parallel`) run as part of the caller and may block (`turtle.dig()`, `sleep`, …), which blocks the
   caller; `emit` returns once they have all finished. An error they throw is thrown from `emit` (remaining listeners
-  are skipped, as in Node), and Ctrl+T reaches them like any blocking call of the caller. (`emit` is implemented in
+  are skipped, as in Node), and Ctrl+C reaches them like any blocking call of the caller. (`emit` is implemented in
   JS for this, so that a continuation can be captured through it.)
 - **Listeners of other threads** (another program) run as their own thread and cannot block: blocking calls throw a
   clear error — defer such work with `setImmediate` or use a `/promises` module. An error there fails that program
@@ -225,7 +240,7 @@ native timer queue (`JSTimers` in the event loop, reached through the engine-int
 - **Order**: timers run in due-time order, timers due in the same tick in creation (re-arm) order; each callback is
   followed by its microtasks. Every pending timer has one CC timer; an interval re-arms after each run.
 - **Threads**: like `events.on` listeners, a callback runs in the thread that created the timer, may block, and is
-  discarded when that thread is stopped (Ctrl+T, `parallel` stop, the end of a shell job).
+  discarded when that thread is stopped (Ctrl+C, `parallel` stop, the end of a shell job).
 - **`Timeout`**: `ref()`/`unref()`/`hasRef()` (a ref'd pending timer keeps a shell job alive, see
   [job lifetime](#job-lifetime-46)), `refresh()` (restarts the countdown; re-arms a fired timeout), `close()`,
   `[Symbol.toPrimitive]()` → numeric id. `Immediate`: `ref`/`unref`/`hasRef` (a pending immediate always runs).
@@ -248,15 +263,8 @@ it). Plain pending promises and `events.on` listeners do not keep it alive. If `
 (`async main`, #44), a rejection is the program's error (exit code 1); a fulfilment value is not an exit code (use
 `process.exitCode`). When nothing is left — or on `process.exit()` (from anywhere) — the job's thread is
 **stopped**: leftover listeners, unref'd timers, promise reactions and background threads are discarded, so nothing
-of the program runs or prints after the prompt. Ctrl+T reaches the wait like any blocking call. A program that
-should outlive its job (a daemon) is not supported yet.
-
----|---|---|---|
-| `setTimeout` | `cb, ms` | `number` (id) | preferred over `startTimer` |
-| `setInterval` | `cb, ms` | `number` (id) | |
-| `clearTimeout` | `id` | `void` | |
-| `clearInterval` | `id` | `void` | |
-| `sleep` | `seconds` | `void` | **blocking**, CC extension (deliberately absent in Node) |
+of the program runs or prints after the prompt. Ctrl+C reaches the wait like any blocking call. A program that
+should outlive its job (a daemon) is not supported; long-running programs become services (Phase 17).
 
 ---
 
@@ -265,8 +273,8 @@ should outlive its job (a daemon) is not supported yet.
 There are no `print`/`write` globals. Like Node, the globals are `require` (engine), `process` and `console`
 (installed by the bios); `require('process')` / `require('console')` return the same objects. All four modules are
 TypeScript in the ROM (`/rom/lib`), ported from Node's JS sources, and resolve as "ROM core modules": before
-`require.paths`, also with a `node:` prefix (`require('node:readline')`). Things a computer does not have (pid,
-signals, memory usage, colour inspection, …) are absent rather than faked.
+`require.paths`, also with a `node:` prefix (`require('node:readline')`). Things a computer does not have (memory
+usage, CPU usage, users, …) are absent rather than faked.
 
 ### `process`
 
@@ -277,23 +285,22 @@ signals, memory usage, colour inspection, …) are absent rather than faked.
 | `argv`, `argv0`, `execArgv` | `['bash', '/path/program.js', ...args]` while bash runs a program (`argv.slice(2)` = arguments) |
 | `env` | live view of the `env` module (`PATH`: the program directories, separate from `require.paths`); values are strings |
 | `cwd()`, `chdir(dir)` | the shell's working directory; Node errors (`ENOENT`, `ENOTDIR`) |
-| `exit([code])`, `exitCode` | ends the running program (throws a signal bash catches; also works from listeners and if caught, as the job is marked as exiting); outside a program (bios/shell) it shuts the computer down |
+| `exit([code])`, `exitCode` | ends the calling program at once, as in Node, also from a callback or another thread while its main code blocks; `on('exit', (code) => …)` / `once` / `off` run before it ends |
+| `pid`, `ppid`, `kill(pid, signal = SIGTERM)` | the program's job id and its parent's (#60); `kill` ends another program and its children (exit code 128 + signal). Signals are not catchable yet (Phase 17: `process.on('SIGTERM')`) |
 | `platform` | `'computercraft'` |
 | `nextTick(fn, ...args)` | microtask |
 | `hrtime([prev])`, `hrtime.bigint()`, `uptime()` | `Date.now()`-based (millisecond resolution); `uptime` = `system.clock()` |
 | `emitWarning(msg[, type])` | prints `"Warning: msg"` to stderr |
 
-**Thread ownership / foreground model.** The terminal driver's `char`/`key`/`paste` listeners are registered by the
-bios (root thread) before anything else, so they run first for every event and translate it once.
-`process.stdin.on(...)` registers *native* listeners in the calling thread, which pick up what the driver produced:
-a program's stdin handlers therefore belong to the program — they may block, and Ctrl+T / stopping the program
-discards them. bash runs every program as a **job**, like a child process: a fresh stdin (cooked, not flowing),
-`process.argv` set, the cursor hidden until the program reads input, the working directory restored afterwards. After
-`main()` returns the job keeps running while it reads stdin (stdin listeners and stdin not paused) — exactly when
-Node would keep the process alive — so Node-style programs (`rl.on('line', …)`, then return) work; they end with
-`rl.close()`, `process.stdin.pause()` or `process.exit()`. The job's leftover stdin listeners are closed when it ends,
-and the shell's terminal state (raw mode, flowing) is restored. `main(args, cwd)` stays supported; it receives the
-same values as `process.argv.slice(2)` / `process.cwd()`.
+**Jobs and threads.** Every program runs as a **job** (`/rom/lib/internal/tty`) on its own TTY (#50): the job is
+the context of the program's thread, so `process` always means the calling program. `process.stdin.on(...)`
+registers native listeners in the calling thread: a program's stdin handlers belong to the program — they may block,
+and Ctrl+C / stopping the program discards them. After `main()` returns the job keeps running while it has ref'd
+pending work (stdin it reads, timers, …) — exactly when Node would keep the process alive — so Node-style programs
+(`rl.on('line', …)`, then return) work; they end with `rl.close()`, `process.stdin.pause()` or `process.exit()`.
+When the job ends, its TTY modes (raw, mouse, bracketed paste, alternate screen) are reset. `main(args, cwd)` stays
+supported; it receives the same values as `process.argv.slice(2)` / `process.cwd()`. Programs are started through
+`child_process` (`spawn`/`spawnSync`/`exec`/`execSync`) or `os.run`.
 
 ### `console`
 
@@ -380,38 +387,14 @@ async function confirm(): Promise<boolean> {
 
 ---
 
-## `http` — Node `http`/`https` style
+## `http` — native, low level
 
-A `fetch()`-style API would be possible on top of the async model (#35) but is not implemented. Callback + blocking
-variant; `require('http/promises')` returns promises of the same results.
-
-| Function | Parameters | Return | Kind |
-|---|---|---|---|
-| `requestSync` | `url, {method?, body?, headers?, binary?, timeout?, redirect?}` | `Response` (below) | **blocking** |
-| `request` | `opts, (err, res) => …` | `void` | callback |
-| `get` | `url, (err, res) => …` | `void` | callback shortcut |
-| `getSync` | `url` | `Response` | blocking |
-| `checkURLSync` | `url` | `boolean` | blocking |
-| `websocket` | `url, opts?` | `WebSocket` (below) | returns immediately, events async |
-
-### `Response` object
-
-| Field/method | Type |
-|---|---|
-| `status` | `number` |
-| `headers` | `object` |
-| `ok` | `boolean` |
-| `text()` | `string` |
-| `json()` | `any` |
-| `buffer()` | `Buffer` |
-
-### `WebSocket` object (browser/`ws`-compatible, EventEmitter)
-
-| Function | Parameters | Return |
-|---|---|---|
-| `send` | `data` | `void` |
-| `on` | `"message"\|"close"\|"open", cb` | `void` |
-| `close` | – | `void` |
+The native module is CC's HTTP API with records instead of tuples: `request(options | url, …)` and
+`websocket(options | url, headers?)` start a request and return a `Result` (rejected URLs fail at once); the outcome
+arrives as the `http_success` / `http_failure` / `websocket_success` / `websocket_failure` events with an
+`HttpResponseHandle` (a `ReadHandle` plus `getResponseCode()` → `HttpStatus`, `getResponseHeaders()`) or a
+`WebsocketHandle` (`send`, `receive(timeout?)`, `close`). `checkURL(url)` → `Result`. Programs should not use it
+directly: the web-standard **`fetch`** and **`WebSocket`** globals are built on it (Phase 17, see below).
 
 ---
 
@@ -483,17 +466,7 @@ through `IComputerAccess.attachDevice` / `detachDevice`. Events (`peripheral`, `
 | `on` / `once` / `off` | `'attach' \| 'detach', listener(device)` | the module |
 
 `/dev` (`DevMount`) holds a character device per device, named by the OS (lowest free number per type).
-
----|---|---|---|
-| `getNames` | – | `string[]` | same |
-| `isPresent` | `side` | `boolean` | same |
-| `getType` | `side` | `string[] \| null` | was cons-array |
-| `hasType` | `side, type` | `boolean \| null` | same |
-| `getMethods` | `side` | `string[] \| null` | same |
-| `call` | `side, method, ...args` | `any` (array if multiple) | MethodResult |
-| `wrap` | `side` | `object \| null` (proxy with methods) | previously only in Lua CraftOS |
-
-`wrap()` is the most JS-friendly form: `const m = peripheral.wrap("right"); m.someMethod()`.
+`wrap()` is the most JS-friendly form: `const m = peripheral.wrap('/dev/monitor0'); m.setTextScale(0.5)`.
 
 ---
 
@@ -524,10 +497,11 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
 | `equipLeft` / `equipRight` | – | `{success, reason?}` |
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` |
+| `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
+| `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
+| `getChargeRate` / `setChargeRate`, `getDischargeRate` / `setDischargeRate`, `getMaxChargeRate` / `getMaxDischargeRate` | – / `rate` | `number` / `void` |
 
-> **Alternative to `{success, reason}`:** tuple `[ok, reason]` for `const [ok] = turtle.forward()`.
-> Downside: `if (turtle.forward())` is always truthy with either variant → needs clear docs.
-> Recommendation: `{success, reason}`.
+`if (turtle.forward())` is always truthy: test `.success`.
 
 ---
 
@@ -624,7 +598,7 @@ promises keeps working if Rhino ever gains `async`/`await`.
   runs as that thread, and never once that thread has been stopped. An operation started through `/promises` belongs
   to the calling thread; if that thread is stopped, the operation is discarded and its promise rejects with
   `Error("Terminated")` — invisible to the stopped thread itself (its reactions don't run), but other threads awaiting
-  the promise don't hang. Ctrl+T reaches a foreground thread blocked in `async.unwrap` like any other blocking call;
+  the promise don't hang. Ctrl+C reaches a foreground thread blocked in `async.unwrap` like any other blocking call;
   pending `/promises` operations are not terminated directly, but end with their thread.
 - **Unhandled rejections:** a promise rejected without a handler by the end of the microtask drain is reported, as in
   Node. If the thread that created it is still running, it fails with `Error("Unhandled promise rejection: <msg>")`
@@ -673,11 +647,12 @@ async function mine(): Promise<number> {
 2. **`os` broken apart** into **`system`** (computer control + in-game time), **`events`**
    (event bus, emitter preferred), and global **`setTimeout`/`setInterval`**. `date`,
    `dateString` and `utc`/`local` dropped (→ `Date`).
-3. **`http`:** `request`/`get` as callback + `…Sync` blocking, `Response` object with
-   `.json()/.text()/.buffer()`, `WebSocket` as an EventEmitter.
+3. **`http`:** stays a low-level native module; programs use the web-standard `fetch` / `WebSocket` (Phase 17).
 4. **Tuples → objects everywhere:** `getCursorPos`→`{x,y}`, `getBlockPosition`→`{x,y,z}`,
    turtle/pocket→`{success, reason}`.
 5. **`term` coordinates 0-based** (JS-idiomatic, diverging from CC).
+6. **No native `term`:** TTYs, a terminal emulator and the ROM `Term` over ANSI (#50).
+7. **Devices by id** and `/dev` instead of sides (#61); **processes** with pids and signals (#60).
 
 ## Decisions
 
@@ -687,3 +662,115 @@ async function mine(): Promise<number> {
 - **(d)** computer control named **`system`** ✅ (`process` is Node's process object, see #34)
 - **(e)** no `print`/`write` globals: Node-style `console` / `process` globals and `util` / `readline` ROM modules ✅
   (#34)
+- **(f)** standard first: ES / web-platform API, then Node, then own design ✅ (2026-12-05)
+- **(g)** binary data is `Uint8Array`; no Node `Buffer` ✅
+- **(h)** no Lua file or wire formats (settings, rednet, audio are redesigned); #33 targets Java mods only ✅
+- **(i)** no startup scripts: boot-time programs are services ✅ (Phase 17)
+- **(j)** every native module is internal with a ROM wrapper; public module names mean what they mean in Node
+  (`events`, `os`, `http`) ✅ (Phase 17, M1)
+- **(k)** program metadata (`usage`) only for programs exporting `main` ✅
+- **(l)** CC: Rhino runs next to CC: Tweaked: mod id `cc_rhino`, Java `dev.averagewebdev.ccrhino`, no shared state;
+  only the compatibility layer (#33) uses `dan200.computercraft.api` ✅ (Phase 17, M11)
+
+---
+
+## Planned: ROM completion (Phase 17)
+
+Decided 2026-12-05; milestones and acceptance criteria in `JS_MIGRATION.md` → Phase 17, program specs in
+`JS_ROM_FEATURES.md`. Not implemented yet.
+
+### Module layout (M1)
+
+| Public module | Today | After M1 |
+|---|---|---|
+| `events` | native CC event bus | Node's `events` (`EventEmitter`, `once`, `on`); the bus is `system.on` / `once` / `off` / `emit` / `listenerCount` |
+| `os` | ROM, `os.run` | Node's `os`: `hostname()`, `uptime()`, `platform()`, `type()`, `release()`, `arch()`, `EOL`, `homedir()`, `tmpdir()`, `constants.signals`; `run` moves to `child_process` |
+| `http` | native CC HTTP | `internal/http`; programs use `fetch` / `WebSocket` |
+| `fs`, `path`, `redstone`, `turtle`, `pocket`, `commands`, `screen`, `parallel`, `async`, `peripheral`, `system` | native (some with a ROM wrapper) | ROM wrappers over `internal/<name>`; the wrapper owns the public types and conversions |
+
+The engine-generated `<module>/promises` modules move with them: a ROM wrapper re-exports the internal promise
+flavour (or provides its own, like `readline/promises`).
+
+Binary values cross the Java boundary as `Uint8Array` (`byte[]` / `ByteBuffer` both ways); codecs with per-byte
+loops (UTF-8, base64, hex, DFPWM) are native (`internal/codec`). Native HTTP requests get a handle with an id and
+`abort()`, and their events carry the id.
+
+### Process model (M3)
+
+- A job's stdin / stdout / stderr are streams (TTY, pipe or file) plus an optional controlling TTY.
+- Signals are delivered to processes with Node's default actions and are catchable (`process.on('SIGTERM')`, …);
+  process groups and a foreground group per TTY (Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`); a stopped process's thread
+  tree is suspended until `SIGCONT`.
+
+### Web-standard globals (M2)
+
+Installed by the bios like `console` (and pinned by `JSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
+unless Rhino has them natively:
+
+| Global | Standard | Notes |
+|---|---|---|
+| `TextEncoder` / `TextDecoder` | WHATWG Encoding | UTF-8; decoder also `latin1` (= `windows-1252` label set), `fatal`, `ignoreBOM`, `stream` |
+| `atob` / `btoa` | HTML | Latin-1 strings, `InvalidCharacterError` as a `DOMException` |
+| `Uint8Array.fromBase64` / `fromHex`, `#toBase64` / `#toHex`, `#setFromBase64` / `#setFromHex` | ES2026 | `alphabet: 'base64url'`, `omitPadding`, `lastChunkHandling` |
+| `URL` / `URLSearchParams` | WHATWG URL | parsing, relative resolution, `searchParams`, `URL.canParse` |
+| `AbortController` / `AbortSignal` | DOM | `abort(reason)`, `AbortSignal.timeout(ms)` / `any([…])`, `throwIfAborted`; `timers/promises` and `fetch` take `signal` |
+| `Event` / `EventTarget` / `DOMException` | DOM | minimal, enough for the above and `WebSocket` / `Audio` |
+| `structuredClone` | HTML | plain data, `Map`/`Set`/`Date`/`RegExp`/typed arrays, cycles; `DataCloneError` otherwise |
+| `fetch`, `Request`, `Response`, `Headers` | WHATWG Fetch | over native `http`: `method`, `headers`, `body` (string, `Uint8Array`, `URLSearchParams`), `redirect`, `signal`; `Response.text()` / `json()` / `arrayBuffer()` / `bytes()`, `ok`, `status`, `statusText`, `headers`, `url`, `redirected`; `Response.json()` static. Network errors reject with `TypeError('fetch failed', { cause })` |
+| `WebSocket` | WHATWG WebSockets | `open`/`message`/`error`/`close` events and `on…` properties, `send(string \| Uint8Array)`, `close(code?, reason?)`, `readyState`, `binaryType` (`'arraybuffer'`) |
+
+Streams (`ReadableStream`, `Response.body`) are out of scope for now.
+
+### Services (M3)
+
+- **Units** are JSON and the only thing init reads: system units in `/rom/services/<name>.json`, own units in
+  `/etc/services/<name>.json` (same name overrides). Fields: `description`, `exec` (program + arguments), `cwd`,
+  `env`, `restart` (`'no' | 'on-failure' | 'always'`, back-off, give up after `restartLimit` failures),
+  `after` / `requires` (other units), `enabled`.
+- Nobody has to write a unit by hand: `systemctl enable <program> [--restart=…] [-- args…]` creates one, and an
+  installer can call `service.register(unit)` / `service.unregister(name)`.
+- **Init** (`rom/os`) starts enabled units in dependency order before the first shell; a service is a job without a
+  controlling TTY whose stdout / stderr are appended to `/var/log/<name>.log`. A failing unit never blocks the
+  boot.
+- **Lifecycle in code:** signals become catchable as in Node — `process.on('SIGTERM')` (stop; `SIGKILL` after a
+  timeout), `process.on('SIGHUP')` (reload), `process.on('SIGINT')`; plus `service.on('start' | 'stop' | 'reload')` as
+  aliases, and `service.ready()` (like `sd_notify`) for units that others wait for.
+- `systemctl start | stop | restart | reload | status | enable | disable | list | logs [-f]`, and the `service`
+  module (`list()`, `status(name)`, `start(name)`, …) for programs.
+
+### Configuration (M4)
+
+`config` module: a program or module defines its schema once and reads `/etc/<name>.json`:
+`const cfg = config.define('gps', { timeout: { type: 'number', default: 2, description: '…' } })`, then
+`cfg.get('timeout')`, `cfg.set(…)` (validated), `cfg.on('change', …)`. Keys are addressed as `gps.timeout` by the
+`config` program (`config get | set | unset | list [prefix]`). Values the ROM itself uses (bash, motd, gps, …) are
+defined in their modules.
+
+### Networking (M5)
+
+- **`dgram`** (Node) over modems: `createSocket()`, `bind(port)`, `send(msg, port, address)`, `on('message',
+  (msg, rinfo) => …)`, `close()`, `setBroadcast`; the address is a computer id, the port a modem-level port
+  (0–65535) that is independent of the raw modem channels; messages are structured-cloneable values. Which modems are
+  used is picked by the OS (`/dev/modem*`, all open by default; configurable).
+- **`dns`** (Node): `lookup(hostname)` / `promises.lookup` resolve a computer's hostname (`/etc/hostname`, defaults to
+  the label) to its id, by asking the network (and a local `/etc/hosts`).
+- **`rednet`**: a thin helper over both for message-style code: `send(id, message, protocol?)`, `broadcast`,
+  `receive({ protocol?, timeout? })` (blocking; `rednet/promises`), `on('message')`, `host(protocol, name)` /
+  `lookup(protocol, name?)`. Not wire-compatible with CC: Tweaked.
+- **`gps`**: `locate({ timeout? })` → `Point | null`; hosts are the service `gps-host`.
+
+### Audio (M9)
+
+- **`Audio`** (HTML media element API, global): `new Audio(src?)` with a path, URL or `Uint8Array` (DFPWM; maybe
+  WAV/PCM), `play()` → `Promise<void>`, `pause()`, `currentTime`, `duration`, `volume` (0–1), `loop`, `paused`,
+  `ended`, events `play`/`pause`/`ended`/`error`; option or property to choose the speaker(s) (default: all
+  speakers, kept in sync). Streaming runs in the background.
+- **`audio`** module: `playNote(instrument, { pitch, volume, speaker })`, `playSound(name, …)`, and the codec
+  `audio/dfpwm` (`encode(pcm)`, `decode(bytes)`, streaming `Encoder`/`Decoder`).
+
+### Program metadata (M7)
+
+Every program may export `usage` (`description`, `args`, `options` in the shape of Node's
+`util.parseArgs` config): it drives `--help`, argument parsing (`util.parseArgs`, which `util` gains), bash
+completion (plus an optional `export function complete(args, ctx)`) and the generated man page; longer texts live in
+`/rom/man/<name>.md`.
