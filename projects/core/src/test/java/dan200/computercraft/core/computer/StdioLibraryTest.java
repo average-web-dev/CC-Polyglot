@@ -115,6 +115,12 @@ class StdioLibraryTest {
         run("programs.js");
     }
 
+    /** The config module and program, and the keys the ROM defines (#69). */
+    @Test
+    void config() {
+        run("config.js");
+    }
+
     /** The peripheral module: devices by id, side or /dev path (#61). */
     @Test
     void peripheral() {

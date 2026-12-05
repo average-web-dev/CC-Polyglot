@@ -1018,8 +1018,8 @@ a pipe sees `isTTY === false`.
 
 ### M4 — Configuration
 
-- [ ] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
-- [ ] **17.18** `config` program
+- [x] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
+- [x] **17.18** `config` program
 
 Accept: typed, validated values with defaults; persisted; change event across programs; ROM config keys defined in
 their modules (JS_ROM_FEATURES.md → "Config keys").

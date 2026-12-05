@@ -237,7 +237,9 @@ implementations in the spirit of CC's programs, colour terminals; they adapt to 
 
 ---
 
-## Config keys (planned)
+## Config keys
+
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `edit.tabSize`. The rest are defined when their module arrives (`motd` with the login, `net` with M5 `dgram`, `gps` with M5).
 
 | Key | Type | Default | Used by |
 |---|---|---|---|
