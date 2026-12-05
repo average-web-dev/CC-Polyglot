@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
@@ -197,6 +198,40 @@ class TestHttpApi {
                 for (event in events) assertThat(event[2], equalTo(url))
                 assertThat("Each request got its own response", events.map { bodyOf(it) }.toSet(), equalTo(setOf("1", "2")))
             }
+        }
+    }
+
+    private fun postedBody(body: Any?, options: Boolean): ByteArray? {
+        var posted: ByteArray? = null
+        runServer { server ->
+            ScriptTaskRunner.runTest {
+                val url = "http://127.0.0.1:${server.port}/echo"
+                val httpApi = addApi(HTTPAPI(environment))
+                if (options) {
+                    httpApi.request(ObjectArguments(mapOf("url" to url, "body" to body)))
+                } else {
+                    httpApi.request(ObjectArguments(url, body))
+                }
+                pullEvent("http_success")
+                posted = server.stats.lastBody.get()
+            }
+        }
+        return posted
+    }
+
+    @Test
+    fun `String bodies are sent as UTF-8`() {
+        for (options in listOf(false, true)) {
+            assertThat("options=$options", postedBody("€", options), equalTo(byteArrayOf(0xE2.toByte(), 0x82.toByte(), 0xAC.toByte())))
+        }
+    }
+
+    @Test
+    fun `Binary bodies are sent byte-exact`() {
+        val bytes = byteArrayOf(0, 1, 0x7F, 0x80.toByte(), 0xC3.toByte(), 0xFF.toByte())
+        for (options in listOf(false, true)) {
+            val body = ByteBuffer.wrap(bytes).asReadOnlyBuffer()
+            assertThat("options=$options", postedBody(body, options), equalTo(bytes))
         }
     }
 

@@ -20,6 +20,7 @@ import io.netty.handler.codec.http.websocketx.extensions.compression.WebSocketSe
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Counters of what the test server saw, for tests that look at the server side of a request. */
 class ServerStats {
@@ -31,6 +32,9 @@ class ServerStats {
 
     /** The number of `/hang` requests whose connection was closed by the client. */
     val hangClosed = AtomicInteger()
+
+    /** The body of the last request to `/echo`. */
+    val lastBody = AtomicReference<ByteArray>()
 }
 
 class HttpServer(
@@ -87,7 +91,7 @@ class HttpServer(
 }
 
 /**
- * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/hang` (never answers)
+ * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/echo` (keeps the request body in [ServerStats.lastBody]), `/hang` (never answers)
  * and `/ws` (see [WebSocketFrameHandler])
  */
 private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelInboundHandler<FullHttpRequest>() {
@@ -114,6 +118,10 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
                     Unpooled.wrappedBuffer(stats.sequence.incrementAndGet().toString().toByteArray(StandardCharsets.UTF_8)),
                 ),
             )
+            "/echo" -> {
+                stats.lastBody.set(ByteBufUtil.getBytes(request.content()))
+                handleIndex(ctx, request)
+            }
             "/hang" -> {
                 hanging = true
                 stats.hangStarted.incrementAndGet()

@@ -107,6 +107,8 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
     testRuntimeOnly(libs.slf4j.simple)
+    // ScriptUtil reads @Nullable reflectively; Minecraft provides jspecify at run time, the tests need it too.
+    testRuntimeOnly(libs.jspecify)
 }
 
 kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
