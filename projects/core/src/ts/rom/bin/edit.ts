@@ -17,6 +17,11 @@
 import fs     from 'fs';
 import { ColorIndex, Term, Key } from '/rom/lib/term';
 import { CSI } from '/rom/lib/tty';
+import config from 'config';
+
+const cfg = config.define('edit', {
+    tabSize: { type: 'number', default: 4, integer: true, min: 1, max: 16, description: 'Spaces inserted by the Tab key.' },
+});
 
 /** Shortcuts: the key pressed with Ctrl. */
 const SHORTCUT_SAVE = Key.KEY_S, SHORTCUT_QUIT = Key.KEY_Q;
@@ -260,7 +265,7 @@ export function main(args: string[], cwd: string): void {
             case Key.BACKSPACE:   backspace(); return;
             case Key.DELETE:      del(); return;
             case Key.ENTER: case Key.NUMPAD_ENTER: enter(); return;
-            case Key.TAB:         insertText('  '); return;
+            case Key.TAB:         insertText(' '.repeat(cfg.get('tabSize'))); return;
         }
         // A printable character (typed or pasted).
         let ch = key.key;
