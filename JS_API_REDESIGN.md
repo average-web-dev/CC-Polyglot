@@ -108,16 +108,16 @@ can carry extra properties, which `JSMethodBridge` / `JSErrors` copy onto the JS
 | Function | Parameters | Return |
 |---|---|---|
 | `read` | `count?` | `string \| Uint8Array \| number \| null` |
-| `readLine` | `withTrailing?` | `string \| null` |
+| `readLine` | `withTrailing?` | `string \| Uint8Array \| null` |
 | `readAll` | – | `string \| Uint8Array` |
 | `write` | `data` | `void` |
+| `seek` | `whence?, offset?` | `number` (new position) |
+| `flush` | – | `void` |
+| `close` | – | `void` |
 
 The handle classes exist natively (HTTP response bodies, transferred files): a binary-mode handle returns
 `Uint8Array`s (`read()` without a count: one byte as a number), a text-mode one UTF-8 strings; `write` takes a string
 (UTF-8 in text mode, one byte per char in binary mode), binary data, or a byte value in binary mode.
-| `seek` | `whence?, offset?` | `number` (new position) |
-| `flush` | – | `void` |
-| `close` | – | `void` |
 
 ---
 
