@@ -55,21 +55,44 @@ interface SystemModule extends SystemAPI {
     /** The running program with `pid`, or undefined. */
     process(pid: number): ProcessInfo | undefined;
     /**
-     * Listen to programs starting ('processStart') and ending ('processEnd', with the exit code). Like `events.on`
-     * (they are the events `process_start` / `process_end`): the listener belongs to the calling thread.
+     * Listen to an event of the computer's event bus: a native event (`'redstone'`, `'timer'`, `'peripheral'`, …;
+     * see EventMap), one of your own (CustomEventMap), or a program starting (`'processStart'`) or ending
+     * (`'processEnd'`, with the exit code). The listener belongs to the calling thread and goes away with it.
      */
     on<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule;
+    on<E extends keyof EventMap>(event: E, listener: (...args: EventMap[E]) => void): SystemModule;
+    on<E extends keyof CustomEventMap>(event: E, listener: (...args: CustomEventMap[E]) => void): SystemModule;
+    on(event: string, listener: (...args: any[]) => void): SystemModule;
+    /** Like `on`, for the next time only. */
     once<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule;
+    once<E extends keyof EventMap>(event: E, listener: (...args: EventMap[E]) => void): SystemModule;
+    once<E extends keyof CustomEventMap>(event: E, listener: (...args: CustomEventMap[E]) => void): SystemModule;
+    once(event: string, listener: (...args: any[]) => void): SystemModule;
+    /** Remove a listener added with `on` / `once`. */
     off<K extends keyof SystemEventMap>(event: K, listener: (...args: SystemEventMap[K]) => void): SystemModule;
+    off<E extends keyof EventMap>(event: E, listener: (...args: EventMap[E]) => void): SystemModule;
+    off<E extends keyof CustomEventMap>(event: E, listener: (...args: CustomEventMap[E]) => void): SystemModule;
+    off(event: string, listener: (...args: any[]) => void): SystemModule;
+    /** The number of listeners of `event`. */
+    listenerCount(event: keyof SystemEventMap | keyof EventMap | keyof CustomEventMap | (string & {})): number;
+    /**
+     * Call every listener of an event of your own synchronously, in registration order (Node's
+     * `EventEmitter.emit`); returns whether it had listeners. Native events (EventMap) are fired by the computer
+     * alone (`ERR_RESERVED_EVENT`). Listeners of the calling thread run as part of the caller and may block; an error
+     * they throw is thrown from `emit`.
+     */
+    emit: EventsAPI['emit'];
 }
 
 interface SystemModulePromises extends SystemAPIPromises {
+    /** `system.emit` without letting the listeners block: a settled promise of whether it had listeners. */
+    emit: EventsAPIPromises['emit'];
     processes(): Promise<ProcessInfo[]>;
     process(pid: number): Promise<ProcessInfo | undefined>;
 }
 
 interface CustomEventMap {
-    /** A program started (emitted by the ROM's job control; system.on('processStart') listens to it). */
+    /** A program started (emitted by the ROM's job control; system.on('processStart') is the same). */
     process_start: [process: ProcessInfo];
     /** A program ended with an exit code. */
     process_end: [process: ProcessInfo, code: number];
@@ -81,5 +104,3 @@ declare module "system" { const system: SystemModule; export = system; }
 declare module "system/promises" { const systemPromises: SystemModulePromises; export = systemPromises; }
 
 // The native module behind `system` (SystemAPI); ROM-internal, programs use `system`.
-declare module "internal/system" { const system: SystemAPI; export = system; }
-declare module "internal/system/promises" { const systemPromises: SystemAPIPromises; export = systemPromises; }

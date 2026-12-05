@@ -9,6 +9,7 @@
 //   const { status, stdout } = spawnSync('ls', [], { stdio: 'pipe' });
 //   exec('ls /rom', (err, stdout, stderr) => …);  execSync('echo hi');     // a command line, through bash -c
 //   spawn('top', [], { stdio: TTY.from(monitor.getTty()) });              // CC: run a program on another TTY
+//   run('edit', ['notes.txt']);                                // CC: run a program here, wait: its exit code
 //
 // A child is a program run as a job (see /rom/lib/internal/tty): a thread of its own whose `process` is the child's —
 // its TTY, argv, working directory (the parent's, or options.cwd) and exit code. `stdio` picks the TTY:
@@ -105,8 +106,7 @@ class ChildStdin {
 
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') callback = encoding;
-        let text = typeof chunk === 'string' ? chunk : String.fromCharCode.apply(null, Array.prototype.slice.call(chunk));
-        this.#tty.input(text);
+        this.#tty.input(chunk);
         if (typeof callback === 'function') queueMicrotask(() => callback!(null));
         return true;
     }
@@ -286,4 +286,22 @@ export function execSync(command: string, options: SpawnOptions = {}): string {
     if (result.error !== undefined) throw result.error;
     if (result.status !== 0) throw commandFailed(command, result.status ?? 1, result.stdout, result.stderr);
     return result.stdout;
+}
+
+export interface RunOptions {
+    /** The TTY to run on (default: the caller's). */
+    tty?: TTY | TtyHandle;
+    /** The working directory (default: the caller's). */
+    cwd?: string;
+}
+
+/**
+ * Run a program (a path, or a name on the PATH) and wait for it, as the shell does: on the caller's TTY unless
+ * `options.tty` names another. Returns its exit code; throws ENOENT if there is no such program. A CC extension (it
+ * was `os.run`): `spawnSync` with `stdio: 'inherit'`, reduced to the exit code.
+ */
+export function run(program: string, args: string[] = [], options: RunOptions = {}): number {
+    let result = spawnSync(program, args, { stdio: options.tty ?? 'inherit', cwd: options.cwd });
+    if (result.error !== undefined) throw result.error;
+    return result.status ?? 1;
 }

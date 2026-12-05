@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/emitter.ts — a plain JS EventEmitter (the core of Node's `events.EventEmitter`), used by the ROM's
-// Node-style objects (readline interfaces, …). Not a public module: `require('events')` is the computer's event bus.
+// /rom/lib/internal/emitter.ts — a plain JS EventEmitter, Node's `events.EventEmitter`: the public module `events`
+// (/rom/lib/events) is this class plus Node's helpers, and the ROM's Node-style objects (readline interfaces, …) extend
+// it. The computer's event bus is something else: `system.on` (#62).
 //
 // Listeners run synchronously in the emitting thread, in registration order. emit() uses a plain loop, so listeners
 // may call blocking APIs when emit() itself was called from code that can block (see #38).
@@ -12,6 +13,9 @@ import { ERR_UNHANDLED_ERROR } from '/rom/lib/internal/errors';
 import { validateFunction } from '/rom/lib/internal/validators';
 
 type Listener = (...args: any[]) => void;
+
+/** Listeners of this symbol see every 'error' before the 'error' listeners do, without handling it (Node). */
+export const errorMonitor: unique symbol = Symbol('events.errorMonitor');
 
 /** One registration; `once` registrations are removed before their listener runs. */
 interface Entry { fn: Listener; once: boolean; }
@@ -79,6 +83,7 @@ export class EventEmitter {
     }
 
     emit(event: string | symbol, ...args: any[]): boolean {
+        if (event === 'error' && table(this)[errorMonitor] !== undefined) this.emit(errorMonitor, ...args);
         let list = table(this)[event];
         if (list === undefined || list.length === 0) {
             if (event === 'error') {
@@ -121,7 +126,10 @@ export class EventEmitter {
 
     getMaxListeners(): number {
         let n = (this as unknown as { __maxListeners?: number }).__maxListeners;
-        return typeof n === 'number' ? n : 10;
+        if (typeof n === 'number') return n;
+        // events.defaultMaxListeners, once the public module has added it.
+        let defaultMax = (EventEmitter as unknown as { defaultMaxListeners?: unknown }).defaultMaxListeners;
+        return typeof defaultMax === 'number' ? defaultMax : 10;
     }
 }
 

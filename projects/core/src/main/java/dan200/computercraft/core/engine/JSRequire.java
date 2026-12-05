@@ -70,20 +70,38 @@ final class JSRequire extends ScriptableObject {
     /**
      * Node-style core modules implemented in the ROM (TypeScript under {@code /rom/lib}). Like Node's core modules they
      * resolve before {@code require.paths}, so they cannot be shadowed and work whatever it says; they can also
-     * be required with a {@code node:} prefix ({@code require('node:util')}).
+     * be required with a {@code node:} prefix ({@code require('node:util')}). Every native module is
+     * {@code internal/<name>}; the public module of that name is one of these, a ROM wrapper around it (#62).
      */
     static final Set<String> ROM_CORE_MODULES = Set.of(
         "console", "process", "util", "readline", "readline/promises", "timers", "timers/promises", "tty", "term",
-        "child_process", "os", "geometry", "color", "system", "system/promises", "peripheral", "peripheral/promises",
-        "image"
+        "child_process", "os", "events", "path", "geometry", "color", "image",
+        "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
+        "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
+        "parallel", "parallel/promises", "async",
+        "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises"
     );
 
+    /**
+     * ROM core modules around the native module of a piece of hardware: they only exist when it does
+     * ({@code require('turtle')} fails on a computer that is no turtle).
+     */
+    private static final Set<String> HARDWARE_MODULES = Set.of("turtle", "pocket", "commands");
+
     private static final String NODE_PREFIX = "node:";
+    private static final String PROMISES_SUFFIX = "/promises";
 
     /** The absolute path of a ROM core module, or {@code null} if {@code id} does not name one. */
     static @Nullable String romCoreModule(String id) {
         var name = id.startsWith(NODE_PREFIX) ? id.substring(NODE_PREFIX.length()) : id;
         return ROM_CORE_MODULES.contains(name) ? "/rom/lib/" + name : null;
+    }
+
+    /** Whether {@code id} names a hardware module whose native module this computer does not have. */
+    private boolean missingHardware(String id) {
+        var name = id.startsWith(NODE_PREFIX) ? id.substring(NODE_PREFIX.length()) : id;
+        if (name.endsWith(PROMISES_SUFFIX)) name = name.substring(0, name.length() - PROMISES_SUFFIX.length());
+        return HARDWARE_MODULES.contains(name) && !nativeModules.containsKey("internal/" + name);
     }
 
     private String resolvePath(String id, String currentDir, @Nullable Object jsPaths) {
@@ -187,6 +205,7 @@ final class JSRequire extends ScriptableObject {
                 nativeModules.put(id, nat);
             }
             if (nat != null) return nat;
+            if (missingHardware(id)) throw moduleNotFound(id);
 
             var resolved = resolvePath(id, currentDir(args), jsPaths(args));
 
@@ -217,6 +236,7 @@ final class JSRequire extends ScriptableObject {
         public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
             var id = Context.toString(args[0]);
             if (nativeModules.containsKey(id)) return id;
+            if (missingHardware(id)) throw moduleNotFound(id);
 
             var resolved = resolvePath(id, currentDir(args), jsPaths(args));
             if (!cache.containsKey(resolved) && !existsQuietly(resolved)) {

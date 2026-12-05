@@ -21,7 +21,7 @@
 // discarded when that thread is stopped. Each listener holds a keep-alive handle while the stream flows, so a program
 // reading a TTY stays alive (as in Node).
 
-import events from 'events';
+import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import { Color } from '/rom/lib/color';
@@ -64,14 +64,9 @@ export const KeyboardFlag = Object.freeze({
 const KITTY_FLAGS = KeyboardFlag.DISAMBIGUATE | KeyboardFlag.REPORT_EVENT_TYPES | KeyboardFlag.REPORT_ALL_KEYS
     | KeyboardFlag.REPORT_TEXT;
 
-/** Decode a chunk (string or bytes) to a string; bytes are taken as Latin-1, the terminal's character set. */
-function chunkToString(chunk: unknown): string {
-    if (typeof chunk === 'string') return chunk;
-    if (chunk instanceof Uint8Array) {
-        let out = '';
-        for (let i = 0; i < chunk.length; i++) out += String.fromCharCode(chunk[i]);
-        return out;
-    }
+/** Check a chunk: a string, or bytes (any `ArrayBufferView`), which the pipe takes as Latin-1. */
+function validateChunk(chunk: unknown): string | ArrayBufferView {
+    if (typeof chunk === 'string' || ArrayBuffer.isView(chunk)) return chunk;
     throw new ERR_INVALID_ARG_TYPE('chunk', ['string', 'Uint8Array'], chunk);
 }
 
@@ -127,7 +122,19 @@ interface ResizeListener {
  * Whether written text rings the terminal bell: a BEL (`\x07`) outside an OSC sequence (`ESC ] … BEL` ends one). The
  * emulator ignores BEL; the OS plays it on a speaker (`tty_bell`).
  */
-function hasBell(data: string): boolean {
+function hasBell(chunk: string | ArrayBufferView): boolean {
+    let data: string;
+    if (typeof chunk === 'string') {
+        data = chunk;
+    } else {
+        let bytes = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+        if (bytes.indexOf(7) < 0) return false;
+        // Rare (the output has a BEL): decode to look for OSC sequences, in slices to stay below the apply limit.
+        data = '';
+        for (let i = 0; i < bytes.length; i += 4096) {
+            data += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096) as unknown as number[]);
+        }
+    }
     if (data.indexOf('\x07') < 0) return false;
     return data.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').indexOf('\x07') >= 0;
 }
@@ -156,7 +163,7 @@ export class WriteStream implements TtyWriteStream {
 
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') { callback = encoding; encoding = undefined; }
-        let data = chunkToString(chunk);
+        let data = validateChunk(chunk);
         this.#pipe.write(data);
         if (hasBell(data)) events.emit('tty_bell', this.#tty.getId());
         later(callback);
@@ -655,7 +662,7 @@ export class TTY {
     readErrorOutput(): string | undefined { return this.handle.getStderr().read(); }
 
     /** Type into the TTY: the text passes its line discipline, as if typed. */
-    input(text: string): void { this.handle.getStdin().write(text); }
+    input(text: string | ArrayBufferView): void { this.handle.getStdin().write(text); }
 
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined { return this.handle.getCursorColumn(); }

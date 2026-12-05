@@ -14,7 +14,7 @@ import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.websocketx.*;
 import io.netty.util.CharsetUtil;
 
-import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 
 class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
     private final Websocket websocket;
@@ -59,12 +59,12 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
             var data = NetworkUtils.toBytes(textFrame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
-            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.address(), ByteBuffer.wrap(data), false));
+            websocket.environment().queueEvent(CoreEvents.WebsocketMessage.text(websocket.id(), websocket.address(), new String(data, StandardCharsets.UTF_8)));
         } else if (frame instanceof BinaryWebSocketFrame) {
             var data = NetworkUtils.toBytes(frame.content());
 
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
-            websocket.environment().queueEvent(new CoreEvents.WebsocketMessage(websocket.address(), ByteBuffer.wrap(data), true));
+            websocket.environment().queueEvent(CoreEvents.WebsocketMessage.binary(websocket.id(), websocket.address(), data));
         } else if (frame instanceof CloseWebSocketFrame closeFrame) {
             websocket.close(closeFrame.statusCode(), closeFrame.reasonText());
         }

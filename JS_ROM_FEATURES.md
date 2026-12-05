@@ -43,7 +43,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | CC: Tweaked | CC: Rhino | Status |
 |---|---|---|
 | `print`, `write`, `read`, `printError`, `io` | `console`, `process.stdout/stdin`, `readline`, `fs` | done (#34) |
-| `os` | `system` (incl. the event bus after M1), timers, `process` | done |
+| `os` | `system` (incl. the event bus: `system.on`), timers, `process`, Node's `os` | done |
 | `fs` (paths) | `fs` (Node), `path` | done |
 | `term`, `window`, `multishell` | TTYs, `Term`, virtual TTYs (`internal/pty`), virtual consoles + `chvt` | done (#50) |
 | `colors`/`colours` | `color` (`Color`, `Dye`), colour indices `ColorIndex` | done (#2, #54) |
@@ -55,7 +55,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
 | `cc.strings` | `String.prototype.*`, `Term.print` wraps | not needed |
 | `cc.require`, `cc.internal.*` | `require`, engine | not needed |
-| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | native modules; all become `internal/*` with ROM wrappers in M1 | done / M1 |
+| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
 | `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M6 |
 | `http` wrappers | `fetch`, `WebSocket` (web standard) | M2 |
 | `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M2 |
@@ -89,7 +89,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
 | `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
-| `child_process`, `os` | `spawn` / `spawnSync` / `exec` / `execSync`; `os.run` (moves to `child_process` in M1, `os` becomes Node's) |
+| `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
+| `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
 | `system` (+`/promises`) | computer, in-game time, timers, `formatTime`, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
@@ -265,7 +266,7 @@ Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, t
 
 | CC concept | CC: Rhino |
 |---|---|
-| `os.pullEvent()` | listeners (`events.on`, stream events); blocking calls wait for their own events |
+| `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
 | `parallel.waitForAny/All` | native `parallel` (green threads) or promises |
 | background daemons (`rednet.run`) | services (M3), listeners in the program |
 | `os.startTimer` / `sleep` | `setTimeout`, `system.sleep(ticks)`, `timers/promises` |

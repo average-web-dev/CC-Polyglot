@@ -205,8 +205,10 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      * @param replyChannel The channel that responses to this message should be sent on. This can be the same as
      *                     {@code channel} or entirely different. The channel must have been {@link #open opened} on
      *                     the sending computer in order to receive the replies.
-     * @param payload      The object to send. This can be any primitive type (boolean, number, string) as well as
-     *                     tables. Other types (like functions), as well as metatables, will not be transmitted.
+     * @param payload      The object to send. This can be any primitive type (boolean, number, string), binary data
+     *                     (any typed array, {@code DataView} or {@code ArrayBuffer}; received as a {@code Uint8Array} of
+     *                     its bytes) as well as arrays and objects. Other types (like functions) will not be
+     *                     transmitted.
      * @throws ScriptException If the channel is out of range.
      * @cc.usage Wrap a modem and a message on channel 15, requesting a response on channel 43.
      *

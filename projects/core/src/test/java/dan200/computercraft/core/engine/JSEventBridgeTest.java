@@ -25,7 +25,7 @@ class JSEventBridgeTest {
             .api("events", java.util.Map.of())
             .api(rec, rec.methods())
             .bios("""
-                var events = require('events');
+                var events = require('internal/events');
                 var probe = require('probe');
                 events.on("foo", function (v) { probe.record(v); });
                 """)
@@ -50,7 +50,7 @@ class JSEventBridgeTest {
             .api("events", java.util.Map.of())
             .api(rec, rec.methods())
             .bios("""
-                var events = require('events');
+                var events = require('internal/events');
                 var probe = require('probe');
                 events.once("tick", function (v) { probe.record(v); });
                 """)
@@ -73,7 +73,7 @@ class JSEventBridgeTest {
             .api("os", java.util.Map.of())
             .api(rec, rec.methods())
             .bios("""
-                var events = require('events');
+                var events = require('internal/events');
                 var probe = require('probe');
                 function cb(v) { probe.record(v); }
                 events.on("ping", cb);

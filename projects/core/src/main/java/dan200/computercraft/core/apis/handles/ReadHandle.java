@@ -40,7 +40,7 @@ public class ReadHandle extends AbstractHandle {
      */
     @Override
     @ScriptFunction
-    public final @Nullable String readAll() throws ScriptException {
+    public final @Nullable Object readAll() throws ScriptException {
         return super.readAll();
     }
 
@@ -49,7 +49,7 @@ public class ReadHandle extends AbstractHandle {
      */
     @Override
     @ScriptFunction
-    public final @Nullable String readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
+    public final @Nullable Object readLine(Optional<Boolean> withTrailingArg) throws ScriptException {
         return super.readLine(withTrailingArg);
     }
 

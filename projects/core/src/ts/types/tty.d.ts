@@ -55,7 +55,7 @@ interface TTY {
     /** What programs write to `stderr` (a virtual TTY). */
     readErrorOutput(): string | undefined;
     /** Type into the TTY: the text passes its line discipline, as if typed. */
-    input(text: string): void;
+    input(text: string | ArrayBufferView): void;
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined;
 }
@@ -268,8 +268,6 @@ declare function require(id: "node:tty"): TtyModule;
 declare module "tty" { const tty: TtyModule; export = tty; }
 declare module "node:tty" { const tty: TtyModule; export = tty; }
 
-declare module "internal/pty" { const pty: PtyAPI; export = pty; }
-declare module "internal/pty/promises" { const ptyPromises: PtyAPIPromises; export = ptyPromises; }
 
 interface CustomEventMap {
     /** The last program running on a TTY ended (emitted by the ROM's job control; `tty` is the native TTY id). */

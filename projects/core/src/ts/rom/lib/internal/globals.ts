@@ -14,7 +14,7 @@
 import proc from 'process';
 import con from 'console';
 import * as timers from '/rom/lib/timers';
-import events from 'events';
+import events from 'internal/events';
 import { validateFunction } from '/rom/lib/internal/validators';
 
 function define(name: string, value: unknown): void {

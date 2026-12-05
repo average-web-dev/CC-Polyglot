@@ -6,6 +6,7 @@ package dan200.computercraft.core.apis.http.websocket;
 
 import com.google.common.base.Strings;
 import dan200.computercraft.api.scripting.ScriptException;
+import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.Logging;
 import dan200.computercraft.core.apis.IAPIEnvironment;
 import dan200.computercraft.core.apis.events.CoreEvents;
@@ -49,10 +50,19 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
      */
     public static final int MAX_MESSAGE_SIZE = 1 << 30;
 
+    /**
+     * The largest message to accept: the configured limit (0 = none), but never more than a script can hold in an
+     * {@code ArrayBuffer}, as the engine could not hand a larger message to it.
+     */
+    static int maxMessageSize(int configured) {
+        return Math.min(configured <= 0 ? MAX_MESSAGE_SIZE : configured, CoreConfig.jsMaxArrayBufferSize);
+    }
+
     private @Nullable Future<?> executorFuture;
     private @Nullable ChannelFuture channelFuture;
 
     private final IAPIEnvironment environment;
+    private final int id;
     private final URI uri;
     private final String address;
     private final HttpHeaders headers;
@@ -61,9 +71,10 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     private final AtomicInteger inFlight = new AtomicInteger(0);
     private final GenericFutureListener<? extends io.netty.util.concurrent.Future<? super Void>> onSend = f -> inFlight.decrementAndGet();
 
-    public Websocket(ResourceGroup<Websocket> limiter, IAPIEnvironment environment, URI uri, String address, HttpHeaders headers, int timeout) {
+    public Websocket(ResourceGroup<Websocket> limiter, IAPIEnvironment environment, int id, URI uri, String address, HttpHeaders headers, int timeout) {
         super(limiter);
         this.environment = environment;
+        this.id = id;
         this.uri = uri;
         this.address = address;
         this.headers = headers;
@@ -101,7 +112,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
                         var subprotocol = headers.get(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL);
                         var handshaker = new CustomWebSocketHandshaker(
                             uri, WebSocketVersion.V13, subprotocol, true, headers,
-                            options.websocketMessage() <= 0 ? MAX_MESSAGE_SIZE : options.websocketMessage()
+                            maxMessageSize(options.websocketMessage())
                         );
 
                         var p = ch.pipeline();
@@ -139,20 +150,20 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         }
 
 
-        var handle = new WebsocketHandle(environment, address, this, headers, options);
-        environment().queueEvent(new CoreEvents.WebsocketSuccess(address, handle));
+        var handle = new WebsocketHandle(environment, id, this, headers, options);
+        environment().queueEvent(new CoreEvents.WebsocketSuccess(id, address, handle));
         createOwnerReference(handle);
 
         checkClosed();
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(address, message));
+        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
     }
 
     void close(int status, String reason) {
         if (tryClose()) {
-            environment.queueEvent(new CoreEvents.WebsocketClosed(address,
+            environment.queueEvent(new CoreEvents.WebsocketClosed(id, address,
                 Strings.isNullOrEmpty(reason) ? null : reason,
                 status < 0 ? null : status));
         }
@@ -172,6 +183,15 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
 
     String address() {
         return address;
+    }
+
+    /**
+     * The id of this websocket, unique on its computer; every event about it carries it.
+     *
+     * @return The websocket id.
+     */
+    public int id() {
+        return id;
     }
 
     private @Nullable Channel channel() {

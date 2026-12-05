@@ -35,7 +35,7 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/env': ['object', ['all', 'get', 'has', 'set', 'unset']],
     '/rom/lib/resolve': ['object', ['resolve']],
     '/rom/lib/internal/callable': ['object', ['callable']],
-    '/rom/lib/internal/emitter': ['object', ['EventEmitter']],
+    '/rom/lib/internal/emitter': ['object', ['EventEmitter', 'errorMonitor']],
     '/rom/lib/internal/tty': ['object', ['CSI', 'Job', 'console', 'createJob', 'createVirtual', 'current',
         'cursorColumn', 'exitCodeOf', 'formatError', 'inUse', 'infoOf', 'kill', 'processOf', 'processes',
         'requestExit', 'root', 'run', 'signalName', 'signalOf', 'terminal', 'ttyOf']],
@@ -45,17 +45,23 @@ const expected: Record<string, [string, string[]]> = {
     'tty': ['object', ['CSI', 'InputType', 'Key', 'KeyboardFlag', 'MouseAction', 'MouseButton', 'ReadStream', 'TTY',
         'WriteStream', 'decodeInput', 'isatty']],
     'term': ['object', ['ColorIndex', 'InputType', 'Key', 'MouseAction', 'MouseButton', 'Term']],
-    'child_process': ['object', ['ChildProcess', 'exec', 'execSync', 'spawn', 'spawnSync']],
-    'os': ['object', ['run']],
+    'child_process': ['object', ['ChildProcess', 'exec', 'execSync', 'run', 'spawn', 'spawnSync']],
+    'os': ['object', ['EOL', 'arch', 'constants', 'homedir', 'hostname', 'platform', 'release', 'tmpdir', 'type',
+        'uptime', 'version']],
+    'events': ['function', ['EventEmitter', 'defaultMaxListeners', 'errorMonitor', 'getEventListeners',
+        'getMaxListeners', 'listenerCount', 'on', 'once', 'setMaxListeners']],
+    'path': ['object', ['basename', 'delimiter', 'dirname', 'extname', 'format', 'isAbsolute', 'join', 'normalize',
+        'parse', 'posix', 'relative', 'resolve', 'sep', 'toNamespacedPath']],
     'geometry': ['object', ['Point', 'Vector']],
     'image': ['object', ['blitDigit', 'drawBox', 'drawFilledBox', 'drawImage', 'drawLine', 'drawPixel', 'loadNfp',
         'loadNft', 'parseNfp', 'parseNft']],
     'color': ['object', ['Color', 'Dye']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'epoch', 'formatTime', 'getComputerID', 'getComputerLabel', 'getHost', 'off', 'on', 'once', 'process', 'processes', 'reboot',
-        'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
+        'emit', 'epoch', 'formatTime', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount', 'off', 'on',
+        'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer',
+        'time', 'yield']],
     'system/promises': ['object', ['cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot', 'setAlarm',
+        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot', 'setAlarm',
         'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
     'peripheral': ['object', ['call', 'find', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'hasType',
         'isPresent', 'list', 'off', 'on', 'once', 'wrap']],
@@ -105,16 +111,35 @@ for (const [name, [type, keys]] of Object.entries(expected)) {
     }
 }
 
-// system and peripheral pass on every function of the native module behind them (#60, #61, #62).
-for (const [name, nativeName] of [['system', 'internal/system'], ['system/promises', 'internal/system/promises'],
-    ['peripheral', 'internal/peripheral'], ['peripheral/promises', 'internal/peripheral/promises']]) {
+// The ROM wrappers pass on every function of the native module behind them (#60, #61, #62); the pure pass-through
+// wrappers have exactly its keys.
+// [wrapper, native module, keys the wrapper adds (null: not a pure pass-through), native keys it leaves out]
+const wrappers: [string, string, string[] | null, string[]][] = [
+    ['system', 'internal/system', null, []], ['system/promises', 'internal/system/promises', null, []],
+    ['peripheral', 'internal/peripheral', null, ['setDeviceFile', 'removeDeviceFile']],
+    ['peripheral/promises', 'internal/peripheral/promises', null, ['setDeviceFile', 'removeDeviceFile']],
+    ['fs', 'internal/fs', [], []],
+    // Node's fs/promises has `constants` but not the access modes at the top level.
+    ['fs/promises', 'internal/fs/promises', [], ['F_OK', 'R_OK', 'W_OK', 'X_OK']],
+    ['redstone', 'internal/redstone', [], []], ['redstone/promises', 'internal/redstone/promises', [], []],
+    ['rs', 'internal/redstone', [], []], ['rs/promises', 'internal/redstone/promises', [], []],
+    ['screen', 'internal/screen', [], []], ['screen/promises', 'internal/screen/promises', [], []],
+    ['parallel', 'internal/parallel', [], []], ['parallel/promises', 'internal/parallel/promises', [], []],
+    ['async', 'internal/async', [], []],
+];
+for (const [name, nativeName, extras, omitted] of wrappers) {
     let wrapper = require(name) as Record<string, unknown>;
-    for (const key of Object.keys(require(nativeName) as object)) {
-        // /dev is filled by the OS (internal/devices), not by programs.
-        if (key === 'setDeviceFile' || key === 'removeDeviceFile') continue;
-        eq(typeof wrapper[key], 'function', name + ' passes on ' + nativeName + '.' + key);
+    let native = require(nativeName) as Record<string, unknown>;
+    eq(Object.prototype.hasOwnProperty.call(wrapper, '__esModule'), false, name + ': no __esModule flag');
+    // Some native keys stay internal (e.g. /dev is filled by the OS, internal/devices).
+    let passed = Object.keys(native).filter((key) => omitted.indexOf(key) < 0);
+    for (const key of passed) {
+        eq(typeof wrapper[key], typeof native[key], name + ' passes on ' + nativeName + '.' + key);
     }
+    if (extras !== null) eq(Object.keys(wrapper).sort().join(), passed.concat(extras).sort().join(), name + ': keys');
 }
+eq(require('rs').getInput, require('redstone').getInput,
+    'rs is redstone');
 
 // Modules whose value is an object of their own, as in Node.
 eq(require('console'), console);

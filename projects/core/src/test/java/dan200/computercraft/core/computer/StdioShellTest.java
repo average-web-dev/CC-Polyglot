@@ -120,8 +120,8 @@ class StdioShellTest {
                 console.log('unref started');
                 """)
             .addFile("listener.js", """
-                require('events').on('redstone', function () { console.log('leftover listener'); });
-                require('events').on('timer', function () { console.log('leftover listener'); });
+                require('system').on('redstone', function () { console.log('leftover listener'); });
+                require('system').on('timer', function () { console.log('leftover listener'); });
                 console.log('listening');
                 """)
             .addFile("ticker.js", """

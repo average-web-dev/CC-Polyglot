@@ -19,8 +19,30 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler.Han
 import io.netty.handler.codec.http.websocketx.extensions.compression.WebSocketServerCompressionHandler
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
-class HttpServer(val port: Int, private val workerGroup: EventLoopGroup, private val activeConnections: Set<Channel>) {
+/** Counters of what the test server saw, for tests that look at the server side of a request. */
+class ServerStats {
+    /** The number of requests to `/seq` so far; the n-th request is answered with `n`. */
+    val sequence = AtomicInteger()
+
+    /** The number of requests to `/hang` (never answered) that arrived. */
+    val hangStarted = AtomicInteger()
+
+    /** The number of `/hang` requests whose connection was closed by the client. */
+    val hangClosed = AtomicInteger()
+
+    /** The body of the last request to `/echo`. */
+    val lastBody = AtomicReference<ByteArray>()
+}
+
+class HttpServer(
+    val port: Int,
+    private val workerGroup: EventLoopGroup,
+    private val activeConnections: Set<Channel>,
+    val stats: ServerStats,
+) {
     /** Stop the server from running */
     fun stop() {
         workerGroup.shutdownGracefully()
@@ -36,6 +58,7 @@ class HttpServer(val port: Int, private val workerGroup: EventLoopGroup, private
         fun runServer(run: (server: HttpServer) -> Unit) {
             val workerGroup: EventLoopGroup = NioEventLoopGroup(2)
             val activeConnections = mutableSetOf<Channel>()
+            val stats = ServerStats()
             try {
                 val ch = ServerBootstrap()
                     .group(workerGroup)
@@ -47,7 +70,7 @@ class HttpServer(val port: Int, private val workerGroup: EventLoopGroup, private
                                 p.addLast(HttpServerCodec())
                                 p.addLast(HttpContentCompressor())
                                 p.addLast(HttpObjectAggregator(8192))
-                                p.addLast(HttpServerHandler())
+                                p.addLast(HttpServerHandler(stats))
                                 p.addLast(WebSocketServerCompressionHandler())
                                 p.addLast(WebSocketServerProtocolHandler("/ws", null, true))
                                 p.addLast(WebSocketFrameHandler(activeConnections))
@@ -56,7 +79,7 @@ class HttpServer(val port: Int, private val workerGroup: EventLoopGroup, private
                     ).bind(0).sync().channel()
                 val port = (ch.localAddress() as InetSocketAddress).port
                 try {
-                    run(HttpServer(port, workerGroup, activeConnections))
+                    run(HttpServer(port, workerGroup, activeConnections, stats))
                 } finally {
                     ch.close().sync()
                 }
@@ -68,9 +91,12 @@ class HttpServer(val port: Int, private val workerGroup: EventLoopGroup, private
 }
 
 /**
- * A HTTP handler which hosts `/` (a simple static page) and `/ws` (see [WebSocketFrameHandler])
+ * A HTTP handler which hosts `/` (a simple static page), `/seq` (the number of the request), `/echo` (keeps the request body in [ServerStats.lastBody]), `/hang` (never answers)
+ * and `/ws` (see [WebSocketFrameHandler])
  */
-private class HttpServerHandler : SimpleChannelInboundHandler<FullHttpRequest>() {
+private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelInboundHandler<FullHttpRequest>() {
+    private var hanging = false
+
     companion object {
         private val CONTENT = "Hello, world!".toByteArray(StandardCharsets.UTF_8)
     }
@@ -83,8 +109,30 @@ private class HttpServerHandler : SimpleChannelInboundHandler<FullHttpRequest>()
         when (request.uri()) {
             "/", "/index.html" -> handleIndex(ctx, request)
             "/ws" -> handleWebsocket(ctx, request)
+            "/seq" -> sendHttpResponse(
+                ctx,
+                request,
+                DefaultFullHttpResponse(
+                    request.protocolVersion(),
+                    HttpResponseStatus.OK,
+                    Unpooled.wrappedBuffer(stats.sequence.incrementAndGet().toString().toByteArray(StandardCharsets.UTF_8)),
+                ),
+            )
+            "/echo" -> {
+                stats.lastBody.set(ByteBufUtil.getBytes(request.content()))
+                handleIndex(ctx, request)
+            }
+            "/hang" -> {
+                hanging = true
+                stats.hangStarted.incrementAndGet()
+            }
             else -> sendHttpResponse(ctx, request, DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.NOT_FOUND))
         }
+    }
+
+    override fun channelInactive(ctx: ChannelHandlerContext) {
+        if (hanging) stats.hangClosed.incrementAndGet()
+        super.channelInactive(ctx)
     }
 
     private fun handleIndex(ctx: ChannelHandlerContext, request: FullHttpRequest) {

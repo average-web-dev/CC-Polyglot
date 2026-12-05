@@ -526,7 +526,7 @@ public final class EventLoop {
      *   <li>a ref'd {@code setTimeout}/{@code setInterval} timer, and a ref'd keep-alive handle (see
      *   {@link #createHandle}).</li>
      * </ul>
-     * Plain pending promises and {@code events.on} listeners do not keep a thread busy, and neither do
+     * Plain pending promises and {@code system.on} listeners do not keep a thread busy, and neither do
      * {@code waitIdle} callers. Work of threads that returned counts for the thread that inherited it.
      */
     boolean isIdle(JSThread thread) {
@@ -721,7 +721,7 @@ public final class EventLoop {
     }
 
     /**
-     * Invoke the {@code events.on} listeners for a queued {@code event}, each as a strand of the thread that registered
+     * Invoke the {@code system.on} listeners for a queued {@code event}, each as a strand of the thread that registered
      * it. Each is entered from the event loop, so it may block. See {@link #dispatchNow} for synchronous delivery.
      */
     MachineResult emit(Context cx, Scriptable scope, String event, Object[] jsArgs) {
@@ -735,8 +735,8 @@ public final class EventLoop {
     }
 
     /**
-     * Invoke the {@code events.on} listeners for {@code event} synchronously, from inside running JS
-     * ({@link JSEventEmitter#fireNow}, {@code events/promises.emit}; the blocking {@code events.emit} uses {@link #emitPlan}). Each listener runs as the thread that registered it, as in
+     * Invoke the {@code system.on} listeners for {@code event} synchronously, from inside running JS
+     * ({@link JSEventEmitter#fireNow}, {@code system/promises.emit}; the blocking {@code system.emit} uses {@link #emitPlan}). Each listener runs as the thread that registered it, as in
      * {@link #emit}, but is called directly rather than entered from the event loop: no continuation can be captured
      * there, so a listener that tries to block fails with the usual "cannot be used inside callbacks run by native
      * code" error.
@@ -769,7 +769,7 @@ public final class EventLoop {
     }
 
     /**
-     * The listeners {@code events.emit} (the JS function of {@link JSEventEmitter#installEmit}) calls for
+     * The listeners {@code system.emit} (the JS function of {@link JSEventEmitter#installEmit}) calls for
      * {@code event}, as a JS array in registration order. {@code once} listeners are removed now.
      *
      * <ul>
@@ -800,7 +800,7 @@ public final class EventLoop {
         return cx.newArray(scope, listeners.toArray());
     }
 
-    /** A listener of a thread unrelated to the caller of {@code events.emit}: see {@link #emitPlan}. */
+    /** A listener of a thread unrelated to the caller of {@code system.emit}: see {@link #emitPlan}. */
     @SuppressWarnings("serial") // never serialized
     private final class ForeignListener extends BaseFunction {
         private static final long serialVersionUID = 1L;

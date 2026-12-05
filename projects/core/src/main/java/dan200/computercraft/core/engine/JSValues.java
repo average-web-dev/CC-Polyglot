@@ -9,8 +9,12 @@ import dan200.computercraft.api.scripting.IFunction;
 import dan200.computercraft.api.scripting.ScriptException;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
+import org.mozilla.javascript.typedarrays.NativeArrayBuffer;
+import org.mozilla.javascript.typedarrays.NativeArrayBufferView;
+import org.mozilla.javascript.typedarrays.NativeUint8Array;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -56,7 +60,8 @@ public final class JSValues {
      * <p>
      * {@link Collection}s, {@code Object[]} and {@linkplain ArrayTable converted JS arrays} become JS arrays; any
      * other {@link Map} becomes a plain object (numeric keys are used as-is, without shifting). Cyclic Java
-     * references become cyclic JS references, and values that came from JS keep their shared references.
+     * references become cyclic JS references, and values that came from JS keep their shared references. Binary data
+     * ({@code byte[]}, and the remaining bytes of a {@link ByteBuffer}) becomes a fresh {@code Uint8Array}.
      *
      * @param cx    The current Rhino context.
      * @param scope The scope to create objects in.
@@ -71,16 +76,11 @@ public final class JSValues {
         if (java == null) return null;
         if (java instanceof Boolean || java instanceof String) return java;
         if (java instanceof Number n) return n.doubleValue();
-        if (java instanceof byte[] bytes) {
-            var sb = new StringBuilder(bytes.length);
-            for (var b : bytes) sb.append((char) (b & 0xFF));
-            return sb.toString();
-        }
+        if (java instanceof byte[] bytes) return newUint8Array(cx, scope, bytes, 0, bytes.length);
         if (java instanceof ByteBuffer buf) {
-            var sb = new StringBuilder(buf.remaining());
-            var slice = buf.slice();
-            while (slice.hasRemaining()) sb.append((char) (slice.get() & 0xFF));
-            return sb.toString();
+            var array = newUint8Array(cx, scope, null, 0, buf.remaining());
+            buf.get(buf.position(), array.getBuffer().getBuffer(), array.getByteOffset(), buf.remaining());
+            return array;
         }
 
         // A Java object that is already being converted further up (a cycle) maps to the same JS object. Otherwise
@@ -163,6 +163,35 @@ public final class JSValues {
     }
 
     /**
+     * Create a {@code Uint8Array} of {@code length} bytes, copying them from {@code source} (if given) in one go. The
+     * engine's {@code ArrayBuffer} size limit applies.
+     */
+    private static NativeUint8Array newUint8Array(Context cx, Scriptable scope, byte @Nullable [] source, int offset, int length) {
+        var array = (NativeUint8Array) cx.newObject(scope, "Uint8Array", new Object[]{ length });
+        if (source != null) System.arraycopy(source, offset, array.getBuffer().getBuffer(), array.getByteOffset(), length);
+        return array;
+    }
+
+    /** Copy the bytes an {@code ArrayBuffer} or a view on one (typed array, {@code DataView}) covers. */
+    private static byte[] bytesOf(Object value) {
+        NativeArrayBuffer buffer;
+        int offset, length;
+        if (value instanceof NativeArrayBufferView view) {
+            buffer = view.getBuffer();
+            offset = view.getByteOffset();
+            length = view.getByteLength();
+        } else {
+            buffer = (NativeArrayBuffer) value;
+            offset = 0;
+            length = buffer.getLength();
+        }
+        // A detached buffer (or a view outside its buffer) has no bytes.
+        var backing = buffer.getBuffer();
+        if (backing == null || offset + length > backing.length) return new byte[0];
+        return Arrays.copyOfRange(backing, offset, offset + length);
+    }
+
+    /**
      * Define an own property directly on a freshly created object. Array-index-like names use Rhino's integer slots
      * (as {@code obj[key]} does), so both {@code obj[1]} and {@code obj["1"]} find the property.
      */
@@ -217,7 +246,9 @@ public final class JSValues {
      * APIs read list-like tables in, e.g. {@code table.getInt(1)}), which {@link #toJs} turns back into a JS array.
      * Plain objects become a {@link Map} with {@link String} keys (integer-like keys included, as in JS). Only own,
      * enumerable data properties are read: accessor properties are skipped, so no user code runs during conversion.
-     * Values that cannot be represented (functions, symbols, {@code undefined}, …) are dropped.
+     * Binary data (an {@code ArrayBuffer}, a typed array of any element type or a {@code DataView}) becomes a
+     * read-only {@link ByteBuffer} holding a copy of its bytes. Values that cannot be represented (functions, symbols,
+     * {@code undefined}, …) are dropped.
      *
      * @param v The value to convert.
      * @return The converted value.
@@ -238,6 +269,11 @@ public final class JSValues {
             // Note: avoid `d == l ? l : d` — the ternary promotes both branches to double.
             if (d == l) return l;
             return d;
+        }
+        // Binary data (typed arrays of any element type, DataView, ArrayBuffer) is copied into a read-only buffer of
+        // its bytes, which toJs turns into a Uint8Array.
+        if (v instanceof NativeArrayBufferView || v instanceof NativeArrayBuffer) {
+            return ByteBuffer.wrap(bytesOf(v)).asReadOnlyBuffer();
         }
         if (!(v instanceof NativeArray) && !(v instanceof NativeObject)) return null;
 
@@ -299,6 +335,7 @@ public final class JSValues {
         if (v instanceof Number) return "number";
         if (v instanceof String) return "string";
         if (v instanceof NativeArray) return "table";
+        if (v instanceof NativeArrayBufferView || v instanceof NativeArrayBuffer) return ((ScriptableObject) v).getClassName();
         if (v instanceof Scriptable) return "table";
         return "userdata";
     }

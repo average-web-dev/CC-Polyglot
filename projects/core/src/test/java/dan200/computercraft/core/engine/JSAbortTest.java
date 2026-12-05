@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class JSAbortTest {
     private static final String PRELUDE = """
-        var events = require('events');
-        var parallel = require('parallel');
+        var events = require('internal/events');
+        var parallel = require('internal/parallel');
         var abort = require('abort');
         var wait = require('wait');
         function spin() { while (true) {} }

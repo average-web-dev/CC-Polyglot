@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `child_process` — run programs as children (ROM module /rom/lib/child_process), and `os.run`.
+// `child_process` — run programs as children (ROM module /rom/lib/child_process), and `run`.
 
 /** Where a child's stdin/stdout/stderr go: a fresh virtual TTY, the caller's TTY, or a given TTY (CC extension). */
 type StdioOption = "pipe" | "inherit" | TTY | TtyHandle;
@@ -69,24 +69,22 @@ interface ChildProcessModule {
     exec(command: string, options: SpawnOptions, callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess;
     /** Run a command line through `bash -c`, wait and return what it wrote; throws if it fails. */
     execSync(command: string, options?: SpawnOptions): string;
+    /**
+     * Run a program and wait for it, as the shell does (on the caller's TTY unless `options.tty` names another);
+     * returns its exit code, throws ENOENT if there is none. A CC extension (`spawnSync`, reduced to the exit code).
+     */
+    run(program: string, args?: string[], options?: RunOptions): number;
     ChildProcess: { readonly prototype: ChildProcess };
 }
 
-interface OsRunOptions {
+interface RunOptions {
     /** The TTY to run on (default: the caller's). */
     tty?: TTY | TtyHandle;
     /** The working directory (default: the caller's). */
     cwd?: string;
 }
 
-interface OsModule {
-    /** Run a program and wait for it, as the shell does; returns its exit code (throws ENOENT if there is none). */
-    run(program: string, args?: string[], options?: OsRunOptions): number;
-}
-
 declare function require(id: "child_process"): ChildProcessModule;
 declare function require(id: "node:child_process"): ChildProcessModule;
-declare function require(id: "os"): OsModule;
 declare module "child_process" { const childProcess: ChildProcessModule; export = childProcess; }
 declare module "node:child_process" { const childProcess: ChildProcessModule; export = childProcess; }
-declare module "os" { const os: OsModule; export = os; }

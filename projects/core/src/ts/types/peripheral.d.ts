@@ -77,7 +77,7 @@ interface PeripheralModule extends Omit<PeripheralAPI, PeripheralOsFunctions> {
     find(type: string, filter?: (device: Device) => boolean): Device[];
     /**
      * Listen to devices being attached ('attach') and detached ('detach'), on a side or through a cable. Like
-     * `events.on` (they are the events `device_attach` / `device_detach`): the listener belongs to the calling thread.
+     * `system.on` (they are the events `device_attach` / `device_detach`): the listener belongs to the calling thread.
      */
     on<K extends keyof PeripheralEventMap>(event: K, listener: (...args: PeripheralEventMap[K]) => void): PeripheralModule;
     once<K extends keyof PeripheralEventMap>(event: K, listener: (...args: PeripheralEventMap[K]) => void): PeripheralModule;
@@ -93,5 +93,3 @@ declare function require(id: "peripheral"): PeripheralModule;
 declare function require(id: "peripheral/promises"): PeripheralModulePromises;
 declare module "peripheral" { const peripheral: PeripheralModule; export = peripheral; }
 declare module "peripheral/promises" { const peripheralPromises: PeripheralModulePromises; export = peripheralPromises; }
-declare module "internal/peripheral" { const peripheral: PeripheralAPI; export = peripheral; }
-declare module "internal/peripheral/promises" { const peripheralPromises: PeripheralAPIPromises; export = peripheralPromises; }

@@ -14,7 +14,7 @@ import * as jobs from '/rom/lib/internal/tty';
 import * as env from '/rom/lib/env';
 
 import fs from 'fs';
-import events from 'events';
+import events from 'internal/events';
 import system from 'system';
 import { validateFunction, validateInteger, validateOneOf, validateString } from '/rom/lib/internal/validators';
 import { ERR_UNKNOWN_SIGNAL } from '/rom/lib/internal/errors';

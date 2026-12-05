@@ -8,6 +8,7 @@ import dan200.computercraft.api.scripting.*;
 import dan200.computercraft.core.apis.HTTPAPI;
 import dan200.computercraft.core.apis.IAPIEnvironment;
 import dan200.computercraft.core.apis.http.options.Options;
+import dan200.computercraft.core.methods.ObjectProperties;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteBuffer;
@@ -28,23 +29,39 @@ import static dan200.computercraft.core.apis.http.websocket.WebsocketClient.MESS
  * A websocket, which can be used to send and receive messages with a web server.
  *
  * @cc.module http.Websocket
+ * @cc-r.property id number
  * @see dan200.computercraft.core.apis.HTTPAPI#websocket On how to open a websocket.
  */
-public class WebsocketHandle {
+public class WebsocketHandle implements ObjectProperties {
     private static final ThreadLocal<CharsetDecoder> DECODER = ThreadLocal.withInitial(() -> StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE));
 
     private final IAPIEnvironment environment;
-    private final String address;
+    private final int id;
     private final WebsocketClient websocket;
     private final Map<String, String> responseHeaders;
     private final Options options;
 
-    public WebsocketHandle(IAPIEnvironment environment, String address, WebsocketClient websocket, Map<String, String> responseHeaders, Options options) {
+    public WebsocketHandle(IAPIEnvironment environment, int id, WebsocketClient websocket, Map<String, String> responseHeaders, Options options) {
         this.environment = environment;
-        this.address = address;
+        this.id = id;
         this.websocket = websocket;
         this.responseHeaders = responseHeaders;
         this.options = options;
+    }
+
+    /**
+     * The id of this websocket, unique on its computer: the {@code id} the handle returned by {@code websocket()}
+     * had, and the first argument of every {@code websocket_*} event of this connection.
+     *
+     * @return The websocket id.
+     */
+    public int id() {
+        return id;
+    }
+
+    @Override
+    public Map<String, Object> getScriptProperties() {
+        return Map.of("id", id);
     }
 
     /**
@@ -71,37 +88,47 @@ public class WebsocketHandle {
 
     /**
      * Send a websocket message to the connected server.
+     * <p>
+     * A string is sent as text and binary data ({@code Uint8Array} or other typed array, {@code DataView},
+     * {@code ArrayBuffer}) as it is; {@code binary} picks the frame type (default: binary for binary data, text
+     * otherwise). A string sent as a binary frame is encoded as UTF-8; binary data sent as a text frame must be valid
+     * UTF-8.
      *
-     * @param message The message to send.
-     * @param binary  Whether this message should be treated as a binary message.
-     * @throws ScriptException If the message is too large.
+     * @param arguments The message to send, and whether to send it as a binary frame.
+     * @throws ScriptException If the message is too large, or is not valid UTF-8 for a text frame.
      * @throws ScriptException If the websocket has been closed.
+     * @cc-r.params {@code message: string | ArrayBufferView | ArrayBuffer, binary?: boolean}
      * @cc.changed 1.81.0 Added argument for binary mode.
      */
     @ScriptFunction
-    public final void send(Coerced<ByteBuffer> message, Optional<Boolean> binary) throws ScriptException {
+    public final void send(IArguments arguments) throws ScriptException {
         checkOpen();
 
-        var text = message.value();
-        if (options.websocketMessage() != 0 && text.remaining() > options.websocketMessage()) {
+        var isBytes = arguments.get(0) instanceof ByteBuffer;
+        var binary = arguments.optBoolean(1).orElse(isBytes);
+        var bytes = isBytes
+            ? arguments.getBytes(0)
+            : ByteBuffer.wrap(arguments.getStringCoerced(0).getBytes(StandardCharsets.UTF_8));
+        if (options.websocketMessage() != 0 && bytes.remaining() > options.websocketMessage()) {
             throw new ScriptException("Message is too large");
         }
 
-        if (binary.orElse(false)) {
-            websocket.sendBinary(text);
-        } else {
+        if (binary) {
+            websocket.sendBinary(bytes);
+        } else if (isBytes) {
             try {
-                websocket.sendText(DECODER.get().decode(text).toString());
+                websocket.sendText(DECODER.get().decode(bytes).toString());
             } catch (CharacterCodingException e) {
-                // This shouldn't happen, but worth mentioning.
                 throw new ScriptException("Message is not valid UTF8");
             }
+        } else {
+            websocket.sendText(arguments.getStringCoerced(0));
         }
     }
 
     /**
      * Close this websocket. This will terminate the connection, meaning messages can no longer be sent or received
-     * along it.
+     * along it. Closing it yourself queues no {@code websocket_closed} event.
      */
     @ScriptFunction
     public final void close() {
@@ -148,13 +175,14 @@ public class WebsocketHandle {
 
         @Override
         public MethodResult resume(@Nullable Object[] event) {
-            if (event.length >= 3 && Objects.equals(event[0], MESSAGE_EVENT) && Objects.equals(event[1], address)) {
+            // Events are matched by id: two connections to one URL do not see each other's messages.
+            if (event.length >= 4 && Objects.equals(event[0], MESSAGE_EVENT) && isOurs(event[1])) {
                 environment.cancelTimer(timeoutId);
-                return MethodResult.of(WebsocketReceiveResult.message(event[2], event.length > 3 && Boolean.TRUE.equals(event[3])));
-            } else if (event.length >= 2 && Objects.equals(event[0], CLOSE_EVENT) && Objects.equals(event[1], address) && websocket.isClosed()) {
+                return MethodResult.of(WebsocketReceiveResult.message(event[3], event.length > 4 && Boolean.TRUE.equals(event[4])));
+            } else if (event.length >= 3 && Objects.equals(event[0], CLOSE_EVENT) && isOurs(event[1]) && websocket.isClosed()) {
                 // If the socket is closed abort.
                 environment.cancelTimer(timeoutId);
-                return MethodResult.of(WebsocketReceiveResult.fail(event.length > 2 && event[2] instanceof String reason ? reason : "Connection closed"));
+                return MethodResult.of(WebsocketReceiveResult.fail(event.length > 3 && event[3] instanceof String reason ? reason : "Connection closed"));
             } else if (event.length >= 2 && timeoutId != -1 && Objects.equals(event[0], TIMER_EVENT)
                 && event[1] instanceof Number id && id.intValue() == timeoutId) {
                 // If we received a matching timer event then abort.
@@ -162,6 +190,10 @@ public class WebsocketHandle {
             }
 
             return pull;
+        }
+
+        private boolean isOurs(@Nullable Object eventId) {
+            return eventId instanceof Number number && number.intValue() == id;
         }
     }
 }

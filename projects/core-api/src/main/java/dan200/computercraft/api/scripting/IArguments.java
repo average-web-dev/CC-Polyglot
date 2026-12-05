@@ -30,6 +30,8 @@ public interface IArguments {
      *   <li>Lua values of type "number" will be represented by a {@link Number}.</li>
      *   <li>Lua values of type "boolean" will be represented by a {@link Boolean}.</li>
      *   <li>Lua values of type "table" will be represented by a {@link Map}.</li>
+     *   <li>Binary data (a JS {@code Uint8Array}, any other typed array, {@code DataView} or {@code ArrayBuffer}) will
+     *   be represented by a read-only {@link ByteBuffer} holding a copy of its bytes.</li>
      *   <li>Lua values of any other type will be represented by a {@code null} value.</li>
      * </ul>
      *
@@ -185,26 +187,30 @@ public interface IArguments {
     }
 
     /**
-     * Get a string argument as a byte array.
+     * Get a binary argument (a {@code Uint8Array} or other typed array, {@code DataView} or {@code ArrayBuffer}) or a
+     * string as a byte array. A string gives one byte per character (Latin-1, see {@link ScriptValues#encode(String)}).
      *
      * @param index The argument number.
      * @return The argument's value. This is a <em>read only</em> buffer.
-     * @throws ScriptException If the value is not a string.
+     * @throws ScriptException If the value is neither binary data nor a string.
      */
     default ByteBuffer getBytes(int index) throws ScriptException {
-        return ScriptValues.encode(getString(index));
+        var value = get(index);
+        if (value instanceof ByteBuffer bytes) return bytes.asReadOnlyBuffer();
+        if (value instanceof String string) return ScriptValues.encode(string);
+        throw ScriptValues.badArgumentOf(this, index, "string or Uint8Array");
     }
 
     /**
-     * Get the argument, converting it to the raw-byte representation of its string by following Lua conventions.
-     * <p>
-     * This is equivalent to {@link #getStringCoerced(int)}, but then
+     * Get the argument as bytes: binary data as it is (see {@link #getBytes(int)}), anything else as the Latin-1 bytes
+     * of {@link #getStringCoerced(int)}.
      *
      * @param index The argument number.
      * @return The argument's value. This is a <em>read only</em> buffer.
      * @throws ScriptException If the argument cannot be converted to Java.
      */
     default ByteBuffer getBytesCoerced(int index) throws ScriptException {
+        if (get(index) instanceof ByteBuffer bytes) return bytes.asReadOnlyBuffer();
         return ScriptValues.encode(getStringCoerced(index));
     }
 
@@ -334,14 +340,14 @@ public interface IArguments {
     }
 
     /**
-     * Get a string argument as a byte array.
+     * Get a binary or string argument as a byte array, see {@link #getBytes(int)}.
      *
      * @param index The argument number.
      * @return The argument's value, or {@link Optional#empty()} if not present. This is a <em>read only</em> buffer.
-     * @throws ScriptException If the value is not a string.
+     * @throws ScriptException If the value is neither binary data nor a string.
      */
     default Optional<ByteBuffer> optBytes(int index) throws ScriptException {
-        return optString(index).map(ScriptValues::encode);
+        return get(index) == null ? Optional.empty() : Optional.of(getBytes(index));
     }
 
     /**

@@ -2,14 +2,13 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// child_process and os.run: programs run as jobs with their own TTY, argv, working directory and exit code. Run by
+// child_process (with run): programs run as jobs with their own TTY, argv, working directory and exit code. Run by
 // StdioLibraryTest.
 
 import * as prelude from './prelude';
 import asyncMod from 'async';
 import fs from 'fs';
-import { spawn, spawnSync, exec, execSync } from 'child_process';
-import os from 'os';
+import { spawn, spawnSync, exec, execSync, run } from 'child_process';
 
 const eq = prelude.eq;
 
@@ -142,6 +141,6 @@ let execResult = asyncMod.unwrap(new Promise<[Error | null, string]>((resolve) =
 eq((execResult[0] as any)?.code, 4, 'status 4 is a failure');
 eq(execResult[1], 'hello y in /progs\n');
 
-// ── os.run ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── run ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-eq(os.run('/progs/exit.js'), 3);
+eq(run('/progs/exit.js'), 3);

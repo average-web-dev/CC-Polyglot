@@ -83,8 +83,8 @@ public final class MethodResult {
      * Return a single value immediately.
      * <p>
      * Integers, doubles, floats, strings, booleans, {@link Map}, {@link Collection}s, arrays and {@code null} will be
-     * converted to their corresponding Lua type. {@code byte[]} and {@link ByteBuffer} will be treated as binary
-     * strings. {@link IFunction} will be treated as a function.
+     * converted to their corresponding Lua type. {@code byte[]} and {@link ByteBuffer} (its remaining bytes) become a
+     * JS {@code Uint8Array}. {@link IFunction} will be treated as a function.
      * <p>
      * In order to provide a custom object with methods, one may return a {@link IDynamicObject}, or an arbitrary
      * class with {@link ScriptFunction} annotations. Anything else will be converted to {@code nil}.

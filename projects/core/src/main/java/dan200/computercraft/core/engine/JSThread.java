@@ -17,7 +17,7 @@ import java.util.Set;
  * piece of work not started inside another thread. A thread is created by {@code parallel.waitFor*} (as a member of a
  * {@link JSTaskGroup}) or by {@code parallel.spawn}, and is a child of the thread that created it.
  *
- * <p>Everything the event loop holds on behalf of JS — parked continuations, {@code events.on} listeners, queued
+ * <p>Everything the event loop holds on behalf of JS — parked continuations, {@code system.on} listeners, queued
  * microtasks and {@code setImmediate} callbacks — is tagged with the thread that created it. This makes stopping a
  * thread real: {@linkplain EventLoop#kill killing} it discards all work owned by it and its descendants, so nothing it
  * started ever runs again.

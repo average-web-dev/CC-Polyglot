@@ -17,10 +17,10 @@
 // work, as a Node process would (#46): a pending (ref'd) timer, a blocked callback or pending /promises operation, a
 // child thread, or stdin it reads (each stdin listener holds a keep-alive handle while stdin flows). If main() returns
 // a promise (`async main`, #44), its rejection is the program's error. When nothing is left, or on process.exit(), the
-// job's thread is stopped: every events.on listener, unref'd timer, promise reaction or thread it left behind is
+// job's thread is stopped: every system.on listener, unref'd timer, promise reaction or thread it left behind is
 // discarded. Ctrl+C makes the call it is blocked in throw `Error("Terminated")`.
 
-import events from 'events';
+import events from 'internal/events';
 import loop from 'internal/loop';
 import parallel from 'parallel';
 import screen from 'screen';

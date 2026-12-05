@@ -9,13 +9,21 @@ import dan200.computercraft.core.apis.EventsAPI;
 import dan200.computercraft.core.computer.TimeoutState;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class JSMachine implements IMachine {
+    private static final Logger LOG = LoggerFactory.getLogger(JSMachine.class);
+
+    /** Rhino reads the byte order feature once per JVM, so one check is enough. */
+    private static final AtomicBoolean BYTE_ORDER_CHECKED = new AtomicBoolean();
+
     static final String STACK_OVERFLOW_MESSAGE = "stack overflow";
     static final String OUT_OF_MEMORY_MESSAGE = "out of memory";
 
@@ -150,7 +158,8 @@ public class JSMachine implements IMachine {
             var promises = JSPromises.install(cx, scope, eventLoop, shim);
 
             // Build the module loader and register all CC APIs as native modules. Every native module `x` also gets
-            // an `x/promises` flavour whose functions return promises instead of blocking.
+            // an `x/promises` flavour whose functions return promises instead of blocking. Native modules are named
+            // `internal/<name>`; programs use the ROM modules around them (/rom/lib/<name>, #62).
             var loader = new JSRequire(scope, environment.fileSystem());
             var context = environment.context();
             var methods = environment.luaMethods();
@@ -167,19 +176,20 @@ public class JSMachine implements IMachine {
                 if (moduleName != null) registerNative(loader, moduleName, obj, promiseObj);
             }
 
-            // Register the engine-internal 'events' module (emitter + scheduler).
+            // The native event bus (emitter + scheduler); programs reach it through the ROM's `system` module.
             var eventsApi = new EventsAPI(emitter, eventLoop);
-            var eventsModule = JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, "events", false);
-            // events.emit is JS, so the listeners it calls may block (see JSEventEmitter.installEmit).
+            var eventsModule = JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, EventsAPI.MODULE, false);
+            // emit is JS, so the listeners it calls may block (see JSEventEmitter.installEmit).
             emitter.installEmit(cx, scope, eventsModule);
-            registerNative(loader, "events", eventsModule,
-                JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, "events", true));
+            registerNative(loader, EventsAPI.MODULE, eventsModule,
+                JSAPIBuilder.build(cx, scope, shim, eventsApi, context, methods, EventsAPI.MODULE, true));
             // Green threads (parallel.waitForAll/waitForAny/waitForN/spawn), implemented natively in the event loop.
-            registerNative(loader, "parallel",
+            registerNative(loader, "internal/parallel",
                 JSParallel.build(cx, scope, shim, eventLoop, false), JSParallel.build(cx, scope, shim, eventLoop, true));
             // Promise helpers: async.run / async.unwrap, and tslib for tsc's importHelpers output. These are about
-            // promises already, so they have no /promises flavour.
-            loader.registerNative("async", promises.asyncModule());
+            // promises already, so they have no /promises flavour. tslib keeps its public name: code compiled by tsc
+            // elsewhere requires it.
+            loader.registerNative("internal/async", promises.asyncModule());
             loader.registerNative("tslib", promises.tslibModule());
             // Babel's runtime helpers for code compiled with babel-preset-rhino (classes, spread, …), created on demand.
             loader.registerLazyNative(JSBabelHelpers.MODULE, JSBabelHelpers::create);
@@ -191,8 +201,20 @@ public class JSMachine implements IMachine {
             ScriptableObject.putProperty(scope, "__cc_loader__", loader);
             cx.evaluateString(scope, REQUIRE_SETUP_JS, "require-setup.js", 1, null);
             ScriptableObject.deleteProperty(scope, "__cc_loader__");
+
+            checkByteOrder();
         } finally {
             Context.exit();
+        }
+    }
+
+    /** Warn if typed arrays are not little-endian, which the codecs and binary APIs assume (see the factory). */
+    private void checkByteOrder() {
+        if (!BYTE_ORDER_CHECKED.compareAndSet(false, true)) return;
+        var littleEndian = cx.evaluateString(scope, "new Uint8Array(new Uint16Array([1]).buffer)[0] === 1", "byte-order.js", 1, null);
+        if (!Boolean.TRUE.equals(littleEndian)) {
+            LOG.warn("Rhino's typed arrays are big-endian (FEATURE_LITTLE_ENDIAN was read before the engine enabled it); "
+                + "multi-byte typed array contents will not match other JavaScript engines.");
         }
     }
 
@@ -229,7 +251,7 @@ public class JSMachine implements IMachine {
                 // Start any threads the bios spawned or is waiting for.
                 var readyResult = eventLoop.drainMicrotasks(cx, scope);
                 if (readyResult.isError()) { close(); return readyResult; }
-                // Fire __start__ so any events.on("__start__", cb) listeners run.
+                // Fire __start__ so any system.on("__start__", cb) listeners run.
                 var startResult = emitSafe(JSEventEmitter.START_EVENT, new Object[0]);
                 if (startResult.isError()) return startResult;
                 var r = eventLoop.drainMicrotasks(cx, scope);
@@ -300,6 +322,11 @@ public class JSMachine implements IMachine {
             // All JS is entered through EventLoop, which maps aborts itself; this only guards code outside of it.
             close();
             return e.result();
+        } catch (RhinoException e) {
+            // A conversion outside of JS (e.g. an event payload larger than the ArrayBuffer limit) must not escape into
+            // the executor: report it like any other script error.
+            close();
+            return MachineResult.error(e.getMessage() != null ? e.getMessage() : e.toString());
         } catch (StackOverflowError e) {
             // Java-stack recursion (e.g. through native callbacks) bypasses the interpreter's frame limit. Rhino
             // never lets JS catch an Error, so the script is already unwound; stop the machine.
@@ -331,7 +358,7 @@ public class JSMachine implements IMachine {
     }
 
     /**
-     * Invoke the {@code events.on} listeners for {@code event}. Each runs as a strand of the thread that registered
+     * Invoke the {@code system.on} listeners for {@code event}. Each runs as a strand of the thread that registered
      * it, so blocking calls park and errors in a thread's listener fail that thread (see {@link EventLoop#emit}).
      */
     private MachineResult emitSafe(String event, Object[] jsArgs) {
@@ -392,6 +419,14 @@ public class JSMachine implements IMachine {
             cx.setMaximumArgumentsLength(MAX_APPLY_ARGUMENTS);
             cx.setClassShutter(className -> false);
             return cx;
+        }
+
+        @Override
+        protected boolean hasFeature(Context cx, int featureIndex) {
+            // Multi-byte typed arrays use the platform byte order in every JS engine, little-endian in practice; Rhino
+            // defaults to big-endian. (Rhino caches this once per JVM, from the first typed-array access.)
+            if (featureIndex == Context.FEATURE_LITTLE_ENDIAN) return true;
+            return super.hasFeature(cx, featureIndex);
         }
 
         @Override

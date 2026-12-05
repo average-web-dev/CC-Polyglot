@@ -11,7 +11,8 @@ import dan200.computercraft.api.scripting.IContext;
 import dan200.computercraft.api.scripting.Result;
 import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.scripting.ScriptTable;
+import dan200.computercraft.api.scripting.ObjectTable;
+import dan200.computercraft.api.scripting.ScriptValues;
 import dan200.computercraft.core.util.Nullability;
 import dan200.computercraft.shared.config.Config;
 import dan200.computercraft.shared.network.client.SpeakerAudioClientMessage;
@@ -34,8 +35,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -287,7 +290,8 @@ public abstract class SpeakerPeripheral implements IPeripheral {
     /**
      * Attempt to stream some audio data to the speaker.
      * <p>
-     * This accepts a list of audio samples as amplitudes between -128 and 127. These are stored in an internal buffer
+     * This accepts audio samples as amplitudes between -128 and 127: an {@code Int8Array} (or other binary data, whose
+     * bytes are taken as signed samples) or an array of numbers. These are stored in an internal buffer
      * and played back at 48kHz. If this buffer is full, this function fails with {@code "Audio buffer is full"}.
      * Programs should wait for a {@code speaker_audio_empty} event before trying to play audio again.
      * <p>
@@ -309,7 +313,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * @cc.tparam {number...} audio A list of amplitudes.
      * @cc.tparam [opt] number volume The volume to play this audio at. If not given, defaults to the previous volume
      * given to {@link #playAudio}.
-     * @cc-r.param audio {@code number[]}
+     * @cc-r.param audio {@code Int8Array | number[]}
      * @cc.since 1.100
      * @cc.usage Read an audio file, decode it using [`cc.audio.dfpwm`], and play it using the speaker.
      *
@@ -330,12 +334,24 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * the speaker.
      * @cc.see speaker_audio For a more complete introduction to the {@link #playAudio} function.
      */
-    @ScriptFunction(unsafe = true)
-    public final Result playAudio(IContext context, ScriptTable<?, ?> audio, Optional<Double> volume) throws ScriptException {
+    @ScriptFunction
+    public final Result playAudio(IContext context, Object audio, Optional<Double> volume) throws ScriptException {
         checkFinite(1, volume.orElse(0.0));
 
-        // TODO: Use ArgumentHelpers instead?
-        var length = audio.length();
+        int length;
+        DfpwmState.Samples samples;
+        if (audio instanceof ByteBuffer bytes) {
+            // Binary data (an Int8Array): every byte is one signed sample.
+            var start = bytes.position();
+            length = bytes.remaining();
+            samples = i -> bytes.get(start + i - 1);
+        } else if (audio instanceof Map<?, ?> map) {
+            var table = new ObjectTable(map);
+            length = table.length();
+            samples = table::getInt;
+        } else {
+            throw ScriptValues.badArgument(0, "Int8Array or table", ScriptValues.getType(audio));
+        }
         if (length <= 0) throw new ScriptException("Cannot play empty audio");
         if (length > 128 * 1024) throw new ScriptException("Audio data is too large");
 
@@ -347,7 +363,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
             pendingSound = null;
         }
 
-        return state.pushBuffer(audio, length, volume) ? Result.succeed() : Result.fail("Audio buffer is full");
+        return state.pushBuffer(samples, length, volume) ? Result.succeed() : Result.fail("Audio buffer is full");
     }
 
     /**
