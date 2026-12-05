@@ -769,19 +769,22 @@ loops (UTF-8, base64, hex, DFPWM) are native (`internal/codec`). Native HTTP req
 ### Web-standard globals (M2)
 
 Installed by the bios like `console` (and pinned by `JSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
-unless Rhino has them natively:
+(`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`; Rhino has none of
+them natively). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
+replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lib/internal/globals`).
+There is no Node `Buffer`: bytes are `Uint8Array`s.
 
 | Global | Standard | Notes |
 |---|---|---|
-| `TextEncoder` / `TextDecoder` | WHATWG Encoding | UTF-8; decoder also `latin1` (= `windows-1252` label set), `fatal`, `ignoreBOM`, `stream` |
+| `TextEncoder` / `TextDecoder` | WHATWG Encoding | UTF-8; decoder also `latin1` (= `windows-1252` label set; other labels throw `RangeError` `ERR_ENCODING_NOT_SUPPORTED`), `fatal`, `ignoreBOM`, `stream`; `encodeInto` |
 | `atob` / `btoa` | HTML | Latin-1 strings, `InvalidCharacterError` as a `DOMException` |
 | `Uint8Array.fromBase64` / `fromHex`, `#toBase64` / `#toHex`, `#setFromBase64` / `#setFromHex` | ES2026 | `alphabet: 'base64url'`, `omitPadding`, `lastChunkHandling` |
-| `URL` / `URLSearchParams` | WHATWG URL | parsing, relative resolution, `searchParams`, `URL.canParse` |
+| `URL` / `URLSearchParams` | WHATWG URL | parsing, relative resolution, `searchParams` (live), setters, `URL.canParse` / `URL.parse`; host names go through NFKC + lower-casing + Punycode instead of the full UTS #46 tables; invalid input throws `TypeError` `ERR_INVALID_URL` |
 | `AbortController` / `AbortSignal` | DOM | `abort(reason)`, `AbortSignal.timeout(ms)` / `any([…])`, `throwIfAborted`; `timers/promises` and `fetch` take `signal` |
-| `Event` / `EventTarget` / `DOMException` | DOM | minimal, enough for the above and `WebSocket` / `Audio` |
+| `Event` / `CustomEvent` / `EventTarget` / `DOMException` | DOM | minimal, enough for the above and `WebSocket` / `Audio`: no capture / bubble phases; `onxxx` handler properties via `defineEventHandlers` (`internal/dom`); a listener's error does not stop the dispatch and is reported as an unhandled rejection |
 | `structuredClone` | HTML | plain data, `Map`/`Set`/`Date`/`RegExp`/typed arrays, cycles; `DataCloneError` otherwise |
-| `fetch`, `Request`, `Response`, `Headers` | WHATWG Fetch | over native `http`: `method`, `headers`, `body` (string, `Uint8Array`, `URLSearchParams`), `redirect`, `signal`; `Response.text()` / `json()` / `arrayBuffer()` / `bytes()`, `ok`, `status`, `statusText`, `headers`, `url`, `redirected`; `Response.json()` static. Network errors reject with `TypeError('fetch failed', { cause })` |
-| `WebSocket` | WHATWG WebSockets | `open`/`message`/`error`/`close` events and `on…` properties, `send(string \| Uint8Array)`, `close(code?, reason?)`, `readyState`, `binaryType` (`'arraybuffer'`) |
+| `fetch`, `Request`, `Response`, `Headers` | WHATWG Fetch | over native `internal/http`: `method`, `headers`, `body` (string, `ArrayBuffer`, views, `URLSearchParams`), `redirect` (`follow` / `manual` / `error`), `signal`; `Response.text()` / `json()` / `arrayBuffer()` / `bytes()`, `ok`, `status`, `statusText`, `headers` (immutable), `url`, `redirected` (always `false`: the target of a redirect is not reported); statics `Response.json()` / `error()` / `redirect()`. Error statuses resolve. Network errors (and HTTP turned off) reject with `TypeError('fetch failed', { cause })`; an aborted request rejects with the signal's reason. A pending request keeps the program alive |
+| `WebSocket` (+ `MessageEvent`, `CloseEvent`) | WHATWG WebSockets | `open`/`message`/`error`/`close` events and `on…` properties, `send(string \| ArrayBuffer \| view)`, `close(code?, reason?)`, `readyState`, `binaryType` (only `'arraybuffer'`; `'blob'` throws), second argument also `{ protocols, headers }` as in Node's. A failed connection fires `error`, then `close` (1006). `close()` ends the connection without a closing handshake. A connecting or open socket keeps the program alive |
 
 Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 

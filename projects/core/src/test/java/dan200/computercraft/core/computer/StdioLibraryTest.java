@@ -171,4 +171,28 @@ class StdioLibraryTest {
     void interop() {
         run("interop.js", "interop-lib.js");
     }
+
+    /** TextEncoder, TextDecoder, atob / btoa and the Uint8Array base64 / hex methods (M2). */
+    @Test
+    void encoding() {
+        run("encoding.js");
+    }
+
+    /** URL and URLSearchParams (M2). */
+    @Test
+    void url() {
+        run("url.js");
+    }
+
+    /** DOMException, Event, EventTarget, AbortController / AbortSignal, the {@code signal} of timers/promises (M2). */
+    @Test
+    void abort() {
+        run("abort.js");
+    }
+
+    /** structuredClone (M2). */
+    @Test
+    void structuredClone() {
+        run("structured-clone.js");
+    }
 }
