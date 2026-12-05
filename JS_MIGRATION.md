@@ -914,9 +914,10 @@ issue per milestone.
 5. **Linux-like:** services instead of startup scripts, config in `/etc`, logs in `/var/log`, `man`, `--help`.
 6. Dropped: `pastebin`, `apis`, `multishell`, startup scripts (#1), `io`, `disk`, `adventure`, `redirection`.
 
-**Workflow:** one branch per milestone (`feature/m<n>-<topic>`, stacked on the previous one while it is not merged),
-commits without asking, pushed for CI; the user merges into `mc-1.21.x-Rhino`. Open design questions go to the user
-with 1–3 proposals while independent work continues.
+**Workflow:** one branch per milestone (`feature/m<n>-<topic>`) off the integration branch `phase17`; commits
+without asking, pushed for CI; a finished milestone (tests green) is merged into `phase17` with `--no-ff` by the
+agent, and the user merges `phase17` into `master` after review. Open design questions go to the user with 1–3
+proposals while independent work continues.
 
 **Definition of done (every item)**
 

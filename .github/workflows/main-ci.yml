@@ -20,7 +20,7 @@ jobs:
     - name: 📥 Setup Gradle
       uses: gradle/actions/setup-gradle@v3
       with:
-        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/mc-') }}
+        cache-read-only: ${{ !(startsWith(github.ref, 'refs/heads/mc-') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/phase17') }}
 
     - name: Disable Gradle daemon
       run: |
@@ -79,7 +79,7 @@ jobs:
     - name: 📥 Setup Gradle
       uses: gradle/actions/setup-gradle@v3
       with:
-        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/mc-') }}
+        cache-read-only: ${{ !(startsWith(github.ref, 'refs/heads/mc-') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/phase17') }}
 
     - name: ⚒️ Build
       run: |

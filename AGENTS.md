@@ -11,7 +11,7 @@ runtime with Mozilla **Rhino** (JavaScript). In-game computers and turtles are p
 Node.js-flavoured API and a Linux-inspired ROM (bios → os → bash). Compatibility with the old Lua API is **not** a
 goal of the core runtime.
 
-- Branch: `mc-1.21.x-Rhino` · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
+- Branch: `master` (renamed from `mc-1.21.x-Rhino`; the default branch) · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
 - Always pass `--repo average-web-dev/CC-Rhino` to `gh` — never open issues/PRs against upstream.
 
 ## Key documents (read before larger changes)
