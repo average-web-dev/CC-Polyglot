@@ -34,8 +34,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
    (`/rom/os/bin:/rom/bin`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
-3. **Planned (M2)**: before the first shell, init starts the enabled services in dependency order; `motd` is shown
-   by the console login (M6). There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program
+3. **Planned (M3)**: before the first shell, init starts the enabled services in dependency order; `motd` is shown
+   by the console login (M7). There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program
    that should run at boot is a service.
 
 ## Lua ROM → CC: Rhino
@@ -43,7 +43,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | CC: Tweaked | CC: Rhino | Status |
 |---|---|---|
 | `print`, `write`, `read`, `printError`, `io` | `console`, `process.stdout/stdin`, `readline`, `fs` | done (#34) |
-| `os` | `system`, `events`, timers, `process` | done |
+| `os` | `system` (incl. the event bus after M1), timers, `process` | done |
 | `fs` (paths) | `fs` (Node), `path` | done |
 | `term`, `window`, `multishell` | TTYs, `Term`, virtual TTYs (`internal/pty`), virtual consoles + `chvt` | done (#50) |
 | `colors`/`colours` | `color` (`Color`, `Dye`), colour indices `ColorIndex` | done (#2, #54) |
@@ -55,16 +55,16 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
 | `cc.strings` | `String.prototype.*`, `Term.print` wraps | not needed |
 | `cc.require`, `cc.internal.*` | `require`, engine | not needed |
-| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | native modules (+ ROM wrappers) | done |
-| `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M5 |
-| `http` wrappers | `fetch`, `WebSocket` (web standard) | M1 |
-| `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M1 |
-| startup, autorun | services (`systemctl`) | M2 |
-| `settings`, `set` | `config` module + `config` program | M3 |
-| `rednet`, `gps` | `dgram`, `dns`, `rednet` helper, `gps` | M4 |
-| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | program `usage` metadata + `complete()` export | M6 |
-| `help` | `man`, `help` | M6 |
-| `cc.audio.dfpwm`, `speaker` | `Audio` (HTML), `audio`, `audio/dfpwm` | M8 |
+| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | native modules; all become `internal/*` with ROM wrappers in M1 | done / M1 |
+| `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M6 |
+| `http` wrappers | `fetch`, `WebSocket` (web standard) | M2 |
+| `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M2 |
+| startup, autorun | services (`systemctl`) | M3 |
+| `settings`, `set` | `config` module + `config` program | M4 |
+| `rednet`, `gps` | `dgram`, `dns`, `rednet` helper, `gps` | M5 |
+| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | program `usage` metadata + `complete()` export | M7 |
+| `help` | `man`, `help` | M7 |
+| `cc.audio.dfpwm`, `speaker` | `Audio` (HTML), `audio`, `audio/dfpwm` | M9 |
 | `apis`, `pastebin`, `adventure`, `redirection`, `lua`, `import` (Lua) | — | dropped |
 
 ## Program conventions
@@ -72,7 +72,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 - A program is a module in a `PATH` directory. It exports `main(args, cwd)` (may be `async`) or runs its top-level
   code; exit code = `process.exitCode` (0 ok, 1 error, 2 usage). Errors go to stderr as `<prog>: <message>`.
 - Event-driven programs (listeners, timers) end when nothing ref'd is left or on `process.exit()`.
-- **Planned (M6)**: `export const usage = { description, args, options }` (options in `util.parseArgs` form). It
+- **Planned (M7)**: programs that export `main` may export `usage = { description, args, options }` (options in `util.parseArgs` form). It
   provides `-h`/`--help`, parsing (`util.parseArgs`), bash completion (plus an optional `export function
   complete(args, ctx)` for dynamic values) and the man page. Every ROM program gets one.
 - Reads stdin when no file argument is given (filters: `cat`, `grep`, `head`, …).
@@ -89,7 +89,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
 | `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
-| `child_process`, `os` | `spawn` / `spawnSync` / `exec` / `execSync`; `os.run` |
+| `child_process`, `os` | `spawn` / `spawnSync` / `exec` / `execSync`; `os.run` (moves to `child_process` in M1, `os` becomes Node's) |
 | `system` (+`/promises`) | computer, in-game time, timers, `formatTime`, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
@@ -101,12 +101,12 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 
 | Module / global | Milestone |
 |---|---|
-| `TextEncoder`/`TextDecoder`, `atob`/`btoa`, `Uint8Array` base64/hex, `URL`/`URLSearchParams`, `AbortController`/`AbortSignal`, `Event`/`EventTarget`/`DOMException`, `structuredClone`, `fetch`/`Request`/`Response`/`Headers`, `WebSocket` | M1 |
-| `service` (+ catchable signals in `process`) | M2 |
-| `config` | M3 |
-| `dgram`, `dns`, `rednet`, `gps` | M4 |
-| `util.parseArgs`, completion helpers (`internal/completion`) | M6 |
-| `Audio`, `audio`, `audio/dfpwm` | M8 |
+| `TextEncoder`/`TextDecoder`, `atob`/`btoa`, `Uint8Array` base64/hex, `URL`/`URLSearchParams`, `AbortController`/`AbortSignal`, `Event`/`EventTarget`/`DOMException`, `structuredClone`, `fetch`/`Request`/`Response`/`Headers`, `WebSocket` | M2 |
+| `service` (+ catchable signals in `process`) | M3 |
+| `config` | M4 |
+| `dgram`, `dns`, `rednet`, `gps` | M5 |
+| `util.parseArgs`, completion helpers (`internal/completion`) | M7 |
+| `Audio`, `audio`, `audio/dfpwm` | M9 |
 
 ---
 
@@ -170,19 +170,19 @@ Limits: input is not compiled by Babel; blocking calls only in expressions; glob
 
 Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows the program conventions above.
 
-#### M2 — services
+#### M3 — services
 
 - **`systemctl`** `start | stop | restart | reload | status | enable | disable | list | logs [-f] [name]`;
   `enable <program> [--restart=no|on-failure|always] [--after=unit] [-- args…]` creates `/etc/services/<name>.json`
   when the name is a program path instead of a unit. `status` shows state, pid, uptime, restarts and the last log
   lines.
 
-#### M3 — configuration
+#### M4 — configuration
 
 - **`config`** `get <key> | set <key> <value> | unset <key> | list [prefix]`; keys `<module>.<name>`, values parsed
   by the schema's type; unknown keys are an error unless `--force`.
 
-#### M4 — networking
+#### M5 — networking
 
 - **`gps`** `locate` (prints `x y z`), `host [x y z]` (registers / runs the `gps-host` service; without coordinates
   it locates itself first).
@@ -193,7 +193,7 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 - **`rednet-repeat`**: a service unit (no program in `bin`) relaying `dgram` / `rednet` traffic between modems.
 - `hostname [name]`, `ping <host|id>` (round trip over `dgram`).
 
-#### M5 — devices
+#### M6 — devices
 
 - **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]`: one program each for turtles
   (`left`/`right`, default: the free side, else asks for `left|right`) and pocket computers (`back`).
@@ -206,7 +206,7 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 - Command computers (`/rom/bin/command`): **`commands`** `[filter]`, **`exec`** `<command…>` (output, exit code 1
   on failure).
 
-#### M6 — shell and help
+#### M7 — shell and help
 
 - bash: pipes `a | b`, redirects `> >> < 2> 2>&1`, `&&` / `||` / `;`, quoting as in POSIX sh (single, double,
   backslash), globbing `* ? [..]`; builtins `alias` / `unalias` (persisted as `bash.aliases`), `pwd`, `history`,
@@ -217,19 +217,19 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 - **`motd`**: `/etc/motd` (or a random tip from the ROM) shown when a console's shell starts (`motd.enabled`).
 - **`import`**: waits for files dropped onto the computer (`file_transfer`) and saves them in the working directory.
 
-#### M7 — Linux basics
+#### M8 — Linux basics
 
 `touch`, `less` (and `more`), `head` / `tail` (`-n`, `-c`, `tail -f`), `wc` (`-l -w -c`), `grep` (JS regex,
 `-i -v -n -r -c -l -E`), `sort` (`-r -n -u`), `uniq` (`-c`), `tee` (`-a`), `df`, `du` (`-h -s`), `find`
 (`-name -type -maxdepth`), `which`, `sleep` (seconds, fractions), `date` (real time; `-g` for in-game), `env`.
 
-#### M8 — audio
+#### M9 — audio
 
 - **`speaker`** `play <file|url> [--speaker id] [--volume v]`, `note <instrument> [pitch]`, `sound <name>`, `stop`;
   DFPWM (and 8-bit mono 48 kHz WAV if decided); other formats are rejected by their magic bytes.
 - **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives.
 
-#### M9 — games (`/rom/games`)
+#### M10 — games (`/rom/games`)
 
 `hello`, `paint` (`.nfp`, mouse, palette, save), `worm` (snake), `falling` (falling-block puzzle). Original
 implementations in the spirit of CC's programs, colour terminals; they adapt to the terminal size.
@@ -267,5 +267,5 @@ Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, t
 |---|---|
 | `os.pullEvent()` | listeners (`events.on`, stream events); blocking calls wait for their own events |
 | `parallel.waitForAny/All` | native `parallel` (green threads) or promises |
-| background daemons (`rednet.run`) | services (M2), listeners in the program |
+| background daemons (`rednet.run`) | services (M3), listeners in the program |
 | `os.startTimer` / `sleep` | `setTimeout`, `system.sleep(ticks)`, `timers/promises` |

@@ -167,8 +167,11 @@ JS. Only the **in-game** values are MC-specific and must stay.
 
 ## `events` — event bus (global singleton)
 
+> **Moving (Phase 17, M1):** the bus moves into `system` (`system.on('redstone', …)`, `system.emit`, …) and
+> `require('events')` becomes Node's `events` module (`EventEmitter`). The semantics below stay.
+
 > **Note:** Node's `events` module exports the `EventEmitter` **class**. Here `events` is
-> deliberately a **global singleton emitter** for the computer's events. There is deliberately no public
+> (until M1) a **global singleton emitter** for the computer's events. There is deliberately no public
 > `pullEvent`/`queueEvent`: blocking APIs wait for their own events internally, and a program reacts to events
 > through listeners.
 
@@ -663,6 +666,11 @@ async function mine(): Promise<number> {
 - **(g)** binary data is `Uint8Array`; no Node `Buffer` ✅
 - **(h)** no Lua file or wire formats (settings, rednet, audio are redesigned); #33 targets Java mods only ✅
 - **(i)** no startup scripts: boot-time programs are services ✅ (Phase 17)
+- **(j)** every native module is internal with a ROM wrapper; public module names mean what they mean in Node
+  (`events`, `os`, `http`) ✅ (Phase 17, M1)
+- **(k)** program metadata (`usage`) only for programs exporting `main` ✅
+- **(l)** CC: Rhino runs next to CC: Tweaked: mod id `cc_rhino`, Java `dev.averagewebdev.ccrhino`, no shared state;
+  only the compatibility layer (#33) uses `dan200.computercraft.api` ✅ (Phase 17, M11)
 
 ---
 
@@ -671,7 +679,30 @@ async function mine(): Promise<number> {
 Decided 2026-12-05; milestones and acceptance criteria in `JS_MIGRATION.md` → Phase 17, program specs in
 `JS_ROM_FEATURES.md`. Not implemented yet.
 
-### Web-standard globals (M1)
+### Module layout (M1)
+
+| Public module | Today | After M1 |
+|---|---|---|
+| `events` | native CC event bus | Node's `events` (`EventEmitter`, `once`, `on`); the bus is `system.on` / `once` / `off` / `emit` / `listenerCount` |
+| `os` | ROM, `os.run` | Node's `os`: `hostname()`, `uptime()`, `platform()`, `type()`, `release()`, `arch()`, `EOL`, `homedir()`, `tmpdir()`, `constants.signals`; `run` moves to `child_process` |
+| `http` | native CC HTTP | `internal/http`; programs use `fetch` / `WebSocket` |
+| `fs`, `path`, `redstone`, `turtle`, `pocket`, `commands`, `screen`, `parallel`, `async`, `peripheral`, `system` | native (some with a ROM wrapper) | ROM wrappers over `internal/<name>`; the wrapper owns the public types and conversions |
+
+The engine-generated `<module>/promises` modules move with them: a ROM wrapper re-exports the internal promise
+flavour (or provides its own, like `readline/promises`).
+
+Binary values cross the Java boundary as `Uint8Array` (`byte[]` / `ByteBuffer` both ways); codecs with per-byte
+loops (UTF-8, base64, hex, DFPWM) are native (`internal/codec`). Native HTTP requests get a handle with an id and
+`abort()`, and their events carry the id.
+
+### Process model (M3)
+
+- A job's stdin / stdout / stderr are streams (TTY, pipe or file) plus an optional controlling TTY.
+- Signals are delivered to processes with Node's default actions and are catchable (`process.on('SIGTERM')`, …);
+  process groups and a foreground group per TTY (Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`); a stopped process's thread
+  tree is suspended until `SIGCONT`.
+
+### Web-standard globals (M2)
 
 Installed by the bios like `console` (and pinned by `JSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
 unless Rhino has them natively:
@@ -690,7 +721,7 @@ unless Rhino has them natively:
 
 Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 
-### Services (M2)
+### Services (M3)
 
 - **Units** are JSON and the only thing init reads: system units in `/rom/services/<name>.json`, own units in
   `/etc/services/<name>.json` (same name overrides). Fields: `description`, `exec` (program + arguments), `cwd`,
@@ -699,7 +730,7 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 - Nobody has to write a unit by hand: `systemctl enable <program> [--restart=…] [-- args…]` creates one, and an
   installer can call `service.register(unit)` / `service.unregister(name)`.
 - **Init** (`rom/os`) starts enabled units in dependency order before the first shell; a service is a job without a
-  console (its own virtual TTY), whose output is appended to `/var/log/<name>.log`. A failing unit never blocks the
+  controlling TTY whose stdout / stderr are appended to `/var/log/<name>.log`. A failing unit never blocks the
   boot.
 - **Lifecycle in code:** signals become catchable as in Node — `process.on('SIGTERM')` (stop; `SIGKILL` after a
   timeout), `process.on('SIGHUP')` (reload), `process.on('SIGINT')`; plus `service.on('start' | 'stop' | 'reload')` as
@@ -707,7 +738,7 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 - `systemctl start | stop | restart | reload | status | enable | disable | list | logs [-f]`, and the `service`
   module (`list()`, `status(name)`, `start(name)`, …) for programs.
 
-### Configuration (M3)
+### Configuration (M4)
 
 `config` module: a program or module defines its schema once and reads `/etc/<name>.json`:
 `const cfg = config.define('gps', { timeout: { type: 'number', default: 2, description: '…' } })`, then
@@ -715,7 +746,7 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 `config` program (`config get | set | unset | list [prefix]`). Values the ROM itself uses (bash, motd, gps, …) are
 defined in their modules.
 
-### Networking (M4)
+### Networking (M5)
 
 - **`dgram`** (Node) over modems: `createSocket()`, `bind(port)`, `send(msg, port, address)`, `on('message',
   (msg, rinfo) => …)`, `close()`, `setBroadcast`; the address is a computer id, the port a modem-level port
@@ -728,7 +759,7 @@ defined in their modules.
   `lookup(protocol, name?)`. Not wire-compatible with CC: Tweaked.
 - **`gps`**: `locate({ timeout? })` → `Point | null`; hosts are the service `gps-host`.
 
-### Audio (M8)
+### Audio (M9)
 
 - **`Audio`** (HTML media element API, global): `new Audio(src?)` with a path, URL or `Uint8Array` (DFPWM; maybe
   WAV/PCM), `play()` → `Promise<void>`, `pause()`, `currentTime`, `duration`, `volume` (0–1), `loop`, `paused`,
@@ -737,7 +768,7 @@ defined in their modules.
 - **`audio`** module: `playNote(instrument, { pitch, volume, speaker })`, `playSound(name, …)`, and the codec
   `audio/dfpwm` (`encode(pcm)`, `decode(bytes)`, streaming `Encoder`/`Decoder`).
 
-### Program metadata (M6)
+### Program metadata (M7)
 
 Every program may export `usage` (`description`, `args`, `options` in the shape of Node's
 `util.parseArgs` config): it drives `--help`, argument parsing (`util.parseArgs`, which `util` gains), bash

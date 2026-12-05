@@ -270,7 +270,7 @@ after `JS_ROM_FEATURES.md` defines the feature contracts.
 
 - [x] **7.5.1** Create `projects/core/src/ts/rom/` (empty placeholder; populated in Phase 11)
 - [x] **7.5.2** Update `ComputerExecutor` to mount `js/rom` at `/rom` in the CC filesystem
-- [x] ~~**7.5.3** `bios.ts` runs `/startup`~~ — dropped: the bios boots `/rom/os`, boot-time programs are services (Phase 17, M2)
+- [x] ~~**7.5.3** `bios.ts` runs `/startup`~~ — dropped: the bios boots `/rom/os`, boot-time programs are services (Phase 17, M3)
 
 ---
 
@@ -447,31 +447,31 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
 #### Tier 2 — OS layer + shell (depends on Tier 0–1)
 
 - [x] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, boot menu (disks with `boot.js`), `require.paths`, the Node globals (`process`, `console`, timers, #34/#45), boots `/rom/os`
-- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M2 services, M6 shell)
-- [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M6: completion from program `usage` metadata and `complete()` exports
-- [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M6
+- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
+- [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M7: completion from program `usage` metadata and `complete()` exports
+- [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M7
 
 #### Tier 3 — Peripheral + network libraries (depends on Tier 0–2)
 
 - [x] **11.17** `src/ts/rom/lib/peripheral.ts` — `wrap`, `find`, `getNames`, `isPresent`, `getType`, `call`; plus
   `list`, `get`, `on('attach' | 'detach')`, devices by id or `/dev` path (#61)
-- [x] ~~**11.18** `rednet`~~ → Phase 17 M4 (`dgram`, `dns`, a `rednet` helper; not wire-compatible with CC: Tweaked)
-- [x] ~~**11.19** `http` wrappers~~ → Phase 17 M1 (web-standard `fetch` and `WebSocket`)
-- [x] ~~**11.20** `gps`~~ → Phase 17 M4
-- [x] ~~**11.21** `disk`~~ — dropped: drives are devices (`peripheral.wrap('/dev/drive0')`), `mount` / `drive`; `eject` / `umount` in Phase 17 M5
+- [x] ~~**11.18** `rednet`~~ → Phase 17 M5 (`dgram`, `dns`, a `rednet` helper; not wire-compatible with CC: Tweaked)
+- [x] ~~**11.19** `http` wrappers~~ → Phase 17 M2 (web-standard `fetch` and `WebSocket`)
+- [x] ~~**11.20** `gps`~~ → Phase 17 M5
+- [x] ~~**11.21** `disk`~~ — dropped: drives are devices (`peripheral.wrap('/dev/drive0')`), `mount` / `drive`; `eject` / `umount` in Phase 17 M6
 
 #### Tier 4 — I/O + settings (depends on Tier 0–3)
 
-- [x] ~~**11.22** `settings`~~ → Phase 17 M3 (`config`: a schema per module, `/etc/<name>.json`; no CC format)
+- [x] ~~**11.22** `settings`~~ → Phase 17 M4 (`config`: a schema per module, `/etc/<name>.json`; no CC format)
 - [x] ~~**11.23** `io`~~ — dropped: streams are Node's `process.stdin/stdout/stderr` (#34), files are `fs`
 - [x] **11.23a** Node-style stdio (#34): `process`, `console`, `util`, `readline`, `readline/promises` in `src/ts/rom/lib` (+ `internal/tty.ts` terminal driver and job control, `internal/emitter.ts`), `.d.ts` in `src/ts/types`; ROM core modules resolved by `JSRequire`; all ROM programs and test bioses migrated from `print`/`write`
-- [x] ~~**11.24** `help` library~~ → Phase 17 M6 (`man`, program metadata)
+- [x] ~~**11.24** `help` library~~ → Phase 17 M7 (`man`, program metadata)
 
 #### Tier 5 — Built-in programs (depends on Tier 0–4)
 
 - [x] **11.25** File management: `ls`, `cp`, `mv`, `rm`, `mkdir`, `cat`, `echo`, `type`, `drive`, `mount` (#7) in `rom/os/bin`; disks mount under `/mnt` (`/mnt/disk`, `/mnt/disk2`, …; the OS creates `/mnt`), `mount <drive> <path>` moves them (`drive.setMountPath`)
 - [x] **11.26** Info/control (#7): `id`, `label`, `reboot`, `shutdown`, `clear`, `time`, `about` (`system.getHost()`, CC's `_HOST`)
-- [x] **11.27** `programs` — list available commands; `help` / `man` → Phase 17 M6
+- [x] **11.27** `programs` — list available commands; `help` / `man` → Phase 17 M7
 - [x] **11.28** `edit.ts` — full-screen text editor (MVP): load/create, cursor + scroll, insert/Enter/Backspace/Delete, paste, term_resize, Ctrl menu (Save/Exit). Established the **interactive-program model**: `main()` blocks on a `system.yield()` spin while its own `events.on('char'/'key'/'paste')` callbacks edit; `bash` suspends its own input listeners while a program runs. Follow-ups:
   - [x] ~~**11.28a** syntax highlighting~~ → `vi` follow-up (#10); `edit` stays simple
   - [x] ~~**11.28b** completion~~ → `vi` follow-up (#10)
@@ -485,21 +485,21 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
   an indirect eval (declarations stay); results via coloured `util.inspect`, `_`; history, tab completion, `... `
   continuation, `.help` / `.break` / `.exit`
 - [x] **11.30** `monitor` (#7): `monitor <name> <program>` runs the program on the monitor's TTY (touches are mouse input, size changes stdout `'resize'`; no keyboard), `monitor scale <name> <0.5-5>`
-- [x] ~~**11.31** `wget`, `pastebin`~~ → Phase 17 M4 (`wget`, `curl`; `pastebin` dropped)
-- [x] ~~**11.32** `chat`, `repeat`~~ → Phase 17 M4 (`repeat` becomes the service `rednet-repeat`)
+- [x] ~~**11.31** `wget`, `pastebin`~~ → Phase 17 M5 (`wget`, `curl`; `pastebin` dropped)
+- [x] ~~**11.32** `chat`, `repeat`~~ → Phase 17 M5 (`repeat` becomes the service `rednet-repeat`)
 - [x] **11.33** Peripheral utilities: `peripherals` (list attached), `redstone` (#7: `probe`, `set <side> <0-15|on|off>`, `set <side> <dye> <on|off>`, `pulse` with timers)
-- [x] ~~**11.34** turtle programs~~ → Phase 17 M5
-- [x] ~~**11.35** pocket programs~~ → Phase 17 M5 (`equip` / `unequip` shared with turtles) and M9 (`falling`)
-- [x] ~~**11.36** command-computer programs~~ → Phase 17 M5
+- [x] ~~**11.34** turtle programs~~ → Phase 17 M6
+- [x] ~~**11.35** pocket programs~~ → Phase 17 M6 (`equip` / `unequip` shared with turtles) and M10 (`falling`)
+- [x] ~~**11.36** command-computer programs~~ → Phase 17 M6
 - [x] ~~**11.37** Multishell + bg/fg~~ — replaced by the virtual consoles (Alt+1…9, `chvt`); background jobs are #59
-- [x] ~~**11.38** fun programs~~ → Phase 17 M8 (`speaker`, `dj`) and M9 (`hello`, `paint`, `worm`, `falling`); `adventure` and `redirection` dropped
+- [x] ~~**11.38** fun programs~~ → Phase 17 M9 (`speaker`, `dj`) and M10 (`hello`, `paint`, `worm`, `falling`); `adventure` and `redirection` dropped
 
 #### Tier 6 — Help content + validation
 
-- [x] ~~**11.39** copy the Lua help files~~ → Phase 17 M6 (new man pages, nothing copied)
-- [x] ~~**11.40** help index~~ → Phase 17 M6
+- [x] ~~**11.39** copy the Lua help files~~ → Phase 17 M7 (new man pages, nothing copied)
+- [x] ~~**11.40** help index~~ → Phase 17 M7
 - [x] ~~**11.41** boot validation~~ → acceptance criteria of every Phase 17 milestone
-- [x] ~~**11.42** MOTD~~ → Phase 17 M6
+- [x] ~~**11.42** MOTD~~ → Phase 17 M7
 
 
 ---
@@ -826,7 +826,7 @@ function absorbUntil(side: string, amount: number): number { /* loop absorbEnerg
 function transferUntil(side: string, amount: number): number { /* loop transferEnergy + sleep, stop on 0 */ }
 ```
 
-- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M5)
+- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
 - [ ] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
 
 ---
@@ -903,11 +903,16 @@ issue per milestone.
 
 1. **Standard first:** an ECMAScript or web-platform API if one exists (`fetch`, `TextEncoder`,
    `Uint8Array.fromBase64`, `URL`, `AbortController`, `WebSocket`, `Audio`), otherwise Node's API, only otherwise an
-   own design.
-2. **Breaking changes are fine**, no Lua formats: `config`, networking and audio are new designs.
-3. The compatibility layer (#33, after this phase) is for **Java mods** that expect CC: Tweaked's mod API.
-4. **Linux-like:** services instead of startup scripts, config in `/etc`, logs in `/var/log`, `man`, `--help`.
-5. Dropped: `pastebin`, `apis`, `multishell`, startup scripts (#1), `io`, `disk`, `adventure`, `redirection`.
+   own design. Public module names mean what they mean in Node (`events`, `os`, `http`, …).
+2. **Every native (Java) module is internal** (`internal/<name>`) and gets a ROM wrapper that converts arguments and
+   results (like `peripheral`, `system`, `timers`); programs never talk to Java directly (#62).
+3. **Breaking changes are fine**, no Lua formats: `config`, networking and audio are new designs.
+4. **CC: Rhino runs next to CC: Tweaked** in the same game (players pick JS or Lua per computer): own mod id
+   `cc_rhino`, Java root `dev.averagewebdev.ccrhino`, nothing shared on disk, on the network or in registries (M11).
+   No migration of CC: Tweaked worlds. The compatibility layer (#33, after this phase) lets Java addons written for
+   CC: Tweaked's API work with CC: Rhino; only it uses the old `dan200.computercraft.api` names.
+5. **Linux-like:** services instead of startup scripts, config in `/etc`, logs in `/var/log`, `man`, `--help`.
+6. Dropped: `pastebin`, `apis`, `multishell`, startup scripts (#1), `io`, `disk`, `adventure`, `redirection`.
 
 **Workflow:** one branch per milestone (`feature/m<n>-<topic>`, stacked on the previous one while it is not merged),
 commits without asking, pushed for CI; the user merges into `mc-1.21.x-Rhino`. Open design questions go to the user
@@ -920,8 +925,8 @@ with 1–3 proposals while independent work continues.
   globals in `JSSandboxTest`.
 - Tests: libraries in `src/test/ts/stdio/`; programs through `TerminalHarness` (output, exit code, `--help`, errors);
   world interaction (turtle, pocket, speaker, modem, drive) as gametests.
-- Programs: `usage` metadata (`--help`, parsing, completion, man page) once M6 provides it (earlier programs are
-  retrofitted in M6); exit codes 0 / 1 / 2; errors on stderr as `prog: message`.
+- Programs: `export function main` + `usage` metadata (`--help`, parsing, completion, man page) once M7 provides it
+  (earlier programs are retrofitted in M7); exit codes 0 / 1 / 2; errors on stderr as `prog: message`.
 - `./gradlew :core:test` green after each item, `runGametest` at the end of each milestone (one Gradle build at a
   time, `./gradlew --stop` afterwards); specs and this checklist updated.
 
@@ -930,95 +935,141 @@ with 1–3 proposals while independent work continues.
 - [x] **17.0** `JS_MIGRATION.md`, `JS_API_REDESIGN.md`, `JS_ROM_FEATURES.md` in line with the code and these
   decisions; open Phase 11 items moved here
 
-### M1 — Web-standard foundations
+### M1 — Foundations (found in the architecture review)
 
-- [ ] **17.1** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
-- [ ] **17.2** `URL` / `URLSearchParams`
-- [ ] **17.3** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
+Things the later milestones would otherwise have to work around.
+
+- [ ] **17.1** Module layout (#62): every native module becomes `internal/<name>` with a ROM wrapper; Node names are
+  freed: `events` = Node's `EventEmitter` module (`internal/emitter`), the CC event bus moves to `system`
+  (`system.on('redstone', …)`, `system.emit`), `os` = Node's `os` (`hostname`, `uptime`, `platform`, `EOL`, …) with
+  `os.run` moving to `child_process`, `http` becomes internal (programs use `fetch`, M2). Generated `.d.ts` follow the
+  internal names; ROM wrappers carry the public types.
+- [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
+  Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
+- [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
+  UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it.
+- [ ] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
+  today `http_success` / `http_failure` only carry the URL, so two requests to one URL cannot be told apart.
+
+Accept: no behaviour visible to programs is lost (StdioLibraryTest, StdioShellTest, gametests green); `ls`/`cat`
+etc. use the wrappers only; a grep for native module names outside `rom/lib` finds nothing; byte round trips and
+codecs tested against known vectors; two concurrent `fetch`-level requests to the same URL resolve independently.
+
+### M2 — Web-standard globals
+
+- [ ] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
+- [ ] **17.6** `URL` / `URLSearchParams`
+- [ ] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
   `signal` in `timers/promises`
-- [ ] **17.4** `structuredClone`
-- [ ] **17.5** `fetch`, `Request`, `Response`, `Headers` over the native `http`
-- [ ] **17.6** `WebSocket` (WHATWG)
+- [ ] **17.8** `structuredClone`
+- [ ] **17.9** `fetch`, `Request`, `Response`, `Headers`
+- [ ] **17.10** `WebSocket` (WHATWG)
 
+Globals are installed lazily (a getter that loads the module on first use), so boot time does not grow.
 Accept: spec-style unit tests per API (encoding round trips, URL parsing incl. relative / IPv6 / search params,
 abort before and during a request, `fetch` and `WebSocket` against a local test server); `http` disabled →
 `fetch` rejects with `TypeError`; no Node `Buffer`.
 
-### M2 — Services
+### M3 — Process model and services
 
-- [ ] **17.7** Catchable signals: `process.on('SIGTERM' | 'SIGHUP' | 'SIGINT')`, `SIGKILL` after a stop timeout
-- [ ] **17.8** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs on
-  their own virtual TTY, output appended to `/var/log/<name>.log`; restart policy with back-off and limit
-- [ ] **17.9** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
+- [ ] **17.11** Job stdio as streams instead of one TTY: a job has stdin / stdout / stderr, each a TTY, a pipe or a
+  file stream, plus an optional controlling TTY; `process.stdout.isTTY` is false for pipes and files;
+  `child_process` `stdio: 'pipe'` uses native pipes instead of a virtual TTY. Prerequisite of pipes (M7), service
+  logs and output capture.
+- [ ] **17.12** Signals, one mechanism: delivered to a process (job) with Node's default actions (terminate, stop,
+  continue, ignore) and catchable with `process.on('SIGTERM' | 'SIGHUP' | 'SIGINT' | 'SIGTSTP' | 'SIGCONT')`;
+  process groups and a foreground group per TTY (the line discipline sends Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`
+  to it), replacing the "foreground = chain of `parallel.waitFor*`" rule; `process.kill` and `terminate` use it.
+- [ ] **17.13** Engine: stopping and continuing a thread tree (a `STOPPED` state: parked work stays parked, nothing
+  of it runs until `SIGCONT`), needed for Ctrl+Z.
+- [ ] **17.14** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs with
+  stdout / stderr appended to `/var/log/<name>.log`; restart policy with back-off and limit
+- [ ] **17.15** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
   'reload')`, `ready()`)
-- [ ] **17.10** `systemctl` (`enable <program>` creates the unit)
+- [ ] **17.16** `systemctl` (`enable <program>` creates the unit)
 
 Accept: an enabled service runs before the first shell; start / stop / restart / status / enable / disable / list /
 logs work; on-failure restarts with back-off and gives up; stop ends the process tree after `SIGTERM` handlers ran;
-a failing unit never blocks the boot; `ps` shows services.
+a failing unit never blocks the boot; `ps` shows services; `SIGTERM` / `SIGHUP` handlers run; a program writing to
+a pipe sees `isTTY === false`.
 
-### M3 — Configuration
+### M4 — Configuration
 
-- [ ] **17.11** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
-- [ ] **17.12** `config` program
+- [ ] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
+- [ ] **17.18** `config` program
 
 Accept: typed, validated values with defaults; persisted; change event across programs; ROM config keys defined in
 their modules (JS_ROM_FEATURES.md → "Config keys").
 
-### M4 — Networking
+### M5 — Networking
 
-- [ ] **17.13** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
+- [ ] **17.19** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
   (`/etc/hostname`, `/etc/hosts`, network lookup), `hostname`, `ping`
-- [ ] **17.14** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
-- [ ] **17.15** `gps` library, program and service `gps-host`
-- [ ] **17.16** `wget`, `curl`
-- [ ] **17.17** `chat`; service `rednet-repeat`
+- [ ] **17.20** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
+- [ ] **17.21** `gps` library, program and service `gps-host`
+- [ ] **17.22** `wget`, `curl`
+- [ ] **17.23** `chat`; service `rednet-repeat`
 
 Accept: gametests with several computers: messages, broadcast, hostname lookup, timeout, relaying across range;
 `gps locate` with four hosts returns the right position; `wget` saves a file from the local test server.
 
-### M5 — Devices
+### M6 — Devices
 
-- [ ] **17.18** `equip` / `unequip` for turtles and pocket computers
-- [ ] **17.19** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
+- [ ] **17.24** `equip` / `unequip` for turtles and pocket computers
+- [ ] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
   (15.1, 15.2)
-- [ ] **17.20** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
+- [ ] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
 
 Accept: gametests per turtle program (tunnel, excavate n×n and return, refuel, stop on bedrock / full inventory /
 low fuel with a clear message); pocket equip / unequip; on the wrong device `prog: requires a turtle`.
 
-### M6 — Shell and help
+### M7 — Shell and help
 
-- [ ] **17.21** `util.parseArgs`; program `usage` metadata → `--help`, completion, man page; retrofit every ROM program
-- [ ] **17.22** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
-- [ ] **17.23** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
-- [ ] **17.24** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
-- [ ] **17.25** `man`, `help`, man pages for every program and module
-- [ ] **17.26** `motd`, `import`
+- [ ] **17.27** `util.parseArgs`; `usage` metadata of `main` programs → `--help`, completion, man page (bash loads it
+  through a side-effect-free require and caches it; ROM programs through a manifest generated at build time);
+  retrofit every ROM program. Programs that only run top-level code get no metadata.
+- [ ] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
+- [ ] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
+- [ ] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
+- [ ] **17.31** `man`, `help`, man pages for every program and module
+- [ ] **17.32** `motd`, `import`
 
 Accept: Tab completes options and arguments of every ROM program; `ls | grep x > f` works; `sleep 10 &` + `jobs` +
 `fg`; Ctrl+Z stops and `bg` continues; `man ls` pages.
 
-### M7 — Linux basics
+### M8 — Linux basics
 
-- [ ] **17.27** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
-- [ ] **17.28** `df`, `du`, `find`, `which`, `sleep`, `date`, `env`
+- [ ] **17.33** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
+- [ ] **17.34** `df`, `du`, `find`, `which`, `sleep`, `date`, `env`
 
 Accept: TerminalHarness tests per program, reading stdin when no file is given, combined in pipes.
 
-### M8 — Audio
+### M9 — Audio
 
-- [ ] **17.29** `audio/dfpwm` codec (encode / decode, streaming)
-- [ ] **17.30** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
-- [ ] **17.31** `speaker`, `dj`
+- [ ] **17.35** `audio/dfpwm` (streaming `Encoder` / `Decoder` over the native codec)
+- [ ] **17.36** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
+- [ ] **17.37** `speaker`, `dj`
 
 Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming never blocks the caller.
 
-### M9 — Games
+### M10 — Games
 
-- [ ] **17.32** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
+- [ ] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
 
 Accept: they adapt to the terminal size, work with keyboard (and mouse where it makes sense), end cleanly.
+
+### M11 — Own namespace, next to CC: Tweaked
+
+- [ ] **17.39** Mod id `cc_rhino`; Java packages `dan200.computercraft.*` → `dev.averagewebdev.ccrhino.*` (API:
+  `dev.averagewebdev.ccrhino.api`); Maven group, artifact names, mixin / access-transformer configs
+- [ ] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
+  computer storage in the world save, network channels / payload ids, key mappings, creative tab, commands
+  (`/computercraft` → `/cc_rhino`), tags, data packs, the Modrinth project id and version scheme
+- [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history)
+
+Accept: both mods in one Forge and one Fabric instance (dev run with CC: Tweaked as a runtime dependency): both kinds
+of computer work in one world, their files and ids are separate, no log warnings about duplicate registrations;
+all tests and gametests green.
 
 ---
 
@@ -1053,5 +1104,5 @@ Work done after this plan was written, mostly from the code review in October 20
   terminal driver with VT/ANSI output and cooked/raw stdin whose listeners belong to the calling thread; bash on
   `readline`, programs run as jobs (fresh stdin, argv, cwd restore, alive while reading stdin, `process.exit`).
 - **TTYs (#50):** native TTYs, terminal emulator and virtual consoles replace the native `term`; see Phase 16.
-- **Planned:** ROM completion (Phase 17), then the compatibility layer for CC: Tweaked addons (#33).
+- **Planned:** ROM completion (Phase 17, ending with the own namespace `cc_rhino`), then the compatibility layer for CC: Tweaked addons (#33).
 
