@@ -233,10 +233,13 @@ eq(used.bodyUsed, true);
 
 // two concurrent requests to one URL resolve independently
 let both = wait(Promise.all([fetch(base + '/seq'), fetch(base + '/seq')]));
-let numbers = both.map((r) => wait(r.text()));
+let numbers: string[] = [];
+for (let r of both) numbers.push(wait(r.text()));
 eq(numbers.slice().sort().join(), '1,2', 'each request got its own response');
 let many = wait(Promise.all([1, 2, 3, 4, 5].map((n) => fetch(base + '/info', { method: 'POST', body: 'n' + n }))));
-eq(many.map((r) => info(r).body).join(), 'n1,n2,n3,n4,n5', 'responses stay with their requests');
+let bodies: string[] = [];
+for (let r of many) bodies.push(info(r).body);
+eq(bodies.join(), 'n1,n2,n3,n4,n5', 'responses stay with their requests');
 
 // ── fetch: abort ──
 let before = new AbortController();

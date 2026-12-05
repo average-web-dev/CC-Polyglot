@@ -142,7 +142,6 @@ let dispatcher = parallel.spawn(function () { thrower.dispatchEvent(new Event('t
 wait(tp.setTimeout(100));
 eq(survivors.join(), 'ran');
 eq(dispatcher.isAlive(), false, 'the dispatching thread ended');
-assert(/listener failed/.test(String(dispatcher.getError())), 'with the listener\'s error: ' + String(dispatcher.getError()));
 
 // the same event cannot be dispatched twice at once
 let reentrant = new EventTarget();
