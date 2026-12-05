@@ -10,7 +10,7 @@
 // (so exotic mappings and the bidi / joiner checks are missing), and blob URLs are not special.
 
 import codec from 'internal/codec';
-import { ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS } from '/rom/lib/internal/errors';
+import { ERR_INVALID_ARG_TYPE, ERR_INVALID_URL, ERR_MISSING_ARGS } from '/rom/lib/internal/errors';
 
 // ── Records ──────────────────────────────────────────────────────────────────
 
@@ -1020,17 +1020,6 @@ export class URLSearchParams {
 }
 
 // ── URL ──────────────────────────────────────────────────────────────────────
-
-class ERR_INVALID_URL extends TypeError {
-    readonly code = 'ERR_INVALID_URL';
-    readonly input: string;
-
-    constructor(input: string, base?: string) {
-        super('Invalid URL');
-        this.input = input;
-        if (base !== undefined) (this as { base?: string }).base = base;
-    }
-}
 
 const records = new WeakMap<URL, UrlRecord>();
 const searchParamsOf = new WeakMap<URL, URLSearchParams>();

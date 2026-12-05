@@ -35,6 +35,9 @@ class ServerStats {
     /** The number of `/hang` requests whose connection was closed by the client. */
     val hangClosed = AtomicInteger()
 
+    /** The websockets that are open on the server right now. */
+    val websocketsOpen = AtomicInteger()
+
     /** The body of the last request to `/echo`. */
     val lastBody = AtomicReference<ByteArray>()
 }
@@ -75,7 +78,7 @@ class HttpServer(
                                 p.addLast(HttpServerHandler(stats))
                                 p.addLast(WebSocketServerCompressionHandler())
                                 p.addLast(WebSocketServerProtocolHandler("/ws", null, true))
-                                p.addLast(WebSocketFrameHandler(activeConnections))
+                                p.addLast(WebSocketFrameHandler(activeConnections, stats))
                             }
                         },
                     ).bind(0).sync().channel()
@@ -209,7 +212,7 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
  * A basic WS server: a text message comes back in upper case, except `close` (the server closes with code 4001 and the
  * reason `bye`) and `binary` (answered with the bytes 1, 2, 3); a binary message comes back unchanged.
  */
-private class WebSocketFrameHandler(private val activeConnections: MutableSet<Channel>) : SimpleChannelInboundHandler<WebSocketFrame>() {
+private class WebSocketFrameHandler(private val activeConnections: MutableSet<Channel>, private val stats: ServerStats) : SimpleChannelInboundHandler<WebSocketFrame>() {
     override fun channelRead0(ctx: ChannelHandlerContext, frame: WebSocketFrame) {
         if (frame is TextWebSocketFrame) {
             // Send the uppercase string back.
@@ -231,6 +234,7 @@ private class WebSocketFrameHandler(private val activeConnections: MutableSet<Ch
             // Channel upgrade to websocket, remove HttpServerHandler.
             ctx.pipeline().remove(HttpServerHandler::class.java)
             activeConnections.add(ctx.channel())
+            stats.websocketsOpen.incrementAndGet()
         } else {
             super.userEventTriggered(ctx, evt)
         }
@@ -238,6 +242,6 @@ private class WebSocketFrameHandler(private val activeConnections: MutableSet<Ch
 
     override fun channelInactive(ctx: ChannelHandlerContext) {
         super.channelInactive(ctx)
-        activeConnections.remove(ctx.channel())
+        if (activeConnections.remove(ctx.channel())) stats.websocketsOpen.decrementAndGet()
     }
 }

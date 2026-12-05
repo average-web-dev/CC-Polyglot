@@ -86,10 +86,12 @@ public final class EventLoop {
     /** A keep-alive handle (see {@link #createHandle}). */
     private static final class Handle {
         final JSThread owner;
+        final @Nullable Callable onOwnerDead;
         boolean ref = true;
 
-        Handle(JSThread owner) {
+        Handle(JSThread owner, @Nullable Callable onOwnerDead) {
             this.owner = owner;
+            this.onOwnerDead = onOwnerDead;
         }
     }
 
@@ -339,7 +341,13 @@ public final class EventLoop {
         awaiting.removeIf(p -> p.strand().thread().isDead());
         idleWaiters.removeIf(p -> p.strand().thread().isDead());
         timers.purge();
-        handles.values().removeIf(h -> h.owner.isDead());
+        handles.values().removeIf(h -> {
+            if (!h.owner.isDead()) return false;
+            // The owner was stopped: let the handle's creator release what it holds outside the engine (an open
+            // connection, …). The hook runs as the root thread, since its owner no longer can.
+            if (h.onOwnerDead != null) microtaskQueue.add(new Task(root, h.onOwnerDead));
+            return true;
+        });
         promiseGroups.removeIf(g -> g.settled || discard(g.waiter, g.wake, cancelled));
         microtaskQueue.removeIf(m -> m instanceof Task t && t.owner().isDead());
         checkMap.values().removeIf(t -> t.owner().isDead());
@@ -491,13 +499,14 @@ public final class EventLoop {
      * {@link #isIdle}). Used by ROM code for work the engine cannot see, such as a program reading stdin. A handle of a
      * stopped thread is discarded.
      *
+     * @param onOwnerDead Called (once, as the root thread) when the owner is stopped before the handle was closed.
      * @return The handle's id, or {@code -1} if the current thread has been stopped.
      */
-    int createHandle() {
+    int createHandle(@Nullable Callable onOwnerDead) {
         var owner = currentThread();
         if (owner.isDead()) return -1;
         var id = nextHandleId++;
-        handles.put(id, new Handle(owner));
+        handles.put(id, new Handle(owner, onOwnerDead));
         return id;
     }
 

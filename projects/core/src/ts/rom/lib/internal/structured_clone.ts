@@ -46,12 +46,6 @@ function tagOf(value: object): string {
 
 class Cloner {
     readonly memory = new Map<object, unknown>();
-    readonly transfer: Set<unknown>;
-
-    constructor(transfer: Set<unknown>) {
-        this.transfer = transfer;
-    }
-
     clone(value: unknown): unknown {
         switch (typeof value) {
             case 'undefined': case 'boolean': case 'number': case 'string': case 'bigint':
@@ -123,8 +117,7 @@ class Cloner {
     private cloneBuffer(buffer: ArrayBuffer): ArrayBuffer {
         let known = this.memory.get(buffer);
         if (known !== undefined) return known as ArrayBuffer;
-        let copy = this.transfer.has(buffer) ? (buffer as any).transfer() as ArrayBuffer : buffer.slice(0);
-        return this.remember(buffer, copy);
+        return this.remember(buffer, buffer.slice(0));
     }
 
     private cloneErrorObject(error: Error): unknown {
@@ -164,11 +157,9 @@ export function structuredClone<T>(value: T, options?: StructuredSerializeOption
             }
         }
     }
-    let cloner = new Cloner(transfer);
+    let cloner = new Cloner();
     let result = cloner.clone(value);
-    // Transferred buffers nothing referenced are still moved.
-    for (let buffer of transfer) {
-        if (!cloner.memory.has(buffer as object)) (buffer as any).transfer();
-    }
+    // Only a clone that worked detaches the transferred buffers (their contents are in the copies).
+    for (let buffer of transfer) (buffer as any).transfer();
     return result as T;
 }

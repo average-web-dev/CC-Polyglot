@@ -189,3 +189,9 @@ let bigCopy = structuredClone(big);
 eq(bigCopy.length, 2000);
 eq(bigCopy[1999].s, 'item 1999');
 eq(bigCopy[1999].a[1], 2000);
+
+// ── review fixes ──
+// a clone that fails does not detach the buffers of its transfer list
+let kept = new ArrayBuffer(4);
+cloneError(function () { structuredClone({ kept, f: function () { /* no */ } }, { transfer: [kept] }); });
+eq(kept.byteLength, 4, 'the buffer is still there');

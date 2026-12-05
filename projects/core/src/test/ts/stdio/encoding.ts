@@ -24,6 +24,15 @@ eq(typeof Object.getOwnPropertyDescriptor(globalThis, 'TextEncoder')!.value, 'fu
 eq(typeof Object.getOwnPropertyDescriptor(globalThis, 'TextDecoder')!.get, 'function', 'the others stay lazy');
 eq(typeof (globalThis as any).Buffer, 'undefined', 'there is no Node Buffer');
 
+// The lazy ES2026 methods: overwriting one on an instance before its first use must not change the prototype's.
+const lazyProto = Uint8Array.prototype as any;
+eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'toBase64 starts lazy');
+let patched: any = new Uint8Array([1]);
+patched.toBase64 = function () { return 'mine'; };
+eq(patched.toBase64(), 'mine');
+eq(Object.prototype.hasOwnProperty.call(patched, 'toBase64'), true, 'an own property');
+eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'the prototype is still lazy');
+
 // ── TextEncoder ──
 eq(encoder.encoding, 'utf-8');
 same(encoder.encode(), []);
@@ -191,3 +200,20 @@ same(Uint8Array.fromBase64(all.toBase64()), Array.from(all));
 same(Uint8Array.fromBase64(all.toBase64({ alphabet: 'base64url', omitPadding: true }), { alphabet: 'base64url' }), Array.from(all));
 same(Uint8Array.fromHex(all.toHex()), Array.from(all));
 eq(atob(all.toBase64()), binary, 'atob agrees with toBase64');
+
+// ── review fixes ──
+// setFromHex decodes up to the first bad digit, writing what came before it
+let hexTarget = new Uint8Array(2);
+let hexProgress = hexTarget.setFromHex('4142zz');
+eq(hexProgress.read + ',' + hexProgress.written, '4,2', 'the bad digits are beyond what fits: no error');
+same(hexTarget, [0x41, 0x42]);
+hexTarget = new Uint8Array(4);
+throws(function () { hexTarget.setFromHex('4142zz'); });
+same(hexTarget, [0x41, 0x42, 0, 0], 'the valid bytes before the error were written');
+throws(function () { new Uint8Array(2).setFromHex('414'); });
+
+// errors live in internal/errors
+eq((require('/rom/lib/internal/errors') as any).ERR_ENCODING_NOT_SUPPORTED.name, 'ERR_ENCODING_NOT_SUPPORTED');
+
+eq(new Uint8Array([72]).toBase64(), 'SA==', 'other arrays have the real method');
+eq(typeof Uint8Array.fromBase64, 'function');

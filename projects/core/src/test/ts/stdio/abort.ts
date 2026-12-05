@@ -264,3 +264,23 @@ let timeoutSignal = AbortSignal.timeout(100);
 error = rejection(tp.scheduler.wait(10000, { signal: timeoutSignal }));
 eq(error.code, 'ABORT_ERR');
 eq(error.cause.name, 'TimeoutError', 'scheduler.wait takes a signal too');
+
+// ── review fixes ──
+// AbortSignal.any: the dependent is already aborted when a listener of the source runs
+let source = new AbortController();
+let dependent = AbortSignal.any([source.signal]);
+let seenByListener: boolean[] = [];
+source.signal.addEventListener('abort', function () { seenByListener.push(dependent.aborted); });
+source.abort('r');
+eq(seenByListener.join(), 'true', 'the dependent is marked before any listener runs');
+eq(dependent.reason, 'r');
+let chained = AbortSignal.any([AbortSignal.any([new AbortController().signal, source.signal])]);
+eq(chained.aborted, true, 'a chain of any() of an aborted source');
+
+// timeout: invalid values, and delays beyond the timers' range
+eq(throws(function () { AbortSignal.timeout(-1); }, 'ERR_OUT_OF_RANGE') instanceof RangeError, true);
+eq(throws(function () { AbortSignal.timeout(1.5); }, 'ERR_OUT_OF_RANGE') instanceof RangeError, true);
+throws(function () { AbortSignal.timeout('x' as any); }, 'ERR_INVALID_ARG_TYPE');
+let farAway = AbortSignal.timeout(3e9);
+wait(tp.setTimeout(200));
+eq(farAway.aborted, false, 'a delay beyond 2^31-1 ms does not fire at once');

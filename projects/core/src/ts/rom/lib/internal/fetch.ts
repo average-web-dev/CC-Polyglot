@@ -185,7 +185,8 @@ function stateOf(body: object): BodyState {
 function consume(body: object): Promise<Uint8Array> {
     let state = stateOf(body);
     if (state.used) return Promise.reject(new TypeError('Body is unusable: Body has already been read'));
-    state.used = true;
+    // Only a body can be used up: reading none leaves an empty body and `bodyUsed` false, as in browsers.
+    if (state.bytes !== null) state.used = true;
     return Promise.resolve(state.bytes ?? EMPTY);
 }
 
@@ -495,8 +496,10 @@ export function fetch(input: string | URL | Request, init?: RequestInit): Promis
         let handle: { id: number; abort(): boolean };
         try {
             let http = require('internal/http') as HttpModule;
-            let bytes = stateOf(request).bytes;
-            stateOf(request).used = true;
+            let state = stateOf(request);
+            let bytes = state.bytes;
+            if (state.used) throw new TypeError('Request body is unusable: it has already been read');
+            if (bytes !== null) state.used = true;
             handle = http.request({
                 url: data.url,
                 method: data.method,
@@ -511,7 +514,14 @@ export function fetch(input: string | URL | Request, init?: RequestInit): Promis
         }
 
         // A pending request keeps the program alive, like a pending request keeps Node's process alive.
-        let keepAlive = loop.handle();
+        // If the program ends while the request is pending (process.exit, Ctrl+C, an error), the engine calls this:
+        // the request is aborted so it does not hold one of the computer's request slots until it times out, and the
+        // promise (which nobody of the dead program will see) is rejected for the threads that still wait for it.
+        let keepAlive = loop.handle(() => {
+            if (!finish()) return;
+            handle.abort();
+            reject(new Error('Terminated'));
+        });
         let settled = false;
 
         const finish = (): boolean => {

@@ -33,7 +33,7 @@ define('clearInterval', timers.clearInterval);
 define('setImmediate', timers.setImmediate);
 define('clearImmediate', timers.clearImmediate);
 /** Define `target[name]` as an accessor that runs `load` on first read (or becomes the assigned value on a write). */
-function lazy(target: object, name: string, load: () => unknown, enumerable = false): void {
+function lazy(target: object, name: string, load: () => unknown, ownProperties = false, enumerable = false): void {
     Object.defineProperty(target, name, {
         configurable: true,
         enumerable,
@@ -42,8 +42,10 @@ function lazy(target: object, name: string, load: () => unknown, enumerable = fa
             Object.defineProperty(target, name, { value, writable: true, configurable: true, enumerable });
             return value;
         },
-        set(value: unknown) {
-            Object.defineProperty(target, name, { value, writable: true, configurable: true, enumerable });
+        set(this: unknown, value: unknown) {
+            // Assigning to an instance (`u8.toHex = f`) must not replace the prototype's method for every instance.
+            let receiver = ownProperties && this !== target && typeof this === 'object' && this !== null ? this : target;
+            Object.defineProperty(receiver, name, { value, writable: true, configurable: true, enumerable });
         },
     });
 }
@@ -74,7 +76,7 @@ lazyGlobals(() => require('/rom/lib/internal/websocket') as typeof import('/rom/
     }
     for (let name of ['toBase64', 'toHex', 'setFromBase64', 'setFromHex'] as const) {
         if (typeof (Uint8Array.prototype as any)[name] !== 'function') {
-            lazy(Uint8Array.prototype, name, () => encoding().uint8ArrayMethods[name]);
+            lazy(Uint8Array.prototype, name, () => encoding().uint8ArrayMethods[name], true);
         }
     }
 }

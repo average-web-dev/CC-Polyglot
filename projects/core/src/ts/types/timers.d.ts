@@ -110,8 +110,12 @@ interface InternalLoopModule {
     cancel(id: number): boolean;
     refresh(id: number): boolean;
     ref(id: number, ref: boolean): void;
-    /** A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. */
-    handle(): number;
+    /**
+     * A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. If the thread is stopped
+     * (the program ended: exit, Ctrl+C, an error) before the handle was closed, `onOwnerDead` is called once, as the
+     * root thread, to release what the owner held outside the engine (an open connection).
+     */
+    handle(onOwnerDead?: () => void): number;
     handleRef(id: number, ref: boolean): void;
     handleClose(id: number): void;
     /** Block until the calling thread is idle (`true`) or `wakeIdle()` is called (`false`). */

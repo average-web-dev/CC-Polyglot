@@ -186,7 +186,13 @@ export class WebSocket extends EventTarget {
         if (typeof data !== 'string' && !(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) {
             data = String(data);
         }
-        this.#socket!.send(data);
+        try {
+            this.#socket!.send(data);
+        } catch (e) {
+            // The server closed the connection and the `close` event has not been delivered yet: the message is lost,
+            // as the standard says for a closing connection.
+            if ((e as Error)?.message !== 'attempt to use a closed file') throw e;
+        }
     }
 
     close(code?: number, reason?: string): void {
@@ -234,7 +240,14 @@ export class WebSocket extends EventTarget {
     }
 
     #listen(id: number): void {
-        let keepAlive = loop.handle();
+        // If the program ends while the socket is connecting or open, the engine calls this: close the connection (it
+        // would keep one of the computer's websocket slots until the computer reboots). Nobody is left to see events.
+        let keepAlive = loop.handle(() => {
+            this.#state = WebSocket.CLOSED;
+            this.#release();
+            this.#socket?.close();
+            this.#request?.close();
+        });
         let released = false;
 
         const onSuccess = (eventId: number, _url: string, socket: SocketHandle): void => {

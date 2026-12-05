@@ -8,7 +8,7 @@
 
 import codec from 'internal/codec';
 import { DOMException } from '/rom/lib/internal/dom';
-import { ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS } from '/rom/lib/internal/errors';
+import { ERR_ENCODING_NOT_SUPPORTED, ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS } from '/rom/lib/internal/errors';
 
 type Encoding = 'utf-8' | 'windows-1252';
 
@@ -22,14 +22,6 @@ const LABELS: Record<string, Encoding> = Object.assign(Object.create(null) as Re
     'iso_8859-1': 'windows-1252', 'iso_8859-1:1987': 'windows-1252', 'l1': 'windows-1252', 'latin1': 'windows-1252',
     'us-ascii': 'windows-1252', 'windows-1252': 'windows-1252', 'x-cp1252': 'windows-1252',
 });
-
-class ERR_ENCODING_NOT_SUPPORTED extends RangeError {
-    readonly code = 'ERR_ENCODING_NOT_SUPPORTED';
-
-    constructor(label: string) {
-        super(`The "${label}" encoding is not supported`);
-    }
-}
 
 /** `TextDecoder`'s error for invalid data in `fatal` mode: a `TypeError` with Node's code. */
 function decodeError(e: unknown): unknown {
@@ -271,16 +263,14 @@ export const uint8ArrayMethods = {
     setFromHex(this: Uint8Array, text: unknown): { read: number; written: number } {
         let target = checkUint8Array(this, 'setFromHex');
         let s = requireString(text, 'the argument');
-        // Only the bytes that fit are decoded; an odd-length or invalid text is an error either way.
+        if (s.length % 2 !== 0) throw new SyntaxError('The hex string must have an even length');
+        // Only as many bytes as fit are looked at; the valid ones before a bad digit are still written.
         let count = Math.min(target.length, s.length >> 1);
-        let decoded: Uint8Array;
-        try {
-            codec.hexDecode(s);
-            decoded = codec.hexDecode(s.slice(0, count * 2));
-        } catch (e) {
-            throw syntaxError(e);
-        }
-        target.set(decoded);
+        let head = s.slice(0, count * 2);
+        let bad = head.search(/[^0-9a-fA-F]/);
+        let valid = bad < 0 ? count : bad >> 1;
+        target.set(codec.hexDecode(head.slice(0, valid * 2)));
+        if (bad >= 0) throw new SyntaxError('The hex string contains an invalid digit');
         return { read: count * 2, written: count };
     },
 };

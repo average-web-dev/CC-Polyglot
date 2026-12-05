@@ -262,3 +262,17 @@ eq(timedOut.name, 'TimeoutError');
 
 // a request that was aborted does not disturb the next ones
 eq(wait(wait(fetch(base + '/')).text()), 'Hello, world!');
+
+// ── bodies that are not there are never used up ──
+let bodiless = new Request(base + '/');
+wait(fetch(bodiless));
+eq(bodiless.bodyUsed, false);
+eq(wait(wait(fetch(bodiless)).text()), 'Hello, world!', 'a Request without a body can be fetched again');
+let empty = wait(fetch(base + '/status/201').then(function (r) { return new Response(null, { status: r.status }); }));
+eq(wait(empty.text()), '');
+eq(wait(empty.text()), '', 'an empty body can be read again');
+eq(empty.bodyUsed, false);
+eq(empty.clone().status, 201);
+let withBody = new Request(base + '/info', { method: 'POST', body: 'x' });
+wait(fetch(withBody));
+eq(rejection(fetch(withBody)) instanceof TypeError, true, 'a body that was sent cannot be sent again');

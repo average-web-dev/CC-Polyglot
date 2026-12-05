@@ -7,8 +7,9 @@
 // Dispatch has no tree (no capture / bubble phases): a target just calls its own listeners. Installed lazily by
 // /rom/lib/internal/globals; `fetch` and `WebSocket` use it too.
 
+import events from 'internal/events';
 import * as timers from '/rom/lib/timers';
-import { ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS } from '/rom/lib/internal/errors';
+import { ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS, ERR_OUT_OF_RANGE } from '/rom/lib/internal/errors';
 
 // ── DOMException ─────────────────────────────────────────────────────────────
 
@@ -201,9 +202,10 @@ function listenersOf(target: EventTarget): Registration[] {
 }
 
 function reportError(error: unknown): void {
-    // Like a browser's "report the exception" and Node's EventTarget: the error is not the dispatcher's. It becomes an
-    // unhandled rejection, which ends the thread that dispatched like any uncaught error.
-    Promise.reject(error);
+    // Like a browser's "report the exception" and Node's EventTarget: the error is not the dispatcher's, it is thrown
+    // from a microtask, i.e. it is an uncaught error that ends the thread that dispatched (the program), with the
+    // listener's own error.
+    events.queueMicrotask(() => { throw error; });
 }
 
 export class EventTarget {
@@ -340,6 +342,8 @@ interface SignalState {
 
 const signalStates = new WeakMap<AbortSignal, SignalState>();
 let constructing = false;
+/** The longest delay `timers` takes. */
+const MAX_TIMER_DELAY = 2147483647;
 
 function createSignal(): AbortSignal {
     constructing = true;
@@ -360,13 +364,24 @@ function abortReason(): DOMException {
     return new DOMException('This operation was aborted', 'AbortError');
 }
 
-/** "Signal abort": mark the signal, then fire `abort`. */
-function signalAbort(signal: AbortSignal, reason: unknown): void {
+/** Signals made by `AbortSignal.any` that follow a source signal. */
+const dependents = new WeakMap<AbortSignal, AbortSignal[]>();
+
+/** Mark `signal` and the signals that follow it as aborted (not yet firing anything), in firing order. */
+function markAborted(signal: AbortSignal, reason: unknown, marked: AbortSignal[]): void {
     let state = signalState(signal);
     if (state.aborted) return;
     state.aborted = true;
-    state.reason = reason === undefined ? abortReason() : reason;
-    signal.dispatchEvent(new Event('abort'));
+    state.reason = reason;
+    marked.push(signal);
+    for (let dependent of dependents.get(signal) ?? []) markAborted(dependent, reason, marked);
+}
+
+/** "Signal abort": mark the signal and its dependents, then fire `abort` on each of them. */
+function signalAbort(signal: AbortSignal, reason: unknown): void {
+    let marked: AbortSignal[] = [];
+    markAborted(signal, reason === undefined ? abortReason() : reason, marked);
+    for (let aborted of marked) aborted.dispatchEvent(new Event('abort'));
 }
 
 export interface AbortSignal {
@@ -395,15 +410,21 @@ export class AbortSignal extends EventTarget {
     }
 
     static timeout(milliseconds: unknown): AbortSignal {
-        let ms = Number(milliseconds);
-        if (!Number.isInteger(ms) || ms < 0 || ms > Number.MAX_SAFE_INTEGER) {
-            throw new ERR_INVALID_ARG_TYPE('delay', 'an integer >= 0', milliseconds);
+        if (typeof milliseconds !== 'number') throw new ERR_INVALID_ARG_TYPE('delay', 'number', milliseconds);
+        if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > Number.MAX_SAFE_INTEGER) {
+            throw new ERR_OUT_OF_RANGE('delay', '>= 0 && <= 9007199254740991', milliseconds);
         }
         let signal = createSignal();
+        // Timers take at most 2^31-1 ms (a longer delay would become 1 ms), so a longer wait is made in steps.
         // Unref'd, like Node's: a pending timeout signal does not keep a program alive.
-        timers.setTimeout(() => {
-            signalAbort(signal, new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
-        }, ms).unref();
+        const arm = (remaining: number): void => {
+            let step = Math.min(remaining, MAX_TIMER_DELAY);
+            timers.setTimeout(() => {
+                if (remaining > step) arm(remaining - step);
+                else signalAbort(signal, new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+            }, step).unref();
+        };
+        arm(milliseconds);
         return signal;
     }
 
@@ -422,14 +443,10 @@ export class AbortSignal extends EventTarget {
                 return result;
             }
         }
-        let listeners: [AbortSignal, () => void][] = [];
+        // The result is marked aborted together with its source, before any `abort` listener runs.
         for (let source of sources) {
-            let listener = () => {
-                for (let [other, fn] of listeners) other.removeEventListener('abort', fn);
-                signalAbort(result, source.reason);
-            };
-            listeners.push([source, listener]);
-            source.addEventListener('abort', listener, { once: true });
+            let list = dependents.get(source);
+            if (list === undefined) dependents.set(source, [result]); else list.push(result);
         }
         return result;
     }

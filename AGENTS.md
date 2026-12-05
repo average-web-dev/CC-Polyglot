@@ -265,8 +265,10 @@ part of `assemble`.
 - Job lifetime (#46): after a program's `main()` / top-level code returns, the job (`internal/tty`) blocks in
   `internal/loop.waitIdle()` until the job's thread is idle (`EventLoop.isIdle`): no child threads and no *ref'd*
   pending work — blocked calls, pending `/promises` operations, queued immediates/microtasks, ref'd timers, ref'd
-  keep-alive handles (`handle()`/`handleRef`/`handleClose`; tty holds one per `process.stdin` listener while stdin
-  flows). Plain pending promises and `system.on` listeners don't count (Node semantics). If `main()` returned a
+  keep-alive handles (`handle(onOwnerDead?)`/`handleRef`/`handleClose`; tty holds one per `process.stdin` listener while stdin
+  flows). `handle(onOwnerDead)` also takes a hook that the event loop calls once, as the root thread, when the owner is stopped
+  before the handle was closed (`EventLoop.purge`): `fetch` / `WebSocket` use it to abort the request / close the socket of a program
+  that was ended (Ctrl+C, `process.exit`, an error), which would otherwise keep its slot of `httpMaxRequests` / `httpMaxWebsockets`. Plain pending promises and `system.on` listeners don't count (Node semantics). If `main()` returned a
   thenable (`async main`, #44), its rejection is the program's error (exit code 1). `process.exit()` ends the
   program at once, as in Node, also from a callback or another thread while its main code blocks
   (`internal/loop.exitContext`: the job's thread fails with the end signal). Otherwise the job throws its end signal
