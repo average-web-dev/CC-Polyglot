@@ -9,13 +9,21 @@ import dan200.computercraft.core.apis.EventsAPI;
 import dan200.computercraft.core.computer.TimeoutState;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class JSMachine implements IMachine {
+    private static final Logger LOG = LoggerFactory.getLogger(JSMachine.class);
+
+    /** Rhino reads the byte order feature once per JVM, so one check is enough. */
+    private static final AtomicBoolean BYTE_ORDER_CHECKED = new AtomicBoolean();
+
     static final String STACK_OVERFLOW_MESSAGE = "stack overflow";
     static final String OUT_OF_MEMORY_MESSAGE = "out of memory";
 
@@ -193,8 +201,20 @@ public class JSMachine implements IMachine {
             ScriptableObject.putProperty(scope, "__cc_loader__", loader);
             cx.evaluateString(scope, REQUIRE_SETUP_JS, "require-setup.js", 1, null);
             ScriptableObject.deleteProperty(scope, "__cc_loader__");
+
+            checkByteOrder();
         } finally {
             Context.exit();
+        }
+    }
+
+    /** Warn if typed arrays are not little-endian, which the codecs and binary APIs assume (see the factory). */
+    private void checkByteOrder() {
+        if (!BYTE_ORDER_CHECKED.compareAndSet(false, true)) return;
+        var littleEndian = cx.evaluateString(scope, "new Uint8Array(new Uint16Array([1]).buffer)[0] === 1", "byte-order.js", 1, null);
+        if (!Boolean.TRUE.equals(littleEndian)) {
+            LOG.warn("Rhino's typed arrays are big-endian (FEATURE_LITTLE_ENDIAN was read before the engine enabled it); "
+                + "multi-byte typed array contents will not match other JavaScript engines.");
         }
     }
 
@@ -302,6 +322,11 @@ public class JSMachine implements IMachine {
             // All JS is entered through EventLoop, which maps aborts itself; this only guards code outside of it.
             close();
             return e.result();
+        } catch (RhinoException e) {
+            // A conversion outside of JS (e.g. an event payload larger than the ArrayBuffer limit) must not escape into
+            // the executor: report it like any other script error.
+            close();
+            return MachineResult.error(e.getMessage() != null ? e.getMessage() : e.toString());
         } catch (StackOverflowError e) {
             // Java-stack recursion (e.g. through native callbacks) bypasses the interpreter's frame limit. Rhino
             // never lets JS catch an Error, so the script is already unwound; stop the machine.

@@ -4,6 +4,7 @@
 
 package dan200.computercraft.core.engine;
 
+import dan200.computercraft.core.CoreConfig;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -58,6 +59,35 @@ class JSResourceLimitTest {
         // Each forEach re-enters the interpreter on a fresh Java frame, so this overflows the Java stack instead.
         var run = run("function f() { [0].forEach(f); } f();");
         assertTrue(run.result().isError(), "native recursion should fail as a machine error");
+    }
+
+    @Test
+    void oversized_event_payload_is_a_machine_error() {
+        var old = CoreConfig.jsMaxArrayBufferSize;
+        CoreConfig.jsMaxArrayBufferSize = 1024;
+        try {
+            var result = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+                var machine = new JSMachineBuilder().bios("var x = 1;").build();
+                try {
+                    assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
+                    return machine.handleEvent("big", new Object[]{ new byte[2048] });
+                } finally {
+                    machine.close();
+                }
+            });
+            assertTrue(result.isError(), "the machine reports the error instead of throwing");
+        } finally {
+            CoreConfig.jsMaxArrayBufferSize = old;
+        }
+    }
+
+    @Test
+    void typed_arrays_are_little_endian() {
+        var run = run("""
+            var probe = require('probe');
+            probe.record(new Uint8Array(new Uint16Array([1]).buffer)[0]);
+            """);
+        assertEquals(List.of(1L), run.values().stream().map(v -> ((Number) v).longValue()).toList());
     }
 
     /** The string, buffer and argument limits are set on the context, see {@code CCContextFactory.makeContext}. */

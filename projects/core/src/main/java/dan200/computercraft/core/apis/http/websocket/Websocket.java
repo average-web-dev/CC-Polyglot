@@ -6,6 +6,7 @@ package dan200.computercraft.core.apis.http.websocket;
 
 import com.google.common.base.Strings;
 import dan200.computercraft.api.scripting.ScriptException;
+import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.Logging;
 import dan200.computercraft.core.apis.IAPIEnvironment;
 import dan200.computercraft.core.apis.events.CoreEvents;
@@ -48,6 +49,14 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
      * working with larger messages (especially within a script VM) is absurd.
      */
     public static final int MAX_MESSAGE_SIZE = 1 << 30;
+
+    /**
+     * The largest message to accept: the configured limit (0 = none), but never more than a script can hold in an
+     * {@code ArrayBuffer}, as the engine could not hand a larger message to it.
+     */
+    static int maxMessageSize(int configured) {
+        return Math.min(configured <= 0 ? MAX_MESSAGE_SIZE : configured, CoreConfig.jsMaxArrayBufferSize);
+    }
 
     private @Nullable Future<?> executorFuture;
     private @Nullable ChannelFuture channelFuture;
@@ -103,7 +112,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
                         var subprotocol = headers.get(HttpHeaderNames.SEC_WEBSOCKET_PROTOCOL);
                         var handshaker = new CustomWebSocketHandshaker(
                             uri, WebSocketVersion.V13, subprotocol, true, headers,
-                            options.websocketMessage() <= 0 ? MAX_MESSAGE_SIZE : options.websocketMessage()
+                            maxMessageSize(options.websocketMessage())
                         );
 
                         var p = ch.pipeline();
