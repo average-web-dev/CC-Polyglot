@@ -1062,9 +1062,15 @@ low fuel with a clear message); pocket equip / unequip; on the wrong device `pro
 
 ### M7 — Shell and help
 
-- [ ] **17.27** `util.parseArgs`; `usage` metadata of `main` programs → `--help`, completion, man page (bash loads it
-  through a side-effect-free require and caches it; ROM programs through a manifest generated at build time);
-  retrofit every ROM program. Programs that only run top-level code get no metadata.
+- [ ] **17.27** Argument parsing and program metadata (#79, JS_API_REDESIGN.md → "Program metadata and argument
+  parsing"): `util.parseArgs` (Node), `util.defineCommand` → `Command.parse(argv)` → typed `Args` (`has`, `get`,
+  positionals, nested subcommands, validation, completion handlers, generated `--help`); the exported `command` is
+  the metadata for `--help`, completion and the man page (bash loads it through a side-effect-free require and
+  caches it; ROM programs through a manifest generated at build time); retrofit every ROM program. Programs that only
+  run top-level code get no metadata.
+- [ ] **17.27a** `util` aligned with Node's `util` (`types`, `callbackify`, `deprecate`, `debuglog`, `parseEnv`,
+  `aborted`, `TextEncoder` / `TextDecoder`, `MIMEType`, `getSystemErrorName`); ROM helpers with a Node equivalent
+  move there
 - [ ] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
 - [ ] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
 - [ ] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
