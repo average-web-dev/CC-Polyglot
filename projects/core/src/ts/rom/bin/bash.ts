@@ -41,6 +41,21 @@ const VAR_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g;
 // A leading `NAME=` assignment token.
 const ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 
+let warnedAboutConfig = false;
+
+/** A setting of /etc/bash.json; an unreadable file (not a regular file, …) must not break every line: defaults, once warned. */
+function setting<K extends keyof typeof cfg.schema>(key: K): ConfigValue<(typeof cfg.schema)[K]> {
+    try {
+        return cfg.get(key);
+    } catch (error: any) {
+        if (!warnedAboutConfig) {
+            warnedAboutConfig = true;
+            console.error(`bash: /etc/bash.json: ${error?.message ?? error}; using the defaults`);
+        }
+        return cfg.schema[key].default as ConfigValue<(typeof cfg.schema)[K]>;
+    }
+}
+
 /** Expand `$NAME` / `${NAME}` against the environment; unknown vars become "". */
 function expandVars(text: string): string {
     return text.replace(VAR_RE, (_m, braced, bare) => env.get(braced ?? bare) ?? '');
@@ -132,7 +147,7 @@ function completer(line: string): [string[], string] {
     catch { return [[], basePart]; }
     let names: string[] = [];
     let onlyFile = false;
-    let showHidden: boolean = cfg.get('autocompleteHidden');
+    let showHidden = setting('autocompleteHidden');
     for (let entry of entries) {
         if (!entry.name.startsWith(basePart)) continue;
         if (entry.name.startsWith('.') && !basePart.startsWith('.') && !showHidden) continue;
@@ -205,7 +220,8 @@ function processLine(line: string, rl: Interface | null): void {
     // words verbatim — each program resolves its own paths against cwd.
     let parts: string[] = expandVars(line).match(/\S+/g) ?? [];
     if (parts.length === 0) return;
-    let aliases: Record<string, string> = cfg.get('aliases');
+    // As in real bash, aliases only exist in the interactive shell (not `bash -c`, so not for exec either).
+    let aliases = rl === null ? {} : setting('aliases');
     if (Object.prototype.hasOwnProperty.call(aliases, parts[0]!)) {
         let expansion: string[] = aliases[parts[0]!]!.match(/\S+/g) ?? [];
         parts = [...expansion, ...parts.slice(1)];
