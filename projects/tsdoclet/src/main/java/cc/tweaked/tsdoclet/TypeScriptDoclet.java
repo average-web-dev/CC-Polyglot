@@ -21,6 +21,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import java.io.IOException;
@@ -592,6 +593,8 @@ public class TypeScriptDoclet implements Doclet {
                 } else {
                     type = tsType(pType);
                 }
+                // A ByteBuffer parameter (IArguments.getBytes) takes binary data or a string.
+                if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
                 // `Object` parameters are deliberately "any value" (e.g. a modem payload); anything else that maps
                 // to `unknown` is a gap the Java signature cannot express.
                 if (type.contains("unknown") && !simple.equals("Object")) {
@@ -696,7 +699,9 @@ public class TypeScriptDoclet implements Doclet {
             case BOOLEAN -> "boolean";
             case INT, LONG, SHORT, BYTE, DOUBLE, FLOAT, CHAR -> "number";
             case VOID, NONE -> "void";
-            case ARRAY -> tsType(((ArrayType) t).getComponentType()) + "[]";
+            case ARRAY -> ((ArrayType) t).getComponentType().getKind() == TypeKind.BYTE
+                ? "Uint8Array" // binary data, see JSValues.toJs
+                : tsType(((ArrayType) t).getComponentType()) + "[]";
             case DECLARED -> mapDeclared((DeclaredType) t);
             default -> "unknown";
         };
@@ -720,7 +725,7 @@ public class TypeScriptDoclet implements Doclet {
                 + (args.size() == 2 ? tsType(args.get(1)) : "unknown") + ">";
             case "Optional", "Coerced" -> args.isEmpty() ? "unknown" : tsType(args.get(0));
             case "Object", "MethodResult" -> "unknown"; // opaque/dynamic result; override with @cc-r.return
-            case "ByteBuffer" -> "string";              // CC represents binary data as strings
+            case "ByteBuffer" -> "Uint8Array";          // binary data, see JSValues.toJs
             case "ScriptTable" -> "Record<string, unknown>";
             default -> {
                 // A record used as a type becomes a JS object, an enum a string union — remember

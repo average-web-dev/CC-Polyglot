@@ -105,8 +105,7 @@ class ChildStdin {
 
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') callback = encoding;
-        let text = typeof chunk === 'string' ? chunk : String.fromCharCode.apply(null, Array.prototype.slice.call(chunk));
-        this.#tty.input(text);
+        this.#tty.input(chunk);
         if (typeof callback === 'function') queueMicrotask(() => callback!(null));
         return true;
     }

@@ -964,7 +964,7 @@ Things the later milestones would otherwise have to work around.
   (`system.on('redstone', …)`, `system.emit`), `os` = Node's `os` (`hostname`, `uptime`, `platform`, `EOL`, …) with
   `os.run` moving to `child_process`, `http` becomes internal (programs use `fetch`, M2). Generated `.d.ts` follow the
   internal names; ROM wrappers carry the public types.
-- [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
+- [x] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
 - [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
   UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it.

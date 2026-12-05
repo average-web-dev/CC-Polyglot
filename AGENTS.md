@@ -126,7 +126,7 @@ part of `assemble`.
 | Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process`, `os.run` | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/lib/os.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
 | Green threads (`parallel` module), thread ownership/cancellation, Ctrl+C (terminate) | `core/engine/JSParallel.java`, `JSThread.java`, `JSTaskGroup.java`, `EventLoop.java` |
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`) | `core/engine/JSRequire.java` (+ `REQUIRE_SETUP_JS` in `JSMachine`) |
-| Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable`) | `core/engine/JSValues.java`, `JSArguments.java` |
+| Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable`, binary data ⇄ `Uint8Array`) | `core/engine/JSValues.java`, `JSArguments.java` |
 | Wrapping returned Java objects with script methods (handles, dynamic objects) | `core/engine/JSObjects.java` |
 | Java method → JS function, continuation capture, errors thrown at the call site | `core/engine/JSMethodBridge.java`, `JSAPIBuilder.java`, `JSCallShim.java`, `JSErrors.java` |
 | Deferring JS callbacks from native code onto the event loop (e.g. fs callbacks) | `core/engine/JSScheduler.java` |
@@ -260,6 +260,14 @@ part of `assemble`.
   is none, as in Node. Can-fail actions return a `Result` record (`{ success, reason? }`); structured data
   should be Java **records** (converted by reflection in `JSValues.toJs`, field names = component names).
   Real errors are thrown (`ScriptException`).
+- Binary data (#66, decision (g): `Uint8Array`, no Node `Buffer`): `byte[]` and `ByteBuffer` (its remaining bytes)
+  become a fresh `Uint8Array` (`JSValues.toJs`, one `System.arraycopy`); a JS `ArrayBuffer`, typed array of any element
+  type or `DataView` becomes a read-only `ByteBuffer` holding a copy of the bytes it covers (`JSValues.toJava`, also
+  inside objects/arrays, e.g. modem payloads, which therefore arrive as `Uint8Array`). `IArguments.getBytes` /
+  `optBytes` / `getBytesCoerced` (and `ByteBuffer` parameters) accept binary data or a string (Latin-1, one byte per
+  char). The tsdoclet types `ByteBuffer` / `byte[]` returns as `Uint8Array` and `ByteBuffer` parameters as
+  `string | ArrayBufferView | ArrayBuffer`. Text stays `String`: decode/encode explicitly where bytes are text
+  (`fs` encodings, text-mode handles, websocket text frames).
 - A failed blocking call (`task_complete` with `ok = false`) throws a normal, catchable JS `Error` at the call site
   (`JSCallShim`). `ScriptException` extra properties (e.g. fs `code`) are copied onto the error (`JSErrors`).
 - Continuations only work when JS is entered via `executeScriptWithContinuations` / `callFunctionWithContinuations`.
@@ -309,7 +317,8 @@ part of `assemble`.
   `UnhandledRejectionTracker` is unusable (static map shared by all computers), so the global `Promise` is a wrapper
   that reports every new promise.
 - Programs are loaded with `require.uncached` (fresh every run); libraries use the cached `require`.
-- `fs` follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes);
+- `fs` follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes;
+  `readFile` without an encoding returns a `Uint8Array`);
   CC-specific calls (`getDrive`, `getFreeSpace`, …) are extensions.
 - Sandbox: `initSafeStandardObjects` + deny-all `ClassShutter`; the allowed globals are pinned by `JSSandboxTest`.
 

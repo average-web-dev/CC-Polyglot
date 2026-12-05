@@ -5,7 +5,7 @@
 // Shapes used by the `fs` module (Node `fs`-compatible). The functions themselves are generated from FSAPI.java
 // (common/build/tsTypes/FSAPI.d.ts); this file adds the data types and the non-function properties.
 
-/** Text encodings understood by `fs` (`"utf8"` is the default). `latin1`/`binary`/`ascii` give one char per byte. */
+/** Text encodings understood by `fs` (without one, reads return a `Uint8Array`). `latin1`/`binary`/`ascii` give one char per byte. */
 type FsEncoding = "utf8" | "utf-8" | "latin1" | "binary" | "ascii" | "base64" | "hex";
 
 /** A Node-style fs error: `code` is e.g. `"ENOENT"`, `"EEXIST"`, `"ENOTDIR"`, `"EISDIR"`, `"ENOTEMPTY"`, `"EROFS"`. */

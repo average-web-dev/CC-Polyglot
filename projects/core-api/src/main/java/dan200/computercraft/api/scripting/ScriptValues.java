@@ -61,6 +61,7 @@ public final class ScriptValues {
         if (value instanceof Boolean) return "boolean";
         if (value instanceof Number) return "number";
         if (value instanceof Map) return "table";
+        if (value instanceof ByteBuffer || value instanceof byte[]) return "Uint8Array";
         return "userdata";
     }
 

@@ -71,31 +71,41 @@ public class WebsocketHandle {
 
     /**
      * Send a websocket message to the connected server.
+     * <p>
+     * A string is sent as text and binary data ({@code Uint8Array} or other typed array, {@code DataView},
+     * {@code ArrayBuffer}) as it is; {@code binary} picks the frame type (default: binary for binary data, text
+     * otherwise). A string sent as a binary frame is encoded as UTF-8; binary data sent as a text frame must be valid
+     * UTF-8.
      *
-     * @param message The message to send.
-     * @param binary  Whether this message should be treated as a binary message.
-     * @throws ScriptException If the message is too large.
+     * @param arguments The message to send, and whether to send it as a binary frame.
+     * @throws ScriptException If the message is too large, or is not valid UTF-8 for a text frame.
      * @throws ScriptException If the websocket has been closed.
+     * @cc-r.params {@code message: string | ArrayBufferView | ArrayBuffer, binary?: boolean}
      * @cc.changed 1.81.0 Added argument for binary mode.
      */
     @ScriptFunction
-    public final void send(Coerced<ByteBuffer> message, Optional<Boolean> binary) throws ScriptException {
+    public final void send(IArguments arguments) throws ScriptException {
         checkOpen();
 
-        var text = message.value();
-        if (options.websocketMessage() != 0 && text.remaining() > options.websocketMessage()) {
+        var isBytes = arguments.get(0) instanceof ByteBuffer;
+        var binary = arguments.optBoolean(1).orElse(isBytes);
+        var bytes = isBytes
+            ? arguments.getBytes(0)
+            : ByteBuffer.wrap(arguments.getStringCoerced(0).getBytes(StandardCharsets.UTF_8));
+        if (options.websocketMessage() != 0 && bytes.remaining() > options.websocketMessage()) {
             throw new ScriptException("Message is too large");
         }
 
-        if (binary.orElse(false)) {
-            websocket.sendBinary(text);
-        } else {
+        if (binary) {
+            websocket.sendBinary(bytes);
+        } else if (isBytes) {
             try {
-                websocket.sendText(DECODER.get().decode(text).toString());
+                websocket.sendText(DECODER.get().decode(bytes).toString());
             } catch (CharacterCodingException e) {
-                // This shouldn't happen, but worth mentioning.
                 throw new ScriptException("Message is not valid UTF8");
             }
+        } else {
+            websocket.sendText(arguments.getStringCoerced(0));
         }
     }
 

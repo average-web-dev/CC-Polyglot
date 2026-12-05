@@ -4,9 +4,7 @@
 
 package dan200.computercraft.core.apis.http
 
-import dan200.computercraft.api.scripting.Coerced
 import dan200.computercraft.api.scripting.ScriptException
-import dan200.computercraft.api.scripting.ScriptValues
 import dan200.computercraft.api.scripting.ObjectArguments
 import dan200.computercraft.core.CoreConfig
 import dan200.computercraft.core.apis.HTTPAPI
@@ -23,7 +21,6 @@ import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.*
 import org.junit.jupiter.api.AfterAll
-import java.nio.ByteBuffer
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -63,7 +60,7 @@ class TestHttpApi {
 
                 val handle = result[2] as HttpResponseHandle
                 val reader = handle.extra.iterator().next() as ReadHandle
-                assertThat(reader.readAll(), equalTo("Hello, world!"))
+                assertThat(reader.readAll(), equalTo<Any>("Hello, world!"))
             }
         }
     }
@@ -80,13 +77,13 @@ class TestHttpApi {
                 assertThat(connectEvent, array(equalTo("websocket_success"), equalTo(url), isA(WebsocketHandle::class.java)))
 
                 val websocket = connectEvent[2] as WebsocketHandle
-                websocket.send(Coerced(ScriptValues.encode("Hello")), Optional.of(false))
+                websocket.send(ObjectArguments("Hello", false))
 
                 // receive() returns a WebsocketReceiveResult record.
                 val message = websocket.receive(Optional.empty()).await()!![0] as WebsocketReceiveResult
                 assertThat("Received a message", message.success, equalTo(true))
-                // The websocket_message event carries a ByteBuffer (see CoreEvents.WebsocketMessage).
-                assertThat("Received a return message", message.message as ByteBuffer, equalTo(ByteBuffer.wrap("HELLO".toByteArray())))
+                // A text frame arrives as a string (see CoreEvents.WebsocketMessage).
+                assertThat("Received a return message", message.message, equalTo<Any>("HELLO"))
                 assertThat("Message is text", message.binary, equalTo(false))
 
                 websocket.close()
@@ -111,7 +108,7 @@ class TestHttpApi {
                 val websocket = connectEvent[2] as WebsocketHandle
                 val error = assertThrows<ScriptException> {
                     for (i in 0 until 10_000) {
-                        websocket.send(Coerced(ScriptValues.encode("Hello")), Optional.of(false))
+                        websocket.send(ObjectArguments("Hello", false))
                     }
                 }
 
@@ -166,7 +163,7 @@ class TestHttpApi {
                 )
 
                 assertThrows<ScriptException>("Throws an exception when sending") {
-                    websocket.send(Coerced(ScriptValues.encode("hello")), Optional.of(false))
+                    websocket.send(ObjectArguments("hello", false))
                 }
             }
         }

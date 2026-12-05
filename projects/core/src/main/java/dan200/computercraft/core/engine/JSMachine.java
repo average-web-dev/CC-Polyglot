@@ -395,6 +395,14 @@ public class JSMachine implements IMachine {
         }
 
         @Override
+        protected boolean hasFeature(Context cx, int featureIndex) {
+            // Multi-byte typed arrays use the platform byte order in every JS engine, little-endian in practice; Rhino
+            // defaults to big-endian. (Rhino caches this once per JVM, from the first typed-array access.)
+            if (featureIndex == Context.FEATURE_LITTLE_ENDIAN) return true;
+            return super.hasFeature(cx, featureIndex);
+        }
+
+        @Override
         protected void observeInstructionCount(Context cx, int instructionCount) {
             if (isDisposed || timeout.isHardAborted()) throw abort(JSAbort.hard());
             if (timeout.isSoftAborted()) throw abort(JSAbort.soft());

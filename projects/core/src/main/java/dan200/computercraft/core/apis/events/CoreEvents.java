@@ -10,7 +10,6 @@ import dan200.computercraft.core.apis.http.websocket.WebsocketHandle;
 import dan200.computercraft.core.apis.transfer.TransferredFiles;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.ByteBuffer;
 
 /**
  * Declarations of the events queued by the core runtime and APIs, which type {@code events.on} in the generated
@@ -104,9 +103,21 @@ public final class CoreEvents {
     public record WebsocketClosed(String url, @Nullable String reason, @Nullable Integer code) {
     }
 
-    /** A websocket received a message (a binary string). */
+    /**
+     * A websocket received a message: a text frame as a string ({@code String}), a binary frame as a
+     * {@code Uint8Array} ({@code byte[]}).
+     *
+     * @cc-r.param message string | Uint8Array
+     */
     @Event("websocket_message")
-    public record WebsocketMessage(String url, ByteBuffer message, boolean binary) {
+    public record WebsocketMessage(String url, Object message, boolean binary) {
+        public static WebsocketMessage text(String url, String message) {
+            return new WebsocketMessage(url, message, false);
+        }
+
+        public static WebsocketMessage binary(String url, byte[] message) {
+            return new WebsocketMessage(url, message, true);
+        }
     }
 
     /**
