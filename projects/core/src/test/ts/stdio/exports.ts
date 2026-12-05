@@ -47,7 +47,7 @@ const expected: Record<string, [string, string[]]> = {
     'term': ['object', ['ColorIndex', 'InputType', 'Key', 'MouseAction', 'MouseButton', 'Term']],
     'child_process': ['object', ['ChildProcess', 'exec', 'execSync', 'run', 'spawn', 'spawnSync']],
     'config': ['object', ['Config', 'ConfigError', 'ETC', 'define', 'get', 'getConfig', 'list', 'names', 'off', 'on',
-        'once', 'option', 'parse', 'set', 'unset']],
+        'once', 'option', 'parse', 'rawGet', 'rawSet', 'rawUnset', 'set', 'unset']],
     'os': ['object', ['EOL', 'arch', 'constants', 'homedir', 'hostname', 'platform', 'release', 'tmpdir', 'type',
         'uptime', 'version']],
     'events': ['function', ['EventEmitter', 'defaultMaxListeners', 'errorMonitor', 'getEventListeners',

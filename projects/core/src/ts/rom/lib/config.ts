@@ -18,6 +18,7 @@ export const ETC = '/etc';
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const EVENT = 'config_change';
+const TYPES = ['string', 'number', 'boolean', 'array', 'object', 'any'];
 
 export class ConfigError extends Error {
     readonly code: 'ERR_CONFIG_UNKNOWN' | 'ERR_CONFIG_INVALID';
@@ -29,7 +30,11 @@ export class ConfigError extends Error {
     }
 }
 
-const defined = new Map<string, Config>();
+const defined = new Map<string, Config<any>>();
+
+function owns(object: object, key: string): boolean {
+    return Object.prototype.hasOwnProperty.call(object, key);
+}
 
 function clone<T>(value: T): T {
     return value === undefined ? value : JSON.parse(JSON.stringify(value));
@@ -47,6 +52,15 @@ function typeName(value: unknown): string {
     return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
 }
 
+function checkName(name: unknown): asserts name is string {
+    validateString(name, 'name');
+    if (!NAME_RE.test(name)) throw new ConfigError('ERR_CONFIG_INVALID', `${name}: invalid configuration name`);
+}
+
+function checkKey(path: string, key: string): void {
+    if (!KEY_RE.test(key) || key === '__proto__') throw new ConfigError('ERR_CONFIG_INVALID', `${path}: invalid key name`);
+}
+
 /** The problem with `value` as a `kind` (`'string'`, `'number'`, `'boolean'`), or `null`. */
 function checkKind(value: unknown, kind: string): string | null {
     return typeof value === kind ? null : `expected a ${kind}, got ${typeName(value)}`;
@@ -54,6 +68,7 @@ function checkKind(value: unknown, kind: string): string | null {
 
 /** Why `value` does not fit `option`, or `null` if it does. */
 function problem(option: ConfigOption, value: unknown): string | null {
+    if (value === undefined) return 'must not be undefined';
     let error: string | null = null;
     switch (option.type) {
         case 'string': case 'number': case 'boolean':
@@ -97,24 +112,37 @@ function problem(option: ConfigOption, value: unknown): string | null {
     return error;
 }
 
-function checkSchema(name: string, schema: ConfigSchema): void {
+/** A frozen copy of the schema, so that nobody can loosen an option after it was checked. */
+function freezeSchema(name: string, schema: ConfigSchema): ConfigSchema {
     validateObject(schema, 'schema');
+    let copy: Record<string, ConfigOption> = {};
     for (let key of Object.keys(schema)) {
+        checkKey(`${name}.${key}`, key);
         let option = schema[key]!;
-        if (!KEY_RE.test(key)) throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: invalid key name`);
-        if (!['string', 'number', 'boolean', 'array', 'object', 'any'].includes(option?.type)) {
-            throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: unknown type ${JSON.stringify(option?.type)}`);
+        if (!isPlainObject(option) || !TYPES.includes((option as ConfigOption).type)) {
+            throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: unknown type ${JSON.stringify((option as any)?.type)}`);
         }
-        let bad = problem(option, option.default);
+        let frozen: ConfigOption = Object.freeze({
+            ...option,
+            default: clone(option.default),
+            ...(option.enum === undefined ? {} : { enum: Object.freeze(clone([...option.enum])) }),
+        });
+        let bad = problem(frozen, frozen.default);
         if (bad !== null) throw new ConfigError('ERR_CONFIG_INVALID', `${name}.${key}: invalid default: ${bad}`);
+        copy[key] = frozen;
     }
+    return Object.freeze(copy);
 }
 
 function fileOf(name: string): string {
     return `${ETC}/${name}.json`;
 }
 
-function readStored(name: string): Record<string, unknown> {
+/**
+ * The stored values of `name`. A missing file is empty. A file that is not a JSON object is empty too, unless `strict`
+ * (before a write): then it is an error, so that a hand-broken file is not overwritten and its other keys lost.
+ */
+function readStored(name: string, strict: boolean): Record<string, unknown> {
     let text: string;
     try {
         text = fs.readFileSync(fileOf(name), 'utf8');
@@ -123,148 +151,175 @@ function readStored(name: string): Record<string, unknown> {
         throw error;
     }
     let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch { return {}; }
-    return isPlainObject(parsed) ? parsed : {};
+    try { parsed = JSON.parse(text); } catch { parsed = undefined; }
+    if (isPlainObject(parsed)) return parsed;
+    if (strict) throw new ConfigError('ERR_CONFIG_INVALID', `${fileOf(name)}: invalid JSON`);
+    return {};
 }
 
+/** Write through a temporary file, so that running out of space cannot leave a truncated configuration. */
 function writeStored(name: string, stored: Record<string, unknown>): void {
+    let file = fileOf(name);
     if (Object.keys(stored).length === 0) {
-        try { fs.rmSync(fileOf(name)); } catch (error: any) { if (error?.code !== 'ENOENT') throw error; }
+        try { fs.rmSync(file); } catch (error: any) { if (error?.code !== 'ENOENT') throw error; }
         return;
     }
     fs.mkdirSync(ETC, { recursive: true });
-    fs.writeFileSync(fileOf(name), JSON.stringify(stored, null, 2) + '\n');
+    let temporary = `${ETC}/.${name}.json.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(stored, null, 2) + '\n');
+    // The file system does not replace an existing file on a rename.
+    try { fs.rmSync(file); } catch (error: any) { if (error?.code !== 'ENOENT') throw error; }
+    fs.renameSync(temporary, file);
 }
 
-export class Config {
-    readonly name: string;
-    readonly schema: Readonly<ConfigSchema>;
+function announce(name: string, key: string, oldValue: unknown, value: unknown): void {
+    if (sameValue(value, oldValue)) return;
+    system.emit(EVENT, { name, key, path: `${name}.${key}`, value, oldValue });
+}
 
-    constructor(name: string, schema: ConfigSchema) {
+// ── listeners ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+type Wrapper = (change: ConfigChange) => void;
+
+// The bus listener behind each (owner, user listener) pair, so that off() removes exactly what that owner added.
+const wrappers = new WeakMap<object, Map<Function, Wrapper[]>>();
+const MODULE_OWNER = {};
+
+function checkEvent(event: string): void {
+    if (event !== 'change') throw new ConfigError('ERR_CONFIG_UNKNOWN', `unknown event ${JSON.stringify(event)}`);
+}
+
+function addListener(owner: object, event: string, listener: (change: ConfigChange) => void,
+                     filter: (change: ConfigChange) => boolean, once: boolean): void {
+    checkEvent(event);
+    validateFunction(listener, 'listener');
+    // Emitted synchronously, this runs as a listener of a foreign thread, which may not block or throw into the
+    // emitter; the immediate puts the call into the listener's own thread.
+    let wrapper: Wrapper = (change) => {
+        if (!filter(change)) return;
+        if (once) removeListener(owner, event, listener, wrapper);
+        setImmediate(() => listener(change));
+    };
+    let byListener = wrappers.get(owner) ?? new Map<Function, Wrapper[]>();
+    wrappers.set(owner, byListener);
+    byListener.set(listener, [...(byListener.get(listener) ?? []), wrapper]);
+    system.on(EVENT, wrapper);
+}
+
+function removeListener(owner: object, event: string, listener: (change: ConfigChange) => void, only?: Wrapper): void {
+    checkEvent(event);
+    validateFunction(listener, 'listener');
+    let list = wrappers.get(owner)?.get(listener);
+    if (list === undefined || list.length === 0) return;
+    let wrapper = only ?? list[list.length - 1]!;
+    let rest = list.filter((w) => w !== wrapper);
+    if (rest.length === 0) wrappers.get(owner)!.delete(listener);
+    else wrappers.get(owner)!.set(listener, rest);
+    system.off(EVENT, wrapper);
+}
+
+// ── Config ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export class Config<S extends ConfigSchema = ConfigSchema> {
+    readonly name: string;
+    readonly schema: Readonly<S>;
+
+    constructor(name: string, schema: S) {
+        checkName(name);
         this.name = name;
-        this.schema = Object.freeze({ ...schema });
+        this.schema = freezeSchema(name, schema) as Readonly<S>;
     }
 
     #option(key: string): ConfigOption {
         validateString(key, 'key');
-        if (!Object.prototype.hasOwnProperty.call(this.schema, key)) {
-            throw new ConfigError('ERR_CONFIG_UNKNOWN', `${this.name}.${key}: unknown key`);
-        }
+        if (!owns(this.schema, key)) throw new ConfigError('ERR_CONFIG_UNKNOWN', `${this.name}.${key}: unknown key`);
         return this.schema[key]!;
     }
 
     /** The value of `key`: the stored one if it is still valid, else the default. */
-    get(key: string): any {
+    get<K extends keyof S & string>(key: K): ConfigValue<S[K]> {
         let option = this.#option(key);
-        let stored = readStored(this.name);
-        if (Object.prototype.hasOwnProperty.call(stored, key) && problem(option, stored[key]) === null) {
-            return clone(stored[key]);
-        }
-        return clone(option.default);
+        let stored = readStored(this.name, false);
+        if (owns(stored, key) && problem(option, stored[key]) === null) return clone(stored[key]) as ConfigValue<S[K]>;
+        return clone(option.default) as ConfigValue<S[K]>;
     }
 
     /** Whether `key` has a stored (valid) value of its own. */
-    has(key: string): boolean {
+    has(key: keyof S & string): boolean {
         let option = this.#option(key);
-        let stored = readStored(this.name);
-        return Object.prototype.hasOwnProperty.call(stored, key) && problem(option, stored[key]) === null;
+        let stored = readStored(this.name, false);
+        return owns(stored, key) && problem(option, stored[key]) === null;
     }
 
     /** Store `value` for `key` after validating it; emits a change if the effective value changed. */
-    set(key: string, value: unknown): void {
+    set<K extends keyof S & string>(key: K, value: ConfigValue<S[K]>): void {
         let option = this.#option(key);
         let bad = problem(option, value);
         if (bad !== null) throw new ConfigError('ERR_CONFIG_INVALID', `${this.name}.${key}: ${bad}`);
+        let stored = readStored(this.name, true);
         let oldValue = this.get(key);
-        let stored = readStored(this.name);
         stored[key] = clone(value);
         writeStored(this.name, stored);
-        this.#announce(key, oldValue);
+        announce(this.name, key, oldValue, this.get(key));
     }
 
     /** Forget the stored value of `key`, so the default applies again. */
-    unset(key: string): void {
+    unset(key: keyof S & string): void {
         this.#option(key);
+        let stored = readStored(this.name, true);
+        if (!owns(stored, key)) return;
         let oldValue = this.get(key);
-        let stored = readStored(this.name);
-        if (!Object.prototype.hasOwnProperty.call(stored, key)) return;
         delete stored[key];
         writeStored(this.name, stored);
-        this.#announce(key, oldValue);
+        announce(this.name, key, oldValue, this.get(key));
     }
 
     /** The keys of the schema. */
-    keys(): string[] {
-        return Object.keys(this.schema);
+    keys(): Array<keyof S & string> {
+        return Object.keys(this.schema) as Array<keyof S & string>;
     }
 
     /** Every key with its effective value. */
-    all(): Record<string, any> {
-        let out: Record<string, any> = {};
+    all(): { [K in keyof S & string]: ConfigValue<S[K]> } {
+        let out: Record<string, unknown> = {};
         for (let key of this.keys()) out[key] = this.get(key);
-        return out;
-    }
-
-    #announce(key: string, oldValue: unknown): void {
-        let value = this.get(key);
-        if (sameValue(value, oldValue)) return;
-        let change: ConfigChange = { name: this.name, key, path: `${this.name}.${key}`, value, oldValue };
-        system.emit(EVENT as any, change as any);
+        return out as { [K in keyof S & string]: ConfigValue<S[K]> };
     }
 
     on(event: 'change', listener: (change: ConfigChange) => void): this {
-        return listen(event, listener, (change) => change.name === this.name, this);
+        addListener(this, event, listener, (change) => change.name === this.name, false);
+        return this;
     }
 
     once(event: 'change', listener: (change: ConfigChange) => void): this {
-        validateFunction(listener, 'listener');
-        let wrapper = (change: ConfigChange) => {
-            if (change.name !== this.name) return;
-            system.off(EVENT as any, wrapper as any);
-            listener(change);
-        };
-        system.on(EVENT as any, wrapper as any);
+        addListener(this, event, listener, (change) => change.name === this.name, true);
         return this;
     }
 
     off(event: 'change', listener: (change: ConfigChange) => void): this {
-        return unlisten(event, listener, this);
+        removeListener(this, event, listener);
+        return this;
     }
 }
 
-// The bus listener a user listener was registered as, so that off() can find it.
-const wrappers = new WeakMap<Function, Array<(change: ConfigChange) => void>>();
-
-function listen<T>(event: string, listener: (change: ConfigChange) => void, filter: (change: ConfigChange) => boolean,
-                   self: T): T {
-    if (event !== 'change') throw new ConfigError('ERR_CONFIG_UNKNOWN', `unknown event ${JSON.stringify(event)}`);
-    validateFunction(listener, 'listener');
-    let wrapper = (change: ConfigChange) => { if (filter(change)) listener(change); };
-    let list = wrappers.get(listener) ?? [];
-    list.push(wrapper);
-    wrappers.set(listener, list);
-    system.on(EVENT as any, wrapper as any);
-    return self;
-}
-
-function unlisten<T>(event: string, listener: (change: ConfigChange) => void, self: T): T {
-    if (event !== 'change') throw new ConfigError('ERR_CONFIG_UNKNOWN', `unknown event ${JSON.stringify(event)}`);
-    validateFunction(listener, 'listener');
-    let list = wrappers.get(listener);
-    let wrapper = list?.pop();
-    if (wrapper !== undefined) system.off(EVENT as any, wrapper as any);
-    return self;
+function fingerprint(schema: ConfigSchema): string {
+    return JSON.stringify(schema, (_key, value) => (typeof value === 'function' ? String(value) : value));
 }
 
 /**
- * Define (or redefine) the configuration `name` and get its handle. Programs run fresh on every start, so a
- * redefinition replaces the earlier schema; stored values stay.
+ * Define the configuration `name` and get its handle. Programs run fresh on every start, so defining the same
+ * schema again returns the existing handle; a different schema for a defined name is an error (a program cannot take
+ * over the keys of another). Stored values stay.
  */
-export function define(name: string, schema: ConfigSchema): Config {
-    validateString(name, 'name');
-    if (!NAME_RE.test(name)) throw new ConfigError('ERR_CONFIG_INVALID', `${name}: invalid configuration name`);
-    checkSchema(name, schema);
+export function define<const S extends ConfigSchema>(name: string, schema: S): Config<S> {
     let config = new Config(name, schema);
+    let existing = defined.get(name);
+    if (existing !== undefined) {
+        if (fingerprint(existing.schema) !== fingerprint(config.schema)) {
+            throw new ConfigError('ERR_CONFIG_INVALID', `${name}: already defined with a different schema`);
+        }
+        return existing as Config<S>;
+    }
     defined.set(name, config);
     return config;
 }
@@ -283,9 +338,7 @@ function split(path: string): [Config, string] {
     validateString(path, 'path');
     let dot = path.indexOf('.');
     let config = dot < 0 ? undefined : defined.get(path.slice(0, dot));
-    if (config === undefined || dot < 0) {
-        throw new ConfigError('ERR_CONFIG_UNKNOWN', `${path}: unknown key`);
-    }
+    if (config === undefined) throw new ConfigError('ERR_CONFIG_UNKNOWN', `${path}: unknown key`);
     return [config, path.slice(dot + 1)];
 }
 
@@ -310,7 +363,8 @@ export function unset(path: string): void {
 /** The option of `<name>.<key>`. */
 export function option(path: string): ConfigOption {
     let [config, key] = split(path);
-    return config.schema[key] ?? (() => { throw new ConfigError('ERR_CONFIG_UNKNOWN', `${path}: unknown key`); })();
+    if (!owns(config.schema, key)) throw new ConfigError('ERR_CONFIG_UNKNOWN', `${path}: unknown key`);
+    return config.schema[key]!;
 }
 
 /** Every defined key whose path starts with `prefix`, with its value, default and whether it was set. */
@@ -358,22 +412,61 @@ export function parse(path: string, text: string): unknown {
     }
 }
 
-/** Listen to changes of any configuration (`system.on('config_change')`, restricted to this thread's lifetime). */
+// ── values without a schema ────────────────────────────────────────────────────────────────────────────────────────
+
+function splitRaw(path: string): [string, string] {
+    validateString(path, 'path');
+    let dot = path.indexOf('.');
+    if (dot < 0) throw new ConfigError('ERR_CONFIG_INVALID', `${path}: expected <name>.<key>`);
+    let name = path.slice(0, dot), key = path.slice(dot + 1);
+    checkName(name);
+    checkKey(path, key);
+    return [name, key];
+}
+
+/** The stored value of `<name>.<key>` as it is on disk, whether or not the name is defined (`undefined`: none). */
+export function rawGet(path: string): unknown {
+    let [name, key] = splitRaw(path);
+    let stored = readStored(name, false);
+    return owns(stored, key) ? clone(stored[key]) : undefined;
+}
+
+/**
+ * Store a JSON `value` for `<name>.<key>` without a schema (a program that has not run yet in this boot): it is
+ * checked when the program defines the key, and ignored while it does not fit.
+ */
+export function rawSet(path: string, value: unknown): void {
+    let [name, key] = splitRaw(path);
+    if (value === undefined) throw new ConfigError('ERR_CONFIG_INVALID', `${path}: must not be undefined`);
+    let stored = readStored(name, true);
+    let oldValue = owns(stored, key) ? stored[key] : undefined;
+    stored[key] = clone(value);
+    writeStored(name, stored);
+    announce(name, key, oldValue, value);
+}
+
+/** Remove the stored value of `<name>.<key>` without a schema. */
+export function rawUnset(path: string): void {
+    let [name, key] = splitRaw(path);
+    let stored = readStored(name, true);
+    if (!owns(stored, key)) return;
+    let oldValue = stored[key];
+    delete stored[key];
+    writeStored(name, stored);
+    announce(name, key, oldValue, undefined);
+}
+
+/** Listen to changes of every configuration (like `system.on`, the listener belongs to the calling thread). */
 export function on(event: 'change', listener: (change: ConfigChange) => void): void {
-    listen(event, listener, () => true, undefined);
+    addListener(MODULE_OWNER, event, listener, () => true, false);
 }
 
 export function once(event: 'change', listener: (change: ConfigChange) => void): void {
-    validateFunction(listener, 'listener');
-    let wrapper = (change: ConfigChange) => {
-        system.off(EVENT as any, wrapper as any);
-        listener(change);
-    };
-    system.on(EVENT as any, wrapper as any);
+    addListener(MODULE_OWNER, event, listener, () => true, true);
 }
 
 export function off(event: 'change', listener: (change: ConfigChange) => void): void {
-    unlisten(event, listener, undefined);
+    removeListener(MODULE_OWNER, event, listener);
 }
 
 // The exports implement the module's public type (types/config.d.ts).

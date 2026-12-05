@@ -33,6 +33,18 @@ interface ConfigOption {
 /** The keys of one configuration. */
 type ConfigSchema = Record<string, ConfigOption>;
 
+/** The type of a key's value, from its option (`define` infers it from the schema). */
+type ConfigValue<O extends ConfigOption> =
+    O['type'] extends 'string' ? string :
+    O['type'] extends 'number' ? number :
+    O['type'] extends 'boolean' ? boolean :
+    O['type'] extends 'array' ? (O['items'] extends 'string' ? string[] : O['items'] extends 'number' ? number[]
+        : O['items'] extends 'boolean' ? boolean[] : unknown[]) :
+    O['type'] extends 'object' ? (O['values'] extends 'string' ? Record<string, string>
+        : O['values'] extends 'number' ? Record<string, number> : O['values'] extends 'boolean' ? Record<string, boolean>
+        : Record<string, unknown>) :
+    any;
+
 /** What the `config_change` event and `on('change')` listeners get. */
 interface ConfigChange {
     /** The configuration, e.g. `'gps'`. */
@@ -67,23 +79,28 @@ interface ConfigError extends Error {
 }
 
 /** The handle of one defined configuration. */
-interface Config {
+interface Config<S extends ConfigSchema = ConfigSchema> {
     readonly name: string;
-    readonly schema: Readonly<ConfigSchema>;
+    /** The (frozen) schema. */
+    readonly schema: Readonly<S>;
     /** The stored value if it is still valid, else the default. Objects and arrays are copies. */
-    get(key: string): any;
+    get<K extends keyof S & string>(key: K): ConfigValue<S[K]>;
     /** Whether `key` has a stored value of its own. */
-    has(key: string): boolean;
-    /** Validate and store `value`; a change is announced when the effective value differs. */
-    set(key: string, value: unknown): void;
+    has(key: keyof S & string): boolean;
+    /**
+     * Validate and store `value`; a change is announced when the effective value differs. Throws if the file
+     * `/etc/<name>.json` exists but is not a JSON object (it is not overwritten).
+     */
+    set<K extends keyof S & string>(key: K, value: ConfigValue<S[K]>): void;
     /** Drop the stored value, so the default applies again. */
-    unset(key: string): void;
-    keys(): string[];
+    unset(key: keyof S & string): void;
+    keys(): Array<keyof S & string>;
     /** Every key with its effective value. */
-    all(): Record<string, any>;
+    all(): { [K in keyof S & string]: ConfigValue<S[K]> };
     /**
      * Listen to changes of this configuration, made by any program on the computer. Like `system.on`, the listener
-     * belongs to the calling thread.
+     * belongs to the calling thread and goes away with it; it is called on a later turn of that thread's loop (so it
+     * may block), also for a change made by the same thread.
      */
     on(event: 'change', listener: (change: ConfigChange) => void): this;
     once(event: 'change', listener: (change: ConfigChange) => void): this;
@@ -93,10 +110,13 @@ interface Config {
 interface ConfigModule {
     /** The directory the files live in (`/etc`). */
     readonly ETC: string;
-    readonly Config: new (name: string, schema: ConfigSchema) => Config;
+    readonly Config: new <S extends ConfigSchema>(name: string, schema: S) => Config<S>;
     readonly ConfigError: new (code: ConfigError['code'], message: string) => ConfigError;
-    /** Define (or redefine) the configuration `name` (a file `/etc/<name>.json`); throws if a default is invalid. */
-    define(name: string, schema: ConfigSchema): Config;
+    /**
+     * Define the configuration `name` (a file `/etc/<name>.json`); throws if a default is invalid. Defining the same
+     * schema again returns the same handle, a different schema for a defined name is an error.
+     */
+    define<const S extends ConfigSchema>(name: string, schema: S): Config<S>;
     /** The handle of a defined configuration. */
     getConfig(name: string): Config | undefined;
     /** The defined configurations, sorted. */
@@ -113,6 +133,12 @@ interface ConfigModule {
     list(prefix?: string): ConfigEntry[];
     /** Read text as a value of the key's type (strings as is, numbers, booleans, otherwise JSON). */
     parse(path: string, text: string): unknown;
+    /** The stored value of `<name>.<key>` as on disk, defined or not (`undefined`: none). */
+    rawGet(path: string): unknown;
+    /** Store a JSON value without a schema (checked when the program defines the key). */
+    rawSet(path: string, value: unknown): void;
+    /** Remove a stored value without a schema. */
+    rawUnset(path: string): void;
     /** Listen to changes of every configuration. */
     on(event: 'change', listener: (change: ConfigChange) => void): void;
     once(event: 'change', listener: (change: ConfigChange) => void): void;

@@ -8,7 +8,8 @@
 import * as prelude from './prelude';
 import config from 'config';
 import fs from 'fs';
-import { spawnSync } from 'child_process';
+import system from 'system';
+import { spawn, spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
@@ -20,15 +21,21 @@ function throwsCode(fn: () => void, code: string, message: string): void {
     assert(false, message + ': did not throw');
 }
 
-const cfg = config.define('demo', {
+const demoSchema = {
     timeout: { type: 'number', default: 2, min: 0, max: 60, description: 'Seconds to wait.' },
+    label: { type: 'string', default: '' },
     count: { type: 'number', default: 3, integer: true },
     name: { type: 'string', default: 'x', enum: ['x', 'y'] },
     verbose: { type: 'boolean', default: false },
     tags: { type: 'array', items: 'string', default: ['a'] },
     map: { type: 'object', values: 'number', default: {} },
-    odd: { type: 'any', default: 1, validate: (v) => (typeof v === 'number' && v % 2 === 1 ? undefined : 'must be odd') },
-});
+    odd: { type: 'any', default: 1, validate: (v: unknown) => (typeof v === 'number' && v % 2 === 1 ? undefined : 'must be odd') },
+} as const;
+const cfg = config.define('demo', demoSchema);
+// For the calls the types would rule out.
+const loose = cfg as unknown as Config;
+eq(config.define('demo', demoSchema), cfg, 'the same schema again gives the same handle');
+throwsCode(() => config.define('demo', { timeout: { type: 'number', default: 1 } }), 'ERR_CONFIG_INVALID', 'another schema');
 
 // defaults, nothing on disk
 eq(cfg.get('timeout'), 2);
@@ -48,6 +55,7 @@ fs.writeFileSync('/etc/demo.json', '{"timeout": "soon"}');
 eq(cfg.get('timeout'), 2, 'an invalid stored value falls back to the default');
 fs.writeFileSync('/etc/demo.json', 'not json');
 eq(cfg.get('timeout'), 2, 'a broken file is ignored');
+fs.rmSync('/etc/demo.json');
 cfg.set('timeout', 9);
 cfg.unset('timeout');
 eq(cfg.get('timeout'), 2);
@@ -59,18 +67,18 @@ tags.push('b');
 eq(cfg.get('tags').length, 1);
 
 // validation
-throwsCode(() => cfg.set('timeout', 'x'), 'ERR_CONFIG_INVALID', 'type');
-throwsCode(() => cfg.set('timeout', 61), 'ERR_CONFIG_INVALID', 'max');
-throwsCode(() => cfg.set('timeout', NaN), 'ERR_CONFIG_INVALID', 'finite');
-throwsCode(() => cfg.set('count', 1.5), 'ERR_CONFIG_INVALID', 'integer');
-throwsCode(() => cfg.set('name', 'z'), 'ERR_CONFIG_INVALID', 'enum');
-throwsCode(() => cfg.set('verbose', 1), 'ERR_CONFIG_INVALID', 'boolean');
-throwsCode(() => cfg.set('tags', ['a', 1]), 'ERR_CONFIG_INVALID', 'items');
-throwsCode(() => cfg.set('map', { a: 'b' }), 'ERR_CONFIG_INVALID', 'values');
-throwsCode(() => cfg.set('odd', 2), 'ERR_CONFIG_INVALID', 'validate');
-throwsCode(() => cfg.get('nope'), 'ERR_CONFIG_UNKNOWN', 'unknown key');
+throwsCode(() => loose.set('timeout', 'x'), 'ERR_CONFIG_INVALID', 'type');
+throwsCode(() => loose.set('timeout', 61), 'ERR_CONFIG_INVALID', 'max');
+throwsCode(() => loose.set('timeout', NaN), 'ERR_CONFIG_INVALID', 'finite');
+throwsCode(() => loose.set('count', 1.5), 'ERR_CONFIG_INVALID', 'integer');
+throwsCode(() => loose.set('name', 'z'), 'ERR_CONFIG_INVALID', 'enum');
+throwsCode(() => loose.set('verbose', 1), 'ERR_CONFIG_INVALID', 'boolean');
+throwsCode(() => loose.set('tags', ['a', 1]), 'ERR_CONFIG_INVALID', 'items');
+throwsCode(() => loose.set('map', { a: 'b' }), 'ERR_CONFIG_INVALID', 'values');
+throwsCode(() => loose.set('odd', 2), 'ERR_CONFIG_INVALID', 'validate');
+throwsCode(() => loose.get('nope'), 'ERR_CONFIG_UNKNOWN', 'unknown key');
 throwsCode(() => config.get('nothing.x'), 'ERR_CONFIG_UNKNOWN', 'unknown name');
-throwsCode(() => config.define('bad', { k: { type: 'number', default: 'x' } }), 'ERR_CONFIG_INVALID', 'invalid default');
+throwsCode(() => config.define('bad', { k: { type: 'number', default: 'x' } } as const), 'ERR_CONFIG_INVALID', 'invalid default');
 throwsCode(() => config.define('bad name', {}), 'ERR_CONFIG_INVALID', 'name');
 eq(fs.existsSync('/etc/demo.json'), false, 'nothing was stored by the failures');
 
@@ -89,7 +97,7 @@ eq(entry.path, 'demo.timeout');
 eq(entry.isSet, false);
 eq(entry.description, 'Seconds to wait.');
 
-// change events: the listener of this program hears a change made by another program, and unsets/no-ops
+// change events: listeners run on a later turn of their thread, only for real changes
 let seen: string[] = [];
 cfg.on('change', (c) => { seen.push(`${c.path}:${c.oldValue}>${c.value}`); });
 let all: string[] = [];
@@ -98,12 +106,15 @@ cfg.set('timeout', 3);
 cfg.set('timeout', 3);
 cfg.unset('timeout');
 cfg.unset('timeout');
+eq(seen.length, 0, 'not called while the setter runs');
+system.sleep(1);
 eq(seen.join(), 'demo.timeout:2>3,demo.timeout:3>2', 'own changes, only real ones');
 function program(...args: string[]): { status: number | null; out: string; err: string } {
     let result = spawnSync('/rom/os/bin/config', args, { stdio: 'pipe', cwd: '/' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 eq(program('set', 'demo.timeout', '8').status, 0);
+system.sleep(1);
 eq(seen.length, 3, 'a change made by another program');
 eq(seen[2], 'demo.timeout:2>8');
 eq(all.join(), 'demo.timeout,demo.timeout,demo.timeout');
@@ -118,6 +129,9 @@ let listed = program('list', 'demo.t').out;
 eq(listed, 'demo.timeout = 8\ndemo.tags = ["q","r"]\n', 'schema order');
 eq(program('list', 'demo.c').out, 'demo.count = 3 (default)\n');
 assert(program().out.indexOf('demo.verbose = false (default)\n') >= 0, 'no arguments lists everything');
+eq(program('set', 'demo.label', '--', '-h').status, 0, '-- ends the options');
+eq(program('get', 'demo.label').out, '-h\n');
+program('unset', 'demo.label');
 eq(program('unset', 'demo.timeout').status, 0);
 eq(program('get', 'demo.timeout').out, '2\n');
 let bad = program('set', 'demo.timeout', '99');
@@ -157,3 +171,120 @@ eq(program('set', 'bash.aliases', '{"ll":"ls"}').status, 0);
 eq(config.get('bash.aliases').ll, 'ls');
 program('unset', 'bash.aliases');
 eq(fs.existsSync('/etc/bash.json'), false);
+
+
+// ── review fixes ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+// A hand-broken file is neither lost nor overwritten
+fs.writeFileSync('/etc/demo.json', '{"timeout": 5, "count": 7,}');
+eq(cfg.get('timeout'), 2, 'reading falls back to the defaults');
+for (let attempt of [() => cfg.set('timeout', 4), () => cfg.unset('count'), () => config.rawSet('demo.x', 1)]) {
+    try { attempt(); assert(false, 'did not throw'); } catch (error: any) {
+        eq(error.code, 'ERR_CONFIG_INVALID');
+        eq(error.message, '/etc/demo.json: invalid JSON');
+    }
+}
+eq(fs.readFileSync('/etc/demo.json', 'utf8'), '{"timeout": 5, "count": 7,}', 'the file is untouched');
+eq(program('set', 'demo.timeout', '4').err, 'config: /etc/demo.json: invalid JSON\n');
+fs.rmSync('/etc/demo.json');
+
+// Writes go through a temporary file that is gone afterwards
+cfg.set('count', 4);
+cfg.set('count', 5);
+eq(fs.existsSync('/etc/.demo.json.tmp'), false);
+eq(JSON.parse(fs.readFileSync('/etc/demo.json', 'utf8')).count, 5);
+cfg.unset('count');
+
+// off() removes only what its owner added; once listeners can be removed
+const second = config.define('demo2', { n: { type: 'number', default: 0 } } as const);
+let log: string[] = [];
+let record = (c: ConfigChange) => { log.push(c.path); };
+cfg.on('change', record);
+second.on('change', record);
+cfg.off('change', record);
+cfg.set('count', 6);
+second.set('n', 1);
+system.sleep(1);
+eq(log.join(), 'demo2.n', 'the listener of the other configuration stays');
+cfg.unset('count');
+second.unset('n');
+second.off('change', record);
+let onceCalls = 0;
+let counter = () => { onceCalls++; };
+cfg.once('change', counter);
+cfg.set('count', 6);
+cfg.set('count', 7);
+system.sleep(1);
+eq(onceCalls, 1, 'once');
+cfg.once('change', counter);
+cfg.off('change', counter);
+cfg.set('count', 8);
+system.sleep(1);
+eq(onceCalls, 1, 'a once listener removed by off');
+cfg.unset('count');
+system.sleep(1);
+
+// Listeners of other jobs: they may block, a failing one does not break the setter, and they go with their job
+fs.mkdirSync('/work/progs', { recursive: true });
+fs.writeFileSync('/work/progs/foreign.js', `
+    var config = require('config'), system = require('system'), fs = require('fs');
+    exports.main = function () {
+        config.on('change', function (c) { system.sleep(1); fs.appendFileSync('/work/heard.txt', c.path + '=' + c.value + '\\n'); });
+        setInterval(function () {}, 1000);
+    };`);
+fs.writeFileSync('/work/progs/thrower.js', `
+    exports.main = function () {
+        require('config').on('change', function () { throw new Error('boom'); });
+        setInterval(function () {}, 1000);
+    };`);
+fs.writeFileSync('/work/progs/ended.js', `
+    exports.main = function () {
+        require('config').on('change', function (c) { require('fs').appendFileSync('/work/ended.txt', c.path); });
+    };`);
+let foreign = spawn('/work/progs/foreign.js');
+let thrower = spawn('/work/progs/thrower.js');
+eq(spawnSync('/work/progs/ended.js', [], { stdio: 'pipe' }).status, 0);
+system.sleep(5);
+cfg.set('timeout', 12);
+system.sleep(10);
+eq(fs.readFileSync('/work/heard.txt', 'utf8'), 'demo.timeout=12\n', 'a blocking listener in a foreign job');
+eq(fs.existsSync('/work/ended.txt'), false, 'listeners go with their job');
+eq(cfg.get('timeout'), 12, 'the setter was not affected by the failing listener');
+foreign.kill();
+thrower.kill();
+system.sleep(2);
+cfg.unset('timeout');
+
+// Names, keys and options
+throwsCode(() => new config.Config('../x', {}), 'ERR_CONFIG_INVALID', 'constructor checks the name');
+throwsCode(() => new config.Config('x', { k: { type: 'nope', default: 1 } } as any), 'ERR_CONFIG_INVALID', 'constructor checks the schema');
+throwsCode(() => config.define('proto', JSON.parse('{"__proto__": {"type": "number", "default": 1}}')), 'ERR_CONFIG_INVALID', '__proto__');
+throwsCode(() => config.option('demo.toString'), 'ERR_CONFIG_UNKNOWN', 'inherited names are no keys');
+throwsCode(() => config.get('demo.constructor'), 'ERR_CONFIG_UNKNOWN', 'inherited names are no keys');
+try { (cfg.schema.timeout as any).max = 1e9; } catch { /* frozen */ }
+throwsCode(() => loose.set('timeout', 61), 'ERR_CONFIG_INVALID', 'the schema is frozen');
+throwsCode(() => loose.set('odd', undefined), 'ERR_CONFIG_INVALID', 'undefined');
+throwsCode(() => config.define('undef', { k: { type: 'any', default: undefined } } as any), 'ERR_CONFIG_INVALID', 'undefined default');
+
+// Keys of a program that has not defined them yet
+let later = program('set', 'later.x', '5');
+eq(later.status, 0);
+eq(later.err, 'config: later.x: not defined in this boot, stored without validation\n');
+eq(program('get', 'later.x').out, '5\n');
+eq(program('get', 'later.y').err, 'config: later.y: unknown key\n');
+const laterCfg = config.define('later', { x: { type: 'number', default: 1 } } as const);
+eq(laterCfg.get('x'), 5, 'checked once defined');
+eq(program('unset', 'later.x').status, 0);
+eq(fs.existsSync('/etc/later.json'), false);
+
+// bash: aliases only in the interactive shell
+config.set('bash.aliases', { say: 'echo' });
+let viaC = spawnSync('/rom/bin/bash', ['-c', 'say hi'], { stdio: 'pipe' });
+assert(viaC.stderr.indexOf('bash: say: command not found') >= 0, 'bash -c does not expand aliases: ' + viaC.stderr);
+config.unset('bash.aliases');
+
+// The shell survives an unreadable configuration file: defaults and one warning
+fs.mkdirSync('/etc/bash.json');
+let warned = spawnSync('/rom/bin/bash', ['-c', 'echo ok'], { stdio: 'pipe' });
+eq(warned.stdout, 'ok\n');
+fs.rmSync('/etc/bash.json', { recursive: true });

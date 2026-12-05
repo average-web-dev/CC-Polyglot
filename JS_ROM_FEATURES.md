@@ -256,7 +256,7 @@ Native events are `@Event` records (`EventMap`); keys, mouse and paste are inter
 TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id), `tty_resize`, `console_show`,
 `tty_released`, `process_start` / `process_end`, `peripheral` / `peripheral_detach` (device ids), `disk` /
 `disk_eject`, `monitor_touch`, `modem_message`, `http_*` / `websocket_*`, `speaker_audio_empty`, `file_transfer`,
-`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. Planned: `config_change`,
+`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. `config_change` (the `config` module, a custom event on the bus). Planned:
 `service_state`.
 
 ## Coordinates
