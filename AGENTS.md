@@ -140,6 +140,7 @@ part of `assemble`.
 | Module layout (#62): `internal/<name>` natives, ROM wrappers, ROM core modules, hardware gate | `core/engine/JSMachine.java` (registration), `JSRequire.java` (`ROM_CORE_MODULES`, `HARDWARE_MODULES`), `src/ts/rom/lib/{fs,redstone,rs,screen,parallel,async,turtle,pocket,commands}.ts` (+ `/promises`), `events.ts`, `os.ts`, `path.ts`; tests `src/test/ts/stdio/{modules,exports}.ts` |
 | Core APIs (`internal/fs`, `internal/system`, `internal/http`, `internal/peripheral`, `internal/redstone`, `internal/screen`) | `projects/core/src/main/java/dan200/computercraft/core/apis/` |
 | Native codecs (#66): `internal/codec` — UTF-8 (WHATWG decoder, streaming), Latin-1 / windows-1252, base64 (`atob` forgiving + ES2026 `fromBase64` modes), hex, DFPWM `Encoder`/`Decoder` (state per stream, bit-compatible with the speaker); non-blocking, types hand-written | `core/apis/CodecAPI.java`, pure Java in `core/codec/` (`Utf8`, `Utf8Decoder`, `SingleByte`, `Base64`, `Hex`, `Dfpwm`), types `src/ts/types/codec.d.ts`; tests `core/codec/*Test`, `CodecAPITest` |
+| Web-standard globals (M2, #67): encoding / base64 / hex, DOM events + abort, URL, structuredClone, fetch, WebSocket | `src/ts/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, installed lazily by `internal/globals.ts`; types `src/ts/types/web.d.ts`; tests `src/test/ts/stdio/{encoding,abort,url,structured-clone}.ts` (`StdioLibraryTest`) and `fetch.ts`, `websocket.ts`, `fetch-disabled.ts` against the Kotlin test server (`core/apis/http/HttpServer.kt`, `WebGlobalsHttpTest`) |
 | Devices (#61): ids (`DeviceIds`), one registry for direct and wired devices, `/dev`, ROM `peripheral`, OS registry, the bell | `core/apis/PeripheralAPI.java`, `core/filesystem/DevMount.java`, `common/.../shared/computer/core/DeviceIds.java` (`ServerComputer.deviceId`, `WiredModemLocalPeripheral`, `WiredModemPeripheral`), `src/ts/rom/lib/peripheral.ts`, `internal/devices.ts`, `rom/os/index.ts`; types `src/ts/types/peripheral.d.ts` |
 | Scripting API for addon mods (`@ScriptFunction`, `MethodResult`, `Result`, `TaskCompletion`) | `projects/core-api/src/main/java/dan200/computercraft/api/scripting/` |
 | Turtle API + command queue | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` |
@@ -160,7 +161,15 @@ part of `assemble`.
 - Globals, like Node: the engine injects only `require`; the bios adds `process`, `console`, the timer functions
   (`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`setImmediate`/`clearImmediate`) and `queueMicrotask`
   (`/rom/lib/internal/globals`, also `require('process')` / `require('console')` / `require('timers')`, same
-  objects; the list is pinned by `JSSandboxTest.BIOS_GLOBALS`). There is no `print`/`write`: use `console.log` /
+  objects; the list is pinned by `JSSandboxTest.BIOS_GLOBALS`). The web-standard globals (M2, #67: `TextEncoder`,
+  `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`, `DOMException`, `Event`, `CustomEvent`, `EventTarget`,
+  `AbortController`, `AbortSignal`, `structuredClone`, `fetch`, `Request`, `Response`, `Headers`, `WebSocket`,
+  `MessageEvent`, `CloseEvent`, and the ES2026 `Uint8Array` base64 / hex methods) are installed **lazily** by the same
+  file: an accessor that `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value (add a
+  new one with `lazyGlobals(…)` there, to `JSSandboxTest.BIOS_GLOBALS` and `types/web.d.ts`). They follow the web
+  standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). `fetch` and `WebSocket` sit on
+  `internal/http` (request ids; the outcome arrives as `http_*` / `websocket_*` events, which they match by id with
+  `events.on`) and hold a keep-alive handle (`internal/loop.handle`) while pending, so a program stays alive for them. There is no `print`/`write`: use `console.log` /
   `process.stdout.write`. There is no global `sleep`: `require('system').sleep(ticks)`.
 - Module layout (#62, Phase 17.1): **every native (Java) module is `internal/<name>`** (`@cc.module internal/<name>` +
   `getNames()`; `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/events`,

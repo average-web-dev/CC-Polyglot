@@ -34,10 +34,12 @@ interface Immediate {
     hasRef(): boolean;
 }
 
-/** Options of the `timers/promises` functions. `signal` (AbortSignal) is not supported. */
+/** Options of the `timers/promises` functions. */
 interface TimerOptions {
     /** Whether the timer keeps the program alive (default `true`). */
     ref?: boolean;
+    /** Cancel the wait: the promise rejects with an `AbortError` (code `ABORT_ERR`, `cause` = the signal's reason). */
+    signal?: AbortSignal;
 }
 
 /**

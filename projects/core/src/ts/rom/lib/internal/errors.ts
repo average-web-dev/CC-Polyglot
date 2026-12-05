@@ -170,8 +170,11 @@ export class ERR_UNHANDLED_ERROR extends Error {
 export class AbortError extends Error {
     readonly code = 'ABORT_ERR';
 
-    constructor(message = 'The operation was aborted') {
+    constructor(message = 'The operation was aborted', options?: { cause?: unknown }) {
         super(message);
         this.name = 'AbortError';
+        if (options !== undefined && 'cause' in options) {
+            Object.defineProperty(this, 'cause', { value: options.cause, writable: true, configurable: true });
+        }
     }
 }

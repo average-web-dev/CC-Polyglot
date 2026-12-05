@@ -980,13 +980,17 @@ codecs tested against known vectors; two concurrent `fetch`-level requests to th
 
 ### M2 — Web-standard globals
 
-- [ ] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
-- [ ] **17.6** `URL` / `URLSearchParams`
-- [ ] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
-  `signal` in `timers/promises`
-- [ ] **17.8** `structuredClone`
-- [ ] **17.9** `fetch`, `Request`, `Response`, `Headers`
-- [ ] **17.10** `WebSocket` (WHATWG)
+- [x] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026) — `rom/lib/internal/encoding.ts`
+  over `internal/codec`; the ES2026 methods are installed lazily on `Uint8Array`
+- [x] **17.6** `URL` / `URLSearchParams` — `rom/lib/internal/url.ts`, the URL Standard's basic URL parser (hosts: IDNA is
+  NFKC + lower-case + Punycode, not the full UTS #46 tables)
+- [x] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
+  `signal` in `timers/promises` — `rom/lib/internal/dom.ts`
+- [x] **17.8** `structuredClone` — `rom/lib/internal/structured_clone.ts`
+- [x] **17.9** `fetch`, `Request`, `Response`, `Headers` — `rom/lib/internal/fetch.ts` over `internal/http` (no streams,
+  `Blob` or `FormData`; `redirected` is always false)
+- [x] **17.10** `WebSocket` (WHATWG) — `rom/lib/internal/websocket.ts` (plus `MessageEvent`, `CloseEvent`; binary messages
+  are `ArrayBuffer`s, `close()` sends no closing handshake)
 
 Globals are installed lazily (a getter that loads the module on first use), so boot time does not grow.
 Accept: spec-style unit tests per API (encoding round trips, URL parsing incl. relative / IPv6 / search params,
