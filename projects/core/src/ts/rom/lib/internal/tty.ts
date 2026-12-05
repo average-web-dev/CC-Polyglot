@@ -498,10 +498,19 @@ function ttySignal(id: number, signal: SignalName): void {
     }
 }
 
-// From now on Ctrl+C reaches programs as SIGINT (the engine's own `terminate` handling is for machines without a ROM).
-loop.handleSignals();
-events.on('terminate', (id: number) => ttySignal(id, 'SIGINT'));
-events.on('tty_suspend', (id: number) => ttySignal(id, 'SIGTSTP'));
+let signalsHandled = false;
+
+/**
+ * Called by the OS (init): from now on Ctrl+C / the terminate button reach the TTY's foreground process group as
+ * SIGINT and Ctrl+Z as SIGTSTP. Until then (a test bios without the OS) the engine delivers `terminate` itself.
+ */
+export function handleSignals(): void {
+    if (signalsHandled) return;
+    signalsHandled = true;
+    loop.handleSignals();
+    events.on('terminate', (id: number) => ttySignal(id, 'SIGINT'));
+    events.on('tty_suspend', (id: number) => ttySignal(id, 'SIGTSTP'));
+}
 
 // ── Starting and waiting ─────────────────────────────────────────────────────────
 

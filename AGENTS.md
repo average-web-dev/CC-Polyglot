@@ -314,9 +314,9 @@ part of `assemble`.
   held until it is continued. Ctrl+C typed on a TTY in cooked mode (as on Linux: `Tty.setOnInterrupt` → `terminate`
   event carrying the TTY id; the GUI's terminate button sends the visible console's; there is no Ctrl+T any more; in
   raw mode Ctrl+C is just the key `\x03`) is SIGINT for the TTY's foreground process group; Ctrl+Z (`tty_suspend`)
-  is SIGTSTP. The ROM handles `terminate` itself (`internal/loop.handleSignals()`); without the ROM (engine tests, the
-  gametest bios) the engine still raises `Error("Terminated")` in the threads waited for by `parallel.waitFor*`
-  (`JSThread.isForeground`). There is deliberately **no** public `pullEvent`/`queueEvent`.
+  is SIGTSTP. The OS handles `terminate` itself (init calls `internal/tty.handleSignals()`, which calls
+  `internal/loop.handleSignals()`); without the OS (engine tests, the gametest bios) the engine still raises
+  `Error("Terminated")` in the threads waited for by `parallel.waitFor*` (`JSThread.isForeground`). There is deliberately **no** public `pullEvent`/`queueEvent`.
 - Events: native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
   listeners on a later tick (listeners may block; blocked calls waiting for the event are woken). `system.emit(name,
   ...args)` delivers *script-defined* events synchronously (Node semantics, returns "had listeners"); native names

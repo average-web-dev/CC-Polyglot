@@ -49,6 +49,9 @@ klog('ok', `Computer ${system.getComputerID()} - ${device}`);
 const label = system.getComputerLabel();
 if (label) klog('info', `Label: ${label}`);
 
+// Ctrl+C / Ctrl+Z become signals for the foreground process group of a TTY.
+jobs.handleSignals();
+
 // Programs are found on PATH, modules on require.paths (like Node's NODE_PATH): separate, so a program may share a
 // module's name (the `redstone` program, the native `redstone` module).
 env.set('PATH', '/rom/os/bin:/rom/bin');
