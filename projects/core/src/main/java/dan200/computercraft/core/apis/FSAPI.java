@@ -46,7 +46,7 @@ import static dan200.computercraft.api.filesystem.MountConstants.*;
  * <p>Path helpers ({@code join}, {@code basename}, …) live in the separate {@code path} module. File descriptors,
  * streams, permissions, symlinks and watchers have no CC equivalent and are not provided.
  *
- * @cc.module fs
+ * @cc.module internal/fs
  */
 public class FSAPI implements IComputerAPI {
     /** {@code fs.constants}: {@link #accessSync} modes and {@link #copyFileSync} flags. */
@@ -66,7 +66,7 @@ public class FSAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "fs" };
+        return new String[]{ "internal/fs" };
     }
 
     @Override

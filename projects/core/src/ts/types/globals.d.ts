@@ -8,7 +8,6 @@
 // --- CommonJS ---
 
 /** Load a built-in API module by name, returning its typed surface. */
-declare function require(id: "path"): PathModule;
 declare function require(id: "env"): EnvModule;
 declare function require(id: "parallel"): ParallelModule;
 declare function require(id: "parallel/promises"): ParallelPromisesModule;

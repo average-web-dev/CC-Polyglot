@@ -28,8 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class JSEventEmitTest {
     private static final String PRELUDE = """
-        var parallel = require('parallel');
-        var events = require('events');
+        var parallel = require('internal/parallel');
+        var events = require('internal/events');
         var probe = require('probe');
         var wait = require('wait');
         var test = require('test');
@@ -242,7 +242,7 @@ class JSEventEmitTest {
     }
 
     private static final String BLOCKING_ERROR = "wait.pull blocks and cannot be used inside async code or callbacks "
-        + "run by native code (such as Array.prototype.forEach, or a listener of another thread called by events.emit) "
+        + "run by native code (such as Array.prototype.forEach, or a listener of another thread called by system.emit) "
         + "— use require('wait/promises') instead";
 
     @Test
@@ -347,7 +347,7 @@ class JSEventEmitTest {
     @Test
     void the_promise_flavour_emits_synchronously_and_resolves_with_the_result() throws Exception {
         boot("""
-            var eventsP = require('events/promises');
+            var eventsP = require('internal/events/promises');
             events.on('p', function (v) { probe.record('listener ' + v); });
             eventsP.emit('p', 1).then(function (r) { probe.record('resolved ' + r); });
             probe.record('after emit');

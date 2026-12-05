@@ -160,7 +160,7 @@ class StdioTerminalTest {
             var onData = function (d) { probe.record(d); };
             process.stdin.on('data', onData);
             process.stdin.pause();
-            require('events').on('redstone', function () { process.stdin.resume(); probe.record('resumed'); });
+            require('system').on('redstone', function () { process.stdin.resume(); probe.record('resumed'); });
             """, 20, 5, true)) {
             h.waitForProbe(1);
             h.type("lost");

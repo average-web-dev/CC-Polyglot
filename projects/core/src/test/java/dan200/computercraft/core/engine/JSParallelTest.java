@@ -28,8 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  */
 class JSParallelTest {
     private static final String PRELUDE = """
-        var parallel = require('parallel');
-        var events = require('events');
+        var parallel = require('internal/parallel');
+        var events = require('internal/events');
         var probe = require('probe');
         var wait = require('wait');
         """;

@@ -19,7 +19,7 @@ goal of the core runtime.
 | File | Contents |
 |---|---|
 | [JS_MIGRATION.md](JS_MIGRATION.md) | Phase-by-phase migration plan + checklists, event-loop model, modern syntax on Rhino (#47) |
-| [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | Target JS API surface per module (`fs`, `system`, `events`, `turtle`, …) |
+| [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | Target JS API surface per module (`fs`, `system`, `os`, `turtle`, …) |
 | [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) | Feature spec for every ROM library/program to port |
 | [projects/ARCHITECTURE.md](projects/ARCHITECTURE.md) | Upstream module layout (core / common / forge / fabric) |
 
@@ -66,7 +66,7 @@ part of `assemble`.
   exposing a `ReadHandle` via `ObjectSource`), `@cc-r.param <component> <type>` on records. `{@inheritDoc}` is
   resolved. Item/block/entity/fluid detail shapes are hand-written in `projects/core/src/ts/types/details.d.ts`;
   events are `@Event` records (`CoreEvents`, `PeripheralEvents`) that make up the generated `EventMap` (plus an empty,
-  augmentable `CustomEventMap` for `events.emit`). **Queue events through their record** (`computer.queueEvent(new CoreEvents.Timer(id))`; `queueEvent(Record)` exists on
+  augmentable `CustomEventMap` for `system.emit`). **Queue events through their record** (`computer.queueEvent(new CoreEvents.Timer(id))`; `queueEvent(Record)` exists on
   `IComputerAccess`, `AttachedComputerSet`, `IAPIEnvironment`, `Computer`, `ServerComputer`), never with a raw name and
   argument list, so the declaration and the queued arguments cannot drift. A varargs record
   (`record ComputerCommand(String... args)`) spreads its last component and becomes a rest element in `EventMap`.
@@ -123,7 +123,7 @@ part of `assemble`.
 | JS machine (Rhino context, safepoint, sandbox) | `projects/core/src/main/java/dan200/computercraft/core/engine/JSMachine.java` |
 | Event loop (timers / IO / microtasks / yields / setImmediate) | `core/engine/EventLoop.java` |
 | Node timers (`setTimeout` & co., #45): native queue + `internal/loop` module, ROM `timers` / `timers/promises` | `core/engine/JSTimers.java`, `JSLoopModule.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
-| Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process`, `os.run` | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/lib/os.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
+| Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process` (`run`) | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
 | Green threads (`parallel` module), thread ownership/cancellation, Ctrl+C (terminate) | `core/engine/JSParallel.java`, `JSThread.java`, `JSTaskGroup.java`, `EventLoop.java` |
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`) | `core/engine/JSRequire.java` (+ `REQUIRE_SETUP_JS` in `JSMachine`) |
 | Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable`) | `core/engine/JSValues.java`, `JSArguments.java` |
@@ -135,8 +135,9 @@ part of `assemble`.
 | Node-style stdio: `process`, `console`, `util`, `readline` (+`/promises`), `tty` streams, `term` (Term), job control | `projects/core/src/ts/rom/lib/` (`tty.ts`, `term.ts`, `internal/tty.ts`, `internal/keys.ts`, `internal/globals.ts`, `internal/emitter.ts`); types in `src/ts/types/{process,console,util,readline,tty,term}.d.ts` |
 | ROM helpers: Node-style errors and argument validators (internal), escape sequences (`CSI`), `geometry` (`Point`, `Vector`), `color` (`Color`) | `rom/lib/internal/errors.ts`, `internal/validators.ts`, `internal/csi.ts`, `rom/lib/geometry.ts`, `rom/lib/color.ts`; types `src/ts/types/{geometry,color}.d.ts` |
 | Native TTYs: pipes, line discipline, terminal emulator, input encoder, screen consoles; `internal/pty`, `screen` modules | `core/tty/` (`Pipe`, `LineDiscipline`, `Tty`, `TerminalEmulator`, `InputEncoder`, `Screen`), `core/apis/tty/`, monitor: `common/.../peripheral/monitor/ServerMonitor.java` |
-| Event bus (`events.on/once/off/emit`, `fireNow`, native-name registry) | `core/engine/JSEventEmitter.java` (incl. the JS `emit`), `core/apis/EventsAPI.java`, `EventLoop.emitPlan`/`dispatchNow`, core-api `scripting/Events.java` |
-| Core APIs (`fs`, `internal/system`, `http`, `internal/peripheral`, `redstone`, `screen`) | `projects/core/src/main/java/dan200/computercraft/core/apis/` |
+| Event bus (`system.on/once/off/emit` over `internal/events`, `fireNow`, native-name registry) | `core/engine/JSEventEmitter.java` (incl. the JS `emit`), `core/apis/EventsAPI.java`, `EventLoop.emitPlan`/`dispatchNow`, core-api `scripting/Events.java`, `src/ts/rom/lib/system.ts` |
+| Module layout (#62): `internal/<name>` natives, ROM wrappers, ROM core modules, hardware gate | `core/engine/JSMachine.java` (registration), `JSRequire.java` (`ROM_CORE_MODULES`, `HARDWARE_MODULES`), `src/ts/rom/lib/{fs,redstone,rs,screen,parallel,async,turtle,pocket,commands}.ts` (+ `/promises`), `events.ts`, `os.ts`, `path.ts`; tests `src/test/ts/stdio/{modules,exports}.ts` |
+| Core APIs (`internal/fs`, `internal/system`, `internal/http`, `internal/peripheral`, `internal/redstone`, `internal/screen`) | `projects/core/src/main/java/dan200/computercraft/core/apis/` |
 | Devices (#61): ids (`DeviceIds`), one registry for direct and wired devices, `/dev`, ROM `peripheral`, OS registry, the bell | `core/apis/PeripheralAPI.java`, `core/filesystem/DevMount.java`, `common/.../shared/computer/core/DeviceIds.java` (`ServerComputer.deviceId`, `WiredModemLocalPeripheral`, `WiredModemPeripheral`), `src/ts/rom/lib/peripheral.ts`, `internal/devices.ts`, `rom/os/index.ts`; types `src/ts/types/peripheral.d.ts` |
 | Scripting API for addon mods (`@ScriptFunction`, `MethodResult`, `Result`, `TaskCompletion`) | `projects/core-api/src/main/java/dan200/computercraft/api/scripting/` |
 | Turtle API + command queue | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` |
@@ -158,15 +159,28 @@ part of `assemble`.
   (`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`setImmediate`/`clearImmediate`) and `queueMicrotask`
   (`/rom/lib/internal/globals`, also `require('process')` / `require('console')` / `require('timers')`, same
   objects; the list is pinned by `JSSandboxTest.BIOS_GLOBALS`). There is no `print`/`write`: use `console.log` /
-  `process.stdout.write`. There is no global `sleep`: `require('system').sleep(ticks)`. Every computer API is a native module:
-  `require('fs')`, `require('events')`, `require('turtle')` … Native modules only exist when
-  the hardware is present (e.g. `turtle` only on turtles). `system` is a ROM module (`/rom/lib/system.ts`) around the
-  native `internal/system` (`@cc.module internal/system`): it passes every native function on and adds the process
-  table (#60): `system.processes()` / `process(pid)` (`ProcessInfo`: pid, ppid, argv, cwd, tty, startTime),
-  `system.on('processStart' | 'processEnd')` (the bus events `process_start` / `process_end`, so listeners belong to
-  their thread) and `Signal` (`SIGINT` 2, `SIGKILL` 9, `SIGTERM` 15) for `process.kill(pid, signal)` /
-  `child.kill(signal)` (Node's names work too; exit code 128 + number; no `'exit'` listeners after SIGKILL); the
-  table lives in `internal/tty`. Other native modules get such wrappers too (#62).
+  `process.stdout.write`. There is no global `sleep`: `require('system').sleep(ticks)`.
+- Module layout (#62, Phase 17.1): **every native (Java) module is `internal/<name>`** (`@cc.module internal/<name>` +
+  `getNames()`; `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/events`,
+  `internal/turtle`, `internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`;
+  the engine's `internal/parallel`, `internal/async`, `internal/loop`), each with an `internal/<name>/promises`
+  flavour. Programs use the **ROM module** `/rom/lib/<name>.ts` (+ `<name>/promises.ts`, a ROM core module) that
+  passes the native functions on and owns the public type (`types/<name>.d.ts`, `FsModule extends FSAPI`); the
+  doclet declares `internal/<name>` (`declare module`), the wrapper's `.d.ts` the public name. `turtle` / `pocket` /
+  `commands` only exist with their hardware (`JSRequire.HARDWARE_MODULES`: `MODULE_NOT_FOUND` when
+  `internal/<name>` is missing). `http` has no public wrapper (programs will use `fetch`). Native error messages
+  name the public module (`JSAPIBuilder`). Node names mean Node's modules: `events` is Node's `EventEmitter` module
+  (`/rom/lib/events.ts`: the module *is* the class, from `internal/emitter`, with `once`, `on`, `errorMonitor`, …
+  as statics), `os` is Node's `os` (`hostname`, `uptime`, `platform`, `type`, `release`, `version`, `arch`, `EOL`,
+  `homedir`, `tmpdir`, `constants.signals`), `path` is Node's POSIX `path` (pure TS). `tslib` / `babel-helpers` keep
+  their names. ROM library code may import `internal/*` (e.g. `internal/events` for `queueMicrotask`); programs and
+  tests with a ROM never do; engine tests without a ROM (`JSMachineBuilder`) use `internal/<name>`.
+- `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
+  `process(pid)` (`ProcessInfo`: pid, ppid, argv, cwd, tty, startTime) and `Signal` (`SIGINT` 2, `SIGKILL` 9,
+  `SIGTERM` 15) for `process.kill(pid, signal)` / `child.kill(signal)` (Node's names work too; exit code 128 +
+  number; no `'exit'` listeners after SIGKILL); the table lives in `internal/tty`. It is also the computer's **event
+  bus** (`internal/events`): `system.on/once/off(event, listener)` (return the module), `system.emit`,
+  `system.listenerCount`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
 - TTYs (#50): a TTY is native (`core/tty`): a pair of pipes (`Pipe`) plus a line discipline (cooked:
   echo, editing, Ctrl+U/D/C; raw: passed through), created virtually (`internal/pty`) or owned by a device. A
   `TerminalEmulator` renders a TTY's output onto a `Terminal` grid (VT-style: pending wrap, scrolling, SGR colours →
@@ -225,7 +239,8 @@ part of `assemble`.
   of the program's thread (`internal/loop.setContext(job, ttyId)`, inherited by every descendant thread, timer and
   listener, also after a parent returns), so `process` (stdin/stdout/stderr, argv, cwd, exitCode, pid) always means
   the calling program; a child's `chdir` does not move its shell. Programs are started through `child_process`
-  (`spawn`/`spawnSync`/`exec`/`execSync`; `stdio`: 'pipe' = fresh virtual TTY, 'inherit', or a TTY) or `os.run`;
+  (`spawn`/`spawnSync`/`exec`/`execSync`; `stdio`: 'pipe' = fresh virtual TTY, 'inherit', or a TTY) or
+  `child_process.run(program, args, { tty?, cwd? })` (waits on the caller's TTY, returns the exit code; was `os.run`);
   bash uses `spawnSync` (foreground, on its own TTY) and `bash -c` backs `exec`. A failing program is reported on
   its own stderr. The OS layer (`rom/os/index.ts`) runs a shell on every shown console that no program uses (getty-like,
   `console_show` / `tty_released` events; `chvt`); see job lifetime below. `readline.Interface#question` without a callback **blocks**; `readline/promises` returns a promise (hand-written —
@@ -240,7 +255,7 @@ part of `assemble`.
   `internal/loop.waitIdle()` until the job's thread is idle (`EventLoop.isIdle`): no child threads and no *ref'd*
   pending work — blocked calls, pending `/promises` operations, queued immediates/microtasks, ref'd timers, ref'd
   keep-alive handles (`handle()`/`handleRef`/`handleClose`; tty holds one per `process.stdin` listener while stdin
-  flows). Plain pending promises and `events.on` listeners don't count (Node semantics). If `main()` returned a
+  flows). Plain pending promises and `system.on` listeners don't count (Node semantics). If `main()` returned a
   thenable (`async main`, #44), its rejection is the program's error (exit code 1). `process.exit()` ends the
   program at once, as in Node, also from a callback or another thread while its main code blocks
   (`internal/loop.exitContext`: the job's thread fails with the end signal). Otherwise the job throws its end signal
@@ -249,7 +264,7 @@ part of `assemble`.
   their program are not supported yet.
 - Blocking calls look synchronous. A Java method returns a `MethodResult` with a destination
   (`TIMER` / `IO` / `YIELD`); `JSMethodBridge` captures a Rhino continuation, `EventLoop` parks it in the matching
-  bucket, and `JSMachine.handleEvent` resumes it when the event arrives. Other `events.on` listeners keep running
+  bucket, and `JSMachine.handleEvent` resumes it when the event arrives. Other `system.on` listeners keep running
   meanwhile.
 - Main-thread work: `@ScriptFunction(mainThread = true)` or `TaskCallback`; externally-completed work (turtle
   command queue) uses `TaskCompletion.await(taskId)` and the standard `task_complete` event.
@@ -279,12 +294,12 @@ part of `assemble`.
   (the one with a context) is waited for by `parallel.waitFor*` (`JSThread.isForeground`); a shell job (`job.shell`)
   survives it at its prompt. There is deliberately **no** public `pullEvent`/`queueEvent`.
 - Events: native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
-  listeners on a later tick (listeners may block; blocked calls waiting for the event are woken). `events.emit(name,
+  listeners on a later tick (listeners may block; blocked calls waiting for the event are woken). `system.emit(name,
   ...args)` delivers *script-defined* events synchronously (Node semantics, returns "had listeners"); native names
   are rejected (`ERR_RESERVED_EVENT`), custom ones are typed by augmenting `CustomEventMap`. Java code already inside
   the machine (a script method) can use `JSEventEmitter.current().fireNow(record)`. `emit` is a JS function
   (`JSEventEmitter.installEmit`) so that listeners of the calling thread and its ancestors may block (blocking the
-  caller); listeners of unrelated threads, and every listener called by `fireNow` / `events/promises.emit` or by an
+  caller); listeners of unrelated threads, and every listener called by `fireNow` / `system/promises.emit` or by an
   `emit` inside `forEach` & co. (#38), cannot block. `@Event` holders outside core must be registered with `Events.register` (e.g. `PeripheralEvents` in
   `ModRegistry.register`), or scripts could emit them.
 - Async model (#35): blocking stays the default. Every native module `x` also exists as `require('x/promises')` with
@@ -331,7 +346,7 @@ part of `assemble`.
     `internal/path`), modules resolve on **`require.paths`** (`/rom/lib`, like Node's `NODE_PATH`). The two are
     separate, so a program may share a module's name (the `redstone` program uses the native `redstone` module).
   - **Event driven by default**, as in Node: `main` sets up state and listeners (stdin `'keydown'` / `'paste'` /
-    `'mouse'` / `'data'`, stdout `'resize'`, timers, `events.on`, promises) and **returns**. The flowing stdin, ref'd
+    `'mouse'` / `'data'`, stdout `'resize'`, timers, `system.on`, promises) and **returns**. The flowing stdin, ref'd
     timers and pending operations keep the job alive (#46); without them it ends.
   - **Ending**: `process.exit(code?)`, from anywhere (a listener, a timer, another thread), or by letting the pending
     work run out. No hand-written cleanup: the job's end drops every listener, timer and thread of the program,

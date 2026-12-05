@@ -38,7 +38,7 @@ import java.util.Objects;
  *  <mc-recipe recipe="computercraft:pocket_computer_advanced"></mc-recipe>
  * </div>
  *
- * @cc.module pocket
+ * @cc.module internal/pocket
  */
 public class PocketAPI implements IComputerAPI {
     private final IPocketAccess pocket;
@@ -49,7 +49,7 @@ public class PocketAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "pocket" };
+        return new String[]{ "internal/pocket" };
     }
 
     /**

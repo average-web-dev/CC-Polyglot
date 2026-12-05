@@ -29,7 +29,7 @@ class JSFsAPITest {
 
     /** Helper prepended to every bios: runs {@code fn} and records {@code name:ok} or {@code name:<error message>}. */
     private static final String PRELUDE = """
-        var fs = require('fs');
+        var fs = require('internal/fs');
         var probe = require('probe');
         function check(name, fn) {
             try { fn(); probe.record(name + ':ok'); } catch (e) { probe.record(name + ':' + e.message); }

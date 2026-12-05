@@ -52,7 +52,7 @@ import java.util.List;
  * <p>
  * [comparator]: https://minecraft.wiki/w/Redstone_Comparator#Subtract_signal_strength "Redstone Comparator on
  * the Minecraft wiki."
- * @cc.module redstone
+ * @cc.module internal/redstone
  */
 public class RedstoneAPI extends RedstoneMethods implements IComputerAPI {
     public RedstoneAPI(RedstoneAccess environment) {
@@ -61,7 +61,7 @@ public class RedstoneAPI extends RedstoneMethods implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "rs", "redstone" };
+        return new String[]{ "internal/redstone" };
     }
 
     /**

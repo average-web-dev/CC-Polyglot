@@ -16,7 +16,7 @@ import java.util.*;
  * <ul>
  *   <li>Every pending timer has its own CC timer ({@link MachineTimers}), so a pending timer costs nothing until it is
  *   due. An interval starts a new CC timer each time it fires.</li>
- *   <li>Like {@code events.on} listeners, a timer belongs to the thread that created it: its callback runs as a strand
+ *   <li>Like {@code system.on} listeners, a timer belongs to the thread that created it: its callback runs as a strand
  *   of that thread (so it may block), and stopping the thread discards its timers.</li>
  *   <li>Timers run in due-time order, timers due in the same tick in the order they were (re-)armed. CC queues the
  *   events of timers that expire in the same tick in no particular order, so when the first of them arrives, every

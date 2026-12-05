@@ -151,9 +151,9 @@ class JSPromisesTest {
             .bios("""
                 var w = require('w');
                 var wp = require('w/promises');
-                var async = require('async');
-                var events = require('events');
-                var parallel = require('parallel');
+                var async = require('internal/async');
+                var events = require('internal/events');
+                var parallel = require('internal/parallel');
                 var probe = require('probe');
                 function record(v) { probe.record(v); }
                 """ + bios)
@@ -295,7 +295,7 @@ class JSPromisesTest {
     @Test
     void parallel_promises_settle_with_the_group() throws Exception {
         boot("""
-            var pp = require('parallel/promises');
+            var pp = require('internal/parallel/promises');
             pp.waitForAll(function () { record('t1 ' + w.await(1)); }, function () { record('t2 ' + w.await(2)); })
                 .then(function () { record('all'); });
             pp.waitForAny(function () { throw new Error('bad'); })['catch'](function (e) { record(e.message); });
@@ -389,7 +389,7 @@ class JSPromisesTest {
             """);
         assertEquals(List.of(
             "w.await blocks and cannot be used inside async code or callbacks run by native code (such as "
-                + "Array.prototype.forEach, or a listener of another thread called by events.emit) — use require('w/promises') instead"
+                + "Array.prototype.forEach, or a listener of another thread called by system.emit) — use require('w/promises') instead"
         ), rec.values);
         assertEquals(0, api.calls, "the method never ran");
     }
@@ -401,7 +401,7 @@ class JSPromisesTest {
             """);
         assertEquals(List.of(
             "w.main blocks and cannot be used inside async code or callbacks run by native code (such as "
-                + "Array.prototype.forEach, or a listener of another thread called by events.emit) — use require('w/promises') instead"
+                + "Array.prototype.forEach, or a listener of another thread called by system.emit) — use require('w/promises') instead"
         ), rec.values);
         assertEquals(0, api.calls);
     }

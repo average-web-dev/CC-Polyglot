@@ -12,10 +12,10 @@ Users write JavaScript / TypeScript instead of Lua inside the mod.
 **API design** (details in [JS_API_REDESIGN.md](JS_API_REDESIGN.md)):
 
 - Standard first: ECMAScript / web-platform APIs where they exist, then Node's, then an own design
-- Events → listeners (`events.on('redstone', cb)`, stream events like `process.stdin.on('keydown', …)`)
+- Events → listeners (`system.on('redstone', cb)`, stream events like `process.stdin.on('keydown', …)`)
 - Blocking ops → synchronous `turtle.dig()` — Rhino continuations yield the script, let other events fire, then resume transparently; `require('<module>/promises')` and `async`/`await` as the alternative
-- Modules → `require()` / ES `import` for everything: Java-backed APIs (`turtle`, `fs`, `events`, …), ROM libraries and user files alike
-- The old CC `os` is split into **`system`** (computer control + in-game time), **`events`** (event bus) and the Node timer globals; Node's **`process`** is the calling program
+- Modules → `require()` / ES `import` for everything: ROM modules (`turtle`, `fs`, `system`, …, wrapping the native `internal/<name>` modules, #62), ROM libraries and user files alike
+- The old CC `os` is split into **`system`** (computer control + in-game time + the event bus) and the Node timer globals; Node's **`process`** is the calling program, Node's **`os`** and **`events`** are Node's modules
 - Globals as in Node: the engine injects `require`, the bios `process`, `console`, the timer functions and `queueMicrotask` (Phase 17 adds web-standard globals such as `fetch`)
 
 **Key constraints:**
@@ -959,11 +959,13 @@ Gradle through the shared lock and stops its daemon inside it:
 
 Things the later milestones would otherwise have to work around.
 
-- [ ] **17.1** Module layout (#62): every native module becomes `internal/<name>` with a ROM wrapper; Node names are
+- [x] **17.1** Module layout (#62): every native module becomes `internal/<name>` with a ROM wrapper; Node names are
   freed: `events` = Node's `EventEmitter` module (`internal/emitter`), the CC event bus moves to `system`
   (`system.on('redstone', …)`, `system.emit`), `os` = Node's `os` (`hostname`, `uptime`, `platform`, `EOL`, …) with
-  `os.run` moving to `child_process`, `http` becomes internal (programs use `fetch`, M2). Generated `.d.ts` follow the
-  internal names; ROM wrappers carry the public types.
+  `os.run` moving to `child_process` (`child_process.run`), `http` becomes internal (programs use `fetch`, M2).
+  Generated `.d.ts` follow the internal names; ROM wrappers carry the public types. Also: `path` (Node, POSIX) is
+  implemented; `turtle` / `pocket` / `commands` only resolve with their hardware (`JSRequire.HARDWARE_MODULES`);
+  native error messages name the public module
 - [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
 - [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with

@@ -11,7 +11,7 @@
 // (DeviceInfo) on the event bus, which peripheral.on('attach' | 'detach') listens to. The OS starts it at boot.
 
 import native from 'internal/peripheral';
-import events from 'events';
+import events from 'internal/events';
 
 /** The name of each device, by id. */
 const names = new Map<string, string>();

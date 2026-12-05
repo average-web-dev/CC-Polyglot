@@ -20,7 +20,7 @@ import * as tty from '/rom/lib/internal/tty';
 import { spawnSync } from '/rom/lib/child_process';
 import { programNames } from '/rom/lib/internal/path';
 
-import events   from 'events';
+import system   from 'system';
 import fs       from 'fs';
 import env      from 'env';
 import util     from 'util';
@@ -181,8 +181,8 @@ export function start(): void {
     // A promise rejected without a handler fails the program that created it (and is printed like any program error,
     // see run()). Rejections nobody owns anymore — the program already returned, or shell-level code — arrive here.
     let onRejection = (error: Error) => console.error(formatError('<promise>', error));
-    events.on('unhandled_rejection', onRejection);
-    rl.on('close', () => { events.off('unhandled_rejection', onRejection); });
+    system.on('unhandled_rejection', onRejection);
+    rl.on('close', () => { system.off('unhandled_rejection', onRejection); });
 
     prompt();
 }

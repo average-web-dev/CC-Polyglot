@@ -27,7 +27,7 @@ import static dan200.computercraft.core.util.ArgumentHelpers.assertBetween;
 /**
  * Placeholder description, please ignore.
  *
- * @cc.module http
+ * @cc.module internal/http
  * @hidden
  */
 public class HTTPAPI implements IComputerAPI {
@@ -46,7 +46,7 @@ public class HTTPAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "http" };
+        return new String[]{ "internal/http" };
     }
 
     @Override

@@ -142,6 +142,12 @@ class StdioLibraryTest {
         run("vi.js");
     }
 
+    /** Node's events, os and path, the event bus in system, the ROM wrappers around native modules (#62). */
+    @Test
+    void modules() {
+        run("modules.js");
+    }
+
     /** What plain-JS {@code require} sees of every ROM module (#49). */
     @Test
     void exports() {

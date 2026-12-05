@@ -33,7 +33,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 
 /**
- * @cc.module commands
+ * @cc.module internal/commands
  * @cc.since 1.7
  */
 public class CommandAPI implements IComputerAPI {
@@ -50,7 +50,7 @@ public class CommandAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        return new String[]{ "commands" };
+        return new String[]{ "internal/commands" };
     }
 
     /**

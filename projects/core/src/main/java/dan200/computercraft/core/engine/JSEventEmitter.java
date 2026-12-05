@@ -25,10 +25,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The event bus of a JS machine: the registry of {@code events.on} listeners, and the single place events are
+ * The event bus of a JS machine: the registry of {@code system.on} listeners, and the single place events are
  * delivered to them.
  *
- * <p>Exposed to JS via the {@code events} native module ({@code on/once/off/listenerCount/emit}). Every listener is
+ * <p>Exposed to JS via the native module {@code internal/events} (public: {@code system.on} & co.) ({@code on/once/off/listenerCount/emit}). Every listener is
  * owned by the green thread that registered it (see {@link JSThread}): listeners of a killed thread are removed, so a
  * stopped or terminated program stops reacting to events.
  *
@@ -37,14 +37,14 @@ import java.util.Map;
  *   <li><strong>Queued</strong> — {@code queueEvent} on the computer, from any thread. The event is delivered on a
  *   later tick by {@code JSMachine.handleEvent}: it wakes blocked calls waiting for it, then runs the listeners
  *   ({@link EventLoop#emit}), each of which may block.</li>
- *   <li><strong>Synchronous</strong> — {@code events.emit} from JS, and {@link #fireNow} from Java code running inside
+ *   <li><strong>Synchronous</strong> — {@code system.emit} from JS, and {@link #fireNow} from Java code running inside
  *   this machine's JS execution (e.g. a script method). The listeners run straight away, before the call returns.
  *   Blocked calls waiting for the event are not woken.
  *   <ul>
- *     <li>{@code events.emit} is JS ({@link #installEmit}): it calls the listeners of the calling thread and its
+ *     <li>{@code system.emit} is JS ({@link #installEmit}): it calls the listeners of the calling thread and its
  *     ancestors itself, so they may block, which blocks the caller of {@code emit}. Listeners of other threads are
  *     called from Java as their owner (see {@link EventLoop#emitPlan}) and cannot block.</li>
- *     <li>{@link #fireNow} and {@code events/promises.emit} call every listener from Java
+ *     <li>{@link #fireNow} and {@code system/promises.emit} call every listener from Java
  *     ({@link EventLoop#dispatchNow}); like callbacks of {@code Array.prototype.forEach}, none of them can block.</li>
  *   </ul></li>
  * </ul>
@@ -54,7 +54,7 @@ public final class JSEventEmitter {
 
     private static final Object KEY = JSEventEmitter.class;
 
-    /** The {@code Error.code} of the error {@code events.emit} throws for a native event. */
+    /** The {@code Error.code} of the error {@code system.emit} throws for a native event. */
     static final String RESERVED_CODE = "ERR_RESERVED_EVENT";
 
     /** Events the engine emits itself, without a record. */
@@ -99,7 +99,7 @@ public final class JSEventEmitter {
     }
 
     /**
-     * Deliver an {@link dan200.computercraft.api.scripting.Event @Event} record to the {@code events.on} listeners
+     * Deliver an {@link dan200.computercraft.api.scripting.Event @Event} record to the {@code system.on} listeners
      * synchronously, before this method returns. Only for Java code already running inside this machine's JS
      * execution (see {@link #current()}); anything else must queue the event.
      *
@@ -137,7 +137,7 @@ public final class JSEventEmitter {
     }
 
     /**
-     * The {@code events/promises} flavour of {@code events.emit} (the blocking module's {@code emit} is the JS function
+     * The {@code internal/events/promises} flavour of {@code emit} (the blocking module's {@code emit} is the JS function
      * installed by {@link #installEmit}). It calls every listener through {@link EventLoop#dispatchNow}, so none of
      * them can block, and its promise is settled once they have all run.
      *
@@ -174,7 +174,7 @@ public final class JSEventEmitter {
     }
 
     /**
-     * {@code events.emit(event, ...args)}, in JS so that the listeners it calls may block. Rhino can only capture a
+     * {@code system.emit(event, ...args)}, in JS so that the listeners it calls may block. Rhino can only capture a
      * continuation across interpreted frames: this function calls the listeners itself ({@code apply} of an
      * interpreted function stays in the interpreter), so a blocking call in a listener parks the caller of
      * {@code emit}, and {@code emit} returns once the listeners have finished. {@code plan(event)} is {@link EmitPlan}.
@@ -192,9 +192,9 @@ public final class JSEventEmitter {
         """;
 
     /**
-     * Replace the {@code emit} of the blocking {@code events} module (built from {@code EventsAPI}) with the JS
+     * Replace the {@code emit} of the blocking {@code internal/events} module (built from {@code EventsAPI}) with the JS
      * implementation ({@link #EMIT_JS}). The {@code @ScriptFunction} still provides the TypeScript declaration and
-     * the {@code events/promises} flavour.
+     * the {@code internal/events/promises} flavour.
      */
     void installEmit(Context cx, Scriptable scope, Scriptable module) {
         var plan = new EmitPlan();

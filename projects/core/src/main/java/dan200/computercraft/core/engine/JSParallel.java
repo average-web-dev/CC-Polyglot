@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The native {@code parallel} module — {@code require('parallel')}: green threads with structured concurrency,
+ * The native module {@code internal/parallel} behind the ROM module {@code parallel}: green threads with structured concurrency,
  * modelled on CC's {@code parallel} API.
  *
  * <ul>

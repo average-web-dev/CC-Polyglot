@@ -10,7 +10,6 @@ import fs     from 'fs';
 import * as env from '/rom/lib/env';
 import util   from 'util';
 import screen from 'screen';
-import events from 'events';
 import * as jobs from '/rom/lib/internal/tty';
 import { spawn } from '/rom/lib/child_process';
 import { CSI } from '/rom/lib/tty';
@@ -74,7 +73,7 @@ try {
 // The terminal bell: a BEL a program writes plays a note on the first speaker, at most once per tick (the emit's
 // listeners cannot call a device, so the note is played from a timer in the OS's thread).
 let bellPending = false;
-events.on('tty_bell', () => {
+system.on('tty_bell', () => {
     if (bellPending) return;
     bellPending = true;
     setTimeout(() => {
@@ -123,8 +122,8 @@ function consoleOf(id: number): number {
     return -1;
 }
 
-events.on('console_show', (index: number) => ensureShell(index));
-events.on('tty_released', (id: number) => {
+system.on('console_show', (index: number) => ensureShell(index));
+system.on('tty_released', (id: number) => {
     let index = consoleOf(id);
     if (index < 0) return;
     // The OS's shell holds its console as long as it runs, so the console is released when the shell ended (`exit`,
@@ -139,6 +138,6 @@ events.on('tty_released', (id: number) => {
 });
 
 // // Run the user startup script if one exists; silently skip if absent.
-// if (fs.existsSync('/startup.js') || fs.existsSync('/startup')) os.run('/startup');
+// if (fs.existsSync('/startup.js') || fs.existsSync('/startup')) child_process.run('/startup');
 
 ensureShell(screen.getVisible());

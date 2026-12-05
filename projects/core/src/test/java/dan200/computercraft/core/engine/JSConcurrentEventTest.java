@@ -45,7 +45,7 @@ class JSConcurrentEventTest {
             .api(rec, rec.methods())
             .bios("""
                 var turtle = require('turtle');
-                var events = require('events');
+                var events = require('internal/events');
                 var probe = require('probe');
                 events.on("redstone", function () { probe.record("redstone"); });
                 var ok = turtle.dig();

@@ -268,8 +268,6 @@ declare function require(id: "node:tty"): TtyModule;
 declare module "tty" { const tty: TtyModule; export = tty; }
 declare module "node:tty" { const tty: TtyModule; export = tty; }
 
-declare module "internal/pty" { const pty: PtyAPI; export = pty; }
-declare module "internal/pty/promises" { const ptyPromises: PtyAPIPromises; export = ptyPromises; }
 
 interface CustomEventMap {
     /** The last program running on a TTY ended (emitted by the ROM's job control; `tty` is the native TTY id). */
