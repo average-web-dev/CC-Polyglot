@@ -11,7 +11,7 @@ import fs from 'fs';
 import * as env from '/rom/lib/env';
 
 /** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
-export const DEFAULT_PATH = '/rom/os/bin:/rom/bin';
+export const DEFAULT_PATH = '/rom/os/bin:/rom/bin:/rom/games';
 
 /** The directories on PATH. */
 export function programDirs(): string[] {

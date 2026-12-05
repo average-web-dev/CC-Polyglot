@@ -20,7 +20,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
-| `rom/games/` | games, on `PATH` (planned) |
+| `rom/games/` | games, on `PATH` |
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
 | `rom/services/` | system service units (planned) |
 | `rom/man/` | long-form manual pages (planned) |
@@ -234,6 +234,11 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 
 `hello`, `paint` (`.nfp`, mouse, palette, save), `worm` (snake), `falling` (falling-block puzzle). Original
 implementations in the spirit of CC's programs, colour terminals; they adapt to the terminal size.
+Implemented: rules are pure modules in `rom/lib/internal/games/` (`worm`, `falling`, `paint`; `canvas` = row-diffing blit
+buffer, `app` = argument check, alternate screen, quit/direction keys); the programs in `rom/games/` are event driven
+(stdin `'keydown'` / `'mouse'`, stdout `'resize'`, a 50 ms `setInterval`). Keys: `q` / Ctrl+C quit (`paint` warns about
+unsaved changes on `q`), `p` pauses, arrows / WASD / hjkl move. `paint [file.nfp]`: mouse left draws, right erases,
+palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / redo, `s` save, `o` open, `v` pen down.
 
 ---
 
