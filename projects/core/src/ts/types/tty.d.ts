@@ -55,7 +55,7 @@ interface TTY {
     /** What programs write to `stderr` (a virtual TTY). */
     readErrorOutput(): string | undefined;
     /** Type into the TTY: the text passes its line discipline, as if typed. */
-    input(text: string): void;
+    input(text: string | ArrayBufferView): void;
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined;
 }

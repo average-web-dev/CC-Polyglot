@@ -8,7 +8,6 @@ import dan200.computercraft.api.scripting.ScriptException;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
@@ -25,13 +24,13 @@ public class BinaryReadableHandleTest {
     @Test
     public void testReadShortComplete() throws ScriptException {
         var handle = fromLength(10);
-        assertEquals(5, cast(ByteBuffer.class, handle.read(Optional.of(5))).remaining());
+        assertEquals(5, cast(byte[].class, handle.read(Optional.of(5))).length);
     }
 
     @Test
     public void testReadShortPartial() throws ScriptException {
         var handle = fromLength(5);
-        assertEquals(5, cast(ByteBuffer.class, handle.read(Optional.of(10))).remaining());
+        assertEquals(5, cast(byte[].class, handle.read(Optional.of(10))).length);
     }
 
     @Test
@@ -49,7 +48,21 @@ public class BinaryReadableHandleTest {
     @Test
     public void testReadLongPartialSmaller() throws ScriptException {
         var handle = fromLength(1000);
-        assertEquals(1000, cast(ByteBuffer.class, handle.read(Optional.of(11000))).remaining());
+        assertEquals(1000, cast(byte[].class, handle.read(Optional.of(11000))).length);
+    }
+
+    @Test
+    public void testReadAll() throws ScriptException {
+        assertEquals(10, cast(byte[].class, fromLength(10).readAll()).length);
+        var text = new ReadHandle(new ArrayByteChannel("h\u00e9".getBytes(StandardCharsets.UTF_8)), false);
+        assertEquals("h\u00e9", text.readAll());
+    }
+
+    @Test
+    public void testReadTextCount() throws ScriptException {
+        var text = new ReadHandle(new ArrayByteChannel("h\u00e9llo".getBytes(StandardCharsets.UTF_8)), false);
+        assertEquals("h\u00e9", text.read(Optional.of(3)));
+        assertEquals("", text.read(Optional.of(0)));
     }
 
     @Test

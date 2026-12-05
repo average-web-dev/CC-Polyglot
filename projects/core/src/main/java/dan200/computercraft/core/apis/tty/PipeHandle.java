@@ -4,19 +4,23 @@
 
 package dan200.computercraft.core.apis.tty;
 
+import dan200.computercraft.api.scripting.IArguments;
 import dan200.computercraft.api.scripting.ICallback;
 import dan200.computercraft.api.scripting.MethodResult;
+import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
 import dan200.computercraft.core.apis.events.CoreEvents;
 import dan200.computercraft.core.tty.Pipe;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
 /**
  * One direction of a TTY ({@code stdin}, {@code stdout} or {@code stderr}), as seen by scripts.
  * <p>
- * The engine-internal side of the ROM's {@code tty} streams: it reads and writes plain strings, and {@code read()}
+ * The engine-internal side of the ROM's {@code tty} streams: it reads plain strings and writes strings or bytes, and {@code read()}
  * blocks until data arrives.
  *
  * @cc.module internal/pty.Pipe
@@ -69,13 +73,16 @@ public final class PipeHandle {
     }
 
     /**
-     * Write text. For a TTY's {@code stdin}, the text passes the line discipline as if it were typed.
+     * Write text or bytes. Bytes are taken as Latin-1, one character each (the terminal's character set). For a TTY's
+     * {@code stdin}, the data passes the line discipline as if it were typed.
      *
-     * @param data The text.
+     * @param args The text or bytes.
+     * @throws ScriptException If the data is neither a string nor binary data.
+     * @cc-r.params {@code data: string | ArrayBufferView | ArrayBuffer}
      */
     @ScriptFunction
-    public void write(String data) {
-        writer.accept(data);
+    public void write(IArguments args) throws ScriptException {
+        writer.accept(args.get(0) instanceof ByteBuffer bytes ? StandardCharsets.ISO_8859_1.decode(bytes).toString() : args.getString(0));
     }
 
     /**

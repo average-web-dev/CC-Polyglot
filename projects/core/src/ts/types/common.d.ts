@@ -8,9 +8,6 @@
 /** One of the six sides of a computer. */
 type Side = "top" | "bottom" | "left" | "right" | "front" | "back";
 
-/** Binary payloads are plain byte arrays. Aliased as `Buffer` for readability. */
-type Buffer = Uint8Array;
-
 /** Text encodings accepted by the filesystem API. */
 type Encoding = "utf8" | "utf-8" | "binary" | "ascii" | "latin1";
 

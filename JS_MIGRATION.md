@@ -966,7 +966,7 @@ Things the later milestones would otherwise have to work around.
   Generated `.d.ts` follow the internal names; ROM wrappers carry the public types. Also: `path` (Node, POSIX) is
   implemented; `turtle` / `pocket` / `commands` only resolve with their hardware (`JSRequire.HARDWARE_MODULES`);
   native error messages name the public module
-- [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
+- [x] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
 - [x] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
   UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it. (`CodecAPI`, pure codecs in

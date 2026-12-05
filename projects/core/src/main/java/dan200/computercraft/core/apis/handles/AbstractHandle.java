@@ -4,7 +4,6 @@
 
 package dan200.computercraft.core.apis.handles;
 
-import dan200.computercraft.api.scripting.Coerced;
 import dan200.computercraft.api.scripting.IArguments;
 import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
@@ -17,7 +16,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -100,12 +101,13 @@ public abstract class AbstractHandle {
      *
      * @param countArg The number of bytes to read. This may be 0 to determine we are at the end of the file. When
      *                 absent, a single byte will be read.
-     * @return The bytes read, as a (binary) string; with no {@code count} on a binary-mode handle, the value of the
+     * @return The bytes read: a {@code Uint8Array} on a binary-mode handle, otherwise a string (decoded as UTF-8, so a
+     * character split at {@code count} is replaced). With no {@code count} on a binary-mode handle, the value of the
      * single byte read as a number. {@code null} at the end of the file.
      * @throws ScriptException When trying to read a negative number of bytes.
      * @throws ScriptException If the file has been closed.
      * @cc-r.overload {@code (): string | number | null}
-     * @cc-r.overload {@code (count: number): string | null}
+     * @cc-r.overload {@code (count: number): string | Uint8Array | null}
      * @cc.changed 1.80pr1 Now accepts an integer argument to read multiple bytes, returning a string instead of a number.
      */
     public @Nullable Object read(Optional<Integer> countArg) throws ScriptException {
@@ -115,71 +117,76 @@ public abstract class AbstractHandle {
                 single.clear();
                 var b = channel.read(single);
                 return b == -1 ? null : single.get(0) & 0xFF;
-            } else {
-                int count = countArg.orElse(1);
-                if (count < 0) throw new ScriptException("Cannot read a negative number of bytes");
-                if (count == 0) return channel.position() >= channel.size() ? null : "";
-
-                if (count <= BUFFER_SIZE) {
-                    var buffer = ByteBuffer.allocate(count);
-
-                    var read = channel.read(buffer);
-                    if (read < 0) return null;
-                    buffer.flip();
-                    return buffer;
-                } else {
-                    // Read the initial set of characters, failing if none are read.
-                    var buffer = ByteBuffer.allocate(BUFFER_SIZE);
-                    var read = channel.read(buffer);
-                    if (read < 0) return null;
-                    buffer.flip();
-
-                    // If we failed to read "enough" here, let's just abort
-                    if (read >= count || read < BUFFER_SIZE) return buffer;
-
-                    // Build up an array of ByteBuffers. Hopefully this means we can perform less allocation
-                    // than doubling up the buffer each time.
-                    var totalRead = read;
-                    List<ByteBuffer> parts = new ArrayList<>(4);
-                    parts.add(buffer);
-                    while (read >= BUFFER_SIZE && totalRead < count) {
-                        buffer = ByteBuffer.allocateDirect(Math.min(BUFFER_SIZE, count - totalRead));
-                        read = channel.read(buffer);
-                        if (read < 0) break;
-                        buffer.flip();
-
-                        totalRead += read;
-                        assert read == buffer.remaining();
-                        parts.add(buffer);
-                    }
-
-                    // Now just copy all the bytes across!
-                    var bytes = new byte[totalRead];
-                    var pos = 0;
-                    for (var part : parts) {
-                        var length = part.remaining();
-                        part.get(bytes, pos, length);
-                        pos += length;
-                    }
-                    assert pos == totalRead;
-                    return bytes;
-                }
             }
+
+            int count = countArg.orElse(1);
+            if (count < 0) throw new ScriptException("Cannot read a negative number of bytes");
+            var bytes = count == 0
+                ? (channel.position() >= channel.size() ? null : new byte[0])
+                : readBytes(count);
+            return bytes == null ? null : binary ? bytes : new String(bytes, StandardCharsets.UTF_8);
         } catch (IOException e) {
             return null;
         }
     }
 
+    private byte @Nullable [] readBytes(int count) throws IOException {
+        if (count <= BUFFER_SIZE) {
+            var buffer = ByteBuffer.allocate(count);
+            var read = channel.read(buffer);
+            if (read < 0) return null;
+            return Arrays.copyOf(buffer.array(), read);
+        }
+
+        // Read the initial set of characters, failing if none are read.
+        var buffer = ByteBuffer.allocate(BUFFER_SIZE);
+        var read = channel.read(buffer);
+        if (read < 0) return null;
+        buffer.flip();
+
+        // If we failed to read "enough" here, let's just abort
+        if (read < BUFFER_SIZE) return Arrays.copyOf(buffer.array(), read);
+
+        // Build up an array of ByteBuffers. Hopefully this means we can perform less allocation
+        // than doubling up the buffer each time.
+        var totalRead = read;
+        List<ByteBuffer> parts = new ArrayList<>(4);
+        parts.add(buffer);
+        while (read >= BUFFER_SIZE && totalRead < count) {
+            buffer = ByteBuffer.allocateDirect(Math.min(BUFFER_SIZE, count - totalRead));
+            read = channel.read(buffer);
+            if (read < 0) break;
+            buffer.flip();
+
+            totalRead += read;
+            assert read == buffer.remaining();
+            parts.add(buffer);
+        }
+
+        // Now just copy all the bytes across!
+        var bytes = new byte[totalRead];
+        var pos = 0;
+        for (var part : parts) {
+            var length = part.remaining();
+            part.get(bytes, pos, length);
+            pos += length;
+        }
+        assert pos == totalRead;
+        return bytes;
+    }
+
     /**
      * Read the remainder of the file.
      *
-     * @return The remaining contents of the file, or {@code null} in the event of an error.
+     * @return The remaining contents of the file: a {@code Uint8Array} on a binary-mode handle, otherwise a string
+     * (UTF-8); {@code null} in the event of an error.
      * @throws ScriptException If the file has been closed.
+     * @cc-r.return string | Uint8Array | null
      * @cc.since 1.80pr1
      * @cc.changed 1.109.0 Binary-mode handles are now consistent with non-binary files, and return an empty string at
      * the end of the file, rather than {@code nil}.
      */
-    public @Nullable String readAll() throws ScriptException {
+    public @Nullable Object readAll() throws ScriptException {
         checkOpen();
         try {
             var expected = 32;
@@ -194,7 +201,7 @@ public abstract class AbstractHandle {
 
                 stream.write(buf.array(), 0, r);
             }
-            return stream.toString();
+            return binary ? stream.toByteArray() : stream.toString(StandardCharsets.UTF_8);
         } catch (IOException e) {
             return null;
         }
@@ -251,12 +258,11 @@ public abstract class AbstractHandle {
     }
 
     /**
-     * Write a string or byte to the file.
+     * Write a string, bytes or a single byte to the file.
      *
-     * @param arguments The value to write.
+     * @param arguments The value to write: a string (encoded as UTF-8, or one byte per character on a binary-mode
+     *                  handle), a {@code Uint8Array} (or other binary data), or a byte value on a binary-mode handle.
      * @throws ScriptException If the file has been closed.
-     * @cc.tparam [1] string contents The string to write.
-     * @cc.tparam [2] number charcode The byte to write, if the file was opened in binary mode.
      * @cc.changed 1.80pr1 Now accepts a string to write multiple bytes.
      */
     public void write(IArguments arguments) throws ScriptException {
@@ -267,7 +273,7 @@ public abstract class AbstractHandle {
                 var number = n.intValue();
                 writeSingle((byte) number);
             } else {
-                channel.write(arguments.getBytesCoerced(0));
+                channel.write(bytesToWrite(arguments));
             }
         } catch (IOException e) {
             throw new ScriptException(e.getMessage());
@@ -275,19 +281,25 @@ public abstract class AbstractHandle {
     }
 
     /**
-     * Write a string of characters to the file, following them with a new line character.
+     * Write a string or bytes to the file (as {@link #write(IArguments)} does), following them with a new line
+     * character.
      *
-     * @param text The text to write to the file.
+     * @param arguments The text to write to the file.
      * @throws ScriptException If the file has been closed.
      */
-    public void writeLine(Coerced<ByteBuffer> text) throws ScriptException {
+    public void writeLine(IArguments arguments) throws ScriptException {
         checkOpen();
         try {
-            channel.write(text.value());
+            channel.write(bytesToWrite(arguments));
             writeSingle((byte) '\n');
         } catch (IOException e) {
             throw new ScriptException(e.getMessage());
         }
+    }
+
+    private ByteBuffer bytesToWrite(IArguments arguments) throws ScriptException {
+        if (binary || arguments.get(0) instanceof ByteBuffer) return arguments.getBytesCoerced(0);
+        return ByteBuffer.wrap(arguments.getStringCoerced(0).getBytes(StandardCharsets.UTF_8));
     }
 
     private void writeSingle(byte value) throws IOException {

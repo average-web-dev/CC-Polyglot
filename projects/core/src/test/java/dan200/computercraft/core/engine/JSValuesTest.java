@@ -9,17 +9,22 @@ import dan200.computercraft.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Conversion of values between JS and Java ({@link JSValues}): arrays round-trip as arrays (#26), and cyclic, deeply
- * nested or getter-bearing objects are rejected or handled without overflowing the Java stack (#20).
+ * nested or getter-bearing objects are rejected or handled without overflowing the Java stack (#20), and binary data
+ * crosses as {@code Uint8Array} ⇄ {@link ByteBuffer} / {@code byte[]} (#66).
  */
 class JSValuesTest {
     /** Run a bios with the {@code probe} recorder and an {@code echo} module, asserting it finishes without error. */
@@ -198,6 +203,122 @@ class JSValuesTest {
             return MethodResult.of(map);
         }));
         assertEquals(List.of(true), values);
+    }
+
+    private static byte[] allBytes() {
+        var bytes = new byte[256];
+        for (var i = 0; i < 256; i++) bytes[i] = (byte) i;
+        return bytes;
+    }
+
+    /** {@code bytes(x)} returns {@code x} as read by {@link dan200.computercraft.api.scripting.IArguments#getBytes}. */
+    private static final Map<String, ApiMethod> BYTES = Map.of(
+        "all", (target, context, args) -> MethodResult.of(allBytes()),
+        "buffer", (target, context, args) -> MethodResult.of(ByteBuffer.wrap(allBytes()).position(250)),
+        "empty", (target, context, args) -> MethodResult.of(new byte[0]),
+        "large", (target, context, args) -> {
+            var bytes = new byte[4 * 1024 * 1024];
+            new Random(42).nextBytes(bytes);
+            return MethodResult.of(bytes);
+        },
+        "bytes", (target, context, args) -> {
+            var buffer = args.getBytes(0);
+            var out = new byte[buffer.remaining()];
+            buffer.get(out);
+            return MethodResult.of(out);
+        }
+    );
+
+    @Test
+    void java_bytes_become_uint8_arrays() throws Exception {
+        var values = run("""
+            var a = e.all();
+            probe.record(a instanceof Uint8Array);
+            var ok = a.length === 256;
+            for (var i = 0; i < 256; i++) ok = ok && a[i] === i;
+            probe.record(ok);
+            var b = e.buffer();
+            probe.record(b instanceof Uint8Array && b.length === 6 && b[0] === 250 && b[5] === 255);
+            var z = e.empty();
+            probe.record(z instanceof Uint8Array && z.length === 0);
+            // Every call returns a fresh array.
+            a[0] = 9;
+            probe.record(e.all()[0]);
+            """, BYTES);
+        assertEquals(List.of(true, true, true, true, 0L), values);
+    }
+
+    @Test
+    void all_byte_values_round_trip() throws Exception {
+        var values = run("""
+            var a = e.all();
+            probe.record(a);
+            var r = e.echo(a);
+            probe.record(r instanceof Uint8Array && r !== a && r.length === 256);
+            var ok = true;
+            for (var i = 0; i < 256; i++) ok = ok && r[i] === i;
+            probe.record(ok);
+            """, BYTES);
+        assertTrue(assertInstanceOf(ByteBuffer.class, values.get(0)).isReadOnly());
+        assertArrayEquals(allBytes(), bytesOf(values.get(0)));
+        assertEquals(List.of(true, true), values.subList(1, 3));
+    }
+
+    @Test
+    void empty_and_large_arrays_round_trip() throws Exception {
+        var values = run("""
+            var z = e.echo(new Uint8Array(0));
+            probe.record(z instanceof Uint8Array && z.length === 0);
+            probe.record(e.bytes(new ArrayBuffer(0)).length);
+            var l = e.large();
+            probe.record(l.length);
+            probe.record(e.bytes(l));
+            """, BYTES);
+        assertEquals(List.of(true, 0L, 4194304L), values.subList(0, 3));
+        var expected = new byte[4 * 1024 * 1024];
+        new Random(42).nextBytes(expected);
+        assertArrayEquals(expected, bytesOf(values.get(3)));
+    }
+
+    @Test
+    void every_binary_view_passes_its_own_bytes() throws Exception {
+        var values = run("""
+            probe.record(e.bytes(new Int8Array([-1, 127, -128])));
+            probe.record(e.bytes(new Uint16Array([0x0201])));
+            var buffer = new Uint8Array([1, 2, 3, 4, 5, 6]).buffer;
+            probe.record(e.bytes(new DataView(buffer, 1, 2)));
+            probe.record(e.bytes(new Uint8Array(buffer).subarray(4)));
+            probe.record(e.bytes(buffer));
+            probe.record(e.bytes('A\u00ff'));
+            try { e.bytes(42); probe.record('no error'); } catch (err) { probe.record(String(err.message)); }
+            """, BYTES);
+        assertArrayEquals(new byte[]{ -1, 127, -128 }, bytesOf(values.get(0)));
+        // Little-endian, as in every JS engine (JSMachine enables it in Rhino).
+        assertArrayEquals(new byte[]{ 1, 2 }, bytesOf(values.get(1)));
+        assertArrayEquals(new byte[]{ 2, 3 }, bytesOf(values.get(2)));
+        assertArrayEquals(new byte[]{ 5, 6 }, bytesOf(values.get(3)));
+        assertArrayEquals(new byte[]{ 1, 2, 3, 4, 5, 6 }, bytesOf(values.get(4)));
+        assertArrayEquals(new byte[]{ 65, -1 }, bytesOf(values.get(5)));
+        assertContains((String) values.get(6), "string or Uint8Array");
+    }
+
+    @Test
+    void nested_binary_data_round_trips_as_a_copy() throws Exception {
+        var values = run("""
+            var data = new Int8Array([1, -2]);
+            var r = e.echo({ data: data, list: [data] });
+            data[0] = 7;
+            probe.record(r.data instanceof Uint8Array && r.list[0] instanceof Uint8Array);
+            probe.record(r.data[0] + ',' + r.data[1] + ',' + r.list[0][1]);
+            """);
+        assertEquals(List.of(true, "1,254,254"), values);
+    }
+
+    private static byte[] bytesOf(Object value) {
+        var buffer = assertInstanceOf(ByteBuffer.class, value);
+        var bytes = new byte[buffer.remaining()];
+        buffer.get(buffer.position(), bytes);
+        return bytes;
     }
 
     private static void assertContains(String actual, String expected) {

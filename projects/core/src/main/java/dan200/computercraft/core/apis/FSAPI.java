@@ -101,19 +101,22 @@ public class FSAPI implements IComputerAPI {
     /**
      * Read the entire contents of a file.
      *
-     * <p>{@code options} is an encoding or {@code { encoding?, flag? }}. Encodings: {@code "utf8"} (the default —
-     * unlike Node, which returns a {@code Buffer}), {@code "latin1"} / {@code "binary"} / {@code "ascii"} (one char
-     * per byte), {@code "base64"} and {@code "hex"}. {@code flag} is accepted but reads always use {@code "r"}.
+     * <p>{@code options} is an encoding or {@code { encoding?, flag? }}. Without an encoding the bytes are returned as
+     * a {@code Uint8Array} (Node returns a {@code Buffer}). Encodings: {@code "utf8"}, {@code "latin1"} /
+     * {@code "binary"} / {@code "ascii"} (one char per byte), {@code "base64"} and {@code "hex"}. {@code flag} is
+     * accepted but reads always use {@code "r"}.
      *
      * @param args {@code (path, options?)}.
      * @return The file contents.
      * @throws ScriptException If the file cannot be read ({@code ENOENT}, {@code EISDIR}, …).
-     * @cc-r.overload {@code (path: string, options?: FsEncoding | FsReadFileOptions | null): string}
+     * @cc-r.overload {@code (path: string, options?: { encoding?: null; flag?: string } | null): Uint8Array}
+     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions & { encoding: FsEncoding }): string}
+     * @cc-r.overload {@code (path: string, options?: FsEncoding | FsReadFileOptions | null): string | Uint8Array}
      */
     @ScriptFunction
     public final Object readFileSync(IArguments args) throws ScriptException {
         var path = args.getString(0);
-        return doReadFile(path, encoding(options(args.get(1)), Encoding.UTF8));
+        return doReadFile(path, encoding(options(args.get(1)), Encoding.BUFFER));
     }
 
     /**
@@ -122,28 +125,32 @@ public class FSAPI implements IComputerAPI {
      *
      * @param args {@code (path, [options,] callback)}.
      * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, data: string) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions | null | undefined, callback: (err: FsError | null, data: string) => void): void}
+     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, data: Uint8Array) => void): void}
+     * @cc-r.overload {@code (path: string, options: { encoding?: null; flag?: string } | null | undefined, callback: (err: FsError | null, data: Uint8Array) => void): void}
+     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions & { encoding: FsEncoding }, callback: (err: FsError | null, data: string) => void): void}
+     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions | null | undefined, callback: (err: FsError | null, data: string | Uint8Array) => void): void}
      */
     @ScriptFunction
     public final void readFile(IArguments args) throws ScriptException {
         var callback = callback(args, 1);
         var path = args.getString(0);
-        var encoding = encoding(options(optionalArg(args, 1)), Encoding.UTF8);
+        var encoding = encoding(options(optionalArg(args, 1)), Encoding.BUFFER);
         withCallback(callback, () -> doReadFile(path, encoding));
     }
 
     /**
      * Write data to a file, replacing it if it already exists.
      *
-     * <p>{@code data} is a string (encoded with {@code encoding}, default {@code "utf8"}) or an array of byte values.
+     * <p>{@code data} is a string (encoded with {@code encoding}, default {@code "utf8"}), binary data (a
+     * {@code Uint8Array} or other typed array, {@code DataView} or {@code ArrayBuffer}, written as it is) or an array of
+     * byte values.
      * {@code options} is an encoding or {@code { encoding?, flag?, mode? }}; {@code flag} is one of {@code "w"}
      * (default), {@code "a"}, optionally with {@code "x"} (fail with {@code EEXIST} if the file exists) and/or
      * {@code "+"}; {@code mode} is ignored. As in Node, the parent directory must already exist.
      *
      * @param args {@code (path, data, options?)}.
      * @throws ScriptException If the file cannot be written.
-     * @cc-r.overload {@code (path: string, data: string | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
      */
     @ScriptFunction
     public final void writeFileSync(IArguments args) throws ScriptException {
@@ -156,8 +163,8 @@ public class FSAPI implements IComputerAPI {
      *
      * @param args {@code (path, data, [options,] callback)}.
      * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, data: string | number[], callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, data: string | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], callback: (err: FsError | null) => void): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
      */
     @ScriptFunction
     public final void writeFile(IArguments args) throws ScriptException {
@@ -175,7 +182,7 @@ public class FSAPI implements IComputerAPI {
      *
      * @param args {@code (path, data, options?)}.
      * @throws ScriptException If the file cannot be written.
-     * @cc-r.overload {@code (path: string, data: string | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
      */
     @ScriptFunction
     public final void appendFileSync(IArguments args) throws ScriptException {
@@ -188,8 +195,8 @@ public class FSAPI implements IComputerAPI {
      *
      * @param args {@code (path, data, [options,] callback)}.
      * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, data: string | number[], callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, data: string | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], callback: (err: FsError | null) => void): void}
+     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
      */
     @ScriptFunction
     public final void appendFile(IArguments args) throws ScriptException {
@@ -853,7 +860,8 @@ public class FSAPI implements IComputerAPI {
         return value instanceof Boolean b ? b : def;
     }
 
-    private enum Encoding { UTF8, LATIN1, BASE64, HEX }
+    /** A text encoding; {@code BUFFER} (only as a default for reads) returns the raw bytes. */
+    private enum Encoding { BUFFER, UTF8, LATIN1, BASE64, HEX }
 
     private static Encoding encoding(Map<?, ?> options, Encoding def) throws ScriptException {
         var raw = options.get("encoding");
@@ -872,8 +880,9 @@ public class FSAPI implements IComputerAPI {
 
     private static Object decode(byte[] bytes, Encoding encoding) {
         return switch (encoding) {
+            case BUFFER -> bytes; // converted to a Uint8Array
             case UTF8 -> new String(bytes, StandardCharsets.UTF_8);
-            case LATIN1 -> bytes; // converted to a one-char-per-byte string
+            case LATIN1 -> new String(bytes, StandardCharsets.ISO_8859_1);
             case BASE64 -> Base64.getEncoder().encodeToString(bytes);
             case HEX -> HexFormat.of().formatHex(bytes);
         };
@@ -883,7 +892,7 @@ public class FSAPI implements IComputerAPI {
         if (data instanceof String s) {
             try {
                 return switch (encoding) {
-                    case UTF8 -> s.getBytes(StandardCharsets.UTF_8);
+                    case BUFFER, UTF8 -> s.getBytes(StandardCharsets.UTF_8);
                     case LATIN1 -> s.getBytes(StandardCharsets.ISO_8859_1);
                     case BASE64 -> Base64.getMimeDecoder().decode(s);
                     case HEX -> HexFormat.of().parseHex(s);
@@ -891,6 +900,11 @@ public class FSAPI implements IComputerAPI {
             } catch (IllegalArgumentException e) {
                 throw argError("ERR_INVALID_ARG_VALUE", "The \"data\" argument is not valid " + encoding.name().toLowerCase(Locale.ROOT));
             }
+        }
+        if (data instanceof ByteBuffer buffer) {
+            var bytes = new byte[buffer.remaining()];
+            buffer.get(buffer.position(), bytes);
+            return bytes;
         }
         if (data instanceof Map<?, ?> array && isByteArray(array)) {
             var length = 0;
@@ -901,7 +915,7 @@ public class FSAPI implements IComputerAPI {
             }
             return bytes;
         }
-        throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string or an array of bytes");
+        throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string, Uint8Array or an array of bytes");
     }
 
     /** Whether a converted JS value is an array of numbers (converted arrays have 1-based {@link Long} keys). */
@@ -933,7 +947,7 @@ public class FSAPI implements IComputerAPI {
     /** Parse {@code (path, data, options?)}, where the options (if any) are at index 2 and before {@code end}. */
     private static WriteArgs writeArgs(IArguments args, int end, boolean append) throws ScriptException {
         var path = args.getString(0);
-        if (end < 2) throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string or an array of bytes");
+        if (end < 2) throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string, Uint8Array or an array of bytes");
         var options = options(end > 2 ? args.get(2) : null);
         var data = encode(args.get(1), encoding(options, Encoding.UTF8));
         return new WriteArgs(path, data, writeFlag(options.get("flag"), append));

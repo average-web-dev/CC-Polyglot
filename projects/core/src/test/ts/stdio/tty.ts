@@ -35,6 +35,11 @@ t.stdout.write('hello');
 t.stderr.write('oops');
 eq(t.readOutput(), 'hello');
 eq(t.readErrorOutput(), 'oops');
+// Bytes are written as Latin-1, one character each (any view, only its own bytes).
+t.stdout.write(new Uint8Array([104, 0xe9, 0x21]));
+t.stdout.write(new Uint8Array([0, 0x41, 0x42, 0]).subarray(1, 3));
+eq(t.readOutput(), 'h\u00e9!AB');
+throws(() => t.stdout.write(42 as unknown as string), 'ERR_INVALID_ARG_TYPE');
 // 'resize' fires (on a later tick) when the TTY changes its size, and only on the streams of that TTY.
 const other = new TTY(5, 2);
 let otherResized = 0;

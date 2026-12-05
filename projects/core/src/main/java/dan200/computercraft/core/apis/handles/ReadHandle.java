@@ -40,7 +40,7 @@ public class ReadHandle extends AbstractHandle {
      */
     @Override
     @ScriptFunction
-    public final @Nullable String readAll() throws ScriptException {
+    public final @Nullable Object readAll() throws ScriptException {
         return super.readAll();
     }
 

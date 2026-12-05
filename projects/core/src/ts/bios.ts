@@ -45,7 +45,7 @@ require('/rom/lib/internal/globals');
 
   function readFirstLine(path: string): string | null {
       try {
-          const content = fs.readFileSync(path);
+          const content = fs.readFileSync(path, "utf8");
           return content.split("\n", 1)[0].trim() || null;
       } catch {
           return null;

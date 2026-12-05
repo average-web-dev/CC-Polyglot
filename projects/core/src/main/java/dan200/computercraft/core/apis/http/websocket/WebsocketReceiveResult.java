@@ -11,11 +11,11 @@ import org.jspecify.annotations.Nullable;
  * the wait timed out).
  *
  * @param success Whether a message was received.
- * @param message The message (a binary string), when one was received.
+ * @param message The message, when one was received: a string for a text frame, a {@code Uint8Array} for a binary one.
  * @param binary  Whether the message was sent as a binary frame, when one was received.
  * @param reason  Why no message was received: the close reason or {@code "Timed out"}.
  * @cc-r.interface
- * @cc-r.union {@code { success: true; message: string; binary: boolean } | { success: false; reason: string }}
+ * @cc-r.union {@code { success: true; message: string; binary: false } | { success: true; message: Uint8Array; binary: true } | { success: false; reason: string }}
  */
 public record WebsocketReceiveResult(
     boolean success, @Nullable Object message, @Nullable Boolean binary, @Nullable String reason

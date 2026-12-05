@@ -71,7 +71,7 @@ class JSFsAPITest {
     void callback_runs_after_the_call_returns() throws Exception {
         var machine = machine("""
             fs.writeFileSync('a.txt', 'hi');
-            fs.readFile('a.txt', function (err, data) { probe.record('cb:' + err + ':' + data); });
+            fs.readFile('a.txt', function (err, data) { probe.record('cb:' + err + ':' + (data instanceof Uint8Array) + ':' + data); });
             probe.record('returned');
             """);
         try {
@@ -79,7 +79,7 @@ class JSFsAPITest {
             assertEquals(List.of("returned"), probe.values, "callback must not run inside readFile()");
 
             run(machine, TICK);
-            assertEquals(List.of("returned", "cb:null:hi"), probe.values);
+            assertEquals(List.of("returned", "cb:null:true:104,105"), probe.values);
         } finally {
             machine.close();
         }
@@ -188,7 +188,7 @@ class JSFsAPITest {
             check('copyFile-dir', function () { fs.copyFileSync('src', 'dst'); });
             check('dir-recursive', function () { fs.cpSync('src', 'dst', { recursive: true }); });
             check('file', function () { fs.copyFileSync('src/f.txt', 'g.txt'); });
-            probe.record('copied:' + fs.readFileSync('dst/f.txt') + fs.readFileSync('g.txt'));
+            probe.record('copied:' + fs.readFileSync('dst/f.txt', 'utf8') + fs.readFileSync('g.txt', 'utf8'));
             """);
         try {
             run(machine, null);
@@ -317,12 +317,19 @@ class JSFsAPITest {
             probe.record('latin1:' + fs.readFileSync('a.txt', 'latin1').length);
             probe.record('hex:' + fs.readFileSync('a.txt', 'hex'));
             fs.writeFileSync('b.bin', [104, 105]);
-            probe.record('bytes:' + fs.readFileSync('b.bin'));
+            probe.record('bytes:' + fs.readFileSync('b.bin', 'utf8'));
+            fs.writeFileSync('b.bin', new Uint8Array([0, 255, 104]));
+            var raw = fs.readFileSync('b.bin');
+            probe.record('raw:' + (raw instanceof Uint8Array) + ':' + raw + ':' + fs.readFileSync('b.bin', { encoding: null }).length);
+            fs.writeFileSync('b.bin', new Int8Array([-1]).buffer);
+            fs.appendFileSync('b.bin', new DataView(new Uint8Array([7, 8, 9]).buffer, 1));
+            probe.record('views:' + fs.readFileSync('b.bin'));
             fs.writeFileSync('c.txt', 'aGk=', 'base64');
-            probe.record('base64:' + fs.readFileSync('c.txt') + ':' + fs.readFileSync('c.txt', 'base64'));
+            probe.record('base64:' + fs.readFileSync('c.txt', 'utf8') + ':' + fs.readFileSync('c.txt', 'base64'));
             fs.writeFileSync('a.txt', '!', { flag: 'a' });
             fs.appendFileSync('a.txt', '?', { encoding: 'utf8' });
-            probe.record('append:' + fs.readFileSync('a.txt'));
+            probe.record('append:' + fs.readFileSync('a.txt', 'utf8'));
+            probe.record('latin1-string:' + fs.readFileSync('b.bin', 'latin1').charCodeAt(0));
             check('wx', function () { fs.writeFileSync('a.txt', 'x', { flag: 'wx' }); });
             check('bad-flag', function () { fs.writeFileSync('a.txt', 'x', { flag: 'r' }); });
             check('bad-encoding', function () { fs.readFileSync('a.txt', 'utf32'); });
@@ -332,8 +339,11 @@ class JSFsAPITest {
             "latin1:6",
             "hex:68c3a96c6c6f",
             "bytes:hi",
+            "raw:true:0,255,104:3",
+            "views:255,8,9",
             "base64:hi:aGk=",
             "append:héllo!?",
+            "latin1-string:255",
             "wx:EEXIST: file already exists, open '/a.txt'",
             "bad-flag:The value \"r\" is not supported for the \"flag\" option",
             "bad-encoding:Unknown encoding: utf32"
@@ -386,22 +396,22 @@ class JSFsAPITest {
             fs.writeFileSync('a.txt', 'A');
             fs.writeFileSync('b.txt', 'B');
             fs.renameSync('a.txt', 'b.txt');
-            probe.record('rename:' + fs.existsSync('a.txt') + ':' + fs.readFileSync('b.txt'));
+            probe.record('rename:' + fs.existsSync('a.txt') + ':' + fs.readFileSync('b.txt', 'utf8'));
             fs.writeFileSync('c.txt', 'C');
             fs.copyFileSync('c.txt', 'b.txt');
-            probe.record('copyFile:' + fs.readFileSync('b.txt'));
+            probe.record('copyFile:' + fs.readFileSync('b.txt', 'utf8'));
             fs.mkdirSync('src/sub', { recursive: true });
             fs.writeFileSync('src/sub/f.txt', 'new');
             fs.mkdirSync('dst/sub', { recursive: true });
             fs.writeFileSync('dst/sub/f.txt', 'old');
             fs.writeFileSync('dst/keep.txt', 'keep');
             fs.cpSync('src', 'dst', { recursive: true, force: false });
-            probe.record('no-force:' + fs.readFileSync('dst/sub/f.txt'));
+            probe.record('no-force:' + fs.readFileSync('dst/sub/f.txt', 'utf8'));
             check('errorOnExist', function () { fs.cpSync('src', 'dst', { recursive: true, force: false, errorOnExist: true }); });
             fs.cpSync('src', 'dst', { recursive: true });
-            probe.record('merged:' + fs.readFileSync('dst/sub/f.txt') + ':' + fs.readFileSync('dst/keep.txt'));
+            probe.record('merged:' + fs.readFileSync('dst/sub/f.txt', 'utf8') + ':' + fs.readFileSync('dst/keep.txt', 'utf8'));
             fs.cpSync('c.txt', 'deep/er/c.txt');
-            probe.record('parents:' + fs.readFileSync('deep/er/c.txt'));
+            probe.record('parents:' + fs.readFileSync('deep/er/c.txt', 'utf8'));
             check('into-self', function () { fs.cpSync('src', 'src/sub/x', { recursive: true }); });
             """);
         assertEquals(List.of(

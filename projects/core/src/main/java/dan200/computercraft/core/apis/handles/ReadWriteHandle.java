@@ -4,14 +4,12 @@
 
 package dan200.computercraft.core.apis.handles;
 
-import dan200.computercraft.api.scripting.Coerced;
 import dan200.computercraft.api.scripting.IArguments;
 import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
 import dan200.computercraft.core.filesystem.TrackingCloseable;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.util.Optional;
 
@@ -39,7 +37,7 @@ public class ReadWriteHandle extends AbstractHandle {
      */
     @Override
     @ScriptFunction
-    public final @Nullable String readAll() throws ScriptException {
+    public final @Nullable Object readAll() throws ScriptException {
         return super.readAll();
     }
 
@@ -64,7 +62,7 @@ public class ReadWriteHandle extends AbstractHandle {
     /**
      * {@inheritDoc}
      *
-     * @cc-r.params {@code text: string | number}
+     * @cc-r.params {@code text: string | ArrayBufferView | ArrayBuffer | number}
      */
     @Override
     @ScriptFunction
@@ -74,11 +72,13 @@ public class ReadWriteHandle extends AbstractHandle {
 
     /**
      * {@inheritDoc}
+     *
+     * @cc-r.params {@code text: string | ArrayBufferView | ArrayBuffer}
      */
     @Override
     @ScriptFunction
-    public final void writeLine(Coerced<ByteBuffer> text) throws ScriptException {
-        super.writeLine(text);
+    public final void writeLine(IArguments arguments) throws ScriptException {
+        super.writeLine(arguments);
     }
 
     /**
