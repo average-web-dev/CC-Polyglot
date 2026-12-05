@@ -1077,7 +1077,7 @@ Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming
 
 ### M10 — Games
 
-- [ ] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
+- [x] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations; on `PATH`)
 
 Accept: they adapt to the terminal size, work with keyboard (and mouse where it makes sense), end cleanly.
 

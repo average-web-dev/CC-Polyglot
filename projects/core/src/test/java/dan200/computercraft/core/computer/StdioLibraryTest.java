@@ -142,6 +142,12 @@ class StdioLibraryTest {
         run("vi.js");
     }
 
+    /** The rules of the games (worm, falling, paint), without a terminal. */
+    @Test
+    void games() {
+        run("games.js");
+    }
+
     /** Node's events, os and path, the event bus in system, the ROM wrappers around native modules (#62). */
     @Test
     void modules() {
