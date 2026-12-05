@@ -7,6 +7,7 @@ package dan200.computercraft.core.apis.http.websocket;
 import cc.tweaked.web.js.Console;
 import com.google.common.base.Strings;
 import dan200.computercraft.core.apis.IAPIEnvironment;
+import dan200.computercraft.core.apis.events.CoreEvents;
 import dan200.computercraft.core.apis.http.Resource;
 import dan200.computercraft.core.apis.http.ResourceGroup;
 import dan200.computercraft.core.apis.http.options.Action;
@@ -26,14 +27,16 @@ import java.util.Map;
  */
 public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient {
     private final IAPIEnvironment environment;
+    private final int id;
     private final URI uri;
     private final String address;
 
     private @Nullable WebSocket websocket;
 
-    public TWebsocket(ResourceGroup<TWebsocket> limiter, IAPIEnvironment environment, URI uri, String address, HttpHeaders headers, int timeout) {
+    public TWebsocket(ResourceGroup<TWebsocket> limiter, IAPIEnvironment environment, int id, URI uri, String address, HttpHeaders headers, int timeout) {
         super(limiter);
         this.environment = environment;
+        this.id = id;
         this.uri = uri;
         this.address = address;
     }
@@ -52,9 +55,9 @@ public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient 
             if (isClosed()) return;
             if (e.getData() instanceof ArrayBuffer buffer) {
                 var contents = new Int8Array(buffer).copyToJavaArray();
-                environment.queueEvent("websocket_message", address, contents, true);
+                environment.queueEvent(CoreEvents.WebsocketMessage.binary(id, address, contents));
             } else {
-                environment.queueEvent("websocket_message", address, e.getDataAsString(), false);
+                environment.queueEvent(CoreEvents.WebsocketMessage.text(id, address, e.getDataAsString()));
             }
         });
         client.onClose(e -> close(e.getCode(), e.getReason()));
@@ -84,20 +87,20 @@ public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient 
     private void success(Options options) {
         if (isClosed()) return;
 
-        var handle = new WebsocketHandle(environment, address, this, Map.of(), options);
-        environment.queueEvent(SUCCESS_EVENT, address, handle);
+        var handle = new WebsocketHandle(environment, id, this, Map.of(), options);
+        environment.queueEvent(new CoreEvents.WebsocketSuccess(id, address, handle));
         createOwnerReference(handle);
 
         checkClosed();
     }
 
     void failure(String message) {
-        if (tryClose()) environment.queueEvent(FAILURE_EVENT, address, message);
+        if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
     }
 
     void close(int status, String reason) {
         if (!tryClose()) return;
 
-        environment.queueEvent(CLOSE_EVENT, address, Strings.isNullOrEmpty(reason) ? null : reason, status < 0 ? null : status);
+        environment.queueEvent(new CoreEvents.WebsocketClosed(id, address, Strings.isNullOrEmpty(reason) ? null : reason, status < 0 ? null : status));
     }
 }
