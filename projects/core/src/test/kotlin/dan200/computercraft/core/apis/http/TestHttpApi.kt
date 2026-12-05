@@ -178,7 +178,7 @@ class TestHttpApi {
 
     private fun bodyOf(event: Array<out Any?>): String {
         val reader = (event[3] as HttpResponseHandle).extra.iterator().next() as ReadHandle
-        return reader.readAll()!!
+        return reader.readAll() as String
     }
 
     @Test
