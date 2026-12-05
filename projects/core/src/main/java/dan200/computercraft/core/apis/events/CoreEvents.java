@@ -74,14 +74,28 @@ public final class CoreEvents {
     public record TaskComplete(long id, boolean success, @Nullable Object result) {
     }
 
-    /** An HTTP request succeeded. */
+    /**
+     * An HTTP request succeeded.
+     *
+     * @param id       The request's id ({@code HttpRequestHandle#id}).
+     * @param url      The URL that was requested.
+     * @param response The response, with a status in the 2xx or 3xx range.
+     */
     @Event("http_success")
-    public record HttpSuccess(String url, HttpResponseHandle response) {
+    public record HttpSuccess(int id, String url, HttpResponseHandle response) {
     }
 
-    /** An HTTP request failed; {@code response} is set when the server answered with an error status. */
+    /**
+     * An HTTP request failed; {@code response} is set when the server answered with an error status. A request
+     * aborted with {@code abort()} queues no event.
+     *
+     * @param id       The request's id ({@code HttpRequestHandle#id}).
+     * @param url      The URL that was requested.
+     * @param reason   Why the request failed.
+     * @param response The server's response, when it answered with an error status.
+     */
     @Event("http_failure")
-    public record HttpFailure(String url, String reason, @Nullable HttpResponseHandle response) {
+    public record HttpFailure(int id, String url, String reason, @Nullable HttpResponseHandle response) {
     }
 
     /** The result of {@code http.checkURL}. */
@@ -89,24 +103,50 @@ public final class CoreEvents {
     public record HttpCheck(String url, boolean success, @Nullable String reason) {
     }
 
-    /** A websocket connected. */
+    /**
+     * A websocket connected.
+     *
+     * @param id        The connection's id ({@code WebsocketRequestHandle#id}).
+     * @param url       The URL that was connected to.
+     * @param websocket The open connection, with the same id.
+     */
     @Event("websocket_success")
-    public record WebsocketSuccess(String url, WebsocketHandle websocket) {
+    public record WebsocketSuccess(int id, String url, WebsocketHandle websocket) {
     }
 
-    /** A websocket could not connect. */
+    /**
+     * A websocket could not connect. A connection cancelled with {@code close()} queues no event.
+     *
+     * @param id     The connection's id.
+     * @param url    The URL that was connected to.
+     * @param reason Why the connection failed.
+     */
     @Event("websocket_failure")
-    public record WebsocketFailure(String url, String reason) {
+    public record WebsocketFailure(int id, String url, String reason) {
     }
 
-    /** A websocket was closed by the server. */
+    /**
+     * A websocket was closed by the server or lost its connection. Closing it with {@code close()} queues no event.
+     *
+     * @param id     The connection's id.
+     * @param url    The URL that was connected to.
+     * @param reason The close reason, if there is one.
+     * @param code   The close status code, if the server sent one.
+     */
     @Event("websocket_closed")
-    public record WebsocketClosed(String url, @Nullable String reason, @Nullable Integer code) {
+    public record WebsocketClosed(int id, String url, @Nullable String reason, @Nullable Integer code) {
     }
 
-    /** A websocket received a message (a binary string). */
+    /**
+     * A websocket received a message.
+     *
+     * @param id      The connection's id.
+     * @param url     The URL that was connected to.
+     * @param message The message (a binary string).
+     * @param binary  Whether it was sent as a binary frame.
+     */
     @Event("websocket_message")
-    public record WebsocketMessage(String url, ByteBuffer message, boolean binary) {
+    public record WebsocketMessage(int id, String url, ByteBuffer message, boolean binary) {
     }
 
     /**

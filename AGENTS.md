@@ -63,7 +63,8 @@ part of `assemble`.
   `MethodResult`/`Map<?, ?>` return, an `IArguments` parameter, …) without `@cc-r.return` / `@cc-r.params` /
   `@cc-r.overload`. Other tags: `@cc-r.options` (record used as an options bag → `@Nullable` components become
   optional, and `ScriptUtil.toRecord` accepts them missing), `@cc-r.extends` (extra TS supertypes, e.g. a handle
-  exposing a `ReadHandle` via `ObjectSource`), `@cc-r.param <component> <type>` on records. `{@inheritDoc}` is
+  exposing a `ReadHandle` via `ObjectSource`), `@cc-r.param <component> <type>` on records. `@cc-r.property <name> <type>` declares a read-only data property of a script object that
+  implements `ObjectProperties` (e.g. the `id` of the HTTP request handles; `JSObjects.wrap` defines it next to the methods). `{@inheritDoc}` is
   resolved. Item/block/entity/fluid detail shapes are hand-written in `projects/core/src/ts/types/details.d.ts`;
   events are `@Event` records (`CoreEvents`, `PeripheralEvents`) that make up the generated `EventMap` (plus an empty,
   augmentable `CustomEventMap` for `events.emit`). **Queue events through their record** (`computer.queueEvent(new CoreEvents.Timer(id))`; `queueEvent(Record)` exists on

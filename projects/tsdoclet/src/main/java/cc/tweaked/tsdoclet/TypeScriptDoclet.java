@@ -225,6 +225,13 @@ public class TypeScriptDoclet implements Doclet {
         if (!supers.isEmpty()) out.append(" extends ").append(String.join(", ", supers));
         out.append(" {\n");
         if (isPeripheral) out.append("    type: '").append(module).append("';\n");
+        // `@cc-r.property <name> <type>` — a read-only data property of the script object (ObjectProperties).
+        var properties = new ArrayList<String>();
+        for (var tag : blockTags(docTrees.getDocCommentTree(type), "cc-r.property")) {
+            var sp = tag.indexOf(' ');
+            if (sp > 0) properties.add("readonly " + tag.substring(0, sp) + ": " + tag.substring(sp + 1).trim() + ";");
+        }
+        for (var line : properties) out.append("    ").append(line).append("\n");
         for (var line : body) out.append("    ").append(line).append("\n");
         out.append("}\n");
 
@@ -241,7 +248,7 @@ public class TypeScriptDoclet implements Doclet {
                 .append(": ").append(name).append("; export = ").append(module).append("; }\n");
         }
         // Modules and the objects their methods return (handles, …) also have a promise flavour.
-        if (isObjectType(type)) emitPromisesType(module, name, methods, supers, requireable);
+        if (isObjectType(type)) emitPromisesType(module, name, methods, supers, properties, requireable);
 
         Files.writeString(outputDir.resolve(name + ".d.ts"), out.toString());
     }
@@ -273,7 +280,8 @@ public class TypeScriptDoclet implements Doclet {
      * {@code fooSync}'s signature.
      */
     private void emitPromisesType(
-        String module, String name, List<ExecutableElement> methods, List<String> supers, boolean requireable
+        String module, String name, List<ExecutableElement> methods, List<String> supers, List<String> properties,
+        boolean requireable
     ) throws IOException {
         var names = new java.util.HashSet<String>();
         for (var method : methods) names.addAll(scriptFunctionNames(method));
@@ -290,6 +298,7 @@ public class TypeScriptDoclet implements Doclet {
         var promiseSupers = supers.stream().filter(objectTypes::contains).map(s -> s + "Promises").toList();
         if (!promiseSupers.isEmpty()) out.append(" extends ").append(String.join(", ", promiseSupers));
         out.append(" {\n");
+        for (var line : properties) out.append("    ").append(line).append("\n");
         for (var method : methods) {
             for (var line : renderMethod(method, names)) out.append("    ").append(line).append("\n");
         }

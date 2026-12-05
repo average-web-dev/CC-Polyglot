@@ -390,10 +390,28 @@ async function confirm(): Promise<boolean> {
 ## `http` — native, low level
 
 The native module is CC's HTTP API with records instead of tuples: `request(options | url, …)` and
-`websocket(options | url, headers?)` start a request and return a `Result` (rejected URLs fail at once); the outcome
-arrives as the `http_success` / `http_failure` / `websocket_success` / `websocket_failure` events with an
-`HttpResponseHandle` (a `ReadHandle` plus `getResponseCode()` → `HttpStatus`, `getResponseHeaders()`) or a
-`WebsocketHandle` (`send`, `receive(timeout?)`, `close`). `checkURL(url)` → `Result`. Programs should not use it
+`websocket(options | url, headers?)` start a request and return a **handle** with a numeric `id` (unique per computer,
+one counter for requests and websockets) — `HttpRequestHandle` (`abort()`) and `WebsocketRequestHandle` (`close()`).
+Rejected URLs (malformed, wrong scheme, blocked by the rules) and exceeded limits **throw** a `ScriptException` at
+once: nothing is queued, so there is no id and no event. The outcome arrives as the `http_success` / `http_failure` /
+`websocket_success` / `websocket_failure` events, and later `websocket_message` / `websocket_closed`; **every one of
+them has the handle's `id` as its first argument** (then the URL, as before), so requests to one URL are told apart:
+`http_success(id, url, response)`, `http_failure(id, url, reason, response?)`, `websocket_success(id, url, websocket)`,
+`websocket_failure(id, url, reason)`, `websocket_closed(id, url, reason?, code?)`, `websocket_message(id, url,
+message, binary)`. `HttpResponseHandle` is a `ReadHandle` plus `getResponseCode()` → `HttpStatus`,
+`getResponseHeaders()`; `WebsocketHandle` (`id`, `send`, `receive(timeout?)` — matches by id —, `close`).
+`checkURL(url)` → `Result`, answered by `http_check(url, success, reason?)` (no id, unchanged).
+
+**Aborting:** `HttpRequestHandle.abort()` cancels a pending request — the Netty work (connect, redirects, response) is
+closed, its slot in the request limiter is freed (a request still waiting in the queue never starts) and **no event is
+queued at all**, neither `http_success` nor `http_failure`. It returns `true` if it aborted, `false` if the request had
+already finished (its event is then already queued and still arrives) or was aborted before. Chosen with `fetch` in
+mind: a `fetch(url, { signal })` rejects at once with `signal.reason` from its own `abort` listener, calls `abort()`
+and removes its event listeners; a "failure" event for something the program cancelled itself would only be a stray
+event to filter, and the `true`/`false` result says whether a response may still arrive (a late one is ignored by id).
+`WebsocketRequestHandle.close()` likewise cancels a connection attempt, or closes the socket once open, without any
+`websocket_*` event (as `WebsocketHandle.close()` always did). `id` is a read-only data property of the script objects
+(`ObjectProperties`, `@cc-r.property id number` in the generated types). Programs should not use the module
 directly: the web-standard **`fetch`** and **`WebSocket`** globals are built on it (Phase 17, see below).
 
 ---
@@ -536,7 +554,7 @@ build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
 
 | Function | Return (new) | was |
 |---|---|---|
-| `http.request(options)` / `http.websocket(options)` | `Result` (options: `HttpRequestOptions` / `WebsocketOptions`) | inline type |
+| `http.request(options)` / `http.websocket(options)` | `HttpRequestHandle` / `WebsocketRequestHandle` (`id`, `abort()` / `close()`; options: `HttpRequestOptions` / `WebsocketOptions`), throws when rejected | `Result` |
 | `response.getResponseCode()` | `HttpStatus` `{code, message}` | `[code, message]` |
 | `response` (`http_success`) | `HttpResponseHandle extends ReadHandle` | untyped extra methods |
 | `ws.receive(timeout?)` | `{success: true, message, binary} \| {success: false, reason}` | `[msg, binary] \| [null, reason]` |

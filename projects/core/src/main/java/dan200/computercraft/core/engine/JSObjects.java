@@ -7,9 +7,11 @@ package dan200.computercraft.core.engine;
 import dan200.computercraft.api.scripting.IContext;
 import dan200.computercraft.core.methods.ApiMethod;
 import dan200.computercraft.core.methods.MethodSupplier;
+import dan200.computercraft.core.methods.ObjectProperties;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Scriptable;
+import org.mozilla.javascript.ScriptableObject;
 
 import java.util.function.Supplier;
 
@@ -54,6 +56,14 @@ final class JSObjects {
         var found = JSAPIBuilder.addMethods(
             cx, scope, objects.shim, obj, java, objects.context, objects.methods, null, objects.promiseDepth > 0
         );
+        if (found && java instanceof ObjectProperties properties) {
+            for (var property : properties.getScriptProperties().entrySet()) {
+                ScriptableObject.defineProperty(
+                    obj, property.getKey(), JSValues.toJs(cx, scope, property.getValue()),
+                    ScriptableObject.READONLY | ScriptableObject.PERMANENT
+                );
+            }
+        }
         return found ? obj : null;
     }
 

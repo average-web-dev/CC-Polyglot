@@ -8,8 +8,10 @@ import dan200.computercraft.api.scripting.*;
 import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.apis.http.*;
 import dan200.computercraft.core.apis.http.request.HttpRequest;
+import dan200.computercraft.core.apis.http.request.HttpRequestHandle;
 import dan200.computercraft.core.apis.http.websocket.Websocket;
 import dan200.computercraft.core.apis.http.websocket.WebsocketClient;
+import dan200.computercraft.core.apis.http.websocket.WebsocketRequestHandle;
 import dan200.computercraft.core.util.ScriptUtil;
 import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.HttpHeaderNames;
@@ -21,6 +23,7 @@ import java.nio.ByteBuffer;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static dan200.computercraft.core.util.ArgumentHelpers.assertBetween;
 
@@ -35,6 +38,9 @@ public class HTTPAPI implements IComputerAPI {
     private static final double MAX_TIMEOUT = 60;
 
     private final IAPIEnvironment apiEnvironment;
+
+    /** The ids of requests and websockets, from one counter: unique on this computer. */
+    private final AtomicInteger nextId = new AtomicInteger();
 
     private final ResourceGroup<CheckUrl> checkUrls = new ResourceGroup<>(() -> ResourceGroup.DEFAULT_LIMIT);
     private final ResourceGroup<HttpRequest> requests = new ResourceQueue<>(() -> CoreConfig.httpMaxRequests);
@@ -103,15 +109,20 @@ public class HTTPAPI implements IComputerAPI {
 
     /**
      * Make an HTTP request to a website, returning once it has been queued.
+     * <p>
+     * The outcome arrives as an {@code http_success} or {@code http_failure} event whose first argument is the
+     * returned handle's {@code id}, so several requests (also to one URL) can be told apart. The handle's
+     * {@code abort()} cancels a pending request.
      *
      * @param args The request URL (or an options table), and optionally a body, headers, and binary flag.
-     * @return Whether the request was successfully queued.
-     * @throws ScriptException If the request is malformed.
-     * @cc-r.overload {@code (options: HttpRequestOptions): Result}
-     * @cc-r.overload {@code (url: string, body?: string | null, headers?: Record<string, string> | null, binary?: boolean): Result}
+     * @return A handle identifying the request.
+     * @throws ScriptException If the request is malformed, the URL is invalid or blocked, or too many requests are
+     *                         already queued. Nothing is queued then: a rejected request has no id and no event.
+     * @cc-r.overload {@code (options: HttpRequestOptions): HttpRequestHandle}
+     * @cc-r.overload {@code (url: string, body?: string | null, headers?: Record<string, string> | null, binary?: boolean): HttpRequestHandle}
      */
     @ScriptFunction
-    public final Result request(IArguments args) throws ScriptException {
+    public final HttpRequestHandle request(IArguments args) throws ScriptException {
         String address, requestMethod;
         ByteBuffer postBody;
         Map<?, ?> headerTable;
@@ -153,16 +164,16 @@ public class HTTPAPI implements IComputerAPI {
 
         try {
             var uri = HttpRequest.checkUri(address);
-            var request = new HttpRequest(requests, apiEnvironment, address, postBody, headers, binary, redirect, timeout);
+            var request = new HttpRequest(requests, apiEnvironment, nextId.incrementAndGet(), address, postBody, headers, binary, redirect, timeout);
 
             // Make the request
             if (!request.queue(r -> r.request(uri, httpMethod))) {
                 throw new ScriptException("Too many ongoing HTTP requests");
             }
 
-            return Result.succeed();
+            return new HttpRequestHandle(request);
         } catch (HTTPRequestException e) {
-            return Result.fail(e.getMessage());
+            throw new ScriptException(e.getMessage());
         }
     }
 
@@ -190,15 +201,21 @@ public class HTTPAPI implements IComputerAPI {
 
     /**
      * Open a WebSocket connection to a given URL, returning once it has been queued.
+     * <p>
+     * The outcome arrives as a {@code websocket_success} (with the open connection) or {@code websocket_failure}
+     * event, later {@code websocket_message} and {@code websocket_closed} events; their first argument is the returned
+     * handle's {@code id}. The handle's {@code close()} cancels the attempt.
      *
      * @param args The WebSocket URL (or an options table), and optionally headers.
-     * @return Whether the connection was successfully queued.
-     * @throws ScriptException If WebSocket connections are disabled or the URL is malformed.
-     * @cc-r.overload {@code (options: WebsocketOptions): Result}
-     * @cc-r.overload {@code (url: string, headers?: Record<string, string> | null): Result}
+     * @return A handle identifying the connection.
+     * @throws ScriptException If WebSocket connections are disabled, the URL is invalid or blocked, or too many
+     *                         websockets are already open. Nothing is queued then: a rejected connection has no id
+     *                         and no event.
+     * @cc-r.overload {@code (options: WebsocketOptions): WebsocketRequestHandle}
+     * @cc-r.overload {@code (url: string, headers?: Record<string, string> | null): WebsocketRequestHandle}
      */
     @ScriptFunction
-    public final Result websocket(IArguments args) throws ScriptException {
+    public final WebsocketRequestHandle websocket(IArguments args) throws ScriptException {
         if (!CoreConfig.httpWebsocketEnabled) {
             throw new ScriptException("Websocket connections are disabled");
         }
@@ -223,13 +240,14 @@ public class HTTPAPI implements IComputerAPI {
 
         try {
             var uri = WebsocketClient.parseUri(address);
-            if (!new Websocket(websockets, apiEnvironment, uri, address, headers, timeout).queue(Websocket::connect)) {
+            var websocket = new Websocket(websockets, apiEnvironment, nextId.incrementAndGet(), uri, address, headers, timeout);
+            if (!websocket.queue(Websocket::connect)) {
                 throw new ScriptException("Too many websockets already open");
             }
 
-            return Result.succeed();
+            return new WebsocketRequestHandle(websocket);
         } catch (HTTPRequestException e) {
-            return Result.fail(e.getMessage());
+            throw new ScriptException(e.getMessage());
         }
     }
 
