@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/os/index.ts — OS init layer ("kernel")
-// Responsibilities: boot log, device detection, PATH setup, shell handoff.
+// Responsibilities: boot log, device detection, PATH setup, services, shell handoff.
 // Everything after this (aliases, autorun, completion) is bash's or future layers' job.
 
 import system from 'system';
@@ -15,6 +15,7 @@ import { spawn } from '/rom/lib/child_process';
 import { CSI } from '/rom/lib/tty';
 import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
+import * as services from '/rom/lib/internal/services';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -87,6 +88,15 @@ system.on('tty_bell', () => {
     }, 0);
 });
 
+// Services (units in /rom/services and /etc/services; `systemctl`) start before the first shell. A unit that fails
+// is reported and never holds up the boot.
+try {
+    let count = services.boot(klog);
+    klog('ok', `Services: ${count} started`);
+} catch (error: any) {
+    klog('fail', 'Cannot start the services: ' + (error?.message ?? error));
+}
+
 klog('ok', 'Kernel ready - handing off to shell');
 
 // ── Shells on the consoles ──────────────────────────────────────────────────────
@@ -136,8 +146,5 @@ system.on('tty_released', (id: number) => {
     }
     if (index === FIRST_CONSOLE || screen.getVisible() === index) ensureShell(index);
 });
-
-// // Run the user startup script if one exists; silently skip if absent.
-// if (fs.existsSync('/startup.js') || fs.existsSync('/startup')) child_process.run('/startup');
 
 ensureShell(screen.getVisible());

@@ -5,12 +5,14 @@
 // `tty` — Node's tty module for CC TTYs (ROM module /rom/lib/tty), and the engine-internal `internal/pty` module behind
 // it (its interfaces are generated from Java: PtyAPI, TtyHandle, PipeHandle).
 
-/** Options for a tty.ReadStream (used by process.stdin). */
+/** Options for a tty.ReadStream (used by process.stdin) and the ROM's pipe streams. */
 interface TtyReadStreamOptions {
     /** Who adds listeners now (the running job): removeAllListeners() only removes the current owner's. */
     owner?: () => number;
     /** Called when the stream starts (true) or stops (false) flowing. */
     onFlowing?: (flowing: boolean) => void;
+    /** Whether input may reach the listeners of `owner` now (job control: only the TTY's foreground process group). */
+    accept?: (owner: number) => boolean;
 }
 
 /** A tty.ReadStream: what programs read from a TTY. */
@@ -259,7 +261,7 @@ interface TtyModule {
     /** The physical keys: compare `event.code` against these. */
     Key: TtyKeyCodes;
     KeyboardFlag: TtyKeyboardFlags;
-    /** Whether `fd` is a TTY: process.stdin/stdout/stderr (0, 1, 2) always are. */
+    /** Whether `fd` (0, 1, 2: process.stdin / stdout / stderr) is a TTY, not a pipe or a file. */
     isatty(fd: number): boolean;
 }
 

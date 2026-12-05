@@ -95,8 +95,8 @@ let listenerFailed = onExit('listener');
 eq(listenerFailed.status, 1, 'a listener that throws fails the program');
 eq(/in listener/.test(listenerFailed.stderr), true, listenerFailed.stderr);
 let rejected = false;
-try { (process as any).on('SIGINT', () => {}); } catch (e: any) { rejected = e.code === 'ERR_INVALID_ARG_VALUE'; }
-eq(rejected, true, "'exit' is the only process event");
+try { (process as any).on('beforeExit', () => {}); } catch (e: any) { rejected = e.code === 'ERR_INVALID_ARG_VALUE'; }
+eq(rejected, true, "'exit' and the signals are the only process events");
 
 let failed = spawnSync('/progs/fail.js', [], { stdio: 'pipe' });
 eq(failed.status, 1, 'a failing program exits with 1');
@@ -117,9 +117,9 @@ function waitClose(child: ChildProcess): [number | null, string | null] {
 let child = spawn('/progs/echo.js');
 let output = '';
 child.stdout!.on('data', (d: string) => { output += d; });
-child.stdin!.write('ping\r');
+child.stdin!.write('ping\n');
 same(waitClose(child), [0, null]);
-eq(output, 'ping\ngot ping\n', 'the echo of the typed line, then the answer');
+eq(output, 'got ping\n', 'a pipe, no TTY: no echo, the data as written');
 eq(child.exitCode, 0);
 
 let sleeper = spawn('/progs/forever.js');

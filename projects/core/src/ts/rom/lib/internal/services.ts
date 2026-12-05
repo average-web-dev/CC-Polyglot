@@ -50,8 +50,9 @@ const TYPES = ['simple', 'notify'] as const;
 type Source = 'rom' | 'etc';
 
 /** A unit as loaded: its fields with the defaults filled in. */
-export interface LoadedUnit extends Required<Omit<ServiceUnit, 'description' | 'cwd' | 'env'>> {
+export interface LoadedUnit extends Required<Omit<ServiceUnit, 'description' | 'cwd' | 'env' | 'exec'>> {
     name: string;
+    exec: string[];
     description: string;
     cwd: string;
     env: Record<string, string>;

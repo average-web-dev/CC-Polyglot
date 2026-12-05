@@ -28,7 +28,9 @@ function throwsCode(fn: () => unknown, code: string): boolean {
 
 function waitExit(child: ChildProcess): [number | null, string | null] {
     return asyncMod.unwrap(new Promise<[number | null, string | null]>((resolve) => {
-        child.on('exit', (code: number | null, signal: string | null) => resolve([code, signal]));
+        // It may have ended already (killed by a program run with spawnSync).
+        if (child.exitCode !== null || child.signalCode !== null) resolve([child.exitCode, child.signalCode]);
+        else child.on('exit', (code: number | null, signal: string | null) => resolve([code, signal]));
     })) as [number | null, string | null];
 }
 
@@ -92,20 +94,21 @@ eq(waitExit(byName).join(), ',SIGKILL', 'by name');
 // Errors, as in Node.
 eq(throwsCode(() => process.kill(12345), 'ESRCH'), true);
 eq(throwsCode(() => process.kill(0), 'EPERM'), true, 'not the root process');
-eq(throwsCode(() => process.kill(0, 'SIGHUP' as any), 'ERR_UNKNOWN_SIGNAL'), true);
+eq(throwsCode(() => process.kill(0, 'SIGFOO' as any), 'ERR_UNKNOWN_SIGNAL'), true);
 
 // ps and kill.
 let sleeper = spawn('/progs/sleeper.js', [], { stdio: 'pipe' });
 system.sleep(2);
 let ps = spawnSync('/rom/os/bin/ps', [], { stdio: 'pipe' }).stdout;
-eq(/^\s*PID\s+PPID\s+TTY\s+TIME\s+CMD\n/.test(ps), true, ps);
-eq(new RegExp('\\n\\s*' + sleeper.pid + '\\s+0\\s+\\d+\\s+0:0\\d\\s+sleeper\\n').test(ps), true, ps);
-eq(/\n\s*0\s+0\s+\d+\s+\S+\s+\[os\]\n/.test(ps), true, 'the root process: ' + ps);
+eq(/^\s*PID\s+PPID\s+PGID\s+TTY\s+STAT\s+TIME\s+CMD\n/.test(ps), true, ps);
+eq(new RegExp('\\n\\s*' + sleeper.pid + '\\s+0\\s+0\\s+\\?\\s+R\\s+0:0\\d\\s+sleeper\\n').test(ps), true, ps);
+eq(/\n\s*0\s+0\s+0\s+\S+\s+R\s+\S+\s+\[os\]\n/.test(ps), true, 'the root process: ' + ps);
 let killRun = spawnSync('/rom/os/bin/kill', ['-9', String(sleeper.pid)], { stdio: 'pipe' });
 eq(killRun.status, 0, killRun.stderr);
 eq(waitExit(sleeper).join(), ',SIGKILL');
 eq(spawnSync('/rom/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (12345) - No such process\n');
-eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '2) SIGINT  9) SIGKILL  15) SIGTERM\n');
+eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
+    + '10) SIGUSR1  12) SIGUSR2  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
 
 // ── system.formatTime: a time of day, 12- or 24-hour ───────────────────────────────────────────────────────────────
 

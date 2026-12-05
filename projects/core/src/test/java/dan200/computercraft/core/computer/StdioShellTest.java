@@ -540,15 +540,16 @@ class StdioShellTest {
             h.ticks(25);
             assertEquals(-1, h.rowOf("nope"), h.dump());
 
-            // Ctrl+C (cooked mode) while it has pending async work: back to the prompt, and nothing prints afterwards.
+            // Ctrl+C (cooked mode) while it has pending async work: SIGINT ends it, back to the prompt (as on Linux,
+            // the shell does not report a program that SIGINT ended), and nothing prints afterwards.
             h.enter("clear");
             waitForPrompt(h, "/");
             h.enter("/ticker.js");
             h.waitForText("tick");
             h.ctrl('C');
             h.waitForText("^C");
-            h.waitForText("Terminated");
             waitForPrompt(h, "/");
+            assertEquals(-1, h.rowOf("Terminated"), h.dump());
             var screen = h.screen();
             h.ticks(50);
             assertEquals(screen, h.screen(), "nothing runs after the job was terminated");
@@ -583,12 +584,10 @@ class StdioShellTest {
             h.ctrl('C');
             waitForPrompt(h, "/");
 
-            // The terminate button ends it while it waits for input.
+            // The terminate button (SIGINT, like Ctrl+C in cooked mode) ends it while it waits for input.
             h.enter("/repl.js");
             h.waitFor("the program's prompt", x -> x.line(x.cursorY()).equals("r>"));
             h.terminate();
-            h.waitForText("Terminated");
-            assertEquals('e', h.colours(h.rowOf("Terminated")).charAt(0));
             waitForPrompt(h, "/");
 
             // The shell still works, and its history is intact.
@@ -656,7 +655,7 @@ class StdioShellTest {
         try (var h = TerminalHarness.boot(programs())) {
             waitForPrompt(h, "/");
             h.enter("ps");
-            h.waitFor("bash as pid 1", x -> x.screen().matches("(?s).*\\n\\s*1\\s+0\\s+\\d+\\s+\\S+\\s+bash\\n.*"));
+            h.waitFor("bash as pid 1", x -> x.screen().matches("(?s).*\\n\\s*1\\s+0\\s+1\\s+\\d+\\s+Rs\\s+\\S+\\s+bash\\n.*"));
             h.enter("kill 1");
             h.waitForText("Terminated");
             waitForPrompt(h, "/");
@@ -685,7 +684,7 @@ class StdioShellTest {
         h.waitFor("ps", x -> x.screen().contains("CMD"));
         waitForPrompt(h, "/");
         var pids = new ArrayList<String>();
-        var matcher = Pattern.compile("(?m)^\\s*(\\d+)\\s+0\\s+\\d+\\s+\\S+\\s+bash$").matcher(h.screen());
+        var matcher = Pattern.compile("(?m)^\\s*(\\d+)\\s+0\\s+\\d+\\s+\\d+\\s+\\S+\\s+\\S+\\s+bash$").matcher(h.screen());
         while (matcher.find()) pids.add(matcher.group(1));
         return pids;
     }

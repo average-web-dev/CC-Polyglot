@@ -136,6 +136,7 @@ export class PipeReadStream {
     #refd = true;
     #subscriptions: Subscription[] = [];
     #local = new LocalListeners();
+    #closed = false;
 
     constructor(pipe: PipeHandle, options: ReadStreamOptions = {}) {
         this.#pipe = pipe;
@@ -149,6 +150,14 @@ export class PipeReadStream {
     get readableFlowing(): boolean | null { return this.#flowing; }
     /** Whether the writing end closed the pipe (end of input once the buffered data is read). */
     get readableEnded(): boolean { return this.#pipe.isEnded() && this.#pipe.getBuffered() === 0; }
+
+    /**
+     * Whether the end of input ends the stream (a pipe: its listeners are dropped, so they no longer keep the program
+     * alive, and 'close' follows 'end'). A TTY stays usable after Ctrl+D.
+     */
+    protected get endsAtEof(): boolean {
+        return true;
+    }
 
     /** What a 'data' listener or readSync gets for `data` the pipe delivered ('' to skip it). */
     protected decodeData(data: string): string {
@@ -253,6 +262,15 @@ export class PipeReadStream {
 
     /** Deliver what the pipe pushed to one subscription, as its stream event (`null`: end of input). */
     #deliver(sub: Subscription, data: string | null | undefined): void {
+        if (data == null && this.endsAtEof) {
+            this.#unsubscribe(sub);
+            if (sub.event === 'end') sub.fn.call(this);
+            if (!this.#closed && !this.#subscriptions.some((other) => other.event === 'end')) {
+                this.#closed = true;
+                events.queueMicrotask(() => this.#local.emit(this, 'close', []));
+            }
+            return;
+        }
         if (sub.event === 'end') {
             if (data != null) return;
             if (sub.once) this.#unsubscribe(sub);

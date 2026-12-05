@@ -244,6 +244,12 @@ export type KeyboardProtocol = 'kitty' | 'legacy';
  */
 export class ReadStream extends PipeReadStream {
     override readonly isTTY: true = true;
+
+    // A terminal stays usable after Ctrl+D (end of input).
+    protected override get endsAtEof(): boolean {
+        return false;
+    }
+
     #tty: TtyHandle;
     #ownPipe: boolean;
     #protocol: KeyboardProtocol = 'kitty';
