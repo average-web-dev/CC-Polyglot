@@ -42,6 +42,26 @@ class StdioGamesTest {
                     require('probe').record(widths.join(',') + ':' + child.exitCode);
                 };
                 """)
+            .addFile("shrink.js", """
+                var cp = require('child_process');
+                function waitFor(tty, text) {
+                    var chunk;
+                    while ((chunk = tty.readOutput()) !== undefined) if (chunk.indexOf(text) >= 0) return true;
+                    return false;
+                }
+                exports.main = function (args) {
+                    var child = cp.spawn(args[0], [], { columns: 30, rows: 12 });
+                    var ok = [waitFor(child.tty, 'score 0')];
+                    child.tty.input(args[1]);
+                    child.tty.setSize(20, 6);
+                    ok.push(waitFor(child.tty, 'too small'));
+                    child.tty.setSize(30, 12);
+                    ok.push(waitFor(child.tty, 'score'));
+                    child.tty.input('\\x03');
+                    while (child.tty.readOutput() !== undefined) { }
+                    require('probe').record(ok.join(',') + ':' + child.exitCode);
+                };
+                """)
             .addFile("a.nfp", "e0\n f\n");
     }
 
@@ -193,7 +213,7 @@ class StdioGamesTest {
             h.key(KEY_RIGHT);
             h.type("4");
             h.key(KEY_SPACE);
-            // Mouse: pick palette colour 'a' (lime) and draw by dragging with the left button.
+            // Mouse: pick palette colour 'a' (purple) and draw by dragging with the left button.
             // Mouse coordinates of the harness are 1-based.
             var palette = 19 - 2;
             h.mouseDown(1, 3 * 10 + 1, palette + 1);
@@ -232,6 +252,103 @@ class StdioGamesTest {
             h.enter("/run.js paint --bogus");
             h.waitForProbe(2);
             assertEquals(2.0, ((Number) h.probe().get(1)).doubleValue());
+        }
+    }
+
+    /** A pocket computer (26 × 20): the hint does not cover the score, the messages fit. */
+    @Test
+    void the_games_fit_a_pocket_computer() {
+        try (var h = TerminalHarness.boot(programs(), 26, 20)) {
+            run(h, "/run.js worm");
+            h.waitForText("Press an arrow key");
+            assertEquals(" worm  score 0  best 0", h.line(0), h.dump());
+            h.type("q");
+            h.waitForProbe(1);
+            waitForPrompt(h);
+            h.enter("/run.js falling");
+            h.waitForText("score 0  lines 0");
+            for (var i = 0; i < 30; i++) h.key(KEY_SPACE);
+            h.waitForText("Game over");
+            assertTrue(h.rowOf("Enter: again") >= 0, h.dump());
+            h.type("q");
+            h.waitForProbe(2);
+        }
+    }
+
+    /** Landed pieces rest on the frame's bottom row: the row under the last grid row is the frame, not the well. */
+    @Test
+    void falling_pieces_land_on_the_frame() {
+        try (var h = TerminalHarness.boot(programs(), 30, 12)) {
+            run(h, "/run.js falling");
+            h.waitForText("score 0");
+            h.key(KEY_SPACE);
+            h.waitFor("a hard drop scored", x -> !x.screen().contains("score 0"));
+            var colours = new StringBuilder();
+            for (var y = 0; y < 12; y++) colours.append(h.backgrounds(y)).append('\n');
+            // The lowest row with the piece's colour is directly above the grey frame row.
+            var rows = colours.toString().split("\n");
+            var grey = rows.length;
+            for (var y = 0; y < rows.length; y++) if (rows[y].contains("77777")) grey = y;
+            assertTrue(grey < rows.length, "frame row found\n" + colours);
+            assertFalse(rows[grey - 1].chars().allMatch(c -> c == 'f' || c == '7'), "a piece rests on the frame\n" + colours);
+        }
+    }
+
+    @Test
+    void the_games_pause_while_the_terminal_is_too_small_and_come_back() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("/shrink.js /rom/games/worm d");
+            h.waitForProbe(1);
+            assertEquals("true,true,true:0", h.probe().get(0));
+            h.enter("/shrink.js /rom/games/falling x");
+            h.waitForProbe(2);
+            assertEquals("true,true,true:0", h.probe().get(1));
+        }
+    }
+
+    @Test
+    void paint_asks_before_open_reports_errors_and_shows_help() {
+        try (var h = TerminalHarness.boot(programs())) {
+            run(h, "/run.js paint");
+            h.waitForText("(unnamed)");
+            h.key(KEY_SPACE);
+            h.type("o");
+            h.waitForText("Unsaved changes: o again");
+            h.type("o");
+            h.waitForText("Open: ");
+            h.type("/nope.nfp");
+            h.key(KEY_ENTER);
+            h.waitForText("/nope.nfp:");
+            h.type("o");
+            h.type("o");
+            h.waitForText("Open: ");
+            h.key(KEY_ESCAPE);
+            h.waitForText("Cancelled");
+            h.type("s");
+            h.waitForText("Save as: ");
+            h.type("/rom/x.nfp");
+            h.key(KEY_ENTER);
+            h.waitForText("/rom/x.nfp:");
+            h.type("?");
+            h.waitForText("undo / redo");
+            h.type("x");
+            h.waitFor("the help closed", x -> !x.screen().contains("undo / redo"));
+            h.ctrl('C');
+            h.waitForProbe(1);
+            assertShellBack(h);
+        }
+    }
+
+    @Test
+    void paint_shows_the_chosen_colour_on_a_narrow_terminal() {
+        try (var h = TerminalHarness.boot(programs(), 26, 20)) {
+            run(h, "/run.js paint");
+            h.waitForText("colour e");
+            h.type("4");
+            h.waitForText("colour 4");
+            h.type("q");
+            h.waitForProbe(1);
         }
     }
 }

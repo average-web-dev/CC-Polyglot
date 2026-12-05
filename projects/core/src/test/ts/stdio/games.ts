@@ -118,6 +118,16 @@ function sequence(...values: number[]): () => number {
     eq(full.over, true, 'game over when the well is full');
 }
 
+// A piece lying on the floor turns by moving one row up.
+{
+    let game = new FallingGame(10, 8, sequence(0.1));
+    let tee = PIECES.find((k: any) => k.name === 'tee');
+    game.current = { kind: tee, cells: tee.cells.map((c: any) => ({ ...c })), x: 3, y: 6 };
+    eq(game.rotate(), true, 'turns at the floor');
+    eq(game.current!.y, 5, 'one row up');
+    eq(game.current!.cells.every((c: any) => game.current!.y + c.y < 8), true);
+}
+
 // ── paint ────────────────────────────────────────────────────────────────────────
 
 {

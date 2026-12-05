@@ -7,8 +7,9 @@
 //   hello [name…]
 
 import system from 'system';
+import { CSI } from '/rom/lib/tty';
 
-/** ANSI colours 1-6 (red, green, brown, blue, purple, cyan); a terminal without colour ignores them. */
+/** Terminal colours 1-6 (red, brown, green, cyan, blue, purple). */
 const RAINBOW = [1, 3, 2, 6, 4, 5];
 
 export function main(args: string[]): void {
@@ -23,7 +24,7 @@ export function main(args: string[]): void {
         return;
     }
     let text = `Hello, ${args.length > 0 ? args.join(' ') : 'world'}!`;
-    let out = [...text].map((ch, i) => `\x1b[${30 + RAINBOW[i % RAINBOW.length]}m${ch}`).join('') + '\x1b[0m';
+    let out = [...text].map((ch, i) => `${CSI.color(RAINBOW[i % RAINBOW.length])}${ch}`).join('') + CSI.reset;
     console.log(out);
     let label = system.getComputerLabel();
     console.log(`This is computer #${system.getComputerID()}${label != null ? ` (${label})` : ''}.`);

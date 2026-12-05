@@ -199,6 +199,11 @@ public final class TerminalHarness implements AutoCloseable {
         return terminal.getTextColourLine(y).toString();
     }
 
+    /** The background colours of a row, one blit character per cell. */
+    public String backgrounds(int y) {
+        return terminal.getBackgroundColourLine(y).toString();
+    }
+
     public String screen() {
         var out = new StringBuilder();
         for (var y = 0; y < terminal.getHeight(); y++) out.append(line(y)).append('\n');

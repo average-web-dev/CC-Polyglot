@@ -26,6 +26,7 @@ export function main(args: string[]): void {
     let paused = false;
     let best = 0;
     let ticks = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
 
     const fits = (): boolean => canvas.height >= wellHeight + 4 && canvas.width >= 2 * WELL_WIDTH + 2;
 
@@ -37,7 +38,15 @@ export function main(args: string[]): void {
         for (let c of kind.cells) cell(x + 2 * c.x, y + c.y, kind.color);
     }
 
+    /** The timer only runs while the game does. */
+    function sync(): void {
+        let running = !paused && !game.over && fits();
+        if (running && timer === undefined) timer = setInterval(tick, 50);
+        else if (!running && timer !== undefined) { clearInterval(timer); timer = undefined; }
+    }
+
     function draw(): void {
+        sync();
         canvas.clear();
         if (!fits()) {
             canvas.put(0, 0, 'falling: too small', ColorIndex.RED);
@@ -47,9 +56,9 @@ export function main(args: string[]): void {
         let wide = canvas.width >= 2 * WELL_WIDTH + 2 + 2 + PANEL_WIDTH;
         let total = 2 * WELL_WIDTH + 2 + (wide ? 2 + PANEL_WIDTH : 0);
         let ox = Math.floor((canvas.width - total) / 2);
-        let oy = Math.floor((canvas.height - (wellHeight + 2)) / 2);
-        canvas.fill(ox, oy, 2 * WELL_WIDTH + 2, wellHeight + 2, ColorIndex.GRAY);
-        canvas.fill(ox + 1, oy, 2 * WELL_WIDTH, wellHeight + 1, ColorIndex.BLACK);
+        let oy = Math.floor((canvas.height - (wellHeight + 1)) / 2);
+        canvas.fill(ox, oy, 2 * WELL_WIDTH + 2, wellHeight + 1, ColorIndex.GRAY);
+        canvas.fill(ox + 1, oy, 2 * WELL_WIDTH, wellHeight, ColorIndex.BLACK);
         for (let y = 0; y < wellHeight; y++) {
             for (let x = 0; x < WELL_WIDTH; x++) {
                 if (game.grid[y][x] >= 0) cell(ox + 1 + 2 * x, oy + y, game.grid[y][x] as ColorIndex);
@@ -75,10 +84,10 @@ export function main(args: string[]): void {
             preview(px, oy + 6, game.next);
             canvas.put(px, oy + wellHeight - 1, 'p pause q quit', ColorIndex.GRAY);
         } else {
-            canvas.put(0, 0, info.slice(0, 3).join('  '), ColorIndex.YELLOW);
+            canvas.put(0, 0, `score ${game.score}  lines ${game.lines}`, ColorIndex.YELLOW);
         }
-        let message = game.over ? 'Game over - Enter: again, q: quit' : paused ? 'Paused - p to continue' : '';
-        if (message !== '') canvas.center(oy + Math.floor(wellHeight / 2), ` ${message} `, ColorIndex.WHITE, ColorIndex.BLUE);
+        let message = game.over ? ['Game over', 'Enter: again', 'q: quit'] : paused ? ['Paused', 'p: continue'] : [];
+        if (message.length > 0) canvas.banner(message, ColorIndex.WHITE, ColorIndex.BLUE);
         canvas.flush();
     }
 
@@ -120,6 +129,5 @@ export function main(args: string[]): void {
         canvas.resize();
         draw();
     });
-    setInterval(tick, 50);
     draw();
 }

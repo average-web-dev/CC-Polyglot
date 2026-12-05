@@ -72,10 +72,12 @@ export class WormGame {
     }
 
     placeFood(): void {
+        let taken = new Set<number>();
+        for (let c of this.body) taken.add(c.y * this.width + c.x);
         let free: Cell[] = [];
         for (let y = 0; y < this.height; y++) {
             for (let x = 0; x < this.width; x++) {
-                if (!this.body.some((c) => c.x === x && c.y === y)) free.push({ x, y });
+                if (!taken.has(y * this.width + x)) free.push({ x, y });
             }
         }
         this.food = free.length === 0 ? undefined : free[Math.floor(this.#random() * free.length)];

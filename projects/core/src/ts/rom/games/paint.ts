@@ -17,13 +17,25 @@ import { ColorIndex } from '/rom/lib/term';
 import { Key } from '/rom/lib/tty';
 import { parseNfp } from '/rom/lib/image';
 import { resolve } from '/rom/lib/resolve';
-import { takeScreen, isQuit } from '/rom/lib/internal/games/app';
+import { takeScreen } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { Picture, linePoints, type Pixel, type Point, type Tool } from '/rom/lib/internal/games/paint';
 
 const USAGE = 'Usage: paint [file.nfp]';
 /** The picture may grow up to this many pixels each way. */
 const LIMIT = 256;
+const HELP = [
+    'arrows      move the cursor (Shift: 8 cells)',
+    'space       use the tool at the cursor',
+    'v           pen down / up (pencil, eraser)',
+    'p l b r g e pencil line box filled fill eraser',
+    '0-9 [ ]     choose a colour (or click it)',
+    'mouse       left draws, right erases',
+    'u  Ctrl+Y   undo / redo',
+    's  o        save / open',
+    'q           quit (twice with unsaved changes)',
+    'any key closes this help',
+];
 const TOOL_KEYS: Record<string, Tool> = { p: 'pencil', l: 'line', b: 'box', r: 'filled', g: 'fill', e: 'eraser' };
 /** Colours the cursor mark is dark on. */
 const LIGHT = new Set<number>([ColorIndex.WHITE, ColorIndex.YELLOW, ColorIndex.LIME, ColorIndex.PINK, ColorIndex.LIGHT_BLUE, ColorIndex.LIGHT_GRAY, ColorIndex.ORANGE]);
@@ -67,12 +79,14 @@ export function main(args: string[], cwd: string): void {
     let stroke: Stroke | undefined;
     let prompt: Prompt | undefined;
     let message = 'Press ? for help';
-    let quitWarned = false;
+    let warned: 'quit' | 'open' | undefined;
+    let help = false;
 
     const viewW = (): number => canvas.width;
     const viewH = (): number => Math.max(0, canvas.height - 3);
     const paletteRow = (): number => canvas.height - 2;
     const swatch = (): number => Math.max(1, Math.min(3, Math.floor(canvas.width / 16)));
+    const digitOf = (c: ColorIndex): string => (15 - c).toString(16);
 
     function follow(): void {
         if (cursor.x < left) left = cursor.x;
@@ -124,11 +138,18 @@ export function main(args: string[], cwd: string): void {
             canvas.put(cursor.x - left, cursor.y - top + 1, penDown ? '#' : '+', dark ? ColorIndex.BLACK : ColorIndex.WHITE);
         }
         canvas.fill(0, 0, w, 1, ColorIndex.GRAY);
-        canvas.put(0, 0, ` ${name ?? '(unnamed)'}${picture.modified ? '*' : ''}  ${tool}  ${cursor.x},${cursor.y}${penDown ? '  pen down' : ''}`, ColorIndex.WHITE);
+        canvas.put(0, 0, ` colour ${digitOf(color)}  ${name ?? '(unnamed)'}${picture.modified ? '*' : ''}  ${tool}  ${cursor.x},${cursor.y}${penDown ? '  pen down' : ''}`, ColorIndex.WHITE);
         let sw = swatch();
         for (let digit = 0; digit < 16; digit++) {
             let c = 15 - digit as ColorIndex;
-            canvas.put(digit * sw, paletteRow(), (c === color ? '[' + digit.toString(16) + ']' : ' ' + digit.toString(16) + ' ').slice(0, sw), c === ColorIndex.WHITE || LIGHT.has(c) ? ColorIndex.BLACK : ColorIndex.WHITE, c);
+            let selected = c === color;
+            let label = sw >= 3 ? (selected ? '[' + digit.toString(16) + ']' : ' ' + digit.toString(16) + ' ')
+                : sw === 2 ? (selected ? '>' : ' ') + digit.toString(16)
+                : selected ? '*' : ' ';
+            canvas.put(digit * sw, paletteRow(), label, c === ColorIndex.WHITE || LIGHT.has(c) ? ColorIndex.BLACK : ColorIndex.WHITE, c);
+        }
+        if (help) {
+            canvas.banner(HELP, ColorIndex.WHITE, ColorIndex.BLUE);
         }
         canvas.put(0, canvas.height - 1, prompt !== undefined ? `${prompt.label}${prompt.text}_` : message, ColorIndex.YELLOW);
         canvas.flush();
@@ -155,7 +176,7 @@ export function main(args: string[], cwd: string): void {
             picture.set(at.x, at.y, value);
             stroke = { color: value, last: at, anchor: undefined };
         }
-        quitWarned = false;
+        warned = undefined;
     }
 
     function drag(at: Point): void {
@@ -228,6 +249,17 @@ export function main(args: string[], cwd: string): void {
         }
     }
 
+    /** Whether losing the changes is fine: unmodified, or asked for twice in a row. */
+    function confirmDiscard(action: 'quit' | 'open'): boolean {
+        if (!picture.modified || warned === action) {
+            warned = undefined;
+            return true;
+        }
+        warned = action;
+        message = `Unsaved changes: ${action === 'quit' ? 'q' : 'o'} again to ${action === 'quit' ? 'quit' : 'open'} anyway, s saves`;
+        return false;
+    }
+
     function saveCommand(): void {
         if (name !== undefined) save(name); else ask('Save as: ', '', save);
     }
@@ -284,26 +316,27 @@ export function main(args: string[], cwd: string): void {
         } else if (k === 's') {
             saveCommand();
         } else if (k === 'o') {
-            ask('Open: ', '', open);
+            if (confirmDiscard('open')) ask('Open: ', '', open);
         } else if (k === '?') {
-            message = 'arrows move, space uses the tool, v pen, p l b r g e tools, 0-9 [ ] colour, u undo, s save, o open, q quit';
+            help = true;
         }
     }
 
     process.stdin.on('keydown', (key) => {
         if (key.ctrlKey && (key.code === Key.KEY_C || key.code === Key.KEY_D)) process.exit();
-        if (prompt !== undefined) {
+        if (help) {
+            help = false;
+        } else if (prompt !== undefined) {
             promptKey(key, prompt);
-        } else if (!key.ctrlKey && isQuit(key, false)) {
-            if (picture.modified && !quitWarned) {
-                quitWarned = true;
-                message = 'Unsaved changes: q again quits without saving, s saves';
-            } else {
-                process.exit();
-            }
         } else {
-            if (!key.ctrlKey && key.key.toLowerCase() !== 'q') quitWarned = false;
-            keyDown(key);
+            let lower = key.ctrlKey ? '' : key.key.toLowerCase();
+            let action = lower === 'q' ? 'quit' : lower === 'o' ? 'open' : undefined;
+            if (action !== warned) warned = undefined;
+            if (action === 'quit') {
+                if (confirmDiscard('quit')) process.exit();
+            } else {
+                keyDown(key);
+            }
         }
         draw();
     });

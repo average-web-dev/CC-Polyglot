@@ -99,16 +99,19 @@ export class FallingGame {
         return true;
     }
 
-    /** Rotate clockwise, nudging sideways up to two cells when the turned piece does not fit in place. */
+    /** Rotate clockwise, nudging sideways up to two cells (or one row up) when the turned piece does not fit in place. */
     rotate(): boolean {
         let p = this.current;
         if (p === undefined) return false;
         let cells = rotate(p.cells, p.kind.size);
-        for (let dx of [0, -1, 1, -2, 2]) {
-            if (this.fits(cells, p.x + dx, p.y)) {
-                p.cells = cells;
-                p.x += dx;
-                return true;
+        for (let dy of [0, -1]) {
+            for (let dx of [0, -1, 1, -2, 2]) {
+                if (this.fits(cells, p.x + dx, p.y + dy)) {
+                    p.cells = cells;
+                    p.x += dx;
+                    p.y += dy;
+                    return true;
+                }
             }
         }
         return false;
