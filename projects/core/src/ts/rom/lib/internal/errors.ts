@@ -179,8 +179,33 @@ export class ERR_UNHANDLED_ERROR extends Error {
 export class AbortError extends Error {
     readonly code = 'ABORT_ERR';
 
-    constructor(message = 'The operation was aborted') {
+    constructor(message = 'The operation was aborted', options?: { cause?: unknown }) {
         super(message);
         this.name = 'AbortError';
+        if (options !== undefined && 'cause' in options) {
+            Object.defineProperty(this, 'cause', { value: options.cause, writable: true, configurable: true });
+        }
+    }
+}
+
+/** A string that is not a URL (the URL constructor): a TypeError with the input, and the base if there was one. */
+export class ERR_INVALID_URL extends TypeError {
+    readonly code = 'ERR_INVALID_URL';
+    readonly input: string;
+    readonly base?: string;
+
+    constructor(input: string, base?: string) {
+        super('Invalid URL');
+        this.input = input;
+        if (base !== undefined) this.base = base;
+    }
+}
+
+/** A TextDecoder label for an encoding that is not supported. */
+export class ERR_ENCODING_NOT_SUPPORTED extends RangeError {
+    readonly code = 'ERR_ENCODING_NOT_SUPPORTED';
+
+    constructor(label: string) {
+        super(`The "${label}" encoding is not supported`);
     }
 }

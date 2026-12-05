@@ -54,7 +54,7 @@ jobs.handleSignals();
 
 // Programs are found on PATH, modules on require.paths (like Node's NODE_PATH): separate, so a program may share a
 // module's name (the `redstone` program, the native `redstone` module).
-env.set('PATH', '/rom/os/bin:/rom/bin');
+env.set('PATH', '/rom/os/bin:/rom/bin:/rom/games');
 require.paths = ['/rom/lib'];
 klog('ok', 'PATH: ' + env.get('PATH'));
 klog('ok', 'Module paths: ' + require.paths.join(', '));

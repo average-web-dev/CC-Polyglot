@@ -89,7 +89,8 @@ final class JSLoopModule {
             return Undefined.instance;
         }));
 
-        put(cx, scope, module, new NativeFunction("handle", (c, s, args) -> eventLoop.createHandle()));
+        put(cx, scope, module, new NativeFunction("handle", (c, s, args) ->
+            eventLoop.createHandle(args.length > 0 && args[0] instanceof Callable hook ? hook : null)));
         put(cx, scope, module, new NativeFunction("handleRef", (c, s, args) -> {
             eventLoop.setHandleRef((int) number(args, 0), bool(args, 1));
             return Undefined.instance;

@@ -78,6 +78,12 @@ public final class TerminalHarness implements AutoCloseable {
         return new TerminalHarness(mount, null, 51, 19, true, setup);
     }
 
+    /** Boot the real bios on a terminal of the given size. */
+    public static TerminalHarness boot(MemoryMount mount, int width, int height) {
+        return new TerminalHarness(mount, null, width, height, true, x -> {
+        });
+    }
+
     /** Boot a custom bios, with the ROM mounted. */
     public static TerminalHarness boot(MemoryMount mount, String bios, int width, int height, boolean colour) {
         return new TerminalHarness(mount, bios, width, height, colour, x -> {
@@ -154,6 +160,19 @@ public final class TerminalHarness implements AutoCloseable {
         input.keyUp(GlfwKeys.KEY_LEFT_ALT);
     }
 
+    /** Press a mouse button (1 = left, 2 = right, 3 = middle) at a cell. */
+    public void mouseDown(int button, int x, int y) {
+        input.mouseClick(button, x, y);
+    }
+
+    public void mouseDrag(int button, int x, int y) {
+        input.mouseDrag(button, x, y);
+    }
+
+    public void mouseUp(int button, int x, int y) {
+        input.mouseUp(button, x, y);
+    }
+
     /** Type a line and press Enter. */
     public void enter(String line) {
         type(line);
@@ -178,6 +197,11 @@ public final class TerminalHarness implements AutoCloseable {
     /** The text colours of a row, one blit character per cell ({@code 0} = white, {@code e} = red, …). */
     public String colours(int y) {
         return terminal.getTextColourLine(y).toString();
+    }
+
+    /** The background colours of a row, one blit character per cell. */
+    public String backgrounds(int y) {
+        return terminal.getBackgroundColourLine(y).toString();
     }
 
     public String screen() {

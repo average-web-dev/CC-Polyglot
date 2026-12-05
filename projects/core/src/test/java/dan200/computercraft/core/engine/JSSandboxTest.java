@@ -44,13 +44,20 @@ public class JSSandboxTest {
     );
 
     /**
-     * The globals the bios adds, like Node's: {@code process}, {@code console}, the timer functions and
-     * {@code queueMicrotask} (ROM modules, see {@code /rom/lib/internal/globals}). The real boot is checked against
-     * {@link #ALLOWED_GLOBALS} plus these by {@code StdioShellTest}.
+     * The globals the bios adds, like Node's: {@code process}, {@code console}, the timer functions,
+     * {@code queueMicrotask} and the web-standard globals (installed lazily, M2); ROM modules, see
+     * {@code /rom/lib/internal/globals}. The real boot is checked against {@link #ALLOWED_GLOBALS} plus these by
+     * {@code StdioShellTest}.
      */
     public static final List<String> BIOS_GLOBALS = List.of(
         "console", "process",
-        "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "queueMicrotask"
+        "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "queueMicrotask",
+        // Encoding, DOM, URL, structuredClone, Fetch and WebSocket
+        "TextEncoder", "TextDecoder", "atob", "btoa",
+        "DOMException", "Event", "CustomEvent", "EventTarget", "AbortController", "AbortSignal",
+        "URL", "URLSearchParams", "structuredClone",
+        "fetch", "Request", "Response", "Headers",
+        "WebSocket", "MessageEvent", "CloseEvent"
     );
 
     private static final String INTERNAL = JSMethodBridge.INTERNAL_ERROR_MESSAGE;
