@@ -461,6 +461,41 @@ class StdioShellTest {
         }
     }
 
+    /** The config keys of bash (#69): aliases and hidden names in completion take effect without a restart. */
+    @Test
+    void bash_config_aliases_and_hidden_completion() {
+        try (var h = TerminalHarness.boot(programs().addFile(".zzhid/f", "x").addFile("zzshown/f", "x"))) {
+            waitForPrompt(h, "/");
+
+            // The default alias dir -> ls.
+            h.enter("dir zzshown");
+            h.waitFor("the listing", x -> count(x, "f") == 1);
+            waitForPrompt(h, "/");
+
+            h.enter("config set bash.aliases {\"say\":\"echo\"}");
+            waitForPrompt(h, "/");
+            h.enter("say hello-alias");
+            h.waitFor("the aliased command's output", x -> count(x, "hello-alias") == 1);
+            waitForPrompt(h, "/");
+
+            // Hidden names are only offered once autocompleteHidden is on.
+            h.type("cat ");
+            h.key(KEY_TAB);
+            h.key(KEY_TAB);
+            h.waitForText("zzshown/");
+            assertFalse(h.screen().contains(".zzhid/"), "hidden names are not completed by default");
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+
+            h.enter("config set bash.autocompleteHidden true");
+            waitForPrompt(h, "/");
+            h.type("cat ");
+            h.key(KEY_TAB);
+            h.key(KEY_TAB);
+            h.waitForText(".zzhid/");
+        }
+    }
+
     /** Assert that the prompt (where the cursor is) is on the row right after {@code text}. */
     private static void assertBeforePrompt(TerminalHarness h, String text) {
         var row = h.rowOf(text);

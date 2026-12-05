@@ -24,11 +24,37 @@ import system   from 'system';
 import fs       from 'fs';
 import env      from 'env';
 import util     from 'util';
+import config   from 'config';
+
+const cfg = config.define('bash', {
+    aliases: {
+        type: 'object', values: 'string', description: 'Command aliases: the first word of a line is replaced.',
+        default: { dir: 'ls', copy: 'cp', move: 'mv', delete: 'rm', rs: 'redstone' },
+    },
+    autocompleteHidden: {
+        type: 'boolean', default: false, description: 'Offer names starting with a dot when completing.',
+    },
+});
 
 // Names that may follow `$` / `${...}` during variable expansion.
 const VAR_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g;
 // A leading `NAME=` assignment token.
 const ASSIGN_RE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
+
+let warnedAboutConfig = false;
+
+/** A setting of /etc/bash.json; an unreadable file (not a regular file, …) must not break every line: defaults, once warned. */
+function setting<K extends keyof typeof cfg.schema>(key: K): ConfigValue<(typeof cfg.schema)[K]> {
+    try {
+        return cfg.get(key);
+    } catch (error: any) {
+        if (!warnedAboutConfig) {
+            warnedAboutConfig = true;
+            console.error(`bash: /etc/bash.json: ${error?.message ?? error}; using the defaults`);
+        }
+        return cfg.schema[key].default as ConfigValue<(typeof cfg.schema)[K]>;
+    }
+}
 
 /** Expand `$NAME` / `${NAME}` against the environment; unknown vars become "". */
 function expandVars(text: string): string {
@@ -121,8 +147,10 @@ function completer(line: string): [string[], string] {
     catch { return [[], basePart]; }
     let names: string[] = [];
     let onlyFile = false;
+    let showHidden = setting('autocompleteHidden');
     for (let entry of entries) {
         if (!entry.name.startsWith(basePart)) continue;
+        if (entry.name.startsWith('.') && !basePart.startsWith('.') && !showHidden) continue;
         let isDir = entry.isDirectory();
         names.push(isDir ? entry.name + '/' : entry.name);
         onlyFile = !isDir;
@@ -190,8 +218,15 @@ export function start(): void {
 function processLine(line: string, rl: Interface | null): void {
     // Expand $VAR / ${VAR} first, then split into words. Programs receive these
     // words verbatim — each program resolves its own paths against cwd.
-    let parts = expandVars(line).match(/\S+/g) ?? [];
+    let parts: string[] = expandVars(line).match(/\S+/g) ?? [];
     if (parts.length === 0) return;
+    // As in real bash, aliases only exist in the interactive shell (not `bash -c`, so not for exec either).
+    let aliases = rl === null ? {} : setting('aliases');
+    if (Object.prototype.hasOwnProperty.call(aliases, parts[0]!)) {
+        let expansion: string[] = aliases[parts[0]!]!.match(/\S+/g) ?? [];
+        parts = [...expansion, ...parts.slice(1)];
+        if (parts.length === 0) return;
+    }
     let cmd = parts[0] as string;
     let args = parts.slice(1);
 

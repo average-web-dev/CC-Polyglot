@@ -804,11 +804,20 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 
 ### Configuration (M4)
 
-`config` module: a program or module defines its schema once and reads `/etc/<name>.json`:
-`const cfg = config.define('gps', { timeout: { type: 'number', default: 2, description: '…' } })`, then
-`cfg.get('timeout')`, `cfg.set(…)` (validated), `cfg.on('change', …)`. Keys are addressed as `gps.timeout` by the
-`config` program (`config get | set | unset | list [prefix]`). Values the ROM itself uses (bash, motd, gps, …) are
-defined in their modules.
+`config` module (done, #69): a program or module defines its schema once and reads and writes `/etc/<name>.json`:
+`const cfg = config.define('gps', { timeout: { type: 'number', default: 2, min: 0, description: '…' } })`, then
+`cfg.get('timeout')`, `cfg.set(…)` (validated), `cfg.unset(…)`, `cfg.on('change', (change) => …)`. Types: `string`,
+`number` (`integer`, `min`, `max`), `boolean`, `array` (`items`), `object` (`values`), `any`; plus `enum` and a
+`validate` function. Only set values are stored (defaults live in the schema); the file is read on every access, so
+edits by hand count and an invalid stored value falls back to the default. Module level: `config.get/set/unset('gps.timeout')`,
+`list(prefix?)`, `parse(path, text)`, `on('change')`. A change is announced as the custom event `config_change`
+(`system.emit`), so listeners of every program on the computer hear it and go away with their thread. Errors are
+`ConfigError` (`ERR_CONFIG_UNKNOWN`, `ERR_CONFIG_INVALID`).
+
+Program `config [list [prefix] | get <key> | set <key> <value> | unset <key>] [--help]`: keys are addressed as
+`gps.timeout`; `set` reads its argument as the key's type (JSON for arrays/objects). Exit codes 0, 1 (error), 2
+(usage); errors as `config: message`. It sees the keys of programs that were loaded: it loads `bash` and `edit` itself
+(add further programs with keys to its imports). Values the ROM itself uses are defined in their modules.
 
 ### Networking (M5)
 
