@@ -17,6 +17,14 @@ class HexTest {
     }
 
     @Test
+    void encodesTheRemainingBytesOfABufferWithoutConsumingIt() {
+        var buffer = java.nio.ByteBuffer.wrap(new byte[]{ 0, -1, 0x7A, -128 }).asReadOnlyBuffer();
+        buffer.position(1);
+        assertEquals("ff7a80", Hex.encode(buffer));
+        assertEquals(1, buffer.position());
+    }
+
+    @Test
     void decodesEitherCase() throws CodecException {
         assertArrayEquals(new byte[0], Hex.decode(""));
         assertArrayEquals(new byte[]{ 0, -1, 0x7A, -85 }, Hex.decode("00fF7aAb"));

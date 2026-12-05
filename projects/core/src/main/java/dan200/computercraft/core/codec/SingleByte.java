@@ -4,6 +4,7 @@
 
 package dan200.computercraft.core.codec;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -31,6 +32,11 @@ public final class SingleByte {
         return new String(bytes, offset, length, StandardCharsets.ISO_8859_1);
     }
 
+    /** Decode the remaining bytes of a buffer as ISO-8859-1, without consuming it. */
+    public static String decodeLatin1(ByteBuffer bytes) {
+        return StandardCharsets.ISO_8859_1.decode(bytes.duplicate()).toString();
+    }
+
     /**
      * Encode ISO-8859-1 the way Node's {@code latin1} does: the low byte of each code unit (so this is lossy above
      * U+00FF).
@@ -46,6 +52,18 @@ public final class SingleByte {
         var out = new char[length];
         for (var i = 0; i < length; i++) {
             var b = bytes[offset + i] & 0xFF;
+            out[i] = b >= 0x80 && b <= 0x9F ? WINDOWS_1252_HIGH[b - 0x80] : (char) b;
+        }
+        return new String(out);
+    }
+
+    /** Decode the remaining bytes of a buffer as windows-1252, without consuming it. */
+    public static String decodeWindows1252(ByteBuffer bytes) {
+        var start = bytes.position();
+        var length = bytes.remaining();
+        var out = new char[length];
+        for (var i = 0; i < length; i++) {
+            var b = bytes.get(start + i) & 0xFF;
             out[i] = b >= 0x80 && b <= 0x9F ? WINDOWS_1252_HIGH[b - 0x80] : (char) b;
         }
         return new String(out);

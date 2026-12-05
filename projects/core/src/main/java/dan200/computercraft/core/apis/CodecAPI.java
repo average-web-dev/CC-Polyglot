@@ -7,6 +7,7 @@ package dan200.computercraft.core.apis;
 import dan200.computercraft.api.scripting.IComputerAPI;
 import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
+import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.codec.Base64;
 import dan200.computercraft.core.codec.CodecException;
 import dan200.computercraft.core.codec.Dfpwm;
@@ -74,10 +75,13 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param text The string.
      * @return The bytes.
+     * @throws ScriptException If the result would be larger than the engine's {@code ArrayBuffer} limit.
      */
     @ScriptFunction
-    public final byte[] utf8Encode(String text) {
-        return Utf8.encode(text);
+    public final byte[] utf8Encode(String text) throws ScriptException {
+        var length = Utf8.encodedLength(text);
+        checkBytes(length);
+        return Utf8.encode(text, length);
     }
 
     /**
@@ -86,14 +90,17 @@ public class CodecAPI implements IComputerAPI {
      * @param bytes   The bytes.
      * @param options The decoder options.
      * @return The string.
-     * @throws ScriptException If {@code fatal} is set and the bytes are not valid UTF-8.
+     * @throws ScriptException If {@code fatal} is set and the bytes are not valid UTF-8, or if the text would be longer
+     *                         than the engine's string limit.
      * @cc-r.options
      */
     @ScriptFunction
     public final String utf8Decode(ByteBuffer bytes, Optional<Utf8DecodeOptions> options) throws ScriptException {
         var array = toArray(bytes);
         try {
-            return Utf8Decoder.decode(array, fatal(options), ignoreBom(options));
+            // The text is never longer than the bytes, which the ArrayBuffer limit bounds, so check the exact length
+            // afterwards instead of rejecting valid multi-byte text up front.
+            return checkString(Utf8Decoder.decode(array, fatal(options), ignoreBom(options)));
         } catch (CodecException e) {
             throw error(e);
         }
@@ -127,13 +134,14 @@ public class CodecAPI implements IComputerAPI {
          * @param stream Whether more chunks follow. If not (the default), an incomplete sequence is an error (U+FFFD or
          *               an exception) and the decoder starts a new stream.
          * @return The text of this chunk.
-         * @throws ScriptException If the decoder is {@code fatal} and the bytes are not valid UTF-8.
+         * @throws ScriptException If the decoder is {@code fatal} and the bytes are not valid UTF-8, or if the text would
+         *                         be longer than the engine's string limit.
          */
         @ScriptFunction
         public String decode(ByteBuffer bytes, Optional<Boolean> stream) throws ScriptException {
             var array = toArray(bytes);
             try {
-                return decoder.decode(array, 0, array.length, stream.orElse(false));
+                return checkString(decoder.decode(array, 0, array.length, stream.orElse(false)));
             } catch (CodecException e) {
                 throw error(e);
             }
@@ -147,11 +155,12 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param bytes The bytes.
      * @return The string.
+     * @throws ScriptException If the string would be longer than the engine's string limit.
      */
     @ScriptFunction
-    public final String latin1Decode(ByteBuffer bytes) {
-        var array = toArray(bytes);
-        return SingleByte.decodeLatin1(array, 0, array.length);
+    public final String latin1Decode(ByteBuffer bytes) throws ScriptException {
+        checkLength(bytes.remaining());
+        return SingleByte.decodeLatin1(bytes);
     }
 
     /**
@@ -159,9 +168,11 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param text The string.
      * @return The bytes.
+     * @throws ScriptException If the result would be larger than the engine's {@code ArrayBuffer} limit.
      */
     @ScriptFunction
-    public final byte[] latin1Encode(String text) {
+    public final byte[] latin1Encode(String text) throws ScriptException {
+        checkBytes(text.length());
         return SingleByte.encodeLatin1(text);
     }
 
@@ -171,11 +182,12 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param bytes The bytes.
      * @return The string.
+     * @throws ScriptException If the string would be longer than the engine's string limit.
      */
     @ScriptFunction
-    public final String windows1252Decode(ByteBuffer bytes) {
-        var array = toArray(bytes);
-        return SingleByte.decodeWindows1252(array, 0, array.length);
+    public final String windows1252Decode(ByteBuffer bytes) throws ScriptException {
+        checkLength(bytes.remaining());
+        return SingleByte.decodeWindows1252(bytes);
     }
 
     /**
@@ -183,9 +195,11 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param text The string.
      * @return The bytes.
+     * @throws ScriptException If the result would be larger than the engine's {@code ArrayBuffer} limit.
      */
     @ScriptFunction
-    public final byte[] windows1252Encode(String text) {
+    public final byte[] windows1252Encode(String text) throws ScriptException {
+        checkBytes(text.length());
         return SingleByte.encodeWindows1252(text);
     }
 
@@ -197,13 +211,14 @@ public class CodecAPI implements IComputerAPI {
      * @param bytes   The bytes.
      * @param options The alphabet and padding.
      * @return The text.
-     * @throws ScriptException If the alphabet is unknown.
+     * @throws ScriptException If the alphabet is unknown or the text would be longer than the engine's string limit.
      * @cc-r.options
      */
     @ScriptFunction
     public final String base64Encode(ByteBuffer bytes, Optional<Base64EncodeOptions> options) throws ScriptException {
         var url = isUrl(options.map(Base64EncodeOptions::alphabet).orElse(null));
         var padding = !options.map(Base64EncodeOptions::omitPadding).orElse(false);
+        checkLength((bytes.remaining() + 2L) / 3 * 4);
         var array = toArray(bytes);
         return Base64.encode(array, 0, array.length, url, padding);
     }
@@ -214,7 +229,8 @@ public class CodecAPI implements IComputerAPI {
      * @param text    The text.
      * @param options The alphabet and how to treat a partial last chunk.
      * @return The bytes.
-     * @throws ScriptException If the text is not valid.
+     * @throws ScriptException If the text is not valid or the result would be larger than the engine's
+     *                         {@code ArrayBuffer} limit.
      * @cc-r.options
      */
     @ScriptFunction
@@ -230,7 +246,8 @@ public class CodecAPI implements IComputerAPI {
      * @param text    The text.
      * @param options The alphabet, how to treat a partial last chunk and the most bytes to decode.
      * @return The bytes and the number of characters read.
-     * @throws ScriptException If the text is not valid.
+     * @throws ScriptException If the text is not valid or the result would be larger than the engine's
+     *                         {@code ArrayBuffer} limit.
      * @cc-r.options
      */
     @ScriptFunction
@@ -245,10 +262,12 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param text The text.
      * @return The bytes.
-     * @throws ScriptException If the text is not valid.
+     * @throws ScriptException If the text is not valid or the result would be larger than the engine's
+     *                         {@code ArrayBuffer} limit.
      */
     @ScriptFunction
     public final byte[] base64DecodeForgiving(String text) throws ScriptException {
+        checkBytes(maxBase64Bytes(text));
         try {
             return Base64.decodeForgiving(text);
         } catch (CodecException e) {
@@ -261,11 +280,12 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param bytes The bytes.
      * @return The text.
+     * @throws ScriptException If the text would be longer than the engine's string limit.
      */
     @ScriptFunction
-    public final String hexEncode(ByteBuffer bytes) {
-        var array = toArray(bytes);
-        return Hex.encode(array, 0, array.length);
+    public final String hexEncode(ByteBuffer bytes) throws ScriptException {
+        checkLength(bytes.remaining() * 2L);
+        return Hex.encode(bytes);
     }
 
     /**
@@ -273,10 +293,12 @@ public class CodecAPI implements IComputerAPI {
      *
      * @param text The text.
      * @return The bytes.
-     * @throws ScriptException If the length is odd or a character is not a hex digit.
+     * @throws ScriptException If the length is odd or a character is not a hex digit, or if the result would be larger
+     *                         than the engine's {@code ArrayBuffer} limit.
      */
     @ScriptFunction
     public final byte[] hexDecode(String text) throws ScriptException {
+        checkBytes(text.length() / 2L);
         try {
             return Hex.decode(text);
         } catch (CodecException e) {
@@ -341,9 +363,11 @@ public class CodecAPI implements IComputerAPI {
          *
          * @param data The DFPWM data.
          * @return The samples, as two's complement bytes (to be viewed as an {@code Int8Array}).
+         * @throws ScriptException If the result would be larger than the engine's {@code ArrayBuffer} limit.
          */
         @ScriptFunction
-        public byte[] decode(ByteBuffer data) {
+        public byte[] decode(ByteBuffer data) throws ScriptException {
+            checkBytes(data.remaining() * 8L);
             var array = toArray(data);
             return decoder.decode(array, 0, array.length);
         }
@@ -355,6 +379,34 @@ public class CodecAPI implements IComputerAPI {
         var array = new byte[buffer.remaining()];
         buffer.duplicate().get(array);
         return array;
+    }
+
+    /** An upper bound of the bytes {@code text} decodes to. */
+    private static long maxBase64Bytes(String text) {
+        return (text.length() + 3L) / 4 * 3;
+    }
+
+    private static void checkBytes(long length) throws ScriptException {
+        if (length > CoreConfig.jsMaxArrayBufferSize) {
+            throw new ScriptException(
+                "Cannot create a buffer larger than " + CoreConfig.jsMaxArrayBufferSize + " bytes",
+                Map.of("code", "ERR_BUFFER_TOO_LARGE")
+            );
+        }
+    }
+
+    private static void checkLength(long length) throws ScriptException {
+        if (length > CoreConfig.jsMaxStringLength) {
+            throw new ScriptException(
+                "Cannot create a string longer than " + CoreConfig.jsMaxStringLength + " characters",
+                Map.of("code", "ERR_STRING_TOO_LONG")
+            );
+        }
+    }
+
+    private static String checkString(String text) throws ScriptException {
+        checkLength(text.length());
+        return text;
     }
 
     private static boolean fatal(Optional<Utf8DecodeOptions> options) {
@@ -382,6 +434,7 @@ public class CodecAPI implements IComputerAPI {
         };
         var maxLength = options.map(Base64DecodeOptions::maxLength).orElse(Integer.MAX_VALUE);
         if (maxLength < 0) throw new ScriptException("maxLength must not be negative");
+        checkBytes(Math.min(maxLength, maxBase64Bytes(text)));
 
         try {
             return Base64.decode(text, url, lastChunk, maxLength);

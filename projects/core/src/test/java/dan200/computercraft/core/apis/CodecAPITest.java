@@ -4,6 +4,7 @@
 
 package dan200.computercraft.core.apis;
 
+import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.computer.ComputerBootstrap;
 import org.junit.jupiter.api.Test;
 
@@ -96,6 +97,56 @@ class CodecAPITest {
             Promise.resolve().then(function () {
                 assert(codec.base64Encode(codec.utf8Encode('x')) === 'eA==', 'in a promise job');
             });
+            """);
+    }
+
+    private static void runWithLimits(int stringLength, int bufferSize, String program) {
+        var oldString = CoreConfig.jsMaxStringLength;
+        var oldBuffer = CoreConfig.jsMaxArrayBufferSize;
+        CoreConfig.jsMaxStringLength = stringLength;
+        CoreConfig.jsMaxArrayBufferSize = bufferSize;
+        try {
+            run(program);
+        } finally {
+            CoreConfig.jsMaxStringLength = oldString;
+            CoreConfig.jsMaxArrayBufferSize = oldBuffer;
+        }
+    }
+
+    @Test
+    void textResultsRespectTheStringLimit() {
+        runWithLimits(2048, 8192, """
+            var codec = require('internal/codec');
+            function codeOf(fn) { try { fn(); } catch (e) { return e.code; } return 'no error'; }
+            var big = new Uint8Array(3000);
+            assert(codeOf(function () { codec.hexEncode(big); }) === 'ERR_STRING_TOO_LONG', 'hex');
+            assert(codeOf(function () { codec.base64Encode(big); }) === 'ERR_STRING_TOO_LONG', 'base64');
+            assert(codeOf(function () { codec.latin1Decode(big); }) === 'ERR_STRING_TOO_LONG', 'latin1');
+            assert(codeOf(function () { codec.windows1252Decode(big); }) === 'ERR_STRING_TOO_LONG', 'windows-1252');
+            assert(codeOf(function () { codec.utf8Decode(big); }) === 'ERR_STRING_TOO_LONG', 'utf-8');
+            assert(codeOf(function () { codec.createUtf8Decoder().decode(big, false); }) === 'ERR_STRING_TOO_LONG', 'utf-8 stream');
+            assert(codec.hexEncode(new Uint8Array(1000)).length === 2000, 'below the limit');
+            assert(codec.utf8Decode(new Uint8Array(2048)).length === 2048, 'at the limit');
+            """);
+    }
+
+    @Test
+    void byteResultsRespectTheArrayBufferLimit() {
+        runWithLimits(8192, 1024, """
+            var codec = require('internal/codec');
+            function codeOf(fn) { try { fn(); } catch (e) { return e.code; } return 'no error'; }
+            assert(codeOf(function () { codec.hexDecode('00'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'hex');
+            assert(codeOf(function () { codec.base64Decode('A'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'base64');
+            assert(codeOf(function () { codec.base64DecodeForgiving('A'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'forgiving');
+            assert(codeOf(function () { codec.base64DecodePartial('A'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'partial');
+            assert(codeOf(function () { codec.utf8Encode('a'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'utf-8');
+            assert(codeOf(function () { codec.utf8Encode('\u20ac'.repeat(400)); }) === 'ERR_BUFFER_TOO_LARGE', 'utf-8, three bytes each');
+            assert(codeOf(function () { codec.latin1Encode('a'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'latin1');
+            assert(codeOf(function () { codec.windows1252Encode('a'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'windows-1252');
+            assert(codeOf(function () { codec.createDfpwmDecoder().decode(new Uint8Array(200)); }) === 'ERR_BUFFER_TOO_LARGE', 'dfpwm');
+            assert(codec.createDfpwmDecoder().decode(new Uint8Array(128)).length === 1024, 'dfpwm at the limit');
+            assert(codec.utf8Encode('\u20ac'.repeat(341)).length === 1023, 'utf-8 below the limit');
+            assert(codec.base64Decode('A'.repeat(1000)).length === 750, 'base64 below the limit');
             """);
     }
 }

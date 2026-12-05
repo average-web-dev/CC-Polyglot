@@ -4,11 +4,26 @@
 
 package dan200.computercraft.core.codec;
 
+import java.nio.ByteBuffer;
+
 /** Hexadecimal, as {@code Uint8Array.prototype.toHex} / {@code Uint8Array.fromHex} (ES2026) define it. */
 public final class Hex {
     private static final char[] DIGITS = "0123456789abcdef".toCharArray();
 
     private Hex() {
+    }
+
+    /** Encode the remaining bytes of a buffer as lower-case hex, without consuming it. */
+    public static String encode(ByteBuffer bytes) {
+        var start = bytes.position();
+        var length = bytes.remaining();
+        var out = new char[length * 2];
+        for (var i = 0; i < length; i++) {
+            var b = bytes.get(start + i);
+            out[i * 2] = DIGITS[(b & 0xFF) >> 4];
+            out[i * 2 + 1] = DIGITS[b & 0xF];
+        }
+        return new String(out);
     }
 
     /** Encode bytes as lower-case hex. */

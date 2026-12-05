@@ -37,6 +37,13 @@ class Utf8Test {
     }
 
     @Test
+    void encodedLengthMatchesTheOutput() {
+        for (var text : new String[]{ "", "hi", "é€", "😀", "a\ud800b", "\udc00", "\ud83d", "\ude00\ud83d" }) {
+            assertEquals(Utf8.encode(text).length, Utf8.encodedLength(text), text);
+        }
+    }
+
+    @Test
     void encodesLoneSurrogatesAsReplacement() {
         var fffd = bytes(0xEF, 0xBF, 0xBD);
         assertArrayEquals(fffd, Utf8.encode("\uD800"));

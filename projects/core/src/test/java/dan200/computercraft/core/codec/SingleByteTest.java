@@ -26,6 +26,16 @@ class SingleByteTest {
     }
 
     @Test
+    void bufferOverloadsDecodeTheRemainingBytes() {
+        var all = allBytes();
+        var buffer = java.nio.ByteBuffer.wrap(all).asReadOnlyBuffer();
+        buffer.position(0x7F);
+        assertEquals(SingleByte.decodeLatin1(all, 0x7F, 0x81), SingleByte.decodeLatin1(buffer));
+        assertEquals(SingleByte.decodeWindows1252(all, 0x7F, 0x81), SingleByte.decodeWindows1252(buffer));
+        assertEquals(0x7F, buffer.position());
+    }
+
+    @Test
     void latin1EncodingKeepsTheLowByte() {
         assertArrayEquals(new byte[]{ (byte) 0xAC, 'a' }, SingleByte.encodeLatin1("€a"));
     }
