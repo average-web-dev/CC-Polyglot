@@ -826,8 +826,8 @@ function absorbUntil(side: string, amount: number): number { /* loop absorbEnerg
 function transferUntil(side: string, amount: number): number { /* loop transferEnergy + sleep, stop on 0 */ }
 ```
 
-- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
-- [ ] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
+- [x] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
+- [x] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
 
 ---
 
@@ -1038,10 +1038,10 @@ Accept: gametests with several computers: messages, broadcast, hostname lookup, 
 
 ### M6 — Devices
 
-- [ ] **17.24** `equip` / `unequip` for turtles and pocket computers
-- [ ] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
+- [x] **17.24** `equip` / `unequip` for turtles and pocket computers
+- [x] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
   (15.1, 15.2)
-- [ ] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
+- [x] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
 
 Accept: gametests per turtle program (tunnel, excavate n×n and return, refuel, stop on bedrock / full inventory /
 low fuel with a clear message); pocket equip / unequip; on the wrong device `prog: requires a turtle`.

@@ -194,18 +194,41 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 - **`rednet-repeat`**: a service unit (no program in `bin`) relaying `dgram` / `rednet` traffic between modems.
 - `hostname [name]`, `ping <host|id>` (round trip over `dgram`).
 
-#### M6 — devices
+#### M6 — devices (implemented)
 
-- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]`: one program each for turtles
-  (`left`/`right`, default: the free side, else asks for `left|right`) and pocket computers (`back`).
-- Turtle (`/rom/bin/turtle`): `go <dir> [n] …` (`forward back up down left right`, short `f b u d l r`),
-  `turn <left|right> [n]`, `refuel [count|all]` (prints the level; `--until <level>`), `tunnel <length>` (1 wide,
-  2 high, places torches with `-t`), `excavate <diameter>` (n×n down to bedrock, empties into the chest behind the
-  start, refuels from the inventory, returns home when done, low fuel or full), `craft [count]`, `dance`.
-  Common: they refuse with `<prog>: requires a turtle` elsewhere, print progress, stop cleanly on Ctrl+C.
-- **`eject`** `[drive]`, **`umount`** `<drive|path>` (unmount until the next disk change).
-- Command computers (`/rom/bin/command`): **`commands`** `[filter]`, **`exec`** `<command…>` (output, exit code 1
-  on failure).
+Programs of one kind of device live in `/rom/bin/<device>` and are on `PATH` only there (`rom/os/index.ts`: turtles
+`/rom/bin/turtle`, command computers `/rom/bin/command`); run by path elsewhere they refuse with
+`<prog>: requires a turtle` (or `a command computer`), exit code 1. `--help` / `-h` prints the usage (M7 replaces
+that with `usage` metadata); a wrong command line is exit code 2. Shared code: `/rom/lib/internal/program.ts`
+(`fail`, `usageError`, `requireTurtle`, …), `internal/turtle_work.ts` (fuel from the inventory, `move` / `clear`
+that dig and fight, `Stop`), `internal/equip.ts`.
+
+- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]` (`/rom/bin`, turtles and pocket
+  computers): turtle: `equip` takes the item in `slot` (default: the selected one) and uses the free side, or asks
+  `left|right` when both are free or taken; `unequip` takes the upgrade off the side that has one (asks when both
+  do) into a free slot. Pocket computer: `equip` takes the first other upgrade from the player's inventory
+  (`equipBack`), `unequip` removes it; no slot, only `back`.
+- Turtle (`/rom/bin/turtle`):
+  - `go <dir> [n] …`: `forward back up down left right` (short `f b u d l r`); `left` / `right` turn on the spot.
+    A blocked move stops with `go: forward: Movement obstructed (0 of 5 done)`.
+  - `turn <left|right> [n]`.
+  - `refuel [count|all] [--until <level>]`: one item from the selected slot by default; `all` and `--until` use
+    every slot (`--until` burns only what the level needs). Prints the level; `Turtle does not need fuel` when the
+    config disables fuel.
+  - `tunnel <length> [-t|--torches]`: 1 wide, 2 high, burns fuel items when low; a torch every 6 blocks behind the
+    turtle with `-t`. Stops with `tunnel: reached bedrock | inventory full | out of fuel after N of L blocks`
+    (exit code 1); "inventory full" means no empty slot is left.
+  - `excavate <diameter> [--depth <layers>]`: a square pit (the turtle's column and the ones ahead and to the
+    right), layer by layer from the one below the turtle down to bedrock. Empties the inventory into the chest
+    behind the start when no slot is free and at the end, burns fuel items, keeps the fuel for the way home and goes
+    home when it is done, at bedrock (a normal end), on low fuel or when the chest is full (exit code 1).
+  - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
+- **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
+  with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
+- Command computers (`/rom/bin/command`): **`commands`** `[filter | path…]`, **`exec`** `<command…>` (prints the
+  output, exit code 1 when the command failed).
+- Energy helpers in `turtle` (and `turtle/promises`): `absorbUntil(side, amount)`, `transferUntil`, `chargeToFull(side)`,
+  `drainEmpty(side)`: loop the one-shot transfers until the amount moved or a transfer moves nothing (never hangs).
 
 #### M7 — shell and help
 

@@ -6,6 +6,7 @@
 // `internal/turtle/promises`.
 
 import native from 'internal/turtle/promises';
+import { setTimeout as delay } from 'timers/promises';
 
 export const absorbEnergy = native.absorbEnergy;
 export const attack = native.attack;
@@ -62,6 +63,40 @@ export const transferTo = native.transferTo;
 export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
+
+/** The promise flavour of `turtle.absorbUntil`. */
+export async function absorbUntil(side: ComputerSide, amount: number): Promise<number> {
+    let total = 0;
+    while (total < amount) {
+        let moved = await native.absorbEnergy(side, amount - total);
+        if (moved === 0) break;
+        total += moved;
+        await delay(50);
+    }
+    return total;
+}
+
+/** The promise flavour of `turtle.transferUntil`. */
+export async function transferUntil(side: ComputerSide, amount: number): Promise<number> {
+    let total = 0;
+    while (total < amount) {
+        let moved = await native.transferEnergy(side, amount - total);
+        if (moved === 0) break;
+        total += moved;
+        await delay(50);
+    }
+    return total;
+}
+
+/** The promise flavour of `turtle.chargeToFull`. */
+export async function chargeToFull(side: ComputerSide): Promise<number> {
+    return absorbUntil(side, (await native.getEnergyCapacity()) - (await native.getEnergy()));
+}
+
+/** The promise flavour of `turtle.drainEmpty`. */
+export async function drainEmpty(side: ComputerSide): Promise<number> {
+    return transferUntil(side, await native.getEnergy());
+}
 
 // The exports implement the module's public type (types/turtle.d.ts).
 type Exports<T extends TurtleModulePromises> = T;

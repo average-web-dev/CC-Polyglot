@@ -35,7 +35,11 @@ export function programNames(): string[] {
     for (let dir of programDirs()) {
         let entries: string[];
         try { entries = fs.readdirSync(dir); } catch { continue; }
-        for (let entry of entries) if (!entry.startsWith('.')) names.add(entry.replace(/\.js$/, ''));
+        for (let entry of entries) {
+            // A directory is no program (the device directories under /rom/bin).
+            if (entry.startsWith('.') || fs.statSync(dir.replace(/\/+$/, '') + '/' + entry).isDirectory()) continue;
+            names.add(entry.replace(/\.js$/, ''));
+        }
     }
     return [...names].sort();
 }

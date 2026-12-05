@@ -115,6 +115,12 @@ class StdioLibraryTest {
         run("programs.js");
     }
 
+    /** The programs of turtles, pocket and command computers on a standard computer (M6). */
+    @Test
+    void devicePrograms() {
+        run("devices.js");
+    }
+
     /** The peripheral module: devices by id, side or /dev path (#61). */
     @Test
     void peripheral() {

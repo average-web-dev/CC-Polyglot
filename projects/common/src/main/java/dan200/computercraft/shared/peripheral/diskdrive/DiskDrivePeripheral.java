@@ -132,6 +132,18 @@ public class DiskDrivePeripheral implements IPeripheral {
     }
 
     /**
+     * Remove the mount of the inserted disk from this computer. The disk stays in the drive and is mounted again the
+     * next time the disk changes.
+     *
+     * @param computer The computer object
+     * @return Whether a mount was removed ({@code false} if no data disk was mounted).
+     */
+    @ScriptFunction
+    public final boolean unmount(IComputerAccess computer) {
+        return diskDrive.unmountDiskFor(computer);
+    }
+
+    /**
      * Returns whether a disk with audio is inserted.
      *
      * @return Whether a disk with audio is inserted.

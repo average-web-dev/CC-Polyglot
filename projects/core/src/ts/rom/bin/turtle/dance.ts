@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+// dance — the turtle spins, hops and rings the bell, and ends where it started.
+
+import system from 'system';
+import { requireTurtle, wantsHelp } from '/rom/lib/internal/program';
+
+const USAGE = 'Usage: dance';
+
+export function main(args: string[]): void {
+    if (wantsHelp(args, USAGE)) return;
+    let turtle = requireTurtle('dance');
+    if (turtle === undefined) return;
+    process.stdout.write('\u0007');
+    for (let round = 0; round < 2; round++) {
+        for (let i = 0; i < 4; i++) turtle.turnLeft();
+        for (let i = 0; i < 4; i++) turtle.turnRight();
+    }
+    // A hop needs energy and room; a turtle that cannot hop just spins.
+    for (let i = 0; i < 2; i++) {
+        if (!turtle.up().success) break;
+        turtle.turnRight();
+        turtle.down();
+        turtle.turnLeft();
+        system.sleep(2);
+    }
+    console.log('Ta-da!');
+}

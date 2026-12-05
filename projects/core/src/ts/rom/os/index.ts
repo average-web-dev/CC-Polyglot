@@ -50,7 +50,9 @@ if (label) klog('info', `Label: ${label}`);
 
 // Programs are found on PATH, modules on require.paths (like Node's NODE_PATH): separate, so a program may share a
 // module's name (the `redstone` program, the native `redstone` module).
-env.set('PATH', '/rom/os/bin:/rom/bin');
+// Programs of one kind of device live in /rom/bin/<device> and are on PATH only there.
+const deviceDir: Record<string, string | undefined> = { turtle: '/rom/bin/turtle', command: '/rom/bin/command' };
+env.set('PATH', [deviceDir[device], '/rom/os/bin', '/rom/bin'].filter((dir) => dir !== undefined).join(':'));
 require.paths = ['/rom/lib'];
 klog('ok', 'PATH: ' + env.get('PATH'));
 klog('ok', 'Module paths: ' + require.paths.join(', '));
