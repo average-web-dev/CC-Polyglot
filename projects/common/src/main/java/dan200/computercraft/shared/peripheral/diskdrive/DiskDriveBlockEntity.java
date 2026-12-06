@@ -301,6 +301,22 @@ public final class DiskDriveBlockEntity extends AbstractContainerBlockEntity imp
     }
 
     /**
+     * Remove the current disk's mount from {@code computer}. The disk stays in the drive; it is mounted again when
+     * the disk changes (or the drive is attached again).
+     *
+     * @return Whether there was a mount to remove.
+     */
+    boolean unmountDiskFor(IComputerAccess computer) {
+        synchronized (this) {
+            var info = computers.get(computer);
+            if (info == null || info.mountPath == null) return false;
+            computer.unmount(info.mountPath);
+            info.mountPath = null;
+            return true;
+        }
+    }
+
+    /**
      * Attach a computer to this disk drive. This sets up the {@link MountInfo} map and flags us to mount next tick. We
      * don't mount here, as that might require mutating the current stack.
      *

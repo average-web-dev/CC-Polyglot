@@ -8,7 +8,7 @@
 // stored in Java. The shell expands `$VAR` from here; programs can get/set too.
 //
 // PATH is an ordinary variable: the directories bash and child_process search for programs (the OS sets
-// /rom/os/bin:/rom/bin:/rom/games). Modules are searched on require.paths instead (like Node's NODE_PATH), so a program and a
+// [/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games). Modules are searched on require.paths instead (like Node's NODE_PATH), so a program and a
 // module may share a name (the `redstone` program, the native `redstone` module).
 
 const vars: Record<string, string> = {};

@@ -569,6 +569,8 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
+| `absorbUntil` / `transferUntil` (ROM, `turtle` + `turtle/promises`) | `side, amount` | loops the one-shot transfers (one tick apart) until `amount` moved or a transfer moves 0; returns the total |
+| `chargeToFull` / `drainEmpty` (ROM) | `side` | `absorbUntil(side, capacity − energy)` / `transferUntil(side, energy)` |
 | `getChargeRate` / `setChargeRate`, `getDischargeRate` / `setDischargeRate`, `getMaxChargeRate` / `getMaxDischargeRate` | – / `rate` | `number` / `void` |
 
 `if (turtle.forward())` is always truthy: test `.success`.

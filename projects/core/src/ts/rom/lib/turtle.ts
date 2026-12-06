@@ -6,7 +6,9 @@
 // `internal/turtle` (#62). Only on turtles: elsewhere `require('turtle')` fails with MODULE_NOT_FOUND. Every action
 // blocks until the turtle has done it; `turtle/promises` returns promises instead.
 
+import { validateInteger } from '/rom/lib/internal/validators';
 import native from 'internal/turtle';
+import system from 'system';
 
 export const absorbEnergy = native.absorbEnergy;
 export const attack = native.attack;
@@ -63,6 +65,51 @@ export const transferTo = native.transferTo;
 export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
+
+/** The natives take an int. */
+const MAX_AMOUNT = 2147483647;
+
+/** Ticks between two transfers (every one is limited by the server's charge / discharge rate). */
+const ENERGY_PERIOD = 1;
+
+/**
+ * Pull energy from the block on `side` until `amount` FE arrived or nothing moves any more (the source is dry, the
+ * turtle full or the rate 0). Returns the energy absorbed.
+ */
+export function absorbUntil(side: ComputerSide, amount: number): number {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
+    let total = 0;
+    while (total < amount) {
+        let moved = native.absorbEnergy(side, amount - total);
+        if (moved === 0) break;
+        total += moved;
+        system.sleep(ENERGY_PERIOD);
+    }
+    return total;
+}
+
+/** Push energy into the block on `side` until `amount` FE arrived there or nothing moves any more. */
+export function transferUntil(side: ComputerSide, amount: number): number {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
+    let total = 0;
+    while (total < amount) {
+        let moved = native.transferEnergy(side, amount - total);
+        if (moved === 0) break;
+        total += moved;
+        system.sleep(ENERGY_PERIOD);
+    }
+    return total;
+}
+
+/** Fill the turtle's energy store from the block on `side`; returns the energy absorbed. */
+export function chargeToFull(side: ComputerSide): number {
+    return absorbUntil(side, native.getEnergyCapacity() - native.getEnergy());
+}
+
+/** Empty the turtle's energy store into the block on `side`; returns the energy transferred. */
+export function drainEmpty(side: ComputerSide): number {
+    return transferUntil(side, native.getEnergy());
+}
 
 // The exports implement the module's public type (types/turtle.d.ts).
 type Exports<T extends TurtleModule> = T;

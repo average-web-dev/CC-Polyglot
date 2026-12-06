@@ -131,6 +131,9 @@ object TestHooks {
         Relay_Test::class.java,
         Speaker_Test::class.java,
         Turtle_Test::class.java,
+        Turtle_Programs_Test::class.java,
+        Devices_Test::class.java,
+        Pocket_Programs_Test::class.java,
     )
 
     /**

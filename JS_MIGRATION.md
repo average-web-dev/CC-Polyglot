@@ -447,7 +447,7 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
 #### Tier 2 — OS layer + shell (depends on Tier 0–1)
 
 - [x] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, boot menu (disks with `boot.js`), `require.paths`, the Node globals (`process`, `console`, timers, #34/#45), boots `/rom/os`
-- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
+- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
 - [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M7: completion from program `usage` metadata and `complete()` exports
 - [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M7
 
@@ -826,8 +826,8 @@ function absorbUntil(side: string, amount: number): number { /* loop absorbEnerg
 function transferUntil(side: string, amount: number): number { /* loop transferEnergy + sleep, stop on 0 */ }
 ```
 
-- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
-- [ ] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
+- [x] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
+- [x] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
 
 ---
 
@@ -1042,10 +1042,10 @@ Accept: gametests with several computers: messages, broadcast, hostname lookup, 
 
 ### M6 — Devices
 
-- [ ] **17.24** `equip` / `unequip` for turtles and pocket computers
-- [ ] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
+- [x] **17.24** `equip` / `unequip` for turtles and pocket computers
+- [x] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
   (15.1, 15.2)
-- [ ] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
+- [x] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
 
 Accept: gametests per turtle program (tunnel, excavate n×n and return, refuel, stop on bedrock / full inventory /
 low fuel with a clear message); pocket equip / unequip; on the wrong device `prog: requires a turtle`.

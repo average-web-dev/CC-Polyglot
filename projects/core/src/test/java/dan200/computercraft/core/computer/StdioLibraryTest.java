@@ -115,6 +115,12 @@ class StdioLibraryTest {
         run("programs.js");
     }
 
+    /** The programs of turtles, pocket and command computers on a standard computer (M6). */
+    @Test
+    void devicePrograms() {
+        run("devices.js");
+    }
+
     /** The config module and program, and the keys the ROM defines (#69). */
     @Test
     void config() {
