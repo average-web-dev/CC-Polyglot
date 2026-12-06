@@ -23,7 +23,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `rom/games/` | games, on `PATH` |
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
 | `rom/services/` | system service units (read by init; none shipped yet) |
-| `rom/man/` | long-form manual pages (planned) |
+| `rom/man/` | man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3); `rom/motd.txt` the tips |
+| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccRhino.commandManifest`) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
 ## Boot
@@ -63,8 +64,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | startup, autorun | services (`systemctl`) | M3 |
 | `settings`, `set` | `config` module + `config` program | M4 |
 | `rednet`, `gps` | `dgram`, `dns`, `rednet` helper, `gps` | M5 |
-| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | program `usage` metadata + `complete()` export | M7 |
-| `help` | `man`, `help` | M7 |
+| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | `export const command = util.defineCommand({…})` (completion handlers) | done (M7) |
+| `help` | `man`, `help` | done (M7) |
 | `cc.audio.dfpwm`, `speaker` | `Audio` (HTML), `audio`, `audio/dfpwm` | M9 |
 | `apis`, `pastebin`, `adventure`, `redirection`, `lua`, `import` (Lua) | — | dropped |
 
@@ -73,9 +74,10 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 - A program is a module in a `PATH` directory. It exports `main(args, cwd)` (may be `async`) or runs its top-level
   code; exit code = `process.exitCode` (0 ok, 1 error, 2 usage). Errors go to stderr as `<prog>: <message>`.
 - Event-driven programs (listeners, timers) end when nothing ref'd is left or on `process.exit()`.
-- **Planned (M7)**: programs that export `main` may export `usage = { description, args, options }` (options in `util.parseArgs` form). It
-  provides `-h`/`--help`, parsing (`util.parseArgs`), bash completion (plus an optional `export function
-  complete(args, ctx)` for dynamic values) and the man page. Every ROM program gets one.
+- Programs that export `main` export `command = util.defineCommand({ name, description, options, positionals,
+  subcommands, examples })` and parse with `command.parse(argv)`: typed arguments, `-h`/`--help`, usage errors
+  (`prog: message`, the usage, exit code 2), bash completion (built-in kinds `file`, `directory`, `program`,
+  `device`, or a function) and the man page. Every ROM program has one (see AGENTS.md, "Writing a program").
 - Reads stdin when no file argument is given (filters: `cat`, `grep`, `head`, …).
 
 ---
@@ -123,7 +125,7 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 | `vi` / `vim` | modal editor (#10), see below |
 | `js` | JavaScript REPL, see below |
 | `about`, `id`, `label`, `time`, `reboot`, `shutdown` | computer info and control |
-| `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `type`, `echo`, `clear` | files and output |
+| `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `echo`, `clear` | files and output (`type` is a bash builtin) |
 | `drive`, `mount` | where a path lives; disk mount points under `/mnt` |
 | `peripherals`, `monitor`, `redstone` | devices: list, run a program on a monitor / text scale, redstone signals |
 | `ps`, `kill`, `chvt`, `programs` | processes, virtual consoles, programs on `PATH` |
@@ -243,7 +245,9 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   `source`, `type`, `help`; completion from program metadata.
 - Job control (#59): `cmd &`, Ctrl+Z (stop), `jobs`, `fg [%n]`, `bg [%n]`, `wait`; `process.on('SIGTSTP' |
   'SIGCONT')`.
-- **`man`** `<name>` (paged; program metadata + `/rom/man/<name>.md`), **`help`** (topics, `help <name>` = `man`).
+- **`man`** `[-s 1|3] <name>` (paged; section 1: program metadata + `/rom/man/<name>.md`, section 3: modules,
+  `/rom/man/lib/<name>.md`; `man -k <word>` searches), **`help`** (the builtins; `help <builtin>`, else `man`).
+  Done (M7).
 - **`motd`**: `/etc/motd` (or a random tip from the ROM) shown when a console's shell starts (`motd.enabled`).
 - **`import`**: waits for files dropped onto the computer (`file_transfer`) and saves them in the working directory.
 
@@ -273,7 +277,7 @@ palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / r
 
 ## Config keys
 
-Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `edit.tabSize`. The rest are defined when their module arrives (`motd` with the login, `net` with M5 `dgram`, `gps` with M5).
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `motd.enabled` (`rom/lib/internal/shell/settings.ts`), `edit.tabSize`. The rest are defined when their module arrives (`net` with M5 `dgram`, `gps` with M5).
 
 | Key | Type | Default | Used by |
 |---|---|---|---|
