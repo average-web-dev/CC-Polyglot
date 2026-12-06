@@ -191,14 +191,16 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 
 #### M5 — networking
 
-- **`gps`** `locate` (prints `x y z`), `host [x y z]` (registers / runs the `gps-host` service; without coordinates
-  it locates itself first).
+- **`gps`** `locate [-t seconds]` (prints `x y z`), `host [x y z]` (stores `gps.position`, enables and starts the
+  `gps-host` service; without coordinates it locates itself first), `unhost`. Implemented.
 - **`wget`** `<url> [file]` (`-O file`, `-q`; the name from the URL otherwise), `wget run <url> [args…]`.
 - **`curl`** `<url>` with `-X method`, `-H header`, `-d data`, `-o file`, `-i` (headers), `-L`, `-s`; prints the body.
 - **`chat`** `host <name>` / `join <name> <nick>`: split screen (history above, input below), `/me /nick /users
   /help /quit`, keep-alive.
 - **`rednet-repeat`**: a service unit (no program in `bin`) relaying `dgram` / `rednet` traffic between modems.
-- `hostname [name]`, `ping <host|id>` (round trip over `dgram`).
+- `hostname [name]` (`/etc/hostname`), `ping [-c count] [-W seconds] <host|id>` (echo on port 7; exit 1 without a reply).
+  Implemented. `wget`, `curl`, `chat` implemented as specified above (`curl -f` exits 22 on an HTTP error; `chat` is
+  built on `rednet`: the host's `Room` relays, clients ping every 10 s and are dropped after 30 s; `/me /nick /users /help /quit`).
 
 #### M6 — devices (implemented)
 
@@ -273,15 +275,17 @@ palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / r
 
 ## Config keys
 
-Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `edit.tabSize`. The rest are defined when their module arrives (`motd` with the login, `net` with M5 `dgram`, `gps` with M5).
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `edit.tabSize`, `net.*`, `gps.*`. The rest are defined when their module arrives (`motd` with the login).
 
 | Key | Type | Default | Used by |
 |---|---|---|---|
 | `bash.aliases` | `Record<string, string>` | `{ dir: 'ls', copy: 'cp', move: 'mv', delete: 'rm', rs: 'redstone' }` | bash |
 | `bash.autocompleteHidden` | boolean | false | bash completion |
 | `motd.enabled` | boolean | true | console login |
-| `net.modems` | `'all' \| string[]` | `'all'` | `dgram` |
+| `net.modems` | `'all' \| string[]` | `'all'` | `dgram` (device ids of the modems to use) |
+| `net.timeout` | number (s) | 1 | `dns` lookups, `rednet.lookup` |
 | `gps.timeout` | number (s) | 2 | `gps.locate` |
+| `gps.position` | `number[]` | `[]` | `gps-host`: the modem's `[x, y, z]` |
 | `edit.tabSize` | number | 4 | `edit` |
 
 ## Events used by the ROM

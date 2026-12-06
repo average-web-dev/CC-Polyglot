@@ -858,16 +858,41 @@ Program `config [list [prefix] | get <key> | set <key> <value> | unset <key>] [-
 
 ### Networking (M5)
 
-- **`dgram`** (Node) over modems: `createSocket()`, `bind(port)`, `send(msg, port, address)`, `on('message',
-  (msg, rinfo) => …)`, `close()`, `setBroadcast`; the address is a computer id, the port a modem-level port
-  (0–65535) that is independent of the raw modem channels; messages are structured-cloneable values. Which modems are
-  used is picked by the OS (`/dev/modem*`, all open by default; configurable).
-- **`dns`** (Node): `lookup(hostname)` / `promises.lookup` resolve a computer's hostname (`/etc/hostname`, defaults to
-  the label) to its id, by asking the network (and a local `/etc/hosts`).
-- **`rednet`**: a thin helper over both for message-style code: `send(id, message, protocol?)`, `broadcast`,
-  `receive({ protocol?, timeout? })` (blocking; `rednet/promises`), `on('message')`, `host(protocol, name)` /
-  `lookup(protocol, name?)`. Not wire-compatible with CC: Tweaked.
-- **`gps`**: `locate({ timeout? })` → `Point | null`; hosts are the service `gps-host`.
+Implemented (#70). All traffic of `dgram`, `dns`, `rednet` and `gps` is *datagrams* on **one modem channel**
+(`CHANNEL` 65533, kept open on every modem the computer uses, so a repeater needs a single channel); the address, the
+ports and the rest are in the message: `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` (`rom/lib/internal/net.ts`).
+`(src, id)` names a datagram, so copies (a repeater's, two modems on one network) are delivered once. Only modems on
+the computer's own sides send and listen; `net.modems` (config, `'all'` by default) narrows them to some device ids.
+
+- **`dgram`** (Node): `createSocket('udp4' | { reuseAddr, signal }, listener?)`, `bind(port?, cb?)`, `send(msg, port,
+  address?, cb?)` (also Node's `(msg, offset, length, port, address, cb)`), `on('message', (msg, rinfo) => …)`, `close`,
+  `address()`, `setBroadcast`, `setTTL`, `ref`/`unref`. The address is a computer id (number or numeric string), a
+  hostname (looked up with `dns`) or `dgram.BROADCAST` (`'broadcast'`; needs `setBroadcast(true)`, else `EACCES`).
+  Ports are 0–65535, `bind(0)` takes a free one ≥ 49152; `EADDRINUSE` unless both sockets use `reuseAddr`. A message
+  is any plain value (string, number, array, object, `Uint8Array`) and arrives as it was sent; `rinfo` is `{ address
+  (the sender's id as a string), family: 'computer', port, size, distance }` (`distance`: blocks between the modems,
+  null for another dimension or the same computer). Sending to the own id or broadcasting also reaches the other
+  sockets of the computer (not the sender itself). A bound socket keeps the program alive (`unref()` lets it end) and
+  is released when the program ends. `ttl` (default 8, `setTTL`) is how many repeaters may pass a datagram on; `ENETUNREACH`
+  without a modem.
+- **`dns`** (Node): `lookup(hostname, { all?, timeout? }?, cb)` and `dns/promises` / `dns.promises.lookup`: an id (`'12'`),
+  `localhost` and the own hostname, `/etc/hosts` (`<id> <name> [alias…]`), then the network (a broadcast query to port 53,
+  answered by every computer's OS: `internal/netd`; `net.timeout`, 1 s, bounds the wait). The result is `{ address: '12',
+  family: 0 }`; failure is `ENOTFOUND`. The hostname is `/etc/hostname` (first line), else the label (blanks → `-`),
+  else `computer-<id>` (`os.hostname()` and `hostname` agree). The OS also answers echo requests on port 7 (`ping`).
+- **`rednet`** (own design, not wire-compatible with CC: Tweaked): `send(idOrHostname, message, protocol?)` → whether it
+  went out, `broadcast(message, protocol?)`, `receive({ protocol?, from?, timeout? })` → `{ sender, message, protocol,
+  distance }` or `null` after the timeout, `on('message', listener)` / `off` (take the messages nobody `receive`s; else
+  they queue, the last 256), `host(protocol, name)` / `unhost`, `lookup(protocol, name?, { timeout? })` (an id or
+  `undefined`; without a name, an array of all). `rednet/promises` has `send`, `broadcast`, `receive`, `lookup` as
+  promises. One socket per program on port 1024 (`reuseAddr`).
+- **`gps`**: `locate({ timeout? })` → `Point | null` (`gps/promises` too). Hosts answer a broadcast on port 65534 with their
+  position; the client trilaterates from the modem distances (CC's algorithm: three hosts give two mirrored answers, a
+  fourth decides; a client in the plane of three hosts gets one). GPS datagrams carry `ttl` 0 (a repeater would change the
+  distances). Hosts are the service `gps-host` (unit `/rom/services/gps-host.json`, not enabled by default; program
+  `/rom/os/sbin/gps-host`, position from the config key `gps.position`).
+- **`/rom/os/sbin/`** holds the programs of services (not on `PATH`): `gps-host`, `rednet-repeat`. ROM data files
+  (`.json`, the units) are copied next to the compiled `.js` (`"ccRhino": { "copyJson": true }` in the ROM's tsconfig).
 
 ### Audio (M9)
 
