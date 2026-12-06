@@ -18,7 +18,7 @@ import readline from 'readline';
 import { Key } from '/rom/lib/tty';
 import * as tty from '/rom/lib/internal/tty';
 import { spawnSync } from '/rom/lib/child_process';
-import { programNames } from '/rom/lib/internal/path';
+import { programNames, resolveProgram } from '/rom/lib/internal/path';
 
 import system   from 'system';
 import fs       from 'fs';
@@ -83,6 +83,12 @@ const formatError = tty.formatError;
 /** Exit code of the last program (0 unless it failed or called process.exit). */
 let lastExitCode = 0;
 
+/** Whether this is the interactive shell (job control: each command in a process group of its own). */
+let interactive = false;
+
+/** Jobs stopped with Ctrl+Z, oldest first (`fg` continues the last one). Job control proper is M7's (#59). */
+const stoppedJobs: { job: tty.Job; command: string }[] = [];
+
 /** `bash`: the interactive shell on this program's TTY; `bash -c "<line>"`: run one command line and exit. */
 export function main(args: string[]): void {
     if (args[0] === '-c') {
@@ -90,30 +96,88 @@ export function main(args: string[]): void {
         process.exitCode = lastExitCode;
         return;
     }
-    // A shell outlives Ctrl+C at its prompt; the keys reach the programs it runs instead.
-    tty.current().shell = true;
+    interactive = true;
     start();
 }
 
 /**
- * Run a program in the foreground, on the shell's TTY (child_process.spawnSync). Bare names ('ls') are looked up on
- * PATH, paths ('/', './', '../') against the working directory. Programs are loaded with `require.uncached`,
- * so their top-level code runs on every invocation and edits take effect immediately. The program runs as a job of its
- * own (see /rom/lib/internal/tty): its own thread, `process.argv` = ['bash', path, ...args], a working directory of
- * its own (it starts in the shell's), a fresh stdin. It keeps running while it has ref'd pending work, as a Node
- * process would (#46); when it ends, everything it left behind is discarded. A program that fails is reported on the
- * TTY (Ctrl+C: "Terminated"). Returns false only if the program itself was not found.
+ * Run a program in the foreground, with the shell's streams. Bare names ('ls') are looked up on PATH, paths ('/',
+ * './', '../') against the working directory. Programs are loaded with `require.uncached`, so their top-level code
+ * runs on every invocation and edits take effect immediately. The program runs as a job of its own (see
+ * /rom/lib/internal/tty): its own thread, `process.argv` = ['bash', path, ...args], a working directory of its own (it
+ * starts in the shell's), a fresh stdin. The interactive shell runs it in a process group of its own and makes it the
+ * TTY's foreground (Ctrl+C sends it SIGINT, Ctrl+Z stops it and gives the TTY back); `bash -c` runs it in its own
+ * group (child_process.spawnSync). It keeps running while it has ref'd pending work, as a Node process would (#46);
+ * when it ends, everything it left behind is discarded. A program that fails is reported on its stderr. Returns false
+ * only if the program itself was not found.
  */
 export function run(path: string, ...args: string[]): boolean {
-    let result = spawnSync(path, args, { stdio: 'inherit' });
-    if (result.error !== undefined) return false;
-    lastExitCode = result.status ?? 1;
+    if (!interactive) {
+        let result = spawnSync(path, args, { stdio: 'inherit' });
+        if (result.error !== undefined) return false;
+        lastExitCode = result.status ?? 1;
+        if (result.signal !== null) lastExitCode = 128 + system.Signal[result.signal as SignalName];
+        return true;
+    }
+    let resolved: string;
+    try {
+        resolved = resolveProgram(path, process.cwd());
+    } catch {
+        return false;
+    }
+    let self = tty.current();
+    let job = tty.createJob({ stdin: self.stdin, stdout: self.stdout, stderr: self.stderr },
+        ['bash', '/' + resolved.replace(/^\/+/, '')].concat(args), process.cwd(), { group: true });
+    finished(job, [path, ...args].join(' '), tty.runForeground(job, resolved, args));
     return true;
+}
+
+/** A foreground job ended or stopped: remember its status, and a stopped job for `fg`. */
+function finished(job: tty.Job, command: string, result: tty.ForegroundResult): void {
+    lastExitCode = result.code;
+    if (!result.stopped) return;
+    stoppedJobs.push({ job, command });
+    if (tty.cursorColumn() > 0) process.stdout.write('\n');
+    console.log(`[${stoppedJobs.length}]+  Stopped                 ${command}`);
+}
+
+/** How long a stopped job that survived SIGHUP may run on after the shell closed, before it is killed. */
+const HANGUP_GRACE_MS = 1000;
+
+/**
+ * The shell closes (`exit`, Ctrl+D): its stopped jobs get SIGHUP and then SIGCONT, as Linux does for orphaned stopped
+ * process groups (a SIGHUP listener of a stopped job only runs once it continues). A job still running after a short
+ * grace is killed, as the shell's jobs belong to it and its console must come back.
+ */
+function hangUpStoppedJobs(): void {
+    let jobs = stoppedJobs.splice(0).map((entry) => entry.job);
+    if (jobs.length === 0) return;
+    for (let job of jobs) {
+        tty.killGroup(job.pgid, 'SIGHUP');
+        tty.killGroup(job.pgid, 'SIGCONT');
+    }
+    setTimeout(() => {
+        for (let job of jobs) if (job.result === undefined) tty.killGroup(job.pgid, 'SIGKILL');
+    }, HANGUP_GRACE_MS);
+}
+
+/** `fg [n]`: continue a stopped job (the last one, or number n) in the foreground. */
+function foregroundJob(args: string[]): void {
+    let index = args[0] === undefined ? stoppedJobs.length - 1 : Number(args[0].replace(/^%/, '')) - 1;
+    let entry = stoppedJobs[index];
+    if (entry === undefined) {
+        console.error(`bash: fg: ${args[0] ?? 'current'}: no such job`);
+        lastExitCode = 1;
+        return;
+    }
+    stoppedJobs.splice(index, 1);
+    console.log(entry.command);
+    finished(entry.job, entry.command, tty.continueForeground(entry.job));
 }
 
 // ── Tab completion ───────────────────────────────────────────────────────────
 
-const BUILTINS = ['cd', 'exit', 'export', 'unset', 'env'];
+const BUILTINS = ['cd', 'exit', 'export', 'unset', 'env', 'fg'];
 
 /** Command names: the builtins and the programs on PATH. */
 function completeCommand(prefix: string): string[] {
@@ -197,20 +261,29 @@ export function start(): void {
         if (!rl.closed) prompt();
     });
 
-    rl.on('SIGINT', () => {
+    let interrupt = () => {
         // Like bash: show ^C, drop the line and start a new prompt.
         rl.write(null, { ctrlKey: true, code: Key.KEY_E });
         process.stdout.write('^C');
         rl.clearLine();
         rl.historyIndex = -1;
         prompt();
-    });
+    };
+    rl.on('SIGINT', interrupt);
+    // An interactive shell outlives SIGINT (the terminate button at its prompt) and ignores SIGTSTP and SIGQUIT, as bash
+    // does; Ctrl+C and Ctrl+Z reach the programs it runs in the foreground instead.
+    process.on('SIGINT', () => { if (!rl.closed) interrupt(); });
+    process.on('SIGTSTP', () => { /* ignored */ });
+    process.on('SIGQUIT', () => { /* ignored */ });
 
     // A promise rejected without a handler fails the program that created it (and is printed like any program error,
     // see run()). Rejections nobody owns anymore — the program already returned, or shell-level code — arrive here.
     let onRejection = (error: Error) => console.error(formatError('<promise>', error));
     system.on('unhandled_rejection', onRejection);
-    rl.on('close', () => { system.off('unhandled_rejection', onRejection); });
+    rl.on('close', () => {
+        system.off('unhandled_rejection', onRejection);
+        hangUpStoppedJobs();
+    });
 
     prompt();
 }
@@ -252,9 +325,15 @@ function processLine(line: string, rl: Interface | null): void {
 
     if (cmd === 'exit') {
         if (rl !== null) {
+            // Its 'close' hangs up the stopped jobs (Ctrl+D on an empty line closes it too).
             rl.close();
             process.stdout.write(tty.CSI.hideCursor);
         }
+        return;
+    }
+
+    if (cmd === 'fg' && interactive) {
+        foregroundJob(args);
         return;
     }
 

@@ -109,6 +109,18 @@ class StdioLibraryTest {
         run("processes.js");
     }
 
+    /** Job stdio as pipes, signals, process groups, stop / continue, per-job environments (#68). */
+    @Test
+    void jobs() {
+        run("jobs.js");
+    }
+
+    /** Services: units, the service module, restart policies, logs, systemctl (#68). */
+    @Test
+    void services() {
+        run("services.js");
+    }
+
     /** The small programs in /rom/os/bin (#7). */
     @Test
     void programs() {

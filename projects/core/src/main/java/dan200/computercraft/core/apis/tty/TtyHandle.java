@@ -36,7 +36,10 @@ public final class TtyHandle {
         this.queue = queue;
         this.tty = tty;
         this.resizable = resizable;
-        stdin = new PipeHandle(queue, tty.stdin(), tty::input);
+        stdin = new PipeHandle(queue, tty.stdin(), data -> {
+            tty.input(data);
+            return true;
+        });
         stdout = new PipeHandle(queue, tty.stdout(), tty.stdout()::write);
         stderr = new PipeHandle(queue, tty.stderr(), tty.stderr()::write);
     }
@@ -135,6 +138,18 @@ public final class TtyHandle {
     public @Nullable Integer getCursorColumn() {
         var column = tty.column();
         return column < 0 ? null : column;
+    }
+
+    /**
+     * The escape sequences that switch on the modes programs asked the device showing this TTY for and that are on now
+     * (alternate screen, mouse reports, bracketed paste): job control saves them when a program is stopped and writes
+     * them again when it continues.
+     *
+     * @return The sequences (empty if none is on), or {@code undefined} for a virtual TTY.
+     */
+    @ScriptFunction(undefinedIfNull = true)
+    public @Nullable String getModes() {
+        return tty.modes();
     }
 
     /**

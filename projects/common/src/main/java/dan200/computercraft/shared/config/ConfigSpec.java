@@ -44,6 +44,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> jsMaxStringLength;
     public static final ConfigFile.Value<Integer> jsMaxArrayBufferSize;
     public static final ConfigFile.Value<Integer> advancedConsoles;
+    public static final ConfigFile.Value<Integer> pipeCapacity;
 
     public static final ConfigFile.Value<Boolean> httpEnabled;
     public static final ConfigFile.Value<Boolean> httpWebsocketEnabled;
@@ -210,6 +211,13 @@ public final class ConfigSpec {
                     The number of virtual consoles on the screen of an advanced computer (switched
                     with Alt+1 ... Alt+9). Normal computers always have one.""")
                 .defineInRange("advanced_consoles", CoreConfig.advancedConsoles, 1, 9);
+
+            pipeCapacity = builder
+                .comment("""
+                    How many characters a pipe between programs (or a virtual terminal's output)
+                    buffers before its writer is held back. A pipe never holds more than four times
+                    this; further writes are dropped.""")
+                .defineInRange("pipe_capacity", CoreConfig.pipeCapacity, 1024, 16 * 1024 * 1024);
 
             builder.pop();
         }
@@ -446,6 +454,7 @@ public final class ConfigSpec {
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
         CoreConfig.jsMaxArrayBufferSize = jsMaxArrayBufferSize.get();
         CoreConfig.advancedConsoles = advancedConsoles.get();
+        CoreConfig.pipeCapacity = pipeCapacity.get();
 
         // Update our log filter if needed.
         var logFilter = MarkerFilter.createFilter(

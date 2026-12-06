@@ -84,6 +84,10 @@ class TtyTest {
         assertTrue(pipe.isFlowing());
         pipe.write("b");
         pipe.writeEof();
+        assertEquals(1, pushed.size(), "one push at a time");
+        pipe.acknowledge();
+        assertEquals(2, pushed.size());
+        pipe.acknowledge();
         assertEquals(3, pushed.size());
         assertEquals("a", pushed.get(0).data());
         assertEquals("b", pushed.get(1).data());
@@ -102,9 +106,27 @@ class TtyTest {
         pipe.setFlow(pushed::add);
         pipe.write("x");
         pipe.end();
+        pipe.acknowledge();
         assertEquals(2, pushed.size());
         assertTrue(pushed.get(1).isEof());
         assertFalse(pipe.isFlowing(), "the flow stops after the end");
+    }
+
+    @Test
+    void an_unacknowledged_flow_fills_the_pipe() {
+        var pipe = new Pipe(4);
+        var pushed = new ArrayList<Pipe.Read>();
+        pipe.setFlow(pushed::add);
+        pipe.write("ab");
+        pipe.write("cdef");
+        assertEquals(1, pushed.size());
+        assertTrue(pipe.isFull(), "the reader has not taken the first push yet");
+        var drained = new boolean[1];
+        assertTrue(pipe.awaitDrain(() -> drained[0] = true));
+        pipe.acknowledge();
+        assertEquals("cdef", pushed.get(1).data());
+        assertFalse(pipe.isFull());
+        assertTrue(drained[0], "the writer is told that it may go on");
     }
 
     @Test

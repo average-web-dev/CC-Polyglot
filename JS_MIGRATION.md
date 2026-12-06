@@ -999,21 +999,43 @@ abort before and during a request, `fetch` and `WebSocket` against a local test 
 
 ### M3 — Process model and services
 
-- [ ] **17.11** Job stdio as streams instead of one TTY: a job has stdin / stdout / stderr, each a TTY, a pipe or a
+- [x] **17.11** Job stdio as streams instead of one TTY: a job has stdin / stdout / stderr, each a TTY, a pipe or a
   file stream, plus an optional controlling TTY; `process.stdout.isTTY` is false for pipes and files;
   `child_process` `stdio: 'pipe'` uses native pipes instead of a virtual TTY. Prerequisite of pipes (M7), service
-  logs and output capture.
-- [ ] **17.12** Signals, one mechanism: delivered to a process (job) with Node's default actions (terminate, stop,
+  logs and output capture. (`internal/stream`: `PipeReadStream` / `PipeWriteStream` / `FileWriteStream`, the
+  `tty` streams extend them; native `internal/pty.createPipe()`; `stdio` also as an array `[in, out, err]` of
+  `'pipe' | 'inherit' | 'ignore' | stream`, `detached`, `env` (per-job environment), `spawnSync` `input`; the
+  `columns` / `rows` options are gone. Pipes have a capacity (config `pipe_capacity`, 64 KiB): `write()` returns
+  false above it and `'drain'` follows, a blocking writer waits; `exec*` / `spawnSync` take Node's `maxBuffer`.
+  `process.stdin.destroy()` only drops the program's own listeners of the terminal. A program spawned onto a TTY
+  another session controls joins that session as a background group.)
+- [x] **17.12** Signals, one mechanism: delivered to a process (job) with Node's default actions (terminate, stop,
   continue, ignore) and catchable with `process.on('SIGTERM' | 'SIGHUP' | 'SIGINT' | 'SIGTSTP' | 'SIGCONT')`;
   process groups and a foreground group per TTY (the line discipline sends Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`
   to it), replacing the "foreground = chain of `parallel.waitFor*`" rule; `process.kill` and `terminate` use it.
-- [ ] **17.13** Engine: stopping and continuing a thread tree (a `STOPPED` state: parked work stays parked, nothing
-  of it runs until `SIGCONT`), needed for Ctrl+Z.
-- [ ] **17.14** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs with
-  stdout / stderr appended to `/var/log/<name>.log`; restart policy with back-off and limit
-- [ ] **17.15** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
-  'reload')`, `ready()`)
-- [ ] **17.16** `systemctl` (`enable <program>` creates the unit)
+  (Signals `SIGHUP`, `SIGINT`, `SIGQUIT`, `SIGKILL`, `SIGUSR1/2`, `SIGTERM`, `SIGCONT`, `SIGSTOP`, `SIGTSTP` in
+  `system.Signal`; `process.kill(-pgid)`; Ctrl+Z is the new `tty_suspend` event; TTY input only reaches the
+  foreground group's listeners. The engine's own `terminate` handling stays for machines without the OS (gametest
+  bios) and is switched off by the OS init (`internal/tty.handleSignals()`). A program SIGINT ended is not reported
+  by the shell, as on Linux; bash got a minimal `fg` and "Stopped" (full job control: M7); closing the shell
+  (`exit`, Ctrl+D) sends its stopped jobs SIGHUP and SIGCONT. A stopped foreground job's alternate screen, mouse
+  reports and bracketed paste are switched off for the shell and back on with `fg`; a program that stops itself
+  stops at once.)
+- [x] **17.13** Engine: stopping and continuing a thread tree (a `STOPPED` state: parked work stays parked, nothing
+  of it runs until `SIGCONT`), needed for Ctrl+Z. (`JSThread.stopped`, `EventLoop.suspend` / `resumeThread`: work of
+  a stopped tree is held at the one place it would run (`EventLoop.run`, promise reactions, listeners), an interval
+  timer's missed ticks collapse into one, event deliveries are capped per thread (`HELD_EVENT_LIMIT`, the oldest are
+  dropped); another program started from a stopped one is not stopped with it; `internal/loop.stopContext` /
+  `continueContext` / `isStopped` / `post` / `postRoot`.)
+- [x] **17.14** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs with
+  stdout / stderr appended to `/var/log/<name>.log`; restart policy with back-off and limit (`internal/services`: a
+  manager thread, a child of the root thread; units also have `type: 'simple' | 'notify'`, `startTimeout`, `stopTimeout`; an `/etc` unit overrides
+  a ROM unit field by field; logs carry `== <time> …` lifecycle lines and rotate at 32 KiB to `<name>.log.1`. No
+  system units are shipped yet: the build only copies `.ts` from the ROM sources.)
+- [x] **17.15** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
+  'reload')`, `ready()`) (also `restart`, `reload`, `enable`, `disable`, `logs`, `current`, `off`; `service/promises`)
+- [x] **17.16** `systemctl` (`enable <program>` creates the unit) (`/rom/os/bin/systemctl`; `ps` shows PGID, STAT,
+  `?` for no TTY and the service; `kill` takes every signal and `-- -<pgid>`)
 
 Accept: an enabled service runs before the first shell; start / stop / restart / status / enable / disable / list /
 logs work; on-failure restarts with back-off and gives up; stop ends the process tree after `SIGTERM` handlers ran;

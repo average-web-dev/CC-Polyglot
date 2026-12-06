@@ -423,6 +423,8 @@ final class JSPromises {
         return function(cx, new NativeFunction("", 1, (c, s, thisObj, args) -> {
             // A stopped thread's reaction never runs; a promise that never settles discards the rest of its chain.
             if (owner.isDead()) return deferred(c).promise();
+            // A stopped thread's reaction waits until the thread is continued.
+            if (owner.isSuspended()) return eventLoop.holdReaction(c, s, this, owner, fn, thisObj, args);
             return eventLoop.callAs(owner, c, s, fn, thisObj, args);
         }));
     }

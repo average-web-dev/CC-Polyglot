@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/os/index.ts — OS init layer ("kernel")
-// Responsibilities: boot log, device detection, PATH setup, shell handoff.
+// Responsibilities: boot log, device detection, PATH setup, services, shell handoff.
 // Everything after this (aliases, autorun, completion) is bash's or future layers' job.
 
 import system from 'system';
@@ -16,6 +16,7 @@ import { CSI } from '/rom/lib/tty';
 import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
 import { pathFor } from '/rom/lib/internal/path';
+import * as services from '/rom/lib/internal/services';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -48,6 +49,9 @@ klog('ok', `Computer ${system.getComputerID()} - ${device}`);
 
 const label = system.getComputerLabel();
 if (label) klog('info', `Label: ${label}`);
+
+// Ctrl+C / Ctrl+Z become signals for the foreground process group of a TTY.
+jobs.handleSignals();
 
 // Programs are found on PATH, modules on require.paths (like Node's NODE_PATH): separate, so a program may share a
 // module's name (the `redstone` program, the native `redstone` module).
@@ -88,6 +92,15 @@ system.on('tty_bell', () => {
         }
     }, 0);
 });
+
+// Services (units in /rom/services and /etc/services; `systemctl`) start before the first shell. A unit that fails
+// is reported and never holds up the boot.
+try {
+    let count = services.boot(klog);
+    klog('ok', `Services: ${count} started`);
+} catch (error: any) {
+    klog('fail', 'Cannot start the services: ' + (error?.message ?? error));
+}
 
 klog('ok', 'Kernel ready - handing off to shell');
 
@@ -138,8 +151,5 @@ system.on('tty_released', (id: number) => {
     }
     if (index === FIRST_CONSOLE || screen.getVisible() === index) ensureShell(index);
 });
-
-// // Run the user startup script if one exists; silently skip if absent.
-// if (fs.existsSync('/startup.js') || fs.existsSync('/startup')) child_process.run('/startup');
 
 ensureShell(screen.getVisible());

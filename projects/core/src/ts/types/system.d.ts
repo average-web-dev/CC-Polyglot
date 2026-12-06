@@ -11,27 +11,48 @@ interface ProcessInfo {
     readonly pid: number;
     /** The pid of the program that started it (0: the OS). */
     readonly ppid: number;
+    /** Its process group: signalled together (a shell runs each command in one; Ctrl+C reaches the foreground one). */
+    readonly pgid: number;
+    /** Its session (a shell's, a service's, a program's on another TTY). */
+    readonly sid: number;
     /** Its arguments (process.argv): ['bash', '/rom/os/bin/ls.js', …]. */
     readonly argv: readonly string[];
     /** Its working directory. */
     readonly cwd: string;
-    /** The native id of the TTY it runs on. */
-    readonly tty: number;
+    /** The native id of its controlling TTY, or null (a service, a detached program, the OS). */
+    readonly tty: number | null;
+    /** 'stopped' after SIGSTOP / SIGTSTP (Ctrl+Z), until SIGCONT. */
+    readonly state: "running" | "stopped";
+    /** The service it runs as, if it is one. */
+    readonly service?: string;
     /** When it started, in milliseconds since the epoch. */
     readonly startTime: number;
 }
 
 /**
- * The signals for process.kill() / child.kill() / kill, by name, as on Linux (a constant group like Dye):
- * `process.kill(pid, Signal.SIGKILL)`. A program a signal ends exits with 128 + its number.
+ * The signals for process.kill() / child.kill() / kill, by name, with their numbers on Linux (a constant group like
+ * Dye): `process.kill(pid, Signal.SIGKILL)`. A program a signal ends exits with 128 + its number. A program may listen
+ * to all but SIGKILL and SIGSTOP (process.on('SIGTERM', …)), which replaces the default action.
  */
 interface SignalMap {
-    /** Interrupt (as Ctrl+C): exit code 130, "Interrupted". */
+    /** Hangup (a service's reload): ends the program, "Hangup". */
+    readonly SIGHUP: 1;
+    /** Interrupt (Ctrl+C): ends the program (exit code 130); the shell reports nothing. */
     readonly SIGINT: 2;
-    /** Kill: exit code 137, "Killed"; process.on('exit') listeners do not run. */
+    /** Quit: ends the program, "Quit". */
+    readonly SIGQUIT: 3;
+    /** Kill: ends it at once (exit code 137, "Killed"); cannot be caught, process.on('exit') listeners do not run. */
     readonly SIGKILL: 9;
-    /** Terminate (the default): exit code 143, "Terminated". */
+    readonly SIGUSR1: 10;
+    readonly SIGUSR2: 12;
+    /** Terminate (the default of kill): exit code 143, "Terminated". */
     readonly SIGTERM: 15;
+    /** Continue a stopped program. */
+    readonly SIGCONT: 18;
+    /** Stop the program until SIGCONT; cannot be caught. */
+    readonly SIGSTOP: 19;
+    /** Stop request (Ctrl+Z): stops the program unless it listens. */
+    readonly SIGTSTP: 20;
 }
 
 /** A signal number (one of the Signal values), like a numeric enum. */
@@ -46,7 +67,7 @@ interface SystemEventMap {
 }
 
 interface SystemModule extends SystemAPI {
-    /** The signals: Signal.SIGTERM (15), Signal.SIGINT (2), Signal.SIGKILL (9). */
+    /** The signals: Signal.SIGTERM (15), Signal.SIGINT (2), Signal.SIGKILL (9), …. */
     readonly Signal: SignalMap;
     /** A time of day (hours 0–24, default: system.time()) as "6:30 PM", or with `hour12` false as "18:30". */
     formatTime(time?: number, hour12?: boolean): string;

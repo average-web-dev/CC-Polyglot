@@ -7,8 +7,10 @@ package dan200.computercraft.core.apis.tty;
 import dan200.computercraft.api.scripting.IComputerAPI;
 import dan200.computercraft.api.scripting.ScriptException;
 import dan200.computercraft.api.scripting.ScriptFunction;
+import dan200.computercraft.core.CoreConfig;
 import dan200.computercraft.core.apis.IAPIEnvironment;
 import dan200.computercraft.core.apis.events.CoreEvents;
+import dan200.computercraft.core.tty.Pipe;
 import dan200.computercraft.core.tty.Tty;
 
 import java.util.Optional;
@@ -51,6 +53,23 @@ public class PtyAPI implements IComputerAPI {
         if (width < 1 || height < 1) throw new ScriptException("Size must be positive");
         var tty = new Tty(width, height);
         tty.setOnInterrupt(() -> environment.queueEvent(new CoreEvents.Terminate(tty.id())));
+        tty.setOnSuspend(() -> environment.queueEvent(new CoreEvents.TtySuspend(tty.id())));
         return new TtyHandle(environment::queueEvent, tty, true);
+    }
+
+    /**
+     * Create a pipe, as for a pipeline or a child's stdio: what is written to it is read at the other end, and
+     * {@code end()} closes it (readers get end of input once the buffered data is read). Unlike a TTY's pipes it has no
+     * line discipline and no device.
+     *
+     * @param capacity How many characters it buffers before it is full (default: the configured pipe capacity; at
+     *                 most the maximum string length), e.g. to hold a whole file read at once.
+     * @return The new pipe.
+     */
+    @ScriptFunction
+    public final PipeHandle createPipe(Optional<Integer> capacity) {
+        var size = Math.max(CoreConfig.pipeCapacity, Math.min(capacity.orElse(0), CoreConfig.jsMaxStringLength));
+        var pipe = new Pipe(size);
+        return new PipeHandle(environment::queueEvent, pipe, pipe::write);
     }
 }

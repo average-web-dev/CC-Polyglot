@@ -125,7 +125,9 @@ part of `assemble`.
 | Event loop (timers / IO / microtasks / yields / setImmediate) | `core/engine/EventLoop.java` |
 | Node timers (`setTimeout` & co., #45): native queue + `internal/loop` module, ROM `timers` / `timers/promises` | `core/engine/JSTimers.java`, `JSLoopModule.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
 | Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process` (`run`) | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
-| Green threads (`parallel` module), thread ownership/cancellation, Ctrl+C (terminate) | `core/engine/JSParallel.java`, `JSThread.java`, `JSTaskGroup.java`, `EventLoop.java` |
+| Green threads (`parallel` module), thread ownership/cancellation, stopping/continuing a thread tree (`JSThread.stopped`, `EventLoop.suspend`/`resumeThread`, held work) | `core/engine/JSParallel.java`, `JSThread.java`, `JSTaskGroup.java`, `EventLoop.java` |
+| Process model (#68): job streams (TTY / pipe / file), signals, process groups, sessions, foreground per TTY, Ctrl+Z | `src/ts/rom/lib/internal/tty.ts` (`Job`, `kill`, `killGroup`, `runForeground`), `internal/stream.ts`, `process.ts`, `child_process.ts`, `rom/bin/bash.ts`; native pipes `PtyAPI.createPipe` (capacity `CoreConfig.pipeCapacity`; `write()` false + `'drain'` via `pipe_drain`), Ctrl+Z `LineDiscipline` → `tty_suspend` |
+| Services (#68): units, manager, `service` module, `systemctl`, boot | `src/ts/rom/lib/internal/services.ts`, `rom/lib/service.ts` (+ `service/promises.ts`), `rom/os/bin/systemctl.ts`, `rom/os/index.ts`; types `src/ts/types/service.d.ts`; tests `src/test/ts/stdio/{jobs,services}.ts` |
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`) | `core/engine/JSRequire.java` (+ `REQUIRE_SETUP_JS` in `JSMachine`) |
 | Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable`, binary data ⇄ `Uint8Array`) | `core/engine/JSValues.java`, `JSArguments.java` |
 | Wrapping returned Java objects with script methods (handles, dynamic objects) | `core/engine/JSObjects.java` |
@@ -190,9 +192,13 @@ part of `assemble`.
   their names. ROM library code may import `internal/*` (e.g. `internal/events` for `queueMicrotask`); programs and
   tests with a ROM never do; engine tests without a ROM (`JSMachineBuilder`) use `internal/<name>`.
 - `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
-  `process(pid)` (`ProcessInfo`: pid, ppid, argv, cwd, tty, startTime) and `Signal` (`SIGINT` 2, `SIGKILL` 9,
-  `SIGTERM` 15) for `process.kill(pid, signal)` / `child.kill(signal)` (Node's names work too; exit code 128 +
-  number; no `'exit'` listeners after SIGKILL); the table lives in `internal/tty`. It is also the computer's **event
+  `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
+  state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
+  `SIGUSR2` 12, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) for `process.kill(pid | -pgid, signal)` /
+  `child.kill(signal)` (Node's names work too); the table lives in `internal/tty`. Signals (#68) have Node's default
+  actions — end with 128 + number (no `'exit'` listeners after SIGKILL), stop (`SIGSTOP`/`SIGTSTP`: the job's thread
+  tree is suspended, `internal/loop.stopContext`), continue — unless the program listens (`process.on('SIGTERM', …)`,
+  delivered by `internal/loop.post` into the program's thread; not SIGKILL/SIGSTOP). It is also the computer's **event
   bus** (`internal/events`): `system.on/once/off(event, listener)` (return the module), `system.emit`,
   `system.listenerCount`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
 - TTYs (#50): a TTY is native (`core/tty`): a pair of pipes (`Pipe`) plus a line discipline (cooked:
@@ -253,10 +259,17 @@ part of `assemble`.
   of the program's thread (`internal/loop.setContext(job, ttyId)`, inherited by every descendant thread, timer and
   listener, also after a parent returns), so `process` (stdin/stdout/stderr, argv, cwd, exitCode, pid) always means
   the calling program; a child's `chdir` does not move its shell. Programs are started through `child_process`
-  (`spawn`/`spawnSync`/`exec`/`execSync`; `stdio`: 'pipe' = fresh virtual TTY, 'inherit', or a TTY) or
-  `child_process.run(program, args, { tty?, cwd? })` (waits on the caller's TTY, returns the exit code; was `os.run`);
-  bash uses `spawnSync` (foreground, on its own TTY) and `bash -c` backs `exec`. A failing program is reported on
-  its own stderr. The OS layer (`rom/os/index.ts`) runs a shell on every shown console that no program uses (getty-like,
+  (`spawn`/`spawnSync`/`exec`/`execSync`; `stdio`: 'pipe' = native pipes, 'inherit', 'ignore', an array per stream,
+  or a TTY; `detached`, `env`, `input`) or `child_process.run(program, args, { tty?, cwd? })` (waits with the
+  caller's streams, returns the exit code; was `os.run`). A job's stdin/stdout/stderr are streams (#68: a TTY's, a
+  native pipe's, a file's — `internal/stream`; `isTTY` false for pipes and files) plus an optional controlling TTY
+  (`job.tty`), and it has its own environment, a process group and a session. Every TTY has a foreground process group
+  (`internal/tty.setForeground`): only its listeners get the TTY's input, Ctrl+C sends it SIGINT, Ctrl+Z SIGTSTP.
+  Interactive bash runs each command as a job in a new group in the foreground (`runForeground`; a stopped one is
+  reported and `fg` continues it); non-interactive bash (`bash -c`, backing `exec`) uses `spawnSync`. A failing
+  program is reported on its own stderr (not one SIGINT ended). Services (#68) are jobs of the service manager
+  (`internal/services`, started by init before the first shell): own session, no TTY, stdout/stderr appended to
+  `/var/log/<name>.log`; units in `/rom/services` / `/etc/services`, `service` module, `systemctl`. The OS layer (`rom/os/index.ts`) runs a shell on every shown console that no program uses (getty-like,
   `console_show` / `tty_released` events; `chvt`); see job lifetime below. `readline.Interface#question` without a callback **blocks**; `readline/promises` returns a promise (hand-written —
   the engine's generated `/promises` modules exist only for native modules).
 - Timers (#45): `setTimeout` & co. are ROM TypeScript (`/rom/lib/timers`, `timers/promises`) over a native queue
@@ -311,12 +324,13 @@ part of `assemble`.
   for `IFunction`s / `IDynamicObject` methods everything not declared otherwise (`IFunction.nonYielding(fn)`,
   `IDynamicObject.isNonYielding(i)`).
 - Concurrency: `require('parallel')` is native (green threads). Every parked continuation, listener, microtask and
-  `setImmediate` belongs to a thread; stopping a thread discards them. Ctrl+C typed on a TTY in cooked mode (as on
-  Linux: `Tty.setOnInterrupt` → `terminate` event carrying the TTY id; the GUI's terminate button sends the visible
-  console's; there is no Ctrl+T any more; in raw mode Ctrl+C is just the key `\x03`) raises `Error("Terminated")` in
-  the foreground of the programs on that TTY: a thread is in the foreground if every thread up to its program's thread
-  (the one with a context) is waited for by `parallel.waitFor*` (`JSThread.isForeground`); a shell job (`job.shell`)
-  survives it at its prompt. There is deliberately **no** public `pullEvent`/`queueEvent`.
+  `setImmediate` belongs to a thread; stopping a thread discards them; a *stopped* (suspended) thread tree keeps them
+  held until it is continued. Ctrl+C typed on a TTY in cooked mode (as on Linux: `Tty.setOnInterrupt` → `terminate`
+  event carrying the TTY id; the GUI's terminate button sends the visible console's; there is no Ctrl+T any more; in
+  raw mode Ctrl+C is just the key `\x03`) is SIGINT for the TTY's foreground process group; Ctrl+Z (`tty_suspend`)
+  is SIGTSTP. The OS handles `terminate` itself (init calls `internal/tty.handleSignals()`, which calls
+  `internal/loop.handleSignals()`); without the OS (engine tests, the gametest bios) the engine still raises
+  `Error("Terminated")` in the threads waited for by `parallel.waitFor*` (`JSThread.isForeground`). There is deliberately **no** public `pullEvent`/`queueEvent`.
 - Events: native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
   listeners on a later tick (listeners may block; blocked calls waiting for the event are woken). `system.emit(name,
   ...args)` delivers *script-defined* events synchronously (Node semantics, returns "had listeners"); native names

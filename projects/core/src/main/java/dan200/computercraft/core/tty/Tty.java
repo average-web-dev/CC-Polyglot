@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -34,8 +35,10 @@ public final class Tty {
     private int columns;
     private int rows;
     private @Nullable Runnable onInterrupt;
+    private @Nullable Runnable onSuspend;
     private @Nullable Runnable onResize;
     private @Nullable IntSupplier column;
+    private @Nullable Supplier<String> modes;
     private @Nullable IntUnaryOperator palette;
 
     /**
@@ -58,7 +61,7 @@ public final class Tty {
         this.colour = colour;
         this.columns = columns;
         this.rows = rows;
-        discipline = new LineDiscipline(stdin, stdout::write, this::interrupt);
+        discipline = new LineDiscipline(stdin, stdout::write, this::interrupt, this::suspend);
     }
 
     /** The id of this TTY, unique within the server. */
@@ -145,6 +148,11 @@ public final class Tty {
         this.onInterrupt = onInterrupt;
     }
 
+    /** Called for Ctrl+Z in cooked mode, while the input is processed (so it must not call back into this TTY). */
+    public synchronized void setOnSuspend(@Nullable Runnable onSuspend) {
+        this.onSuspend = onSuspend;
+    }
+
     /** Where the attached device reports its cursor column ({@code null}: none). */
     public synchronized void setColumnSource(@Nullable IntSupplier column) {
         this.column = column;
@@ -157,6 +165,20 @@ public final class Tty {
             column = this.column;
         }
         return column == null ? -1 : column.getAsInt();
+    }
+
+    /** Where the attached device reports the modes programs switched on ({@link TerminalEmulator#modes()}). */
+    public synchronized void setModeSource(@Nullable Supplier<String> modes) {
+        this.modes = modes;
+    }
+
+    /** The sequences that switch on the modes the attached device has on now, or {@code null} for a virtual TTY. */
+    public @Nullable String modes() {
+        Supplier<String> modes;
+        synchronized (this) {
+            modes = this.modes;
+        }
+        return modes == null ? null : modes.get();
     }
 
     /** Where the attached device reports the colour each ANSI colour index shows ({@code null}: none). */
@@ -180,6 +202,11 @@ public final class Tty {
 
     private void interrupt() {
         var callback = onInterrupt;
+        if (callback != null) callback.run();
+    }
+
+    private void suspend() {
+        var callback = onSuspend;
         if (callback != null) callback.run();
     }
 }

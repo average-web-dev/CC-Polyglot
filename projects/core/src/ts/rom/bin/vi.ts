@@ -49,4 +49,6 @@ export function main(args: string[], cwd: string): void {
     stdin.on('paste', (paste) => { update(() => { editor.handlePaste(paste.text); }); });
     stdin.on('mouse', (mouse) => { update(() => { editor.handleMouse(mouse); }); });
     stdout.on('resize', () => { update(() => { view.invalidate(); }); });
+    // Continued after Ctrl+Z (fg): the alternate screen is blank again.
+    process.on('SIGCONT', () => { update(() => { view.invalidate(); }); });
 }

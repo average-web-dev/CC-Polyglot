@@ -4,6 +4,7 @@
 
 package dan200.computercraft.core.engine;
 
+import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
 
 /**
@@ -27,7 +28,14 @@ import org.mozilla.javascript.*;
  *   running program's TTY, argv and directory there. A thread with a context is where a program's foreground starts
  *   (see {@link JSThread#isForeground()}).</li>
  *   <li>{@code exitContext(error)}: end the calling program at once — the thread that set its context fails with
- *   {@code error} ({@link EventLoop#exitContext}); {@code process.exit} uses it.</li>
+ *   {@code error} ({@link EventLoop#exitContext}); {@code process.exit} uses it. {@code failContext(context, error)}
+ *   does the same for another program ({@code process.kill}).</li>
+ *   <li>Job control (#68): {@code stopContext(context)} / {@code continueContext(context)} stop and continue the
+ *   program's thread tree ({@link EventLoop#suspend}, {@code SIGSTOP} / {@code SIGCONT}), {@code isStopped(context)};
+ *   {@code post(context, fn) → boolean} runs {@code fn} soon as a strand of the program's thread (it may block; signal
+ *   handlers, service work); {@code postRoot(fn)} does so in the root thread (threads it spawns outlive the caller,
+ *   e.g. the service manager); {@code handleSignals()} tells the engine that the ROM delivers {@code terminate} (Ctrl+C)
+ *   itself ({@link EventLoop#handleSignals}).</li>
  * </ul>
  */
 final class JSLoopModule {
@@ -125,6 +133,38 @@ final class JSLoopModule {
             if (args.length < 1 || args[0] == null || args[0] == Undefined.instance) return false;
             return eventLoop.failContext(args[0], args.length < 2 ? Undefined.instance : args[1]);
         }));
+        put(cx, scope, module, new NativeFunction("stopContext", (c, s, args) -> {
+            var thread = contextThread(eventLoop, args);
+            return thread != null && eventLoop.suspend(thread);
+        }));
+        put(cx, scope, module, new NativeFunction("continueContext", (c, s, args) -> {
+            var thread = contextThread(eventLoop, args);
+            return thread != null && eventLoop.resumeThread(thread);
+        }));
+        put(cx, scope, module, new NativeFunction("isStopped", (c, s, args) -> {
+            var thread = contextThread(eventLoop, args);
+            return thread != null && thread.stopped;
+        }));
+        put(cx, scope, module, new NativeFunction("post", (c, s, args) -> {
+            if (args.length < 2 || !(args[1] instanceof Callable fn)) {
+                throw ScriptRuntime.typeError("bad argument #2 (function expected, got " + typeOf(args, 1) + ")");
+            }
+            var thread = contextThread(eventLoop, args);
+            if (thread == null) return false;
+            eventLoop.post(thread, fn);
+            return true;
+        }));
+        put(cx, scope, module, new NativeFunction("postRoot", (c, s, args) -> {
+            if (args.length < 1 || !(args[0] instanceof Callable fn)) {
+                throw ScriptRuntime.typeError("bad argument #1 (function expected, got " + typeOf(args, 0) + ")");
+            }
+            eventLoop.postRoot(fn);
+            return Undefined.instance;
+        }));
+        put(cx, scope, module, new NativeFunction("handleSignals", (c, s, args) -> {
+            eventLoop.handleSignals();
+            return Undefined.instance;
+        }));
         put(cx, scope, module, new NativeFunction("setContext", (c, s, args) -> {
             var value = args.length == 0 || args[0] == Undefined.instance || args[0] == null ? null : args[0];
             var thread = eventLoop.currentThread();
@@ -133,6 +173,11 @@ final class JSLoopModule {
             return Undefined.instance;
         }));
         return module;
+    }
+
+    private static @Nullable JSThread contextThread(EventLoop eventLoop, Object[] args) {
+        if (args.length < 1 || args[0] == null || args[0] == Undefined.instance) return null;
+        return eventLoop.threadOf(args[0]);
     }
 
     private static void put(Context cx, Scriptable scope, Scriptable module, NativeFunction fn) {

@@ -271,4 +271,71 @@ class JSTimersTest {
             """);
         assertEquals(List.of("idle true@0"), rec.values);
     }
+    @Test
+    void a_stopped_context_holds_its_work_until_continued() throws Exception {
+        boot("""
+            var job = {};
+            parallel.spawn(function () {
+                loop.setContext(job);
+                loop.schedule(function () { at('tick'); }, 1, true, true);
+                parallel.spawn(function () {
+                    for (;;) { system.sleep(3); at('child'); }
+                });
+                events.on('poke', function () { at('poke'); });
+                Promise.resolve().then(function () { at('reaction'); });
+                loop.waitIdle();
+            });
+            loop.schedule(function () {
+                at('stop ' + loop.stopContext(job) + ' ' + loop.isStopped(job));
+                Promise.resolve().then(function () { at('root reaction'); });
+            }, 2, false, true);
+            loop.schedule(function () {
+                at('posted ' + loop.post(job, function () { at('in job'); }));
+                at('continue ' + loop.continueContext(job) + ' ' + loop.isStopped(job));
+            }, 10, false, true);
+            """);
+        gameTicks(2);
+        queue.add(event("poke"));
+        gameTicks(6);
+        // The stop timer was created before the interval re-armed itself, so it runs first at tick 2.
+        assertEquals(List.of("reaction@0", "tick@1", "stop true true@2", "root reaction@2"), rec.values,
+            "nothing of the stopped thread tree runs");
+        gameTicks(2);
+        var after = List.copyOf(rec.values.subList(4, rec.values.size()));
+        assertEquals(List.of("posted true@10", "continue true false@10"), after.subList(0, 2));
+        // What was held runs once continued: the poke, the posted function, the child's wake-up and one interval tick
+        // for all the ticks missed while stopped (then the interval's own tick 10).
+        assertTrue(after.containsAll(List.of("poke@10", "in job@10", "child@10")), after.toString());
+        assertEquals(2, after.stream().filter("tick@10"::equals).count(), after.toString());
+        gameTicks(2);
+        assertTrue(rec.values.containsAll(List.of("tick@11", "tick@12")), rec.values.toString());
+    }
+
+    @Test
+    void a_stopped_context_keeps_only_the_newest_events() throws Exception {
+        boot("""
+            var job = {};
+            var pokes = [];
+            parallel.spawn(function () {
+                loop.setContext(job);
+                loop.schedule(function () {}, 1000, true, true);
+                events.on('poke', function (n) { pokes.push(n); });
+                loop.waitIdle();
+            });
+            loop.schedule(function () { at('stop ' + loop.stopContext(job)); }, 1, false, true);
+            loop.schedule(function () {
+                loop.continueContext(job);
+                loop.schedule(function () {
+                    at(pokes.length + ' ' + pokes[0] + ' ' + pokes[pokes.length - 1]);
+                }, 1, false, true);
+            }, 3, false, true);
+            """);
+        gameTicks(2);
+        var total = EventLoop.HELD_EVENT_LIMIT + 10;
+        for (var i = 0; i < total; i++) queue.add(event("poke", (double) i));
+        drain();
+        gameTicks(4);
+        // Like a socket buffer: the oldest deliveries beyond the limit are dropped.
+        assertEquals(List.of("stop true@1", EventLoop.HELD_EVENT_LIMIT + " 10 " + (total - 1) + "@4"), rec.values);
+    }
 }

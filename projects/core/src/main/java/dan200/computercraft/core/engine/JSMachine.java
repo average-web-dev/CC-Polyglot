@@ -279,8 +279,9 @@ public class JSMachine implements IMachine {
             var rawArgs = arguments != null ? arguments : new Object[0];
             var fullArgs = buildFullArgs(eventName, rawArgs);
 
-            // Ctrl+C: make the foreground program's blocked calls throw "Terminated" (see EventLoop.terminate).
-            if (TERMINATE_EVENT.equals(eventName)) {
+            // Ctrl+C: make the foreground program's blocked calls throw "Terminated" (see EventLoop.terminate), unless the
+            // ROM delivers it as a signal (EventLoop.handleSignals).
+            if (TERMINATE_EVENT.equals(eventName) && !eventLoop.signalsHandled()) {
                 var tty = rawArgs.length >= 1 && rawArgs[0] instanceof Number n ? n.intValue() : 0;
                 eventLoop.terminate(cx, scope, tty);
                 var r = eventLoop.drainMicrotasks(cx, scope);

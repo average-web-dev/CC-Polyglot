@@ -78,7 +78,7 @@ final class JSRequire extends ScriptableObject {
         "child_process", "config", "os", "events", "path", "geometry", "color", "image",
         "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
         "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
-        "parallel", "parallel/promises", "async",
+        "parallel", "parallel/promises", "async", "service", "service/promises",
         "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises"
     );
 

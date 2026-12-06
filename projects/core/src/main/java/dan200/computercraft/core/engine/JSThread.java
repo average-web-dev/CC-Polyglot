@@ -29,6 +29,10 @@ import java.util.Set;
  *   <li>{@link State#KILLED}: it threw an uncaught error or was stopped. All work owned by it and its descendants is
  *   discarded.</li>
  * </ul>
+ *
+ * <p>Independently of that, a running thread may be <em>stopped</em> for job control ({@code SIGSTOP} / {@code SIGTSTP},
+ * see {@link EventLoop#suspend}): while it or an ancestor of the same program is stopped ({@link #isSuspended()}), none
+ * of its work runs — what would run is kept by the event loop and runs once the thread is continued ({@code SIGCONT}).
  */
 final class JSThread {
     enum State {
@@ -54,6 +58,10 @@ final class JSThread {
     @Nullable Object context;
     /** The TTY the program in this thread runs on (set with the context; 0 = none), for routing Ctrl+C. */
     int terminal;
+    /** The STOPPED state of job control: set while the thread is stopped (see {@link #isSuspended()}). */
+    boolean stopped;
+    /** How many event deliveries the event loop holds back for this thread while it is stopped. */
+    int heldEvents;
 
     JSThread(int id, @Nullable JSThread parent, @Nullable JSTaskGroup group, int index) {
         this.id = id;
@@ -75,6 +83,19 @@ final class JSThread {
         var thread = this;
         while (thread.state == State.RETURNED && thread.parent != null) thread = thread.parent;
         return thread;
+    }
+
+    /**
+     * Whether this thread or one of its ancestors running the same program is stopped, so that none of its work may run
+     * now. Another program started from a stopped one (a thread with a {@link #context} of its own) is stopped and
+     * continued on its own, as a child process is.
+     */
+    boolean isSuspended() {
+        for (var thread = this; thread != null; thread = thread.parent) {
+            if (thread.stopped) return true;
+            if (thread.context != null && thread.parent != null && thread.parent.context() != thread.context) return false;
+        }
+        return false;
     }
 
     /** Whether work created by this thread has been discarded, i.e. its effective owner was killed. */

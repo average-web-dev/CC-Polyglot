@@ -14,7 +14,7 @@ const eq = prelude.eq;
 
 /** Run /rom/os/bin/<name> with `args`: its exit code and what it wrote (stdout, then stderr). */
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work', columns: 30 });
+    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -67,7 +67,7 @@ eq(run('about').out.split('\n')[0].indexOf(system.getHost()) >= 0, true, 'about 
 // programs: the programs on PATH in columns
 process.env.PATH = '/rom/os/bin';
 let programs = run('programs').out;
-matches(programs, /^about +cat\n/, 'columns');
+matches(programs, /^about +cat +chvt\n/, 'columns (51 wide without a TTY)');
 eq(programs.indexOf('readline'), -1, 'no libraries');
 
 // A bare name is looked up on PATH only: `redstone` is the program, although there is a native module of that name.
@@ -75,7 +75,7 @@ let byName = spawnSync('redstone', ['set', 'top', '3'], { stdio: 'pipe' });
 eq(byName.status, 0, byName.stderr);
 eq(redstone.getAnalogOutput('top'), 3);
 eq(spawnSync('fs', [], { stdio: 'pipe' }).error?.message, 'spawn fs ENOENT', 'a module is no program');
-eq(programs.split('\n').every((line) => line.length <= 30), true, 'fits the width');
+eq(programs.split('\n').every((line) => line.length <= 51), true, 'fits the width');
 
 // redstone
 eq(run('redstone', 'set', 'top', '7').status, 0);

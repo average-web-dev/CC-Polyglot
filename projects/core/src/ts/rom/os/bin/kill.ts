@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// kill — end programs by pid (see ps):
+// kill — send programs a signal by pid (see ps):
 //
 //   kill <pid>…                 SIGTERM: "Terminated", exit code 143
-//   kill -s <signal> <pid>…     or -<signal>: SIGTERM, SIGINT, SIGKILL (also without SIG, or 15, 2, 9)
+//   kill -s <signal> <pid>…     or -<signal>: a name (also without SIG) or number, e.g. -KILL, -9, -STOP, -CONT
+//   kill -- -<pgid>             every program of a process group (also after -s <signal>)
 //   kill -l                     list the signals
 
 import { Signal } from 'system';
@@ -26,17 +27,18 @@ export function main(args: string[]): void {
     }
     let signal: Signal = Signal.SIGTERM;
     let pids = args;
-    if (args[0] === '-s' || (args[0]?.startsWith('-') && args[0].length > 1)) {
+    if (args[0] === '-s' || (args[0]?.startsWith('-') && args[0].length > 1 && args[0] !== '--')) {
         let given = args[0] === '-s' ? args[1] : args[0].slice(1);
         let named = given === undefined ? undefined : signalOf(given);
         if (named === undefined) return fail(`kill: ${given ?? ''}: invalid signal specification`);
         signal = named;
         pids = args.slice(args[0] === '-s' ? 2 : 1);
     }
-    if (pids.length === 0) return fail('Usage: kill [-s signal | -signal] <pid>… | kill -l');
+    if (pids[0] === '--') pids = pids.slice(1);
+    if (pids.length === 0) return fail('Usage: kill [-s signal | -signal] [--] <pid | -pgid>… | kill -l');
     for (let text of pids) {
         let pid = Number(text);
-        if (!Number.isInteger(pid) || pid < 0) {
+        if (!Number.isInteger(pid) || text.trim() === '') {
             fail(`kill: ${text}: arguments must be process ids`);
             continue;
         }

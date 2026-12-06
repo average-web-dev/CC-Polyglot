@@ -51,3 +51,38 @@ export function programNames(): string[] {
     }
     return [...names].sort();
 }
+
+function notFound(program: string): Error {
+    let err = new Error(`spawn ${program} ENOENT`);
+    (err as any).code = 'ENOENT';
+    (err as any).syscall = 'spawn ' + program;
+    (err as any).path = program;
+    return err;
+}
+
+/**
+ * Resolve a program like the shell does: a path against the working directory `cwd`, a bare name on PATH (never a
+ * module of the same name: PATH is not require.paths). Throws ENOENT (`spawn <program> ENOENT`) if there is none.
+ */
+export function resolveProgram(program: string, cwd: string): string {
+    let isPath = program.startsWith('/') || program.startsWith('./') || program.startsWith('../');
+    let target = program;
+    if (!isPath) {
+        let found = findProgram(program);
+        if (found === undefined) throw notFound(program);
+        target = found;
+    } else {
+        let raw = (program.startsWith('/') ? '' : cwd.replace(/\/$/, '') + '/') + program;
+        let out: string[] = [];
+        for (let seg of raw.split('/')) {
+            if (seg === '' || seg === '.') continue;
+            if (seg === '..') out.pop(); else out.push(seg);
+        }
+        target = '/' + out.join('/');
+    }
+    try {
+        return require.resolve(target);
+    } catch {
+        throw notFound(program);
+    }
+}

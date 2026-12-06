@@ -763,10 +763,25 @@ loops (UTF-8, base64, hex, DFPWM) are native (`internal/codec`). Native HTTP req
 
 ### Process model (M3)
 
-- A job's stdin / stdout / stderr are streams (TTY, pipe or file) plus an optional controlling TTY.
-- Signals are delivered to processes with Node's default actions and are catchable (`process.on('SIGTERM')`, …);
-  process groups and a foreground group per TTY (Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`); a stopped process's thread
-  tree is suspended until `SIGCONT`.
+Implemented (#68):
+
+- A job's stdin / stdout / stderr are streams — a TTY's (`tty.ReadStream` / `WriteStream`), a native pipe
+  (`internal/pty.createPipe()`), a file (appending, for service logs) — plus an optional controlling TTY (`job.tty`,
+  `null` for services and detached programs). `process.stdout.isTTY` / `tty.isatty(fd)` are false for pipes and
+  files; such streams have only the Node stream part (`write` / `end`, `'data'` / `'end'`, `pause` / `resume`), as
+  in Node. Each job has its own environment (`process.env`, inherited as a copy; `child_process` `env`).
+- `child_process`: `stdio` is `'pipe'` (native pipes; `child.stdin` / `stdout` / `stderr`), `'inherit'`,
+  `'ignore'`, an array `[stdin, stdout, stderr]` of those or of streams (another child's `stdout`: a pipeline), or a
+  TTY (CC extension: a new session there unless it is the caller's controlling TTY); `detached` (own session, no
+  controlling TTY), `env`, `spawnSync` / `execSync` `input`. A child a signal ended has `status: null` and `signal`.
+- Signals (`system.Signal`: `SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10, `SIGUSR2` 12, `SIGTERM` 15,
+  `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) have Node's default actions (end with 128 + n; stop; continue) unless the
+  program listens (`process.on('SIGTERM', …)`; not `SIGKILL` / `SIGSTOP`: `EINVAL`). `process.kill(pid | -pgid,
+  signal)`. Every job has a process group and a session (`ProcessInfo.pgid` / `sid` / `state` / `service`); a TTY
+  has a foreground group: Ctrl+C (and the terminate button) sends it `SIGINT`, Ctrl+Z (`tty_suspend`) `SIGTSTP`, and
+  only it gets the TTY's input. A stopped job's thread tree is suspended until `SIGCONT`.
+- The shell runs each command line in its own process group in the foreground, ignores `SIGTSTP` / `SIGQUIT`,
+  reports a stopped job (`[1]+  Stopped …`) and continues it with `fg`; full job control (`bg`, `jobs`, `&`) is M7.
 
 ### Web-standard globals (M2)
 
@@ -806,6 +821,23 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
   aliases, and `service.ready()` (like `sd_notify`) for units that others wait for.
 - `systemctl start | stop | restart | reload | status | enable | disable | list | logs [-f]`, and the `service`
   module (`list()`, `status(name)`, `start(name)`, …) for programs.
+
+Implemented (#68): `/rom/lib/internal/services.ts` (the manager: a thread of the OS that owns the services' jobs;
+requests from programs are posted to it), `service` / `service/promises`, `/rom/os/bin/systemctl`, types
+`types/service.d.ts`. Beyond the above:
+
+- Unit fields also `requires` (started first; if one fails, the unit does not start), `type: 'simple' | 'notify'`
+  (`'notify'`: up once it calls `service.ready()`, at most `startTimeout` s), `restartDelay` (s, doubling per restart
+  in a row, up to 60), `restartLimit` (5), `stopTimeout` (s between `SIGTERM` and `SIGKILL`, 5). `restart` defaults
+  to `'no'`; a run of 10 s resets the restart count. An `/etc` unit with a ROM unit's name overrides it field by field.
+- States: `inactive`, `starting`, `running`, `stopping`, `restarting`, `failed`; each change emits
+  `service_state(name, state)`. A service is a job in its own session without a TTY, stdin empty, stdout and stderr
+  appended to `/var/log/<name>.log` (rotated at 32 KiB to `<name>.log.1`), with `== <ISO time> …` lifecycle lines.
+- `service.on('stop', fn)` handles `SIGTERM`: the listeners run (the service waits for the promises they return),
+  then the program ends; `on('reload')` is `process.on('SIGHUP')`; `reload` fails for a service without one.
+  `register` writes an enabled unit, `unregister` stops it and deletes its `/etc` file.
+- `systemctl enable <program> [--name=<unit>] [--restart=…] [--after=<unit>] [--now] [-- args…]`, `disable [--now]`,
+  `logs [-f] [-n <lines>] [unit]`; exit codes 0 (done), 1 (failed), 2 (usage).
 
 ### Configuration (M4)
 

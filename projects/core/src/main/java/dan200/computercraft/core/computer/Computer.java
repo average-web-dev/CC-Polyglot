@@ -73,6 +73,7 @@ public class Computer {
         screen = new Screen(terminal, terminal.isColour() ? Math.max(1, CoreConfig.advancedConsoles) : 1);
         screen.setOnShow(console -> queueEvent(new CoreEvents.ConsoleShow(console)));
         screen.setOnInterrupt(tty -> queueEvent(new CoreEvents.Terminate(tty)));
+        screen.setOnSuspend(tty -> queueEvent(new CoreEvents.TtySuspend(tty)));
 
         internalEnvironment = new Environment(this, environment);
         executor = new ComputerExecutor(this, environment, context);
