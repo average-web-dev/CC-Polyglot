@@ -138,6 +138,7 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
                 respond(ctx, request, HttpResponseStatus.OK, "{\"method\":${jsonString(request.method().name())},\"headers\":{$headers},\"body\":$body}", "application/json")
             }
             "/json" -> respond(ctx, request, HttpResponseStatus.OK, "{\"hello\":\"world\",\"list\":[1,2,3]}", "application/json")
+            "/script.js" -> respond(ctx, request, HttpResponseStatus.OK, "console.log('ran ' + process.argv.slice(2).join(','));", "text/javascript")
             "/redirect" -> {
                 val response = DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.FOUND)
                 response.headers().set(HttpHeaderNames.LOCATION, "/")

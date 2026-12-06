@@ -116,7 +116,7 @@ object TestHooks {
     private val testClasses = listOf(
         Component_Test::class.java,
         Computer_Test::class.java,
-        CraftOs_Test::class.java,
+        Net_Test::class.java,
         Details_Test::class.java,
         Disk_Test::class.java,
         Disk_Drive_Test::class.java,

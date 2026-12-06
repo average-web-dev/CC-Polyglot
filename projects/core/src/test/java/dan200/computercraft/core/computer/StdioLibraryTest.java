@@ -139,6 +139,12 @@ class StdioLibraryTest {
         run("config.js");
     }
 
+    /** dgram, dns, rednet, hostname and the GPS arithmetic on one computer (M5, #70). */
+    @Test
+    void net() {
+        run("net.js");
+    }
+
     /** The peripheral module: devices by id, side or /dev path (#61). */
     @Test
     void peripheral() {

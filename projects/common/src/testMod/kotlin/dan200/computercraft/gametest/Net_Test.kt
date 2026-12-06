@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dan200.computercraft.gametest
+
+import dan200.computercraft.gametest.api.*
+import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestHelper
+
+/**
+ * The networking of M5 (`dgram`, `dns`, `rednet`, `ping`, `rednet-repeat`, `gps`) between several computers. The
+ * computers have ids 2 to 9, so that their addresses differ (see CCTestCommand); the test programs are in
+ * `ts/computer/tests/net_test.*.ts`.
+ */
+class Net_Test {
+    /** Unicast and broadcast datagrams, hostname lookup (and its timeout), ping and rednet between two computers. */
+    @GameTest(timeoutTicks = NETWORK)
+    fun Messages(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("a")
+    }
+
+    /** Two computers on separate wired networks talk through a third that runs the repeater. */
+    @GameTest(timeoutTicks = NETWORK)
+    fun Repeater(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("a")
+    }
+
+    /** `gps locate` with four hosts finds the client's modem. */
+    @GameTest(timeoutTicks = NETWORK)
+    fun Gps(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("client")
+    }
+}
+
+/** Cold ROM starts and datagrams that are repeated until they are answered. */
+private const val NETWORK: Int = Timeouts.SECOND * 120

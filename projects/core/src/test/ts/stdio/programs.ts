@@ -67,7 +67,7 @@ eq(run('about').out.split('\n')[0].indexOf(system.getHost()) >= 0, true, 'about 
 // programs: the programs on PATH in columns
 process.env.PATH = '/rom/os/bin';
 let programs = run('programs').out;
-matches(programs, /^about +cat +chvt\n/, 'columns (51 wide without a TTY)');
+matches(programs, /^about +cat +chat\n/, 'columns (51 wide without a TTY)');
 eq(programs.indexOf('readline'), -1, 'no libraries');
 
 // A bare name is looked up on PATH only: `redstone` is the program, although there is a native module of that name.
