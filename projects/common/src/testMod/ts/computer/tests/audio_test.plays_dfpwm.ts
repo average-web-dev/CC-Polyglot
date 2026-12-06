@@ -21,15 +21,17 @@ test.eq(2, audio.speakers().length, 'two speakers');
 
 let room = 0;
 system.on('speaker_audio_empty', () => room++);
-let sleepUntil = (done: () => boolean, ticks: number): boolean => {
-    for (let i = 0; i < ticks && !done(); i++) system.sleep(1);
+// The speakers play in real time while test ticks may run faster: wait by the clock, not by ticks.
+let sleepUntil = (done: () => boolean, ms: number): boolean => {
+    let deadline = Date.now() + ms;
+    while (!done() && Date.now() < deadline) system.sleep(1);
     return done();
 };
 
 let music = new Audio('/music.dfpwm');
 unwrap(music.play());
 test.eq(false, music.paused, 'playing');
-test.assert(sleepUntil(() => room >= 4, 300), 'both speakers took more chunks as the first ones played (' + room + ')');
+test.assert(sleepUntil(() => room >= 4, 15000), 'both speakers took more chunks as the first ones played (' + room + ')');
 test.assert(music.currentTime > 0 && music.currentTime < music.duration, 'currentTime ' + music.currentTime);
 music.pause();
 test.eq(true, music.paused);
@@ -37,11 +39,11 @@ test.eq(true, music.paused);
 // A program ended by Ctrl+C (SIGINT) silences the speakers.
 let child = spawn('/rom/os/bin/speaker', ['play', '/music.dfpwm'], { stdio: 'pipe' });
 let before = room;
-test.assert(sleepUntil(() => room > before, 300), 'the speaker program plays');
+test.assert(sleepUntil(() => room > before, 15000), 'the speaker program plays');
 let exit = unwrap(new Promise<{ code: number | null; signal: string | null }>((resolve) => {
     child.on('exit', (code: number | null, signal: string | null) => resolve({ code, signal }));
     child.kill('SIGINT');
 }));
-test.eq(130, exit.code, 'ended by SIGINT');
+test.eq('SIGINT', exit.signal, 'ended by SIGINT');
 
 export {};

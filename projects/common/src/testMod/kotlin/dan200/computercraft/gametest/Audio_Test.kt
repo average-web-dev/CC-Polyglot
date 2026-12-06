@@ -39,4 +39,5 @@ class Audio_Test {
 }
 
 /** Programs start a cold ROM. */
-private const val LONG: Int = Timeouts.SECOND * 120
+// The speakers play in real time; test ticks can run faster, so the tick timeout has to be generous.
+private const val LONG: Int = Timeouts.SECOND * 1200
