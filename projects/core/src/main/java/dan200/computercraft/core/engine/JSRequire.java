@@ -79,7 +79,8 @@ final class JSRequire extends ScriptableObject {
         "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
         "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
         "parallel", "parallel/promises", "async", "service", "service/promises",
-        "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises"
+        "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises",
+        "audio", "audio/promises", "audio/dfpwm"
     );
 
     /**

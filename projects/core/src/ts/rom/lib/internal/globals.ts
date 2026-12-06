@@ -67,6 +67,8 @@ lazyGlobals(() => require('/rom/lib/internal/fetch') as typeof import('/rom/lib/
     ['fetch', 'Request', 'Response', 'Headers']);
 lazyGlobals(() => require('/rom/lib/internal/websocket') as typeof import('/rom/lib/internal/websocket'),
     ['WebSocket', 'MessageEvent', 'CloseEvent']);
+lazyGlobals(() => require('/rom/lib/internal/audio') as typeof import('/rom/lib/internal/audio'),
+    ['Audio', 'MediaError']);
 
 // ES2026 `Uint8Array` base64 / hex, unless the engine has them natively.
 {
