@@ -4,7 +4,7 @@
 
 // /rom/lib/os.ts — Node's `os` module, for a CC computer.
 //
-//   os.hostname()        the computer's label, or "computer-<id>" without one
+//   os.hostname()        the hostname: /etc/hostname, else the label, else "computer-<id>"
 //   os.uptime()          seconds since the computer started
 //   os.type() / os.release() / os.version()   "CC: Rhino", the mod version, the full host string
 //   os.platform()        "computercraft" (process.platform)
@@ -14,6 +14,7 @@
 
 import system from 'system';
 import * as env from '/rom/lib/env';
+import { hostname as hostnameOf } from '/rom/lib/internal/hostname';
 
 /** The end-of-line marker. */
 export const EOL = '\n';
@@ -21,9 +22,9 @@ export const EOL = '\n';
 /** The operating system's constants: the signals by name (`os.constants.signals.SIGTERM` is 15). */
 export const constants = Object.freeze({ signals: system.Signal });
 
-/** The computer's name: its label, or `computer-<id>` if it has none. */
+/** The computer's hostname: /etc/hostname, else its label, else `computer-<id>`. */
 export function hostname(): string {
-    return system.getComputerLabel() ?? `computer-${system.getComputerID()}`;
+    return hostnameOf();
 }
 
 /** Seconds since the computer started. */
