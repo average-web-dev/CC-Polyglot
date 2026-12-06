@@ -5,6 +5,7 @@
 // /rom/lib/turtle/promises.ts — `turtle/promises`: `turtle` returning promises, around the native
 // `internal/turtle/promises`.
 
+import { validateInteger } from '/rom/lib/internal/validators';
 import native from 'internal/turtle/promises';
 import { setTimeout as delay } from 'timers/promises';
 
@@ -66,6 +67,7 @@ export const up = native.up;
 
 /** The promise flavour of `turtle.absorbUntil`. */
 export async function absorbUntil(side: ComputerSide, amount: number): Promise<number> {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
     let total = 0;
     while (total < amount) {
         let moved = await native.absorbEnergy(side, amount - total);
@@ -78,6 +80,7 @@ export async function absorbUntil(side: ComputerSide, amount: number): Promise<n
 
 /** The promise flavour of `turtle.transferUntil`. */
 export async function transferUntil(side: ComputerSide, amount: number): Promise<number> {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
     let total = 0;
     while (total < amount) {
         let moved = await native.transferEnergy(side, amount - total);
@@ -97,6 +100,9 @@ export async function chargeToFull(side: ComputerSide): Promise<number> {
 export async function drainEmpty(side: ComputerSide): Promise<number> {
     return transferUntil(side, await native.getEnergy());
 }
+
+/** The natives take an int. */
+const MAX_AMOUNT = 2147483647;
 
 // The exports implement the module's public type (types/turtle.d.ts).
 type Exports<T extends TurtleModulePromises> = T;

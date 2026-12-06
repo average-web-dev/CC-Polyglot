@@ -13,6 +13,14 @@ import * as env from '/rom/lib/env';
 /** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
 export const DEFAULT_PATH = '/rom/os/bin:/rom/bin:/rom/games';
 
+/** The device kinds with their own program directory (`/rom/bin/<device>`), on PATH only on that device. */
+const DEVICE_DIRS: Record<string, string | undefined> = { turtle: '/rom/bin/turtle', command: '/rom/bin/command' };
+
+/** The PATH of a computer of kind `device` ('turtle', 'pocket', 'command', 'standard'). */
+export function pathFor(device: string): string {
+    return [DEVICE_DIRS[device], '/rom/os/bin', '/rom/bin', '/rom/games'].filter((dir) => dir !== undefined).join(':');
+}
+
 /** The directories on PATH. */
 export function programDirs(): string[] {
     return (env.get('PATH') ?? DEFAULT_PATH).split(':').filter((dir) => dir.length > 0);

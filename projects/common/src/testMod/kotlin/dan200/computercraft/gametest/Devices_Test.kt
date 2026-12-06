@@ -30,4 +30,4 @@ class Devices_Test {
 }
 
 /** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */
-private const val LONG: Int = Timeouts.SECOND * 6000
+private const val LONG: Int = Timeouts.SECOND * 120

@@ -13,9 +13,16 @@ function run(name: string, ...args: string[]) {
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
-// The disk is mounted a tick after the drive attaches.
-system.sleep(5);
+/** Wait (up to 10 s) until `condition` holds. */
+function waitFor(condition: () => boolean, what: string): void {
+    for (let ticks = 0; ticks < 200 && !condition(); ticks++) system.sleep(1);
+    test.assert(condition(), 'timed out waiting for ' + what);
+}
+
+// The drive attaches and mounts the disk a few ticks after the computer starts.
+waitFor(() => peripheral.find('drive').length > 0, 'the drive');
 let drive = peripheral.find('drive')[0];
+waitFor(() => drive.getMountPath() !== null, 'the mount');
 test.assert(drive !== undefined && drive.isDiskPresent(), 'a drive with a disk');
 test.eq('mnt/disk', drive.getMountPath(), 'mounted');
 test.assert(fs.existsSync('/mnt/disk'), '/mnt/disk exists');
@@ -32,8 +39,7 @@ test.eq(`umount: ${drive.id}: Not mounted\n`, run('umount', drive.id).err, 'unmo
 
 let eject = run('eject');
 test.eq(0, eject.status, eject.err);
-system.sleep(5);
-test.assert(!drive.isDiskPresent(), 'the disk is out');
+waitFor(() => !drive.isDiskPresent(), 'the disk to be ejected');
 test.eq(`eject: ${drive.id}: No disk\n`, run('eject', drive.id).err, 'nothing to eject');
 
 export {};

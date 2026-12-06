@@ -6,6 +6,7 @@
 
 import system from 'system';
 import { requireTurtle, wantsHelp } from '/rom/lib/internal/program';
+import { canAfford } from '/rom/lib/internal/turtle_work';
 
 const USAGE = 'Usage: dance';
 
@@ -20,7 +21,7 @@ export function main(args: string[]): void {
     }
     // A hop needs energy and room; a turtle that cannot hop just spins.
     for (let i = 0; i < 2; i++) {
-        if (!turtle.up().success) break;
+        if (!canAfford(turtle, 2) || !turtle.up().success) break;
         turtle.turnRight();
         turtle.down();
         turtle.turnLeft();

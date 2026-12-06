@@ -5,8 +5,13 @@
 // /rom/lib/internal/turtle_work.ts — what the digging programs (tunnel, excavate) share: fuel from the inventory,
 // finding a free slot, digging through obstacles.
 
+import system from 'system';
+
 /** How often a blocked move is retried (falling gravel, mobs) before it counts as obstructed. */
 const MOVE_RETRIES = 8;
+
+/** How long to wait after a dig for blocks that fall into the hole. */
+const FALL_TICKS = 5;
 
 /** Why a job stopped early; the program reports it and exits with code 1 (except bedrock, which is a normal end). */
 export class Stop extends Error {
@@ -89,6 +94,9 @@ export function clear(turtle: TurtleModule, direction: Direction): void {
         let result = DIGS[direction](turtle);
         if (!result.success && isUnbreakable(result.reason)) throw new Stop('reached bedrock', true);
         if (!result.success) throw new Stop(result.reason);
+        // Gravel and sand above the hole turn into a falling block a couple of ticks later and fall for a few more:
+        // detect() is free right after the dig, but not for long.
+        if (direction !== 'down') system.sleep(FALL_TICKS);
     }
 }
 

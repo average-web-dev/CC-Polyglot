@@ -20,7 +20,7 @@ export function usageError(usage: string, message?: string, program?: string): v
 
 /** True (and the usage printed) when the arguments ask for help. */
 export function wantsHelp(args: string[], usage: string): boolean {
-    if (!args.includes('--help') && !args.includes('-h')) return false;
+    if (args[0] !== '--help' && args[0] !== '-h') return false;
     console.log(usage);
     return true;
 }

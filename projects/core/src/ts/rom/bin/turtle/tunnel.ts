@@ -28,20 +28,21 @@ export function main(args: string[]): void {
     if (turtle === undefined) return;
     if (torches && findItem(turtle, TORCH) === 0) return fail('tunnel', 'no torches in the inventory');
 
-    let dug = 0;
+    let done = 0;
     try {
-        for (; dug < length; dug++) {
+        while (done < length) {
             if (emptySlot(turtle) === 0) throw new Stop('inventory full');
             if (!refuelFor(turtle, 1)) throw new Stop('out of fuel');
             move(turtle, 'forward');
+            done++;
             clear(turtle, 'up');
             // The torch goes to the block just left behind (a torch has no collision, the tunnel stays walkable).
-            if (torches && dug >= TORCH_EVERY && dug % TORCH_EVERY === 0) placeTorchBehind(turtle);
-            if ((dug + 1) % REPORT_EVERY === 0) console.log(`${dug + 1} / ${length}`);
+            if (torches && done > TORCH_EVERY && (done - 1) % TORCH_EVERY === 0) placeTorchBehind(turtle);
+            if (done % REPORT_EVERY === 0) console.log(`${done} / ${length}`);
         }
     } catch (error) {
         if (!(error instanceof Stop)) throw error;
-        return fail('tunnel', `${error.message} after ${dug} of ${length} blocks`);
+        return fail('tunnel', `${error.message} after ${done} of ${length} blocks`);
     }
     console.log(`Dug ${length} blocks`);
 }

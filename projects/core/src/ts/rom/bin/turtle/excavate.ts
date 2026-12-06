@@ -50,14 +50,20 @@ class Pit {
         this.z += dz;
     }
 
-    goTo(x: number, z: number): void {
-        if (x !== this.x) {
-            this.face(x > this.x ? 1 : 3);
-            while (this.x !== x) this.step();
-        }
-        if (z !== this.z) {
-            this.face(z > this.z ? 0 : 2);
-            while (this.z !== z) this.step();
+    /**
+     * Walk to `x, z` along x first ('xz') or z first ('zx'). In the first layer, which is dug row by row from the
+     * start, only z-then-x leads home through dug cells and x-then-z leads back out to a spot already dug.
+     */
+    goTo(x: number, z: number, order: 'xz' | 'zx'): void {
+        for (let axis of order) {
+            if (axis === 'x' && x !== this.x) {
+                this.face(x > this.x ? 1 : 3);
+                while (this.x !== x) this.step();
+            }
+            if (axis === 'z' && z !== this.z) {
+                this.face(z > this.z ? 0 : 2);
+                while (this.z !== z) this.step();
+            }
         }
     }
 
@@ -74,9 +80,13 @@ class Pit {
         this.depth--;
     }
 
-    /** Back at the start, facing as at the beginning. */
+    /**
+     * Back at the start, facing as at the beginning. Every layer above the current one is dug completely, so from the
+     * second layer on the way leads through the one above (never through undug blocks of the current layer).
+     */
     home(): void {
-        this.goTo(0, 0);
+        if (this.depth >= 2) this.up();
+        this.goTo(0, 0, 'zx');
         while (this.depth > 0) this.up();
         this.face(0);
     }
@@ -145,8 +155,9 @@ function run(turtle: TurtleModule, diameter: number, maxDepth: number): void {
     }
 
     if (homeError !== undefined) return fail('excavate', homeError);
-    if (reason !== undefined) return fail('excavate', `${reason} after ${layers} layers; back at the start`);
-    console.log(bedrock ? `Reached bedrock after ${layers} layers; back at the start` : `Done: ${layers} layers`);
+    if (reason !== undefined) return fail('excavate', `${reason} after ${layers} layer${layers === 1 ? '' : 's'}; back at the start`);
+    let layerText = `${layers} layer${layers === 1 ? '' : 's'}`;
+    console.log(bedrock ? `Reached bedrock after ${layerText}; back at the start` : `Done: ${layerText}`);
 }
 
 /** Dig and enter the layer below. */
@@ -182,7 +193,10 @@ function unloadTrip(pit: Pit): void {
     let [x, z, depth, heading] = [pit.x, pit.z, pit.depth, pit.heading];
     pit.home();
     if (!pit.unload()) throw new Stop('the chest behind the start is full');
+    // Back the same way: down the finished layers, across the one above the working layer, one down.
+    let across = depth >= 2 ? depth - 1 : depth;
+    while (pit.depth < across) pit.down();
+    pit.goTo(x, z, 'xz');
     while (pit.depth < depth) pit.down();
-    pit.goTo(x, z);
     pit.face(heading);
 }

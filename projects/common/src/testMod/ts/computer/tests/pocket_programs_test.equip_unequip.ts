@@ -11,8 +11,8 @@ function run(name: string, ...args: string[]) {
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
-// Wait until the pocket computer is in the player's hands (its entity is known a moment after it starts).
-system.sleep(10);
+// The pocket computer's player is known a moment after it starts: `equip` fails with "Cannot find player" until then.
+for (let ticks = 0; ticks < 200 && run('unequip').err.includes('Cannot find player'); ticks++) system.sleep(1);
 
 test.eq(2, run('equip', 'sideways').status, 'usage');
 test.eq('equip: a pocket computer takes no slot\n', run('equip', '3').err);

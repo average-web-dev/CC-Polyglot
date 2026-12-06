@@ -39,6 +39,8 @@ eq(run('/rom/bin/turtle/tunnel', 'x').status, 2, 'tunnel with a wrong length');
 eq(run('/rom/bin/turtle/turn', '--help').status, 0, 'turn --help');
 eq(run('/rom/bin/turtle/turn', '--help').out, 'Usage: turn <left|right> [count]\n');
 eq(run('/rom/bin/command/exec').status, 2, 'exec without a command');
+// Only a first argument asks for help: the rest belongs to the command.
+eq(run('/rom/bin/command/exec', 'say', '-h').err, 'exec: requires a command computer\n', 'exec say -h is no help request');
 
 // Neither on the default PATH of a standard computer.
 eq(spawnSync('go', ['forward'], { stdio: 'pipe' }).error?.message, 'spawn go ENOENT', 'go is not on PATH');
@@ -48,3 +50,10 @@ eq(run('/rom/os/bin/eject').err, 'eject: no disk drive\n');
 eq(run('/rom/os/bin/eject', 'left').err, 'eject: left: No disk drive\n');
 eq(run('/rom/os/bin/umount', 'left').err, 'umount: left: Not a drive or a mount point\n');
 eq(run('/rom/os/bin/umount').status, 2, 'umount usage');
+
+// PATH: the device directory only on its device, the games everywhere.
+const { pathFor } = require('/rom/lib/internal/path') as { pathFor(device: string): string };
+eq(pathFor('turtle'), '/rom/bin/turtle:/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('command'), '/rom/bin/command:/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('standard'), '/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('pocket'), '/rom/os/bin:/rom/bin:/rom/games');

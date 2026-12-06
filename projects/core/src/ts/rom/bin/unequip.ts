@@ -7,7 +7,7 @@
 //   unequip [left|right]     turtle: the side that has an upgrade (when both do, you are asked); needs a free slot
 //   unequip [back]           pocket computer
 
-import { askSide, currentDevice, equipped, isSide } from '/rom/lib/internal/equip';
+import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
 import { emptySlot } from '/rom/lib/internal/turtle_work';
 
@@ -32,14 +32,14 @@ export function main(args: string[]): void {
     let turtle = device.turtle;
     if (side === 'back') return fail('unequip', 'back: A turtle has a left and a right side');
     if (side === undefined) {
-        let used = (['left', 'right'] as const).filter((candidate) => equipped(turtle, candidate) !== null);
-        if (used.length === 0) return fail('unequip', 'nothing to unequip');
+        let used = sidesWhere(turtle, true);
+        if (used.length === 0) return fail('unequip', 'Nothing to unequip');
         side = used.length === 1 ? used[0] : askSide('Which side?');
         if (side === undefined) return usageError(USAGE, 'Which side? left or right', 'unequip');
     }
     let at = side as 'left' | 'right';
     let previous = equipped(turtle, at);
-    if (previous === null) return fail('unequip', `nothing on the ${at}`);
+    if (previous === null) return fail('unequip', `Nothing to unequip on the ${at}`);
 
     // Equipping from an empty slot takes the upgrade off and puts it into the inventory.
     let free = emptySlot(turtle);

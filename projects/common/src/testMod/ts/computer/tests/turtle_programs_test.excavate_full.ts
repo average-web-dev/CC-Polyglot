@@ -7,6 +7,6 @@ import { spawnSync } from 'child_process';
 
 let result = spawnSync('/rom/bin/turtle/excavate', ['2', '--depth', '1'], { stdio: 'pipe' });
 test.eq(0, result.status, result.stderr);
-test.assert(/Done: 1 layers\n$/.test(result.stdout), result.stdout);
+test.assert(/Done: 1 layer\n$/.test(result.stdout), result.stdout);
 
 export {};

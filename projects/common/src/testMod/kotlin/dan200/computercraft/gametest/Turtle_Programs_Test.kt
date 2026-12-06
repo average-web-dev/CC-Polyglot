@@ -6,6 +6,7 @@ package dan200.computercraft.gametest
 
 import dan200.computercraft.gametest.api.*
 import dan200.computercraft.shared.ModRegistry
+import dan200.computercraft.api.turtle.TurtleSide
 import net.minecraft.core.BlockPos
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -98,7 +99,7 @@ class Turtle_Programs_Test {
     }
 
     /** `excavate 3`: three layers of stone, then bedrock; everything is in the chest and the turtle is back. */
-    @GameTest(timeoutTicks = LONG)
+    @GameTest(timeoutTicks = LONG * 2)
     fun Excavate(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -113,7 +114,7 @@ class Turtle_Programs_Test {
     }
 
     /** Too little fuel for a layer: back at the start with what it dug. */
-    @GameTest(timeoutTicks = LONG)
+    @GameTest(timeoutTicks = LONG * 2)
     fun Excavate_low_fuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -123,7 +124,7 @@ class Turtle_Programs_Test {
     }
 
     /** A full inventory is emptied into the chest on the way; all the stone and the old items end up there. */
-    @GameTest(timeoutTicks = LONG)
+    @GameTest(timeoutTicks = LONG * 2)
     fun Excavate_full(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
@@ -135,9 +136,64 @@ class Turtle_Programs_Test {
         }
     }
 
+    /** `equip` / `unequip` find the sides without asking: afterwards the turtle has no upgrade left. */
+    @GameTest(timeoutTicks = LONG)
+    fun Equip_unequip(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val access = helper.getBlockEntity(at(2, 1, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            assertEquals(null, access.getUpgrade(TurtleSide.LEFT), "No upgrade on the left")
+            assertEquals(null, access.getUpgrade(TurtleSide.RIGHT), "No upgrade on the right")
+            val inventory = helper.getContainerAt(at(2, 1, 2))
+            assertEquals(1, count(inventory, Items.DIAMOND_PICKAXE), "The pickaxe is back in the inventory")
+        }
+    }
+
+    @GameTest(timeoutTicks = LONG)
+    fun Energy_helpers(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+    }
+
+    /** Gravel above the tunnel falls into the hole after the dig: the tunnel is 2 high all the same. */
+    @GameTest(timeoutTicks = LONG)
+    fun Tunnel_gravel(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            for (z in 1..5) helper.assertBlockPresent(Blocks.AIR, at(2, 2, z))
+            helper.assertBlockPresent(turtle, at(2, 1, 5))
+        }
+    }
+
+    /** A stopped tunnel leaves the turtle in the tunnel, short of its goal. */
+    @GameTest(timeoutTicks = LONG)
+    fun Tunnel_interrupt(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute { helper.assertBlockPresent(Blocks.STONE, at(2, 1, 10)) }
+    }
+
+    /** Odd diameter, bedrock in the third layer: home through the finished layer, 9 + 9 + 4 blocks in the chest. */
+    @GameTest(timeoutTicks = LONG * 2)
+    fun Excavate_uneven(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(turtle, at(4, 5, 1))
+            assertEquals(22, count(helper.getContainerAt(at(4, 5, 0)), Items.COBBLESTONE), "Dug stone is in the chest")
+        }
+    }
+
+    /** Even diameter, several layers, bedrock in the third: 4 + 4 + 2 blocks. */
+    @GameTest(timeoutTicks = LONG * 2)
+    fun Excavate_even(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(turtle, at(4, 5, 1))
+            assertEquals(10, count(helper.getContainerAt(at(4, 5, 0)), Items.COBBLESTONE), "Dug stone is in the chest")
+        }
+    }
+
     private fun count(container: Container, item: net.minecraft.world.item.Item) =
         (0 until container.containerSize).map { container.getItem(it) }.filter { it.`is`(item) }.sumOf { it.count }
 }
 
 /** Programs start a cold ROM and run many turtle moves: far more ticks than the engine tests need. */
-private const val LONG: Int = Timeouts.SECOND * 6000
+private const val LONG: Int = Timeouts.SECOND * 120

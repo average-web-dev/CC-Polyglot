@@ -9,7 +9,7 @@
 //
 // The upgrade that was there goes back into the inventory.
 
-import { askSide, currentDevice, equipped, isSide } from '/rom/lib/internal/equip';
+import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { fail, parseCount, usageError, wantsHelp } from '/rom/lib/internal/program';
 
 const USAGE = 'Usage: equip [slot] [left|right|back]';
@@ -39,16 +39,16 @@ export function main(args: string[]): void {
 
     let turtle = device.turtle;
     if (side === 'back') return fail('equip', 'back: A turtle has a left and a right side');
-    if (side === undefined) {
-        let free = (['left', 'right'] as const).filter((candidate) => equipped(turtle, candidate) === null);
-        side = free.length === 1 ? free[0] : askSide('Which side?');
-        if (side === undefined) return usageError(USAGE, 'Which side? left or right', 'equip');
-    }
-    let at = side as 'left' | 'right';
     let selected = turtle.getSelectedSlot();
     let target = slot ?? selected;
     if (target > 16) return fail('equip', `${target}: No such slot`);
     if (turtle.getItemCount(target) === 0) return fail('equip', `slot ${target} is empty`);
+    if (side === undefined) {
+        let free = sidesWhere(turtle, false);
+        side = free.length === 1 ? free[0] : askSide('Which side?');
+        if (side === undefined) return usageError(USAGE, 'Which side? left or right', 'equip');
+    }
+    let at = side as 'left' | 'right';
     turtle.select(target);
     let result = at === 'left' ? turtle.equipLeft() : turtle.equipRight();
     turtle.select(selected);

@@ -198,7 +198,7 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 
 Programs of one kind of device live in `/rom/bin/<device>` and are on `PATH` only there (`rom/os/index.ts`: turtles
 `/rom/bin/turtle`, command computers `/rom/bin/command`); run by path elsewhere they refuse with
-`<prog>: requires a turtle` (or `a command computer`), exit code 1. `--help` / `-h` prints the usage (M7 replaces
+`<prog>: requires a turtle` (or `a command computer`), exit code 1. `--help` / `-h` as the first argument prints the usage (M7 replaces
 that with `usage` metadata); a wrong command line is exit code 2. Shared code: `/rom/lib/internal/program.ts`
 (`fail`, `usageError`, `requireTurtle`, …), `internal/turtle_work.ts` (fuel from the inventory, `move` / `clear`
 that dig and fight, `Stop`), `internal/equip.ts`.
@@ -227,7 +227,7 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
 - Command computers (`/rom/bin/command`): **`commands`** `[filter | path…]`, **`exec`** `<command…>` (prints the
   output, exit code 1 when the command failed).
-- Energy helpers in `turtle` (and `turtle/promises`): `absorbUntil(side, amount)`, `transferUntil`, `chargeToFull(side)`,
+- Energy helpers in `turtle` (and `turtle/promises`): `absorbUntil(side, amount)` (an integer 0 … 2³¹−1), `transferUntil`, `chargeToFull(side)`,
   `drainEmpty(side)`: loop the one-shot transfers until the amount moved or a transfer moves nothing (never hangs).
 
 #### M7 — shell and help

@@ -25,6 +25,13 @@ export function isSide(text: string): text is Side {
     return text === 'left' || text === 'right' || text === 'back';
 }
 
+/** The sides of a turtle with (`used`) or without an upgrade (a plain loop: the calls block). */
+export function sidesWhere(turtle: TurtleModule, used: boolean): ('left' | 'right')[] {
+    let sides: ('left' | 'right')[] = [];
+    for (let side of ['left', 'right'] as const) if ((equipped(turtle, side) !== null) === used) sides.push(side);
+    return sides;
+}
+
 /** What a turtle carries on `side`. */
 export function equipped(turtle: TurtleModule, side: 'left' | 'right'): ItemDetail | null {
     return side === 'left' ? turtle.getEquippedLeft() : turtle.getEquippedRight();
@@ -32,6 +39,7 @@ export function equipped(turtle: TurtleModule, side: 'left' | 'right'): ItemDeta
 
 /** Ask which turtle side to use (stdin, a line). */
 export function askSide(question: string): 'left' | 'right' | undefined {
+    if (!process.stdin.isTTY) return undefined;
     let rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     let answer: string;
     try {

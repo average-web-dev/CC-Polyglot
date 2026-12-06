@@ -6,6 +6,7 @@
 // `internal/turtle` (#62). Only on turtles: elsewhere `require('turtle')` fails with MODULE_NOT_FOUND. Every action
 // blocks until the turtle has done it; `turtle/promises` returns promises instead.
 
+import { validateInteger } from '/rom/lib/internal/validators';
 import native from 'internal/turtle';
 import system from 'system';
 
@@ -65,6 +66,9 @@ export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
 
+/** The natives take an int. */
+const MAX_AMOUNT = 2147483647;
+
 /** Ticks between two transfers (every one is limited by the server's charge / discharge rate). */
 const ENERGY_PERIOD = 1;
 
@@ -73,6 +77,7 @@ const ENERGY_PERIOD = 1;
  * turtle full or the rate 0). Returns the energy absorbed.
  */
 export function absorbUntil(side: ComputerSide, amount: number): number {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
     let total = 0;
     while (total < amount) {
         let moved = native.absorbEnergy(side, amount - total);
@@ -85,6 +90,7 @@ export function absorbUntil(side: ComputerSide, amount: number): number {
 
 /** Push energy into the block on `side` until `amount` FE arrived there or nothing moves any more. */
 export function transferUntil(side: ComputerSide, amount: number): number {
+    validateInteger(amount, 'amount', 0, MAX_AMOUNT);
     let total = 0;
     while (total < amount) {
         let moved = native.transferEnergy(side, amount - total);
