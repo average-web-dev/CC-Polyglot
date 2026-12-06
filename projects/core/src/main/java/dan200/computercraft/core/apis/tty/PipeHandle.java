@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * One direction of a TTY ({@code stdin}, {@code stdout} or {@code stderr}), as seen by scripts.
@@ -28,14 +29,15 @@ import java.util.function.Consumer;
 public final class PipeHandle {
     private final Consumer<Record> queue;
     private final Pipe pipe;
-    private final Consumer<String> writer;
+    private final Predicate<String> writer;
 
     /**
      * @param queue  Queues an event on the computer reading this pipe, to wake it when data arrives.
      * @param pipe   The pipe.
-     * @param writer Where writes go: the pipe itself, or the line discipline for a TTY's {@code stdin}.
+     * @param writer Where writes go: the pipe itself, or the line discipline for a TTY's {@code stdin}; returns
+     *               whether the data was taken.
      */
-    PipeHandle(Consumer<Record> queue, Pipe pipe, Consumer<String> writer) {
+    PipeHandle(Consumer<Record> queue, Pipe pipe, Predicate<String> writer) {
         this.queue = queue;
         this.pipe = pipe;
         this.writer = writer;
@@ -74,15 +76,69 @@ public final class PipeHandle {
 
     /**
      * Write text or bytes. Bytes are taken as Latin-1, one character each (the terminal's character set). For a TTY's
-     * {@code stdin}, the data passes the line discipline as if it were typed.
+     * {@code stdin}, the data passes the line discipline as if it were typed. Never blocks: see {@link #isFull()}.
      *
      * @param args The text or bytes.
+     * @return Whether the data was taken: false once the pipe has ended, or if it holds four times its capacity
+     * already (the data is dropped).
      * @throws ScriptException If the data is neither a string nor binary data.
      * @cc-r.params {@code data: string | ArrayBufferView | ArrayBuffer}
      */
     @ScriptFunction
-    public void write(IArguments args) throws ScriptException {
-        writer.accept(args.get(0) instanceof ByteBuffer bytes ? StandardCharsets.ISO_8859_1.decode(bytes).toString() : args.getString(0));
+    public boolean write(IArguments args) throws ScriptException {
+        return writer.test(args.get(0) instanceof ByteBuffer bytes ? StandardCharsets.ISO_8859_1.decode(bytes).toString() : args.getString(0));
+    }
+
+    /**
+     * Whether the pipe holds its capacity or more (a writer should wait for it to drain).
+     *
+     * @return Whether it is full.
+     */
+    @ScriptFunction
+    public boolean isFull() {
+        return pipe.isFull();
+    }
+
+    /**
+     * How many characters the pipe buffers before it is full.
+     *
+     * @return The capacity.
+     */
+    @ScriptFunction
+    public int getCapacity() {
+        return pipe.capacity();
+    }
+
+    /**
+     * Wait until the pipe is no longer full (or has ended).
+     *
+     * @return Nothing, once a write may go on.
+     * @cc-r.return void
+     */
+    @ScriptFunction
+    public MethodResult waitDrain() {
+        return new DrainCallback().next();
+    }
+
+    /**
+     * Queue a {@code pipe_drain} event for this pipe once it is no longer full, without waiting. Returns false (and
+     * queues nothing) if it is not full.
+     *
+     * @return Whether an event will follow.
+     */
+    @ScriptFunction
+    public boolean notifyDrain() {
+        return pipe.awaitDrain(() -> queue.accept(new CoreEvents.PipeDrain(pipe.id())));
+    }
+
+    /**
+     * Tell the pipe that the {@code pipe_data} event it pushed last has been handled, so it pushes the next one. A
+     * flowing pipe has one event outstanding at a time: while its reader falls behind, the pipe fills up and its writer
+     * is held back.
+     */
+    @ScriptFunction
+    public void acknowledge() {
+        pipe.acknowledge();
     }
 
     /**
@@ -130,6 +186,20 @@ public final class PipeHandle {
     @ScriptFunction
     public int getBuffered() {
         return pipe.buffered();
+    }
+
+    private final class DrainCallback implements ICallback {
+        private final MethodResult pull = MethodResult.pullEvent("pipe_drain", this);
+
+        MethodResult next() {
+            return notifyDrain() ? pull : MethodResult.of();
+        }
+
+        @Override
+        public MethodResult resume(@Nullable Object[] response) {
+            if (response.length < 2 || !(response[1] instanceof Number id) || id.intValue() != pipe.id()) return pull;
+            return next();
+        }
     }
 
     private final class ReadCallback implements ICallback {

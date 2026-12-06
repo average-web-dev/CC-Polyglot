@@ -220,4 +220,9 @@ public final class CoreEvents {
     @Event("pipe_data")
     public record PipeData(int pipe, @Nullable String data) {
     }
+
+    /** A full pipe drained below its capacity (or ended): its writers may go on. */
+    @Event("pipe_drain")
+    public record PipeDrain(int pipe) {
+    }
 }

@@ -40,6 +40,10 @@ public class ServerMonitor {
             var emulator = this.emulator;
             return emulator == null ? -1 : emulator.paletteColour(index);
         });
+        tty.setModeSource(() -> {
+            var emulator = this.emulator;
+            return emulator == null ? "" : emulator.modes();
+        });
     }
 
     synchronized void rebuild() {

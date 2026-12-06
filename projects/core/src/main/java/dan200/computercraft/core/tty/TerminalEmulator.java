@@ -162,6 +162,25 @@ public final class TerminalEmulator {
     }
 
     /**
+     * The sequences that switch on the modes a program asked for (alternate screen, mouse reports, bracketed paste), to
+     * give them back to a program that was stopped (job control) once it continues; empty if none is on.
+     */
+    public synchronized String modes() {
+        var out = new StringBuilder();
+        if (normalScreen != null) out.append("\u001b[?1049h");
+        switch (mouseMode) {
+            case CLICKS -> out.append("\u001b[?1000h");
+            case DRAG -> out.append("\u001b[?1002h");
+            case ANY -> out.append("\u001b[?1003h");
+            case NONE -> {
+            }
+        }
+        if (mouseMode != MouseMode.NONE && sgrMouse) out.append("\u001b[?1006h");
+        if (bracketedPaste) out.append("\u001b[?2004h");
+        return out.toString();
+    }
+
+    /**
      * The colour ANSI colour {@code index} (0–15) shows now.
      *
      * @param index The ANSI colour index.

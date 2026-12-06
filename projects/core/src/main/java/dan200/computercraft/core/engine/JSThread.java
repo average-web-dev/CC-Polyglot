@@ -31,8 +31,8 @@ import java.util.Set;
  * </ul>
  *
  * <p>Independently of that, a running thread may be <em>stopped</em> for job control ({@code SIGSTOP} / {@code SIGTSTP},
- * see {@link EventLoop#suspend}): while it or an ancestor is stopped ({@link #isSuspended()}), none of its work runs —
- * what would run is kept by the event loop and runs once the thread is continued ({@code SIGCONT}).
+ * see {@link EventLoop#suspend}): while it or an ancestor of the same program is stopped ({@link #isSuspended()}), none
+ * of its work runs — what would run is kept by the event loop and runs once the thread is continued ({@code SIGCONT}).
  */
 final class JSThread {
     enum State {
@@ -60,6 +60,8 @@ final class JSThread {
     int terminal;
     /** The STOPPED state of job control: set while the thread is stopped (see {@link #isSuspended()}). */
     boolean stopped;
+    /** How many event deliveries the event loop holds back for this thread while it is stopped. */
+    int heldEvents;
 
     JSThread(int id, @Nullable JSThread parent, @Nullable JSTaskGroup group, int index) {
         this.id = id;
@@ -83,10 +85,15 @@ final class JSThread {
         return thread;
     }
 
-    /** Whether this thread or one of its ancestors is stopped, so that none of its work may run now. */
+    /**
+     * Whether this thread or one of its ancestors running the same program is stopped, so that none of its work may run
+     * now. Another program started from a stopped one (a thread with a {@link #context} of its own) is stopped and
+     * continued on its own, as a child process is.
+     */
     boolean isSuspended() {
         for (var thread = this; thread != null; thread = thread.parent) {
             if (thread.stopped) return true;
+            if (thread.context != null && thread.parent != null && thread.parent.context() != thread.context) return false;
         }
         return false;
     }

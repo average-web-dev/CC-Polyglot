@@ -262,6 +262,15 @@ export class ReadStream extends PipeReadStream {
         this.#ownPipe = options.pipe === undefined;
     }
 
+    /**
+     * A terminal's input is shared by every program on it (and outlives them): destroy() only drops the calling
+     * program's listeners, it never ends the TTY's input pipe.
+     */
+    override destroy(): this {
+        this.closeForOwner();
+        return this;
+    }
+
     get isRaw(): boolean { return this.#tty.isRaw(); }
 
     protected override decodeData(data: string): string {

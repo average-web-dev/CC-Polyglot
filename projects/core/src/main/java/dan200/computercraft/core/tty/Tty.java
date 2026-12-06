@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -37,6 +38,7 @@ public final class Tty {
     private @Nullable Runnable onSuspend;
     private @Nullable Runnable onResize;
     private @Nullable IntSupplier column;
+    private @Nullable Supplier<String> modes;
     private @Nullable IntUnaryOperator palette;
 
     /**
@@ -163,6 +165,20 @@ public final class Tty {
             column = this.column;
         }
         return column == null ? -1 : column.getAsInt();
+    }
+
+    /** Where the attached device reports the modes programs switched on ({@link TerminalEmulator#modes()}). */
+    public synchronized void setModeSource(@Nullable Supplier<String> modes) {
+        this.modes = modes;
+    }
+
+    /** The sequences that switch on the modes the attached device has on now, or {@code null} for a virtual TTY. */
+    public @Nullable String modes() {
+        Supplier<String> modes;
+        synchronized (this) {
+            modes = this.modes;
+        }
+        return modes == null ? null : modes.get();
     }
 
     /** Where the attached device reports the colour each ANSI colour index shows ({@code null}: none). */

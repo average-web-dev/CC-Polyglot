@@ -293,4 +293,6 @@ export function main(args: string[], cwd: string): void {
         update(() => { if (!menuOpen) { status = ''; insertText(paste.text.replace(/\r\n?/g, '\n')); } });
     });
     stdout.on('resize', () => { update(refresh); });
+    // Continued after Ctrl+Z (fg): the alternate screen is blank again.
+    process.on('SIGCONT', () => { update(refresh); });
 }

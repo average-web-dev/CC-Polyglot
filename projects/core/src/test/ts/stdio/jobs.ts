@@ -10,6 +10,7 @@ import asyncMod from 'async';
 import fs from 'fs';
 import system, { Signal } from 'system';
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
+import { TTY } from 'tty';
 
 const eq = prelude.eq;
 
@@ -153,3 +154,78 @@ system.sleep(1);
 eq(system.process(plain.pid)?.pgid, system.process(0)?.pgid, 'a child stays in its parent\'s group');
 plain.kill();
 waitExit(plain);
+
+// A program that stops itself stops at once, not when it next waits.
+program('selfstop', `
+process.kill(process.pid, 'SIGSTOP');
+require('fs').writeFileSync('/jobs/after-stop', 'yes');`);
+let selfStop = spawn('/jobs/selfstop.js', [], { stdio: 'ignore' });
+system.sleep(3);
+eq(system.process(selfStop.pid)?.state, 'stopped');
+eq(fs.existsSync('/jobs/after-stop'), false, 'nothing after process.kill(self, SIGSTOP) ran');
+selfStop.kill('SIGCONT');
+eq(waitExit(selfStop).join(), '0,');
+eq(fs.readFileSync('/jobs/after-stop', 'utf8'), 'yes');
+
+// Stopping a program leaves a program it started in another group running (a child process is stopped on its own).
+program('starter', `
+const { spawn } = require('child_process');
+let child = spawn('/jobs/counter.js', [], { stdio: 'ignore', detached: true });
+require('fs').writeFileSync('/jobs/child-pid', String(child.pid));
+setInterval(() => {}, 1000);`);
+let starter = spawn('/jobs/starter.js', [], { stdio: 'ignore' });
+system.sleep(3);
+let childPid = Number(fs.readFileSync('/jobs/child-pid', 'utf8'));
+starter.kill('SIGSTOP');
+system.sleep(1);
+let counted = Number(fs.readFileSync('/jobs/count', 'utf8'));
+system.sleep(4);
+eq(system.process(childPid)?.state, 'running', 'the child is not stopped with its parent');
+eq(Number(fs.readFileSync('/jobs/count', 'utf8')) > counted, true, 'and runs on');
+process.kill(childPid, 'SIGSTOP');
+system.sleep(1);
+eq(system.process(childPid)?.state, 'stopped');
+process.kill(childPid, 'SIGCONT');
+system.sleep(1);
+eq(system.process(childPid)?.state, 'running', 'SIGCONT continues the child');
+process.kill(childPid, 'SIGTERM');
+starter.kill('SIGKILL');
+waitExit(starter);
+
+// ── TTY sessions ─────────────────────────────────────────────────────────────────
+
+const internalTty = require('/rom/lib/internal/tty') as { foreground(tty: TTY): number | undefined };
+let vt = new TTY(20, 5);
+let firstOnTty = spawn('/jobs/sleeper.js', [], { stdio: vt });
+system.sleep(1);
+eq(system.process(firstOnTty.pid)?.sid, firstOnTty.pid, 'a program on a free TTY leads a session there');
+eq(internalTty.foreground(vt), firstOnTty.pid);
+let second2 = spawn('/jobs/sleeper.js', [], { stdio: vt });
+system.sleep(1);
+let secondInfo = system.process(second2.pid)!;
+eq(secondInfo.sid, firstOnTty.pid, 'a second one joins the session that controls the TTY');
+eq(secondInfo.pgid, second2.pid, 'as a process group of its own');
+eq(internalTty.foreground(vt), firstOnTty.pid, 'and does not take the foreground');
+second2.kill();
+waitExit(second2);
+eq(internalTty.foreground(vt), firstOnTty.pid, 'the TTY is still controlled by the first session');
+firstOnTty.kill();
+waitExit(firstOnTty);
+
+// ── Back-pressure ────────────────────────────────────────────────────────────────
+
+program('flood', `
+let chunk = 'x'.repeat(16384);
+let writes = 0, ok = true;
+while (ok && writes < 100) { ok = process.stdout.write(chunk); writes++; }
+process.stderr.write('full after ' + writes + ' ' + ok);
+process.stdout.once('drain', () => process.stderr.write(' drained'));
+for (let i = 0; i < 20; i++) process.stdout.write(chunk);`);
+let flood = spawnSync('/jobs/flood.js', [], { stdio: 'pipe' });
+eq(flood.status, 0, flood.stderr);
+eq(/^full after \d+ false drained$/.test(flood.stderr), true, 'write() returns false on a full pipe, then drain: ' + flood.stderr);
+eq(flood.stdout.length, 16384 * (Number(/after (\d+)/.exec(flood.stderr)![1]) + 20), 'a blocked writer waits, nothing is lost');
+
+let capped = spawnSync('/jobs/flood.js', [], { stdio: 'pipe', maxBuffer: 20000 });
+eq((capped.error as any)?.code, 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', 'maxBuffer');
+eq(capped.stdout.length <= 20000, true);

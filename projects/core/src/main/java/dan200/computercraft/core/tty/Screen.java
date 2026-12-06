@@ -53,6 +53,7 @@ public final class Screen {
             emulator.setReplyTo(tty::input);
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
+            tty.setModeSource(emulator::modes);
             tty.setOnInterrupt(() -> interrupted(tty.id()));
             tty.setOnSuspend(() -> suspended(tty.id()));
             tty.attach(text -> {

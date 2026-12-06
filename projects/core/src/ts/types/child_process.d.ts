@@ -33,7 +33,11 @@ interface PipeReadable extends ReadableInput {
     listenerCount(event: string): number;
 }
 
-/** The writing end of a pipe (a piped child's stdin): Node's Writable. */
+/**
+ * The writing end of a pipe (a piped child's stdin): Node's Writable. A pipe has a capacity (the server's
+ * `pipe_capacity`): above it write() returns false and 'drain' follows once the reader caught up; synchronous code
+ * writing to a full pipe waits, async code buffers on up to four times the capacity (then 'error' ENOBUFS).
+ */
 interface PipeWritable extends Writable {
     readonly fd: number;
     readonly isTTY: false;
@@ -42,7 +46,7 @@ interface PipeWritable extends Writable {
     /** Close the pipe: the reader sees the end of input once it read what was written. */
     end(chunk?: string | Uint8Array | (() => void), encoding?: string | (() => void), callback?: () => void): this;
     destroy(): this;
-    on(event: "finish" | "close", listener: () => void): this;
+    on(event: "finish" | "close" | "drain", listener: () => void): this;
     on(event: "error", listener: (error: Error) => void): this;
     on(event: string, listener: (...args: any[]) => void): this;
     once(event: string, listener: (...args: any[]) => void): this;
@@ -79,6 +83,11 @@ interface SpawnOptions {
 interface SpawnSyncOptions extends SpawnOptions {
     /** What the child reads on a piped stdin (spawnSync, execSync); its stdin ends after it. */
     input?: string | Uint8Array;
+    /**
+     * The most characters collected from a piped stdout or stderr (spawnSync, execSync, exec; default 1 MiB, as in
+     * Node). Beyond it the child is killed (SIGTERM) and the error is ERR_CHILD_PROCESS_STDIO_MAXBUFFER.
+     */
+    maxBuffer?: number;
 }
 
 /**
@@ -125,7 +134,7 @@ interface ChildProcessModule {
     spawnSync(program: string, args?: string[], options?: SpawnSyncOptions): SpawnSyncResult;
     /** Run a command line through `bash -c` and collect its output. */
     exec(command: string, callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess;
-    exec(command: string, options: SpawnOptions, callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess;
+    exec(command: string, options: SpawnSyncOptions, callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess;
     /** Run a command line through `bash -c`, wait and return what it wrote; throws if it fails. */
     execSync(command: string, options?: SpawnSyncOptions): string;
     /**

@@ -135,6 +135,15 @@ export class ERR_STREAM_WRITE_AFTER_END extends Error {
     }
 }
 
+/** child_process: a child wrote more than `maxBuffer` to stdout or stderr. */
+export class ERR_CHILD_PROCESS_STDIO_MAXBUFFER extends RangeError {
+    readonly code = 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+
+    constructor(stream: string) {
+        super(`${stream} maxBuffer length exceeded`);
+    }
+}
+
 /** Required arguments that were not given. */
 export class ERR_MISSING_ARGS extends TypeError {
     readonly code = 'ERR_MISSING_ARGS';

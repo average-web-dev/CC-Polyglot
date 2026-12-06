@@ -242,13 +242,20 @@ function openLog(name: string): FileWriteStream {
 const MANAGER = Object.freeze({ manager: 'services' });
 let started = false;
 
+/** How many immediates a request waits for a manager started just now. */
+const START_ATTEMPTS = 10;
+
 function ensureManager(): void {
     if (started) return;
     started = true;
-    parallel.spawn(() => {
-        loop.setContext(MANAGER);
-        // The manager lives as long as the computer: its work comes through internal/loop.post.
-        unwrap(new Promise<void>(() => { /* never settles */ }));
+    // A thread of the root thread, not of the program that happens to ask first (without the OS, e.g. in tests): it
+    // and the services outlive that program.
+    loop.postRoot(() => {
+        parallel.spawn(() => {
+            loop.setContext(MANAGER);
+            // The manager lives as long as the computer: its work comes through internal/loop.post.
+            unwrap(new Promise<void>(() => { /* never settles */ }));
+        });
     });
 }
 
@@ -271,14 +278,13 @@ export function request<T>(fn: () => T): Promise<T> {
             }
         });
         // A manager started just now runs once the caller yields.
-        if (posted()) return;
-        setImmediate(() => {
+        let attempts = 0;
+        let attempt = () => {
             if (posted()) return;
-            // It was started by a program that has ended since: start it again.
-            started = false;
-            ensureManager();
-            setImmediate(() => { if (!posted()) reject(new Error('The service manager is not running')); });
-        });
+            if (++attempts > START_ATTEMPTS) reject(new Error('The service manager is not running'));
+            else setImmediate(attempt);
+        };
+        attempt();
     });
 }
 

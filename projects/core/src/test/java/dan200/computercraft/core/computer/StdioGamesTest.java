@@ -24,41 +24,54 @@ class StdioGamesTest {
                 """)
             .addFile("resize.js", """
                 var cp = require('child_process');
+                var TTY = require('tty').TTY;
                 function firstRow(chunk) {
                     var m = /cc-blit;[^;]*;[^;]*;([^\\x1b]*)/.exec(chunk);
                     return m ? m[1].length : -1;
                 }
+                function waitExit(child, tty) {
+                    while (child.exitCode === null && child.signalCode === null) {
+                        tty.handle.getStdout().tryRead();
+                        require('system').sleep(1);
+                    }
+                }
                 exports.main = function (args) {
-                    var child = cp.spawn(args[0], [], { columns: 30, rows: 12 });
-                    var widths = [firstRow(child.tty.readOutput())];
-                    child.tty.setSize(44, 14);
+                    var tty = new TTY(30, 12);
+                    var child = cp.spawn(args[0], [], { stdio: tty });
+                    var widths = [firstRow(tty.readOutput())];
+                    tty.setSize(44, 14);
                     var chunk;
-                    while ((chunk = child.tty.readOutput()) !== undefined) {
+                    while ((chunk = tty.readOutput()) !== undefined) {
                         var w = firstRow(chunk);
                         if (w === 44) { widths.push(w); break; }
                     }
-                    child.tty.input('\\x03');
-                    while (child.tty.readOutput() !== undefined) { }
+                    tty.input('\\x03');
+                    waitExit(child, tty);
                     require('probe').record(widths.join(',') + ':' + child.exitCode);
                 };
                 """)
             .addFile("shrink.js", """
                 var cp = require('child_process');
+                var TTY = require('tty').TTY;
                 function waitFor(tty, text) {
                     var chunk;
                     while ((chunk = tty.readOutput()) !== undefined) if (chunk.indexOf(text) >= 0) return true;
                     return false;
                 }
                 exports.main = function (args) {
-                    var child = cp.spawn(args[0], [], { columns: 30, rows: 12 });
-                    var ok = [waitFor(child.tty, 'score 0')];
-                    child.tty.input(args[1]);
-                    child.tty.setSize(20, 6);
-                    ok.push(waitFor(child.tty, 'too small'));
-                    child.tty.setSize(30, 12);
-                    ok.push(waitFor(child.tty, 'score'));
-                    child.tty.input('\\x03');
-                    while (child.tty.readOutput() !== undefined) { }
+                    var tty = new TTY(30, 12);
+                    var child = cp.spawn(args[0], [], { stdio: tty });
+                    var ok = [waitFor(tty, 'score 0')];
+                    tty.input(args[1]);
+                    tty.setSize(20, 6);
+                    ok.push(waitFor(tty, 'too small'));
+                    tty.setSize(30, 12);
+                    ok.push(waitFor(tty, 'score'));
+                    tty.input('\\x03');
+                    while (child.exitCode === null && child.signalCode === null) {
+                        tty.handle.getStdout().tryRead();
+                        require('system').sleep(1);
+                    }
                     require('probe').record(ok.join(',') + ':' + child.exitCode);
                 };
                 """)

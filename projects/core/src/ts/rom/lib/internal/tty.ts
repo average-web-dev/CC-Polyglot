@@ -32,6 +32,7 @@
 
 import events from 'internal/events';
 import loop from 'internal/loop';
+import nativeSystem from 'internal/system';
 import parallel from 'parallel';
 import pty from 'internal/pty';
 import screen from 'screen';
@@ -78,6 +79,8 @@ interface TtyModes {
     raw: boolean;
     protocol: 'kitty' | 'legacy';
     flowing: boolean | null;
+    /** What the device has switched on (alternate screen, mouse reports, bracketed paste), as escape sequences. */
+    terminal: string;
 }
 
 // ── Jobs ─────────────────────────────────────────────────────────────────────────
@@ -300,7 +303,9 @@ export function formatError(fallbackFile: string, e: any): string {
 export interface JobOptions {
     /**
      * Start a new session (setsid) with `tty` as its controlling terminal (null: none, e.g. a service). The job leads
-     * the session and a process group of its own, which becomes the TTY's foreground group.
+     * the session and a process group of its own, which becomes the TTY's foreground group. If another session
+     * controls `tty` already (a shell on that console), the job does not take it over: it joins that session as a
+     * background process group (it writes to the TTY, but its input and Ctrl+C stay with the TTY's foreground).
      */
     session?: { tty: TTY | null };
     /** Put the job into a process group of its own (an interactive shell does for each command). */
@@ -321,8 +326,14 @@ export function createJob(stdio: Stdio, argv: string[], cwd: string, options: Jo
     let pgid = parent.pgid;
     if (options.session !== undefined) {
         tty = options.session.tty;
-        sid = pgid = id;
-        if (tty !== null) control.set(tty.handle.getId(), { session: id, foreground: id });
+        let owner = tty === null ? undefined : control.get(tty.handle.getId());
+        if (owner !== undefined && table.has(owner.session)) {
+            sid = owner.session;
+            pgid = id;
+        } else {
+            sid = pgid = id;
+            if (tty !== null) control.set(tty.handle.getId(), { session: id, foreground: id });
+        }
     } else if (options.group) {
         pgid = id;
     }
@@ -429,6 +440,19 @@ function stop(job: Job): void {
     job.stopped = true;
     loop.stopContext(job);
     notify(job);
+    if (job === current()) holdSelf();
+}
+
+/**
+ * A program that stopped itself waits here until it is continued (the engine holds back the wake-up). Code that cannot
+ * block (async code, a callback run by native code) goes on until it next waits.
+ */
+function holdSelf(): void {
+    try {
+        nativeSystem.sleep(1);
+    } catch (error: unknown) {
+        if (!/cannot be used inside/.test(String((error as { message?: unknown } | null)?.message))) throw error;
+    }
 }
 
 /** Continue `job` (SIGCONT). */
@@ -520,7 +544,10 @@ function onTerminal(job: Job): job is Job & { tty: TTY } {
 }
 
 function modesOf(tty: TTY): TtyModes {
-    return { raw: tty.isRaw, protocol: tty.stdin.getKeyboardProtocol(), flowing: tty.stdin.readableFlowing };
+    return {
+        raw: tty.isRaw, protocol: tty.stdin.getKeyboardProtocol(), flowing: tty.stdin.readableFlowing,
+        terminal: tty.handle.getModes() ?? '',
+    };
 }
 
 function applyModes(tty: TTY, modes: TtyModes): void {
@@ -582,7 +609,10 @@ function emitExit(job: Job, result: JobResult): JobResult {
 function body(job: Job, resolved: string, args: string[]): void {
     loop.setContext(job, job.tty?.handle.getId() ?? 0);
     if (job.pendingKill !== null) throw job.pendingKill;
-    if (job.stopped) loop.stopContext(job);
+    if (job.stopped) {
+        loop.stopContext(job);
+        holdSelf();
+    }
     let mod = require.uncached(resolved) as any;
     let result: unknown = typeof mod?.main === 'function' ? mod.main(args, job.cwd) : undefined;
     waitForJob(job, result);
@@ -717,9 +747,11 @@ function waitForeground(job: Job): ForegroundResult {
         if (tty !== null) setForeground(tty, previous);
     }
     if (job.result !== undefined) return job.result;
-    // Stopped: the job keeps its TTY modes for later, the caller gets the ones it started the job with.
+    // Stopped: the job keeps its TTY modes for later, the caller gets the ones it started the job with (and not the
+    // alternate screen or mouse reports the job left on).
     if (onTerminal(job)) {
         job.stoppedModes = modesOf(job.tty);
+        resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
     }
     return { code: 128 + Signal.SIGTSTP, stopped: true };
@@ -743,6 +775,8 @@ export function continueForeground(job: Job): ForegroundResult {
     if (onTerminal(job) && job.stoppedModes !== null) {
         job.savedModes = modesOf(job.tty);
         applyModes(job.tty, job.stoppedModes);
+        // Back on the alternate screen it is blank: a full-screen program redraws on SIGCONT.
+        job.tty.stdout.write(job.stoppedModes.terminal);
         job.stoppedModes = null;
     }
     killGroup(job.pgid, 'SIGCONT');

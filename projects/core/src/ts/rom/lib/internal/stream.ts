@@ -10,9 +10,14 @@
 //   readable.on('data', (d) => …); readable.on('end', () => …);
 //   new FileWriteStream('/var/log/x.log', { flags: 'a', maxSize: 16384 })   // appends, rotates to x.log.1
 //
+// Writes to a pipe have back-pressure, as in Node: above the pipe's capacity write() returns false and 'drain' follows
+// once the reader caught up; synchronous code that writes to a full pipe waits (like a Linux pipe), async code cannot
+// block and buffers on up to four times the capacity (beyond that the pipe drops the data: an 'error' ENOBUFS).
+//
 // isTTY is false on all of them. A PipeReadStream works like process.stdin on a TTY: listeners are registered
 // natively in the calling thread on the `pipe_data` event the pipe pushes while the stream flows, so they may block
-// and go away with their thread, and each holds a keep-alive handle while the stream flows.
+// and go away with their thread, and each holds a keep-alive handle while the stream flows. The pipe pushes the next
+// event only once the listeners acknowledged the last one, so a slow or stopped reader lets the pipe fill up.
 
 import events from 'internal/events';
 import loop from 'internal/loop';
@@ -229,6 +234,12 @@ export class PipeReadStream {
         return this;
     }
 
+    /** Remove the stream listeners the current owner (the calling program) added, and emit 'close'. */
+    protected closeForOwner(): void {
+        this.removeListenersOf(this.#owner());
+        this.#local.emit(this, 'close', []);
+    }
+
     #owner(): number {
         return this.#options.owner ? this.#options.owner() : 0;
     }
@@ -322,7 +333,11 @@ export class PipeReadStream {
             probe: 'stream:read:' + nextSubscription++,
             noop: () => { /* liveness probe */ },
             wrapper: (pipe: number, data: string | null | undefined) => {
-                if (pipe !== this.#pipeId || !sub.active) return;
+                if (pipe !== this.#pipeId) return;
+                // The event arrived: the pipe may push the next one (a reader that is busy or stopped receives none, so
+                // the pipe fills up and holds back its writer).
+                this.#pipe.acknowledge();
+                if (!sub.active) return;
                 let accept = this.#options.accept;
                 if (accept !== undefined && !accept(sub.owner)) return;
                 this.#deliver(sub, data);
@@ -332,6 +347,8 @@ export class PipeReadStream {
         events.on('pipe_data', sub.wrapper);
         events.on(sub.probe, sub.noop);
         this.#subscriptions.push(sub);
+        // A push that reached nobody (its reader was killed meanwhile) is never acknowledged: let the new reader go on.
+        this.#pipe.acknowledge();
         // Like Node: adding a 'data' listener starts the flow, unless the stream was paused explicitly (so do the
         // browser-like 'keydown' / 'keyup').
         if ((event === 'data' || event === 'keydown' || event === 'keyup') && this.#flowing === null) this.resume();
@@ -399,7 +416,22 @@ export class PipeReadStream {
     }
 }
 
-/** Shared by the writable streams: Node's write/end bookkeeping and local listeners ('finish', 'close', 'error'). */
+/** Whether `error` is the engine's refusal to block inside async code (a promise job, a generator). */
+function isBlockingRefused(error: unknown): boolean {
+    return /cannot be used inside async code/.test(String((error as Error | undefined)?.message ?? ''));
+}
+
+/** An error with a system-style code (ENOBUFS, …). */
+function codeError(code: string, message: string): Error {
+    let error = new Error(`${code}: ${message}`);
+    (error as Error & { code: string }).code = code;
+    return error;
+}
+
+/**
+ * Shared by the writable streams: Node's write/end bookkeeping, back-pressure ('drain') and local listeners ('finish',
+ * 'close', 'error', 'drain').
+ */
 abstract class WritableBase {
     readonly fd: number;
     readonly isTTY: boolean = false;
@@ -416,6 +448,18 @@ abstract class WritableBase {
     /** Write the validated chunk. */
     protected abstract writeChunk(data: string | ArrayBufferView): void;
 
+    /** Whether writes should be held back now; if so, 'drain' must be emitted once they may go on. */
+    protected needsDrain(): boolean {
+        return false;
+    }
+
+    /** Report a failed write: as an 'error' event if anyone listens, else it is dropped (it must not kill a service). */
+    protected failed(error: Error): void {
+        events.queueMicrotask(() => {
+            if (this.#local.count('error') > 0) this.#local.emit(this, 'error', [error]);
+        });
+    }
+
     /** The stream ended: release what it holds. */
     protected abstract endStream(): void;
 
@@ -430,7 +474,7 @@ abstract class WritableBase {
         }
         this.writeChunk(data);
         later(callback);
-        return true;
+        return !this.needsDrain();
     }
 
     end(chunk?: string | Uint8Array | (() => void), encoding?: string | (() => void), callback?: () => void): this {
@@ -477,12 +521,51 @@ export class PipeWriteStream extends WritableBase {
     /** The native pipe. */
     get pipe(): PipeHandle { return this.#pipe; }
 
+    #drainArmed = false;
+
     protected writeChunk(data: string | ArrayBufferView): void {
-        this.#pipe.write(data);
+        if (this.#pipe.isFull()) {
+            try {
+                this.#pipe.waitDrain();
+            } catch (error: unknown) {
+                // In async code nothing may block: buffer on (the pipe drops data beyond its limit).
+                if (!isBlockingRefused(error)) throw error;
+            }
+        }
+        if (!this.#pipe.write(data) && !this.#pipe.isEnded()) {
+            this.failed(codeError('ENOBUFS', 'the pipe is full and its reader does not read'));
+        }
+    }
+
+    protected override needsDrain(): boolean {
+        if (!this.#pipe.isFull()) return false;
+        if (!this.#drainArmed && this.#pipe.notifyDrain()) {
+            this.#drainArmed = true;
+            let id = this.#pipe.getId();
+            let onDrain = (pipe: number) => {
+                if (pipe !== id) return;
+                events.off('pipe_drain', onDrain);
+                this.#drainArmed = false;
+                this.emit('drain');
+            };
+            events.on('pipe_drain', onDrain);
+        }
+        return true;
     }
 
     protected endStream(): void {
         this.#pipe.end();
+    }
+}
+
+/** A writable stream that drops what is written (stdout 'ignore'). */
+class NullWriteStream extends WritableBase {
+    protected writeChunk(_data: string | ArrayBufferView): void {
+        // Discarded.
+    }
+
+    protected endStream(): void {
+        // Nothing to release.
     }
 }
 
@@ -526,14 +609,26 @@ export class FileWriteStream extends WritableBase {
 
     protected writeChunk(data: string | ArrayBufferView): void {
         let length = byteLength(data);
-        if (this.#size > 0 && this.#size + length > this.#maxSize) {
-            fs.rmSync(this.path + '.1', { force: true });
-            fs.renameSync(this.path, this.path + '.1');
-            fs.writeFileSync(this.path, '');
-            this.#size = 0;
+        // A single chunk larger than the limit: only its end is kept.
+        while (length > this.#maxSize) {
+            data = typeof data === 'string'
+                ? data.slice(Math.max(1, data.length - this.#maxSize))
+                : new Uint8Array(data.buffer, data.byteOffset + data.byteLength - this.#maxSize, this.#maxSize);
+            length = byteLength(data);
         }
-        fs.appendFileSync(this.path, data as string | Uint8Array);
-        this.#size += length;
+        try {
+            if (this.#size > 0 && this.#size + length > this.#maxSize) {
+                fs.rmSync(this.path + '.1', { force: true });
+                fs.renameSync(this.path, this.path + '.1');
+                fs.writeFileSync(this.path, '');
+                this.#size = 0;
+            }
+            fs.appendFileSync(this.path, data as string | Uint8Array);
+            this.#size += length;
+        } catch (error: unknown) {
+            // A full or read-only disk: the write is lost, the writer (a service's console.log) goes on.
+            this.failed(error as Error);
+        }
     }
 
     protected endStream(): void {
@@ -555,16 +650,16 @@ export function emptyInput(options: ReadStreamOptions = {}): PipeReadStream {
 }
 
 /** A writable stream that drops what is written (stdout 'ignore'). */
-export function discardOutput(fd = 1): PipeWriteStream {
-    let pipe = pty.createPipe();
-    pipe.end();
-    return new PipeWriteStream(pipe, fd);
+export function discardOutput(fd = 1): NullWriteStream {
+    return new NullWriteStream(fd);
 }
 
 /** A file's text as a readable stream (`< file`): read at once, then end of input. */
 export function fileInput(path: string, options: ReadStreamOptions = {}): PipeReadStream {
-    let pipe = pty.createPipe();
-    pipe.write(fs.readFileSync(path, 'utf8') as string);
+    let text = fs.readFileSync(path, 'utf8') as string;
+    // Big enough for the whole file, which is in memory anyway.
+    let pipe = pty.createPipe(text.length);
+    pipe.write(text);
     pipe.end();
     return new PipeReadStream(pipe, options);
 }

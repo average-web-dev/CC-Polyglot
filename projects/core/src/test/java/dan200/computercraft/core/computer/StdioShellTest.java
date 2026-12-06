@@ -222,9 +222,10 @@ class StdioShellTest {
             h.enter("var sys = require('system'); sys.sleep(1); 'statements'");
             h.waitFor("a statement that blocks fails inside eval", x -> x.screen().contains("promises') instead"));
             h.enter("require('system').sleep(1), 'slept'");
-            h.waitForText("'slept'");
+            // The result on a row of its own, not the echoed input.
+            h.waitFor("the result", x -> count(x, "'slept'") > 0);
             h.enter("function twice(x) {");
-            h.waitForText("... ");
+            h.waitFor("the continuation prompt", x -> x.line(x.cursorY()).equals("..."));
             h.enter("  return x * 2; }");
             h.enter("twice(50)");
             h.waitForText("100");
@@ -681,6 +682,167 @@ class StdioShellTest {
             h.ticks(5);
             h.enter("cooked again");
             h.waitForText("> COOKED AGAIN");
+        }
+    }
+
+    private static MemoryMount jobPrograms() {
+        return programs()
+            .addFile("count.js", """
+                var n = 0;
+                setInterval(function () { require('fs').writeFileSync('/count', String(++n)); }, 50);
+                """)
+            .addFile("full.js", """
+                process.stdout.write(require('tty').CSI.alternateScreen(true) + 'full screen\\n');
+                process.on('SIGCONT', function () { process.stdout.write('redrawn\\n'); });
+                setInterval(function () {}, 1000);
+                """)
+            .addFile("hup.js", """
+                process.on('SIGHUP', function () { require('fs').writeFileSync('/hup', 'hung up'); });
+                setInterval(function () {}, 1000);
+                """)
+            .addFile("destroy.js", """
+                process.stdin.destroy();
+                console.log('destroyed');
+                """);
+    }
+
+    /**
+     * Job control (#68): Ctrl+Z stops the foreground job and the shell takes the terminal back (without the alternate
+     * screen the job left on); fg continues it with its screen modes.
+     */
+    @Test
+    void ctrl_z_stops_and_fg_continues() {
+        try (var h = TerminalHarness.boot(jobPrograms(), 51, 30)) {
+            waitForPrompt(h, "/");
+            h.enter("/count.js");
+            h.ticks(4);
+            h.ctrl('Z');
+            h.waitForText("[1]+  Stopped                 /count.js");
+            waitForPrompt(h, "/");
+            h.enter("ps");
+            h.waitFor("the stopped job in ps", x -> Pattern.compile("(?m)\\sT\\s+\\S+\\s+count$").matcher(x.screen()).find());
+            waitForPrompt(h, "/");
+            h.enter("fg");
+            h.waitFor("the job in the foreground again", x -> x.line(x.cursorY() - 1).equals("/count.js"));
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+            h.enter("fg");
+            h.waitForText("bash: fg: current: no such job");
+            waitForPrompt(h, "/");
+
+            h.enter("/full.js");
+            h.waitForText("full screen");
+            assertEquals(-1, h.rowOf("/ $ /full.js"), "on the alternate screen\n" + h.dump());
+            h.ctrl('Z');
+            h.waitForText("[1]+  Stopped                 /full.js");
+            waitForPrompt(h, "/");
+            assertTrue(h.rowOf("/ $ /full.js") >= 0, "the shell is back on the normal screen\n" + h.dump());
+            h.enter("fg");
+            h.waitForText("redrawn");
+            assertEquals(-1, h.rowOf("/ $ /full.js"), "fg gives it the alternate screen back\n" + h.dump());
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+            assertTrue(h.rowOf("/ $ /full.js") >= 0, h.dump());
+        }
+    }
+
+    /**
+     * Closing the shell (exit, Ctrl+D) with stopped jobs sends them SIGHUP and SIGCONT, and kills what survives, so the
+     * console gets a new shell.
+     */
+    @Test
+    void closing_the_shell_hangs_up_stopped_jobs() {
+        try (var h = TerminalHarness.boot(jobPrograms(), 51, 30)) {
+            waitForPrompt(h, "/");
+            h.enter("/count.js");
+            h.ticks(2);
+            h.ctrl('Z');
+            h.waitForText("Stopped                 /count.js");
+            waitForPrompt(h, "/");
+            h.enter("/hup.js");
+            h.ticks(2);
+            h.ctrl('Z');
+            h.waitForText("Stopped                 /hup.js");
+            waitForPrompt(h, "/");
+            h.enter("exit");
+            // hup.js survives SIGHUP and is killed after the grace; only then does the console get a new shell.
+            h.waitForText("Killed");
+            waitForPrompt(h, "/");
+            h.enter("cat /hup");
+            h.waitForText("hung up");
+            h.ticks(30);
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("ps");
+            h.waitFor("ps", x -> x.screen().contains("CMD"));
+            waitForPrompt(h, "/");
+            assertFalse(h.screen().contains("count"), "SIGHUP ended count.js\n" + h.dump());
+            assertFalse(h.screen().contains(" hup"), "hup.js was killed after the grace\n" + h.dump());
+
+            // Ctrl+D on an empty line closes the shell too.
+            h.enter("/count.js");
+            h.ticks(2);
+            h.ctrl('Z');
+            h.waitForText("Stopped                 /count.js");
+            waitForPrompt(h, "/");
+            h.ctrl('D');
+            h.waitForText("Hangup"); // the screen was cleared since the first one
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("ps");
+            h.waitFor("ps", x -> x.screen().contains("CMD"));
+            waitForPrompt(h, "/");
+            assertFalse(h.screen().contains("count"), h.dump());
+        }
+    }
+
+    /** process.stdin.destroy() only drops the program's own listeners: the terminal's input lives on for the shell. */
+    @Test
+    void destroying_stdin_keeps_the_terminal_input() {
+        try (var h = TerminalHarness.boot(jobPrograms())) {
+            waitForPrompt(h, "/");
+            h.enter("/destroy.js");
+            h.waitForText("destroyed");
+            waitForPrompt(h, "/");
+            h.enter("echo still typing");
+            h.waitForText("still typing");
+        }
+    }
+
+    /**
+     * Services (#68) at boot: an enabled unit in /etc/services starts before the first shell; a malformed unit, a
+     * dependency cycle and a missing dependency are reported and do not hold up the boot; ps lists the service.
+     */
+    @Test
+    void services_start_at_boot() {
+        var mount = programs()
+            .addFile("hello.js", """
+                var system = require('system');
+                var shells = system.processes().filter(function (p) { return /\\/bash(\\.js)?$/.test(p.argv[1]); });
+                require('fs').writeFileSync('/hello', 'shells: ' + shells.length);
+                require('service').ready();
+                setInterval(function () {}, 1000);
+                """)
+            .addFile("etc/services/hello.json", "{ \"exec\": [\"/hello.js\"], \"type\": \"notify\", \"enabled\": true }")
+            .addFile("etc/services/broken.json", "{ \"exec\": 3, \"enabled\": true }")
+            .addFile("etc/services/ping.json", "{ \"exec\": [\"/hello.js\"], \"requires\": [\"pong\"], \"enabled\": true }")
+            .addFile("etc/services/pong.json", "{ \"exec\": [\"/hello.js\"], \"requires\": [\"ping\"], \"enabled\": true }")
+            .addFile("etc/services/lonely.json", "{ \"exec\": [\"/hello.js\"], \"requires\": [\"nobody\"], \"enabled\": true }");
+        try (var h = TerminalHarness.boot(mount, 80, 40)) {
+            waitForPrompt(h, "/");
+            var screen = h.screen();
+            assertTrue(screen.contains("Started hello"), h.dump());
+            assertTrue(screen.contains("Unit broken: "), h.dump());
+            assertTrue(screen.contains("Dependency cycle"), h.dump());
+            assertTrue(screen.contains("lonely requires nobody, which does not exist"), h.dump());
+            h.enter("cat /hello");
+            h.waitForText("shells: 0");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("ps");
+            h.waitFor("the service in ps", x -> Pattern.compile("(?m)\\s\\?\\s+Rs\\s+\\S+\\s+hello \\[hello\\]$")
+                .matcher(x.screen()).find());
         }
     }
 

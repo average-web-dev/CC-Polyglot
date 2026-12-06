@@ -111,8 +111,8 @@ interface InternalLoopModule {
     refresh(id: number): boolean;
     ref(id: number, ref: boolean): void;
     /**
-     * A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. If the thread is stopped
-     * (the program ended: exit, Ctrl+C, an error) before the handle was closed, `onOwnerDead` is called once, as the
+     * A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. If the thread is killed
+     * (the program ended: exit, a signal, an error; not when it is merely stopped by SIGSTOP) before the handle was closed, `onOwnerDead` is called once, as the
      * root thread, to release what the owner held outside the engine (an open connection).
      */
     handle(onOwnerDead?: () => void): number;
@@ -152,6 +152,8 @@ interface InternalLoopModule {
      * it may block). Returns false if no running program has that context.
      */
     post(context: unknown, fn: () => void): boolean;
+    /** Run `fn` soon in the root thread: threads it spawns belong to the computer, not to the calling program. */
+    postRoot(fn: () => void): void;
     /** The ROM delivers `terminate` (Ctrl+C) as SIGINT itself: the engine stops making blocked calls throw. */
     handleSignals(): void;
 }

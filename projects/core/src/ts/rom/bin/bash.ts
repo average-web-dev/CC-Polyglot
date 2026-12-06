@@ -141,6 +141,26 @@ function finished(job: tty.Job, command: string, result: tty.ForegroundResult): 
     console.log(`[${stoppedJobs.length}]+  Stopped                 ${command}`);
 }
 
+/** How long a stopped job that survived SIGHUP may run on after the shell closed, before it is killed. */
+const HANGUP_GRACE_MS = 1000;
+
+/**
+ * The shell closes (`exit`, Ctrl+D): its stopped jobs get SIGHUP and then SIGCONT, as Linux does for orphaned stopped
+ * process groups (a SIGHUP listener of a stopped job only runs once it continues). A job still running after a short
+ * grace is killed, as the shell's jobs belong to it and its console must come back.
+ */
+function hangUpStoppedJobs(): void {
+    let jobs = stoppedJobs.splice(0).map((entry) => entry.job);
+    if (jobs.length === 0) return;
+    for (let job of jobs) {
+        tty.killGroup(job.pgid, 'SIGHUP');
+        tty.killGroup(job.pgid, 'SIGCONT');
+    }
+    setTimeout(() => {
+        for (let job of jobs) if (job.result === undefined) tty.killGroup(job.pgid, 'SIGKILL');
+    }, HANGUP_GRACE_MS);
+}
+
 /** `fg [n]`: continue a stopped job (the last one, or number n) in the foreground. */
 function foregroundJob(args: string[]): void {
     let index = args[0] === undefined ? stoppedJobs.length - 1 : Number(args[0].replace(/^%/, '')) - 1;
@@ -260,7 +280,10 @@ export function start(): void {
     // see run()). Rejections nobody owns anymore — the program already returned, or shell-level code — arrive here.
     let onRejection = (error: Error) => console.error(formatError('<promise>', error));
     system.on('unhandled_rejection', onRejection);
-    rl.on('close', () => { system.off('unhandled_rejection', onRejection); });
+    rl.on('close', () => {
+        system.off('unhandled_rejection', onRejection);
+        hangUpStoppedJobs();
+    });
 
     prompt();
 }
@@ -302,8 +325,7 @@ function processLine(line: string, rl: Interface | null): void {
 
     if (cmd === 'exit') {
         if (rl !== null) {
-            // Stopped jobs end with the shell (bash sends them SIGHUP).
-            for (let { job } of stoppedJobs.splice(0)) tty.kill(job, 'SIGHUP');
+            // Its 'close' hangs up the stopped jobs (Ctrl+D on an empty line closes it too).
             rl.close();
             process.stdout.write(tty.CSI.hideCursor);
         }

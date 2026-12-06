@@ -310,4 +310,32 @@ class JSTimersTest {
         gameTicks(2);
         assertTrue(rec.values.containsAll(List.of("tick@11", "tick@12")), rec.values.toString());
     }
+
+    @Test
+    void a_stopped_context_keeps_only_the_newest_events() throws Exception {
+        boot("""
+            var job = {};
+            var pokes = [];
+            parallel.spawn(function () {
+                loop.setContext(job);
+                loop.schedule(function () {}, 1000, true, true);
+                events.on('poke', function (n) { pokes.push(n); });
+                loop.waitIdle();
+            });
+            loop.schedule(function () { at('stop ' + loop.stopContext(job)); }, 1, false, true);
+            loop.schedule(function () {
+                loop.continueContext(job);
+                loop.schedule(function () {
+                    at(pokes.length + ' ' + pokes[0] + ' ' + pokes[pokes.length - 1]);
+                }, 1, false, true);
+            }, 3, false, true);
+            """);
+        gameTicks(2);
+        var total = EventLoop.HELD_EVENT_LIMIT + 10;
+        for (var i = 0; i < total; i++) queue.add(event("poke", (double) i));
+        drain();
+        gameTicks(4);
+        // Like a socket buffer: the oldest deliveries beyond the limit are dropped.
+        assertEquals(List.of("stop true@1", EventLoop.HELD_EVENT_LIMIT + " 10 " + (total - 1) + "@4"), rec.values);
+    }
 }

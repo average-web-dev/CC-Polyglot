@@ -31,7 +31,8 @@ import * as jobs from '/rom/lib/internal/tty';
 import { TTY } from '/rom/lib/tty';
 import { createPipe, discardOutput, emptyInput, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
 import parallel from 'parallel';
-import { ERR_INVALID_ARG_VALUE, ERR_UNKNOWN_SIGNAL } from '/rom/lib/internal/errors';
+import { ERR_CHILD_PROCESS_STDIO_MAXBUFFER, ERR_INVALID_ARG_VALUE, ERR_UNKNOWN_SIGNAL } from '/rom/lib/internal/errors';
+import { unwrap } from 'async';
 import { validateArray, validateString } from '/rom/lib/internal/validators';
 import { Signal } from '/rom/lib/system';
 
@@ -55,7 +56,14 @@ export interface SpawnOptions {
 export interface SpawnSyncOptions extends SpawnOptions {
     /** What the child reads on a piped stdin (spawnSync, execSync); its stdin ends after it. */
     input?: string | Uint8Array;
+    /**
+     * The most characters collected from a piped stdout or stderr (spawnSync, execSync, exec; default 1 MiB, as in
+     * Node). Beyond it the child is killed (SIGTERM) and the error is ERR_CHILD_PROCESS_STDIO_MAXBUFFER.
+     */
+    maxBuffer?: number;
 }
+
+const DEFAULT_MAX_BUFFER = 1024 * 1024;
 
 const owner = { owner: () => jobs.current().id };
 
@@ -236,14 +244,43 @@ export interface SpawnSyncResult {
     error?: Error;
 }
 
-/** Read everything a finished child wrote to `stream`. */
-function drain(stream: PipeReadStream | null): string {
-    if (stream === null) return '';
-    let out = '';
-    while (true) {
-        let data = stream.pipe.tryRead();
-        if (data === undefined || data === '') return out;
-        out += data;
+/** What a child writes to one piped stream, collected while it runs (so the child never waits on a full pipe). */
+interface Collected {
+    text: string;
+    ended: boolean;
+    waiters: (() => void)[];
+}
+
+/**
+ * Collect `stream` (null: not piped) up to `maxBuffer` characters; beyond that the rest is read and dropped, and
+ * `overflow` is called once.
+ */
+function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
+    overflow: (error: Error) => void): Collected {
+    let state: Collected = { text: '', ended: stream === null, waiters: [] };
+    if (stream === null) return state;
+    let full = false;
+    stream.on('data', (chunk: string) => {
+        if (full) return;
+        if (state.text.length + chunk.length > maxBuffer) {
+            state.text += chunk.slice(0, maxBuffer - state.text.length);
+            full = true;
+            overflow(new ERR_CHILD_PROCESS_STDIO_MAXBUFFER(name));
+            return;
+        }
+        state.text += chunk;
+    });
+    stream.on('end', () => {
+        state.ended = true;
+        for (let waiter of state.waiters.splice(0)) waiter();
+    });
+    return state;
+}
+
+/** Block until the collected streams ended (the child's output pipes are closed by then). */
+function waitCollected(...streams: Collected[]): void {
+    for (let state of streams) {
+        if (!state.ended) unwrap(new Promise<void>((resolve) => state.waiters.push(resolve)));
     }
 }
 
@@ -257,15 +294,27 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         return { pid: 0, status: null, signal: null, stdout: '', stderr: '', error: e };
     }
     let { job, resolved, ends } = prepared;
+    let maxBuffer = options.maxBuffer ?? DEFAULT_MAX_BUFFER;
+    let error: Error | undefined;
+    let overflow = (e: Error) => {
+        if (error !== undefined) return;
+        error = e;
+        jobs.kill(job, 'SIGTERM');
+    };
+    let stdout = collect(ends.stdout, 'stdout', maxBuffer, overflow);
+    let stderr = collect(ends.stderr, 'stderr', maxBuffer, overflow);
+    jobs.start(job, resolved, args);
     if (ends.stdin !== null) {
+        // The child reads its input while it runs: a big input waits for room in the pipe.
         if (options.input !== undefined) ends.stdin.write(options.input);
         ends.stdin.end();
     }
-    let result = jobs.run(job, resolved, args);
+    let result = jobs.wait(job)!;
     for (let output of ends.outputs) output.end();
+    waitCollected(stdout, stderr);
     return {
         pid: job.id, status: result.signal !== undefined ? null : result.code, signal: result.signal ?? null,
-        stdout: drain(ends.stdout), stderr: drain(ends.stderr),
+        stdout: stdout.text, stderr: stderr.text, ...(error !== undefined ? { error } : {}),
     };
 }
 
@@ -277,17 +326,24 @@ function commandFailed(command: string, status: number, stdout: string, stderr: 
 }
 
 /** Run a command line through `bash -c` and collect its output: `callback(error, stdout, stderr)`. */
-export function exec(command: string, options?: SpawnOptions | ((error: Error | null, stdout: string, stderr: string) => void),
+export function exec(command: string, options?: SpawnSyncOptions | ((error: Error | null, stdout: string, stderr: string) => void),
     callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess {
     if (typeof options === 'function') { callback = options; options = undefined; }
     let child = spawn('/rom/bin/bash', ['-c', command], { ...(options ?? {}), stdio: 'pipe' });
-    let stdout = '', stderr = '';
-    child.stdout!.on('data', (d: string) => { stdout += d; });
-    child.stderr!.on('data', (d: string) => { stderr += d; });
+    let maxBuffer = (options as SpawnSyncOptions | undefined)?.maxBuffer ?? DEFAULT_MAX_BUFFER;
+    let error: Error | undefined;
+    let overflow = (e: Error) => {
+        if (error !== undefined) return;
+        error = e;
+        child.kill('SIGTERM');
+    };
+    let stdout = collect(child.stdout, 'stdout', maxBuffer, overflow);
+    let stderr = collect(child.stderr, 'stderr', maxBuffer, overflow);
     child.on('close', (code: number | null) => {
         if (callback === undefined) return;
         let status = code ?? 1;
-        callback(status === 0 ? null : commandFailed(command, status, stdout, stderr), stdout, stderr);
+        callback(error ?? (status === 0 ? null : commandFailed(command, status, stdout.text, stderr.text)),
+            stdout.text, stderr.text);
     });
     return child;
 }
