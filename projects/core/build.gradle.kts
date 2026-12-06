@@ -52,7 +52,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     group = LifecycleBasePlugin.BUILD_GROUP
     description = "Transpile TypeScript sources under src/ts/ to JavaScript"
 
-    inputs.files(fileTree("src/ts") { include("**/*.ts") }).withPropertyName("sources")
+    inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").

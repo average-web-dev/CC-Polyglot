@@ -21,7 +21,7 @@
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) still compile, unless the tsconfig opts out of them with a top-level
 // `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do; the option is not inherited through
-// `extends`).
+// `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
 //
 // Usage: npx tsx src/build/compile-ts.mjs --project <tsconfig.json>
 
@@ -199,6 +199,23 @@ async function main() {
             fs.mkdirSync(path.dirname(fileName), { recursive: true });
             fs.writeFileSync(fileName, text);
         }
+        // Data files that belong to the program (the ROM's service units) are copied as they are.
+        if (config.raw?.ccRhino?.copyJson === true && options.outDir && options.rootDir) {
+            copyJson(options.rootDir, options.outDir);
+        }
     }
     process.exit(failed ? 1 : 0);
+}
+
+/** Copy the `.json` files under `from` (not tsconfigs) to the same relative paths under `to`. */
+function copyJson(from, to) {
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        const source = path.join(from, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name !== "node_modules") copyJson(source, path.join(to, entry.name));
+        } else if (entry.name.endsWith(".json") && !entry.name.startsWith("tsconfig")) {
+            fs.mkdirSync(to, { recursive: true });
+            fs.copyFileSync(source, path.join(to, entry.name));
+        }
+    }
 }

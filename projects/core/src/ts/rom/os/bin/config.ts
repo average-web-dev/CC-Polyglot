@@ -18,6 +18,8 @@ import config from 'config';
 // Programs define their keys when they are loaded, so load the ones that have keys.
 import '/rom/bin/bash';
 import '/rom/bin/edit';
+import '/rom/lib/internal/net';
+import '/rom/lib/internal/gps';
 
 const USAGE = `Usage: config [list] [prefix]
        config get <name.key>
