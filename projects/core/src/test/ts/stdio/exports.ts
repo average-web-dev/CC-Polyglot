@@ -19,8 +19,10 @@ if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 const main = ['main'];
 const expected: Record<string, [string, string[]]> = {
-    'util': ['object', ['format', 'formatWithOptions', 'inherits', 'inspect', 'isDeepStrictEqual', 'promisify',
-        'stripVTControlCharacters', 'styleText']],
+    'util': ['object', ['MIMEParams', 'MIMEType', 'TextDecoder', 'TextEncoder', 'aborted', 'callbackify', 'debug',
+        'debuglog', 'defineCommand', 'deprecate', 'format', 'formatWithOptions', 'getSystemErrorMap',
+        'getSystemErrorMessage', 'getSystemErrorName', 'inherits', 'inspect', 'isDeepStrictEqual', 'parseArgs',
+        'parseEnv', 'promisify', 'stripVTControlCharacters', 'styleText', 'toUSVString', 'types']],
     'console': ['object', ['assert', 'clear', 'count', 'countReset', 'debug', 'dir', 'dirxml', 'error', 'group',
         'groupCollapsed', 'groupEnd', 'info', 'log', 'table', 'time', 'timeEnd', 'timeLog', 'trace', 'warn']],
     'process': ['object', ['addListener', 'argv', 'argv0', 'chdir', 'cwd', 'emitWarning', 'env', 'execArgv', 'exit',

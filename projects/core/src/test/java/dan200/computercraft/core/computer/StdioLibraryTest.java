@@ -53,6 +53,12 @@ class StdioLibraryTest {
         run("util.js");
     }
 
+    /** util aligned with Node (17.27a), util.parseArgs and util.defineCommand (#79). */
+    @Test
+    void command() {
+        run("command.js");
+    }
+
     @Test
     void console() {
         run("console.js");

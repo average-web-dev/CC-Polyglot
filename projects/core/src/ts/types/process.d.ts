@@ -218,7 +218,7 @@ interface Process {
     /** Seconds since the computer started. */
     uptime(): number;
     /** Print `"<type>: <message>"` to stderr. */
-    emitWarning(warning: string | Error, type?: string): void;
+    emitWarning(warning: string | Error, type?: string, code?: string): void;
 }
 
 /** The signals a program may listen to (process.on). */
