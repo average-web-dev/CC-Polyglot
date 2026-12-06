@@ -5,12 +5,19 @@
 // commands — list the commands this command computer may run: `commands [filter]` (a command name starts with the
 // filter; `commands execute run` lists what follows `execute run`).
 
-import { requireCommands, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { requireCommands } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: commands [filter | path…]';
+export const command = defineCommand({
+    name: 'commands',
+    description: 'List the commands this command computer may run: those starting with the filter, or with several '
+        + 'words what may follow them (`commands execute run`).',
+    positionals: [{ name: 'filter', variadic: true, placeholder: 'filter | path', complete: () => [] }],
+    examples: ['commands', 'commands give', 'commands execute run'],
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
+export function main(argv: string[]): void {
+    let args: string[] = command.parse(argv).positionals.filter;
     let commands = requireCommands('commands');
     if (commands === undefined) return;
     // One word: a prefix of the top-level names; more: the sub-commands after that path.

@@ -9,7 +9,13 @@ import util       from 'util';
 
 const SIDES = ['bottom', 'top', 'back', 'front', 'right', 'left'];
 
-export function main(): void {
+export const command = util.defineCommand({
+    name: 'peripherals',
+    description: 'List the attached devices: id, types, /dev path and the side they are on.',
+});
+
+export function main(argv: string[]): void {
+    command.parse(argv);
     let devices = peripheral.list();
     if (devices.length === 0) {
         console.log('No peripherals attached.');

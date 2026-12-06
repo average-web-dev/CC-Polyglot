@@ -258,6 +258,9 @@ interface CommandOption {
     type?: CommandValueType;
     /** The values allowed (the option takes a string). */
     choices?: readonly string[];
+    /** 'number' / 'integer': the smallest and largest value allowed. */
+    min?: number;
+    max?: number;
     /** A single-character alias (`-r`). */
     short?: string;
     /** May be given several times: the value is an array. */
@@ -282,6 +285,9 @@ interface CommandPositional {
     variadic?: boolean;
     type?: Exclude<CommandValueType, 'boolean'>;
     choices?: readonly string[];
+    /** 'number' / 'integer': the smallest and largest value allowed. */
+    min?: number;
+    max?: number;
     placeholder?: string;
     validate?: (value: any) => true | string;
     /** Tab completion (default: files, for string positionals). */

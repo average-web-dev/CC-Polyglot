@@ -77,8 +77,8 @@ export function process(pid: number): ProcessInfo | undefined {
 
 /** The signals, by name, with their numbers on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */
 export const Signal = Object.freeze({
-    SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGUSR1: 10, SIGUSR2: 12, SIGTERM: 15, SIGCONT: 18, SIGSTOP: 19,
-    SIGTSTP: 20,
+    SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGUSR1: 10, SIGUSR2: 12, SIGPIPE: 13, SIGTERM: 15, SIGCONT: 18,
+    SIGSTOP: 19, SIGTSTP: 20,
 } as const);
 export type Signal = typeof Signal[keyof typeof Signal];
 

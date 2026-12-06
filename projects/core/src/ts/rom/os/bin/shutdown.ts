@@ -5,8 +5,15 @@
 // shutdown — turn the computer off.
 
 import system from 'system';
+import { defineCommand } from 'util';
 
-export function main(): void {
+export const command = defineCommand({
+    name: 'shutdown',
+    description: 'Turn the computer off.',
+});
+
+export function main(argv: string[]): void {
+    command.parse(argv);
     console.log('Goodbye');
     system.shutdown();
 }

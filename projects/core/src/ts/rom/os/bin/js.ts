@@ -17,6 +17,12 @@
 
 import readline from 'readline';
 import util from 'util';
+
+export const command = util.defineCommand({
+    name: 'js',
+    description: 'A JavaScript REPL, like `node` without arguments: results are shown (and kept in `_`), Tab '
+        + 'completes, `.help` lists the commands, Ctrl+D exits.',
+});
 import { Key } from '/rom/lib/tty';
 
 const evaluate = eval;
@@ -139,7 +145,8 @@ function completer(line: string): [string[], string] {
     return [hits, partial];
 }
 
-export function main(): void {
+export function main(argv: string[]): void {
+    command.parse(argv);
     let colors = process.stdout.isTTY && process.stdout.hasColors();
     let show = (value: unknown) => util.inspect(value, { colors, breakLength: process.stdout.columns });
     let buffer = '';

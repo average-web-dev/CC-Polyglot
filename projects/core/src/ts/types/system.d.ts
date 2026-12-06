@@ -45,6 +45,8 @@ interface SignalMap {
     readonly SIGKILL: 9;
     readonly SIGUSR1: 10;
     readonly SIGUSR2: 12;
+    /** Broken pipe: the program wrote to a pipe whose reader has ended (`yes | head`); ends it, the shell reports nothing. */
+    readonly SIGPIPE: 13;
     /** Terminate (the default of kill): exit code 143, "Terminated". */
     readonly SIGTERM: 15;
     /** Continue a stopped program. */

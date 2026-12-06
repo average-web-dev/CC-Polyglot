@@ -108,7 +108,7 @@ eq(killRun.status, 0, killRun.stderr);
 eq(waitExit(sleeper).join(), ',SIGKILL');
 eq(spawnSync('/rom/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (12345) - No such process\n');
 eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
-    + '10) SIGUSR1  12) SIGUSR2  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
+    + '10) SIGUSR1  12) SIGUSR2  13) SIGPIPE  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
 
 // ── system.formatTime: a time of day, 12- or 24-hour ───────────────────────────────────────────────────────────────
 

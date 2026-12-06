@@ -18,7 +18,11 @@
             "/rom/*": ["./rom/*"]
         }
     },
-    "ccRhino": { "esModuleSyntaxOnly": true },
+    "ccRhino": {
+        "esModuleSyntaxOnly": true,
+        "commandManifest": "rom/commands.json",
+        "assets": ["rom/man", "rom/motd.txt"]
+    },
     "include": [".", "./../../../common/build/tsTypes"],
     "exclude": ["node_modules"]
 }

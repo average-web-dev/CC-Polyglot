@@ -5,13 +5,18 @@
 // go — move the turtle: `go forward 3 up 2 left`. Every direction takes an optional count; `left` / `right` turn on
 // the spot (use `turn` for the same), the rest moves.
 
-import { fail, parseCount, requireTurtle, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
 
-const USAGE = [
-    'Usage: go <direction> [count] [<direction> [count]] …',
-    '  directions: forward (f), back (b), up (u), down (d), left (l), right (r)',
-    '  left and right turn the turtle; the others move it; count defaults to 1',
-].join('\n');
+const DIRECTIONS = ['forward', 'back', 'up', 'down', 'left', 'right'] as const;
+
+export const command = defineCommand({
+    name: 'go',
+    description: 'Move the turtle: directions forward (f), back (b), up (u), down (d), left (l), right (r), each with '
+        + 'an optional count (default 1). left and right turn the turtle, the others move it.',
+    positionals: [{ name: 'steps', required: true, variadic: true, placeholder: 'direction [count]' }],
+    examples: ['go forward 3', 'go up 2 left f'],
+});
 
 type Step = { name: string; count: number };
 
@@ -20,21 +25,20 @@ const ALIASES: Record<string, string> = {
     left: 'left', l: 'left', right: 'right', r: 'right',
 };
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
+export function main(argv: string[]): void {
+    let args: string[] = command.parse(argv).positionals.steps;
     let steps: Step[] = [];
     for (let i = 0; i < args.length; i++) {
         let name = ALIASES[args[i]];
-        if (name === undefined) return usageError(USAGE, `${args[i]}: Not a direction`, 'go');
+        if (name === undefined) return command.fail(`${args[i]}: Not a direction (${DIRECTIONS.join(', ')})`);
         let count = 1;
         if (i + 1 < args.length && /^\d+$/.test(args[i + 1])) {
             let parsed = parseCount(args[++i]);
-            if (parsed === undefined) return usageError(USAGE, `${args[i]}: Not a positive count`, 'go');
+            if (parsed === undefined) return command.fail(`${args[i]}: Not a positive count`);
             count = parsed;
         }
         steps.push({ name, count });
     }
-    if (steps.length === 0) return usageError(USAGE);
     let turtle = requireTurtle('go');
     if (turtle === undefined) return;
 

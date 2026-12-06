@@ -521,7 +521,14 @@ export class PipeWriteStream extends WritableBase {
     /** The native pipe. */
     get pipe(): PipeHandle { return this.#pipe; }
 
+    /**
+     * Called when a write finds the pipe closed by its reader (a shell sends the writer SIGPIPE, so `yes | head`
+     * ends); without it such writes are dropped.
+     */
+    onBrokenPipe: (() => void) | undefined = undefined;
+
     #drainArmed = false;
+    #endedHere = false;
 
     protected writeChunk(data: string | ArrayBufferView): void {
         if (this.#pipe.isFull()) {
@@ -532,8 +539,11 @@ export class PipeWriteStream extends WritableBase {
                 if (!isBlockingRefused(error)) throw error;
             }
         }
-        if (!this.#pipe.write(data) && !this.#pipe.isEnded()) {
+        if (this.#pipe.write(data)) return;
+        if (!this.#pipe.isEnded()) {
             this.failed(codeError('ENOBUFS', 'the pipe is full and its reader does not read'));
+        } else if (!this.#endedHere && this.onBrokenPipe !== undefined) {
+            this.onBrokenPipe();
         }
     }
 
@@ -554,6 +564,7 @@ export class PipeWriteStream extends WritableBase {
     }
 
     protected endStream(): void {
+        this.#endedHere = true;
         this.#pipe.end();
     }
 }

@@ -1,17 +1,42 @@
-import fs from 'fs';
-import { resolve } from '/rom/lib/resolve';
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
 
-export function main(args: string[], cwd: string): void {
-    if (args.length === 0) {
-        console.error('cat: missing file operand');
-        return;
-    }
-    for (let arg of args) {
-        let path = resolve(cwd, arg);
+// cat — print files one after another; without files (or `-`), stdin.
+
+import fs from 'fs';
+import { defineCommand } from 'util';
+import { resolve } from '/rom/lib/resolve';
+import { readStdin } from '/rom/lib/internal/program';
+
+export const command = defineCommand({
+    name: 'cat',
+    description: 'Print the files one after another (`-` or none: stdin).',
+    options: { number: { short: 'n', description: 'Number the lines' } },
+    positionals: [{ name: 'file', variadic: true, complete: 'file' }],
+    examples: ['cat /rom/motd.txt', 'ls | cat -n'],
+});
+
+export function main(argv: string[], cwd: string): void {
+    let args = command.parse(argv);
+    let files: string[] = args.positionals.file;
+    let line = 0;
+    let print = (text: string) => {
+        if (!args.get('number')) { process.stdout.write(text); return; }
+        let parts = text.split('\n');
+        let last = parts.pop();
+        let out = parts.map((part) => `${String(++line).padStart(6)}  ${part}\n`).join('');
+        if (last !== undefined && last !== '') out += `${String(++line).padStart(6)}  ${last}`;
+        process.stdout.write(out);
+    };
+    for (let file of files.length === 0 ? ['-'] : files) {
+        if (file === '-') { print(readStdin()); continue; }
         try {
-            process.stdout.write(fs.readFileSync(path, 'utf8'));
+            print(fs.readFileSync(resolve(cwd, file), 'utf8') as string);
         } catch (e: unknown) {
-            console.error(`cat: ${arg}: ${(e as any)?.message ?? 'error'}`);
+            let code = (e as { code?: string }).code;
+            console.error(`cat: ${file}: ${code === 'ENOENT' ? 'No such file or directory' : code === 'EISDIR' ? 'Is a directory' : (e as Error)?.message}`);
+            process.exitCode = 1;
         }
     }
 }

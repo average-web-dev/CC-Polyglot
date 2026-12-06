@@ -5,13 +5,17 @@
 // dance — the turtle spins, hops and rings the bell, and ends where it started.
 
 import system from 'system';
-import { requireTurtle, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { requireTurtle } from '/rom/lib/internal/program';
 import { canAfford } from '/rom/lib/internal/turtle_work';
 
-const USAGE = 'Usage: dance';
+export const command = defineCommand({
+    name: 'dance',
+    description: 'The turtle spins, hops and rings the bell, and ends where it started.',
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
+export function main(argv: string[]): void {
+    command.parse(argv);
     let turtle = requireTurtle('dance');
     if (turtle === undefined) return;
     process.stdout.write('\u0007');

@@ -129,6 +129,11 @@ export class Job {
     stoppedModes: TtyModes | null = null;
     /** Called once when it stops, continues or ends. */
     watchers: (() => void)[] = [];
+    /**
+     * Started in the background by a shell (`cmd &`, `bg`): it does not take over its TTY's modes, and leaves them
+     * alone when it ends.
+     */
+    background = false;
 
     constructor(id: number, stdio: Stdio, tty: TTY | null, argv: string[], cwd: string, ppid: number, pgid: number,
         sid: number, env: Record<string, string> | null = null) {
@@ -310,6 +315,10 @@ export interface JobOptions {
     session?: { tty: TTY | null };
     /** Put the job into a process group of its own (an interactive shell does for each command). */
     group?: boolean;
+    /** Put the job into this existing process group (the later commands of a shell's pipeline). */
+    pgid?: number;
+    /** Start it in the background (a shell's `cmd &`): see Job.background. */
+    background?: boolean;
     /** Environment variables for the job and its children, over the parent's. */
     env?: Record<string, string>;
 }
@@ -334,11 +343,15 @@ export function createJob(stdio: Stdio, argv: string[], cwd: string, options: Jo
             sid = pgid = id;
             if (tty !== null) control.set(tty.handle.getId(), { session: id, foreground: id });
         }
+    } else if (options.pgid !== undefined) {
+        pgid = options.pgid;
     } else if (options.group) {
         pgid = id;
     }
     let env = parent.env === null && options.env === undefined ? null : { ...parent.env, ...options.env };
-    return new Job(id, stdio, tty, argv, cwd, parent.id, pgid, sid, env);
+    let job = new Job(id, stdio, tty, argv, cwd, parent.id, pgid, sid, env);
+    job.background = options.background === true;
+    return job;
 }
 
 // ── The process table ────────────────────────────────────────────────────────────
@@ -394,7 +407,7 @@ export function signalName(signal: unknown): SignalName | undefined {
 /** The message a program a signal ended reports (as a shell prints it). */
 const SIGNAL_MESSAGES: Record<SignalName, string> = {
     SIGHUP: 'Hangup', SIGINT: 'Interrupted', SIGQUIT: 'Quit', SIGKILL: 'Killed', SIGUSR1: 'User defined signal 1',
-    SIGUSR2: 'User defined signal 2', SIGTERM: 'Terminated', SIGCONT: 'Continued', SIGSTOP: 'Stopped (signal)',
+    SIGUSR2: 'User defined signal 2', SIGPIPE: 'Broken pipe', SIGTERM: 'Terminated', SIGCONT: 'Continued', SIGSTOP: 'Stopped (signal)',
     SIGTSTP: 'Stopped',
 };
 
@@ -543,6 +556,20 @@ function onTerminal(job: Job): job is Job & { tty: TTY } {
     return job.tty !== null && job.stdin === job.tty.stdin;
 }
 
+/** Whether `job` owns its terminal's modes: it reads it and runs in the foreground. */
+function ownsTerminal(job: Job): job is Job & { tty: TTY } {
+    return onTerminal(job) && !job.background;
+}
+
+/** Give `job` a fresh stdin on its terminal (cooked, not flowing), remembering the modes to restore after it. */
+function takeTerminal(job: Job & { tty: TTY }): void {
+    let tty = job.tty;
+    job.savedModes = modesOf(tty);
+    tty.setRawMode(false);
+    tty.stdin.setKeyboardProtocol('kitty');
+    tty.stdin.setFlowing(null);
+}
+
 function modesOf(tty: TTY): TtyModes {
     return {
         raw: tty.isRaw, protocol: tty.stdin.getKeyboardProtocol(), flowing: tty.stdin.readableFlowing,
@@ -629,13 +656,7 @@ export function start(job: Job, resolved: string, args: string[]): void {
         let id = job.tty.handle.getId();
         users[id] = (users[id] ?? 0) + 1;
     }
-    if (onTerminal(job)) {
-        let tty = job.tty;
-        job.savedModes = modesOf(tty);
-        tty.setRawMode(false);
-        tty.stdin.setKeyboardProtocol('kitty');
-        tty.stdin.setFlowing(null);
-    }
+    if (ownsTerminal(job)) takeTerminal(job);
     announce(job);
     parallel.spawn(() => supervise(job, resolved, args));
 }
@@ -652,12 +673,13 @@ function supervise(job: Job, resolved: string, args: string[]): void {
         }
         let result = ended = emitExit(job, resultOf(job, error));
         // Before an error is reported: on the alternate screen it would vanish with it.
-        if (onTerminal(job)) {
+        if (ownsTerminal(job)) {
             resetModes(job.tty);
             modesReset = true;
         }
-        // A program interrupted with Ctrl+C is not reported (the TTY shows ^C), as in a shell.
-        if (result.error === undefined || result.signal === 'SIGINT') return;
+        // A program interrupted with Ctrl+C is not reported (the TTY shows ^C), as in a shell; nor is one whose reader
+        // went away (SIGPIPE).
+        if (result.error === undefined || result.signal === 'SIGINT' || result.signal === 'SIGPIPE') return;
         // The program failed: report it on its stderr, on a row of its own (it may have stopped mid-line, at its
         // prompt).
         if (job.stderr.isTTY && (job.tty?.cursorColumn() ?? 0) > 0) job.stderr.write('\n');
@@ -672,7 +694,7 @@ function supervise(job: Job, resolved: string, args: string[]): void {
             endJob(orphan, ended);
         }
         job.stdin.removeListenersOf(job.id);
-        if (onTerminal(job)) {
+        if (ownsTerminal(job)) {
             if (!modesReset) resetModes(job.tty);
             // A job that was stopped and ended in the background leaves the TTY to whoever has it now.
             if (job.savedModes !== null && job.stoppedModes === null) applyModes(job.tty, job.savedModes);
@@ -719,10 +741,17 @@ function endJob(job: Job, result: JobResult): void {
  * stops.
  */
 export function wait(job: Job, untilStopped = false): JobResult | undefined {
-    while (job.result === undefined && !(untilStopped && job.stopped)) {
-        unwrap(new Promise<void>((resolve) => job.watchers.push(resolve)));
-    }
+    waitAll([job], untilStopped);
     return job.result;
+}
+
+/** Block until every job of `group` ended; with `untilStopped`, also return once every one still running is stopped. */
+export function waitAll(group: Job[], untilStopped = false): void {
+    while (true) {
+        let live = group.filter((job) => job.result === undefined);
+        if (live.length === 0 || (untilStopped && live.every((job) => job.stopped))) return;
+        unwrap(new Promise<void>((resolve) => { for (let job of live) job.watchers.push(resolve); }));
+    }
 }
 
 /** Run the program at `resolved` as `job` and wait for it (start() and wait()). */
@@ -737,19 +766,24 @@ export function run(job: Job, resolved: string, args: string[]): JobResult {
  */
 export type ForegroundResult = JobResult & { stopped?: boolean };
 
-/** Give the TTY back to the caller's process group once `job` ended or stopped. */
-function waitForeground(job: Job): ForegroundResult {
-    let tty = job.tty;
+/**
+ * Wait while the jobs `group` (a shell's pipeline, one process group, already the TTY's foreground) run, then give
+ * the TTY back to the caller's process group. Returns the last job's result, or `stopped` once all that still run
+ * are stopped.
+ */
+export function waitForeground(group: Job[]): ForegroundResult {
+    let tty = group[0]?.tty ?? null;
     let previous = current().pgid;
     try {
-        wait(job, true);
+        waitAll(group, true);
     } finally {
         if (tty !== null) setForeground(tty, previous);
     }
-    if (job.result !== undefined) return job.result;
-    // Stopped: the job keeps its TTY modes for later, the caller gets the ones it started the job with (and not the
-    // alternate screen or mouse reports the job left on).
-    if (onTerminal(job)) {
+    if (group.every((job) => job.result !== undefined)) return group[group.length - 1]!.result!;
+    // Stopped: the jobs keep their TTY modes for later, the caller gets the ones it started them with (and not the
+    // alternate screen or mouse reports they left on).
+    for (let job of group) {
+        if (job.result !== undefined || !ownsTerminal(job)) continue;
         job.stoppedModes = modesOf(job.tty);
         resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
@@ -765,20 +799,40 @@ function waitForeground(job: Job): ForegroundResult {
 export function runForeground(job: Job, resolved: string, args: string[]): ForegroundResult {
     if (job.tty !== null) setForeground(job.tty, job.pgid);
     start(job, resolved, args);
-    return waitForeground(job);
+    return waitForeground([job]);
 }
 
-/** Continue a stopped job in the foreground (a shell's `fg`): as runForeground, for a job that already runs. */
-export function continueForeground(job: Job): ForegroundResult {
-    if (job.result !== undefined) return job.result;
-    if (job.tty !== null) setForeground(job.tty, job.pgid);
-    if (onTerminal(job) && job.stoppedModes !== null) {
-        job.savedModes = modesOf(job.tty);
-        applyModes(job.tty, job.stoppedModes);
-        // Back on the alternate screen it is blank: a full-screen program redraws on SIGCONT.
-        job.tty.stdout.write(job.stoppedModes.terminal);
-        job.stoppedModes = null;
+/**
+ * Continue the jobs of a process group in the foreground (a shell's `fg`), stopped or running in the background: its
+ * group becomes the TTY's foreground, the jobs get their terminal modes back, SIGCONT; returns as waitForeground().
+ */
+export function continueForeground(group: Job | Job[]): ForegroundResult {
+    let jobs = Array.isArray(group) ? group : [group];
+    let live = jobs.filter((job) => job.result === undefined);
+    if (live.length === 0) return jobs[jobs.length - 1]!.result!;
+    let first = live[0]!;
+    if (first.tty !== null) setForeground(first.tty, first.pgid);
+    for (let job of live) {
+        if (job.background) {
+            job.background = false;
+            if (onTerminal(job) && job.stoppedModes === null) takeTerminal(job);
+        }
+        if (ownsTerminal(job) && job.stoppedModes !== null) {
+            job.savedModes = modesOf(job.tty);
+            applyModes(job.tty, job.stoppedModes);
+            // Back on the alternate screen it is blank: a full-screen program redraws on SIGCONT.
+            job.tty.stdout.write(job.stoppedModes.terminal);
+            job.stoppedModes = null;
+        }
     }
-    killGroup(job.pgid, 'SIGCONT');
-    return waitForeground(job);
+    killGroup(first.pgid, 'SIGCONT');
+    return waitForeground(jobs);
+}
+
+/** Continue the stopped jobs of a process group in the background (a shell's `bg`). */
+export function continueBackground(group: Job[]): void {
+    let live = group.filter((job) => job.result === undefined);
+    if (live.length === 0) return;
+    for (let job of live) job.background = true;
+    killGroup(live[0]!.pgid, 'SIGCONT');
 }

@@ -13,6 +13,7 @@
 // 0-9 and [ ] choose a colour, u undo, Ctrl+Y redo, s save, o open, q quit, ? help.
 
 import fs from 'fs';
+import { defineCommand } from 'util';
 import { ColorIndex } from '/rom/lib/term';
 import { Key } from '/rom/lib/tty';
 import { parseNfp } from '/rom/lib/image';
@@ -21,7 +22,12 @@ import { takeScreen } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { Picture, linePoints, type Pixel, type Point, type Tool } from '/rom/lib/internal/games/paint';
 
-const USAGE = 'Usage: paint [file.nfp]';
+export const command = defineCommand({
+    name: 'paint',
+    description: 'Draw pictures and save them as .nfp files (the image module reads them).',
+    positionals: [{ name: 'file', placeholder: 'file.nfp', description: 'The picture to open (or create when saved)' }],
+    examples: ['paint', 'paint house.nfp'],
+});
 /** The picture may grow up to this many pixels each way. */
 const LIMIT = 256;
 const HELP = [
@@ -43,20 +49,9 @@ const LIGHT = new Set<number>([ColorIndex.WHITE, ColorIndex.YELLOW, ColorIndex.L
 interface Prompt { label: string; text: string; done: (text: string) => void }
 interface Stroke { color: Pixel; last: Point; anchor: Point | undefined }
 
-export function main(args: string[], cwd: string): void {
-    if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
-        console.log(`${USAGE}\nDraw pictures and save them as .nfp files.`);
-        return;
-    }
-    if (args.length > 1 || (args[0] !== undefined && args[0].startsWith('-'))) {
-        console.error(args[0].startsWith('-') ? `paint: unknown option '${args[0]}'` : 'paint: too many arguments');
-        console.error(USAGE);
-        process.exitCode = 2;
-        return;
-    }
-
+export function main(argv: string[], cwd: string): void {
     let picture = new Picture();
-    let name: string | undefined = args[0];
+    let name: string | undefined = command.parse(argv).positionals.file;
     if (name !== undefined) {
         let file = resolve(cwd, name);
         try {

@@ -452,7 +452,7 @@ class StdioShellTest {
             h.enter("cd dir");
             waitForPrompt(h, "/dir");
             h.enter("cd missing");
-            h.waitForText("bash: cd: no such file or directory: missing");
+            h.waitForText("bash: cd: missing: No such file or directory");
             waitForPrompt(h, "/dir");
 
             // A program gets argv and the shell's cwd, and cannot change the shell's cwd.
@@ -473,7 +473,7 @@ class StdioShellTest {
             h.waitFor("the listing", x -> count(x, "f") == 1);
             waitForPrompt(h, "/");
 
-            h.enter("config set bash.aliases {\"say\":\"echo\"}");
+            h.enter("config set bash.aliases '{\"say\":\"echo\"}'");
             waitForPrompt(h, "/");
             h.enter("say hello-alias");
             h.waitFor("the aliased command's output", x -> count(x, "hello-alias") == 1);

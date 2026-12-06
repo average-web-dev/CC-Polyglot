@@ -9,10 +9,20 @@
 //   refuel all             every slot, until the turtle is full
 //   refuel --until <level> every slot, until the turtle holds at least <level> (stops when no fuel is left)
 
-import { fail, parseCount, requireTurtle, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
 import { SLOTS } from '/rom/lib/internal/turtle_work';
 
-const USAGE = 'Usage: refuel [count | all] [--until <level>]';
+export const command = defineCommand({
+    name: 'refuel',
+    description: 'Burn fuel items from the inventory and print the energy level: one item from the selected slot, '
+        + '<count> of them, `all` (every slot until full) or --until a level.',
+    options: {
+        until: { type: 'integer', min: 1, placeholder: 'level', description: 'Burn from every slot until this level' },
+    },
+    positionals: [{ name: 'amount', placeholder: 'count | all' }],
+    examples: ['refuel', 'refuel 8', 'refuel all', 'refuel --until 1000'],
+});
 
 /** Burn up to `limit` items of `slot`; returns how many went. */
 function burn(turtle: TurtleModule, slot: number, limit: number | undefined): number {
@@ -24,20 +34,13 @@ function burn(turtle: TurtleModule, slot: number, limit: number | undefined): nu
     return before - turtle.getItemCount(slot);
 }
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let all = false;
-    let count: number | undefined;
-    let until: number | undefined;
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        if (arg === 'all') all = true;
-        else if (arg === '--until') {
-            until = parseCount(args[++i]);
-            if (until === undefined) return usageError(USAGE, `${args[i] ?? ''}: --until needs a level`, 'refuel');
-        } else if (parseCount(arg) !== undefined) count = parseCount(arg);
-        else return usageError(USAGE, `${arg}: Not a count`, 'refuel');
-    }
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
+    let amount = args.positionals.amount;
+    let until = args.get('until');
+    let all = amount === 'all';
+    let count = all || amount === undefined ? undefined : parseCount(amount);
+    if (!all && amount !== undefined && count === undefined) return command.fail(`${amount}: Not a count`);
     let turtle = requireTurtle('refuel');
     if (turtle === undefined) return;
     if (!turtle.isEnergyNeeded()) return void console.log('Turtle does not need fuel');

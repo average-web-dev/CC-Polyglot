@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 average-web-dev
+//
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/bin/edit.ts — full-screen text editor.
@@ -18,6 +19,14 @@ import fs     from 'fs';
 import { ColorIndex, Term, Key } from '/rom/lib/term';
 import { CSI } from '/rom/lib/tty';
 import config from 'config';
+import { defineCommand } from 'util';
+
+export const command = defineCommand({
+    name: 'edit',
+    description: 'A simple full-screen text editor. Esc opens the menu (Save, Exit); Ctrl+S saves, Ctrl+Q exits.',
+    positionals: [{ name: 'file', required: true, description: 'The file to edit (created when saved)' }],
+    examples: ['edit startup.js'],
+});
 
 const cfg = config.define('edit', {
     tabSize: { type: 'number', default: 4, integer: true, min: 1, max: 16, description: 'Spaces inserted by the Tab key.' },
@@ -37,9 +46,8 @@ function resolve(p: string, cwd: string): string {
     return '/' + out.join('/');
 }
 
-export function main(args: string[], cwd: string): void {
-    if (!args[0]) { console.error('Usage: edit <path>'); return; }
-    const path = resolve(args[0], cwd ?? '/');
+export function main(argv: string[], cwd: string): void {
+    const path = resolve(command.parse(argv).positionals.file, cwd ?? '/');
     const term = new Term();
     const canColor = term.isColor();
 

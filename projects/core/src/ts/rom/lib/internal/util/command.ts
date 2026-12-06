@@ -123,6 +123,8 @@ function convert(def: OptionDef | PositionalDef, raw: string, what: string): { v
         let n = raw.trim() === '' ? NaN : Number(raw);
         if (Number.isNaN(n)) return { error: `${what}: '${raw}' is not a number` };
         if (def.type === 'integer' && !Number.isInteger(n)) return { error: `${what}: '${raw}' is not an integer` };
+        if (def.min !== undefined && n < def.min) return { error: `${what}: must be at least ${def.min}, got ${raw}` };
+        if (def.max !== undefined && n > def.max) return { error: `${what}: must be at most ${def.max}, got ${raw}` };
         value = n;
     }
     if (def.choices !== undefined && !def.choices.includes(raw)) {

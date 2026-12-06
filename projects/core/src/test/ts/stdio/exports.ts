@@ -17,7 +17,8 @@ const eq = prelude.eq;
 // The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-const main = ['main'];
+// Every ROM program exports its command line (util.defineCommand) and main.
+const main = ['command', 'main'];
 const expected: Record<string, [string, string[]]> = {
     'util': ['object', ['MIMEParams', 'MIMEType', 'TextDecoder', 'TextEncoder', 'aborted', 'callbackify', 'debug',
         'debuglog', 'defineCommand', 'deprecate', 'format', 'formatWithOptions', 'getSystemErrorMap',
@@ -38,10 +39,11 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/resolve': ['object', ['resolve']],
     '/rom/lib/internal/callable': ['object', ['callable']],
     '/rom/lib/internal/emitter': ['object', ['EventEmitter', 'errorMonitor']],
-    '/rom/lib/internal/tty': ['object', ['CATCHABLE', 'CSI', 'Job', 'console', 'continueForeground', 'createJob',
-        'createVirtual', 'current', 'cursorColumn', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals', 'inUse',
-        'infoOf', 'kill', 'killGroup', 'processOf', 'processes', 'requestExit', 'root', 'run', 'runForeground', 'setForeground',
-        'signalName', 'signalOf', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait']],
+    '/rom/lib/internal/tty': ['object', ['CATCHABLE', 'CSI', 'Job', 'console', 'continueBackground', 'continueForeground',
+        'createJob', 'createVirtual', 'current', 'cursorColumn', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals',
+        'inUse', 'infoOf', 'kill', 'killGroup', 'processOf', 'processes', 'requestExit', 'root', 'run', 'runForeground',
+        'setForeground', 'signalName', 'signalOf', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait', 'waitAll',
+        'waitForeground']],
     '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'PipeReadStream', 'PipeWriteStream',
         'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
     '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'boot', 'brokenUnits',
@@ -83,9 +85,9 @@ const expected: Record<string, [string, string[]]> = {
     'peripheral/promises': ['object', ['call', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'hasType',
         'isPresent', 'list']],
     '/rom/lib/internal/globals': ['object', []],
-    '/rom/bin/bash': ['object', ['getCwd', 'getExitCode', 'main', 'run', 'setCwd', 'start']],
+    '/rom/bin/bash': ['object', ['command', 'completer', 'getCwd', 'getExitCode', 'main', 'run', 'setCwd', 'start']],
     '/rom/bin/edit': ['object', main],
-    '/rom/bin/vi': ['object', main],
+    '/rom/bin/vi': ['object', ['VI_DEFINITION', 'command', 'main']],
     '/rom/bin/vim': ['object', main],
     '/rom/os/bin/about': ['object', main],
     '/rom/os/bin/cat': ['object', main],
@@ -95,13 +97,17 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/os/bin/cp': ['object', main],
     '/rom/os/bin/drive': ['object', main],
     '/rom/os/bin/echo': ['object', main],
+    '/rom/os/bin/grep': ['object', main],
     '/rom/os/bin/id': ['object', main],
+    '/rom/os/bin/import': ['object', main],
     '/rom/os/bin/js': ['object', main],
     '/rom/os/bin/kill': ['object', main],
     '/rom/os/bin/label': ['object', main],
     '/rom/os/bin/ls': ['object', main],
+    '/rom/os/bin/man': ['object', main],
     '/rom/os/bin/mkdir': ['object', main],
     '/rom/os/bin/monitor': ['object', main],
+    '/rom/os/bin/motd': ['object', main],
     '/rom/os/bin/mount': ['object', main],
     '/rom/os/bin/mv': ['object', main],
     '/rom/os/bin/peripherals': ['object', main],
@@ -111,9 +117,9 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/os/bin/redstone': ['object', main],
     '/rom/os/bin/rm': ['object', main],
     '/rom/os/bin/shutdown': ['object', main],
+    '/rom/os/bin/sleep': ['object', main],
     '/rom/os/bin/systemctl': ['object', main],
     '/rom/os/bin/time': ['object', main],
-    '/rom/os/bin/type': ['object', main],
 };
 
 for (const [name, [type, keys]] of Object.entries(expected)) {
