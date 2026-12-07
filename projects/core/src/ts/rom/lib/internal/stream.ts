@@ -535,8 +535,9 @@ export class PipeWriteStream extends WritableBase {
             try {
                 this.#pipe.waitDrain();
             } catch (error: unknown) {
-                // In async code nothing may block: buffer on (the pipe drops data beyond its limit).
-                if (!isBlockingRefused(error)) throw error;
+                // In async code nothing may block: buffer on (the pipe drops data beyond its limit). A reader that
+                // went away while we waited is a broken pipe (below), not an error of the write.
+                if (!isBlockingRefused(error) && !this.#pipe.isEnded()) throw error;
             }
         }
         if (this.#pipe.write(data)) return;

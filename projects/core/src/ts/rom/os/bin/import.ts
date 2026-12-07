@@ -7,8 +7,8 @@
 import fs from 'fs';
 import path from 'path';
 import system from 'system';
-import loop from 'internal/loop';
 import { defineCommand } from 'util';
+import { keepAlive } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'import',
@@ -23,10 +23,9 @@ export function main(argv: string[]): void {
     let args = command.parse(argv);
     let force = args.get('force');
     console.log('Waiting for files to be dropped onto the screen…');
-    // An event listener alone does not keep a program alive.
-    let keepAlive = loop.handle();
+    let release = keepAlive();
     system.once('file_transfer', (transfer) => {
-        loop.handleClose(keepAlive);
+        release();
         let status = 0;
         for (let file of transfer.getFiles()) {
             let name = path.basename(file.getName());

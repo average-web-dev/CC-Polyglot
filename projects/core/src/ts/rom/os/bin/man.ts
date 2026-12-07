@@ -54,8 +54,13 @@ export const command = defineCommand({
         name: 'name', required: true,
         description: 'A program, builtin or module (with -k: the word to look for)',
         complete: (partial, ctx) => {
-            let at = ctx.words.indexOf('-s');
-            let section = at >= 0 ? ctx.words[at + 1] : undefined;
+            // -s 3, -s3, --section 3, --section=3 (the last one given counts).
+            let section: string | undefined;
+            ctx.words.forEach((word, index) => {
+                if (word === '-s' || word === '--section') section = ctx.words[index + 1];
+                else if (/^-s./.test(word)) section = word.slice(2);
+                else if (word.startsWith('--section=')) section = word.slice('--section='.length);
+            });
             return allNames(section).filter((name) => name.startsWith(partial));
         },
     }],

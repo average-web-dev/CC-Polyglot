@@ -429,8 +429,12 @@ part of `assemble`.
     `dynamic`, and the shell then loads the module for completion — its top level must only define things. Prefer the
     built-in completions (`complete: 'file' | 'directory' | 'program' | 'device'`; strings default to files),
     `choices`, `min` / `max`. Usage errors the parser cannot see: `return command.fail('message')` (exit 2); other
-    failures: `fail(prog, message)` from `internal/program` (exit 1). Programs that parse their words themselves (echo)
-    still export `command` as metadata. Longer text goes to `src/ts/rom/man/<name>.md` (Markdown, appended to the
+    failures: `fail(prog, message)` from `internal/program` (exit 1). A program that runs another program or script
+    takes its arguments with a last `{ variadic: true, passthrough: true }` positional (options after the name are not
+    its own: `monitor right ls -l`, `bash script.sh -v`); a word like `-1` is a positional. Another name for a short
+    option: `shortAliases(argv, { R: 'r' })` (`internal/program`). A program that only waits for an event holds
+    `keepAlive()` (`internal/program`; never `internal/loop` from a program). Programs that parse their words themselves
+    (echo) still export `command` as metadata. Longer text goes to `src/ts/rom/man/<name>.md` (Markdown, appended to the
     generated part of `man <name>`); a module's page is `man/lib/<module>.md`.
 - Node-style classes (`Console`, `readline.Interface`, the internal `EventEmitter`, `Timeout`/`Immediate`) are real
   `class`es; `Console` and the readline `Interface`s are exported through `/rom/lib/internal/callable`, so that, as in

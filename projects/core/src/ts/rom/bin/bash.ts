@@ -38,7 +38,7 @@ export const command = defineCommand({
     },
     positionals: [
         { name: 'script', description: 'A file of commands to run', complete: 'file' },
-        { name: 'args', variadic: true, description: '$1, $2, … of the script or -c line' },
+        { name: 'args', variadic: true, passthrough: true, description: 'The script\'s $1, $2, … (with -c: $0, $1, …)' },
     ],
     examples: ['bash -c "ls /rom | grep bin"', 'bash setup.sh'],
 });
@@ -56,8 +56,9 @@ export function main(argv: string[]): void {
     let args = command.parse(argv);
     let line = args.get('command');
     if (line !== undefined) {
-        let positional = args.rest;
-        shell = new Shell({ interactive: false, positional });
+        // As in bash: `bash -c line name a b` runs line with $0 = name, $1 = a, …
+        let [name, ...positional] = args.rest;
+        shell = new Shell({ interactive: false, name, positional });
         process.exitCode = shell.run(line);
         return;
     }
@@ -69,7 +70,7 @@ export function main(argv: string[]): void {
             process.exitCode = 127;
             return;
         }
-        shell = new Shell({ interactive: false, positional: args.positionals.args });
+        shell = new Shell({ interactive: false, name: script, positional: args.positionals.args });
         process.exitCode = shell.source(path, []);
         return;
     }
@@ -125,7 +126,7 @@ export function completer(line: string): [string[], string] {
             : completeKind('file', point.partial, { ...ctx, words: point.words.slice(1) });
     }
     let completeOn = point.raw;
-    let shown = candidates.map((candidate) => quote(candidate).replace(/\\=/g, '='));
+    let shown = candidates.map((candidate) => quote(candidate));
     // Plain paths: list the names in the directory, and complete only the last part.
     let slash = point.partial.lastIndexOf('/');
     if (slash >= 0 && point.raw === point.partial && candidates.every((c) => c.startsWith(point.partial.slice(0, slash + 1)))) {

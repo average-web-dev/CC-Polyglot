@@ -7,20 +7,22 @@
 import fs from 'fs';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
+import { shortAliases } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'rm',
     description: 'Remove files (and with -r directories with everything in them).',
     options: {
-        recursive: { short: 'r', description: 'Remove directories and their contents' },
-        force: { short: 'f', description: 'Ignore files that do not exist' },
+        recursive: { short: 'r', description: 'Remove directories and their contents (also -R)' },
+        force: { short: 'f', description: 'Ignore files that do not exist (and a missing operand)' },
     },
-    positionals: [{ name: 'file', required: true, variadic: true }],
+    positionals: [{ name: 'file', variadic: true }],
     examples: ['rm old.js', 'rm -r /disk/backup'],
 });
 
 export function main(argv: string[], cwd: string): void {
-    let args = command.parse(argv);
+    let args = command.parse(shortAliases(argv, { R: 'r' }));
+    if (args.positionals.file.length === 0 && !args.get('force')) return command.fail('missing argument <file>');
     for (let file of args.positionals.file) {
         try {
             fs.rmSync(resolve(cwd, file), { recursive: args.get('recursive'), force: args.get('force') });

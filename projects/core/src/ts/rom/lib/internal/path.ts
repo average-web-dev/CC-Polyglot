@@ -65,7 +65,8 @@ function notFound(program: string): Error {
  * module of the same name: PATH is not require.paths). Throws ENOENT (`spawn <program> ENOENT`) if there is none.
  */
 export function resolveProgram(program: string, cwd: string): string {
-    let isPath = program.startsWith('/') || program.startsWith('./') || program.startsWith('../');
+    // As in bash: a name with a slash is a path (relative to cwd), only a bare name is looked up on PATH.
+    let isPath = program.includes('/');
     let target = program;
     if (!isPath) {
         let found = findProgram(program);

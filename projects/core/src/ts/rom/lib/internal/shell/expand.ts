@@ -27,8 +27,11 @@ function escapeGlob(text: string): string {
     return text.replace(/[*?[\]\\]/g, '\\$&');
 }
 
-/** Expand `word` into fields (arguments). `cwd` is where relative patterns are matched; `home` replaces `~`. */
-export function expandWord(word: Word, lookup: Lookup, cwd: string, home = '/'): string[] {
+/**
+ * Expand `word` into fields (arguments). `cwd` is where relative patterns are matched; `home` replaces `~`. A quoted
+ * `"$@"` gives one field per entry of `positional` (none if it is empty).
+ */
+export function expandWord(word: Word, lookup: Lookup, cwd: string, home = '/', positional?: string[]): string[] {
     let fields: Field[] = [];
     let current: Field | null = null;
     let add = (text: string, quoted: boolean) => {
@@ -52,6 +55,11 @@ export function expandWord(word: Word, lookup: Lookup, cwd: string, home = '/'):
             add(home, true);
         } else if (part.kind === 'text') {
             add(part.text, part.quoted);
+        } else if (part.name === '@' && part.quoted && positional !== undefined) {
+            positional.forEach((value, index) => {
+                if (index > 0) split();
+                add(value, true);
+            });
         } else {
             let value = lookup(part.name) ?? '';
             if (part.quoted) {
@@ -77,6 +85,17 @@ export function expandWord(word: Word, lookup: Lookup, cwd: string, home = '/'):
         out.push(field.text);
     }
     return out;
+}
+
+/** The value of an assignment (`NAME=word`): expanded, but neither split into fields nor globbed. */
+export function expandAssignment(word: Word, lookup: Lookup, home = '/'): string {
+    let text = '';
+    for (let part of word.parts) {
+        if (part.kind === 'tilde') text += home;
+        else if (part.kind === 'text') text += part.text;
+        else text += lookup(part.name) ?? '';
+    }
+    return text;
 }
 
 /** A glob segment as a regular expression (`\` escapes the next character). */

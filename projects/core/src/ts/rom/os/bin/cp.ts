@@ -8,12 +8,13 @@ import fs from 'fs';
 import path from 'path';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
+import { shortAliases } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'cp',
     description: 'Copy a file (or with -r a directory); with several sources, copy them into the directory given last.',
     options: {
-        recursive: { short: 'r', description: 'Copy directories and everything in them' },
+        recursive: { short: 'r', description: 'Copy directories and everything in them (also -R)' },
     },
     positionals: [
         { name: 'source', required: true, variadic: true, description: 'What to copy' },
@@ -22,7 +23,7 @@ export const command = defineCommand({
 });
 
 export function main(argv: string[], cwd: string): void {
-    let args = command.parse(argv);
+    let args = command.parse(shortAliases(argv, { R: 'r' }));
     let operands: string[] = args.positionals.source;
     if (operands.length < 2) command.fail(`missing destination after '${operands[0]}'`);
     let target = operands[operands.length - 1]!;

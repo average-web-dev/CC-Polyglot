@@ -120,6 +120,10 @@ interface UtilTypes {
     isArrayBuffer(value: unknown): value is ArrayBuffer;
     isArrayBufferView(value: unknown): value is ArrayBufferView;
     isArgumentsObject(value: unknown): boolean;
+    /**
+     * Always false for `async` functions compiled by the ROM's TypeScript pipeline: Babel lowers them to ordinary
+     * functions (Rhino has no async functions).
+     */
     isAsyncFunction(value: unknown): boolean;
     isBigInt64Array(value: unknown): boolean;
     isBigIntObject(value: unknown): boolean;
@@ -141,6 +145,7 @@ interface UtilTypes {
     isMap(value: unknown): value is Map<unknown, unknown>;
     isMapIterator(value: unknown): boolean;
     isModuleNamespaceObject(value: unknown): boolean;
+    /** An Error object (also a subclass instance: `instanceof Error`, as there are no realms). */
     isNativeError(value: unknown): value is Error;
     isNumberObject(value: unknown): value is Number;
     isPromise(value: unknown): value is Promise<unknown>;
@@ -283,6 +288,11 @@ interface CommandPositional {
     required?: boolean;
     /** The last positional only: takes the rest (an array). */
     variadic?: boolean;
+    /**
+     * With `variadic`: once the positionals before it are given, the remaining words are its values as they are,
+     * options included (the arguments of a program or script the command runs: `bash script.sh -v`).
+     */
+    passthrough?: boolean;
     type?: Exclude<CommandValueType, 'boolean'>;
     choices?: readonly string[];
     /** 'number' / 'integer': the smallest and largest value allowed. */

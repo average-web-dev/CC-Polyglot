@@ -117,7 +117,7 @@ const history = defineCommand({
 const source = defineCommand({
     name: 'source',
     description: 'Run the commands of a file in this shell (also `.`).',
-    positionals: [{ name: 'file', required: true, complete: 'file' }, { name: 'args', variadic: true }],
+    positionals: [{ name: 'file', required: true, complete: 'file' }, { name: 'args', variadic: true, passthrough: true }],
 });
 
 const type = defineCommand({
@@ -171,10 +171,8 @@ function printAlias(io: Io, name: string, value: string): void {
 export const builtins: Record<string, Builtin> = {
     cd: builtin(cd, (args, io, _shell, inPipeline) => {
         let target: string | undefined = args.positionals.dir;
-        if (target === '-') {
-            target = env.get('OLDPWD') ?? process.cwd();
-            io.out(target + '\n');
-        }
+        let previous = target === '-';
+        if (previous) target = env.get('OLDPWD') ?? process.cwd();
         let path = resolvePath(target ?? env.get('HOME') ?? '/');
         let stat = fs.statSync(path, { throwIfNoEntry: false });
         if (stat === undefined) {
@@ -185,6 +183,7 @@ export const builtins: Record<string, Builtin> = {
             io.err(`bash: cd: ${target ?? path}: Not a directory\n`);
             return 1;
         }
+        if (previous) io.out(target + '\n');
         if (inPipeline) return 0;
         env.set('OLDPWD', process.cwd());
         process.chdir(path);
@@ -336,7 +335,9 @@ export const builtins: Record<string, Builtin> = {
             io.out(builtin.command.help(name) + '\n');
             return 0;
         }
-        return shell.run(`man ${quote(name)}`);
+        // man with this builtin's streams (redirects, pipes), not as a command line of the shell.
+        let result = spawnSync('/rom/os/bin/man', [name], { stdio: ['inherit', io.stdout, io.stderr] });
+        return result.status ?? 1;
     }),
     jobs: builtin(jobs, (args, io, shell) => {
         let specs: string[] = args.positionals.job;
@@ -391,9 +392,15 @@ export const builtins: Record<string, Builtin> = {
             }
             entries.push(entry);
         }
-        return shell.wait(specs.length === 0 ? shell.table.slice() : entries);
+        if (specs.length === 0) entries = shell.table.slice();
+        // A stopped job would never end: bash does not wait for it either.
+        for (let entry of entries) {
+            if (shell.stateOf(entry) === 'stopped') io.err(`bash: wait: job ${entry.number} is stopped\n`);
+        }
+        return shell.wait(entries);
     }),
-    // The kill program, with job specs: %n becomes the job's process group.
+    // The kill program, with job specs: %n becomes the job's process group, or, without job control (a script: its
+    // jobs are in the shell's own group), the job's processes.
     kill: { command: killProgram, run: () => 0, raw: (words, io, shell) => {
         let args: string[] = [];
         let terminated = words.indexOf('--') >= 0;
@@ -404,6 +411,10 @@ export const builtins: Record<string, Builtin> = {
             }
             let entry = jobOrFail(shell, word, 'kill', io);
             if (entry === undefined) return 1;
+            if (!shell.interactive) {
+                for (let job of entry.jobs) if (job.result === undefined) args.push(String(job.id));
+                continue;
+            }
             if (!terminated) {
                 args.push('--');
                 terminated = true;

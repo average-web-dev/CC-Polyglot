@@ -22,7 +22,7 @@ export const command = defineCommand({
         { name: 'name', required: true, description: 'The monitor: id, /dev path or side (or `scale`)',
             complete: (partial: string) => ['scale'].filter((word) => word.startsWith(partial)).concat(monitors(partial)) },
         { name: 'program', required: true, complete: 'program' },
-        { name: 'args', variadic: true },
+        { name: 'args', variadic: true, passthrough: true },
     ],
     examples: ['monitor right worm', 'monitor scale right 0.5'],
 });

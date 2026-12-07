@@ -18,8 +18,8 @@ import * as tty from '/rom/lib/internal/tty';
 import { createPipe, fileInput, FileWriteStream, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
 import { unwrap } from 'async';
-import { parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
-import { expandWord } from '/rom/lib/internal/shell/expand';
+import { commandLines, parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
+import { expandAssignment, expandWord } from '/rom/lib/internal/shell/expand';
 import { builtins, type Io } from '/rom/lib/internal/shell/builtins';
 
 const owner = { owner: () => tty.current().id };
@@ -40,11 +40,13 @@ type Opened = PipeWriteStream | FileWriteStream;
 /** A command of a pipeline, ready to run. */
 type Stage =
     | { kind: 'job'; job: tty.Job; resolved: string; args: string[]; opened: Opened[] }
-    | { kind: 'builtin'; name: string; args: string[]; io: Io; opened: Opened[] }
-    | { kind: 'failed'; status: number; opened: Opened[] };
+    | { kind: 'builtin'; name: string; args: string[]; io: Io; opened: Opened[]; input: PipeReadStream | null }
+    | { kind: 'failed'; status: number; opened: Opened[]; input: PipeReadStream | null };
 
 export interface ShellOptions {
     interactive: boolean;
+    /** $0 (default: bash). */
+    name?: string;
     /** $1, $2, … */
     positional?: string[];
     /** Aliases to apply (interactive shells: bash.aliases). */
@@ -53,6 +55,8 @@ export interface ShellOptions {
 
 export class Shell {
     readonly interactive: boolean;
+    /** $0: the script's name, or bash. */
+    name: string;
     positional: string[];
     lastStatus = 0;
     lastBackground: number | undefined = undefined;
@@ -72,6 +76,7 @@ export class Shell {
 
     constructor(options: ShellOptions) {
         this.interactive = options.interactive;
+        this.name = options.name ?? 'bash';
         this.positional = options.positional ?? [];
         this.#aliases = options.aliases ?? (() => ({}));
     }
@@ -84,15 +89,20 @@ export class Shell {
             case '!': return this.lastBackground === undefined ? '' : String(this.lastBackground);
             case '#': return String(this.positional.length);
             case '@': case '*': return this.positional.join(' ');
-            case '0': return 'bash';
+            case '0': return this.name;
         }
         if (/^\d+$/.test(name)) return this.positional[Number(name) - 1];
         return env.get(name) ?? undefined;
     }
 
-    /** Expand a word into its fields. */
+    /** Expand a word into its fields (`"$@"`: one field per positional parameter). */
     expand(word: Word): string[] {
-        return expandWord(word, (name) => this.lookup(name), process.cwd(), env.get('HOME') ?? '/');
+        return expandWord(word, (name) => this.lookup(name), process.cwd(), env.get('HOME') ?? '/', this.positional);
+    }
+
+    /** Expand the value of an assignment: no field splitting and no globs (`X=*.txt` keeps the pattern). */
+    expandValue(word: Word): string {
+        return expandAssignment(word, (name) => this.lookup(name), env.get('HOME') ?? '/');
     }
 
     /** Run a command line; returns its status ($?). A syntax error is reported (status 2). */
@@ -123,7 +133,7 @@ export class Shell {
         if (args.length > 0) this.positional = args;
         this.#depth++;
         try {
-            for (let line of text.split('\n')) {
+            for (let line of commandLines(text)) {
                 if (this.exitRequested) break;
                 if (line.trim() !== '') this.run(line);
             }
@@ -152,7 +162,7 @@ export class Shell {
         let subshell: Pipeline = {
             text: command.text,
             commands: [{ assignments: [], redirects: [], text: command.text, words: [
-                literal('/rom/bin/bash'), literal('-c'), literal(command.text),
+                literal(SUBSHELL), literal(command.text), literal(this.name), ...this.positional.map(literal),
             ] }],
         };
         return this.#pipeline(subshell, true, command.text);
@@ -192,20 +202,20 @@ export class Shell {
                     streams = this.#redirect(command.redirects, streams, opened);
                 } catch (error: unknown) {
                     console.error(`bash: ${(error as Error).message}`);
-                    stages.push({ kind: 'failed', status: 1, opened });
+                    stages.push({ kind: 'failed', status: 1, opened, input });
                     continue;
                 }
                 let assignments: Record<string, string> = {};
-                for (let { name, value } of command.assignments) assignments[name] = this.expand(value).join(' ');
+                for (let { name, value } of command.assignments) assignments[name] = this.expandValue(value);
                 if (words.length === 0) {
                     // Only assignments (and redirects): they set the shell's variables.
                     if (count === 1) for (let name of Object.keys(assignments)) env.set(name, assignments[name]!);
-                    stages.push({ kind: 'failed', status: 0, opened });
+                    stages.push({ kind: 'failed', status: 0, opened, input });
                     continue;
                 }
                 let [name, ...args] = words as [string, ...string[]];
                 if (Object.prototype.hasOwnProperty.call(builtins, name)) {
-                    stages.push({ kind: 'builtin', name, args, io: ioOf(streams, count > 1), opened });
+                    stages.push({ kind: 'builtin', name, args, io: ioOf(streams, count > 1), opened, input });
                     continue;
                 }
                 let resolved: string;
@@ -214,10 +224,12 @@ export class Shell {
                 } catch {
                     streams.stderr.write(name.includes('/')
                         ? `bash: ${name}: No such file or directory\n` : `bash: ${name}: command not found\n`);
-                    stages.push({ kind: 'failed', status: 127, opened });
+                    stages.push({ kind: 'failed', status: 127, opened, input });
                     continue;
                 }
-                let job = tty.createJob(streams, ['bash', '/' + resolved.replace(/^\/+/, ''), ...args], process.cwd(), {
+                // A subshell shows as `bash -c <line>`.
+                let argv = name === SUBSHELL ? ['bash', '/rom/bin/bash', '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
+                let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),
                     background,
@@ -252,12 +264,20 @@ export class Shell {
         let status = 0;
         for (let index = 0; index < stages.length; index++) {
             let stage = stages[index]!;
+            // Builtins do not read their input: once they are done (or the command failed), the pipe's writer gets
+            // SIGPIPE instead of blocking when the pipe is full.
             if (stage.kind === 'failed') {
                 closeAll(stage.opened);
+                stage.input?.destroy();
                 if (index === count - 1) status = stage.status;
             } else if (stage.kind === 'builtin') {
-                let result = this.#runBuiltin(stage.name, stage.args, stage.io, count > 1);
-                closeAll(stage.opened);
+                let result: number;
+                try {
+                    result = this.#runBuiltin(stage.name, stage.args, stage.io, count > 1);
+                } finally {
+                    closeAll(stage.opened);
+                    stage.input?.destroy();
+                }
                 if (index === count - 1) status = result;
             }
         }
@@ -442,12 +462,31 @@ export class Shell {
         console.log(`[${entry.number}]${this.marker(entry)} ${entry.text} &`);
     }
 
-    /** `wait`: block until the jobs ended (Ctrl+C stops waiting: status 130). Returns the last one's status. */
+    /**
+     * `wait`: block until the jobs ended (Ctrl+C stops waiting: status 130). Returns the last one's status. A stopped
+     * job is not waited for (it would never end): the status is 148 (128 + SIGTSTP), as in bash.
+     */
     wait(entries: ShellJob[]): number {
+        // Ctrl+C must reach the shell as SIGINT: the prompt's raw mode is off while it waits.
+        let terminal = this.interactive ? tty.current().tty : null;
+        let raw = terminal !== null && terminal.isRaw;
+        if (raw) terminal!.setRawMode(false);
+        try {
+            return this.#wait(entries);
+        } finally {
+            if (raw) terminal!.setRawMode(true);
+        }
+    }
+
+    #wait(entries: ShellJob[]): number {
         let interrupted = false;
         let status = 0;
         for (let entry of entries) {
-            while (!interrupted && this.stateOf(entry) !== 'done') {
+            if (this.stateOf(entry) === 'stopped') {
+                status = 128 + system.Signal.SIGTSTP;
+                continue;
+            }
+            while (!interrupted && this.stateOf(entry) === 'running') {
                 let live = entry.jobs.filter((job) => job.result === undefined);
                 unwrap(new Promise<void>((resolve) => {
                     this.interruptWait = () => { interrupted = true; resolve(); };
@@ -456,6 +495,10 @@ export class Shell {
                 this.interruptWait = null;
             }
             if (interrupted) return 128 + system.Signal.SIGINT;
+            if (this.stateOf(entry) === 'stopped') {
+                status = 128 + system.Signal.SIGTSTP;
+                continue;
+            }
             status = statusOf(entry.jobs[entry.jobs.length - 1]!.result!);
             this.#forget(entry);
         }
@@ -482,6 +525,9 @@ export class Shell {
 
 /** How long a job that survived SIGHUP may run on after the shell closed, before it is killed. */
 const HANGUP_GRACE_MS = 1000;
+
+/** The program a background subshell runs (see #background). */
+const SUBSHELL = '/rom/lib/internal/shell/subshell';
 
 /** A word that is just `text`. */
 function literal(text: string): Word {

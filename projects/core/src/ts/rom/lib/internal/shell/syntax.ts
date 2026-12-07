@@ -12,7 +12,9 @@
 //
 // Words keep what quoting did (single quotes: literal; double quotes: `$` expands, `\` escapes `$ " \` and a
 // newline; outside quotes `\` escapes any character), so expansion (expand.ts) knows what may be split and globbed.
-// `#` at the start of a word starts a comment. Aliases replace the first word of a simple command (not recursively).
+// `#` at the start of a word starts a comment. Aliases replace the first word of a simple command with their text
+// (which may hold operators: `alias lg='ls | grep'`); the result's first word is expanded again, except for an alias
+// whose own expansion produced it (`alias ls='ls -a'`).
 
 /** A piece of a word. */
 export type WordPart =
@@ -69,10 +71,12 @@ export class SyntaxError extends Error {
     }
 }
 
-type Token =
-    | { type: 'word'; word: Word; start: number; end: number }
-    | { type: 'op'; op: '|' | '||' | '&&' | '&' | ';'; start: number; end: number }
-    | { type: 'redirect'; fd: number; op: RedirectOp; start: number; end: number };
+/** `aliases`: the aliases whose expansion produced the token (they are not expanded again from it). */
+type Token = (
+    | { type: 'word'; word: Word }
+    | { type: 'op'; op: '|' | '||' | '&&' | '&' | ';' }
+    | { type: 'redirect'; fd: number; op: RedirectOp }
+) & { start: number; end: number; aliases?: string[] };
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*/;
 const SPECIAL_VARS = '?$!#@*0123456789';
@@ -239,6 +243,11 @@ function assignmentOf(word: Word): { name: string; value: Word } | undefined {
     if (match === null) return undefined;
     let rest: WordPart[] = [];
     let remainder = first.text.slice(match[0].length);
+    // `NAME=~/dir`: the tilde expands as at the start of a word.
+    if (remainder[0] === '~' && (remainder.length === 1 && word.parts.length === 1 || remainder[1] === '/')) {
+        rest.push({ kind: 'tilde' });
+        remainder = remainder.slice(1);
+    }
     if (remainder !== '') rest.push({ kind: 'text', text: remainder, quoted: false });
     rest.push(...word.parts.slice(1));
     return { name: match[1]!, value: { parts: rest, raw: word.raw.slice(match[0].length) } };
@@ -261,7 +270,6 @@ export function parse(source: string, aliases: Record<string, string> = {}): Lis
         let command: SimpleCommand = { assignments: [], words: [], redirects: [], text: '' };
         let start = peek()?.start ?? source.length;
         let end = start;
-        let expanded = new Set<string>();
         while (true) {
             let token = peek();
             if (token === undefined || token.type === 'op') break;
@@ -295,11 +303,11 @@ export function parse(source: string, aliases: Record<string, string> = {}): Lis
                     continue;
                 }
                 let name = plainText(token.word);
-                if (name !== undefined && Object.prototype.hasOwnProperty.call(aliases, name) && !expanded.has(name)) {
-                    expanded.add(name);
-                    let replacement = lex(aliases[name]!).filter((t): t is Extract<Token, { type: 'word' }> => t.type === 'word');
-                    // Only words: an alias holding operators would need a re-parse of the whole line.
-                    tokens.splice(pos, 0, ...replacement.map((t) => ({ ...t, start: token.start, end: token.end })));
+                let from = token.aliases ?? [];
+                if (name !== undefined && Object.prototype.hasOwnProperty.call(aliases, name) && from.indexOf(name) < 0) {
+                    let replacement = lex(aliases[name]!);
+                    let origin = [...from, name];
+                    tokens.splice(pos, 0, ...replacement.map((t) => ({ ...t, start: token.start, end: token.end, aliases: origin })));
                     continue;
                 }
             }
@@ -358,6 +366,44 @@ export function parse(source: string, aliases: Record<string, string> = {}): Lis
     return items;
 }
 
+/**
+ * The command lines of a script: its lines, where a line ending in an unquoted `\` continues on the next one and a
+ * quote left open continues it with the newline kept.
+ */
+export function commandLines(text: string): string[] {
+    let out: string[] = [];
+    let pending = '';
+    let open = false;
+    for (let line of text.split('\n')) {
+        let joined = open ? pending + '\n' + line : pending + line;
+        open = false;
+        let trailing = /\\+$/.exec(joined);
+        if (trailing !== null && trailing[0].length % 2 === 1 && !isOpen(joined.slice(0, -1))) {
+            pending = joined.slice(0, -1);
+            continue;
+        }
+        if (isOpen(joined)) {
+            pending = joined;
+            open = true;
+            continue;
+        }
+        out.push(joined);
+        pending = '';
+    }
+    if (pending !== '') out.push(pending);
+    return out;
+}
+
+/** Whether `source` ends inside a quote. */
+function isOpen(source: string): boolean {
+    try {
+        lex(source);
+        return false;
+    } catch (error: unknown) {
+        return error instanceof SyntaxError && error.message.startsWith('unexpected end of line while looking for matching');
+    }
+}
+
 /** The words of the last simple command of `line` as far as it is typed (completion), and how the last one starts. */
 export interface CompletionPoint {
     /** The earlier words of the command being typed, as typed. */
@@ -411,6 +457,9 @@ export function unquote(word: Word): string {
 
 /** `text` quoted for the shell, when it needs to be (completion inserts names with spaces like this). */
 export function quote(text: string): string {
-    if (text !== '' && /^[A-Za-z0-9_@%+=:,./~-]+$/.test(text)) return text;
-    return text.replace(/([\s'"\\$`|&;<>()*?[\]#!{}])/g, '\\$1') || "''";
+    if (text === '') return "''";
+    // A leading `~` would expand, and so would a leading `NAME=` start an assignment.
+    let lead = text[0] === '~' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text) ? '\\' : '';
+    if (/^[A-Za-z0-9_@%+=:,./~-]+$/.test(text)) return lead + text;
+    return lead + text.replace(/([\s'"\\$`|&;<>()*?[\]#!{}])/g, '\\$1');
 }

@@ -208,7 +208,8 @@ function checkToken(token: Extract<Token, { kind: 'option' }>, options: OptionTy
     }
     if (negated) {
         if (token.inlineValue) {
-            throw new ERR_PARSE_ARGS_INVALID_OPTION_VALUE(`Option '--${name}' does not take an argument`);
+            let positive = { ...token, name: name.slice(3) };
+            throw new ERR_PARSE_ARGS_INVALID_OPTION_VALUE(`Option ${describeOption(positive, options)} does not take an argument`);
         }
         return;
     }
@@ -218,7 +219,7 @@ function checkToken(token: Extract<Token, { kind: 'option' }>, options: OptionTy
     }
     if (type === 'string' && !token.inlineValue && isOptionLike(token.value)) {
         throw new ERR_PARSE_ARGS_INVALID_OPTION_VALUE(
-            `Option ${describeOption(token, options, ' <value>')} argument is ambiguous.\n` +
+            `Option '${token.rawName}' argument is ambiguous.\n` +
             `Did you forget to specify the option argument for '${token.rawName}'?\n` +
             `To specify an option argument starting with a dash use '${token.rawName.startsWith('--') ? `${token.rawName}=-XYZ` : `--${name}=-XYZ' or '${token.rawName}-XYZ`}'.`);
     }
@@ -258,8 +259,9 @@ export function parseArgs(config: ParseArgsConfig = {}): { values: Record<string
             if (strict) checkToken(token, options, allowPositionals, allowNegative);
             let name = token.name;
             let value: unknown = token.value ?? true;
-            if (allowNegative && name.startsWith('no-') && typeOf(name.slice(3), options) === 'boolean'
-                && !own(options, name)) {
+            // `--no-foo` is foo = false (in non-strict mode also for an unknown foo, as in Node).
+            if (allowNegative && name.startsWith('no-') && !own(options, name) && token.value === undefined
+                && (typeOf(name.slice(3), options) === 'boolean' || !strict && !own(options, name.slice(3)))) {
                 name = name.slice(3);
                 value = false;
             }

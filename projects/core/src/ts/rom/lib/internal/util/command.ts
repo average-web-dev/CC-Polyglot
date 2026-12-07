@@ -20,6 +20,9 @@
 // choices, description, placeholder, validate and complete. Parsing is GNU style (tokenize() of util.parseArgs):
 // options and positionals in any order, `--` ends the options, `-rf`, `-n5`, `--name=value`. A command with
 // subcommands takes the first positional as the subcommand's name and hands everything after it to the subcommand.
+// A `passthrough` positional (the last, variadic one) takes the words after the positionals before it as they are,
+// options included (`bash script.sh -v`, `monitor right ls -l`). A word that looks like a negative number (`-1`) is a
+// positional unless the command has a digit as a short option.
 
 import { tokenize, Token, OptionTypes } from '/rom/lib/internal/util/parse_args';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
@@ -81,6 +84,9 @@ function validateDefinition(definition: Definition, where: string): void {
         }
         if (positional.variadic && index !== positionals.length - 1) {
             throw new ERR_INVALID_ARG_VALUE(`${at}.variadic`, true, 'is only allowed on the last positional');
+        }
+        if (positional.passthrough && !positional.variadic) {
+            throw new ERR_INVALID_ARG_VALUE(`${at}.passthrough`, true, 'is only allowed on a variadic positional');
         }
         checkCompleter(positional.complete, `${at}.complete`);
     });
@@ -287,16 +293,30 @@ class CommandImpl {
         let given = new Set<string>();
         let positionalValues: string[] = [];
         let subcommands = this.definition.subcommands;
+        let passIndex = passthroughIndex(this.definition);
+        let digitShort = Object.keys(types).some((name) => /^\d$/.test(types[name]!.short ?? ''));
+        let numberIndex = -1;
 
         for (let token of tokens) {
             if (token.kind === 'option-terminator') continue;
+            if (token.kind === 'option' && token.index === numberIndex) continue;
+            if (token.kind === 'option' && !digitShort && !token.rawName.startsWith('--')
+                && /^-\d+(\.\d+)?$/.test(argv[token.index]!)) {
+                // `-1`: a negative number. Its digits are one token each; the first stands for the word.
+                numberIndex = token.index;
+                token = { kind: 'positional', index: token.index, value: argv[token.index]! };
+            }
             if (token.kind === 'positional') {
+                if (passIndex >= 0 && positionalValues.length === passIndex) {
+                    positionalValues.push(...argv.slice(token.index));
+                    break;
+                }
                 if (subcommands !== undefined && positionalValues.length === 0) {
                     let name = token.value;
                     if (!own(subcommands, name)) return fail(`unknown command '${name}'`);
                     // Options before the subcommand's name are checked first (and --help is this level's).
                     this.#defaults(values, given, options);
-                    if (values.help === true) return { ok: false, help: this.help(prefix), command: prefix };
+                    if (values.help === true && this.#help !== undefined) return { ok: false, help: this.help(prefix), command: prefix };
                     let rest = argv.slice(token.index + 1);
                     let sub = subcommands[name] as unknown as CommandImpl;
                     let outcome = sub.tryParse(rest, `${prefix} ${name}`);
@@ -304,6 +324,10 @@ class CommandImpl {
                     return { ok: true, args: new ArgsImpl(values, given, {}, [], { name, args: outcome.args }) };
                 }
                 positionalValues.push(token.value);
+                if (passIndex >= 0 && positionalValues.length === passIndex) {
+                    positionalValues.push(...argv.slice(token.index + 1));
+                    break;
+                }
                 continue;
             }
             let option = own(options, token.name) ? options[token.name] : undefined;
@@ -419,10 +443,13 @@ class CommandImpl {
         let afterTerminator = false;
         let positionals = 0;
         let seen = new Set<string>();
+        let passIndex = passthroughIndex(this.definition);
+        let passing = () => passIndex >= 0 && positionals >= passIndex && (passIndex > 0 || positionals > 0);
         for (let i = 0; i < words.length; i++) {
             let word = words[i]!;
             if (pending !== undefined) { pending = undefined; continue; }
-            if (afterTerminator || !word.startsWith('-') || word === '-') {
+            if (passing()) { positionals++; continue; }
+            if (afterTerminator || !word.startsWith('-') || word === '-' || /^-\d/.test(word)) {
                 if (this.definition.subcommands !== undefined && positionals === 0 && own(this.definition.subcommands, word)) {
                     let sub = this.definition.subcommands[word] as unknown as CommandImpl;
                     return sub.complete(words.slice(i + 1), partial, ctx);
@@ -449,6 +476,7 @@ class CommandImpl {
             }
         }
         if (pending !== undefined) return completeValue(pending, partial, ctx, false);
+        if (passing()) afterTerminator = true;
         if (!afterTerminator && partial.startsWith('--') && partial.includes('=')) {
             let name = partial.slice(2, partial.indexOf('='));
             let option = own(options, name) ? options[name] : undefined;
@@ -477,6 +505,13 @@ class CommandImpl {
         if (def === undefined) return [];
         return completeValue(def, partial, ctx, true);
     }
+}
+
+/** The index of the passthrough positional, or -1. */
+function passthroughIndex(definition: Definition): number {
+    let positionals = definition.positionals ?? [];
+    let last = positionals.length - 1;
+    return last >= 0 && positionals[last]!.passthrough ? last : -1;
 }
 
 function describe(def: OptionDef | PositionalDef): string {

@@ -25,7 +25,7 @@ export const command = defineCommand({
     },
     positionals: [
         { name: 'pattern', required: true, description: 'What to look for' },
-        { name: 'file', variadic: true, description: 'Files (default: stdin)', complete: 'file' },
+        { name: 'file', variadic: true, description: 'Files (default: stdin; `-`: stdin)', complete: 'file' },
     ],
     examples: ['grep -n main /rom/bin/bash.js', 'ls /rom/os/bin | grep -v s', 'grep -ri todo /home'],
 });
@@ -87,6 +87,9 @@ export function main(argv: string[], cwd: string): void {
     };
 
     if (files.length === 0) search('(standard input)', readStdin());
-    for (let file of files) visit(file, resolve(cwd, file));
+    for (let file of files) {
+        if (file === '-') search('(standard input)', readStdin());
+        else visit(file, resolve(cwd, file));
+    }
     process.exitCode = failed ? 2 : matched ? 0 : 1;
 }

@@ -317,7 +317,7 @@ export interface JobOptions {
     group?: boolean;
     /** Put the job into this existing process group (the later commands of a shell's pipeline). */
     pgid?: number;
-    /** Start it in the background (a shell's `cmd &`): see Job.background. */
+    /** Start it in the background (a shell's `cmd &`): see Job.background. Default: as the calling program. */
     background?: boolean;
     /** Environment variables for the job and its children, over the parent's. */
     env?: Record<string, string>;
@@ -350,7 +350,8 @@ export function createJob(stdio: Stdio, argv: string[], cwd: string, options: Jo
     }
     let env = parent.env === null && options.env === undefined ? null : { ...parent.env, ...options.env };
     let job = new Job(id, stdio, tty, argv, cwd, parent.id, pgid, sid, env);
-    job.background = options.background === true;
+    // A background subshell's programs are in the background too: they must not take the terminal's modes.
+    job.background = options.background ?? parent.background;
     return job;
 }
 
@@ -811,6 +812,7 @@ export function continueForeground(group: Job | Job[]): ForegroundResult {
     let live = jobs.filter((job) => job.result === undefined);
     if (live.length === 0) return jobs[jobs.length - 1]!.result!;
     let first = live[0]!;
+    live = groupMembers(live);
     if (first.tty !== null) setForeground(first.tty, first.pgid);
     for (let job of live) {
         if (job.background) {
@@ -829,10 +831,18 @@ export function continueForeground(group: Job | Job[]): ForegroundResult {
     return waitForeground(jobs);
 }
 
+/** `jobs` and the other running programs of their process group (what a subshell job started), in pid order. */
+function groupMembers(jobs: Job[]): Job[] {
+    let pgid = jobs[0]!.pgid;
+    let members = new Set(jobs);
+    for (let job of processes()) if (job.pgid === pgid && job.id !== 0 && job.result === undefined) members.add(job);
+    return [...members].sort((a, b) => a.id - b.id);
+}
+
 /** Continue the stopped jobs of a process group in the background (a shell's `bg`). */
 export function continueBackground(group: Job[]): void {
     let live = group.filter((job) => job.result === undefined);
     if (live.length === 0) return;
-    for (let job of live) job.background = true;
+    for (let job of groupMembers(live)) job.background = true;
     killGroup(live[0]!.pgid, 'SIGCONT');
 }

@@ -35,6 +35,8 @@ export function main(argv: string[], cwd: string): void {
             print(fs.readFileSync(resolve(cwd, file), 'utf8') as string);
         } catch (e: unknown) {
             let code = (e as { code?: string }).code;
+            // Not a file error: a signal (SIGPIPE while writing) ends the program as it is.
+            if (code === undefined) throw e;
             console.error(`cat: ${file}: ${code === 'ENOENT' ? 'No such file or directory' : code === 'EISDIR' ? 'Is a directory' : (e as Error)?.message}`);
             process.exitCode = 1;
         }

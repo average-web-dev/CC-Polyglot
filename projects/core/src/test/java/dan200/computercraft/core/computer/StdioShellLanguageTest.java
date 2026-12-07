@@ -142,6 +142,58 @@ class StdioShellLanguageTest {
         }
     }
 
+    /**
+     * A background list runs in a subshell whose programs are in the background too: when they end, they leave the
+     * terminal's modes to the foreground program (review of M7, finding 1). `wait` skips stopped jobs and Ctrl+C stops
+     * it.
+     */
+    @Test
+    void background_subshells_and_wait() {
+        try (var h = TerminalHarness.boot(files(), 51, 30)) {
+            waitForPrompt(h, "/");
+            clear(h);
+            enter(h, "sleep 0.3 && echo x > /x &");
+            waitForPrompt(h, "/");
+            h.enter("vi /new.txt");
+            h.waitFor("vi", x -> x.line(1).startsWith("~"));
+            // The list ends meanwhile (0.3 s = 6 ticks).
+            h.ticks(15);
+            h.type("ihello");
+            h.waitFor("vi still in raw mode on the alternate screen", x -> x.line(0).startsWith("hello")
+                && x.line(1).startsWith("~"));
+            h.key(KEY_ESCAPE);
+            h.type(":q!");
+            h.key(KEY_ENTER);
+            waitForPrompt(h, "/");
+            h.enter("cat /x");
+            h.waitFor("the subshell ran", x -> x.line(x.cursorY() - 1).equals("x"));
+            waitForPrompt(h, "/");
+
+            clear(h);
+            h.enter("/count.js");
+            h.ticks(4);
+            h.ctrl('Z');
+            h.waitForText("[1]+  Stopped                 /count.js");
+            waitForPrompt(h, "/");
+            h.enter("wait; echo status $?");
+            h.waitForText("bash: wait: job 1 is stopped");
+            h.waitForText("status 148");
+            waitForPrompt(h, "/");
+            enter(h, "kill -s KILL %1");
+            waitForPrompt(h, "/");
+
+            clear(h);
+            enter(h, "sleep 10 &");
+            waitForPrompt(h, "/");
+            enter(h, "wait; echo status $?");
+            h.ticks(4);
+            assertNotEquals("/ $", h.line(h.cursorY()), "wait waits\n" + h.dump());
+            h.ctrl('C');
+            h.waitForText("status 130");
+            waitForPrompt(h, "/");
+        }
+    }
+
     @Test
     void builtins() {
         try (var h = TerminalHarness.boot(files(), 51, 30)) {
