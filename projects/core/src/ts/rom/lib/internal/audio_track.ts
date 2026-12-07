@@ -151,6 +151,7 @@ function wavTrack(bytes: Uint8Array): Track {
             }
             // A size that runs past the end (or a streamed file's 0xFFFFFFFF) means "to the end".
             let length = Math.min(size, bytes.length - body);
+            if (length < fmt.bits / 8) throw new UnsupportedFormatError('The WAV file has no audio data');
             return new WavTrack(bytes, body, length, fmt.bits);
         }
         at = body + size + (size & 1);

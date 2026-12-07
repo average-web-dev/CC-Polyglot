@@ -70,11 +70,16 @@ function play(parsed: Parsed): void {
     audio.speakers(parsed.speakers.length > 0 ? parsed.speakers : undefined);
     let sound = new Audio(parsed.positionals[1], { speakers: parsed.speakers });
     sound.volume = volume;
-    // The program stays alive while the sound plays; when the sound ends or fails nothing is left to wait for.
-    sound.addEventListener('error', () => fail('speaker', `${parsed.positionals[1]}: ${sound.error?.message ?? 'Cannot be played'}`));
-    sound.play().catch((e: Error) => {
-        if (process.exitCode === undefined || process.exitCode === 0) fail('speaker', `${parsed.positionals[1]}: ${e.message}`);
-    });
+    // The program stays alive while the sound plays; when the sound ends or fails nothing is left to wait for. A failure
+    // comes as an `error` event and as the rejection of play(): report the first one only.
+    let reported = false;
+    let failWith = (message: string) => {
+        if (reported) return;
+        reported = true;
+        fail('speaker', `${parsed.positionals[1]}: ${message}`);
+    };
+    sound.addEventListener('error', () => failWith(sound.error?.message ?? 'Cannot be played'));
+    sound.play().catch((e: Error) => failWith(e.message));
 }
 
 function report(program: string, result: Result): void {

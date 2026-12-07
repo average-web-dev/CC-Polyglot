@@ -64,7 +64,8 @@ interface HTMLAudioElement extends EventTarget {
     /** The sound as bytes (DFPWM or WAV data) instead of a `src`. */
     srcObject: Uint8Array | ArrayBuffer | null;
     /** The speakers that play (ids); empty: every speaker. Takes effect with the next `play()`. */
-    speakers: string[];
+    get speakers(): string[];
+    set speakers(value: string | readonly string[]);
     readonly error: MediaError | null;
     /** 0 until the source is loaded, then 4. */
     readonly readyState: number;
@@ -83,7 +84,8 @@ interface HTMLAudioElement extends EventTarget {
     readonly defaultPlaybackRate: 1;
     /**
      * Start or continue playing. Resolves once the speakers have the first audio; rejects with `NotSupportedError` (no
-     * source, a bad one, no speaker) or `AbortError` (`pause()` or a new source came first).
+     * source, a bad one, no speaker) or `AbortError` (`pause()` or a new source came first). At the end of the sound
+     * it starts over.
      */
     play(): Promise<void>;
     /** Stop playing; `currentTime` stays. */

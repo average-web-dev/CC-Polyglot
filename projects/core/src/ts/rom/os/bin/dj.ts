@@ -23,7 +23,7 @@ export function main(args: string[]): void {
         if (info === undefined || !info.types.includes('drive')) return fail('dj', `${name}: No disk drive`);
         drives = drives.filter((drive) => drive.id === info.id);
     }
-    if (drives.length === 0) return fail('dj', 'no disk drive');
+    if (drives.length === 0) return fail('dj', 'No disk drive');
 
     if (command === 'stop') {
         // Plain loops: device calls block and cannot run inside Array.prototype callbacks.
@@ -33,8 +33,8 @@ export function main(args: string[]): void {
 
     let withAudio = [];
     for (let drive of drives) if (drive.hasAudio()) withAudio.push(drive);
-    if (withAudio.length === 0) return fail('dj', name === undefined ? 'no music disc in any drive' : `${name}: No music disc`);
-    if (withAudio.length > 1) return fail('dj', `several drives with a music disc (${withAudio.map((drive) => drive.id).join(', ')}): name one`);
+    if (withAudio.length === 0) return fail('dj', name === undefined ? 'No music disc in any drive' : `${name}: No music disc`);
+    if (withAudio.length > 1) return fail('dj', `Several drives with a music disc (${withAudio.map((drive) => drive.id).join(', ')}): name one`);
     let drive = withAudio[0];
     drive.playAudio();
     let title = drive.getAudioTitle();

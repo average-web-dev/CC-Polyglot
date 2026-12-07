@@ -158,6 +158,7 @@ class StdioLibraryTest {
             x.getEnvironment().setPeripheral(ComputerSide.RIGHT, new FakeSpeaker(60));
             x.getEnvironment().setPeripheral(ComputerSide.TOP, new FakeDrive("C418 - far"));
             x.getEnvironment().setPeripheral(ComputerSide.BOTTOM, new FakeDrive(null));
+            x.getEnvironment().setPeripheral(ComputerSide.FRONT, new FakeDrive("Other disc"));
         });
     }
 

@@ -221,6 +221,38 @@ fs.mkdirSync('/lib', { recursive: true });
     eq(log('speaker_left').length - before >= 3, true);
 }
 
+// Playing from the end starts over; play() always settles.
+{
+    let a = new Audio(sound.subarray(0, 8192 + 100));
+    wait(next(a, 'canplay'));
+    a.currentTime = a.duration;
+    eq(a.currentTime, a.duration);
+    let before = log('speaker_left').filter((line) => line.startsWith('audio')).length;
+    let ended = next(a, 'ended');
+    eq(wait(a.play()), undefined, 'play() at the end resolves');
+    wait(ended);
+    same(log('speaker_left').filter((line) => line.startsWith('audio')).slice(before), ['audio 65536 1', 'audio 800 1'], 'it played from the start');
+}
+
+// A WAV without samples cannot be played.
+fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x00\x00\x00\x00', (c) => c.charCodeAt(0)));
+{
+    let a = new Audio('/empty.wav');
+    wait(next(a, 'error'));
+    eq(a.error!.message, 'The WAV file has no audio data');
+    eq(wait(a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
+}
+
+// A missing speaker fails that play(), but does not lock the element.
+{
+    let a = new Audio(sound.subarray(0, 100));
+    a.speakers = 'nothing';
+    eq(wait(a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
+    eq(a.error, null);
+    a.speakers = [];
+    eq(wait(a.play()), undefined, 'plays once there is a speaker');
+}
+
 // Choosing speakers, pausing, resuming, seeking.
 {
     let a = new Audio('/music.dfpwm', { speakers: 'speaker_right' });
@@ -340,10 +372,11 @@ exports.main = function (args) {
     // play: a missing file, an unsupported one, then the real thing (the job ends with the sound).
     let missing = run('speaker', 'play', '/nothing.dfpwm');
     eq(missing.status, 1);
-    eq(/^speaker: \/nothing\.dfpwm: .*(ENOENT|No such file)/i.test(missing.err), true, missing.err);
+    eq(/^speaker: \/nothing\.dfpwm: [^\n]*(ENOENT|No such file)[^\n]*\n$/i.test(missing.err), true, 'reported once: ' + missing.err);
     let ogg = run('speaker', 'play', '/song.ogg');
     eq(ogg.status, 1);
-    eq(/^speaker: \/song\.ogg: Ogg audio is not supported/.test(ogg.err), true, ogg.err);
+    eq(ogg.err, 'speaker: /song.ogg: Ogg audio is not supported: convert it to DFPWM or to mono 48 kHz PCM WAV '
+        + '(ffmpeg -i in -ac 1 -ar 48000 -c:a pcm_u8 out.wav)\n', 'reported once');
     let chunks = log('speaker_left').filter((line) => line.startsWith('audio')).length;
     let played = run('speaker', 'play', '/music.dfpwm', '-v', '0.25');
     eq(played.status, 0, played.err);
@@ -355,12 +388,15 @@ exports.main = function (args) {
     eq(run('dj', 'play', 'top', 'extra').status, 2);
     eq(run('dj', 'play', 'left').err, 'dj: left: No disk drive\n');
     eq(run('dj', 'play', 'bottom').err, 'dj: bottom: No music disc\n');
-    same(run('dj', 'play'), { status: 0, out: 'Playing C418 - far\n', err: '' }, 'the only drive with a disc');
+    same(run('dj', 'play'), { status: 1, out: '', err: 'dj: Several drives with a music disc (drive_front, drive_top): name one\n' });
+    same(run('dj', 'play', 'top'), { status: 0, out: 'Playing C418 - far\n', err: '' });
     same(log('drive_top'), ['play']);
+    same(log('drive_front'), []);
     same(log('drive_bottom'), []);
     eq(run('dj', 'stop').status, 0);
     same(log('drive_top'), ['play', 'stop']);
     same(log('drive_bottom'), ['stop'], 'stop reaches every drive');
+    same(log('drive_front'), ['stop']);
     eq(run('dj', 'stop', 'bottom').status, 0);
     same(log('drive_bottom'), ['stop', 'stop']);
 }

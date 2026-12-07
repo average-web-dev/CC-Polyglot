@@ -889,6 +889,13 @@ Implemented (`src/ts/types/audio.d.ts`):
   `speaker_audio_empty`, through `peripheral/promises`. A playing `Audio` holds a keep-alive handle (and a ref'd timer)
   until it ends or is paused; when its program ends (Ctrl+C, `process.exit`, an error) the engine's owner-dead hook
   stops the speakers. `pause()`/seek stop the speakers; the next run waits for the speaker to apply the stop.
+- `play()` at the end of the sound starts over (as in HTML); a source without samples is `NotSupportedError`. Only a
+  source that cannot be loaded locks `play()` (until a new `src`); a playback error (a detached speaker, `MEDIA_ERR_ABORTED`)
+  just fires `error`, and `play()` works again once a speaker is there. A detached speaker is dropped at once.
+- Limits: a file or response body is read completely before it plays (only decoding is streamed; the engine's `ArrayBuffer`
+  limit applies). No arbitration: two `Audio` objects / programs on one speaker interleave, and `pause()` of one stops what
+  the other plays. Ctrl+Z (SIGTSTP) does not stop the speakers: they play their buffer out and go silent, and the sound
+  goes on from the next chunk after `fg`; `paused` stays false.
 - **`audio`** module (`audio/promises` too): `speakers(spec?)` (ids), `playNote(instrument, { pitch = 12, volume = 1,
   speakers })`, `playSound(name, { pitch, volume, speakers })` → `Result` (the first failure of the speakers, all
   called in the same tick), `stop({ speakers })`; `Audio`, `MediaError`. Throws `ERR_NO_SPEAKER` for no / a wrong speaker.

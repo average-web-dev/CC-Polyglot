@@ -20,6 +20,12 @@
 // 1; `src` is resolved against the working directory (paths) or fetched (http: / https:); the sound can only come from
 // a speaker, so `play()` rejects with `NotSupportedError` when there is none. `volume` is the speaker's volume (1 =
 // normal); it takes effect with the next chunk, a second or two later.
+//
+// Limits: a file or a response body is read completely before the sound plays (so it has to fit into memory and the
+// engine's ArrayBuffer limit, `CoreConfig`); only the decoding is streamed. The speakers have no arbitration: two `Audio`
+// objects (or programs) on one speaker interleave their chunks, and `pause()` of one stops what the other plays too.
+// A program stopped with Ctrl+Z (SIGTSTP) does not stop the speakers: they play their buffer out and go silent, and the
+// sound goes on from the next chunk when the program continues; `paused` stays false.
 
 import events from 'internal/events';
 import loop from 'internal/loop';
@@ -36,8 +42,9 @@ import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 const TIME_UPDATE_MS = 250;
 /** How long to wait for `speaker_audio_empty` before asking again (the event could be lost when a speaker is detached). */
 const EMPTY_TIMEOUT_MS = 2000;
-/** The speaker applies a stop on its next update: audio sent sooner would be thrown away with the old. */
-const STOP_SETTLE_MS = 150;
+/** The speaker applies a stop on its next server tick: audio sent sooner would be thrown away with the old. */
+const STOP_SETTLE_TICKS = 2;
+const TICK_MS = 50;
 const BUFFER_FULL = 'Audio buffer is full';
 
 export class MediaError {
@@ -151,6 +158,13 @@ class Session {
         });
     }
 
+    /** A speaker was detached: stop feeding it and release whatever waits for it. */
+    drop(id: string): void {
+        let at = this.speakers.indexOf(id);
+        if (at >= 0) this.speakers.splice(at, 1);
+        this.speakerEmpty(id);
+    }
+
     speakerEmpty(id: string): void {
         for (let wake of [...(this.#empty.get(id) ?? [])]) wake();
     }
@@ -195,6 +209,8 @@ export class Audio extends EventTarget {
     #loaded: Promise<Track> | null = null;
     #generation = 0;
     #error: MediaError | null = null;
+    /** The source could not be loaded: `play()` fails until a new source is set. */
+    #loadFailed = false;
     #ready = 0;
     #paused = true;
     #ended = false;
@@ -204,7 +220,6 @@ export class Audio extends EventTarget {
     #position = 0;
     #session: Session | null = null;
     #stopping: Promise<unknown> | null = null;
-    #stoppedAt = 0;
     #plays: { resolve: () => void; reject: (reason: unknown) => void }[] = [];
 
     constructor(src?: string | URL | Uint8Array | ArrayBuffer, options: AudioOptions = {}) {
@@ -238,13 +253,14 @@ export class Audio extends EventTarget {
     }
 
     #setSource(source: Source): void {
-        this.#abortPlayback(true);
+        this.#abortPlayback();
         this.#generation++;
         this.#source = source;
         this.#src = source.kind === 'none' || source.kind === 'data' ? '' : source.value;
         this.#track = null;
         this.#loaded = null;
         this.#error = null;
+        this.#loadFailed = false;
         this.#ready = 0;
         this.#position = 0;
         this.#ended = false;
@@ -262,7 +278,10 @@ export class Audio extends EventTarget {
             this.#queue('canplaythrough');
             return track;
         }, (e: unknown) => {
-            if (generation === this.#generation) this.#fail(this.#mediaError(e));
+            if (generation === this.#generation) {
+                this.#loadFailed = true;
+                this.#fail(this.#mediaError(e));
+            }
             throw e;
         });
         // The rejection is reported through `error` and `play()`; it must not count as unhandled.
@@ -279,7 +298,7 @@ export class Audio extends EventTarget {
         } else if (source.kind === 'url') {
             let response = await fetch(source.value);
             if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim());
-            bytes = new Uint8Array(await response.arrayBuffer());
+            bytes = await response.bytes();
         } else {
             throw new UnsupportedFormatError('No source');
         }
@@ -376,8 +395,8 @@ export class Audio extends EventTarget {
                 reject(new DOMException('The element has no supported sources.', 'NotSupportedError'));
                 return;
             }
-            if (this.#error !== null) {
-                reject(new DOMException(this.#error.message || 'The source could not be loaded.', 'NotSupportedError'));
+            if (this.#loadFailed) {
+                reject(new DOMException(this.#error!.message || 'The source could not be loaded.', 'NotSupportedError'));
                 return;
             }
             try {
@@ -395,12 +414,15 @@ export class Audio extends EventTarget {
             if (!this.#paused) return;
 
             this.#paused = false;
+            // What is left of an earlier playback error (a load error would have rejected above).
+            this.#error = null;
             this.#queue('play');
-            if (this.#ended && !this.#loop) this.#position = 0;
             this.#ended = false;
             let generation = this.#generation;
             this.#loaded!.then((track) => {
                 if (generation !== this.#generation || this.#paused || this.#session !== null) return;
+                // As in HTML, playing from the end starts over.
+                if (this.#position >= track.duration) this.#position = 0;
                 this.#startSession(track);
             }, (e: unknown) => {
                 if (generation !== this.#generation) return;
@@ -440,17 +462,15 @@ export class Audio extends EventTarget {
         if (session === null) return;
         this.#session = null;
         session.kill();
-        this.#stoppedAt = Date.now();
         this.#stopping = stopSpeakers(session.speakers);
     }
 
     /** Pause without events and drop everything pending (the source is about to change). */
-    #abortPlayback(silent: boolean): void {
+    #abortPlayback(): void {
         if (!this.#paused) {
             this.#paused = true;
             this.#stopSession();
             this.#rejectPlays(new DOMException('The play() request was interrupted by a new load request.', 'AbortError'));
-            if (!silent) this.#queue('pause');
         }
     }
 
@@ -459,14 +479,18 @@ export class Audio extends EventTarget {
         let keepAlive = loop.handle(() => { void stopSpeakers(session.speakers); });
         let onEmpty = (side: string) => session.speakerEmpty(side);
         events.on('speaker_audio_empty', onEmpty as any);
+        let onDetach = (device: DeviceInfo) => session.drop(device.id);
+        peripheral.on('detach', onDetach);
         let ticker = timers.setInterval(() => {
             if (!session.dead && session.started) this.#queue('timeupdate');
         }, TIME_UPDATE_MS);
         try {
-            if (this.#stopping !== null) {
-                await this.#stopping;
-                let wait = this.#stoppedAt + STOP_SETTLE_MS - Date.now();
-                if (wait > 0) await session.sleep(wait);
+            let stopping = this.#stopping;
+            if (stopping !== null) {
+                await stopping;
+                // By ticks, not by the clock: a lagging server applies the stop late too.
+                await session.sleep(STOP_SETTLE_TICKS * TICK_MS);
+                if (this.#stopping === stopping) this.#stopping = null;
             }
             track.seek(session.startAt);
             while (!session.dead) {
@@ -493,8 +517,12 @@ export class Audio extends EventTarget {
             if (session.dead) return;
             this.#finish(session);
         } catch (e) {
-            if (!session.dead) this.#fail(new MediaError(MediaError.MEDIA_ERR_DECODE, e instanceof Error ? e.message : String(e)), true);
+            if (!session.dead) {
+                let code = (e as { code?: unknown } | null)?.code === 'ERR_NO_SPEAKER' ? MediaError.MEDIA_ERR_ABORTED : MediaError.MEDIA_ERR_DECODE;
+                this.#fail(new MediaError(code, e instanceof Error ? e.message : String(e)), true);
+            }
         } finally {
+            peripheral.off('detach', onDetach);
             timers.clearInterval(ticker);
             events.off('speaker_audio_empty', onEmpty as any);
             loop.handleClose(keepAlive);
@@ -505,14 +533,13 @@ export class Audio extends EventTarget {
     async #feed(session: Session, chunk: Int8Array): Promise<void> {
         let volume = this.#muted ? 0 : this.#volume;
         await Promise.all(session.speakers.map(async (id) => {
-            while (!session.dead) {
+            while (!session.dead && session.speakers.includes(id)) {
                 let result: SpeakerResult;
                 try {
                     result = await peripheralPromises.call(id, 'playAudio', chunk, volume) as SpeakerResult;
                 } catch (e) {
                     // The speaker is gone: the others play on.
-                    session.speakers.splice(session.speakers.indexOf(id), 1);
-                    if (session.speakers.length === 0) throw noSpeaker('All speakers were detached');
+                    session.drop(id);
                     return;
                 }
                 if (result.success) return;
@@ -520,6 +547,7 @@ export class Audio extends EventTarget {
                 await session.waitEmpty(id);
             }
         }));
+        if (!session.dead && session.speakers.length === 0) throw noSpeaker('All speakers were detached');
     }
 
     #finish(session: Session): void {
@@ -528,6 +556,7 @@ export class Audio extends EventTarget {
         this.#position = this.#track!.duration;
         this.#paused = true;
         this.#ended = true;
+        this.#resolvePlays();
         this.#queue('timeupdate');
         this.#queue('pause');
         this.#queue('ended');
