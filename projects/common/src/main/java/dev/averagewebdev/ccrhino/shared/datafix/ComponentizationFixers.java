@@ -44,7 +44,6 @@ public class ComponentizationFixers {
     private static final Set<String> PRINTOUTS = Set.of("computercraft:printed_page", "computercraft:printed_pages", "computercraft:printed_book");
 
     private static final String DISK = "computercraft:disk";
-    private static final String TREASURE_DISK = "computercraft:treasure_disk";
 
     private static final Set<String> DYEABLE = Stream.concat(
         Stream.of(TURTLES, POCKET_COMPUTERS).flatMap(Set::stream),
@@ -84,18 +83,6 @@ public class ComponentizationFixers {
         }
 
         if (item.is(DISK)) item.moveTagToComponent("DiskId", "computercraft:disk_id");
-
-        if (item.is(TREASURE_DISK)) {
-            var name = item.removeTag("Title").asString().result();
-            var path = item.removeTag("SubPath").asString().result();
-            if (name.isPresent() && path.isPresent()) {
-                item.setComponent("computercraft:treasure_disk", ops.emptyMap()
-                    .set("name", ops.createString(name.get()))
-                    .set("path", ops.createString(path.get())));
-            }
-
-            moveColourToComponent(item, ops, "Colour");
-        }
 
         if (item.is(PRINTOUTS)) movePrintoutToComponent(item, ops);
     }

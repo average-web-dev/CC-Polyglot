@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccrhino.shared;
 
-import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
 import dev.averagewebdev.ccrhino.core.apis.http.NetworkUtils;
 import dev.averagewebdev.ccrhino.shared.computer.core.ResourceMount;
 import dev.averagewebdev.ccrhino.shared.computer.core.ServerContext;
@@ -15,10 +14,8 @@ import dev.averagewebdev.ccrhino.shared.util.DropConsumer;
 import dev.averagewebdev.ccrhino.shared.util.TickScheduler;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
@@ -34,16 +31,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.storage.loot.BuiltInLootTables;
-import net.minecraft.world.level.storage.loot.LootPool;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.NestedLootTable;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -134,31 +125,6 @@ public final class CommonHooks {
         return InteractionResult.PASS;
     }
 
-    public static final ResourceKey<LootTable> TREASURE_DISK_LOOT = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, "treasure_disk"));
-
-    private static final Set<ResourceKey<LootTable>> TREASURE_DISK_LOOT_TABLES = Set.of(
-        BuiltInLootTables.SIMPLE_DUNGEON,
-        BuiltInLootTables.ABANDONED_MINESHAFT,
-        BuiltInLootTables.STRONGHOLD_CORRIDOR,
-        BuiltInLootTables.STRONGHOLD_CROSSING,
-        BuiltInLootTables.STRONGHOLD_LIBRARY,
-        BuiltInLootTables.DESERT_PYRAMID,
-        BuiltInLootTables.JUNGLE_TEMPLE,
-        BuiltInLootTables.IGLOO_CHEST,
-        BuiltInLootTables.WOODLAND_MANSION,
-        BuiltInLootTables.VILLAGE_CARTOGRAPHER
-    );
-
-    public static LootPool.@Nullable Builder getExtraLootPool(ResourceKey<LootTable> lootTable) {
-        if (!TREASURE_DISK_LOOT_TABLES.contains(lootTable)) {
-            return null;
-        }
-
-        return LootPool.lootPool()
-            .add(NestedLootTable.lootTableReference(TREASURE_DISK_LOOT))
-            .setRolls(ConstantValue.exactly(1));
-    }
-
     public static void onDatapackReload(BiConsumer<String, PreparableReloadListener> addReload) {
         addReload.accept("mounts", ResourceMount.RELOAD_LISTENER);
     }
@@ -187,7 +153,6 @@ public final class CommonHooks {
     public static void onItemTooltip(ItemStack stack, Item.TooltipContext context, TooltipFlag flags, List<Component> out) {
         var appender = new TooltipAppender(out);
         addToTooltip(stack, ModRegistry.DataComponents.PRINTOUT.get(), context, appender, flags);
-        addToTooltip(stack, ModRegistry.DataComponents.TREASURE_DISK.get(), context, appender, flags);
 
         // Disk and computer IDs require some conditional logic, so we don't bother using TooltipProvider.
 

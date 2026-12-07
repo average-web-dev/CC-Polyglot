@@ -655,7 +655,7 @@ public class FSAPI implements IComputerAPI {
 
     /**
      * CC extension: the total capacity of the mount a path lives on, in bytes, or {@code null} for read-only mounts
-     * (ROM, treasure disks).
+     * (such as the ROM).
      *
      * @param path The path to query.
      * @return Capacity in bytes, or {@code null}.

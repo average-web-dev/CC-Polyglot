@@ -93,7 +93,6 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Blocks.TURTLE_ADVANCED.get().getDescriptionId() + ".upgraded_twice", "Advanced %s %s Turtle");
 
         add(ModRegistry.Items.DISK.get(), "Floppy Disk");
-        add(ModRegistry.Items.TREASURE_DISK.get(), "Floppy Disk");
         add(ModRegistry.Items.PRINTED_PAGE.get(), "Printed Page");
         add(ModRegistry.Items.PRINTED_PAGES.get(), "Printed Pages");
         add(ModRegistry.Items.PRINTED_BOOK.get(), "Printed Book");

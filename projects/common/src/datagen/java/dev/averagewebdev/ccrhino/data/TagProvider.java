@@ -96,7 +96,7 @@ class TagProvider {
         tags.copy(CCRhinoTags.Blocks.TURTLE, CCRhinoTags.Items.TURTLE);
         tags.tag(CCRhinoTags.Items.WIRED_MODEM).add(ModRegistry.Items.WIRED_MODEM.get(), ModRegistry.Items.WIRED_MODEM_FULL.get());
         tags.copy(CCRhinoTags.Blocks.MONITOR, CCRhinoTags.Items.MONITOR);
-        tags.tag(CCRhinoTags.Items.DISKS).add(ModRegistry.Items.DISK.get(), ModRegistry.Items.TREASURE_DISK.get());
+        tags.tag(CCRhinoTags.Items.DISKS).add(ModRegistry.Items.DISK.get());
         tags.tag(CCRhinoTags.Items.POCKET_COMPUTERS).add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         tags.tag(CCRhinoTags.Items.DYEABLE)

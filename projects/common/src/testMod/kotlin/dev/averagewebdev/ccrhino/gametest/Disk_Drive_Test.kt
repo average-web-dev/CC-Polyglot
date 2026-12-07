@@ -8,7 +8,6 @@ import dev.averagewebdev.ccrhino.core.apis.FSAPI
 import dev.averagewebdev.ccrhino.core.apis.PeripheralAPI
 import dev.averagewebdev.ccrhino.gametest.api.*
 import dev.averagewebdev.ccrhino.shared.ModRegistry
-import dev.averagewebdev.ccrhino.shared.media.items.TreasureDisk
 import dev.averagewebdev.ccrhino.shared.peripheral.diskdrive.DiskDriveBlock
 import dev.averagewebdev.ccrhino.shared.peripheral.diskdrive.DiskDrivePeripheral
 import dev.averagewebdev.ccrhino.shared.peripheral.diskdrive.DiskDriveState
@@ -168,7 +167,7 @@ class Disk_Drive_Test {
         // Adding items should provide power
         thenExecute {
             val drive = helper.getBlockEntity(drivePos, ModRegistry.BlockEntities.DISK_DRIVE.get())
-            drive.setItem(0, ItemStack(ModRegistry.Items.TREASURE_DISK.get()))
+            drive.setItem(0, ItemStack(ModRegistry.Items.DISK.get()))
             drive.setChanged()
         }
         thenIdle(2)
@@ -198,7 +197,7 @@ class Disk_Drive_Test {
             drive.setChanged()
             helper.assertBlockHas(pos, DiskDriveBlock.STATE, DiskDriveState.INVALID)
 
-            drive.setItem(0, ItemStack(ModRegistry.Items.TREASURE_DISK.get()))
+            drive.setItem(0, ItemStack(ModRegistry.Items.DISK.get()))
             drive.setChanged()
             helper.assertBlockHas(pos, DiskDriveBlock.STATE, DiskDriveState.FULL)
 
@@ -217,7 +216,7 @@ class Disk_Drive_Test {
             helper.level.destroyBlock(helper.absolutePos(BlockPos(2, 2, 2)), true)
             helper.assertExactlyItems(
                 DataComponentUtil.createStack(ModRegistry.Items.DISK_DRIVE.get(), DataComponents.CUSTOM_NAME, Component.literal("My Disk Drive")),
-                ItemStack(ModRegistry.Items.TREASURE_DISK.get()),
+                ItemStack(ModRegistry.Items.DISK.get()),
                 message = "Breaking a disk drive should drop the contents",
             )
         }
@@ -260,20 +259,7 @@ class Disk_Drive_Test {
                     },
                 ),
             )
-
-            helper.assertContainerExactly(
-                BlockPos(3, 2, 2),
-                listOf(
-                    ItemStack(ModRegistry.Items.TREASURE_DISK.get()).also {
-                        it.applyComponents(
-                            DataComponentPatch.builder()
-                                .set(ModRegistry.DataComponents.TREASURE_DISK.get(), TreasureDisk("Demo disk", "demo"))
-                                .set(DataComponents.DYED_COLOR, DyedItemColor(123456, false))
-                                .build(),
-                        )
-                    },
-                ),
-            )
+            helper.assertContainerEmpty(BlockPos(3, 2, 2))
         }
     }
 }

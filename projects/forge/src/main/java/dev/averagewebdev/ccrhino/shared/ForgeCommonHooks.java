@@ -6,8 +6,6 @@ package dev.averagewebdev.ccrhino.shared;
 
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
 import dev.averagewebdev.ccrhino.shared.command.CommandCCRhino;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -15,7 +13,6 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
-import net.neoforged.neoforge.event.LootTableLoadEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -93,12 +90,6 @@ public class ForgeCommonHooks {
     @SubscribeEvent
     public static void onAddReloadListeners(AddReloadListenerEvent event) {
         CommonHooks.onDatapackReload((id, listener) -> event.addListener(listener));
-    }
-
-    @SubscribeEvent
-    public static void lootLoad(LootTableLoadEvent event) {
-        var pool = CommonHooks.getExtraLootPool(ResourceKey.create(Registries.LOOT_TABLE, event.getName()));
-        if (pool != null) event.getTable().addPool(pool.build());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

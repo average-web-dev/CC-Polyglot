@@ -29,7 +29,7 @@ public class CCRhinoTags {
         public static final TagKey<Item> MONITOR = make("monitor");
 
         /**
-         * Floppy disks. Both the read/write version, and treasure disks.
+         * Floppy disks.
          *
          * @since 1.116.0
          */

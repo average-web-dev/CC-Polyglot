@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccrhino.data;
 
-import dev.averagewebdev.ccrhino.shared.CommonHooks;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
 import dev.averagewebdev.ccrhino.shared.data.BlockNamedEntityLootCondition;
 import dev.averagewebdev.ccrhino.shared.data.HasComputerIdLootCondition;
@@ -36,8 +35,7 @@ import java.util.function.Supplier;
 class LootTableProvider {
     public static List<SubProviderEntry> getTables() {
         return List.of(
-            new SubProviderEntry(r -> LootTableProvider::registerBlocks, LootContextParamSets.BLOCK),
-            new SubProviderEntry(r -> LootTableProvider::registerGeneric, LootContextParamSets.ALL_PARAMS)
+            new SubProviderEntry(r -> LootTableProvider::registerBlocks, LootContextParamSets.BLOCK)
         );
     }
 
@@ -79,10 +77,6 @@ class LootTableProvider {
                     .invert()
                 )
             ));
-    }
-
-    private static void registerGeneric(BiConsumer<ResourceKey<LootTable>, LootTable.Builder> add) {
-        add.accept(CommonHooks.TREASURE_DISK_LOOT, LootTable.lootTable());
     }
 
     private static void selfDrop(BiConsumer<ResourceKey<LootTable>, LootTable.Builder> add, Supplier<? extends Block> wrapper) {

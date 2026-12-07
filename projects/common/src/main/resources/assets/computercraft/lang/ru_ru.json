@@ -155,7 +155,6 @@
     "item.computercraft.printed_book": "Напечатанная книга",
     "item.computercraft.printed_page": "Напечатанная страница",
     "item.computercraft.printed_pages": "Напечатанные страницы",
-    "item.computercraft.treasure_disk": "Дискета",
     "itemGroup.computercraft": "ComputerCraft",
     "tracking_field.computercraft.avg": "%s (среднее)",
     "tracking_field.computercraft.computer_tasks.name": "Задачи",

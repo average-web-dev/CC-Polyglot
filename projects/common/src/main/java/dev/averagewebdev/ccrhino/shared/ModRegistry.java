@@ -276,8 +276,6 @@ public final class ModRegistry {
 
         public static final RegistryEntry<DiskItem> DISK =
             REGISTRY.register("disk", () -> new DiskItem(properties().stacksTo(1)));
-        public static final RegistryEntry<DiskItem> TREASURE_DISK =
-            REGISTRY.register("treasure_disk", () -> new DiskItem(properties().stacksTo(1)));
 
         private static Item.Properties printoutProperties() {
             return properties().stacksTo(1).component(DataComponents.PRINTOUT.get(), PrintoutData.EMPTY);
@@ -393,13 +391,6 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<Boolean>> ON = register("on", b -> b
             .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL)
-        );
-
-        /**
-         * Information about a treasure disk's mount.
-         */
-        public static final RegistryEntry<DataComponentType<TreasureDisk>> TREASURE_DISK = register("treasure_disk", b -> b
-            .persistent(TreasureDisk.CODEC).networkSynchronized(TreasureDisk.STREAM_CODEC)
         );
 
         /**
@@ -685,7 +676,6 @@ public final class ModRegistry {
             ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get()
         );
         media.registerForItems((s, c) -> MountMedia.DISK, ModRegistry.Items.DISK.get());
-        media.registerForItems((s, c) -> TreasureDiskMedia.INSTANCE, ModRegistry.Items.TREASURE_DISK.get());
         media.registerFallback((stack, ctx) -> {
             if (stack.getItem() instanceof IMedia m) return m;
             if (stack.has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE)) return RecordMedia.INSTANCE;
