@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.gametest.api
 
+import dev.averagewebdev.ccrhino.api.CCRhinoAPI
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral
 import dev.averagewebdev.ccrhino.gametest.core.ManagedComputers
 import dev.averagewebdev.ccrhino.mixin.gametest.GameTestHelperAccessor
@@ -389,9 +390,10 @@ fun GameTestHelper.craftItem(vararg items: ItemStack): ItemStack {
     for ((i, item) in items.withIndex()) container[i] = item
     val input = CraftingInput.of(3, 3, container)
 
-    val recipe = level.server.recipeManager
-        .getRecipeFor(RecipeType.CRAFTING, input, level)
-        .orElseThrow { GameTestAssertException("No recipe matches $items") }
+    // Other mods (CC: Tweaked in runGametestWithCCTweaked) may have recipes with the same ingredients: prefer ours.
+    val recipes = level.server.recipeManager.getRecipesFor(RecipeType.CRAFTING, input, level)
+    val recipe = recipes.firstOrNull { it.id().namespace == CCRhinoAPI.MOD_ID } ?: recipes.firstOrNull()
+        ?: throw GameTestAssertException("No recipe matches $items")
 
     return recipe.value.assemble(input, level.registryAccess())
 }

@@ -148,7 +148,8 @@ object TestHooks {
      */
     @JvmStatic
     fun loadTests(fallbackRegister: Consumer<Method>) {
-        for (testClass in testClasses) {
+        val classes = if (Coexistence_Test.isCCTweakedInstalled()) testClasses + Coexistence_Test::class.java else testClasses
+        for (testClass in classes) {
             for (method in testClass.declaredMethods) {
                 registerTest(testClass, method, fallbackRegister)
             }

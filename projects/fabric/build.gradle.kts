@@ -47,6 +47,12 @@ addRemappedConfiguration("testWithSodium")
 addRemappedConfiguration("testWithIris")
 
 configurations {
+    register("ccTweaked") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+
     // Declare some configurations which are both included (jar-in-jar-ed) and a normal dependency (so they appear in
     // our POM).
     val includeRuntimeOnly by registering {
@@ -73,6 +79,8 @@ configurations {
 }
 
 dependencies {
+    "ccTweaked"(libs.ccTweaked.fabric)
+
     clientCompileOnly(variantOf(libs.emi) { classifier("api") })
     modCompileOnly(libs.bundles.externalMods.fabric.compile) {
         exclude("net.fabricmc", "fabric-loader")
@@ -226,6 +234,20 @@ loom {
             runDir("run/gametest")
         }
 
+        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        register("gametestWithCCTweaked") {
+            configName = "Game Test with CC: Tweaked"
+            server()
+            configureForGameTest()
+
+            property("fabric-api.gametest")
+            property(
+                "fabric-api.gametest.report-file",
+                layout.buildDirectory.dir("test-results/runGametestWithCCTweaked.xml").getAbsolutePath(),
+            )
+            runDir("run/gametestWithCCTweaked")
+        }
+
         register("exampleClient") {
             client()
             configName = "Example Mod Client"
@@ -269,6 +291,12 @@ tasks.test { dependsOn(tasks.generateDLIConfig) }
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+}
+
+val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    usesService(MinecraftRunnerService.get(gradle))
+    withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"))
 }
 
 // Every game test run copies the compiled test computer programs into its world.

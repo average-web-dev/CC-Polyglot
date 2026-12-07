@@ -1133,14 +1133,21 @@ Accept: they adapt to the terminal size, work with keyboard (and mouse where it 
 
 ### M11 — Own namespace, next to CC: Tweaked
 
-- [ ] **17.39** Mod id `cc_rhino`; Java packages `dan200.computercraft.*` → `dev.averagewebdev.ccrhino.*` (API:
+- [x] **17.39** Mod id `cc_rhino`; Java packages `dan200.computercraft.*` → `dev.averagewebdev.ccrhino.*` (API:
   `dev.averagewebdev.ccrhino.api`); Maven group, artifact names, mixin / access-transformer configs
-- [ ] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
+  (`ComputerCraft*` classes → `CCRhino*`; `cc_rhino*.mixins.json`, `cc_rhino.accesswidener`; the build tooling keeps
+  its `cc.tweaked.gradle` packages, which are not in the jar)
+- [x] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
   computer storage in the world save, network channels / payload ids, key mappings, creative tab, commands
   (`/computercraft` → `/ccrhino`), tags, data packs, the Modrinth project id and version scheme
-- [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
+  (also the turtle's fake player: own UUID, name `[CC-Rhino]`; `updateJSONURL` and the SquidDev Maven are gone;
+  release notes come from `CHANGELOG.md`). `runGametestWithCCTweaked` (Forge, Fabric) runs every gametest with
+  CC: Tweaked 1.119.0 in the `mods` folder, plus `Coexistence_Test` (both computers with id 0 in one world, files
+  kept apart) and fails on log warnings about duplicates or conflicts
+- [x] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
   removal, tag the last commit that still has it as `lua-rom-last` (ROM, `test-rom`, easy to restore later, e.g. as a
-  reference for #33)
+  reference for #33). Also gone: `test-rom`, the Lua benchmark, `checkChangelog`, the Lua inputs of the docs tooling
+  (the `doc/` website stays for #17)
 
 Decided for M11 (2026-12-07):
 - **Lua leftovers in names go** while every file is touched anyway: `ServerContext.luaMachine` → `machineFactory`,
