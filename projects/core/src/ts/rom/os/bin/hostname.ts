@@ -6,20 +6,26 @@
 // that name, see `dns`). Exit codes: 0 done, 1 failed, 2 wrong usage.
 
 import { hostname, isValidHostname, setHostname } from '/rom/lib/internal/hostname';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: hostname [name]';
+export const command = defineCommand({
+    name: 'hostname',
+    description: 'Print the computer\'s hostname, or store a new one in /etc/hostname (other computers find it by that '
+        + 'name, see `dns`).',
+    positionals: [{ name: 'name', description: 'The new hostname (letters, digits, . _ -)', complete: () => [] }],
+    examples: ['hostname', 'hostname gate'],
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    if (args.length > 1) return usageError(USAGE, 'too many arguments', 'hostname');
-    if (args.length === 0) {
+export function main(argv: string[]): void {
+    let name = command.parse(argv).positionals.name;
+    if (name === undefined) {
         console.log(hostname());
         return;
     }
-    if (!isValidHostname(args[0])) return fail('hostname', `${args[0]}: invalid hostname (letters, digits, . _ -)`);
+    if (!isValidHostname(name)) return fail('hostname', `${name}: invalid hostname (letters, digits, . _ -)`);
     try {
-        setHostname(args[0]);
+        setHostname(name);
     } catch (error: any) {
         fail('hostname', error?.message ?? String(error));
     }

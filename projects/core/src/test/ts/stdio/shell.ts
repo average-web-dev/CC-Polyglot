@@ -112,7 +112,7 @@ eq(bash('echo hi | grep h - a.txt').out, '(standard input):hi\n');
 // ── Every ROM program has command metadata with --help and completion (#79) ────────────────────────────────────────
 let manifest = metadata.manifestEntries();
 let checked = 0;
-for (let dir of ['/rom/os/bin', '/rom/bin', '/rom/bin/turtle', '/rom/bin/command', '/rom/games']) {
+for (let dir of ['/rom/os/bin', '/rom/os/sbin', '/rom/bin', '/rom/bin/turtle', '/rom/bin/command', '/rom/games']) {
     for (let entry of fs.readdirSync(dir)) {
         let path = `${dir}/${entry}`;
         if (!entry.endsWith('.js') || fs.statSync(path).isDirectory()) continue;

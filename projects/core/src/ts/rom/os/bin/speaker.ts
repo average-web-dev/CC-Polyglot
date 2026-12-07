@@ -11,64 +11,45 @@
 //   speaker list                   the speakers
 
 import audio from 'audio';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = `Usage: speaker play <file|url> [-s id]... [-v volume]
-       speaker note <instrument> [pitch] [-s id]... [-v volume]
-       speaker sound <name> [-s id]... [-v volume] [-p pitch]
-       speaker stop [-s id]...
-       speaker list
-  -s, --speaker id   a speaker (id, /dev path or side); default: all
-  -v, --volume v     play: 0 to 1; note, sound: 0 to 3 (default 1)
-  -p, --pitch p      sound: 0.5 to 2 (default 1)`;
+const speaker = { short: 's', type: 'string', multiple: true, placeholder: 'id', complete: 'device',
+    description: 'A speaker (id, /dev path or side); default: all' } as const;
 
-interface Parsed {
-    positionals: string[];
-    speakers: string[];
-    volume?: number;
-    pitch?: number;
-}
+export const command = defineCommand({
+    name: 'speaker',
+    description: 'Play sounds on the computer\'s speakers (all of them, in sync, unless --speaker names some).',
+    subcommands: {
+        play: defineCommand({
+            description: 'Stream a DFPWM or mono 48 kHz WAV file or URL until it ends (Ctrl+C stops it)',
+            options: { speaker, volume: { short: 'v', type: 'number', description: '0 to 1 (default 1)' } },
+            positionals: [{ name: 'source', required: true, placeholder: 'file|url', complete: 'file' }],
+        }),
+        note: defineCommand({
+            description: 'Play a note block note',
+            options: { speaker, volume: { short: 'v', type: 'number', min: 0, max: 3, description: '0 to 3 (default 1)' } },
+            positionals: [{ name: 'instrument', required: true, complete: () => [] }, { name: 'pitch', type: 'number' }],
+        }),
+        sound: defineCommand({
+            description: 'Play a Minecraft sound',
+            options: {
+                speaker,
+                volume: { short: 'v', type: 'number', min: 0, max: 3, description: '0 to 3 (default 1)' },
+                pitch: { short: 'p', type: 'number', min: 0.5, max: 2, description: '0.5 to 2 (default 1)' },
+            },
+            positionals: [{ name: 'name', required: true, complete: () => [] }],
+        }),
+        stop: defineCommand({ description: 'Silence the speakers', options: { speaker } }),
+        list: defineCommand({ description: 'The speakers', options: { speaker } }),
+    },
+    examples: ['speaker play /music/song.dfpwm -v 0.5', 'speaker note harp 12', 'speaker list'],
+});
 
-/** Split the arguments into positionals and the options; a message for anything wrong. */
-function parse(args: string[]): Parsed | string {
-    let parsed: Parsed = { positionals: [], speakers: [] };
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        let name = arg;
-        let value: string | undefined;
-        let eq = arg.startsWith('--') ? arg.indexOf('=') : -1;
-        if (eq >= 0) {
-            name = arg.slice(0, eq);
-            value = arg.slice(eq + 1);
-        }
-        let option: 'speaker' | 'volume' | 'pitch' | undefined = name === '-s' || name === '--speaker' ? 'speaker'
-            : name === '-v' || name === '--volume' ? 'volume'
-            : name === '-p' || name === '--pitch' ? 'pitch' : undefined;
-        if (option === undefined) {
-            if (arg.startsWith('-') && arg !== '-' && !/^-\d/.test(arg)) return `${arg}: Unknown option`;
-            parsed.positionals.push(arg);
-            continue;
-        }
-        if (value === undefined) value = args[++i];
-        if (value === undefined) return `${name}: Missing value`;
-        if (option === 'speaker') {
-            parsed.speakers.push(value);
-        } else {
-            let number = Number(value);
-            if (value.trim() === '' || !Number.isFinite(number)) return `${name}: ${value}: Not a number`;
-            parsed[option] = number;
-        }
-    }
-    return parsed;
-}
-
-function play(parsed: Parsed): void {
-    if (parsed.positionals.length !== 2) return usageError(USAGE);
-    let volume = parsed.volume ?? 1;
+function play(source: string, speakers: string[], volume: number): void {
     if (volume < 0 || volume > 1) return fail('speaker', `${volume}: The volume is 0 to 1`, 2);
-    if (parsed.pitch !== undefined) return usageError(USAGE, '--pitch is for sound', 'speaker');
-    audio.speakers(parsed.speakers.length > 0 ? parsed.speakers : undefined);
-    let sound = new Audio(parsed.positionals[1], { speakers: parsed.speakers });
+    audio.speakers(speakers.length > 0 ? speakers : undefined);
+    let sound = new Audio(source, { speakers });
     sound.volume = volume;
     // The program stays alive while the sound plays; when the sound ends or fails nothing is left to wait for. A failure
     // comes as an `error` event and as the rejection of play(): report the first one only.
@@ -76,7 +57,7 @@ function play(parsed: Parsed): void {
     let failWith = (message: string) => {
         if (reported) return;
         reported = true;
-        fail('speaker', `${parsed.positionals[1]}: ${message}`);
+        fail('speaker', `${source}: ${message}`);
     };
     sound.addEventListener('error', () => failWith(sound.error?.message ?? 'Cannot be played'));
     sound.play().catch((e: Error) => failWith(e.message));
@@ -86,39 +67,30 @@ function report(program: string, result: Result): void {
     if (!result.success) fail(program, result.reason);
 }
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let parsed = parse(args);
-    if (typeof parsed === 'string') return usageError(USAGE, parsed, 'speaker');
-    let targets = parsed.speakers.length > 0 ? parsed.speakers : undefined;
-    let command = parsed.positionals[0];
+export function main(argv: string[]): void {
+    let sub = command.parse(argv).subcommand;
+    if (sub === undefined) return command.fail('missing command (play, note, sound, stop or list)');
+    let args = sub.args as { get(name: string): any; positionals: Record<string, any> };
+    let speakers: string[] = args.get('speaker');
+    let targets = speakers.length > 0 ? speakers : undefined;
     try {
-        switch (command) {
+        switch (sub.name) {
             case 'play':
-                return play(parsed);
-            case 'note': {
-                let [, instrument, pitchText, ...rest] = parsed.positionals;
-                if (instrument === undefined || rest.length > 0) return usageError(USAGE);
-                let pitch = pitchText === undefined ? undefined : Number(pitchText);
-                if (pitch !== undefined && !Number.isFinite(pitch)) return fail('speaker', `${pitchText}: Not a number`, 2);
-                report('speaker', audio.playNote(instrument, { pitch, volume: parsed.volume, speakers: targets }));
+                return play(args.positionals.source, speakers, args.get('volume') ?? 1);
+            case 'note':
+                report('speaker', audio.playNote(args.positionals.instrument,
+                    { pitch: args.positionals.pitch, volume: args.get('volume'), speakers: targets }));
                 return;
-            }
-            case 'sound': {
-                if (parsed.positionals.length !== 2) return usageError(USAGE);
-                report('speaker', audio.playSound(parsed.positionals[1], { pitch: parsed.pitch, volume: parsed.volume, speakers: targets }));
+            case 'sound':
+                report('speaker', audio.playSound(args.positionals.name,
+                    { pitch: args.get('pitch'), volume: args.get('volume'), speakers: targets }));
                 return;
-            }
             case 'stop':
-                if (parsed.positionals.length !== 1) return usageError(USAGE);
                 audio.stop({ speakers: targets });
                 return;
             case 'list':
-                if (parsed.positionals.length !== 1) return usageError(USAGE);
                 for (let id of audio.speakers(targets)) console.log(id);
                 return;
-            default:
-                return usageError(USAGE);
         }
     } catch (e) {
         fail('speaker', (e as Error).message);

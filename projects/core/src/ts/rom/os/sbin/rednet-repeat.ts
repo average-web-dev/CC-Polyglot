@@ -9,9 +9,17 @@
 
 import peripheral from 'peripheral';
 import { modems, openChannel, relay } from '/rom/lib/internal/net';
+import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
 
-export function main(): void {
+export const command = defineCommand({
+    name: 'rednet-repeat',
+    description: 'The program of the service rednet-repeat: send every datagram heard on a modem again on all modems, '
+        + 'up to its hop count. Run it with `systemctl start rednet-repeat`.',
+});
+
+export function main(argv: string[]): void {
+    command.parse(argv);
     let { ids, failed } = openChannel();
     for (let { id, message } of failed) console.error(`rednet-repeat: ${id}: ${message}`);
     if (ids.length === 0) return fail('rednet-repeat', modems().length === 0 ? 'no modem' : 'no modem could open the channel');

@@ -347,12 +347,12 @@ exports.main = function (args) {
     const count = (id: string) => log(id).length;
     let before = count('speaker_left');
 
-    eq(run('speaker', '--help').out.startsWith('Usage: speaker play'), true);
+    eq(run('speaker', '--help').out.startsWith('Usage: speaker <command>'), true);
     eq(run('speaker').status, 2, 'usage');
     eq(run('speaker', 'play').status, 2);
-    eq(run('speaker', 'play', 'x', '--bogus').err.split('\n')[0], 'speaker: --bogus: Unknown option');
-    eq(run('speaker', 'play', 'x', '-v').err.split('\n')[0], 'speaker: -v: Missing value');
-    eq(run('speaker', 'play', 'x', '-v', 'loud').err.split('\n')[0], 'speaker: -v: loud: Not a number');
+    eq(run('speaker', 'play', 'x', '--bogus').err.split('\n')[0], "speaker: play: unknown option '--bogus'");
+    eq(run('speaker', 'play', 'x', '-v').err.split('\n')[0], "speaker: play: option '-v' needs a value");
+    eq(run('speaker', 'play', 'x', '-v', 'loud').err.split('\n')[0], "speaker: play: option '-v': 'loud' is not a number");
     eq(run('speaker', 'play', '/music.dfpwm', '-v', '2').err, 'speaker: 2: The volume is 0 to 1\n');
 
     same(run('speaker', 'list'), { status: 0, out: 'speaker_left\nspeaker_right\n', err: '' });

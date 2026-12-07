@@ -17,10 +17,26 @@ import { computerId } from '/rom/lib/internal/net';
 import { hostname } from '/rom/lib/internal/hostname';
 import { NICK_RE, PROTOCOL, Room } from '/rom/lib/internal/chat';
 import type { HostMessage, Outgoing } from '/rom/lib/internal/chat';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = `Usage: chat host <name> [nick]
-       chat join <name> <nick>`;
+export const command = defineCommand({
+    name: 'chat',
+    description: 'A chat room between computers, over rednet: the conversation above, the line being typed below. '
+        + 'In the room: /me <action>, /nick <name>, /users, /help, /quit (also Ctrl+C / Ctrl+D).',
+    subcommands: {
+        host: defineCommand({
+            description: 'Open a room on this computer (it relays what is said and takes part itself)',
+            positionals: [{ name: 'name', required: true, complete: () => [] },
+                { name: 'nick', description: 'Default: the hostname', complete: () => [] }],
+        }),
+        join: defineCommand({
+            description: 'Join the room of that name (found with rednet.lookup)',
+            positionals: [{ name: 'name', required: true, complete: () => [] }, { name: 'nick', required: true, complete: () => [] }],
+        }),
+    },
+    examples: ['chat host lobby', 'chat join lobby ann'],
+});
 const HELP = ['/me <action>   describe what you do', '/nick <name>   change your nick', '/users         who is here',
     '/help          this text', '/quit          leave (Ctrl+C works too)'];
 const PING_SECONDS = 10;
@@ -69,11 +85,11 @@ class Screen {
     }
 }
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let [mode, name, nickArg] = args;
-    if ((mode !== 'host' && mode !== 'join') || name === undefined || args.length > 3) return usageError(USAGE);
-    if (mode === 'join' && (nickArg === undefined || args.length !== 3)) return usageError(USAGE, 'a nick is needed', 'chat');
+export function main(argv: string[]): void {
+    let sub = command.parse(argv).subcommand;
+    if (sub === undefined) return command.fail('missing command (host or join)');
+    let mode = sub.name;
+    let { name, nick: nickArg } = sub.args.positionals as { name: string; nick?: string };
     let nick = nickArg ?? hostname().slice(0, 16);
     if (!NICK_RE.test(nick)) return fail('chat', `${nick}: invalid nick (letters, digits, . _ -, at most 16)`, 2);
     if (!process.stdout.isTTY) return fail('chat', 'needs a terminal');

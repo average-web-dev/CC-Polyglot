@@ -13,10 +13,27 @@ import path from 'path';
 import { unwrap } from 'async';
 import { run } from '/rom/lib/child_process';
 import { resolve } from '/rom/lib/resolve';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = `Usage: wget [-q] [-f] [-O file] <url> [file]
-       wget run <url> [args...]`;
+export const command = defineCommand({
+    name: 'wget',
+    description: 'Download a URL into a file (default name: the last part of the URL\'s path, never outside the working '
+        + 'directory); an existing file is kept unless -f or -O. `wget run <url> [args...]` downloads a program and runs it.',
+    options: {
+        quiet: { short: 'q', description: 'Print nothing but errors' },
+        force: { short: 'f', description: 'Overwrite an existing file' },
+        'output-document': { short: 'O', type: 'string', placeholder: 'file', complete: 'file', description: 'The file to write' },
+    },
+    positionals: [{ name: 'url', required: true, complete: () => ['run'] }, { name: 'file', complete: 'file' }],
+    examples: ['wget https://example.com/prog.js', 'wget run https://example.com/hello.js a b'],
+});
+
+/** `wget run <url> [args...]`: the program's arguments are its own. */
+const runCommand = defineCommand({
+    name: 'wget run',
+    positionals: [{ name: 'url', required: true }, { name: 'args', variadic: true, passthrough: true }],
+});
 
 /** Download `url`; returns its bytes, or undefined (reported). */
 function download(url: string): Uint8Array | undefined {
@@ -41,11 +58,11 @@ function nameFrom(url: string): string {
     return name === '' || name === '.' || name === '..' ? 'index.html' : name;
 }
 
-export function main(args: string[], cwd: string): void {
-    if (wantsHelp(args, USAGE)) return;
-    if (args[0] === 'run') {
-        let [, url, ...rest] = args;
-        if (url === undefined) return usageError(USAGE, 'no url given', 'wget');
+export function main(argv: string[], cwd: string): void {
+    if (argv[0] === 'run') {
+        let parsed = runCommand.parse(argv.slice(1));
+        let url: string = parsed.positionals.url;
+        let rest: string[] = parsed.positionals.args;
         let bytes = download(url);
         if (bytes === undefined) return;
         let file = path.join(os.tmpdir(), `wget-${Date.now()}.js`);
@@ -65,26 +82,16 @@ export function main(args: string[], cwd: string): void {
         return;
     }
 
-    let quiet = false;
-    let force = false;
-    let output: string | undefined;
-    let positional: string[] = [];
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        if (arg === '-q') quiet = true;
-        else if (arg === '-f') force = true;
-        else if (arg === '-O') {
-            output = args[++i];
-            if (output === undefined) return usageError(USAGE, '-O needs a file name', 'wget');
-        } else if (arg.startsWith('-') && arg.length > 1) return usageError(USAGE, `unknown option ${arg}`, 'wget');
-        else positional.push(arg);
-    }
-    if (positional.length < 1 || positional.length > 2) return usageError(USAGE);
-    let [url, name] = positional;
+    let args = command.parse(argv);
+    let quiet = args.get('quiet') as boolean;
+    let force = args.get('force') as boolean;
+    let output = args.get('output-document') as string | undefined;
+    let url: string = args.positionals.url;
+    let name: string | undefined = args.positionals.file;
     try {
         new URL(url);
     } catch {
-        return usageError(USAGE, `${url}: not a valid url`, 'wget');
+        return command.fail(`${url}: not a valid url`);
     }
     let file: string;
     try {

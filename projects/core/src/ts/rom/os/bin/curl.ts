@@ -2,64 +2,47 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// curl [options] <url> — transfer a URL and print the body.
-//
-//   -X method   the request method (POST with -d, else GET)
-//   -H header   a request header, `Name: value` (repeatable)
-//   -d data     the request body
-//   -o file     write the body to a file instead of printing it
-//   -i          print the status line and the headers first
-//   -L          follow redirects (otherwise a redirect is the answer)
-//   -f          fail (exit code 22) on an HTTP error status
-//   -s          silent: no error messages
-//
-// Exit codes: 0 done, 1 the request failed, 2 wrong usage, 22 HTTP error with -f.
+// curl [options] <url> — transfer a URL and print the body. Exit codes: 0 done, 1 the request failed, 2 wrong usage,
+// 22 HTTP error with -f.
 
 import fs from 'fs';
 import { unwrap } from 'async';
 import { resolve } from '/rom/lib/resolve';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: curl [-X method] [-H header]... [-d data] [-o file] [-i] [-L] [-f] [-s] <url>';
+export const command = defineCommand({
+    name: 'curl',
+    description: 'Transfer a URL and print the body. Exit code 1 if the request failed, 22 for an HTTP error with -f.',
+    options: {
+        request: { short: 'X', type: 'string', placeholder: 'method', description: 'The request method (POST with -d, else GET)' },
+        header: { short: 'H', type: 'string', multiple: true, placeholder: 'header', description: 'A request header, `Name: value`' },
+        data: { short: 'd', type: 'string', description: 'The request body' },
+        output: { short: 'o', type: 'string', placeholder: 'file', complete: 'file', description: 'Write the body to a file' },
+        include: { short: 'i', description: 'Print the status line and the headers first' },
+        location: { short: 'L', description: 'Follow redirects (otherwise a redirect is the answer)' },
+        fail: { short: 'f', description: 'Fail (exit code 22) on an HTTP error status' },
+        silent: { short: 's', description: 'No error messages' },
+    },
+    positionals: [{ name: 'url', required: true, complete: () => [] }],
+    examples: ['curl https://example.com', 'curl -X PUT -H "X-Test: yes" -d payload https://example.com/info'],
+});
 
-export function main(args: string[], cwd: string): void {
-    if (wantsHelp(args, USAGE)) return;
-    let method: string | undefined;
+export function main(argv: string[], cwd: string): void {
+    let args = command.parse(argv);
+    let method = args.get('request') as string | undefined;
     let headers = new Headers();
-    let body: string | undefined;
-    let output: string | undefined;
-    let include = false, follow = false, failOnError = false, silent = false;
-    let url: string | undefined;
-
-    let value = (i: number, option: string): string | undefined => {
-        if (args[i] === undefined) usageError(USAGE, `${option} needs a value`, 'curl');
-        return args[i];
-    };
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        switch (arg) {
-            case '-X': method = value(++i, arg); if (method === undefined) return; break;
-            case '-d': body = value(++i, arg); if (body === undefined) return; break;
-            case '-o': output = value(++i, arg); if (output === undefined) return; break;
-            case '-H': {
-                let header = value(++i, arg);
-                if (header === undefined) return;
-                let colon = header.indexOf(':');
-                if (colon <= 0) return usageError(USAGE, `${header}: not a header (Name: value)`, 'curl');
-                headers.append(header.slice(0, colon).trim(), header.slice(colon + 1).trim());
-                break;
-            }
-            case '-i': include = true; break;
-            case '-L': follow = true; break;
-            case '-f': failOnError = true; break;
-            case '-s': silent = true; break;
-            default:
-                if (arg.startsWith('-') && arg.length > 1) return usageError(USAGE, `unknown option ${arg}`, 'curl');
-                if (url !== undefined) return usageError(USAGE, 'too many arguments', 'curl');
-                url = arg;
-        }
+    let body = args.get('data') as string | undefined;
+    let output = args.get('output') as string | undefined;
+    let include = args.get('include') as boolean, follow = args.get('location') as boolean;
+    let failOnError = args.get('fail') as boolean, silent = args.get('silent') as boolean;
+    let url: string = args.positionals.url;
+    for (let header of args.get('header') as string[]) {
+        let colon = header.indexOf(':');
+        if (colon <= 0) return command.fail(`${header}: not a header (Name: value)`);
+        headers.append(header.slice(0, colon).trim(), header.slice(colon + 1).trim());
     }
-    if (url === undefined) return usageError(USAGE);
+
 
     let report = (message: string) => {
         if (!silent) fail('curl', message); else process.exitCode = 1;

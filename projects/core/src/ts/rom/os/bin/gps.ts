@@ -14,12 +14,27 @@
 
 import service from 'service';
 import { cfg, locate } from '/rom/lib/internal/gps';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 import { unwrap } from 'async';
 
-const USAGE = `Usage: gps locate [-t seconds]
-       gps host [x y z]
-       gps unhost`;
+export const command = defineCommand({
+    name: 'gps',
+    description: 'Positions through modems: find this computer\'s position from GPS hosts in range, or be a host.',
+    subcommands: {
+        locate: defineCommand({
+            description: 'Print where this computer\'s modem is: `x y z`',
+            options: { timeout: { short: 't', type: 'number', min: 0, placeholder: 'seconds', description: 'How long to wait for answers' } },
+        }),
+        host: defineCommand({
+            description: 'Be a GPS host (the service gps-host, also started at boot) at these coordinates of the modem '
+                + '(stored in gps.position); without them, locate them from other hosts first',
+            positionals: [{ name: 'x', type: 'number' }, { name: 'y', type: 'number' }, { name: 'z', type: 'number' }],
+        }),
+        unhost: defineCommand({ description: 'Stop and disable the service gps-host' }),
+    },
+    examples: ['gps locate', 'gps host 120 64 -30'],
+});
 
 const REASONS = {
     'no-answer': 'no answer (the hosts must be in range of the modem)',
@@ -36,27 +51,25 @@ function find(timeout?: number): number[] | undefined {
     return result.point.toArray();
 }
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let [command, ...rest] = args;
-    switch (command) {
+export function main(argv: string[]): void {
+    let sub = command.parse(argv).subcommand;
+    if (sub === undefined) return command.fail('missing command (locate, host or unhost)');
+    switch (sub.name) {
         case 'locate': {
-            let timeout: number | undefined;
-            if (rest.length === 2 && rest[0] === '-t' && Number(rest[1]) >= 0) timeout = Number(rest[1]);
-            else if (rest.length > 0) return usageError(USAGE, 'unexpected arguments', 'gps');
-            let position = find(timeout);
+            let position = find(sub.args.get('timeout') as number | undefined);
             if (position !== undefined) console.log(position.join(' '));
             return;
         }
         case 'host': {
+            let { x, y, z } = sub.args.positionals as { x?: number; y?: number; z?: number };
             let position: number[] | undefined;
-            if (rest.length === 3 && rest.every((n) => n.trim() !== '' && Number.isFinite(Number(n)))) {
-                position = rest.map(Number);
-            } else if (rest.length === 0) {
+            if (x !== undefined && y !== undefined && z !== undefined) {
+                position = [x, y, z];
+            } else if (x === undefined) {
                 position = find();
                 if (position === undefined) return;
             } else {
-                return usageError(USAGE, 'expected three coordinates', 'gps');
+                return command.fail('host: expected three coordinates');
             }
             try {
                 cfg.set('position', position);
@@ -69,7 +82,6 @@ export function main(args: string[]): void {
             return;
         }
         case 'unhost':
-            if (rest.length > 0) return usageError(USAGE, 'unexpected arguments', 'gps');
             try {
                 service.disable('gps-host');
                 service.stop('gps-host');
@@ -77,7 +89,5 @@ export function main(args: string[]): void {
                 return fail('gps', error?.message ?? String(error));
             }
             return;
-        default:
-            return usageError(USAGE, command === undefined ? undefined : `unknown command ${command}`, 'gps');
     }
 }

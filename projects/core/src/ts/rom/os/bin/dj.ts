@@ -8,14 +8,26 @@
 //   dj stop [drive]     stop it (default: every drive)
 
 import peripheral from 'peripheral';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: dj play [drive]\n       dj stop [drive]';
+const drive = { name: 'drive', description: 'A disk drive: id, /dev path or side', complete: 'device' } as const;
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let [command, name, ...rest] = args;
-    if ((command !== 'play' && command !== 'stop') || rest.length > 0) return usageError(USAGE);
+export const command = defineCommand({
+    name: 'dj',
+    description: 'Play the music disc in a disk drive (the sound comes from the drive, as with a jukebox).',
+    subcommands: {
+        play: defineCommand({ description: 'Start the disc (default: the only drive with a music disc)', positionals: [drive] }),
+        stop: defineCommand({ description: 'Stop it (default: every drive)', positionals: [drive] }),
+    },
+    examples: ['dj play', 'dj stop left'],
+});
+
+export function main(argv: string[]): void {
+    let sub = command.parse(argv).subcommand;
+    if (sub === undefined) return command.fail('missing command (play or stop)');
+    let name: string | undefined = (sub.args.positionals as { drive?: string }).drive;
+    let mode = sub.name;
 
     let drives = peripheral.find('drive');
     if (name !== undefined) {
@@ -25,7 +37,7 @@ export function main(args: string[]): void {
     }
     if (drives.length === 0) return fail('dj', 'No disk drive');
 
-    if (command === 'stop') {
+    if (mode === 'stop') {
         // Plain loops: device calls block and cannot run inside Array.prototype callbacks.
         for (let drive of drives) drive.stopAudio();
         return;

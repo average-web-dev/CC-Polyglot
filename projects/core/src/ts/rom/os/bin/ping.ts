@@ -8,31 +8,30 @@
 import dns from 'dns/promises';
 import { createSocket } from '/rom/lib/dgram';
 import { ECHO_PORT } from '/rom/lib/internal/net';
-import { fail, parseCount, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: ping [-c count] [-W seconds] <host|id>';
+export const command = defineCommand({
+    name: 'ping',
+    description: 'Send echo requests (port 7) to a computer and print the round trip times. Exit code 0 if a reply '
+        + 'came, 1 if none did.',
+    options: {
+        count: { short: 'c', type: 'integer', min: 1, default: 4, description: 'How many requests' },
+        wait: { short: 'W', type: 'number', placeholder: 'seconds', default: 2, description: 'How long to wait for a reply',
+            validate: (n: number) => n > 0 || 'must be positive' },
+    },
+    positionals: [{ name: 'host', required: true, placeholder: 'host|id', description: 'A computer id or a hostname',
+        complete: () => [] }],
+    examples: ['ping -c 2 gate', 'ping 12'],
+});
+
 const INTERVAL_MS = 1000;
 
-export async function main(args: string[]): Promise<void> {
-    if (wantsHelp(args, USAGE)) return;
-    let count = 4;
-    let wait = 2;
-    let target: string | undefined;
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        if (arg === '-c' || arg === '-W') {
-            let value = arg === '-c' ? parseCount(args[++i]) : Number(args[++i]);
-            if (value === undefined || !(value > 0)) return usageError(USAGE, `${arg} needs a positive number`, 'ping');
-            if (arg === '-c') count = value; else wait = value;
-        } else if (arg.startsWith('-') && arg.length > 1) {
-            return usageError(USAGE, `unknown option ${arg}`, 'ping');
-        } else if (target === undefined) {
-            target = arg;
-        } else {
-            return usageError(USAGE, 'too many arguments', 'ping');
-        }
-    }
-    if (target === undefined) return usageError(USAGE);
+export async function main(argv: string[]): Promise<void> {
+    let args = command.parse(argv);
+    let count = args.get('count') as number;
+    let wait = args.get('wait') as number;
+    let target: string = args.positionals.host;
 
     let id: string;
     try {
