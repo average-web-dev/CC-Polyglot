@@ -51,7 +51,7 @@ jobs:
     - name: 🧪 Run integration tests
       run: ./gradlew runGametest
 
-    - name: 🧪 Run integration tests next to CC: Tweaked
+    - name: "🧪 Run integration tests next to CC: Tweaked"
       run: ./gradlew runGametestWithCCTweaked
 
     - name: 🧪 Parse test reports
