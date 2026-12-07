@@ -2,17 +2,19 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// date — the real date and time (`time` shows the time in the world).
+// date — the real date and time, or with -g the one of the world.
 
 import fs from 'fs';
+import system from 'system';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
 import { fail, fileError } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'date',
-    description: 'Print the real date and time (`time`: the time in the world), in the format given after a +.',
+    description: 'Print the real date and time (-g: the day and time in the world), in the format given after a +.',
     options: {
+        game: { short: 'g', description: 'The time in the world: %j is its day number' },
         utc: { short: 'u', description: 'In UTC' },
         date: { type: 'string', short: 'd', placeholder: 'string', description: 'This time instead of now: an ISO date, or @seconds' },
         reference: { type: 'string', short: 'r', placeholder: 'file', description: 'The time the file was modified', complete: 'file' },
@@ -20,7 +22,7 @@ export const command = defineCommand({
         'rfc-email': { short: 'R', description: 'As in e-mail: Mon, 07 Dec 2026 14:03:00 +0100' },
     },
     positionals: [{ name: 'format', placeholder: '+format' }],
-    examples: ['date', 'date +%H:%M', 'date -u "+%Y-%m-%d %H:%M:%S"', 'date -d @0 -u'],
+    examples: ['date', 'date +%H:%M', 'date -u "+%Y-%m-%d %H:%M:%S"', 'date -g'],
 });
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -31,13 +33,14 @@ function pad(n: number, width = 2, fill = '0'): string {
     return String(n).padStart(width, fill);
 }
 
-function format(time: number, pattern: string, utc: boolean): string {
+/** `time` in ms; `day` replaces the day of the year (the world's day number). */
+function format(time: number, pattern: string, utc: boolean, day?: number): string {
     // In UTC the offset is 0; otherwise shift the time so that the UTC getters read the local time.
     let offset = utc ? 0 : -new Date(time).getTimezoneOffset();
     let date = new Date(time + offset * 60000);
     let year = date.getUTCFullYear();
     let month = date.getUTCMonth();
-    let day = date.getUTCDate();
+    let dayOfMonth = date.getUTCDate();
     let weekday = date.getUTCDay();
     let hour = date.getUTCHours();
     let zone = (offset < 0 ? '-' : '+') + pad(Math.floor(Math.abs(offset) / 60));
@@ -48,9 +51,10 @@ function format(time: number, pattern: string, utc: boolean): string {
             case 'C': return pad(Math.floor(year / 100));
             case 'y': return pad(year % 100);
             case 'm': return pad(month + 1);
-            case 'd': return pad(day);
-            case 'e': return pad(day, 2, ' ');
-            case 'j': return pad(Math.floor((Date.UTC(year, month, day) - Date.UTC(year, 0, 1)) / 86400000) + 1, 3);
+            case 'd': return pad(dayOfMonth);
+            case 'e': return pad(dayOfMonth, 2, ' ');
+            case 'j': return day !== undefined ? String(day)
+                : pad(Math.floor((Date.UTC(year, month, dayOfMonth) - Date.UTC(year, 0, 1)) / 86400000) + 1, 3);
             case 'H': return pad(hour);
             case 'k': return pad(hour, 2, ' ');
             case 'I': return pad(hour % 12 || 12);
@@ -95,6 +99,13 @@ export function main(argv: string[], cwd: string): void {
     let time = Date.now();
     let text = args.get('date');
     let file = args.get('reference');
+    if (args.get('game')) {
+        if (text !== undefined || file !== undefined) command.fail('-g takes neither -d nor -r');
+        if (given === undefined && !args.get('iso-8601') && !args.get('rfc-email')) pattern = 'Day %j %H:%M';
+        let now = system.epoch('ingame');
+        console.log(format(now, pattern, true, Math.floor(now / 86400000)));
+        return;
+    }
     if (text !== undefined) {
         time = /^@-?\d+(\.\d+)?$/.test(text) ? Number(text.slice(1)) * 1000 : Date.parse(text);
         if (Number.isNaN(time)) return fail('date', `invalid date '${text}'`);

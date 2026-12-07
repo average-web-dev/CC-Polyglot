@@ -242,6 +242,10 @@ prints('date -u -d 2026-12-07T14:03:00Z -R', 'Mon, 07 Dec 2026 14:03:00 +0000\n'
 prints('date -u -I -d @86400', '1970-01-02\n');
 eq(bash('date +%Y').out, new Date().getFullYear() + '\n');
 eq(bash('date -r fruit +%s').out, Math.floor(fs.statSync('/work/fruit').mtimeMs / 1000) + '\n');
+let game = bash('date -g');
+assert(/^Day \d+ \d\d:\d\d\n$/.test(game.out), game.out + game.err);
+assert(/^\d+\n$/.test(bash('date -g +%j').out), 'the day of the world');
+failsWith('date -g -d @0', 2, 'date: -g takes neither -d nor -r');
 failsWith('date -d yesterdayish', 1, "date: invalid date 'yesterdayish'");
 failsWith('date 0101', 1, 'date: cannot set the date');
 
