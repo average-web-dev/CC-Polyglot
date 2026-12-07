@@ -219,6 +219,12 @@ class StdioLibraryTest {
         run("shell.js");
     }
 
+    /** The Linux basics (M8): files and stdin, errors, exit codes, pipelines. */
+    @Test
+    void coreutils() {
+        run("coreutils.js");
+    }
+
     /** What plain-JS {@code require} sees of every ROM module (#49). */
     @Test
     void exports() {

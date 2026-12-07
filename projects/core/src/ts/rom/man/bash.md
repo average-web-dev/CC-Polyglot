@@ -44,7 +44,7 @@ A command line run by `child_process.exec` ends only when the jobs it started in
 
 ## Builtins
 
-`cd`, `pwd`, `exit`, `export`, `unset`, `env`, `alias`, `unalias`, `history`, `source` (`.`), `type`, `help`, `jobs`,
+`cd`, `pwd`, `exit`, `export`, `unset`, `alias`, `unalias`, `history`, `source` (`.`), `type`, `help`, `jobs`,
 `fg`, `bg`, `wait`, `kill`, `true`, `false`. `help <name>` explains one.
 
 ## Settings

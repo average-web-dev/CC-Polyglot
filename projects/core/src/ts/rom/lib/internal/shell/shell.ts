@@ -92,7 +92,7 @@ export class Shell {
             case '0': return this.name;
         }
         if (/^\d+$/.test(name)) return this.positional[Number(name) - 1];
-        return env.get(name) ?? undefined;
+        return process.env[name];
     }
 
     /** Expand a word into its fields (`"$@"`: one field per positional parameter). */
@@ -209,7 +209,7 @@ export class Shell {
                 for (let { name, value } of command.assignments) assignments[name] = this.expandValue(value);
                 if (words.length === 0) {
                     // Only assignments (and redirects): they set the shell's variables.
-                    if (count === 1) for (let name of Object.keys(assignments)) env.set(name, assignments[name]!);
+                    if (count === 1) for (let name of Object.keys(assignments)) process.env[name] = assignments[name]!;
                     stages.push({ kind: 'failed', status: 0, opened, input });
                     continue;
                 }

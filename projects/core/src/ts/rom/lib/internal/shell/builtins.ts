@@ -89,8 +89,6 @@ const unset = defineCommand({
     positionals: [{ name: 'name', variadic: true, complete: (partial) => Object.keys(env.all()).filter((name) => name.startsWith(partial)) }],
 });
 
-const envCommand = defineCommand({ name: 'env', description: 'Print the environment variables.' });
-
 const completeAlias = (partial: string) => Object.keys(setting('aliases')).filter((name) => name.startsWith(partial));
 
 const alias = defineCommand({
@@ -198,8 +196,7 @@ export const builtins: Record<string, Builtin> = {
     export: builtin(exportCommand, (args, io) => {
         let list: string[] = args.positionals.assignment;
         if (list.length === 0) {
-            let all = env.all();
-            for (let name of Object.keys(all).sort()) io.out(`export ${name}=${quote(all[name]!)}\n`);
+            for (let name of Object.keys(process.env).sort()) io.out(`export ${name}=${quote(process.env[name]!)}\n`);
             return 0;
         }
         let status = 0;
@@ -209,20 +206,19 @@ export const builtins: Record<string, Builtin> = {
                 io.err(`bash: export: \`${entry}': not a valid identifier\n`);
                 status = 1;
             } else if (match[2] !== undefined) {
-                env.set(match[1]!, match[2]);
-            } else if (!env.has(match[1]!)) {
+                process.env[match[1]!] = match[2];
+            } else if (process.env[match[1]!] === undefined) {
                 env.set(match[1]!, '');
             }
         }
         return status;
     }),
     unset: builtin(unset, (args) => {
-        for (let name of args.positionals.name as string[]) env.unset(name);
-        return 0;
-    }),
-    env: builtin(envCommand, (_args, io) => {
-        let all = env.all();
-        for (let name of Object.keys(all).sort()) io.out(`${name}=${all[name]}\n`);
+        for (let name of args.positionals.name as string[]) {
+            // Once for the shell's own variable (given by whoever started it), once for the shared one.
+            delete process.env[name];
+            delete process.env[name];
+        }
         return 0;
     }),
     alias: builtin(alias, (args, io) => {
