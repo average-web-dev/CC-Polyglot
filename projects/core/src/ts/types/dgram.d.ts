@@ -4,6 +4,9 @@
 
 // `dgram` — Node's datagram sockets over modems (ROM module /rom/lib/dgram, M5): the address is a computer's id, the port
 // is independent of the modem channels. See /rom/lib/dgram.ts.
+//
+// Trust: the sender's address and the datagram ids are plain numbers anyone on the network can forge; `rinfo.address`
+// proves nothing. Do not use the network for secrets or for anything that must be authentic.
 
 declare module "dgram" {
     import { EventEmitter } from "events";
@@ -20,8 +23,10 @@ declare module "dgram" {
         port: number;
         /** The size of the message: its length for strings and binary data, else of its JSON. */
         size: number;
-        /** Blocks between the sender's modem and the receiving one; null for another dimension or this computer. */
+        /** Blocks between the sender's modem and the receiving one; null for another dimension, a wired modem or this computer. */
         distance: number | null;
+        /** Whether it was sent to every computer (`BROADCAST`). */
+        broadcast: boolean;
     }
 
     interface SocketOptions {

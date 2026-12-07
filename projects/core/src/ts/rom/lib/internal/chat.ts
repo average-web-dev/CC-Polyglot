@@ -14,6 +14,9 @@ export const NICK_RE = /^[A-Za-z0-9_.-]{1,16}$/;
 /** Seconds without a sign of life after which the host drops a user. */
 export const IDLE_LIMIT = 30;
 
+const HOST_TYPES = ['line', 'error', 'pong', 'closed'];
+const CLIENT_TYPES = ['join', 'say', 'me', 'nick', 'users', 'leave', 'ping'];
+
 export type HostMessage =
     | { t: 'line'; text: string }
     | { t: 'error'; text: string }
@@ -63,6 +66,9 @@ export class Room {
     handle(from: number, message: unknown, now: number): Outgoing[] {
         if (message === null || typeof message !== 'object') return [];
         let m = message as { t?: unknown; nick?: unknown; text?: unknown };
+        // What a host sends is never answered (two hosts, or a host and its own echo, would answer each other for ever),
+        // and neither is anything a non-member sends that is no client message.
+        if (typeof m.t !== 'string' || HOST_TYPES.includes(m.t)) return [];
         let reply = (reply: HostMessage): Outgoing[] => [{ to: from, message: reply }];
         let user = this.#users.get(from);
         if (user !== undefined) user.seen = now;
@@ -78,7 +84,7 @@ export class Room {
             user.nick = m.nick;
             return reply({ t: 'pong' });
         }
-        if (user === undefined) return reply({ t: 'error', text: 'not joined' });
+        if (user === undefined) return CLIENT_TYPES.includes(m.t) ? reply({ t: 'error', text: 'not joined' }) : [];
 
         switch (m.t) {
             case 'ping':

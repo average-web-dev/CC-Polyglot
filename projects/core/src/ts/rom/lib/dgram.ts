@@ -15,9 +15,12 @@
 //
 // Differences from Node: a message is any plain value (string, number, array, object, `Uint8Array`), delivered as it was
 // sent; `rinfo` has `address` (the sender's id as a string), `family` ('computer'), `port`, `size` and `distance` (blocks
-// between the modems, null for another dimension or the same computer). There are no IPv6/multicast/connected sockets.
+// between the modems, null for another dimension, a wired modem or the same computer), `broadcast`. There are no
+// IPv6/multicast/connected sockets.
 // A bound socket keeps the program alive until it is closed or `unref()`ed. `setTTL(n)` is how many repeaters may pass
 // the socket's datagrams on (default 8, 0: only modems in range).
+// Trust: the sender's address and the datagram ids are plain numbers anyone on the network can forge; `rinfo.address`
+// proves nothing. Do not use the network for secrets or for anything that must be authentic.
 
 import loop from 'internal/loop';
 import { EventEmitter } from '/rom/lib/internal/emitter';
@@ -125,8 +128,26 @@ export class Socket extends EventEmitter {
             setImmediate(() => this.emit('error', error));
             return this;
         }
-        setImmediate(() => this.emit('listening'));
+        this.#announce(true);
         return this;
+    }
+
+    /**
+     * Open the modems' channel, then emit 'listening': not at once, as bind may be called from async code. If no modem
+     * can open it, `bind` fails with 'error'; an implicit bind leaves that to the send, which reports it to its callback.
+     */
+    #announce(explicit: boolean): void {
+        setImmediate(() => {
+            if (this.#port === null) return;
+            let { ids, failed } = net.openChannel();
+            if (ids.length === 0 && failed.length > 0) {
+                if (!explicit) return;
+                this.#release();
+                this.emit('error', new DgramError('ENOBUFS', `bind: ${failed[0].id}: ${failed[0].message}`));
+            } else {
+                this.emit('listening');
+            }
+        });
     }
 
     #attach(port: number): void {
@@ -144,7 +165,6 @@ export class Socket extends EventEmitter {
         if (users !== undefined && [...users].some((other) => !other.#reuseAddr || !this.#reuseAddr)) {
             throw new DgramError('EADDRINUSE', `bind: address already in use :${port}`);
         }
-        net.openChannel();
         if (users === undefined) bound.set(port, users = new Set());
         users.add(this);
         this.#port = port;
@@ -158,6 +178,7 @@ export class Socket extends EventEmitter {
         if (packet.dport !== this.#port || origin === this.#id) return;
         this.emit('message', packet.data, {
             address: String(packet.src), family: FAMILY, port: packet.sport, size: sizeOf(packet.data), distance,
+            broadcast: packet.dst === net.BROADCAST,
         });
     }
 
@@ -211,9 +232,10 @@ export class Socket extends EventEmitter {
                 setImmediate(() => done(error as Error));
                 return;
             }
-            setImmediate(() => this.emit('listening'));
+            this.#announce(false);
         }
-        let finish = (dst: number) => this.#transmit(dst, this.#port as number, port as number, data, done);
+        let sport = this.#port as number;
+        let finish = (dst: number) => this.#transmit(dst, sport, port as number, data, done);
         this.#resolve(address, done, finish);
     }
 
@@ -248,9 +270,10 @@ export class Socket extends EventEmitter {
         let own = net.computerId();
         if (dst === own || dst === net.BROADCAST) net.loopback(packet, this.#id);
         if (dst !== own) {
-            let used = net.transmit(packet);
-            if (used === 0 && dst !== net.BROADCAST) {
-                done(new DgramError('ENETUNREACH', 'send: no modem'));
+            let { ids, failed } = net.transmit(packet);
+            if (ids.length === 0) {
+                done(failed.length > 0 ? new DgramError('ENOBUFS', `send: ${failed[0].id}: ${failed[0].message}`)
+                    : new DgramError('ENETUNREACH', 'send: no modem'));
                 return;
             }
         }
@@ -327,5 +350,7 @@ export interface RemoteInfo {
     port: number;
     size: number;
     distance: number | null;
+    /** Whether it was sent to every computer. */
+    broadcast: boolean;
 }
 

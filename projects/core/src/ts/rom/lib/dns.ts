@@ -33,10 +33,11 @@ export function lookup(hostname: string, ...args: unknown[]): void {
     let callback = args[args.length - 1];
     validateFunction(callback, 'callback');
     let options = normalize(args.length > 1 ? args[0] : undefined);
-    resolve(hostname, options).then((ids) => {
+    // The callback runs from setImmediate, not in the promise reaction, so that it may call blocking APIs.
+    resolve(hostname, options).then((ids) => setImmediate(() => {
         if (options.all === true) callback(null, ids.map(result));
         else callback(null, String(ids[0]), 0);
-    }, (error: Error) => callback(error));
+    }), (error: Error) => setImmediate(() => callback(error)));
 }
 
 // dns.promises, loaded on first use (dns/promises imports this module): a getter on the exports object.

@@ -862,7 +862,14 @@ Implemented (#70). All traffic of `dgram`, `dns`, `rednet` and `gps` is *datagra
 (`CHANNEL` 65533, kept open on every modem the computer uses, so a repeater needs a single channel); the address, the
 ports and the rest are in the message: `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` (`rom/lib/internal/net.ts`).
 `(src, id)` names a datagram, so copies (a repeater's, two modems on one network) are delivered once. Only modems on
-the computer's own sides send and listen; `net.modems` (config, `'all'` by default) narrows them to some device ids.
+the computer's own sides send and listen (a foreign modem on a shared cable also delivers messages; they are dropped);
+`net.modems` (config, `'all'` by default) narrows them to some device ids. Listeners re-open the
+channel every 5 s, in case a program called `closeAll()`; modems that cannot open it (128-channel limit) are reported.
+
+**Trust boundary:** there is no authentication. A datagram's `src` and `id` are plain numbers anyone can forge, so
+`rinfo.address` proves nothing, and forged ids can make receivers drop real datagrams as copies. Treat the network as
+a shared bus; use nothing on it that must be secret or authentic. `distance` is only reported for wireless modems (a wired
+network reports the cable path's length), so GPS ignores answers that came over a cable.
 
 - **`dgram`** (Node): `createSocket('udp4' | { reuseAddr, signal }, listener?)`, `bind(port?, cb?)`, `send(msg, port,
   address?, cb?)` (also Node's `(msg, offset, length, port, address, cb)`), `on('message', (msg, rinfo) => …)`, `close`,
@@ -871,15 +878,15 @@ the computer's own sides send and listen; `net.modems` (config, `'all'` by defau
   Ports are 0–65535, `bind(0)` takes a free one ≥ 49152; `EADDRINUSE` unless both sockets use `reuseAddr`. A message
   is any plain value (string, number, array, object, `Uint8Array`) and arrives as it was sent; `rinfo` is `{ address
   (the sender's id as a string), family: 'computer', port, size, distance }` (`distance`: blocks between the modems,
-  null for another dimension or the same computer). Sending to the own id or broadcasting also reaches the other
+  null for another dimension, a wired modem or the same computer; `broadcast`: it was sent to everybody). Sending to the own id or broadcasting also reaches the other
   sockets of the computer (not the sender itself). A bound socket keeps the program alive (`unref()` lets it end) and
-  is released when the program ends. `ttl` (default 8, `setTTL`) is how many repeaters may pass a datagram on; `ENETUNREACH`
-  without a modem.
+  is released when the program ends. Broadcasts and echo: the OS never answers an echo that was broadcast or came from a port < 1024, so two echo services cannot answer each other for ever. `ttl` (default 8, `setTTL`) is how many repeaters may pass a datagram on; `ENETUNREACH`
+  without a modem (a broadcast too; sockets of this computer still get it).
 - **`dns`** (Node): `lookup(hostname, { all?, timeout? }?, cb)` and `dns/promises` / `dns.promises.lookup`: an id (`'12'`),
   `localhost` and the own hostname, `/etc/hosts` (`<id> <name> [alias…]`), then the network (a broadcast query to port 53,
   answered by every computer's OS: `internal/netd`; `net.timeout`, 1 s, bounds the wait). The result is `{ address: '12',
   family: 0 }`; failure is `ENOTFOUND`. The hostname is `/etc/hostname` (first line), else the label (blanks → `-`),
-  else `computer-<id>` (`os.hostname()` and `hostname` agree). The OS also answers echo requests on port 7 (`ping`).
+  else `computer-<id>` (`os.hostname()` and `hostname` agree); a hostname may not be all digits (an id), `localhost` or `broadcast`. The OS also answers echo requests on port 7 (`ping`).
 - **`rednet`** (own design, not wire-compatible with CC: Tweaked): `send(idOrHostname, message, protocol?)` → whether it
   went out, `broadcast(message, protocol?)`, `receive({ protocol?, from?, timeout? })` → `{ sender, message, protocol,
   distance }` or `null` after the timeout, `on('message', listener)` / `off` (take the messages nobody `receive`s; else

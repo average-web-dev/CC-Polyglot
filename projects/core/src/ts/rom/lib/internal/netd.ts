@@ -10,6 +10,9 @@ import { createSocket } from '/rom/lib/dgram';
 import * as net from '/rom/lib/internal/net';
 import { hostname } from '/rom/lib/internal/hostname';
 
+/** Ports below this are services; a reply is never sent to one. */
+const WELL_KNOWN_PORTS = 1024;
+
 function quiet(error: Error | null): void {
     // An answer nobody can receive any more is no problem.
     void error;
@@ -29,11 +32,19 @@ export function start(): void {
 
     let echo = createSocket('udp4');
     echo.on('error', quiet);
-    echo.on('message', (msg: unknown, rinfo: { address: string; port: number }) => {
+    echo.on('message', (msg: unknown, rinfo: { address: string; port: number; broadcast: boolean }) => {
+        // Never answer a broadcast, or a sender on a well-known port (another echo service): two of them would
+        // answer each other for ever.
+        if (rinfo.broadcast || rinfo.port < WELL_KNOWN_PORTS) return;
         echo.send(msg, rinfo.port, rinfo.address, quiet);
     });
     echo.bind(net.ECHO_PORT);
     echo.unref();
 
-    peripheral.on('attach', () => net.openChannel());
+    let open = () => {
+        for (let { id, message } of net.openChannel().failed) console.error(`network: ${id}: ${message}`);
+    };
+    open();
+    // The listener of the devices' emit() cannot call a modem: do it right after.
+    peripheral.on('attach', () => setImmediate(open));
 }

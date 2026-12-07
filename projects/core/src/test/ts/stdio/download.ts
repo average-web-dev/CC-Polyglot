@@ -36,6 +36,26 @@ eq(fs.existsSync('/work/other.txt'), true);
 eq(run('wget', '-q', base + '/').status, 0);
 eq(fs.readFileSync('/work/index.html', 'utf8'), 'Hello, world!', 'index.html for a URL without a file name');
 
+// An existing file is kept unless -f (or an explicit -O) says otherwise.
+fs.writeFileSync('/work/json', 'mine');
+let kept = run('wget', '-q', base + '/json');
+eq(kept.status, 1);
+eq(kept.err, 'wget: json: File exists (-f overwrites it)\n');
+eq(fs.readFileSync('/work/json', 'utf8'), 'mine');
+eq(run('wget', '-q', '-f', base + '/json').status, 0);
+eq(fs.readFileSync('/work/json', 'utf8'), '{"hello":"world","list":[1,2,3]}');
+fs.writeFileSync('/work/other.txt', 'mine');
+eq(run('wget', '-q', '-O', 'other.txt', base + '/json').status, 0, '-O names the file explicitly');
+eq(fs.readFileSync('/work/other.txt', 'utf8'), '{"hello":"world","list":[1,2,3]}');
+
+// A name from the URL never leaves the working directory.
+eq(run('wget', '-q', base + '/..%2Fescaped.txt').status, 0);
+eq(fs.readFileSync('/work/escaped.txt', 'utf8'), 'escaped');
+eq(fs.existsSync('/escaped.txt'), false);
+let badName = run('wget', '-q', base + '/%zz');
+eq(badName.status, 1);
+eq(badName.err, 'wget: ' + base + '/%zz: cannot make a file name from the url\n');
+
 let missing = run('wget', '-q', base + '/status/404', 'nothing.txt');
 eq(missing.status, 1);
 eq(missing.err, `wget: ${base}/status/404: 404 Not Found\n`);
@@ -78,6 +98,17 @@ eq(run('curl', base + '/status/404').out, 'nothing here');
 let failed = run('curl', '-f', base + '/status/404');
 eq(failed.status, 22);
 eq(failed.err, `curl: ${base}/status/404: 404 Not Found\n`);
+eq(failed.out, '', '-f: no body of an error');
+eq(run('curl', '-f', '-i', base + '/status/404').out, '', '-f: no headers either');
+
+// A body is bytes, not text: to a file and to stdout (here also a file)
+let binary = [0, 255, 128, 10, 200, 65];
+eq(run('curl', '-o', 'curl.bin', base + '/binary').status, 0);
+eq(Array.from(fs.readFileSync('/work/curl.bin') as Uint8Array).join(), binary.join());
+let { FileWriteStream } = require('/rom/lib/internal/stream') as any;
+let toFile = spawnSync('/rom/os/bin/curl', [base + '/binary'], { stdio: ['ignore', new FileWriteStream('/work/stdout.bin', { flags: 'w' }), 'pipe'], cwd: '/work' });
+eq(toFile.status, 0, toFile.stderr);
+eq(Array.from(fs.readFileSync('/work/stdout.bin') as Uint8Array).join(), binary.join(), 'raw bytes on stdout');
 let refused = run('curl', 'http://127.0.0.1:1/');
 eq(refused.status, 1);
 eq(refused.err.startsWith('curl: http://127.0.0.1:1/: '), true, refused.err);

@@ -24,6 +24,7 @@ const eq = prelude.eq, throws = prelude.throws;
 const { hostname, setHostname } = require('/rom/lib/internal/hostname') as any;
 const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
 const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
+const net = require('/rom/lib/internal/net') as any;
 
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
@@ -49,6 +50,10 @@ eq(hostname(), 'door');
 eq(os.hostname(), 'door', 'os.hostname reads /etc/hostname');
 eq(fs.readFileSync('/etc/hostname', 'utf8'), 'door\n');
 throws(() => setHostname('not valid'), undefined, 'L50');
+for (let reserved of ['42', 'localhost', 'Localhost', 'broadcast']) {
+    throws(() => setHostname(reserved), undefined, reserved + ' is no hostname');
+}
+setHostname('door');
 fs.writeFileSync('/etc/hostname', '# comment\n\n  Gate  \n');
 eq(hostname(), 'Gate', 'first line that is no comment');
 
@@ -90,6 +95,7 @@ eq(from.address, String(id));
 eq(from.family, 'computer');
 eq(from.size, 5);
 eq(from.distance, null);
+eq(from.broadcast, false);
 assert(from.port >= 49152, 'an unbound sender binds an ephemeral port');
 
 // structured values arrive as they were sent; a name works as the address
@@ -120,8 +126,9 @@ sender.setBroadcast(true);
 incoming = onceMessage(receiver);
 let echoed = false;
 sender.once('message', () => { echoed = true; });
-sender.send('all', 5000, dgram.BROADCAST);
-eq(wait(incoming)[0], 'all');
+let noModem = new Promise<any>((resolve) => sender.send('all', 5000, dgram.BROADCAST, (error) => resolve(error)));
+eq(wait(noModem).code, 'ENETUNREACH', 'a broadcast needs a modem too');
+eq(wait(incoming)[0], 'all', 'but this computer\'s sockets get it');
 wait(new Promise((resolve) => setTimeout(resolve, 100)));
 eq(echoed, false, 'a socket does not receive its own broadcast');
 
@@ -215,7 +222,26 @@ void remotePort;
 // send to a computer without a modem fails; names that do not exist too
 eq(rednet.send(99, 'x'), false);
 eq(rednet.send('nowhere-at-all', 'x'), false);
-eq(wait(rednetPromises.broadcast('x')), true, 'a broadcast needs nobody to hear it');
+eq(wait(rednetPromises.broadcast('x')), false, 'no modem, nothing went out');
+
+// lookups with several hosts: faked answers of computers 7 and 9 (a datagram from another computer, as the modems
+// would deliver it)
+function fakeHost(src: number, name: string): void {
+    let packet = net.makePacket(id, 1024, REDNET_PORT, { rednet: 'host', protocol: 'chat', name }, 0);
+    packet.src = src;
+    net.loopback(packet, 0);
+}
+let everyone = rednetPromises.lookup('chat', undefined, { timeout: 0.3 });
+fakeHost(9, 'b');
+fakeHost(7, 'a');
+fakeHost(7, 'a again');
+eq(JSON.stringify(wait(everyone)), '[7,9]', 'without a name: all hosts, once each, by id');
+let began = system.clock();
+let first = rednetPromises.lookup('chat', 'a', { timeout: 5 });
+fakeHost(8, 'zzz');
+fakeHost(7, 'a');
+eq(wait(first), 7, 'with a name: the host of that name');
+assert(system.clock() - began < 2, 'with a name, the first answer ends the wait');
 
 // ── GPS arithmetic ──
 type Fix = { p: [number, number, number]; d: number };
@@ -253,6 +279,13 @@ eq(room.expire(20, 1).length, 0, 'nobody is idle yet');
 eq(lines(room.expire(40, 1)).join('|'), '1:* rob timed out', 'rob was silent, ann (the host) is never dropped');
 eq(lines(room.handle(1, { t: 'leave' }, 41)).join('|'), '');
 eq(room.nicks().length, 0);
+// what a host sends is never answered, and neither are strangers' unknown messages (no endless "not joined")
+for (let hostMessage of [{ t: 'line', text: 'x' }, { t: 'error', text: 'not joined' }, { t: 'pong' }, { t: 'closed' }]) {
+    eq(room.handle(5, hostMessage, 50).length, 0, 'no answer to ' + hostMessage.t);
+}
+eq(room.handle(5, { t: 'whatever' }, 50).length, 0);
+eq(room.handle(5, 'text', 50).length, 0);
+eq(lines(room.handle(5, { t: 'say', text: 'hi' }, 50)).join('|'), '5:error not joined');
 
 // ── programs ──
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {
@@ -265,9 +298,26 @@ eq(run('hostname').out, 'Gate\n');
 eq(run('hostname', 'door').status, 0);
 eq(run('hostname').out, 'door\n');
 eq(run('hostname', 'not valid').status, 1);
+eq(run('hostname', '42').status, 1);
 eq(run('hostname', 'a', 'b').status, 2);
 
 (require('/rom/lib/internal/netd') as { start(): void }).start();
+// The echo service ignores broadcasts and senders on well-known ports (two echo services must not answer each other).
+let probe = dgram.createSocket('udp4');
+let probed: unknown[] = [];
+probe.on('message', (msg) => probed.push(msg));
+probe.setBroadcast(true);
+wait(new Promise<void>((resolve) => probe.bind(600, resolve)));
+probe.send('from a low port', 7, String(id));
+probe.send('broadcast', 7, dgram.BROADCAST, () => {});
+let probeHigh = dgram.createSocket('udp4');
+probeHigh.on('message', (msg) => probed.push(msg));
+wait(new Promise<void>((resolve) => probeHigh.bind(40000, resolve)));
+probeHigh.send('ordinary', 7, String(id));
+wait(new Promise((resolve) => setTimeout(resolve, 300)));
+eq(JSON.stringify(probed), '["ordinary"]', 'only the ordinary echo request is answered');
+probe.close();
+probeHigh.close();
 let ping = run('ping', '-c', '2', 'localhost');
 eq(ping.status, 0, ping.err + ping.out);
 eq(ping.out.indexOf(`reply from ${id}: seq=2`) > 0, true, ping.out);

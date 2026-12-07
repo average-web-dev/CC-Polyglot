@@ -13,11 +13,21 @@
 // two modems on one network) drops the second. `ttl` is how many more times a repeater may pass it on.
 //
 // Only modems on the computer's own sides send and listen (a wired network also lists the modems of other computers as
-// peripherals; theirs are not ours). `net.modems` (config) narrows them to some device ids.
+// peripherals, and delivers their messages too; theirs are not ours). `net.modems` (config) narrows them to some device
+// ids. A distance is only reported for wireless modems: a wired network reports the length of the cable path.
+//
+// Modem methods are called through `peripheral.call`, which may block and is therefore refused inside async code and
+// emit() listeners: everything here that touches a modem is called from timers (setImmediate), native event listeners
+// or a program's own code, never from a promise reaction.
+//
+// Trust: there is no authentication. `src` and `id` are plain numbers anyone on the network can forge, so datagrams
+// prove nothing about who sent them, and forged ids can make receivers drop real datagrams as copies. Treat the network
+// as a shared bus; do not use it for anything that must be secret or authentic.
 
 import system from 'system';
 import peripheral from 'peripheral';
 import config from 'config';
+import loop from 'internal/loop';
 
 /** The modem channel of all datagram traffic. */
 export const CHANNEL = 65533;
@@ -65,7 +75,10 @@ export interface Packet {
 
 export interface Received {
     packet: Packet;
-    /** Blocks between the sender's modem and ours; null: another dimension, or a datagram of this computer. */
+    /**
+     * Blocks between the sender's modem and ours; null: another dimension, a wired modem (the cable's length is no
+     * distance), or a datagram of this computer.
+     */
     distance: number | null;
 }
 
@@ -89,33 +102,86 @@ export function parse(channel: number, message: unknown): Packet | undefined {
     return p as Packet;
 }
 
-/** The ids of the modems this computer uses. */
-export function modems(): string[] {
-    let setting = cfg.get('modems') as 'all' | string[];
-    let wanted: Set<string> | undefined;
-    if (setting !== 'all') {
-        wanted = new Set(setting.map((entry) => peripheral.get(entry)?.id ?? entry));
+const SELECTION_CACHE_SECONDS = 1;
+let selectionAt = -Infinity;
+let selection: 'all' | Set<string> = 'all';
+
+/** The modems `net.modems` selects: 'all', or a set of device ids (read from the config at most once a second). */
+function selected(): 'all' | Set<string> {
+    let now = system.clock();
+    if (now - selectionAt >= SELECTION_CACHE_SECONDS || now < selectionAt) {
+        let setting = cfg.get('modems') as 'all' | string[];
+        selection = setting === 'all' ? 'all' : new Set(setting.map((entry) => peripheral.get(entry)?.id ?? entry));
+        selectionAt = now;
     }
+    return selection;
+}
+
+/** The ids of the modems on this computer's own sides (the ones `net.modems` selects, if it narrows them). */
+export function modems(): string[] {
+    let wanted = selected();
     let found: string[] = [];
     for (let side of SIDES) {
         let id = peripheral.getDeviceOn(side);
         if (id == null || found.includes(id) || !peripheral.hasType(id, 'modem')) continue;
-        if (wanted === undefined || wanted.has(id)) found.push(id);
+        if (wanted === 'all' || wanted.has(id)) found.push(id);
     }
     return found;
 }
 
-/** Open the datagram channel on the modems, and return them. */
-export function openChannel(): string[] {
-    let ids = modems();
-    for (let id of ids) {
+/** Whether `id` is a selected modem on one of this computer's sides (messages of other modems are not ours). */
+function isOwn(id: unknown): id is string {
+    if (typeof id !== 'string') return false;
+    let wanted = selected();
+    if (wanted !== 'all' && !wanted.has(id)) return false;
+    return SIDES.some((side) => peripheral.getDeviceOn(side) === id);
+}
+
+const wirelessCache = new Map<string, boolean>();
+
+function isWireless(id: string): boolean {
+    let known = wirelessCache.get(id);
+    if (known === undefined) {
+        try {
+            known = peripheral.call(id, 'isWireless') === true;
+        } catch {
+            return false;
+        }
+        wirelessCache.set(id, known);
+    }
+    return known;
+}
+
+export interface OpenResult {
+    /** The modems that have the datagram channel open. */
+    ids: string[];
+    /** The ones that could not open it (too many open channels, …), with the reason. */
+    failed: { id: string; message: string }[];
+}
+
+/** Open the datagram channel on the modems (it may have been closed since: `closeAll`). */
+export function openChannel(): OpenResult {
+    let result: OpenResult = { ids: [], failed: [] };
+    for (let id of modems()) {
         try {
             if (!peripheral.call(id, 'isOpen', CHANNEL)) peripheral.call(id, 'open', CHANNEL);
-        } catch {
-            // Detached meanwhile, or no channel left: the others still work.
+            isWireless(id);
+            result.ids.push(id);
+        } catch (error: any) {
+            result.failed.push({ id, message: String(error?.message ?? error) });
         }
     }
-    return ids;
+    return result;
+}
+
+/** How often listeners look whether the channel is still open (seconds): a program may have closed it. */
+const REOPEN_SECONDS = 5;
+
+/** Keep the channel open while the caller listens: re-opens it now and then. Returns the function that stops that. */
+function keepOpen(): () => void {
+    let timer = setInterval(openChannel, REOPEN_SECONDS * 1000);
+    timer.unref();
+    return () => clearInterval(timer);
 }
 
 class Seen {
@@ -144,18 +210,18 @@ export function makePacket(dst: number, sport: number, dport: number, data: unkn
     return { dgram: 1, src: computerId(), dst, sport, dport, id: nextId(), ttl, data };
 }
 
-/** Send a datagram on every modem; returns how many modems there are (0: nothing was sent). */
-export function transmit(packet: Packet): number {
+/** Send a datagram on every modem; returns the modems used (none: nothing was sent) and those that failed to open. */
+export function transmit(packet: Packet): OpenResult {
     sent.check(packet);
-    let ids = openChannel();
-    for (let id of ids) {
+    let result = openChannel();
+    for (let id of result.ids) {
         try {
             peripheral.call(id, 'transmit', CHANNEL, CHANNEL, packet);
         } catch {
             // The modem went away while sending.
         }
     }
-    return ids.length;
+    return result;
 }
 
 /** Event that hands a datagram to the listeners of this computer (a datagram to itself never uses a modem). */
@@ -178,22 +244,25 @@ export type Handler = (received: Received, origin: number | null) => void;
 export function listen(handler: Handler): () => void {
     let seen = new Seen();
     let own = computerId();
-    let onModem = (_side: string, channel: number, _reply: number, message: unknown, distance: number | null) => {
+    let onModem = (side: string, channel: number, _reply: number, message: unknown, distance: number | null) => {
         let packet = parse(channel, message);
-        if (packet === undefined || packet.src === own) return;
+        if (packet === undefined || packet.src === own || !isOwn(side)) return;
         if (packet.dst !== BROADCAST && packet.dst !== own) return;
         if (seen.check(packet)) return;
-        handler({ packet, distance: distance ?? null }, null);
+        handler({ packet, distance: distance !== null && distance !== undefined && isWireless(side) ? distance : null }, null);
     };
     let onLoopback = (packet: Packet, origin: number) => {
         if (packet.dst !== BROADCAST && packet.dst !== own) return;
-        handler({ packet, distance: null }, origin);
+        // Deferred into the receiver's own thread: emit() listeners of other programs could not call anything.
+        setImmediate(() => handler({ packet, distance: null }, origin));
     };
     system.on('modem_message', onModem);
     system.on(LOOPBACK, onLoopback);
+    let stopKeeping = keepOpen();
     return () => {
         system.off('modem_message', onModem);
         system.off(LOOPBACK, onLoopback);
+        stopKeeping();
     };
 }
 
@@ -205,12 +274,19 @@ export function listen(handler: Handler): () => void {
 export function relay(): () => void {
     let own = computerId();
     openChannel();
-    let onModem = (_side: string, channel: number, _reply: number, message: unknown) => {
+    let onModem = (side: string, channel: number, _reply: number, message: unknown) => {
         let packet = parse(channel, message);
-        if (packet === undefined || packet.src === own || packet.ttl <= 0) return;
+        if (packet === undefined || packet.src === own || packet.ttl <= 0 || !isOwn(side)) return;
         if (sent.check(packet)) return;
         transmit({ ...packet, ttl: packet.ttl - 1 });
     };
     system.on('modem_message', onModem);
-    return () => system.off('modem_message', onModem);
+    let stopKeeping = keepOpen();
+    // The listeners are no work in the eyes of the event loop: a repeater holds the job open itself.
+    let handle = loop.handle();
+    return () => {
+        system.off('modem_message', onModem);
+        stopKeeping();
+        loop.handleClose(handle);
+    };
 }

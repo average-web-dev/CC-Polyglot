@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// wget [-q] [-O file] <url> [file] — download a URL into a file; `wget run <url> [args…]` downloads a program and runs it.
-// Without a file name, the last part of the URL's path is used (`index.html` for none). Exit codes: 0 done, 1 failed,
-// 2 wrong usage.
+// wget [-q] [-f] [-O file] <url> [file] — download a URL into a file; `wget run <url> [args…]` downloads a program and
+// runs it. Without a file name, the last part of the URL's path is used (`index.html` for none; never outside the
+// working directory). An existing file is not overwritten unless `-f` (force) or `-O` (an explicit name, as in Linux's
+// wget) says so. Exit codes: 0 done, 1 failed, 2 wrong usage.
 
 import fs from 'fs';
 import os from 'os';
@@ -14,7 +15,7 @@ import { run } from '/rom/lib/child_process';
 import { resolve } from '/rom/lib/resolve';
 import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
 
-const USAGE = `Usage: wget [-q] [-O file] <url> [file]
+const USAGE = `Usage: wget [-q] [-f] [-O file] <url> [file]
        wget run <url> [args...]`;
 
 /** Download `url`; returns its bytes, or undefined (reported). */
@@ -32,9 +33,12 @@ function download(url: string): Uint8Array | undefined {
     }
 }
 
+/** The file name for a URL: the last part of its path, decoded, without any directory part. */
 function nameFrom(url: string): string {
     let last = new URL(url).pathname.split('/').filter((part) => part !== '').pop();
-    return last !== undefined ? decodeURIComponent(last) : 'index.html';
+    if (last === undefined) return 'index.html';
+    let name = path.basename(decodeURIComponent(last));
+    return name === '' || name === '.' || name === '..' ? 'index.html' : name;
 }
 
 export function main(args: string[], cwd: string): void {
@@ -62,11 +66,13 @@ export function main(args: string[], cwd: string): void {
     }
 
     let quiet = false;
+    let force = false;
     let output: string | undefined;
     let positional: string[] = [];
     for (let i = 0; i < args.length; i++) {
         let arg = args[i];
         if (arg === '-q') quiet = true;
+        else if (arg === '-f') force = true;
         else if (arg === '-O') {
             output = args[++i];
             if (output === undefined) return usageError(USAGE, '-O needs a file name', 'wget');
@@ -80,7 +86,15 @@ export function main(args: string[], cwd: string): void {
     } catch {
         return usageError(USAGE, `${url}: not a valid url`, 'wget');
     }
-    let file = output ?? name ?? nameFrom(url);
+    let file: string;
+    try {
+        file = output ?? name ?? nameFrom(url);
+    } catch {
+        return fail('wget', `${url}: cannot make a file name from the url`);
+    }
+    if (output === undefined && !force && fs.existsSync(resolve(cwd, file))) {
+        return fail('wget', `${file}: File exists (-f overwrites it)`);
+    }
     if (!quiet) console.log(`Downloading ${url}`);
     let bytes = download(url);
     if (bytes === undefined) return;

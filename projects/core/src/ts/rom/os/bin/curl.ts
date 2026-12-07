@@ -75,6 +75,12 @@ export function main(args: string[], cwd: string): void {
         return report(`${url}: ${error?.cause?.message ?? error?.message ?? error}`);
     }
 
+    // -f: an HTTP error is the failure, not an answer: no headers, no body.
+    if (failOnError && !response.ok) {
+        if (!silent) console.error(`curl: ${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
+        process.exitCode = 22;
+        return;
+    }
     if (include) {
         console.log(`HTTP ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
         response.headers.forEach((headerValue, name) => console.log(`${name}: ${headerValue}`));
@@ -87,10 +93,7 @@ export function main(args: string[], cwd: string): void {
             return report(`${output}: ${error?.message ?? error}`);
         }
     } else {
-        process.stdout.write(new TextDecoder().decode(bytes));
-    }
-    if (failOnError && !response.ok) {
-        if (!silent) console.error(`curl: ${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
-        process.exitCode = 22;
+        // The bytes as they are: a body is not necessarily text.
+        process.stdout.write(bytes);
     }
 }

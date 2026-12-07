@@ -10,13 +10,12 @@
 import peripheral from 'peripheral';
 import { modems, openChannel, relay } from '/rom/lib/internal/net';
 import { fail } from '/rom/lib/internal/program';
-import loop from 'internal/loop';
 
 export function main(): void {
-    if (modems().length === 0) return fail('rednet-repeat', 'no modem');
+    let { ids, failed } = openChannel();
+    for (let { id, message } of failed) console.error(`rednet-repeat: ${id}: ${message}`);
+    if (ids.length === 0) return fail('rednet-repeat', modems().length === 0 ? 'no modem' : 'no modem could open the channel');
     relay();
-    peripheral.on('attach', () => openChannel());
-    // The listeners are no work in the eyes of the event loop: keep the service alive.
-    loop.handle();
-    console.log(`repeating on ${modems().join(', ')}`);
+    peripheral.on('attach', () => setImmediate(openChannel));
+    console.log(`repeating on ${ids.join(', ')}`);
 }

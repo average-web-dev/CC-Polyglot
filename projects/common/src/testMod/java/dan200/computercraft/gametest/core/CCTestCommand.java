@@ -118,7 +118,7 @@ class CCTestCommand {
     public static void importFiles(MinecraftServer server) {
         try {
             Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, 0));
-            // The network tests use computers 2 to 9 (0 and 1 are the ordinary test computers).
+            // The network tests use computers 2 to 12 (0 and 1 are the ordinary test computers).
             for (var id = 2; id <= LAST_NETWORK_COMPUTER; id++) {
                 Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, id));
             }
@@ -135,7 +135,7 @@ class CCTestCommand {
         }
     }
 
-    private static final int LAST_NETWORK_COMPUTER = 9;
+    private static final int LAST_NETWORK_COMPUTER = 12;
 
     private static Path getWorldComputerPath(MinecraftServer server, int id) {
         return server.getWorldPath(LOCATION).resolve("computer").resolve(Integer.toString(id));

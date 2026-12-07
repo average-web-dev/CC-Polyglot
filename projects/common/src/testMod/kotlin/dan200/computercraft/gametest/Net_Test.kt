@@ -10,7 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper
 
 /**
  * The networking of M5 (`dgram`, `dns`, `rednet`, `ping`, `rednet-repeat`, `gps`) between several computers. The
- * computers have ids 2 to 9, so that their addresses differ (see CCTestCommand); the test programs are in
+ * computers have ids 2 to 12, so that their addresses differ (see CCTestCommand); the test programs are in
  * `ts/computer/tests/net_test.*.ts`.
  */
 class Net_Test {
@@ -20,16 +20,20 @@ class Net_Test {
         thenComputerOk("a")
     }
 
-    /** Two computers on separate wired networks talk through a third that runs the repeater. */
+    /** Two computers on separate wired networks talk through a third that runs the repeater as a service (systemctl). */
     @GameTest(timeoutTicks = NETWORK)
     fun Repeater(helper: GameTestHelper) = helper.sequence {
         thenComputerOk("a")
     }
 
-    /** `gps locate` with four hosts finds the client's modem. */
+    /**
+     * `gps locate` with four hosts finds the client's modem, also one that is not in the plane of the first three hosts
+     * (their two mirrored answers are told apart by the fourth).
+     */
     @GameTest(timeoutTicks = NETWORK)
     fun Gps(helper: GameTestHelper) = helper.sequence {
         thenComputerOk("client")
+        thenComputerOk("space")
     }
 }
 

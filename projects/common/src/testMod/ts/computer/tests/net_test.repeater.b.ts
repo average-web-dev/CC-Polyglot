@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Computer 3, on the other wired network: collects what it hears and tells whoever asks with 'relayed'.
+// Computer 5, on the other wired network: collects what it hears and tells whoever asks with 'relayed'.
 import * as dgram from 'dgram';
 
 (require('/rom/lib/internal/netd') as { start(): void }).start();

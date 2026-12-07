@@ -14,8 +14,14 @@ export const HOSTS_FILE = '/etc/hosts';
 
 const VALID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
+/** Names that mean something else: a computer id, `localhost`, the broadcast address. */
+function isReserved(name: string): boolean {
+    let key = name.toLowerCase();
+    return /^\d+$/.test(name) || key === 'localhost' || key === 'broadcast';
+}
+
 export function isValidHostname(name: string): boolean {
-    return VALID.test(name);
+    return VALID.test(name) && !isReserved(name);
 }
 
 function firstLine(path: string): string | undefined {

@@ -228,6 +228,7 @@ export function unhost(protocol: string, name?: string): void {
     st.refresh();
 }
 
+/** `all`: wait for the whole timeout and collect every host; else the first answer ends it. */
 function lookupOnce(protocol: string, name: string | undefined, all: boolean, timeout: number): Promise<number[]> {
     let st = state();
     return new Promise((resolve) => {
@@ -271,5 +272,5 @@ export function lookup(protocol: string, name?: string, options: { timeout?: num
     if (name !== undefined) validateString(name, 'name');
     let timeout = options.timeout ?? (cfg.get('timeout') as number);
     validateNumber(timeout, 'options.timeout', 0);
-    return lookupOnce(protocol, name, name !== undefined, timeout).then((ids) => name === undefined ? ids : ids[0]);
+    return lookupOnce(protocol, name, name === undefined, timeout).then((ids) => name === undefined ? ids.sort((a, b) => a - b) : ids[0]);
 }

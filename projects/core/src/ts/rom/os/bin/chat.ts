@@ -74,7 +74,7 @@ export function main(args: string[]): void {
     let [mode, name, nickArg] = args;
     if ((mode !== 'host' && mode !== 'join') || name === undefined || args.length > 3) return usageError(USAGE);
     if (mode === 'join' && (nickArg === undefined || args.length !== 3)) return usageError(USAGE, 'a nick is needed', 'chat');
-    let nick = nickArg ?? hostname();
+    let nick = nickArg ?? hostname().slice(0, 16);
     if (!NICK_RE.test(nick)) return fail('chat', `${nick}: invalid nick (letters, digits, . _ -, at most 16)`, 2);
     if (!process.stdout.isTTY) return fail('chat', 'needs a terminal');
 
@@ -94,6 +94,13 @@ export function main(args: string[]): void {
     let screen = new Screen();
     let now = () => Date.now() / 1000;
     let lastHeard = now();
+    let joined = false;
+    let failure: string | undefined;
+    process.on('exit', () => {
+        if (failure === undefined) return;
+        process.stdout.write(CSI.alternateScreen(false));
+        console.error(`chat: ${failure}`);
+    });
 
     /** Send what the room produced: lines for this computer are shown, the rest goes out. */
     const dispatch = (outgoing: Outgoing[]): void => {
@@ -102,9 +109,18 @@ export function main(args: string[]): void {
         }
     };
     const show = (message: HostMessage): void => {
-        if (message.t === 'line') screen.add(message.text);
-        else if (message.t === 'error') screen.add(`! ${message.text}`);
-        else if (message.t === 'closed') {
+        if (message.t === 'line') {
+            joined = true;
+            screen.add(message.text);
+        } else if (message.t === 'error') {
+            // Before the room took us in (a taken nick), there is nothing to stay for.
+            if (!joined) {
+                failure = message.text;
+                process.exitCode = 1;
+                process.exit();
+            }
+            screen.add(`! ${message.text}`);
+        } else if (message.t === 'closed') {
             screen.add('* the room was closed');
             setTimeout(() => process.exit(), 1500);
         }
