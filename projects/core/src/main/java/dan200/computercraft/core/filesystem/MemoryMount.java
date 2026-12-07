@@ -170,6 +170,7 @@ public final class MemoryMount extends AbstractInMemoryMount<MemoryMount.FileEnt
         } else if (flags.truncate()) {
             file.contents = EMPTY;
             file.length = 0;
+            file.modified = FileTime.from(Instant.now());
         }
 
         // Files are always read AND write, so don't need to do anything fancy here!
@@ -290,6 +291,7 @@ public final class MemoryMount extends AbstractInMemoryMount<MemoryMount.FileEnt
             src.get(contents, (int) position, toWrite);
             position = endPosition;
             if (endPosition > entry.length) entry.length = (int) endPosition;
+            entry.modified = FileTime.from(Instant.now());
             return toWrite;
         }
 
