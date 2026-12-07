@@ -10,7 +10,7 @@ import java.nio.ByteBuffer;
 import java.util.Map;
 
 /**
- * Various utility functions for operating with Lua values.
+ * Various utility functions for operating with script values.
  *
  * @see IArguments
  */
@@ -19,7 +19,7 @@ public final class ScriptValues {
     }
 
     /**
-     * Encode a Lua string into a read-only {@link ByteBuffer}.
+     * Encode a script string into a read-only {@link ByteBuffer}.
      *
      * @param string The string to encode.
      * @return The encoded string.
@@ -52,8 +52,7 @@ public final class ScriptValues {
      * Get a string representation of the given value's type.
      *
      * @param value The value whose type we are trying to compute.
-     * @return A string representation of the given value's type, in a similar format to that provided by Lua's
-     * {@code type} function.
+     * @return A short name of the given value's type, such as {@code "string"} or {@code "table"}.
      */
     public static String getType(@Nullable Object value) {
         if (value == null) return "nil";

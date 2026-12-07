@@ -51,7 +51,7 @@ public final class ServerContext {
     private static final LevelResource FOLDER = new LevelResource(CCRhinoAPI.MOD_ID);
 
     @VisibleForTesting
-    public static IMachine.Factory luaMachine = JSMachine::new;
+    public static IMachine.Factory machineFactory = JSMachine::new;
 
     private static @Nullable ServerContext instance;
 
@@ -73,7 +73,7 @@ public final class ServerContext {
         context = ComputerContext.builder(new Environment(server))
             .computerThreads(ConfigSpec.computerThreads.get())
             .mainThreadScheduler(mainThread)
-            .machineFactory(luaMachine)
+            .machineFactory(machineFactory)
             .genericMethods(GenericSources.getAllMethods())
             .build();
         idAssigner = new IDAssigner(storageDir.resolve("ids.json"));

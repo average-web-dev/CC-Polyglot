@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Assertion state of a computer.
  *
- * @see TestAPI For the Lua interface for this.
+ * @see TestAPI For the script interface for this.
  * @see TestExtensionsKt#thenComputerOk(GameTestSequence, String, String)
  */
 public class ComputerState {

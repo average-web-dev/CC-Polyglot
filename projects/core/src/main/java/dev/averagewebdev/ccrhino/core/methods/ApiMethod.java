@@ -7,7 +7,7 @@ package dev.averagewebdev.ccrhino.core.methods;
 import dev.averagewebdev.ccrhino.api.scripting.*;
 
 /**
- * A basic Lua function (i.e. one not associated with a peripheral) on some object (such as a {@link IDynamicObject}
+ * A basic script function (i.e. one not associated with a peripheral) on some object (such as a {@link IDynamicObject}
  * or {@link IComputerAPI}.
  * <p>
  * This interface is not typically implemented yourself, but instead generated from a {@link ScriptFunction}-annotated
@@ -21,7 +21,7 @@ public interface ApiMethod {
      * Apply this method.
      *
      * @param target  The object instance that this method targets.
-     * @param context The Lua context for this function call.
+     * @param context The script context for this function call.
      * @param args    Arguments to this function.
      * @return The return call of this function.
      * @throws ScriptException Thrown by the underlying method call.

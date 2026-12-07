@@ -125,7 +125,7 @@ public class GeneratorTest {
     }
 
     @Test
-    public void testLuaTable() throws ScriptException {
+    public void testScriptTable() throws ScriptException {
         var methods = GENERATOR.getMethods(TableMethods.class);
         assertThat(methods, containsInAnyOrder(named("getTable"), named("optTable")));
 

@@ -9,7 +9,7 @@ import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
 /**
  * Common interface between blocks which provide and consume a redstone signal.
  *
- * @see RedstoneMethods Lua-facing methods wrapping this interface.
+ * @see RedstoneMethods Script-facing methods wrapping this interface.
  * @see RedstoneState A concrete implementation of this class.
  */
 public interface RedstoneAccess {

@@ -391,7 +391,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         // Create the JS machine
         try (var bios = biosStream) {
             return machineFactory.create(new MachineEnvironment(
-                new JSContext(computer), metrics, executor.timeoutState(),
+                new MainThreadContext(computer), metrics, executor.timeoutState(),
                 () -> apis.stream().map(ApiWrapper::api).iterator(),
                 scriptMethods,
                 computer.getGlobalEnvironment().getHostString(),

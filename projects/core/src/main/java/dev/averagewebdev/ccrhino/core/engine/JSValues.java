@@ -328,7 +328,7 @@ public final class JSValues {
         return (getter != null && getter != Undefined.instance) || (setter != null && setter != Undefined.instance);
     }
 
-    /** Return the CC/Lua type name of a Rhino value (for error messages). */
+    /** Return the script type name of a Rhino value (for error messages). */
     static String getType(@Nullable Object v) {
         if (v == null || v instanceof Undefined) return "nil";
         if (v instanceof Boolean) return "boolean";

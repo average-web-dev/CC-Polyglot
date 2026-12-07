@@ -112,7 +112,7 @@ public interface IComputerAccess {
     /**
      * Returns the numerical ID of this computer.
      * <p>
-     * This is the same number obtained by calling {@code os.getComputerID()} or running the "id" program from lua,
+     * This is the same number obtained by calling {@code os.getComputerID()} or running the "id" program,
      * and is guaranteed unique. This number will be positive.
      *
      * @return The identifier.
@@ -131,7 +131,7 @@ public interface IComputerAccess {
      *                  "button_pressed".
      * @param arguments In addition to a name, you may pass an array of extra arguments to the event, that will
      *                  be supplied as extra return values to os.pullEvent(). Objects in the array will be converted
-     *                  to lua data types in the same fashion as the return values of IPeripheral.callMethod().
+     *                  to script values in the same fashion as the return values of IPeripheral.callMethod().
      *                  <p>
      *                  You may supply {@code null} to indicate that no arguments are to be supplied.
      * @throws NotAttachedException If the peripheral has been detached.

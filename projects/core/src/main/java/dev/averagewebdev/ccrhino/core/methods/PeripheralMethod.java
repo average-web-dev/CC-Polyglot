@@ -10,7 +10,7 @@ import dev.averagewebdev.ccrhino.api.peripheral.IDynamicPeripheral;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 
 /**
- * A Lua function associated with some peripheral.
+ * A script function associated with some peripheral.
  * <p>
  * This interface is not typically implemented yourself, but instead generated from a {@link ScriptFunction}-annotated
  * method.
@@ -24,7 +24,7 @@ public interface PeripheralMethod {
      * Apply this method.
      *
      * @param target   The object instance that this method targets.
-     * @param context  The Lua context for this function call.
+     * @param context  The script context for this function call.
      * @param computer The interface to the computer that is making the call.
      * @param args     Arguments to this function.
      * @return The return call of this function.

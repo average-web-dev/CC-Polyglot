@@ -162,7 +162,7 @@ public class JSMachine implements IMachine {
             // `internal/<name>`; programs use the ROM modules around them (/rom/lib/<name>, #62).
             var loader = new JSRequire(scope, environment.fileSystem());
             var context = environment.context();
-            var methods = environment.luaMethods();
+            var methods = environment.apiMethods();
             // Lets JSValues convert returned Java objects with script methods (handles, dynamic objects, …).
             JSObjects.install(cx, shim, context, methods);
             for (var api : environment.apis()) {

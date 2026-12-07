@@ -10,17 +10,15 @@
  * {@linkplain dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries#ITEM_STACK in order to provide information about}
  * the selected item:
  *
- * <pre class="language language-lua">{@code
- * local item = turtle.getItemDetail(nil, true)
- * --[[
- * item = {
- *   name = "minecraft:wheat",
- *   displayName = "Wheat",
- *   count = 1,
- *   maxCount = 64,
- *   tags = {},
- * }
- * ]]
+ * <pre class="language language-js">{@code
+ * const item = turtle.getItemDetail(undefined, true);
+ * // item = {
+ * //   name: "minecraft:wheat",
+ * //   displayName: "Wheat",
+ * //   count: 1,
+ * //   maxCount: 64,
+ * //   tags: {},
+ * // }
  * }</pre>
  *
  * <h2>Built-in detail providers</h2>

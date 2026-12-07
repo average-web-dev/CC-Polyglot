@@ -12,9 +12,9 @@ import java.util.Optional;
 import static dev.averagewebdev.ccrhino.api.scripting.ScriptValues.*;
 
 /**
- * A view of a Lua table.
+ * A view of a script object.
  * <p>
- * Much like {@link IArguments}, this allows for convenient parsing of fields from a Lua table.
+ * Much like {@link IArguments}, this allows for convenient parsing of fields from a script object.
  *
  * @param <K> The type of keys in a table, will typically be a wildcard.
  * @param <V> The type of values in a table, will typically be a wildcard.

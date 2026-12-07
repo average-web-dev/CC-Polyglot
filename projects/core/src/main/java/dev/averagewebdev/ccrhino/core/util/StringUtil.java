@@ -108,7 +108,7 @@ public final class StringUtil {
     }
 
     /**
-     * Convert a Java string to a Lua one (using the terminal charset), suitable for pasting into a computer.
+     * Convert a Java string to a script one (using the terminal charset), suitable for pasting into a computer.
      * <p>
      * This removes special characters and strips to the first line of text.
      *

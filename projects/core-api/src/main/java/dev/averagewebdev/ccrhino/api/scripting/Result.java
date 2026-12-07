@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * The outcome of a "can-fail" script action: a success, or a failure carrying a human-readable reason.
  *
  * <p>This is the house convention for operations a script routinely branches on (equipping an upgrade,
- * moving a turtle, …), replacing the Lua {@code (ok, err)} multiple-return idiom.
+ * moving a turtle, …), replacing an {@code (ok, err)} multiple-return idiom.
  * Use {@link #succeed()} / {@link #fail(String)} to build one.
  * Reserve thrown exceptions for genuinely exceptional conditions (misuse, unavailable APIs).
  *

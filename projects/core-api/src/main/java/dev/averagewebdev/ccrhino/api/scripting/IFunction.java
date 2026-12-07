@@ -5,7 +5,7 @@
 package dev.averagewebdev.ccrhino.api.scripting;
 
 /**
- * A function, which can be called from Lua. If you need to return a table of functions, it is recommended to use
+ * A function, which can be called from scripts. If you need to return a table of functions, it is recommended to use
  * an object with {@link ScriptFunction} methods, or implement {@link IDynamicObject}.
  *
  * @see MethodResult#of(Object)
@@ -18,7 +18,7 @@ public interface IFunction {
      *
      * @param arguments The arguments for this function
      * @return The result of calling this function.
-     * @throws ScriptException Upon Lua errors.
+     * @throws ScriptException Upon script errors.
      */
     MethodResult call(IArguments arguments) throws ScriptException;
 

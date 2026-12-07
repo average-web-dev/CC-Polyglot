@@ -13,11 +13,11 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-class JSContext implements IContext {
-    private static final Logger LOG = LoggerFactory.getLogger(JSContext.class);
+class MainThreadContext implements IContext {
+    private static final Logger LOG = LoggerFactory.getLogger(MainThreadContext.class);
     private final Computer computer;
 
-    JSContext(Computer computer) {
+    MainThreadContext(Computer computer) {
         this.computer = computer;
     }
 

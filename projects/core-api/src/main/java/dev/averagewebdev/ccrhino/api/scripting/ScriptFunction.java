@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Used to mark a Java function which is callable from Lua.
+ * Used to mark a Java function which is callable from scripts.
  * <p>
  * Methods annotated with {@link ScriptFunction} must be public final instance methods. They can have any number of
  * parameters, but they must be of the following types:

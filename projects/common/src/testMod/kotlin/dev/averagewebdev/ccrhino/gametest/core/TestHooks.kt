@@ -56,7 +56,7 @@ object TestHooks {
 
     @JvmStatic
     fun init() {
-        ServerContext.luaMachine = ManagedComputers
+        ServerContext.machineFactory = ManagedComputers
         CCRhinoAPI.registerAPIFactory(::TestAPI)
         StructureUtils.testStructuresDir = sourceDir.resolve("structures").toString()
 

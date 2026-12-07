@@ -14,7 +14,7 @@ import kotlin.coroutines.CoroutineContext
 /**
  * An [IMachine] which runs Kotlin functions instead.
  */
-abstract class KotlinMachine(environment: MachineEnvironment) : IMachine, AbstractLuaTaskContext() {
+abstract class KotlinMachine(environment: MachineEnvironment) : IMachine, AbstractScriptTaskContext() {
     override val context: IContext = environment.context
 
     init {

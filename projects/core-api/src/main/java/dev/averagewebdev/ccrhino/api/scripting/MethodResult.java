@@ -11,7 +11,7 @@ import java.nio.ByteBuffer;
 import java.util.*;
 
 /**
- * The result of invoking a Lua method.
+ * The result of invoking a script method.
  * <p>
  * Method results either return a value immediately ({@link #of(Object...)} or yield control to the parent coroutine.
  * When the current coroutine is resumed, we invoke the provided {@link ICallback#resume(Object[])} callback.
@@ -83,7 +83,7 @@ public final class MethodResult {
      * Return a single value immediately.
      * <p>
      * Integers, doubles, floats, strings, booleans, {@link Map}, {@link Collection}s, arrays and {@code null} will be
-     * converted to their corresponding Lua type. {@code byte[]} and {@link ByteBuffer} (its remaining bytes) become a
+     * converted to their corresponding script type. {@code byte[]} and {@link ByteBuffer} (its remaining bytes) become a
      * JS {@code Uint8Array}. {@link IFunction} will be treated as a function.
      * <p>
      * In order to provide a custom object with methods, one may return a {@link IDynamicObject}, or an arbitrary
@@ -100,8 +100,8 @@ public final class MethodResult {
     }
 
     /**
-     * Wait for an event to occur on the computer, suspending the thread until it arises. This method is exactly
-     * equivalent to {@code os.pullEvent()} in lua.
+     * Wait for an event to occur on the computer, suspending the thread until it arises. A {@code terminate}
+     * event ends the wait with a "Terminated" error.
      *
      * @param filter   A specific event to wait for, or null to wait for any event.
      * @param callback The callback to resume with the name of the event that occurred, and any event parameters.
@@ -120,8 +120,8 @@ public final class MethodResult {
 
     /**
      * The same as {@link #pullEvent(String, ICallback)}, except "terminated" events are ignored. Only use this if
-     * you want to prevent program termination, which is not recommended. This method is exactly equivalent to
-     * {@code os.pullEventRaw()} in Lua.
+     * you want to prevent program termination, which is not recommended. A {@code terminate}
+     * event is passed to the callback like any other.
      *
      * @param filter   A specific event to wait for, or null to wait for any event.
      * @param callback The callback to resume with the name of the event that occurred, and any event parameters.
@@ -176,7 +176,7 @@ public final class MethodResult {
     }
 
     /**
-     * Increase the Lua error by a specific amount. One should never need to use this function - it largely exists for
+     * Increase the error level by a specific amount. One should never need to use this function - it largely exists for
      * some CC internal code.
      *
      * @param adjust The amount to increase the level by.

@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  */
 public interface IMedia {
     /**
-     * Get a string representing the label of this item. Will be called via {@code disk.getLabel()} in lua.
+     * Get a string representing the label of this item. Will be called via {@code disk.getLabel()} from scripts.
      *
      * @param registries The currently loaded registries.
      * @param stack      The {@link ItemStack} to inspect.
@@ -35,7 +35,7 @@ public interface IMedia {
     String getLabel(HolderLookup.Provider registries, ItemStack stack);
 
     /**
-     * Set a string representing the label of this item. Will be called vi {@code disk.setLabel()} in lua.
+     * Set a string representing the label of this item. Will be called via {@code disk.setLabel()} from scripts.
      *
      * @param stack The {@link ItemStack} to modify.
      * @param label The string to set the label to.

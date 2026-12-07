@@ -10,7 +10,7 @@ import java.io.Serial;
 import java.util.Map;
 
 /**
- * An exception representing an error in Lua, like that raised by the {@code error()} function.
+ * An exception representing an error in a script, thrown to the calling script as a JavaScript {@code Error}.
  */
 public class ScriptException extends Exception {
     @Serial
@@ -58,7 +58,7 @@ public class ScriptException extends Exception {
     }
 
     /**
-     * Whether a level was explicitly specified when constructing. If a level is not provided, the Lua runtime may
+     * Whether a level was explicitly specified when constructing. If a level is not provided, the script runtime may
      * attempt to pick the most suitable one.
      *
      * @return Whether this has an explicit level.

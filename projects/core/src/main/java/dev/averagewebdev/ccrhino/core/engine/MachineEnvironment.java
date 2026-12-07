@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param metrics      A sink to submit metrics to.
  * @param timeout      The current timeout state. This should be used by the machine to interrupt its execution.
  * @param apis         APIs to expose to scripts. Each API is registered under all names in {@link IComputerAPI#getNames()}.
- * @param luaMethods   A {@link MethodSupplier} to find methods on returned values.
+ * @param apiMethods   A {@link MethodSupplier} to find methods on returned values.
  * @param hostString   A {@linkplain GlobalEnvironment#getHostString() host string} to identify the current environment.
  * @param fileSystem   The computer's filesystem, used by {@code require()} to load modules. May be null in tests.
  * @param scheduleTick Called by the machine when it has internal pending work (microtasks, setImmediate) that must
@@ -36,7 +36,7 @@ public record MachineEnvironment(
     MetricsObserver metrics,
     TimeoutState timeout,
     Iterable<IComputerAPI> apis,
-    MethodSupplier<ApiMethod> luaMethods,
+    MethodSupplier<ApiMethod> apiMethods,
     String hostString,
     @Nullable FileSystem fileSystem,
     Runnable scheduleTick,

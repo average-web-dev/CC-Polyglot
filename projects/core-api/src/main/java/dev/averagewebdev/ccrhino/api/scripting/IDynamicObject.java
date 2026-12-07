@@ -7,7 +7,7 @@ package dev.averagewebdev.ccrhino.api.scripting;
 import dev.averagewebdev.ccrhino.api.peripheral.IDynamicPeripheral;
 
 /**
- * An interface for representing custom objects returned by peripherals or other Lua objects.
+ * An interface for representing custom objects returned by peripherals or other script objects.
  * <p>
  * Generally, one does not need to implement this type - it is sufficient to return an object with some methods
  * annotated with {@link ScriptFunction}. {@link IDynamicObject} is useful when you wish your available methods to
@@ -26,7 +26,7 @@ public interface IDynamicObject {
     /**
      * Called when a user calls one of the methods that this object implements.
      *
-     * @param context   The context of the currently running lua thread. This can be used to wait for events
+     * @param context   The context of the currently running computer thread. This can be used to wait for events
      *                  or otherwise yield.
      * @param method    An integer identifying which method index from {@link #getMethodNames()} the computer wishes
      *                  to call.

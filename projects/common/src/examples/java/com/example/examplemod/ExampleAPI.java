@@ -10,15 +10,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * An example API that will be available on every turtle. This demonstrates both registering an API, and how to write
- * Lua-facing functions.
+ * script-facing functions.
  * <p>
  * This API is not available as a global (as {@link #getNames() returns nothing}), but is instead accessible via
  * {@code require} (see {@link #getModuleName()}).
  *
  * <h2>Example</h2>
- * <pre class="language language-lua">{@code
- * local my_api = require("example.my_api")
- * print("Turtle is facing " .. my_api.getDirection())
+ * <pre class="language language-js">{@code
+ * const myApi = require("example.my_api");
+ * console.log("Turtle is facing " + myApi.getDirection());
  * }</pre>
  */
 public class ExampleAPI implements IComputerAPI {
@@ -50,7 +50,7 @@ public class ExampleAPI implements IComputerAPI {
     }
 
     /**
-     * A Lua-facing function function that returns the direction the turtle is facing.
+     * A script-facing function that returns the direction the turtle is facing.
      *
      * @return The turtle's direction.
      */
@@ -60,7 +60,7 @@ public class ExampleAPI implements IComputerAPI {
     }
 
     /**
-     * A Lua-facing function using {@link Coerced}. Unlike a {@link ScriptFunction} taking a raw {@link String}, this will
+     * A script-facing function using {@link Coerced}. Unlike a {@link ScriptFunction} taking a raw {@link String}, this will
      * accept any value, and convert it to a string.
      *
      * @param myString The value to write.

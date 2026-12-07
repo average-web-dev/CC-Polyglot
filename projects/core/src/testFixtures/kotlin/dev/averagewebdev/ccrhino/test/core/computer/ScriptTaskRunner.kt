@@ -14,7 +14,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-class ScriptTaskRunner : AbstractLuaTaskContext() {
+class ScriptTaskRunner : AbstractScriptTaskContext() {
     private val apis = mutableListOf<IComputerAPI>()
 
     val environment: IAPIEnvironment = object : BasicApiEnvironment(BasicEnvironment()) {

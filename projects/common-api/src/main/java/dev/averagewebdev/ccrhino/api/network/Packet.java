@@ -11,7 +11,7 @@ package dev.averagewebdev.ccrhino.api.network;
  * @param channel      The channel to send the packet along. Receiving devices should only process packets from on
  *                     channels they are listening to.
  * @param replyChannel The channel to reply on.
- * @param payload      The contents of this packet. This should be a "valid" Lua object, safe for queuing as an
+ * @param payload      The contents of this packet. This should be a "valid" script value, safe for queuing as an
  *                     event or returning from a peripheral call.
  * @param sender       The object which sent this packet.
  * @see PacketSender

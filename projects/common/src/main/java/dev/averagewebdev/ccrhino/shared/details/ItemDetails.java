@@ -119,7 +119,7 @@ public class ItemDetails {
     }
 
     /**
-     * Converts a Mojang enchant map to a Lua list.
+     * Converts a Mojang enchant map to a script list.
      *
      * @param rawEnchants The raw NBT list of enchantments
      * @param enchants    The enchantment map to add it to.

@@ -36,7 +36,7 @@ public class FileSystemTest {
      * Ensures writing a file truncates it.
      *
      * @throws FileSystemException When the file system cannot be constructed.
-     * @throws ScriptException        When Lua functions fail.
+     * @throws ScriptException        When script functions fail.
      * @throws IOException         When reading and writing from strings
      */
     @Test

@@ -26,13 +26,13 @@ public interface IArguments {
      * Get the argument at the specific index. The returned value must obey the following conversion rules:
      *
      * <ul>
-     *   <li>Lua values of type "string" will be represented by a {@link String}.</li>
-     *   <li>Lua values of type "number" will be represented by a {@link Number}.</li>
-     *   <li>Lua values of type "boolean" will be represented by a {@link Boolean}.</li>
-     *   <li>Lua values of type "table" will be represented by a {@link Map}.</li>
+     *   <li>Script strings will be represented by a {@link String}.</li>
+     *   <li>Script numbers will be represented by a {@link Number}.</li>
+     *   <li>Script booleans will be represented by a {@link Boolean}.</li>
+     *   <li>Script objects and arrays will be represented by a {@link Map}.</li>
      *   <li>Binary data (a JS {@code Uint8Array}, any other typed array, {@code DataView} or {@code ArrayBuffer}) will
      *   be represented by a read-only {@link ByteBuffer} holding a copy of its bytes.</li>
-     *   <li>Lua values of any other type will be represented by a {@code null} value.</li>
+     *   <li>Script values of any other type will be represented by a {@code null} value.</li>
      * </ul>
      *
      * @param index The argument number.
@@ -157,10 +157,10 @@ public interface IArguments {
     }
 
     /**
-     * Get the argument, converting it to a string by following Lua conventions.
+     * Get the argument, converting it to a string by following script conventions.
      * <p>
-     * Unlike {@code Objects.toString(arguments.get(i))}, this may follow Lua's string formatting, so {@code nil} will be
-     * converted to {@code "nil"} and tables/functions will use their original hash.
+     * Unlike {@code Objects.toString(arguments.get(i))}, this may follow the script's string formatting, so {@code null} will be
+     * converted to {@code "null"} and tables/functions will use their original hash.
      *
      * @param index The argument number.
      * @return The argument's representation as a string.
@@ -488,7 +488,7 @@ public interface IArguments {
     /**
      * Mark these arguments as escaping the scope of the current function call.
      * <p>
-     * Some {@link IArguments} implementations provide a view over the underlying Lua data structures, allowing for
+     * Some {@link IArguments} implementations provide a view over the underlying script data structures, allowing for
      * zero-copy implementations of some methods (such as {@link #getTableUnsafe(int)} or {@link #getBytes(int)}).
      * However, this means the arguments can only be accessed inside the current function call.
      * <p>

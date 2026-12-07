@@ -18,18 +18,18 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 
 /**
- * The context for tasks which consume Lua objects.
+ * The context for tasks which consume script objects.
  *
  * This provides helpers for converting CC's callback-based code into a more direct style based on Kotlin coroutines.
  */
 interface ScriptTaskContext {
-    /** The current Lua context, to be passed to method calls. */
+    /** The current script context, to be passed to method calls. */
     val context: IContext
 
     /** Get a registered API. */
     fun <T : IComputerAPI> getApi(api: Class<T>): T
 
-    /** Pull a Lua event */
+    /** Pull an event */
     suspend fun pullEvent(event: String? = null): Array<out Any?>
 
     suspend fun pullEventOrTimeout(timeout: Duration, event: String? = null): Array<out Any?>? =
@@ -84,7 +84,7 @@ interface ScriptTaskContext {
 /** Get a registered API. */
 inline fun <reified T : IComputerAPI> ScriptTaskContext.getApi(): T = getApi(T::class.java)
 
-abstract class AbstractLuaTaskContext : ScriptTaskContext, AutoCloseable {
+abstract class AbstractScriptTaskContext : ScriptTaskContext, AutoCloseable {
     private val isReceiving = AtomicBoolean(false)
     private val eventStream: Channel<Event> = Channel(Channel.UNLIMITED)
     private val apis = mutableMapOf<Class<out IComputerAPI>, IComputerAPI>()

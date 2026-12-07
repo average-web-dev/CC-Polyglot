@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 /**
- * Represents a Lua object which is stored as a global variable on computer startup. This must either provide
+ * Represents a script object which is stored as a global variable on computer startup. This must either provide
  * {@link ScriptFunction} annotated functions or implement {@link IDynamicObject}.
  * <p>
  * Before implementing this interface, consider alternative methods of providing methods. It is generally preferred

@@ -17,7 +17,7 @@ import java.nio.ByteBuffer;
 /**
  * A client-side websocket, which can be used to send messages to a remote server.
  * <p>
- * {@link WebsocketHandle} wraps this into a Lua-compatible interface.
+ * {@link WebsocketHandle} wraps this into a script-facing interface.
  */
 public interface WebsocketClient extends Closeable {
     String SUCCESS_EVENT = "websocket_success";
