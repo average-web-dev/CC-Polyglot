@@ -1135,7 +1135,21 @@ Accept: they adapt to the terminal size, work with keyboard (and mouse where it 
 - [ ] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
   computer storage in the world save, network channels / payload ids, key mappings, creative tab, commands
   (`/computercraft` → `/cc_rhino`), tags, data packs, the Modrinth project id and version scheme
-- [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history)
+- [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
+  removal, tag the last commit that still has it as `lua-rom-last` (ROM, `test-rom`, easy to restore later, e.g. as a
+  reference for #33)
+
+Decided for M11 (2026-12-07):
+- **Lua leftovers in names go** while every file is touched anyway: `ServerContext.luaMachine` → `machineFactory`,
+  `MachineEnvironment.luaMethods` → `apiMethods`, `JSContext` (the main-thread context) → `MainThreadContext`, and
+  Lua wording in the javadoc (`MethodResult`, `ScriptFunction`, …).
+- **Treasure disks are removed** (item, media, loot entries, `loot_test`): they mount `computercraft:lua/treasure`,
+  which this repository does not have, so they are empty today. JS treasure disks may come back later as their own
+  issue.
+- **No world migration:** the new ids (`cc_rhino:computer`, …) drop computers and turtles from existing CC: Rhino
+  worlds; only development worlds exist so far. Noted in the changelog; an id remapping on load can follow once there
+  are player worlds.
+- Multiple runtimes per computer are out of scope (a feasibility study exists; nothing is prepared for it in M11).
 
 Accept: both mods in one Forge and one Fabric instance (dev run with CC: Tweaked as a runtime dependency): both kinds
 of computer work in one world, their files and ids are separate, no log warnings about duplicate registrations;
