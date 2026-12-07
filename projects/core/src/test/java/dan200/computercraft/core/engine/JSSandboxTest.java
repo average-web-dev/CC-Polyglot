@@ -57,7 +57,9 @@ public class JSSandboxTest {
         "DOMException", "Event", "CustomEvent", "EventTarget", "AbortController", "AbortSignal",
         "URL", "URLSearchParams", "structuredClone",
         "fetch", "Request", "Response", "Headers",
-        "WebSocket", "MessageEvent", "CloseEvent"
+        "WebSocket", "MessageEvent", "CloseEvent",
+        // Audio (M9)
+        "Audio", "MediaError"
     );
 
     private static final String INTERNAL = JSMethodBridge.INTERNAL_ERROR_MESSAGE;

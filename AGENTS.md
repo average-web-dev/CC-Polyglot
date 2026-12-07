@@ -160,6 +160,7 @@ part of `assemble`.
 | Engine unit tests (`JSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dan200/computercraft/core/engine/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
+| Audio (M9, #74): `Audio` (HTML media element, global, lazy), `audio` / `audio/promises` (notes, sounds, `speakers`), `audio/dfpwm` (streaming `Encoder` / `Decoder` over `internal/codec`), programs `speaker` / `dj` | `src/ts/rom/lib/internal/audio.ts` (player: feeding with back-pressure from `speaker_audio_empty`, sessions, keep-alive + owner-dead stop), `internal/audio_track.ts` (DFPWM / WAV tracks, magic-byte rejection), `rom/lib/audio.ts`, `audio/promises.ts`, `audio/dfpwm.ts`, `rom/os/bin/{speaker,dj}.ts`; types `src/ts/types/audio.d.ts`; tests `src/test/ts/stdio/audio.ts` (`StdioLibraryTest.audio`, fakes `FakeSpeaker` / `FakeDrive`), `StdioAudioTest` (TerminalHarness: Ctrl+C, detach), gametests `Audio_Test` + `testMod/ts/computer/tests/audio_test.*` |
 | Gametest mod (TS test programs in `ts/computer/`, structures, Kotlin tests) | `projects/common/src/testMod/` |
 
 ## Runtime model (short)
@@ -170,7 +171,7 @@ part of `assemble`.
   objects; the list is pinned by `JSSandboxTest.BIOS_GLOBALS`). The web-standard globals (M2, #67: `TextEncoder`,
   `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`, `DOMException`, `Event`, `CustomEvent`, `EventTarget`,
   `AbortController`, `AbortSignal`, `structuredClone`, `fetch`, `Request`, `Response`, `Headers`, `WebSocket`,
-  `MessageEvent`, `CloseEvent`, and the ES2026 `Uint8Array` base64 / hex methods) are installed **lazily** by the same
+  `MessageEvent`, `CloseEvent`, `Audio` and `MediaError` (M9), and the ES2026 `Uint8Array` base64 / hex methods) are installed **lazily** by the same
   file: an accessor that `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value (add a
   new one with `lazyGlobals(…)` there, to `JSSandboxTest.BIOS_GLOBALS` and `types/web.d.ts`). They follow the web
   standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). `fetch` and `WebSocket` sit on

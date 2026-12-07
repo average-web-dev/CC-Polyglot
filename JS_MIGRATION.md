@@ -1101,9 +1101,9 @@ Accept: TerminalHarness tests per program, reading stdin when no file is given, 
 
 ### M9 — Audio
 
-- [ ] **17.35** `audio/dfpwm` (streaming `Encoder` / `Decoder` over the native codec)
-- [ ] **17.36** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
-- [ ] **17.37** `speaker`, `dj`
+- [x] **17.35** `audio/dfpwm` (streaming `Encoder` / `Decoder` over the native codec)
+- [x] **17.36** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
+- [x] **17.37** `speaker`, `dj`
 
 Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming never blocks the caller.
 

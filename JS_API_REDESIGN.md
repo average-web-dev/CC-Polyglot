@@ -903,12 +903,38 @@ network reports the cable path's length), so GPS ignores answers that came over 
 
 ### Audio (M9)
 
-- **`Audio`** (HTML media element API, global): `new Audio(src?)` with a path, URL or `Uint8Array` (DFPWM; maybe
-  WAV/PCM), `play()` → `Promise<void>`, `pause()`, `currentTime`, `duration`, `volume` (0–1), `loop`, `paused`,
-  `ended`, events `play`/`pause`/`ended`/`error`; option or property to choose the speaker(s) (default: all
-  speakers, kept in sync). Streaming runs in the background.
-- **`audio`** module: `playNote(instrument, { pitch, volume, speaker })`, `playSound(name, …)`, and the codec
-  `audio/dfpwm` (`encode(pcm)`, `decode(bytes)`, streaming `Encoder`/`Decoder`).
+Implemented (`src/ts/types/audio.d.ts`):
+
+- **`Audio`** (HTML media element API, global; also `audio.Audio`): `new Audio(src?, { speakers? })` with a path
+  (relative to the working directory at the time it is set), an `http(s)` URL (fetched) or bytes (`Uint8Array` /
+  `ArrayBuffer`, also `srcObject`). Formats: DFPWM (headerless) and PCM WAV, 8-bit or 16-bit, **mono, 48 kHz** (what
+  the speaker plays without conversion; any other WAV, Ogg, FLAC, MP3, MP4 are rejected by their magic bytes with a
+  hint to convert, `error` with `MEDIA_ERR_SRC_NOT_SUPPORTED`). `play()` → `Promise<void>` (resolves when the speakers
+  have the first audio; rejects with `NotSupportedError` for no / bad source or no speaker, `AbortError` for `pause()`
+  or a new source), `pause()`, `load()`, `currentTime` (settable: continues from there), `duration`, `volume` (0–1,
+  `IndexSizeError` outside; the speaker's volume, applied to the next chunk), `muted`, `loop`, `paused`, `ended`,
+  `readyState`, `error` (`MediaError`), `speakers` (ids; empty = every speaker), events `loadstart`, `durationchange`,
+  `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `play`, `playing`, `pause`, `timeupdate` (every 250 ms
+  while playing), `ended`, `volumechange`, `seeking`, `seeked`, `error` (+ `on…` properties). `playbackRate` is always 1.
+- Streaming never blocks the caller: chunks of 64 Ki samples are decoded and given to **all** speakers of a play in the
+  same moment (so several speakers stay in sync); a speaker that is full (`Audio buffer is full`) is waited for with
+  `speaker_audio_empty`, through `peripheral/promises`. A playing `Audio` holds a keep-alive handle (and a ref'd timer)
+  until it ends or is paused; when its program ends (Ctrl+C, `process.exit`, an error) the engine's owner-dead hook
+  stops the speakers. `pause()`/seek stop the speakers; the next run waits for the speaker to apply the stop.
+- `play()` at the end of the sound starts over (as in HTML); a source without samples is `NotSupportedError`. Only a
+  source that cannot be loaded locks `play()` (until a new `src`); a playback error (a detached speaker, `MEDIA_ERR_ABORTED`)
+  just fires `error`, and `play()` works again once a speaker is there. A detached speaker is dropped at once.
+- Limits: a file or response body is read completely before it plays (only decoding is streamed; the engine's `ArrayBuffer`
+  limit applies). No arbitration: two `Audio` objects / programs on one speaker interleave, and `pause()` of one stops what
+  the other plays. Ctrl+Z (SIGTSTP) does not stop the speakers: they play their buffer out and go silent, and the sound
+  goes on from the next chunk after `fg`; `paused` stays false.
+- **`audio`** module (`audio/promises` too): `speakers(spec?)` (ids), `playNote(instrument, { pitch = 12, volume = 1,
+  speakers })`, `playSound(name, { pitch, volume, speakers })` → `Result` (the first failure of the speakers, all
+  called in the same tick), `stop({ speakers })`; `Audio`, `MediaError`. Throws `ERR_NO_SPEAKER` for no / a wrong speaker.
+- **`audio/dfpwm`**: `Encoder` (`encode(Int8Array)` — samples that do not fill a byte wait for the next call —,
+  `flush()`), `Decoder` (`decode(Uint8Array)` → `Int8Array`), one-shot `encode` / `decode`, `SAMPLE_RATE`.
+- Programs `speaker` (`play <file|url>`, `note`, `sound`, `stop`, `list`; `-s/--speaker` repeatable, `-v`, `-p`) and
+  `dj` (`play` / `stop` for the music disc in a drive) in `/rom/os/bin`.
 
 ### Program metadata and argument parsing (M7, #79)
 

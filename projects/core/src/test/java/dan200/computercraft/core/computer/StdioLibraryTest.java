@@ -4,6 +4,8 @@
 
 package dan200.computercraft.core.computer;
 
+import dan200.computercraft.core.apis.FakeDrive;
+import dan200.computercraft.core.apis.FakeSpeaker;
 import dan200.computercraft.core.apis.PeripheralAPITest;
 import dan200.computercraft.core.filesystem.MemoryMount;
 import org.junit.jupiter.api.Test;
@@ -160,6 +162,18 @@ class StdioLibraryTest {
         run("peripheral.js", x -> {
             x.getEnvironment().setPeripheral(ComputerSide.TOP, new PeripheralAPITest.Hub());
             x.getEnvironment().setPeripheral(ComputerSide.LEFT, new PeripheralAPITest.Thing("left"));
+        });
+    }
+
+    /** audio/dfpwm, the audio module and the global Audio on two fake speakers (M9). */
+    @Test
+    void audio() {
+        run("audio.js", x -> {
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeSpeaker(20));
+            x.getEnvironment().setPeripheral(ComputerSide.RIGHT, new FakeSpeaker(60));
+            x.getEnvironment().setPeripheral(ComputerSide.TOP, new FakeDrive("C418 - far"));
+            x.getEnvironment().setPeripheral(ComputerSide.BOTTOM, new FakeDrive(null));
+            x.getEnvironment().setPeripheral(ComputerSide.FRONT, new FakeDrive("Other disc"));
         });
     }
 

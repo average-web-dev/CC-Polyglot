@@ -228,7 +228,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         }
 
         // Check if the note exists
-        if (instrument == null) throw new ScriptException("Invalid instrument, \"" + instrument + "\"!");
+        if (instrument == null) throw new ScriptException("Invalid instrument, \"" + instrumentA + "\"!");
 
         synchronized (pendingNotes) {
             if (pendingNotes.size() >= Config.maxNotesPerTick) return Result.fail("Too many notes");

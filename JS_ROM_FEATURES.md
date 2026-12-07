@@ -258,8 +258,9 @@ that dig and fight, `Stop`), `internal/equip.ts`.
 #### M9 — audio
 
 - **`speaker`** `play <file|url> [--speaker id] [--volume v]`, `note <instrument> [pitch]`, `sound <name>`, `stop`;
-  DFPWM (and 8-bit mono 48 kHz WAV if decided); other formats are rejected by their magic bytes.
-- **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives.
+  DFPWM and PCM WAV (8/16-bit, mono, 48 kHz); other formats are rejected by their magic bytes with a hint to convert.
+  Implemented as `Audio` over all speakers (or `--speaker` ones), ended by Ctrl+C. `speaker list` lists the speakers.
+- **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives (no drive named: the only one with a disc / every drive).
 
 #### M10 — games (`/rom/games`)
 
