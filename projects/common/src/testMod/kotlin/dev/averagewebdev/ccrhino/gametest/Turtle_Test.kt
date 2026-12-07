@@ -874,8 +874,14 @@ class Turtle_Test {
 
             setChargeRate(ComputerSide.FRONT, 50)
             val before = turtle.energy
-            sleep(200.milliseconds)
-            val gained = turtle.energy - before
+            // Poll rather than sleeping a fixed time: on a loaded CI runner a few hundred milliseconds may pass
+            // without a server tick.
+            var gained = 0
+            for (i in 0 until 100) {
+                sleep(50.milliseconds)
+                gained = turtle.energy - before
+                if (gained > 0) break
+            }
             assertTrue(gained > 0 && gained % 50 == 0, "Charged at 50 FE/t (gained $gained FE)")
 
             setChargeRate(ComputerSide.FRONT, 0)
