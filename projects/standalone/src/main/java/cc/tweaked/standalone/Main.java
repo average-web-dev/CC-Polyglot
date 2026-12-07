@@ -329,7 +329,7 @@ public class Main {
         }
 
         // Load the font texture and bind it.
-        var fontTexture = gl.loadTexture("assets/computercraft/textures/gui/term_font.png");
+        var fontTexture = gl.loadTexture("assets/cc_rhino/textures/gui/term_font.png");
         glBindTextureUnit(TEXTURE_FONT, fontTexture);
 
         // Create a texture and backing buffer for our TBO and bind it.

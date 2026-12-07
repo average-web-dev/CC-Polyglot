@@ -195,7 +195,7 @@ class BlockModelProvider {
 
         generators.modelOutput.accept(getModelLocation(block.asItem()), () -> {
             var out = new JsonObject();
-            out.addProperty("loader", "computercraft:turtle");
+            out.addProperty("loader", "cc_rhino:turtle");
             out.addProperty("model", model.toString());
             return out;
         });

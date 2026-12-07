@@ -54,16 +54,16 @@ public final class CommandCCRhino {
     public static final UUID SYSTEM_UUID = new UUID(0, 0);
 
     /**
-     * The client-side command to open the folder. Ideally this would live under the main {@code computercraft}
+     * The client-side command to open the folder. Ideally this would live under the main {@code ccrhino}
      * namespace, but unfortunately that overrides commands, rather than merging them.
      */
-    public static final String CLIENT_OPEN_FOLDER = "computercraft-computer-folder";
+    public static final String CLIENT_OPEN_FOLDER = "cc_rhino-computer-folder";
 
     private CommandCCRhino() {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(choice("computercraft")
+        dispatcher.register(choice("ccrhino")
             .then(literal("dump")
                 .requires(ModRegistry.Permissions.PERMISSION_DUMP)
                 .executes(c -> dump(c.getSource()))
@@ -191,7 +191,7 @@ public final class CommandCCRhino {
         }
 
         var didShutdown = shutdown;
-        source.sendSuccess(() -> Component.translatable("commands.computercraft.shutdown.done", didShutdown, computers.size()), false);
+        source.sendSuccess(() -> Component.translatable("commands.cc_rhino.shutdown.done", didShutdown, computers.size()), false);
         return shutdown;
     }
 
@@ -210,7 +210,7 @@ public final class CommandCCRhino {
         }
 
         var didOn = on;
-        source.sendSuccess(() -> Component.translatable("commands.computercraft.turn_on.done", didOn, computers.size()), false);
+        source.sendSuccess(() -> Component.translatable("commands.cc_rhino.turn_on.done", didOn, computers.size()), false);
         return on;
     }
 
@@ -259,7 +259,7 @@ public final class CommandCCRhino {
      */
     private static int view(CommandSourceStack source, ServerComputer computer) throws CommandSyntaxException {
         PlatformHelper.get().openMenu(
-            source.getPlayerOrException(), Component.translatable("gui.computercraft.view_computer"),
+            source.getPlayerOrException(), Component.translatable("gui.cc_rhino.view_computer"),
             (id, player, entity) -> new ComputerMenuWithoutInventory(ModRegistry.Menus.COMPUTER.get(), id, player, p -> true, computer),
             new ComputerContainerData(computer, new ItemStack(ModRegistry.Items.COMPUTER_NORMAL.get()))
         );
@@ -275,10 +275,10 @@ public final class CommandCCRhino {
     private static int trackStart(CommandSourceStack source) {
         getMetricsInstance(source).start();
 
-        var stopCommand = "/computercraft track stop";
+        var stopCommand = "/ccrhino track stop";
         source.sendSuccess(() -> Component.translatable(
-            "commands.computercraft.track.start.stop",
-            link(text(stopCommand), stopCommand, Component.translatable("commands.computercraft.track.stop.action"))
+            "commands.cc_rhino.track.start.stop",
+            link(text(stopCommand), stopCommand, Component.translatable("commands.cc_rhino.track.stop.action"))
         ), false);
         return 1;
     }
@@ -339,7 +339,7 @@ public final class CommandCCRhino {
                 out.append(" ").append(link(
                     text("\u261b"),
                     makeComputerCommand("tp", computer),
-                    Component.translatable("commands.computercraft.tp.action")
+                    Component.translatable("commands.cc_rhino.tp.action")
                 ));
             }
 
@@ -347,7 +347,7 @@ public final class CommandCCRhino {
                 out.append(" ").append(link(
                     text("\u20e2"),
                     makeComputerCommand("view", computer),
-                    Component.translatable("commands.computercraft.view.action")
+                    Component.translatable("commands.cc_rhino.view.action")
                 ));
             }
         }
@@ -365,7 +365,7 @@ public final class CommandCCRhino {
             return link(
                 position(computer.getPosition()),
                 makeComputerCommand("tp", computer),
-                Component.translatable("commands.computercraft.tp.action")
+                Component.translatable("commands.cc_rhino.tp.action")
             );
         } else {
             return position(computer.getPosition());
@@ -379,7 +379,7 @@ public final class CommandCCRhino {
         return clientLink(
             text("\u270E"),
             "/" + CLIENT_OPEN_FOLDER + " " + id,
-            Component.translatable("commands.computercraft.dump.open_path")
+            Component.translatable("commands.cc_rhino.dump.open_path")
         );
     }
 
@@ -394,7 +394,7 @@ public final class CommandCCRhino {
         timings.sort(Comparator.<ComputerMetrics, Long>comparing(x -> x.get(sortField.metric(), sortField.aggregate())).reversed());
 
         var headers = new Component[1 + fields.size()];
-        headers[0] = Component.translatable("commands.computercraft.track.dump.computer");
+        headers[0] = Component.translatable("commands.cc_rhino.track.dump.computer");
         for (var i = 0; i < fields.size(); i++) headers[i + 1] = fields.get(i).displayName();
         var table = new TableBuilder("Metrics", headers);
 

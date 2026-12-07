@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  * A config file which the user can modify.
  */
 public abstract class ConfigFile {
-    public static final String TRANSLATION_PREFIX = "gui.computercraft.config.";
+    public static final String TRANSLATION_PREFIX = "gui.cc_rhino.config.";
     public static final Splitter SPLITTER = Splitter.on('.');
 
     /**

@@ -27,12 +27,12 @@
         {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
-        {pos: [1, 1, 2], state: "computercraft:disk_drive{facing:north,state:full}", nbt: {Item: {Count: 1b, id: "computercraft:disk", tag: {Color: 123456, DiskId: 123}}, id: "computercraft:disk_drive"}},
-        {pos: [3, 1, 2], state: "computercraft:disk_drive{facing:north,state:empty}", nbt: {id: "computercraft:disk_drive"}}
+        {pos: [1, 1, 2], state: "cc_rhino:disk_drive{facing:north,state:full}", nbt: {Item: {Count: 1b, id: "cc_rhino:disk", tag: {Color: 123456, DiskId: 123}}, id: "cc_rhino:disk_drive"}},
+        {pos: [3, 1, 2], state: "cc_rhino:disk_drive{facing:north,state:empty}", nbt: {id: "cc_rhino:disk_drive"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "computercraft:disk_drive{facing:north,state:full}"
+        "cc_rhino:disk_drive{facing:north,state:full}"
     ]
 }

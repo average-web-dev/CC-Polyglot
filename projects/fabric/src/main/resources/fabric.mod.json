@@ -1,19 +1,21 @@
 {
     "schemaVersion": 1,
-    "id": "computercraft",
+    "id": "cc_rhino",
     "name": "CC: Rhino",
     "version": "${version}",
     "description": "CC: Rhino is a fork of CC: Tweaked that runs in-game computers on a Rhino JavaScript engine instead of Lua.",
     "license": "ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)",
     "icon": "pack.png",
     "contact": {
-        "homepage": "https://tweaked.cc/",
-        "issues": "https://github.com/cc-tweaked/cc-tweaked/issues"
+        "homepage": "https://github.com/average-web-dev/CC-Rhino",
+        "sources": "https://github.com/average-web-dev/CC-Rhino",
+        "issues": "https://github.com/average-web-dev/CC-Rhino/issues"
     },
     "authors": [
         "Daniel Ratcliffe",
         "Aaron Mills",
-        "SquidDev"
+        "SquidDev",
+        "average-web-dev"
     ],
     "environment": "*",
     "entrypoints": {
@@ -34,10 +36,10 @@
         ]
     },
     "mixins": [
-        "computercraft.mixins.json",
-        "computercraft.fabric.mixins.json",
+        "cc_rhino.mixins.json",
+        "cc_rhino.fabric.mixins.json",
         {
-            "config": "computercraft-client.fabric.mixins.json",
+            "config": "cc_rhino-client.fabric.mixins.json",
             "environment": "client"
         }
     ],
@@ -46,5 +48,5 @@
         "fabric-api": ">=0.116.12",
         "minecraft": "=1.21.1"
     },
-    "accessWidener": "computercraft.accesswidener"
+    "accessWidener": "cc_rhino.accesswidener"
 }

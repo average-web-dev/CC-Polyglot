@@ -468,7 +468,7 @@ class Turtle_Test {
                 .assertResult(true, message = "Used item on cauldron")
             val newDetails = getTurtleItemDetail(1, true)
 
-            assertEquals("computercraft:turtle_normal", newDetails["name"], "Still a turtle")
+            assertEquals("cc_rhino:turtle_normal", newDetails["name"], "Still a turtle")
             assertNotEquals(details["nbt"], newDetails["nbt"], "Colour should have changed")
         }
     }
@@ -770,7 +770,7 @@ class Turtle_Test {
             running = true
             while (true) {
                 val event = pullEvent()
-                TestHooks.LOG.info("[{}] Got event {} at tick {}", testInfo, event[0], testInfo.`computercraft$getTick`())
+                TestHooks.LOG.info("[{}] Got event {} at tick {}", testInfo, event[0], testInfo.`cc_rhino$getTick`())
                 if (event[0] == "peripheral" || event[0] == "peripheral_detach") {
                     // The device ids are assigned at run time: the old device goes, a new one comes.
                     events.add(event[0] as String)
@@ -782,7 +782,7 @@ class Turtle_Test {
 
             turtle.forward().awaitValue().assertResult(true, message = "Moved turtle forward")
             turtle.back().awaitValue().assertResult(true, message = "Moved turtle forward")
-            TestHooks.LOG.info("[{}] Finished turtle at {}", testInfo, testInfo.`computercraft$getTick`())
+            TestHooks.LOG.info("[{}] Finished turtle at {}", testInfo, testInfo.`cc_rhino$getTick`())
         }
         thenWaitUntil {
             val expected = listOf("peripheral_detach", "peripheral")

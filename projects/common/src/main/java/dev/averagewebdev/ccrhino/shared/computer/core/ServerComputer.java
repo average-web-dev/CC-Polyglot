@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 public class ServerComputer implements ComputerEnvironment {
-    public static final ComputerComponent<MetricsObserver> METRICS = ComputerComponent.create("computercraft", "metrics");
+    public static final ComputerComponent<MetricsObserver> METRICS = ComputerComponent.create("cc_rhino", "metrics");
 
     private final UUID instanceUUID = UUID.randomUUID();
 

@@ -119,7 +119,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
                 .requires(ingredients.redstone())
                 .requires(Items.PAPER)
                 .requires(DyeItem.byColor(ofColour(colour)))
-                .group("computercraft:disk")
+                .group("cc_rhino:disk")
                 .unlockedBy("has_drive", inventoryChange(ModRegistry.Items.DISK_DRIVE.get()))
                 .build(ImpostorShapelessRecipe::new)
                 .save(output, ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, "disk_" + (colour.ordinal() + 1)));

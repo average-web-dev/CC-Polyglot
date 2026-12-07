@@ -1,0 +1,12 @@
+{
+  "parent": "cc_rhino:block/turtle_base",
+  "textures": {
+    "back": "cc_rhino:block/turtle_normal_back",
+    "backpack": "cc_rhino:block/turtle_normal_backpack",
+    "bottom": "cc_rhino:block/turtle_normal_bottom",
+    "front": "cc_rhino:block/turtle_normal_front",
+    "left": "cc_rhino:block/turtle_normal_left",
+    "right": "cc_rhino:block/turtle_normal_right",
+    "top": "cc_rhino:block/turtle_normal_top"
+  }
+}

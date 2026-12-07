@@ -24,7 +24,7 @@ import java.util.function.Function;
 /**
  * A model loader for turtle item models.
  * <p>
- * This reads in the associated model file (typically {@code computercraft:block/turtle_xxx}) and wraps it in a
+ * This reads in the associated model file (typically {@code cc_rhino:block/turtle_xxx}) and wraps it in a
  * {@link TurtleModel}.
  */
 public final class TurtleModelLoader implements IGeometryLoader<TurtleModelLoader.Unbaked> {

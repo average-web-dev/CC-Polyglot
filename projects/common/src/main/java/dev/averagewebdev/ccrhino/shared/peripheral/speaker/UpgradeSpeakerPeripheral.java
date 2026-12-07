@@ -13,7 +13,7 @@ import dev.averagewebdev.ccrhino.shared.network.server.ServerNetworking;
  * A speaker peripheral which is used on an upgrade, and so is only attached to one computer.
  */
 public abstract class UpgradeSpeakerPeripheral extends SpeakerPeripheral {
-    public static final String ADJECTIVE = "upgrade.computercraft.speaker.adjective";
+    public static final String ADJECTIVE = "upgrade.cc_rhino.speaker.adjective";
 
     @Override
     public void detach(IComputerAccess computer) {

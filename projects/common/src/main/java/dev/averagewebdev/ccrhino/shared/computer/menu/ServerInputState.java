@@ -86,7 +86,7 @@ public class ServerInputState implements ServerInputHandler {
         for (var upload : toUpload) {
             if (!upload.checksumMatches()) {
                 LOG.warn("Checksum failed to match for {}.", upload.getName());
-                return UploadResultMessage.error(owner, Component.translatable("gui.computercraft.upload.failed.corrupted"));
+                return UploadResultMessage.error(owner, Component.translatable("gui.cc_rhino.upload.failed.corrupted"));
             }
         }
 

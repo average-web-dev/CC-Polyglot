@@ -23,7 +23,7 @@ class TagsProviderMixin {
     @Inject(at = @At("HEAD"), method = "method_49658", cancellable = true)
     @SuppressWarnings("unused")
     private static void onVerifyPresent(Predicate<?> predicate1, Predicate<?> predicate2, TagEntry tag, CallbackInfoReturnable<Boolean> cir) {
-        var element = ((TagEntryAccessor) tag).computercraft$elementOrTag();
+        var element = ((TagEntryAccessor) tag).cc_rhino$elementOrTag();
         if (element.tag() && element.id().getNamespace().equals("minecraft")) cir.setReturnValue(false);
     }
 }

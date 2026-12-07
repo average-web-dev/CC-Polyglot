@@ -30,7 +30,7 @@ import java.util.Set;
 public interface IPeripheral {
     /**
      * Should return a string that uniquely identifies this type of peripheral.
-     * This can be queried from lua by calling {@code peripheral.getType()}
+     * This can be queried from scripts by calling {@code peripheral.getType()}
      *
      * @return A string identifying the type of peripheral.
      * @see PeripheralType#getPrimaryType()
@@ -58,7 +58,7 @@ public interface IPeripheral {
      * {@code peripheral.call()}. This method can be used to keep track of which computers are attached to the
      * peripheral, or to take action when attachment occurs.
      * <p>
-     * Be aware that may be called from both the server thread and CC: Rhino Lua thread, and so must be thread-safe
+     * Be aware that may be called from both the server thread and CC: Rhino computer thread, and so must be thread-safe
      * and reentrant. If you need to store a list of attached computers, it is recommended you use a
      * {@link AttachedComputerSet}.
      *
@@ -79,7 +79,7 @@ public interface IPeripheral {
      * This method can be used to keep track of which computers are attached to the peripheral, or to take action when
      * detachment occurs.
      * <p>
-     * Be aware that this may be called from both the server and CC: Rhino Lua thread, and must be thread-safe
+     * Be aware that this may be called from both the server and CC: Rhino computer thread, and must be thread-safe
      * and reentrant. If you need to store a list of attached computers, it is recommended you use a
      * {@link AttachedComputerSet}.
      *

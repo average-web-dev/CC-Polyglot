@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * CC: Rhino's core Lua runtime and APIs.
+ * CC: Rhino's Minecraft-specific code: blocks, items, peripherals and their APIs.
  * <p>
  * This is not considered part of the stable API, and so should not be consumed by other Minecraft mods. However,
  * emulators or other CC-tooling may find this useful.

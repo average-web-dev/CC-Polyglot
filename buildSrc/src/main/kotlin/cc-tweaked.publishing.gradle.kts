@@ -15,34 +15,26 @@ publishing {
             suppressAllPomMetadataWarnings()
 
             pom {
-                name = "CC: Tweaked"
+                name = "CC: Rhino"
                 description = "CC: Rhino is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (Rhino) runtime."
-                url = "https://github.com/cc-tweaked/CC-Tweaked"
+                url = "https://github.com/average-web-dev/CC-Rhino"
 
                 scm {
-                    url = "https://github.com/cc-tweaked/CC-Tweaked.git"
+                    url = "https://github.com/average-web-dev/CC-Rhino.git"
                 }
 
                 issueManagement {
                     system = "github"
-                    url = "https://github.com/cc-tweaked/CC-Tweaked/issues"
+                    url = "https://github.com/average-web-dev/CC-Rhino/issues"
                 }
 
                 licenses {
                     license {
                         name = "ComputerCraft Public License, Version 1.0"
-                        url = "https://github.com/cc-tweaked/CC-Tweaked/blob/HEAD/LICENSE"
+                        url = "https://github.com/average-web-dev/CC-Rhino/blob/HEAD/LICENSE"
                     }
                 }
             }
-        }
-    }
-
-    repositories {
-        maven("https://maven.squiddev.cc") {
-            name = "SquidDev"
-
-            credentials(PasswordCredentials::class)
         }
     }
 }

@@ -24,7 +24,7 @@ plugins {
 val modVersion: String by extra
 val mcVersion: String by extra
 
-group = "cc.tweaked"
+group = "dev.averagewebdev.ccrhino"
 version = modVersion
 
 base.archivesName.convention("cc-rhino-$mcVersion-${project.name}")
@@ -144,12 +144,12 @@ tasks.withType(AbstractArchiveTask::class.java).configureEach {
 tasks.jar {
     manifest {
         attributes(
-            "Specification-Title" to "computercraft",
-            "Specification-Vendor" to "SquidDev",
+            "Specification-Title" to "cc_rhino",
+            "Specification-Vendor" to "average-web-dev",
             "Specification-Version" to "1",
-            "Implementation-Title" to "cctweaked-${project.name}",
+            "Implementation-Title" to "cc-rhino-${project.name}",
             "Implementation-Version" to modVersion,
-            "Implementation-Vendor" to "SquidDev",
+            "Implementation-Vendor" to "average-web-dev",
         )
     }
 }

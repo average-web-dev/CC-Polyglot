@@ -131,8 +131,8 @@ public class WiredModemFullBlockEntity extends BlockEntity {
         var periphNames = getConnectedPeripheralNames();
 
         if (!Objects.equals(periphNames, oldPeriphNames)) {
-            sendPeripheralChanges(player, "chat.computercraft.wired_modem.peripheral_disconnected", oldPeriphNames);
-            sendPeripheralChanges(player, "chat.computercraft.wired_modem.peripheral_connected", periphNames);
+            sendPeripheralChanges(player, "chat.cc_rhino.wired_modem.peripheral_disconnected", oldPeriphNames);
+            sendPeripheralChanges(player, "chat.cc_rhino.wired_modem.peripheral_connected", periphNames);
         }
 
         return InteractionResult.CONSUME;

@@ -54,11 +54,11 @@ import java.util.Set;
  *
  * ## Recipes
  * <div class="recipe-container">
- *     <mc-recipe recipe="computercraft:wireless_modem_normal"></mc-recipe>
- *     <mc-recipe recipe="computercraft:wireless_modem_advanced"></mc-recipe>
- *     <mc-recipe recipe="computercraft:wired_modem"></mc-recipe>
- *     <mc-recipe recipe="computercraft:cable"></mc-recipe>
- *     <mc-recipe recipe="computercraft:wired_modem_full_from"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:wireless_modem_normal"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:wireless_modem_advanced"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:wired_modem"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:cable"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:wired_modem_full_from"></mc-recipe>
  * </div>
  *
  * @cc.module modem

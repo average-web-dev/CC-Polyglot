@@ -28,8 +28,8 @@ public final class TurtlePlayer {
     private static final Logger LOGGER = LoggerFactory.getLogger(TurtlePlayer.class);
 
     private static final GameProfile DEFAULT_PROFILE = new GameProfile(
-        UUID.fromString("0d0c4ca0-4ff1-11e4-916c-0800200c9a66"),
-        "[ComputerCraft]"
+        UUID.fromString("008bb3b8-9763-4afe-bfd8-6b3d906bf160"),
+        "[CC-Rhino]"
     );
 
     /**

@@ -27,13 +27,13 @@
         {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
-        {pos: [2, 1, 2], state: "computercraft:turtle_normal{facing:south,waterlogged:false}", nbt: {id: "computercraft:turtle_normal"}},
-        {pos: [2, 2, 2], state: "minecraft:hopper{enabled:false,facing:down}", nbt: {Items: [{Count: 1b, Slot: 0b, id: "computercraft:computer_normal"}], TransferCooldown: 0, id: "minecraft:hopper"}}
+        {pos: [2, 1, 2], state: "cc_rhino:turtle_normal{facing:south,waterlogged:false}", nbt: {id: "cc_rhino:turtle_normal"}},
+        {pos: [2, 2, 2], state: "minecraft:hopper{enabled:false,facing:down}", nbt: {Items: [{Count: 1b, Slot: 0b, id: "cc_rhino:computer_normal"}], TransferCooldown: 0, id: "minecraft:hopper"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "computercraft:turtle_normal{facing:south,waterlogged:false}",
+        "cc_rhino:turtle_normal{facing:south,waterlogged:false}",
         "minecraft:hopper{enabled:false,facing:down}"
     ]
 }

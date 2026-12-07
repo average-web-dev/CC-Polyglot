@@ -27,7 +27,7 @@ import java.util.Optional;
  * <p>
  * ## Recipe
  * <div class="recipe-container">
- *     <mc-recipe recipe="computercraft:disk_drive"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:disk_drive"></mc-recipe>
  * </div>
  *
  * @cc.module drive

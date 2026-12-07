@@ -157,11 +157,11 @@ public final class CommonHooks {
         // Disk and computer IDs require some conditional logic, so we don't bother using TooltipProvider.
 
         var diskId = stack.get(ModRegistry.DataComponents.DISK_ID.get());
-        if (diskId != null && flags.isAdvanced()) diskId.addToTooltip("gui.computercraft.tooltip.disk_id", appender);
+        if (diskId != null && flags.isAdvanced()) diskId.addToTooltip("gui.cc_rhino.tooltip.disk_id", appender);
 
         var computerId = stack.get(ModRegistry.DataComponents.COMPUTER_ID.get());
         if (computerId != null && (flags.isAdvanced() || !stack.has(DataComponents.CUSTOM_NAME))) {
-            computerId.addToTooltip("gui.computercraft.tooltip.computer_id", appender);
+            computerId.addToTooltip("gui.cc_rhino.tooltip.computer_id", appender);
         }
     }
 

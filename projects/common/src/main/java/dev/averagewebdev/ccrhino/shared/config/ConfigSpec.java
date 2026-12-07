@@ -133,7 +133,7 @@ public final class ConfigSpec {
 
             logComputerErrors = builder
                 .comment("""
-                    Log exceptions thrown by peripherals and other Lua objects. This makes it easier
+                    Log exceptions thrown by peripherals and other script objects. This makes it easier
                     for mod authors to debug problems, but may result in log spam should people use
                     buggy methods.""")
                 .define("log_computer_errors", true);
@@ -151,8 +151,8 @@ public final class ConfigSpec {
                     provider. This includes inventory methods (i.e. inventory.getItemDetail,
                     inventory.pushItems), and (if on Forge), the fluid_storage and energy_storage
                     methods.
-                    Methods in this list can either be a whole group of methods (computercraft:inventory)
-                    or a single method (computercraft:inventory#pushItems).
+                    Methods in this list can either be a whole group of methods (cc_rhino:inventory)
+                    or a single method (cc_rhino:inventory#pushItems).
                     """)
                 .worldRestart()
                 .defineList("disabled_generic_methods", List.of(), () -> "", x -> x instanceof String);
@@ -287,8 +287,8 @@ public final class ConfigSpec {
                 .comment("""
                     Tunnels HTTP and websocket requests through a proxy server. Only affects HTTP
                     rules with "use_proxy" set to true (off by default).
-                    If authentication is required for the proxy, create a "computercraft-proxy.pw"
-                    file in the same directory as "computercraft-server.toml", containing the
+                    If authentication is required for the proxy, create a "cc_rhino-proxy.pw"
+                    file in the same directory as "cc_rhino-server.toml", containing the
                     username and password separated by a colon, e.g. "myuser:mypassword". For
                     SOCKS4 proxies only the username is required.""")
                 .push("proxy");

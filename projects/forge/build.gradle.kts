@@ -20,13 +20,13 @@ cct {
 }
 
 neoForge {
-    val computercraft by mods.registering {
+    val cc_rhino by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
     }
 
-    val computercraftDatagen by mods.registering {
+    val ccRhinoDatagen by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
@@ -48,7 +48,7 @@ neoForge {
             ideName = "Forge - ${name.capitalise()}"
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "debug")
-            loadedMods.add(computercraft)
+            loadedMods.add(cc_rhino)
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
@@ -81,8 +81,8 @@ neoForge {
         }
 
         register("data") {
-            configureForData("computercraft", sourceSets.main.get())
-            loadedMods = listOf(computercraftDatagen.get())
+            configureForData("cc_rhino", sourceSets.main.get())
+            loadedMods = listOf(ccRhinoDatagen.get())
         }
 
         fun RunModel.configureForGameTest() {
@@ -96,7 +96,7 @@ neoForge {
                 project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
-            programArgument("--mixin.config=computercraft-gametest.mixins.json")
+            programArgument("--mixin.config=cc_rhino-gametest.mixins.json")
             loadedMods.add(testMod)
 
             jvmArgument("-ea")

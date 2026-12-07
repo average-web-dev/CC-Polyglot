@@ -1,0 +1,12 @@
+{
+  "type": "cc_rhino:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_rhino:turtle_advanced",
+  "key": {"#": {"item": "cc_rhino:wireless_modem_advanced"}, "T": {"item": "cc_rhino:turtle_advanced"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {"cc_rhino:right_turtle_upgrade": {"id": "cc_rhino:wireless_modem_advanced"}},
+    "count": 1,
+    "id": "cc_rhino:turtle_advanced"
+  }
+}

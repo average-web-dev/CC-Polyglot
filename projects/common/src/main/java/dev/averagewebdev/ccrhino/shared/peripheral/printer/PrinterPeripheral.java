@@ -26,9 +26,9 @@ import java.util.Optional;
  * <p>
  * ## Recipes
  * <div class="recipe-container">
- *     <mc-recipe recipe="computercraft:printer"></mc-recipe>
- *     <mc-recipe recipe="computercraft:printed_pages"></mc-recipe>
- *     <mc-recipe recipe="computercraft:printed_book"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:printer"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:printed_pages"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:printed_book"></mc-recipe>
  * </div>
  *
  * @cc.usage Print a page titled "Hello" with a small message on it.

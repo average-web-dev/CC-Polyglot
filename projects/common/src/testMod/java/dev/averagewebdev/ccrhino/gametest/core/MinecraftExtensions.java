@@ -10,5 +10,5 @@ import net.minecraft.client.Minecraft;
  * Extensions to {@link Minecraft}, injected via mixin.
  */
 public interface MinecraftExtensions {
-    boolean computercraft$isRenderingStable();
+    boolean cc_rhino$isRenderingStable();
 }

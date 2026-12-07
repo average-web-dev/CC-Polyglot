@@ -38,12 +38,12 @@ class V1460Mixin {
         var map = ci.getReturnValue();
 
         // Basic inventories
-        registerTurtle(schema, map, "computercraft:turtle_normal");
-        registerTurtle(schema, map, "computercraft:turtle_advanced");
-        registerInventory(schema, map, "computercraft:printer");
+        registerTurtle(schema, map, "cc_rhino:turtle_normal");
+        registerTurtle(schema, map, "cc_rhino:turtle_advanced");
+        registerInventory(schema, map, "cc_rhino:printer");
 
         // Disk drives contain a single item
-        schema.register(map, "computercraft:disk_drive", () -> DSL.optionalFields(
+        schema.register(map, "cc_rhino:disk_drive", () -> DSL.optionalFields(
             "Item", References.ITEM_STACK.in(schema)
         ));
     }

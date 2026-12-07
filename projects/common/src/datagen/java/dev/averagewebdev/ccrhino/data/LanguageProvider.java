@@ -65,7 +65,7 @@ public final class LanguageProvider implements DataProvider {
     }
 
     private void addTranslations() {
-        add("itemGroup.computercraft", "ComputerCraft");
+        add("itemGroup.cc_rhino", "CC: Rhino");
 
         // Blocks and items
         add(ModRegistry.Items.COMPUTER_NORMAL.get(), "Computer");
@@ -119,71 +119,71 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.minecraft.diamond_axe.adjective", "Felling");
         add("upgrade.minecraft.diamond_hoe.adjective", "Farming");
         add("upgrade.minecraft.crafting_table.adjective", "Crafty");
-        add("upgrade.computercraft.wireless_modem_normal.adjective", "Wireless");
-        add("upgrade.computercraft.wireless_modem_advanced.adjective", "Ender");
-        add("upgrade.computercraft.speaker.adjective", "Noisy");
+        add("upgrade.cc_rhino.wireless_modem_normal.adjective", "Wireless");
+        add("upgrade.cc_rhino.wireless_modem_advanced.adjective", "Ender");
+        add("upgrade.cc_rhino.speaker.adjective", "Noisy");
 
-        add("chat.computercraft.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
-        add("chat.computercraft.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");
+        add("chat.cc_rhino.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
+        add("chat.cc_rhino.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");
 
         // Commands
-        add("commands.computercraft.synopsis", "Various commands for controlling computers.");
-        add("commands.computercraft.desc", "The /computercraft command provides various debugging and administrator tools for controlling and interacting with computers.");
-        add("commands.computercraft.help.synopsis", "Provide help for a specific command");
-        add("commands.computercraft.help.desc", "Displays this help message");
-        add("commands.computercraft.help.no_children", "%s has no sub-commands");
-        add("commands.computercraft.help.no_command", "No such command '%s'");
-        add("commands.computercraft.dump.synopsis", "Display the status of computers.");
-        add("commands.computercraft.dump.desc", "Display the status of all computers or specific information about one computer. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
-        add("commands.computercraft.dump.action", "View more info about this computer");
-        add("commands.computercraft.dump.open_path", "View this computer's files");
-        add("commands.computercraft.shutdown.synopsis", "Shutdown computers remotely.");
-        add("commands.computercraft.shutdown.desc", "Shutdown the listed computers or all if none are specified. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
-        add("commands.computercraft.shutdown.done", "Shutdown %s/%s computers");
-        add("commands.computercraft.turn_on.synopsis", "Turn computers on remotely.");
-        add("commands.computercraft.turn_on.desc", "Turn on the listed computers. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
-        add("commands.computercraft.turn_on.done", "Turned on %s/%s computers");
-        add("commands.computercraft.tp.synopsis", "Teleport to a specific computer.");
-        add("commands.computercraft.tp.desc", "Teleport to the location of a computer. You can either specify the computer's instance id (e.g. 123) or computer id (e.g #123).");
-        add("commands.computercraft.tp.action", "Teleport to this computer");
-        add("commands.computercraft.view.synopsis", "View the terminal of a computer.");
-        add("commands.computercraft.view.desc", "Open the terminal of a computer, allowing remote control of a computer. This does not provide access to turtle's inventories. You can either specify the computer's instance id (e.g. 123) or computer id (e.g #123).");
-        add("commands.computercraft.view.action", "View this computer");
-        add("commands.computercraft.view.not_player", "Cannot open terminal for non-player");
-        add("commands.computercraft.track.synopsis", "Track execution times for computers.");
-        add("commands.computercraft.track.desc", "Track how long computers execute for, as well as how many events they handle. This presents information in a similar way to /forge track and can be useful for diagnosing lag.");
-        add("commands.computercraft.track.start.synopsis", "Start tracking all computers");
-        add("commands.computercraft.track.start.desc", "Start tracking all computers' execution times and event counts. This will discard the results of previous runs.");
-        add("commands.computercraft.track.start.stop", "Run %s to stop tracking and view the results");
-        add("commands.computercraft.track.stop.synopsis", "Stop tracking all computers");
-        add("commands.computercraft.track.stop.desc", "Stop tracking all computers' events and execution times");
-        add("commands.computercraft.track.stop.action", "Click to stop tracking");
-        add("commands.computercraft.track.stop.not_enabled", "Not currently tracking computers");
-        add("commands.computercraft.track.dump.synopsis", "Dump the latest track results");
-        add("commands.computercraft.track.dump.desc", "Dump the latest results of computer tracking.");
-        add("commands.computercraft.track.dump.no_timings", "No timings available");
-        add("commands.computercraft.track.dump.computer", "Computer");
-        add("commands.computercraft.queue.synopsis", "Send a computer_command event to a command computer");
-        add("commands.computercraft.queue.desc", "Send a computer_command event to a command computer, passing through the additional arguments. This is mostly designed for map makers, acting as a more computer-friendly version of /trigger. Any player can run the command, which would most likely be done through a text component's click event.");
+        add("commands.cc_rhino.synopsis", "Various commands for controlling computers.");
+        add("commands.cc_rhino.desc", "The /ccrhino command provides various debugging and administrator tools for controlling and interacting with computers.");
+        add("commands.cc_rhino.help.synopsis", "Provide help for a specific command");
+        add("commands.cc_rhino.help.desc", "Displays this help message");
+        add("commands.cc_rhino.help.no_children", "%s has no sub-commands");
+        add("commands.cc_rhino.help.no_command", "No such command '%s'");
+        add("commands.cc_rhino.dump.synopsis", "Display the status of computers.");
+        add("commands.cc_rhino.dump.desc", "Display the status of all computers or specific information about one computer. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_rhino.dump.action", "View more info about this computer");
+        add("commands.cc_rhino.dump.open_path", "View this computer's files");
+        add("commands.cc_rhino.shutdown.synopsis", "Shutdown computers remotely.");
+        add("commands.cc_rhino.shutdown.desc", "Shutdown the listed computers or all if none are specified. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_rhino.shutdown.done", "Shutdown %s/%s computers");
+        add("commands.cc_rhino.turn_on.synopsis", "Turn computers on remotely.");
+        add("commands.cc_rhino.turn_on.desc", "Turn on the listed computers. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_rhino.turn_on.done", "Turned on %s/%s computers");
+        add("commands.cc_rhino.tp.synopsis", "Teleport to a specific computer.");
+        add("commands.cc_rhino.tp.desc", "Teleport to the location of a computer. You can either specify the computer's instance id (e.g. 123) or computer id (e.g #123).");
+        add("commands.cc_rhino.tp.action", "Teleport to this computer");
+        add("commands.cc_rhino.view.synopsis", "View the terminal of a computer.");
+        add("commands.cc_rhino.view.desc", "Open the terminal of a computer, allowing remote control of a computer. This does not provide access to turtle's inventories. You can either specify the computer's instance id (e.g. 123) or computer id (e.g #123).");
+        add("commands.cc_rhino.view.action", "View this computer");
+        add("commands.cc_rhino.view.not_player", "Cannot open terminal for non-player");
+        add("commands.cc_rhino.track.synopsis", "Track execution times for computers.");
+        add("commands.cc_rhino.track.desc", "Track how long computers execute for, as well as how many events they handle. This presents information in a similar way to /forge track and can be useful for diagnosing lag.");
+        add("commands.cc_rhino.track.start.synopsis", "Start tracking all computers");
+        add("commands.cc_rhino.track.start.desc", "Start tracking all computers' execution times and event counts. This will discard the results of previous runs.");
+        add("commands.cc_rhino.track.start.stop", "Run %s to stop tracking and view the results");
+        add("commands.cc_rhino.track.stop.synopsis", "Stop tracking all computers");
+        add("commands.cc_rhino.track.stop.desc", "Stop tracking all computers' events and execution times");
+        add("commands.cc_rhino.track.stop.action", "Click to stop tracking");
+        add("commands.cc_rhino.track.stop.not_enabled", "Not currently tracking computers");
+        add("commands.cc_rhino.track.dump.synopsis", "Dump the latest track results");
+        add("commands.cc_rhino.track.dump.desc", "Dump the latest results of computer tracking.");
+        add("commands.cc_rhino.track.dump.no_timings", "No timings available");
+        add("commands.cc_rhino.track.dump.computer", "Computer");
+        add("commands.cc_rhino.queue.synopsis", "Send a computer_command event to a command computer");
+        add("commands.cc_rhino.queue.desc", "Send a computer_command event to a command computer, passing through the additional arguments. This is mostly designed for map makers, acting as a more computer-friendly version of /trigger. Any player can run the command, which would most likely be done through a text component's click event.");
 
-        add("commands.computercraft.generic.yes", "Y");
-        add("commands.computercraft.generic.no", "N");
-        add("commands.computercraft.generic.exception", "Unhandled exception (%s)");
-        add("commands.computercraft.generic.additional_rows", "%d additional rows…");
+        add("commands.cc_rhino.generic.yes", "Y");
+        add("commands.cc_rhino.generic.no", "N");
+        add("commands.cc_rhino.generic.exception", "Unhandled exception (%s)");
+        add("commands.cc_rhino.generic.additional_rows", "%d additional rows…");
 
         // Argument types
-        add("argument.computercraft.computer.instance", "Unique instance ID");
-        add("argument.computercraft.computer.id", "Computer ID");
-        add("argument.computercraft.computer.label", "Computer label");
-        add("argument.computercraft.computer.distance", "Distance to entity");
-        add("argument.computercraft.computer.family", "Computer family");
+        add("argument.cc_rhino.computer.instance", "Unique instance ID");
+        add("argument.cc_rhino.computer.id", "Computer ID");
+        add("argument.cc_rhino.computer.label", "Computer label");
+        add("argument.cc_rhino.computer.distance", "Distance to entity");
+        add("argument.cc_rhino.computer.family", "Computer family");
 
         // Exceptions
-        add("argument.computercraft.computer.no_matching", "No computers matching '%s'");
-        add("argument.computercraft.computer.many_matching", "Multiple computers matching '%s' (instances %s)");
-        add("argument.computercraft.tracking_field.no_field", "Unknown field '%s'");
-        add("argument.computercraft.argument_expected", "Argument expected");
-        add("argument.computercraft.unknown_computer_family", "Unknown computer family '%s'");
+        add("argument.cc_rhino.computer.no_matching", "No computers matching '%s'");
+        add("argument.cc_rhino.computer.many_matching", "Multiple computers matching '%s' (instances %s)");
+        add("argument.cc_rhino.tracking_field.no_field", "Unknown field '%s'");
+        add("argument.cc_rhino.argument_expected", "Argument expected");
+        add("argument.cc_rhino.unknown_computer_family", "Unknown computer family '%s'");
 
         // Metrics
         add(Metrics.COMPUTER_TASKS, "Tasks");
@@ -202,24 +202,24 @@ public final class LanguageProvider implements DataProvider {
         add(AggregatedMetric.TRANSLATION_PREFIX + Aggregate.COUNT.id(), "%s (count)");
 
         // Additional UI elements
-        add("gui.computercraft.terminal", "Computer terminal");
-        add("gui.computercraft.tooltip.copy", "Copy to clipboard");
-        add("gui.computercraft.tooltip.computer_id", "Computer ID: %s");
-        add("gui.computercraft.tooltip.disk_id", "Disk ID: %s");
-        add("gui.computercraft.tooltip.turn_on", "Turn this computer on");
-        add("gui.computercraft.tooltip.turn_off", "Turn this computer off");
-        add("gui.computercraft.tooltip.turn_off.key", "Hold Ctrl+S");
-        add("gui.computercraft.tooltip.terminate", "Stop the currently running code");
-        add("gui.computercraft.upload.failed", "Upload Failed");
-        add("gui.computercraft.upload.failed.computer_off", "You must turn the computer on before uploading files.");
-        add("gui.computercraft.upload.failed.too_much", "Your files are too large to be uploaded.");
-        add("gui.computercraft.upload.failed.name_too_long", "File names are too long to be uploaded.");
-        add("gui.computercraft.upload.failed.too_many_files", "Cannot upload this many files.");
-        add("gui.computercraft.upload.failed.generic", "Uploading files failed (%s)");
-        add("gui.computercraft.upload.failed.corrupted", "Files corrupted when uploading. Please try again.");
-        add("gui.computercraft.upload.no_response", "Transferring Files");
-        add("gui.computercraft.upload.no_response.msg", "Your computer has not used your transferred files. You may need to run the %s program and try again.");
-        add("gui.computercraft.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
+        add("gui.cc_rhino.terminal", "Computer terminal");
+        add("gui.cc_rhino.tooltip.copy", "Copy to clipboard");
+        add("gui.cc_rhino.tooltip.computer_id", "Computer ID: %s");
+        add("gui.cc_rhino.tooltip.disk_id", "Disk ID: %s");
+        add("gui.cc_rhino.tooltip.turn_on", "Turn this computer on");
+        add("gui.cc_rhino.tooltip.turn_off", "Turn this computer off");
+        add("gui.cc_rhino.tooltip.turn_off.key", "Hold Ctrl+S");
+        add("gui.cc_rhino.tooltip.terminate", "Stop the currently running code");
+        add("gui.cc_rhino.upload.failed", "Upload Failed");
+        add("gui.cc_rhino.upload.failed.computer_off", "You must turn the computer on before uploading files.");
+        add("gui.cc_rhino.upload.failed.too_much", "Your files are too large to be uploaded.");
+        add("gui.cc_rhino.upload.failed.name_too_long", "File names are too long to be uploaded.");
+        add("gui.cc_rhino.upload.failed.too_many_files", "Cannot upload this many files.");
+        add("gui.cc_rhino.upload.failed.generic", "Uploading files failed (%s)");
+        add("gui.cc_rhino.upload.failed.corrupted", "Files corrupted when uploading. Please try again.");
+        add("gui.cc_rhino.upload.no_response", "Transferring Files");
+        add("gui.cc_rhino.upload.no_response.msg", "Your computer has not used your transferred files. You may need to run the %s program and try again.");
+        add("gui.cc_rhino.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
         // Config options
         addConfigEntry(ConfigSpec.computerSpaceLimit, "Computer space limit (bytes)");
@@ -239,6 +239,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.jsMaxStringLength, "Maximum JavaScript string length");
         addConfigEntry(ConfigSpec.jsMaxArrayBufferSize, "Maximum JavaScript ArrayBuffer size");
         addConfigEntry(ConfigSpec.advancedConsoles, "Virtual consoles (advanced computers)");
+        addConfigEntry(ConfigSpec.pipeCapacity, "Pipe capacity (bytes)");
 
         addConfigGroup(ConfigSpec.serverSpec, "http", "HTTP");
         addConfigEntry(ConfigSpec.httpEnabled, "Enable the HTTP API");

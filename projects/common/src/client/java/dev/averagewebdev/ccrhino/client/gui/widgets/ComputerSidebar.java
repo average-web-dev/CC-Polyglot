@@ -33,10 +33,10 @@ public final class ComputerSidebar {
         x += CORNERS_BORDER + 1;
         y += CORNERS_BORDER + ICON_MARGIN;
 
-        var turnOn = new HintedMessage(Component.translatable("gui.computercraft.tooltip.turn_on"), (Component) null);
+        var turnOn = new HintedMessage(Component.translatable("gui.cc_rhino.tooltip.turn_on"), (Component) null);
         var turnOff = new HintedMessage(
-            Component.translatable("gui.computercraft.tooltip.turn_off"),
-            Component.translatable("gui.computercraft.tooltip.turn_off.key")
+            Component.translatable("gui.cc_rhino.tooltip.turn_off"),
+            Component.translatable("gui.cc_rhino.tooltip.turn_off.key")
         );
         add.accept(new DynamicImageButton(
             x, y, ICON_WIDTH, ICON_HEIGHT,
@@ -51,7 +51,7 @@ public final class ComputerSidebar {
             x, y, ICON_WIDTH, ICON_HEIGHT,
             GuiSprites.TERMINATE::get,
             b -> actions.terminate(),
-            new HintedMessage(Component.translatable("gui.computercraft.tooltip.terminate"), (Component) null)
+            new HintedMessage(Component.translatable("gui.cc_rhino.tooltip.terminate"), (Component) null)
         ));
     }
 

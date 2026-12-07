@@ -1,28 +1,28 @@
 {
   "itemNames": {
-    "computercraft:cable": "Networking Cable",
-    "computercraft:computer_advanced": "Advanced Computer",
-    "computercraft:computer_command": "Command Computer",
-    "computercraft:computer_normal": "Computer",
-    "computercraft:disk": "Floppy Disk",
-    "computercraft:disk_drive": "Disk Drive",
-    "computercraft:monitor_advanced": "Advanced Monitor",
-    "computercraft:monitor_normal": "Monitor",
-    "computercraft:pocket_computer_advanced": "Advanced Pocket Computer",
-    "computercraft:pocket_computer_normal": "Pocket Computer",
-    "computercraft:printed_book": "Printed Book",
-    "computercraft:printed_page": "Printed Page",
-    "computercraft:printed_pages": "Printed Pages",
-    "computercraft:printer": "Printer",
-    "computercraft:redstone_relay": "Redstone Relay",
-    "computercraft:speaker": "Speaker",
-    "computercraft:treasure_disk": "Floppy Disk",
-    "computercraft:turtle_advanced": "Advanced Turtle",
-    "computercraft:turtle_normal": "Turtle",
-    "computercraft:wired_modem": "Wired Modem",
-    "computercraft:wired_modem_full": "Wired Modem",
-    "computercraft:wireless_modem_advanced": "Ender Modem",
-    "computercraft:wireless_modem_normal": "Wireless Modem",
+    "cc_rhino:cable": "Networking Cable",
+    "cc_rhino:computer_advanced": "Advanced Computer",
+    "cc_rhino:computer_command": "Command Computer",
+    "cc_rhino:computer_normal": "Computer",
+    "cc_rhino:disk": "Floppy Disk",
+    "cc_rhino:disk_drive": "Disk Drive",
+    "cc_rhino:monitor_advanced": "Advanced Monitor",
+    "cc_rhino:monitor_normal": "Monitor",
+    "cc_rhino:pocket_computer_advanced": "Advanced Pocket Computer",
+    "cc_rhino:pocket_computer_normal": "Pocket Computer",
+    "cc_rhino:printed_book": "Printed Book",
+    "cc_rhino:printed_page": "Printed Page",
+    "cc_rhino:printed_pages": "Printed Pages",
+    "cc_rhino:printer": "Printer",
+    "cc_rhino:redstone_relay": "Redstone Relay",
+    "cc_rhino:speaker": "Speaker",
+    "cc_rhino:treasure_disk": "Floppy Disk",
+    "cc_rhino:turtle_advanced": "Advanced Turtle",
+    "cc_rhino:turtle_normal": "Turtle",
+    "cc_rhino:wired_modem": "Wired Modem",
+    "cc_rhino:wired_modem_full": "Wired Modem",
+    "cc_rhino:wireless_modem_advanced": "Ender Modem",
+    "cc_rhino:wireless_modem_normal": "Wireless Modem",
     "minecraft:black_dye": "Black Dye",
     "minecraft:blue_dye": "Blue Dye",
     "minecraft:brown_dye": "Brown Dye",
@@ -56,7 +56,7 @@
     "minecraft:yellow_dye": "Yellow Dye"
   },
   "recipes": {
-    "computercraft:cable": {
+    "cc_rhino:cable": {
       "inputs": [
         null,
         ["minecraft:stone"],
@@ -68,10 +68,10 @@
         ["minecraft:stone"],
         null
       ],
-      "output": "computercraft:cable",
+      "output": "cc_rhino:cable",
       "count": 6
     },
-    "computercraft:computer_advanced": {
+    "cc_rhino:computer_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -83,25 +83,25 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:computer_advanced",
+      "output": "cc_rhino:computer_advanced",
       "count": 1
     },
-    "computercraft:computer_advanced_upgrade": {
+    "cc_rhino:computer_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["computercraft:computer_normal"],
+        ["cc_rhino:computer_normal"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:computer_advanced",
+      "output": "cc_rhino:computer_advanced",
       "count": 1
     },
-    "computercraft:computer_command": {
+    "cc_rhino:computer_command": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -113,10 +113,10 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:computer_command",
+      "output": "cc_rhino:computer_command",
       "count": 1
     },
-    "computercraft:computer_normal": {
+    "cc_rhino:computer_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -128,10 +128,10 @@
         ["minecraft:glass_pane"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:computer_normal",
+      "output": "cc_rhino:computer_normal",
       "count": 1
     },
-    "computercraft:disk_drive": {
+    "cc_rhino:disk_drive": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -143,10 +143,10 @@
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:disk_drive",
+      "output": "cc_rhino:disk_drive",
       "count": 1
     },
-    "computercraft:monitor_advanced": {
+    "cc_rhino:monitor_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -158,10 +158,10 @@
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:monitor_advanced",
+      "output": "cc_rhino:monitor_advanced",
       "count": 4
     },
-    "computercraft:monitor_normal": {
+    "cc_rhino:monitor_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -173,10 +173,10 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:monitor_normal",
+      "output": "cc_rhino:monitor_normal",
       "count": 1
     },
-    "computercraft:pocket_computer_advanced": {
+    "cc_rhino:pocket_computer_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -188,25 +188,25 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:pocket_computer_advanced",
+      "output": "cc_rhino:pocket_computer_advanced",
       "count": 1
     },
-    "computercraft:pocket_computer_advanced_upgrade": {
+    "cc_rhino:pocket_computer_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["computercraft:pocket_computer_normal"],
+        ["cc_rhino:pocket_computer_normal"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:pocket_computer_advanced",
+      "output": "cc_rhino:pocket_computer_advanced",
       "count": 1
     },
-    "computercraft:pocket_computer_normal": {
+    "cc_rhino:pocket_computer_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -218,13 +218,13 @@
         ["minecraft:glass_pane"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:pocket_computer_normal",
+      "output": "cc_rhino:pocket_computer_normal",
       "count": 1
     },
-    "computercraft:printed_book": {
+    "cc_rhino:printed_book": {
       "inputs": [
         ["minecraft:leather"],
-        ["computercraft:printed_page"],
+        ["cc_rhino:printed_page"],
         ["minecraft:string"],
         null,
         null,
@@ -233,13 +233,13 @@
         null,
         null
       ],
-      "output": "computercraft:printed_book",
+      "output": "cc_rhino:printed_book",
       "count": 1
     },
-    "computercraft:printed_pages": {
+    "cc_rhino:printed_pages": {
       "inputs": [
-        ["computercraft:printed_page"],
-        ["computercraft:printed_page"],
+        ["cc_rhino:printed_page"],
+        ["cc_rhino:printed_page"],
         ["minecraft:string"],
         null,
         null,
@@ -248,10 +248,10 @@
         null,
         null
       ],
-      "output": "computercraft:printed_pages",
+      "output": "cc_rhino:printed_pages",
       "count": 1
     },
-    "computercraft:printer": {
+    "cc_rhino:printer": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -280,25 +280,25 @@
         ],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:printer",
+      "output": "cc_rhino:printer",
       "count": 1
     },
-    "computercraft:redstone_relay": {
+    "cc_rhino:redstone_relay": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:redstone"],
         ["minecraft:stone"],
         ["minecraft:redstone"],
-        ["computercraft:wired_modem"],
+        ["cc_rhino:wired_modem"],
         ["minecraft:redstone"],
         ["minecraft:stone"],
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:redstone_relay",
+      "output": "cc_rhino:redstone_relay",
       "count": 1
     },
-    "computercraft:speaker": {
+    "cc_rhino:speaker": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -310,25 +310,25 @@
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:speaker",
+      "output": "cc_rhino:speaker",
       "count": 1
     },
-    "computercraft:turtle_advanced": {
+    "cc_rhino:turtle_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["computercraft:computer_advanced"],
+        ["cc_rhino:computer_advanced"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:chest"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:turtle_advanced",
+      "output": "cc_rhino:turtle_advanced",
       "count": 1
     },
-    "computercraft:turtle_advanced_overlays/turtle_rainbow_overlay": {
+    "cc_rhino:turtle_advanced_overlays/turtle_rainbow_overlay": {
       "inputs": [
         ["minecraft:red_dye"],
         ["minecraft:orange_dye"],
@@ -337,58 +337,58 @@
         ["minecraft:blue_dye"],
         ["minecraft:purple_dye"],
         ["minecraft:stick"],
-        ["computercraft:turtle_advanced"],
+        ["cc_rhino:turtle_advanced"],
         null
       ],
-      "output": "computercraft:turtle_advanced",
+      "output": "cc_rhino:turtle_advanced",
       "count": 1
     },
-    "computercraft:turtle_advanced_overlays/turtle_trans_overlay": {
+    "cc_rhino:turtle_advanced_overlays/turtle_trans_overlay": {
       "inputs": [
         ["minecraft:light_blue_dye"],
         ["minecraft:pink_dye"],
         ["minecraft:white_dye"],
         ["minecraft:stick"],
-        ["computercraft:turtle_advanced"],
+        ["cc_rhino:turtle_advanced"],
         null,
         null,
         null,
         null
       ],
-      "output": "computercraft:turtle_advanced",
+      "output": "cc_rhino:turtle_advanced",
       "count": 1
     },
-    "computercraft:turtle_advanced_upgrade": {
+    "cc_rhino:turtle_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["computercraft:turtle_normal"],
+        ["cc_rhino:turtle_normal"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_block"],
         null
       ],
-      "output": "computercraft:turtle_advanced",
+      "output": "cc_rhino:turtle_advanced",
       "count": 1
     },
-    "computercraft:turtle_normal": {
+    "cc_rhino:turtle_normal": {
       "inputs": [
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
-        ["computercraft:computer_normal"],
+        ["cc_rhino:computer_normal"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:chest"],
         ["minecraft:iron_ingot"]
       ],
-      "output": "computercraft:turtle_normal",
+      "output": "cc_rhino:turtle_normal",
       "count": 1
     },
-    "computercraft:turtle_normal_overlays/turtle_rainbow_overlay": {
+    "cc_rhino:turtle_normal_overlays/turtle_rainbow_overlay": {
       "inputs": [
         ["minecraft:red_dye"],
         ["minecraft:orange_dye"],
@@ -397,28 +397,28 @@
         ["minecraft:blue_dye"],
         ["minecraft:purple_dye"],
         ["minecraft:stick"],
-        ["computercraft:turtle_normal"],
+        ["cc_rhino:turtle_normal"],
         null
       ],
-      "output": "computercraft:turtle_normal",
+      "output": "cc_rhino:turtle_normal",
       "count": 1
     },
-    "computercraft:turtle_normal_overlays/turtle_trans_overlay": {
+    "cc_rhino:turtle_normal_overlays/turtle_trans_overlay": {
       "inputs": [
         ["minecraft:light_blue_dye"],
         ["minecraft:pink_dye"],
         ["minecraft:white_dye"],
         ["minecraft:stick"],
-        ["computercraft:turtle_normal"],
+        ["cc_rhino:turtle_normal"],
         null,
         null,
         null,
         null
       ],
-      "output": "computercraft:turtle_normal",
+      "output": "cc_rhino:turtle_normal",
       "count": 1
     },
-    "computercraft:wired_modem": {
+    "cc_rhino:wired_modem": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -430,20 +430,20 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:wired_modem",
+      "output": "cc_rhino:wired_modem",
       "count": 1
     },
-    "computercraft:wired_modem_full_from": {
-      "inputs": [["computercraft:wired_modem"], null, null, null, null, null, null, null, null],
-      "output": "computercraft:wired_modem_full",
+    "cc_rhino:wired_modem_full_from": {
+      "inputs": [["cc_rhino:wired_modem"], null, null, null, null, null, null, null, null],
+      "output": "cc_rhino:wired_modem_full",
       "count": 1
     },
-    "computercraft:wired_modem_full_to": {
-      "inputs": [["computercraft:wired_modem_full"], null, null, null, null, null, null, null, null],
-      "output": "computercraft:wired_modem",
+    "cc_rhino:wired_modem_full_to": {
+      "inputs": [["cc_rhino:wired_modem_full"], null, null, null, null, null, null, null, null],
+      "output": "cc_rhino:wired_modem",
       "count": 1
     },
-    "computercraft:wireless_modem_advanced": {
+    "cc_rhino:wireless_modem_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -455,10 +455,10 @@
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "computercraft:wireless_modem_advanced",
+      "output": "cc_rhino:wireless_modem_advanced",
       "count": 1
     },
-    "computercraft:wireless_modem_normal": {
+    "cc_rhino:wireless_modem_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -470,7 +470,7 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "computercraft:wireless_modem_normal",
+      "output": "cc_rhino:wireless_modem_normal",
       "count": 1
     }
   }

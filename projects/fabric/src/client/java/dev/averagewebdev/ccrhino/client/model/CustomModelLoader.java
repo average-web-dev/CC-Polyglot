@@ -81,7 +81,7 @@ public final class CustomModelLoader {
                 models.put(id, unbaked);
             }
 
-            var emissive = GsonHelper.getAsString(model, "computercraft:emissive_texture", null);
+            var emissive = GsonHelper.getAsString(model, "cc_rhino:emissive_texture", null);
             if (emissive != null) emissiveModels.put(id, emissive);
         } catch (IllegalArgumentException | IOException | JsonParseException e) {
             LOG.error("Couldn't parse model file {} from {}", id, path, e);
@@ -105,7 +105,7 @@ public final class CustomModelLoader {
     /**
      * Wrap a baked model.
      * <p>
-     * This just finds models which specify an emissive texture ({@code computercraft:emissive_texture} in the JSON) and
+     * This just finds models which specify an emissive texture ({@code cc_rhino:emissive_texture} in the JSON) and
      * wraps them in a {@link EmissiveBakedModel}.
      *
      * @param ctx   The current model loading context.
@@ -126,8 +126,8 @@ public final class CustomModelLoader {
             var emissive = emissiveModels.get(id);
             if (emissive != null) return emissive;
 
-            id = ((BlockModelAccessor) model).computercraft$getParentLocation();
-            model = ((BlockModelAccessor) model).computercraft$getParent();
+            id = ((BlockModelAccessor) model).cc_rhino$getParentLocation();
+            model = ((BlockModelAccessor) model).cc_rhino$getParent();
 
             if (id == null || model == null) return null;
         }

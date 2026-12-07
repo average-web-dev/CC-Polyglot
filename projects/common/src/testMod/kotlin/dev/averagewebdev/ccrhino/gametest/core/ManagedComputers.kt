@@ -155,7 +155,7 @@ object ManagedComputers : IMachine.Factory {
             } else {
                 val pos = computer.position
                 val relativePos = pos.subtract(test.structureBlockPos!!)
-                throw GameTestAssertPosException(message, pos, relativePos, (test as GameTestInfoAccessor).`computercraft$getTick`())
+                throw GameTestAssertPosException(message, pos, relativePos, (test as GameTestInfoAccessor).`cc_rhino$getTick`())
             }
         }
     }

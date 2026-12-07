@@ -11,9 +11,9 @@
         ]
     },
     "mixins": [
-        "computercraft-gametest.mixins.json"
+        "cc_rhino-gametest.mixins.json"
     ],
     "depends": {
-        "computercraft": "*"
+        "cc_rhino": "*"
     }
 }

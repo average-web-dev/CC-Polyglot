@@ -33,7 +33,7 @@ public abstract class PermissionRegistry {
     /**
      * Register a permission node for a command. The registered node should be of the form {@code "command." + command}.
      *
-     * @param command  The name of the command. This should be one of the subcommands under the {@code /computercraft}
+     * @param command  The name of the command. This should be one of the subcommands under the {@code /ccrhino}
      *                 subcommand, and not something general.
      * @param fallback The default/fallback permission check.
      * @return The resulting predicate which should be passed to {@link ArgumentBuilder#requires(Predicate)}.

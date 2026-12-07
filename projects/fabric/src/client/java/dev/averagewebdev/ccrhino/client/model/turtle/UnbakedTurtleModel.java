@@ -18,7 +18,7 @@ import java.util.function.Function;
 /**
  * A {@link UnbakedModel} for {@link TurtleModel}s.
  * <p>
- * This reads in the associated model file (typically {@code computercraft:block/turtle_xxx}) and wraps it in a
+ * This reads in the associated model file (typically {@code cc_rhino:block/turtle_xxx}) and wraps it in a
  * {@link TurtleModel}.
  */
 public final class UnbakedTurtleModel implements UnbakedModel {

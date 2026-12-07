@@ -54,7 +54,7 @@ import static dev.averagewebdev.ccrhino.api.scripting.ScriptValues.checkFinite;
  * <p>
  * ## Recipe
  * <div class="recipe-container">
- *     <mc-recipe recipe="computercraft:speaker"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:speaker"></mc-recipe>
  * </div>
  *
  * @cc.module speaker
@@ -207,7 +207,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * {@code "bell"}, {@code "guitar"}, {@code "chime"}, {@code "xylophone"}, {@code "iron_xylophone"},
      * {@code "cow_bell"}, {@code "didgeridoo"}, {@code "bit"}, {@code "banjo"} and {@code "pling"}.
      *
-     * @param context     The Lua context
+     * @param context     The script context
      * @param instrumentA The instrument to use to play this note.
      * @param volumeA     The volume to play the note at, from 0.0 to 3.0. Defaults to 1.0.
      * @param pitchA      The pitch to play the note at in semitones, from 0 to 24. Defaults to 12.
@@ -246,7 +246,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * Only one sound can be played at once. This function fails if another sound was started this tick, or if some
      * {@link #playAudio audio} is still playing. Music discs cannot be played.
      *
-     * @param context The Lua context
+     * @param context The script context
      * @param name    The name of the sound to play.
      * @param volumeA The volume to play the sound at, from 0.0 to 3.0. Defaults to 1.0.
      * @param pitchA  The speed to play the sound at, from 0.5 to 2.0. Defaults to 1.0.
@@ -305,7 +305,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * <p>
      * [`speaker_audio`] provides a more complete guide to using speakers.
      *
-     * @param context The Lua context.
+     * @param context The script context.
      * @param audio   The audio data to play.
      * @param volume  The volume to play this audio at.
      * @return Whether there was room to accept this audio data.

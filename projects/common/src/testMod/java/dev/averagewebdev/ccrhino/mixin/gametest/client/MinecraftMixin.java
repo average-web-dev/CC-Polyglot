@@ -48,7 +48,7 @@ class MinecraftMixin implements MinecraftExtensions {
     }
 
     @Override
-    public boolean computercraft$isRenderingStable() {
+    public boolean cc_rhino$isRenderingStable() {
         return isStable.get();
     }
 }

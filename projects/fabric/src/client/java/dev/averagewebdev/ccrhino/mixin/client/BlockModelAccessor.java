@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface BlockModelAccessor {
     @Accessor("parentLocation")
     @Nullable
-    ResourceLocation computercraft$getParentLocation();
+    ResourceLocation cc_rhino$getParentLocation();
 
     @Accessor("parent")
     @Nullable
-    BlockModel computercraft$getParent();
+    BlockModel cc_rhino$getParent();
 }

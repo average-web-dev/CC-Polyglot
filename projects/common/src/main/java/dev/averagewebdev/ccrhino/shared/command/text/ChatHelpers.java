@@ -44,8 +44,8 @@ public final class ChatHelpers {
 
     public static MutableComponent bool(boolean value) {
         return value
-            ? Component.translatable("commands.computercraft.generic.yes").withStyle(ChatFormatting.GREEN)
-            : Component.translatable("commands.computercraft.generic.no").withStyle(ChatFormatting.RED);
+            ? Component.translatable("commands.cc_rhino.generic.yes").withStyle(ChatFormatting.GREEN)
+            : Component.translatable("commands.cc_rhino.generic.no").withStyle(ChatFormatting.RED);
     }
 
     public static Component link(MutableComponent component, String command, Component toolTip) {
@@ -73,19 +73,19 @@ public final class ChatHelpers {
     public static MutableComponent copy(String text) {
         return Component.literal(text).withStyle(s -> s
             .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, text))
-            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gui.computercraft.tooltip.copy")))
+            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gui.cc_rhino.tooltip.copy")))
         );
     }
 
     public static String makeComputerCommand(String command, ServerComputer computer) {
-        return String.format("/computercraft %s @c[instance=%s]", command, computer.getInstanceUUID());
+        return String.format("/ccrhino %s @c[instance=%s]", command, computer.getInstanceUUID());
     }
 
     public static Component makeComputerDumpCommand(ServerComputer computer) {
         return link(
             text("#" + computer.getID()),
             makeComputerCommand("dump", computer),
-            Component.translatable("commands.computercraft.dump.action")
+            Component.translatable("commands.cc_rhino.dump.action")
         );
     }
 }

@@ -118,7 +118,7 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript) { into("data/computercraft/js") }
+    from(transpileTypeScript) { into("data/cc_rhino/js") }
     from(generateBabelHelpers)
 }
 

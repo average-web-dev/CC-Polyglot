@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * ## Recipe
  * <div class="recipe-container">
- *   <mc-recipe recipe="computercraft:redstone_relay"></mc-recipe>
+ *   <mc-recipe recipe="cc_rhino:redstone_relay"></mc-recipe>
  * </div>
  *
  * @cc.usage Toggle the redstone signal above the computer every 0.5 seconds.

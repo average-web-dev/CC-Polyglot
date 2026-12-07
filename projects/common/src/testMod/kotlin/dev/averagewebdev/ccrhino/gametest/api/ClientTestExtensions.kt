@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Attempt to guess whether all chunks have been rendered.
  */
-fun Minecraft.isRenderingStable(): Boolean = (this as MinecraftExtensions).`computercraft$isRenderingStable`()
+fun Minecraft.isRenderingStable(): Boolean = (this as MinecraftExtensions).`cc_rhino$isRenderingStable`()
 
 /**
  * Run a task on the client.

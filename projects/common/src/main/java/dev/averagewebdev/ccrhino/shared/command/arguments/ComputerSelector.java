@@ -319,7 +319,7 @@ public record ComputerSelector(
             this.name = name;
             this.parser = parser;
             this.suggest = suggest;
-            tooltip = Component.translatable(translationKey = "argument.computercraft.computer." + name);
+            tooltip = Component.translatable(translationKey = "argument.cc_rhino.computer." + name);
         }
 
         /**

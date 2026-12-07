@@ -51,8 +51,8 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     private static final Logger LOG = LoggerFactory.getLogger(AbstractComputerScreen.class);
 
     private static final Component OK = Component.translatable("gui.ok");
-    private static final Component NO_RESPONSE_TITLE = Component.translatable("gui.computercraft.upload.no_response");
-    private static final Component NO_RESPONSE_MSG = Component.translatable("gui.computercraft.upload.no_response.msg",
+    private static final Component NO_RESPONSE_TITLE = Component.translatable("gui.cc_rhino.upload.no_response");
+    private static final Component NO_RESPONSE_MSG = Component.translatable("gui.cc_rhino.upload.no_response.msg",
         Component.literal("import").withStyle(ChatFormatting.DARK_GRAY));
 
     protected @Nullable TerminalWidget terminal;
@@ -184,7 +184,7 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
 
                 var name = file.getFileName().toString();
                 if (name.length() > UploadFileMessage.MAX_FILE_NAME) {
-                    alert(UploadResult.FAILED_TITLE, Component.translatable("gui.computercraft.upload.failed.name_too_long"));
+                    alert(UploadResult.FAILED_TITLE, Component.translatable("gui.cc_rhino.upload.failed.name_too_long"));
                     return;
                 }
 
@@ -194,19 +194,19 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
 
                 var digest = FileUpload.getDigest(buffer);
                 if (digest == null) {
-                    alert(UploadResult.FAILED_TITLE, Component.translatable("gui.computercraft.upload.failed.corrupted"));
+                    alert(UploadResult.FAILED_TITLE, Component.translatable("gui.cc_rhino.upload.failed.corrupted"));
                     return;
                 }
 
                 toUpload.add(new FileUpload(name, buffer, digest));
             } catch (IOException e) {
                 LOG.error("Failed uploading files", e);
-                alert(UploadResult.FAILED_TITLE, Component.translatable("gui.computercraft.upload.failed.generic", "Cannot compute checksum"));
+                alert(UploadResult.FAILED_TITLE, Component.translatable("gui.cc_rhino.upload.failed.generic", "Cannot compute checksum"));
             }
         }
 
         if (toUpload.size() > UploadFileMessage.MAX_FILES) {
-            alert(UploadResult.FAILED_TITLE, Component.translatable("gui.computercraft.upload.failed.too_many_files"));
+            alert(UploadResult.FAILED_TITLE, Component.translatable("gui.cc_rhino.upload.failed.too_many_files"));
             return;
         }
 

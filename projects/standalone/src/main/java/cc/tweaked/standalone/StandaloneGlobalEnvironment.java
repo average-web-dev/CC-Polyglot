@@ -34,7 +34,7 @@ public class StandaloneGlobalEnvironment implements GlobalEnvironment {
 
     @Override
     public String getUserAgent() {
-        return "computercraft/1.0";
+        return "cc_rhino/1.0";
     }
 
     @Override

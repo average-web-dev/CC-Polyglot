@@ -12,8 +12,8 @@ import dev.averagewebdev.ccrhino.shared.peripheral.modem.ModemPeripheral;
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.ModemState;
 
 public abstract class WirelessModemPeripheral extends ModemPeripheral {
-    public static final String NORMAL_ADJECTIVE = "upgrade.computercraft.wireless_modem_normal.adjective";
-    public static final String ADVANCED_ADJECTIVE = "upgrade.computercraft.wireless_modem_advanced.adjective";
+    public static final String NORMAL_ADJECTIVE = "upgrade.cc_rhino.wireless_modem_normal.adjective";
+    public static final String ADVANCED_ADJECTIVE = "upgrade.cc_rhino.wireless_modem_advanced.adjective";
 
     private final boolean advanced;
 

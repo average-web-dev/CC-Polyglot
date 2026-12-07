@@ -34,8 +34,8 @@ import java.util.Objects;
  * <p>
  * ## Recipes
  * <div class="recipe-container">
- *  <mc-recipe recipe="computercraft:pocket_computer_normal"></mc-recipe>
- *  <mc-recipe recipe="computercraft:pocket_computer_advanced"></mc-recipe>
+ *  <mc-recipe recipe="cc_rhino:pocket_computer_normal"></mc-recipe>
+ *  <mc-recipe recipe="cc_rhino:pocket_computer_advanced"></mc-recipe>
  * </div>
  *
  * @cc.module internal/pocket

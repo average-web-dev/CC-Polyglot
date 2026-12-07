@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * fully loaded.
  */
 public final class CCRhinoAPI {
-    public static final String MOD_ID = "computercraft";
+    public static final String MOD_ID = "cc_rhino";
 
     public static String getInstalledVersion() {
         return getInstance().getInstalledVersion();
@@ -47,7 +47,7 @@ public final class CCRhinoAPI {
      * Use in conjunction with createSaveDirMount() to create a unique place for your peripherals or media items to store files.
      *
      * @param server        The server for which the save dir should be created.
-     * @param parentSubPath The folder path within the save directory where the new directory should be created. eg: "computercraft/disk"
+     * @param parentSubPath The folder path within the save directory where the new directory should be created. eg: "cc_rhino/disk"
      * @return The numerical value of the name of the new folder, or -1 if the folder could not be created for some reason.
      * <p>
      * eg: if createUniqueNumberedSaveDir( world, "computer/disk" ) was called returns 42, then "computer/disk/42" is now
@@ -92,12 +92,12 @@ public final class CCRhinoAPI {
      * <p>
      * The files in this mount will be a combination of files in all mod jar, and data packs that contain
      * resources with the same domain and path. For instance, CC: Rhino's resources are stored in
-     * "/data/computercraft/lua/rom". We construct a mount for that with
-     * {@code createResourceMount("computercraft", "lua/rom")}.
+     * "/data/cc_rhino/js/rom". We construct a mount for that with
+     * {@code createResourceMount("cc_rhino", "js/rom")}.
      *
      * @param server  The current Minecraft server, from which to read resources from.
      * @param domain  The domain under which to look for resources. eg: "mymod".
-     * @param subPath The subPath under which to look for resources. eg: "lua/myfiles".
+     * @param subPath The subPath under which to look for resources. eg: "js/myfiles".
      * @return The mount, or {@code null} if it could be created for some reason.
      * @see IComputerAccess#mount(String, Mount)
      * @see IComputerAccess#mountWritable(String, WritableMount)

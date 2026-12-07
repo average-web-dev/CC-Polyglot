@@ -63,9 +63,9 @@ import java.util.function.Function;
  *
  * <h3 id="datagen">Registering the upgrade itself</h3>
  * Upgrades themselves are loaded from datapacks when a level is loaded. In order to register our new upgrade, we must
- * create a new JSON file at {@code data/<my_mod>/computercraft/turtle_upgrade/<my_upgrade_id>.json}.
+ * create a new JSON file at {@code data/<my_mod>/cc_rhino/turtle_upgrade/<my_upgrade_id>.json}.
  *
- * {@snippet file=data/examplemod/computercraft/turtle_upgrade/example_turtle_upgrade.json}
+ * {@snippet file=data/examplemod/cc_rhino/turtle_upgrade/example_turtle_upgrade.json}
  *
  * The {@code "type"} field points to the ID of the upgrade type we've just registered, while the other fields are read
  * by the type itself. As our upgrade was defined with {@link UpgradeType#simpleWithCustomItem(Function)}, the
@@ -159,7 +159,7 @@ public interface ITurtleUpgrade extends UpgradeBase {
      *                  position. This will either be up, down, or the direction the turtle is facing, depending on
      *                  whether dig, digUp or digDown was called.
      * @return Whether the turtle was able to perform the action, and hence whether the {@code turtle.dig()}
-     * or {@code turtle.attack()} lua method should return true. If true is returned, the tool will perform
+     * or {@code turtle.attack()} method should return true. If true is returned, the tool will perform
      * a swinging animation. You may return {@code null} if this turtle is a Peripheral  and this method is not expected
      * to be called.
      */

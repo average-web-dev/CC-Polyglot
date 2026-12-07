@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * Test helpers for CC: Rhino's core Lua runtime and APIs.
+ * Test helpers for CC: Rhino's core JavaScript runtime and APIs.
  */
 @DefaultQualifier(value = NonNull.class, locations = {
     TypeUseLocation.RETURN,

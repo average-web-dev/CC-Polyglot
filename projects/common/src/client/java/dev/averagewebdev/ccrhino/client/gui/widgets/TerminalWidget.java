@@ -31,7 +31,7 @@ import static dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRendere
  * @see ClientComputerInput The input handler typically used with this class.
  */
 public class TerminalWidget extends AbstractWidget {
-    private static final Component DESCRIPTION = Component.translatable("gui.computercraft.terminal");
+    private static final Component DESCRIPTION = Component.translatable("gui.cc_rhino.terminal");
 
     private static final float HOLD_TIME = 0.5f;
     private static final float KEY_SUPPRESS_DELAY = 0.2f;

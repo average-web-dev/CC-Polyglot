@@ -97,7 +97,7 @@ public interface TableFormatter {
         }
 
         if (table.getAdditional() > 0) {
-            writeLine(id, Component.translatable("commands.computercraft.generic.additional_rows", table.getAdditional()).withStyle(ChatFormatting.AQUA));
+            writeLine(id, Component.translatable("commands.cc_rhino.generic.additional_rows", table.getAdditional()).withStyle(ChatFormatting.AQUA));
         }
     }
 }

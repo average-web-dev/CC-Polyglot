@@ -333,7 +333,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     @Nullable
     private Mount getRomMount() {
         if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve("rom"));
-        return computer.getGlobalEnvironment().createResourceMount("computercraft", "js/rom");
+        return computer.getGlobalEnvironment().createResourceMount("cc_rhino", "js/rom");
     }
 
     @Nullable
@@ -378,7 +378,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         try {
             biosStream = DEV_ROM_DIR != null
                 ? Files.newInputStream(DEV_ROM_DIR.resolve("bios.js"))
-                : computer.getGlobalEnvironment().createResourceFile("computercraft", "js/bios.js");
+                : computer.getGlobalEnvironment().createResourceFile("cc_rhino", "js/bios.js");
         } catch (Exception e) {
             LOG.error("Failed to load BIOS", e);
         }

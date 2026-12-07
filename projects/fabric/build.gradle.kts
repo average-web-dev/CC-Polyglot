@@ -125,10 +125,10 @@ dependencies {
 }
 
 loom {
-    accessWidenerPath = project(":common").file("src/main/resources/computercraft.accesswidener")
+    accessWidenerPath = project(":common").file("src/main/resources/cc_rhino.accesswidener")
 
     mods {
-        register("computercraft") {
+        register("cc_rhino") {
             // Configure sources when running via the IDE. Note these don't add build dependencies (hence why it's safe
             // to use common), only change how the launch.cfg file is generated.
             cct.sourceDirectories.get().forEach { sourceSet(it.sourceSet) }

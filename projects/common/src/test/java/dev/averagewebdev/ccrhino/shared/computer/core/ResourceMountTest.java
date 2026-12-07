@@ -34,11 +34,11 @@ public class ResourceMountTest implements MountContract {
         var path = Files.createTempDirectory("cctweaked-test");
         toClose.add(() -> MoreFiles.deleteRecursively(path, RecursiveDeleteOption.ALLOW_INSECURE));
 
-        Files.createDirectories(path.resolve("data/computercraft/rom/dir"));
-        try (var writer = Files.newBufferedWriter(path.resolve("data/computercraft/rom/dir/file.lua"))) {
+        Files.createDirectories(path.resolve("data/cc_rhino/rom/dir"));
+        try (var writer = Files.newBufferedWriter(path.resolve("data/cc_rhino/rom/dir/file.lua"))) {
             writer.write("print('testing')");
         }
-        Files.newBufferedWriter(path.resolve("data/computercraft/rom/f.lua")).close();
+        Files.newBufferedWriter(path.resolve("data/cc_rhino/rom/f.lua")).close();
 
         var manager = new ReloadableResourceManager(PackType.SERVER_DATA);
         var reload = manager.createReload(Util.backgroundExecutor(), Util.backgroundExecutor(), CompletableFuture.completedFuture(Unit.INSTANCE), List.of(
@@ -51,7 +51,7 @@ public class ResourceMountTest implements MountContract {
             throw new RuntimeException("Failed to load resources", e);
         }
 
-        return new ResourceMount("computercraft", "rom", manager);
+        return new ResourceMount("cc_rhino", "rom", manager);
     }
 
     @Override

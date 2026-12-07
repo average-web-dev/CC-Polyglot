@@ -546,7 +546,7 @@ public final class ModRegistry {
         @SuppressWarnings("unused")
         private static final RegistryEntry<CreativeModeTab> TAB = REGISTRY.register("tab", () -> PlatformHelper.get().newCreativeModeTab()
             .icon(() -> new ItemStack(Items.COMPUTER_NORMAL.get()))
-            .title(Component.translatable("itemGroup.computercraft"))
+            .title(Component.translatable("itemGroup.cc_rhino"))
             .displayItems((context, out) -> {
                 out.accept(new ItemStack(Items.COMPUTER_NORMAL.get()));
                 out.accept(new ItemStack(Items.COMPUTER_ADVANCED.get()));

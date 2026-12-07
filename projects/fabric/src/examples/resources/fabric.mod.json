@@ -11,6 +11,6 @@
         ]
     },
     "depends": {
-        "computercraft": "*"
+        "cc_rhino": "*"
     }
 }

@@ -32,18 +32,18 @@ import java.util.stream.Stream;
  * @see ItemStackComponentizationFix
  */
 public class ComponentizationFixers {
-    private static final String TURTLE_NORMAL = "computercraft:turtle_normal";
-    private static final String TURTLE_ADVANCED = "computercraft:turtle_advanced";
+    private static final String TURTLE_NORMAL = "cc_rhino:turtle_normal";
+    private static final String TURTLE_ADVANCED = "cc_rhino:turtle_advanced";
 
-    private static final Set<String> COMPUTER = Set.of("computercraft:computer_normal", "computercraft:computer_advanced");
+    private static final Set<String> COMPUTER = Set.of("cc_rhino:computer_normal", "cc_rhino:computer_advanced");
     private static final Set<String> TURTLES = Set.of(TURTLE_NORMAL, TURTLE_ADVANCED);
-    private static final Set<String> POCKET_COMPUTERS = Set.of("computercraft:pocket_computer_normal", "computercraft:pocket_computer_advanced");
+    private static final Set<String> POCKET_COMPUTERS = Set.of("cc_rhino:pocket_computer_normal", "cc_rhino:pocket_computer_advanced");
 
     private static final Set<String> ALL_COMPUTERS = Stream.of(COMPUTER, TURTLES, POCKET_COMPUTERS).flatMap(Set::stream).collect(Collectors.toUnmodifiableSet());
 
-    private static final Set<String> PRINTOUTS = Set.of("computercraft:printed_page", "computercraft:printed_pages", "computercraft:printed_book");
+    private static final Set<String> PRINTOUTS = Set.of("cc_rhino:printed_page", "cc_rhino:printed_pages", "cc_rhino:printed_book");
 
-    private static final String DISK = "computercraft:disk";
+    private static final String DISK = "cc_rhino:disk";
 
     private static final Set<String> DYEABLE = Stream.concat(
         Stream.of(TURTLES, POCKET_COMPUTERS).flatMap(Set::stream),
@@ -58,15 +58,15 @@ public class ComponentizationFixers {
      */
     public static void fixItemComponents(ItemStackComponentizationFix.ItemStackData item, Dynamic<?> ops) {
         // Set computer ID
-        if (item.is(ALL_COMPUTERS)) item.moveTagToComponent("ComputerId", "computercraft:computer_id");
+        if (item.is(ALL_COMPUTERS)) item.moveTagToComponent("ComputerId", "cc_rhino:computer_id");
 
         // Set dyed colour
         if (item.is(DYEABLE)) moveColourToComponent(item, ops, "Color");
 
         if (item.is(POCKET_COMPUTERS)) {
-            item.moveTagToComponent("On", "computercraft:on");
+            item.moveTagToComponent("On", "cc_rhino:on");
 
-            moveUpgradeToComponent(item, ops, "Upgrade", "UpgradeInfo", "computercraft:pocket_upgrade");
+            moveUpgradeToComponent(item, ops, "Upgrade", "UpgradeInfo", "cc_rhino:pocket_upgrade");
 
             // Remove instance/session, so they don't end up in minecraft:custom_data.
             item.removeTag("InstanceId");
@@ -74,15 +74,15 @@ public class ComponentizationFixers {
         }
 
         if (item.is(TURTLES)) {
-            item.moveTagToComponent("Fuel", "computercraft:fuel");
+            item.moveTagToComponent("Fuel", "cc_rhino:fuel");
 
-            item.removeTag("Overlay").result().ifPresent(x -> item.setComponent("computercraft:overlay", fixOverlay(x)));
+            item.removeTag("Overlay").result().ifPresent(x -> item.setComponent("cc_rhino:overlay", fixOverlay(x)));
 
-            moveUpgradeToComponent(item, ops, "LeftUpgrade", "LeftUpgradeNbt", "computercraft:left_turtle_upgrade");
-            moveUpgradeToComponent(item, ops, "RightUpgrade", "RightUpgradeNbt", "computercraft:right_turtle_upgrade");
+            moveUpgradeToComponent(item, ops, "LeftUpgrade", "LeftUpgradeNbt", "cc_rhino:left_turtle_upgrade");
+            moveUpgradeToComponent(item, ops, "RightUpgrade", "RightUpgradeNbt", "cc_rhino:right_turtle_upgrade");
         }
 
-        if (item.is(DISK)) item.moveTagToComponent("DiskId", "computercraft:disk_id");
+        if (item.is(DISK)) item.moveTagToComponent("DiskId", "cc_rhino:disk_id");
 
         if (item.is(PRINTOUTS)) movePrintoutToComponent(item, ops);
     }
@@ -121,7 +121,7 @@ public class ComponentizationFixers {
             lines.add(ops.emptyMap().set("text", ops.createString(text)).set("foreground", ops.createString(colour)));
         }
 
-        item.setComponent("computercraft:printout", ops.emptyMap()
+        item.setComponent("cc_rhino:printout", ops.emptyMap()
             .set("title", ops.createString(title))
             .set("lines", ops.createList(lines.stream())));
     }
@@ -164,8 +164,8 @@ public class ComponentizationFixers {
 
         return switch (overlayId) {
             // Map known overlays to their new id.
-            case "computercraft:block/turtle_trans_overlay" -> overlay.createString("computercraft:trans_flag");
-            case "computercraft:block/turtle_rainbow_overlay" -> overlay.createString("computercraft:rainbow_flag");
+            case "cc_rhino:block/turtle_trans_overlay" -> overlay.createString("cc_rhino:trans_flag");
+            case "cc_rhino:block/turtle_rainbow_overlay" -> overlay.createString("cc_rhino:rainbow_flag");
             // And unknown overlays to a direct entry.
             default -> overlay.emptyMap().set("model", overlay);
         };
@@ -207,9 +207,9 @@ public class ComponentizationFixers {
         var upgradeData = DSL.optionalFields("components", References.DATA_COMPONENTS.in(schema));
 
         return extraOptionalFields(type,
-            Pair.of("computercraft:pocket_upgrade", upgradeData),
-            Pair.of("computercraft:left_turtle_upgrade", upgradeData),
-            Pair.of("computercraft:right_turtle_upgrade", upgradeData)
+            Pair.of("cc_rhino:pocket_upgrade", upgradeData),
+            Pair.of("cc_rhino:left_turtle_upgrade", upgradeData),
+            Pair.of("cc_rhino:right_turtle_upgrade", upgradeData)
         );
     }
 

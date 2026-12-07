@@ -131,11 +131,11 @@ public class CableBlockEntity extends BlockEntity {
 
         if (!Objects.equals(newName, oldName)) {
             if (oldName != null) {
-                player.displayClientMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_disconnected",
+                player.displayClientMessage(Component.translatable("chat.cc_rhino.wired_modem.peripheral_disconnected",
                     ChatHelpers.copy(oldName)), false);
             }
             if (newName != null) {
-                player.displayClientMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_connected",
+                player.displayClientMessage(Component.translatable("chat.cc_rhino.wired_modem.peripheral_connected",
                     ChatHelpers.copy(newName)), false);
             }
         }

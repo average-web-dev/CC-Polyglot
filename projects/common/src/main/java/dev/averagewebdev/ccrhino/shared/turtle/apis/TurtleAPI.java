@@ -66,8 +66,8 @@ import java.util.Optional;
  * <p>
  * ## Recipes
  * <div class="recipe-container">
- *  <mc-recipe recipe="computercraft:turtle_normal"></mc-recipe>
- *  <mc-recipe recipe="computercraft:turtle_advanced"></mc-recipe>
+ *  <mc-recipe recipe="cc_rhino:turtle_normal"></mc-recipe>
+ *  <mc-recipe recipe="cc_rhino:turtle_advanced"></mc-recipe>
  * </div>
  * <p>
  * [Turtle Graphics]: https://en.wikipedia.org/wiki/Turtle_graphics "Turtle graphics"
@@ -1001,7 +1001,7 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Get [information about the items][`item_details`] in the given slot.
      *
-     * @param context  The Lua context
+     * @param context  The script context
      * @param slot     The slot to get information about. Defaults to the {@link #select selected slot}.
      * @param detailed Whether to include "detailed" information. When {@code true} the method will contain much
      *                 more information about the item at the cost of taking longer to run.

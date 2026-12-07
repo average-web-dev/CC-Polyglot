@@ -116,7 +116,7 @@ fun GameTestSequence.thenOnComputer(name: String? = null, action: suspend Script
     thenExecuteFailFast { monitor = ManagedComputers.enqueue(test, label, action) }
     thenWaitUntil {
         if (!monitor!!.isFinished) {
-            val runningFor = (test as GameTestInfoAccessor).`computercraft$getTick`() - self.lastTick
+            val runningFor = (test as GameTestInfoAccessor).`cc_rhino$getTick`() - self.lastTick
             throw GameTestAssertException("Computer '$label' has not finished yet (running for $runningFor ticks).")
         }
     }

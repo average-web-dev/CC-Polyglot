@@ -12,17 +12,17 @@ import net.minecraft.commands.arguments.selector.options.EntitySelectorOptions;
 import net.minecraft.network.chat.Component;
 
 public final class Exceptions {
-    public static final DynamicCommandExceptionType COMPUTER_ARG_NONE = translated1("argument.computercraft.computer.no_matching");
-    public static final Dynamic2CommandExceptionType COMPUTER_ARG_MANY = translated2("argument.computercraft.computer.many_matching");
+    public static final DynamicCommandExceptionType COMPUTER_ARG_NONE = translated1("argument.cc_rhino.computer.no_matching");
+    public static final Dynamic2CommandExceptionType COMPUTER_ARG_MANY = translated2("argument.cc_rhino.computer.many_matching");
 
-    public static final DynamicCommandExceptionType TRACKING_FIELD_ARG_NONE = translated1("argument.computercraft.tracking_field.no_field");
+    public static final DynamicCommandExceptionType TRACKING_FIELD_ARG_NONE = translated1("argument.cc_rhino.tracking_field.no_field");
 
-    static final SimpleCommandExceptionType NOT_TRACKING_EXCEPTION = translated("commands.computercraft.track.stop.not_enabled");
-    static final SimpleCommandExceptionType NO_TIMINGS_EXCEPTION = translated("commands.computercraft.track.dump.no_timings");
+    static final SimpleCommandExceptionType NOT_TRACKING_EXCEPTION = translated("commands.cc_rhino.track.stop.not_enabled");
+    static final SimpleCommandExceptionType NO_TIMINGS_EXCEPTION = translated("commands.cc_rhino.track.dump.no_timings");
 
-    public static final SimpleCommandExceptionType ARGUMENT_EXPECTED = translated("argument.computercraft.argument_expected");
+    public static final SimpleCommandExceptionType ARGUMENT_EXPECTED = translated("argument.cc_rhino.argument_expected");
 
-    public static final DynamicCommandExceptionType UNKNOWN_FAMILY = translated1("argument.computercraft.unknown_computer_family");
+    public static final DynamicCommandExceptionType UNKNOWN_FAMILY = translated1("argument.cc_rhino.unknown_computer_family");
 
     public static final DynamicCommandExceptionType ERROR_EXPECTED_OPTION_VALUE = EntitySelectorParser.ERROR_EXPECTED_OPTION_VALUE;
     public static final SimpleCommandExceptionType ERROR_EXPECTED_END_OF_OPTIONS = EntitySelectorParser.ERROR_EXPECTED_END_OF_OPTIONS;

@@ -12,5 +12,5 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(TagEntry.class)
 public interface TagEntryAccessor {
     @Invoker("elementOrTag")
-    ExtraCodecs.TagOrElementLocation computercraft$elementOrTag();
+    ExtraCodecs.TagOrElementLocation cc_rhino$elementOrTag();
 }

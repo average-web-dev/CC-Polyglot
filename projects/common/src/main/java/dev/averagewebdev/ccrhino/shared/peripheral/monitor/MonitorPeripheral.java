@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * ## Recipes
  * <div class="recipe-container">
- *     <mc-recipe recipe="computercraft:monitor_normal"></mc-recipe>
- *     <mc-recipe recipe="computercraft:monitor_advanced"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:monitor_normal"></mc-recipe>
+ *     <mc-recipe recipe="cc_rhino:monitor_advanced"></mc-recipe>
  * </div>
  *
  * @cc.module monitor

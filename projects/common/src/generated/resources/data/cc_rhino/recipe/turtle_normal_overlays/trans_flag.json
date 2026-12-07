@@ -1,0 +1,20 @@
+{
+  "type": "cc_rhino:transform_shapeless",
+  "category": "redstone",
+  "function": [
+    {
+      "type": "cc_rhino:copy_components",
+      "exclude": ["cc_rhino:overlay"],
+      "from": {"item": "cc_rhino:turtle_normal"}
+    }
+  ],
+  "group": "cc_rhino:turtle_normal_overlay",
+  "ingredients": [
+    {"tag": "c:dyes/light_blue"},
+    {"tag": "c:dyes/pink"},
+    {"tag": "c:dyes/white"},
+    {"item": "minecraft:stick"},
+    {"item": "cc_rhino:turtle_normal"}
+  ],
+  "result": {"components": {"cc_rhino:overlay": "cc_rhino:trans_flag"}, "count": 1, "id": "cc_rhino:turtle_normal"}
+}
