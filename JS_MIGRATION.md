@@ -1109,8 +1109,11 @@ Accept: Tab completes options and arguments of every ROM program; `ls | grep x >
 
 ### M8 — Linux basics
 
-- [ ] **17.33** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
-- [ ] **17.34** `df`, `du`, `find`, `which`, `sleep`, `date`, `env`
+- [x] **17.33** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
+  (`rom/os/bin/`; shared input helpers in `internal/program`; `less` uses the `man` pager, which gained a search and
+  takes its keys from the controlling TTY when stdin is a pipe; `more` is `internal/pager`'s `more()`)
+- [x] **17.34** `df`, `du`, `find`, `which`, `sleep`, `date`, `env` (`env` is a program, no longer a bash builtin;
+  the shell reads variables through `process.env`)
 
 Accept: TerminalHarness tests per program, reading stdin when no file is given, combined in pipes.
 

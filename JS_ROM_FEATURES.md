@@ -120,12 +120,14 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 
 | Program | Summary |
 |---|---|
-| `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset env`, programs as jobs |
+| `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset` (and those of M7), programs as jobs |
 | `edit` | simple full-screen editor (like nano), event driven |
 | `vi` / `vim` | modal editor (#10), see below |
 | `js` | JavaScript REPL, see below |
 | `about`, `id`, `label`, `time`, `reboot`, `shutdown` | computer info and control |
 | `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `echo`, `clear` | files and output (`type` is a bash builtin) |
+| `touch`, `less`, `more`, `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `tee` | Linux basics: files and filters (M8) |
+| `df`, `du`, `find`, `which`, `sleep`, `date`, `env` | Linux basics: disks, search, time, environment (M8) |
 | `drive`, `mount` | where a path lives; disk mount points under `/mnt` |
 | `peripherals`, `monitor`, `redstone` | devices: list, run a program on a monitor / text scale, redstone signals |
 | `ps`, `kill`, `chvt`, `programs` | processes, virtual consoles, programs on `PATH` |
@@ -255,9 +257,19 @@ that dig and fight, `Stop`), `internal/equip.ts`.
 
 #### M8 — Linux basics
 
-`touch`, `less` (and `more`), `head` / `tail` (`-n`, `-c`, `tail -f`), `wc` (`-l -w -c`), `grep` (JS regex,
-`-i -v -n -r -c -l -E`), `sort` (`-r -n -u`), `uniq` (`-c`), `tee` (`-a`), `df`, `du` (`-h -s`), `find`
-(`-name -type -maxdepth`), `which`, `sleep` (seconds, fractions), `date` (real time; `-g` for in-game), `env`.
+Done (#73). Filters read stdin without a file (or `-`) and pass it on as it arrives; errors are `prog: message`.
+
+- `touch [-c]` (an existing file is rewritten: there is no `utimes`).
+- `less [-N] [-F]` (the `man` pager: `/pattern`, `n`, `N`), `more` (`--More--` in the shell's screen).
+- `head` / `tail` (`-n`, `-c`, `-q`, `-v`, `-5`; `head -n -N`, `tail -n +N`; `tail -f` / `-F` / `-s` polls the files and
+  reports truncation).
+- `wc` (`-l -w -m -c -L`), `sort` (`-r -n -u -f -b -k -t -s -c -o`), `uniq` (`-c -d -u -i -f -s`), `tee` (`-a -i`).
+- `grep` (JS regex; `-e -i -v -w -x -F -E -n -H -h -o -c -l -L -m -q -s -r -R -A -B -C`).
+- `df [-h]` (the computer's drive, ROM and disks), `du` (`-a -s -d -c -h -b -x`; space as the drives count it).
+- `find` (`-name -iname -path -type -empty -size -newer -maxdepth -mindepth -print -delete -exec -prune`, `( ) ! -a -o`).
+- `which [-a]` (aliases, builtins, `PATH`), `sleep` (seconds, fractions, `s m h d`).
+- `date [+format]` (real time; `-g` in-game; `-u -d -r -I -R`), `env [NAME=value…] [program args…]` (variables are
+  shared by a computer, so there is no `-i` / `-u`).
 
 #### M9 — audio
 
