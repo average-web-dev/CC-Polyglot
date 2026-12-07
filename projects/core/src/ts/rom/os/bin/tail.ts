@@ -25,13 +25,27 @@ export const command = defineCommand({
     examples: ['tail -n 20 /var/log/miner.log', 'tail -f /var/log/miner.log', 'ls | tail -3'],
 });
 
-/** A file being followed: how far it was read. */
+/** A file being followed: how far it was read, and what was there, to notice a rewrite. */
 interface Followed {
     name: string;
     path: string;
     offset: number;
+    mtime: number;
+    mark: Uint8Array;
     present: boolean;
     decoder: TextDecoder;
+}
+
+/** The last bytes before `offset`. */
+function markOf(data: Uint8Array, offset: number): Uint8Array {
+    return data.slice(Math.max(0, offset - 64), offset);
+}
+
+/** Whether `data` no longer holds what was read before: it was rewritten. */
+function rewritten(file: Followed, data: Uint8Array): boolean {
+    if (data.length < file.offset) return true;
+    let mark = markOf(data, file.offset);
+    return mark.some((byte, i) => byte !== file.mark[i]);
 }
 
 /** The part of `text` that tail prints: `spec` lines from the end, or from line `spec` on (`+n`). */
@@ -81,12 +95,17 @@ export function main(argv: string[], cwd: string): void {
             else print(new TextEncoder().encode(text));
             continue;
         }
-        let file: Followed = { name, path: resolve(cwd, name), offset: 0, present: false, decoder: new TextDecoder() };
+        let file: Followed = {
+            name, path: resolve(cwd, name), offset: 0, mtime: 0, mark: new Uint8Array(0), present: false,
+            decoder: new TextDecoder(),
+        };
         try {
+            file.mtime = fs.statSync(file.path).mtimeMs;
             let data = fs.readFileSync(file.path) as Uint8Array;
             header(name);
             print(data);
             file.offset = data.length;
+            file.mark = markOf(data, data.length);
             file.present = true;
         } catch (error: unknown) {
             fileError('tail', name, error);
@@ -97,6 +116,9 @@ export function main(argv: string[], cwd: string): void {
 
     if (!follow || followed.length === 0) return;
     setInterval(() => {
+        // Nobody reads the pipe any more (`tail -f log | head`): end now, not at the next write.
+        let pipe = (process.stdout as { pipe?: { isEnded(): boolean } }).pipe;
+        if (pipe !== undefined && pipe.isEnded()) process.kill(process.pid, 'SIGPIPE');
         for (let file of followed) {
             let stat = fs.statSync(file.path, { throwIfNoEntry: false });
             if (stat === undefined || stat.isDirectory()) {
@@ -105,13 +127,15 @@ export function main(argv: string[], cwd: string): void {
                 file.offset = 0;
                 continue;
             }
-            file.present = true;
-            if (stat.size < file.offset) {
-                console.error(`tail: ${file.name}: file truncated`);
-                file.offset = 0;
+            let appeared = !file.present;
+            if (appeared) {
+                console.error(`tail: ${file.name}: has appeared; following new file`);
+                file.present = true;
                 file.decoder = new TextDecoder();
+            } else if (stat.size === file.offset && stat.mtimeMs === file.mtime) {
+                continue;
             }
-            if (stat.size === file.offset) continue;
+            // TODO: there are no positional reads yet, so every change reads the whole file.
             let data: Uint8Array;
             try {
                 data = fs.readFileSync(file.path) as Uint8Array;
@@ -119,10 +143,18 @@ export function main(argv: string[], cwd: string): void {
                 fileError('tail', file.name, error);
                 continue;
             }
+            file.mtime = stat.mtimeMs;
+            if (!appeared && rewritten(file, data)) {
+                console.error(`tail: ${file.name}: file truncated`);
+                file.offset = 0;
+                file.decoder = new TextDecoder();
+            }
+            if (data.length === file.offset) continue;
             header(file.name);
             // Streaming: a character may be split between two writes of the file.
             process.stdout.write(file.decoder.decode(data.subarray(file.offset), { stream: true }));
             file.offset = data.length;
+            file.mark = markOf(data, data.length);
         }
     }, args.get('sleep-interval') * 1000);
 }

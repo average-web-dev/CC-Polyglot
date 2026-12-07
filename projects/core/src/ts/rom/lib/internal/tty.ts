@@ -99,8 +99,11 @@ export class Job {
     readonly sid: number;
     argv: string[];
     cwd: string;
-    /** Environment variables of this job and its children, over the shared ones of `env` (null: none). */
-    env: Record<string, string> | null;
+    /**
+     * Environment variables of this job and its children, over the shared ones of `env` (null: none). An undefined
+     * value hides the shared one (unset).
+     */
+    env: Record<string, string | undefined> | null;
     /** process.exitCode. */
     exitCode: number | undefined = undefined;
     /** Set by process.exit(). */
@@ -136,7 +139,7 @@ export class Job {
     background = false;
 
     constructor(id: number, stdio: Stdio, tty: TTY | null, argv: string[], cwd: string, ppid: number, pgid: number,
-        sid: number, env: Record<string, string> | null = null) {
+        sid: number, env: Record<string, string | undefined> | null = null) {
         this.id = id;
         this.stdin = stdio.stdin;
         this.stdout = stdio.stdout;

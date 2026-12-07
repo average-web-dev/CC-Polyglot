@@ -8,10 +8,13 @@ import { defineCommand } from 'util';
 
 export const command = defineCommand({
     name: 'sleep',
-    description: 'Wait for the given time: seconds (fractions allowed), or with a unit s, m, h or d. Several are added up.',
+    description: 'Wait for the given time: seconds (fractions allowed), or with a unit s, m, h or d; inf: forever. Several are added up.',
     positionals: [{ name: 'time', required: true, variadic: true }],
     examples: ['sleep 0.5', 'sleep 1m 30s', 'sleep 10 &'],
 });
+
+/** The longest delay of a timer. */
+const MAX_DELAY = 2147483647;
 
 const UNITS: Record<string, number> = { '': 1, s: 1, m: 60, h: 3600, d: 86400 };
 
@@ -19,9 +22,16 @@ export function main(argv: string[]): void {
     let args = command.parse(argv);
     let total = 0;
     for (let time of args.positionals.time as string[]) {
+        if (time === 'inf' || time === 'infinity') {
+            total = Infinity;
+            continue;
+        }
         let match = /^(\d+(?:\.\d*)?|\.\d+)([smhd]?)$/.exec(time);
         if (match === null) command.fail(`invalid time interval '${time}'`);
         total += Number(match![1]) * UNITS[match![2]!]!;
     }
-    setTimeout(() => { /* done */ }, total * 1000);
+    let wait = (ms: number) => {
+        setTimeout(() => { if (ms > MAX_DELAY) wait(ms - MAX_DELAY); }, Math.min(ms, MAX_DELAY));
+    };
+    wait(total * 1000);
 }

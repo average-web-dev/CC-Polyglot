@@ -7,7 +7,7 @@
 import fs from 'fs';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
-import { fail, humanSize } from '/rom/lib/internal/program';
+import { fail, fileError, humanSize } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'du',
@@ -51,9 +51,17 @@ export function main(argv: string[], cwd: string): void {
             return size;
         }
         let total = apparent ? 0 : MINIMUM_SIZE;
-        for (let entry of (fs.readdirSync(path) as string[]).sort()) {
+        let entries: string[] = [];
+        try {
+            entries = (fs.readdirSync(path) as string[]).sort();
+        } catch (error: unknown) {
+            fileError('du', name, error);
+        }
+        for (let entry of entries) {
             let child = resolve(path, entry);
-            if (args.get('one-file-system') && fs.getDrive(child) !== drive) continue;
+            let on = fs.existsSync(child) ? fs.getDrive(child) : drive;
+            // The devices in /dev take no space.
+            if (on === 'dev' || args.get('one-file-system') && on !== drive) continue;
             total += measure(child, name.replace(/\/$/, '') + '/' + entry, depth + 1, drive);
         }
         if (depth <= depthLimit) print(total, name);

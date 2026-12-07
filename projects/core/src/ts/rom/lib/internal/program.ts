@@ -96,9 +96,14 @@ const ERRORS: Record<string, string> = {
  * error (a signal such as SIGPIPE) is thrown on, so that it ends the program.
  */
 export function fileError(program: string, name: string, error: unknown): void {
+    fail(program, `${name}: ${errorReason(error)}`);
+}
+
+/** Why a file operation failed, in words; throws what is not a file system error. */
+export function errorReason(error: unknown): string {
     let code = (error as { code?: string } | undefined)?.code;
     if (code === undefined) throw error;
-    fail(program, `${name}: ${ERRORS[code] ?? (error as Error).message}`);
+    return ERRORS[code] ?? (error as Error).message;
 }
 
 /** The bytes of the operand `file` (not `-`), or undefined after reporting why it cannot be read. */
@@ -125,10 +130,10 @@ export function readText(program: string, file: string, cwd: string): string | u
 /**
  * Call `visit` with each line of `file` (`-`: stdin) without its newline; `newline` is false for a last line that has
  * none. Stdin is passed on as it arrives, so a filter in a pipe prints while its input is still being written. `visit`
- * returns false to stop reading. Returns false if the file cannot be read (reported).
+ * returns false to stop reading. Returns false if the file cannot be read (reported, or passed to `failed`).
  */
 export function eachLine(program: string, file: string, cwd: string,
-    visit: (line: string, newline: boolean) => boolean | void): boolean {
+    visit: (line: string, newline: boolean) => boolean | void, failed?: (error: unknown) => void): boolean {
     let rest = '';
     let feed = (chunk: string): boolean => {
         let parts = (rest + chunk).split('\n');
@@ -143,8 +148,13 @@ export function eachLine(program: string, file: string, cwd: string,
             if (!feed(chunk)) return true;
         }
     } else {
-        let text = readText(program, file, cwd);
-        if (text === undefined) return false;
+        let text: string;
+        try {
+            text = fs.readFileSync(resolve(cwd, file), 'utf8') as string;
+        } catch (error: unknown) {
+            if (failed !== undefined) failed(error); else fileError(program, file, error);
+            return false;
+        }
         if (!feed(text)) return true;
     }
     if (rest !== '') visit(rest, false);
@@ -155,13 +165,18 @@ export function eachLine(program: string, file: string, cwd: string,
 export function humanSize(bytes: number): string {
     if (bytes < 1024) return String(bytes);
     let units = ['K', 'M', 'G', 'T'];
-    let value = bytes;
-    let unit = -1;
-    do {
-        value /= 1024;
-        unit++;
-    } while (value >= 1024 && unit < units.length - 1);
-    return (value < 10 ? (Math.ceil(value * 10) / 10).toFixed(1) : String(Math.ceil(value))) + units[unit];
+    let value = bytes / 1024;
+    let unit = 0;
+    while (true) {
+        let shown = value < 10 ? Math.ceil(value * 10) / 10 : Math.ceil(value);
+        // Rounding up may reach the next unit: 1024K is 1.0M.
+        if (shown >= 1024 && unit < units.length - 1) {
+            value /= 1024;
+            unit++;
+            continue;
+        }
+        return (shown < 10 ? shown.toFixed(1) : String(shown)) + units[unit];
+    }
 }
 
 /**

@@ -24,6 +24,13 @@ export const command = defineCommand({
 const COLUMNS = ['lines', 'words', 'chars', 'bytes', 'max-line-length'] as const;
 type Counts = Record<typeof COLUMNS[number], number>;
 
+/** The columns a line takes: one per character, a tab up to the next multiple of 8. */
+function widthOf(line: string): number {
+    let width = 0;
+    for (let c of line) width += c === '\t' ? 8 - (width % 8) : c === '\r' ? 0 : 1;
+    return width;
+}
+
 function count(text: string, bytes: number): Counts {
     let parts = text.split('\n');
     let characters = text.length;
@@ -34,7 +41,7 @@ function count(text: string, bytes: number): Counts {
         words: (text.match(/\S+/g) ?? []).length,
         chars: characters,
         bytes,
-        'max-line-length': parts.reduce((max, line) => Math.max(max, line.length), 0),
+        'max-line-length': parts.reduce((max, line) => Math.max(max, widthOf(line)), 0),
     };
 }
 

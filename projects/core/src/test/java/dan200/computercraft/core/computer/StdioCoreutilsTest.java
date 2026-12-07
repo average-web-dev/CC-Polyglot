@@ -24,6 +24,41 @@ class StdioCoreutilsTest {
             .addFile("long.txt", IntStream.rangeClosed(1, 60).mapToObj(i -> "row " + i).collect(Collectors.joining("\n", "", "\n")))
             .addFile("short.txt", "only\n")
             .addFile("log", "first\n")
+            .addFile("wrap.txt", "row\n".repeat(30) + "x".repeat(48) + "NEEDLE\n" + "row\n".repeat(30))
+            .addFile("rotate.js", """
+                var fs = require('fs');
+                setTimeout(function () { fs.unlinkSync('/log'); }, 500);
+                setTimeout(function () { fs.writeFileSync('/log', 'again\\n'); }, 1200);
+                setTimeout(function () { fs.writeFileSync('/log', 'a much longer rewrite\\n'); }, 1900);
+                """)
+            .addFile("create.js", """
+                setTimeout(function () { require('fs').writeFileSync('/later', 'created\\n'); }, 500);
+                """)
+            .addFile("resize.js", """
+                var cp = require('child_process');
+                var TTY = require('tty').TTY;
+                exports.main = function () {
+                    var tty = new TTY(40, 8);
+                    var child = cp.spawn('less', ['/long.txt'], { stdio: tty });
+                    function waitFor(text) {
+                        var seen = '', chunk;
+                        while ((chunk = tty.readOutput()) !== undefined) {
+                            seen += chunk;
+                            if (seen.indexOf(text) >= 0) return true;
+                        }
+                        return false;
+                    }
+                    var ok = [waitFor('lines 1-7/60')];
+                    tty.setSize(40, 12);
+                    ok.push(waitFor('lines 1-11/60'));
+                    tty.input('q');
+                    while (child.exitCode === null && child.signalCode === null) {
+                        tty.handle.getStdout().tryRead();
+                        require('system').sleep(1);
+                    }
+                    require('probe').record(ok.join(',') + ':' + child.exitCode);
+                };
+                """)
             .addFile("writer.js", """
                 var fs = require('fs');
                 setTimeout(function () { fs.appendFileSync('/log', 'second\\n'); }, 500);
@@ -93,6 +128,124 @@ class StdioCoreutilsTest {
     }
 
     @Test
+    void less_searches_the_lines_not_the_screen() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            clear(h);
+            h.enter("less -N /long.txt");
+            h.waitFor("numbered lines", x -> x.line(0).equals("     1 row 1"));
+            h.type("/^row 3.$");
+            h.key(KEY_ENTER);
+            h.waitFor("a match at the start of a line", x -> x.line(0).equals("    30 row 30"));
+            quit(h, "$ less -N /long.txt");
+
+            // A match that goes over a wrap.
+            clear(h);
+            h.enter("less /wrap.txt");
+            h.waitFor("the first page", x -> x.line(0).equals("row"));
+            h.type("/xNEEDLE$");
+            h.key(KEY_ENTER);
+            h.waitFor("the wrapped line", x -> x.line(0).startsWith("xxxx") && x.line(1).equals("DLE"));
+            quit(h, "$ less /wrap.txt");
+
+            clear(h);
+            h.enter("cat /long.txt | less");
+            h.waitFor("the first page", x -> x.line(0).equals("row 1"));
+            h.ctrl('C');
+            h.waitFor("the shell's screen back", x -> x.screen().contains("$ cat /long.txt | less")
+                && x.line(x.cursorY()).equals("/ $"));
+            h.enter("echo back");
+            h.waitFor("a working prompt", x -> x.line(x.cursorY() - 1).equals("back"));
+        }
+    }
+
+    @Test
+    void less_redraws_when_the_terminal_is_resized() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("/resize.js");
+            h.waitForProbe(1);
+            assertEquals("true,true:0", h.probe().get(0));
+        }
+    }
+
+    @Test
+    void a_pager_in_the_background_waits_for_the_foreground() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            clear(h);
+            h.enter("less /long.txt &");
+            waitForPrompt(h);
+            h.ticks(10);
+            h.enter("jobs");
+            h.waitForText("Stopped");
+            assertEquals(-1, h.rowOf("row 1"), h.dump());
+            waitForPrompt(h);
+            h.enter("fg");
+            h.waitFor("the pager", x -> x.line(0).equals("row 1") && x.line(18).contains("q to quit"));
+            quit(h, "$ fg");
+        }
+    }
+
+    @Test
+    void tail_follows_a_file_that_is_replaced_and_ends_with_its_reader() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            clear(h);
+            h.enter("/rotate.js & tail -f -s 0.1 /log");
+            h.waitForText("tail: /log: file has become inaccessible");
+            h.waitForText("has appeared");
+            h.waitForText("again");
+            h.waitForText("file truncated");
+            h.waitForText("a much longer rewrite");
+            h.ctrl('C');
+            waitForPrompt(h);
+
+            clear(h);
+            h.enter("/create.js & tail -F -s 0.1 /later");
+            h.waitForText("tail: /later: No such file or directory");
+            h.waitForText("created");
+            h.ctrl('C');
+            waitForPrompt(h);
+
+            // head has what it wants: the pipeline ends, although the file does not grow.
+            clear(h);
+            h.enter("tail -f -s 0.1 /later | head -c 5; echo .");
+            h.waitFor("five bytes", x -> x.line(1).equals("creat.") && x.line(2).equals("/ $"));
+        }
+    }
+
+    @Test
+    void files_and_text_programs_at_the_prompt() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            run(h, "touch /made; ls /made", "/made");
+            run(h, "head -n 2 /long.txt", "row 1", "row 2");
+            run(h, "grep -n 'row 4.$' /long.txt | head -n 1", "40:row 40");
+            run(h, "uniq -c /short.txt", "      1 only");
+            run(h, "df /rom | grep -c rom", "1");
+            run(h, "du -b /short.txt", "5       /short.txt");
+            run(h, "find /short.txt -type f", "/short.txt");
+            run(h, "which ls", "/rom/os/bin/ls");
+            run(h, "sleep 0.2; echo slept", "slept");
+            run(h, "date -u -d @0 +%Y", "1970");
+            run(h, "env A=b | grep -x A=b", "A=b");
+        }
+    }
+
+    /** Run a command line on a cleared screen and check the rows it prints. */
+    private static void run(TerminalHarness h, String command, String... rows) {
+        clear(h);
+        h.enter(command);
+        h.waitFor(command, x -> {
+            for (var i = 0; i < rows.length; i++) {
+                if (!x.line(i + 1).replaceAll("\\s+", " ").equals(rows[i].replaceAll("\\s+", " "))) return false;
+            }
+            return x.line(rows.length + 1).equals("/ $");
+        });
+    }
+
+    @Test
     void more_stops_after_every_screen() {
         try (var h = TerminalHarness.boot(files(), 51, 19)) {
             waitForPrompt(h);
@@ -109,6 +262,18 @@ class StdioCoreutilsTest {
                 assertEquals(-1, h.rowOf("--More--"), h.dump());
                 assertEquals(-1, h.rowOf("row 38"), h.dump());
             }
+        }
+    }
+
+    @Test
+    void more_reports_an_interrupt() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            clear(h);
+            h.enter("more /long.txt; echo status $?");
+            h.waitFor("the first screen", x -> x.line(18).startsWith("--More--"));
+            h.ctrl('C');
+            h.waitForText("status 130");
         }
     }
 

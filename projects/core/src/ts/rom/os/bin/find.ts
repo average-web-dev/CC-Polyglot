@@ -68,6 +68,15 @@ export function main(argv: string[], cwd: string): void {
     /** -exec … + : run once at the end with every name. */
     let batches: { words: string[]; names: string[] }[] = [];
 
+    /** The entries of a directory, or undefined (reported) if it cannot be read, e.g. -exec removed it. */
+    let list = (name: string, path: string): string[] | undefined => {
+        try {
+            return (fs.readdirSync(path) as string[]).sort();
+        } catch (error: unknown) {
+            fileError('find', name, error);
+            return undefined;
+        }
+    };
     let value = (option: string): string => {
         let word = argv[at++];
         if (word === undefined) throw new UsageError(`missing argument to '${option}'`);
@@ -108,7 +117,7 @@ export function main(argv: string[], cwd: string): void {
                 throw new UsageError(`unknown argument to -type: ${type}`);
             }
             case '-empty':
-                return (entry) => entry.stat.isDirectory() ? (fs.readdirSync(entry.path) as string[]).length === 0 : entry.stat.size === 0;
+                return (entry) => entry.stat.isDirectory() ? list(entry.name, entry.path)?.length === 0 : entry.stat.size === 0;
             case '-size': {
                 let spec = value(word);
                 let match = /^([+-]?)(\d+)([ckM]?)$/.exec(spec);
@@ -214,7 +223,7 @@ export function main(argv: string[], cwd: string): void {
         // -delete works from the bottom up, so that directories are empty when their turn comes.
         if (!deletes) visit();
         if (stat.isDirectory() && depth < maxDepth && !entry.pruned) {
-            for (let child of (fs.readdirSync(path) as string[]).sort()) {
+            for (let child of list(name, path) ?? []) {
                 walk(name.replace(/\/$/, '') + '/' + child, resolve(path, child), depth + 1);
             }
         }

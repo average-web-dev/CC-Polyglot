@@ -8,7 +8,7 @@
 import fs from 'fs';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
-import { eachLine, shortAliases } from '/rom/lib/internal/program';
+import { eachLine, errorReason, shortAliases } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'grep',
@@ -89,10 +89,18 @@ export function main(argv: string[], cwd: string): void {
                 if (re.lastIndex > line.length) break;
             }
         }
-        return found.sort((a, b) => a.index - b.index);
+        // Of the matches of several patterns that overlap, only the first (and longest) counts.
+        let end = 0;
+        return found.sort((a, b) => a.index - b.index || b.text.length - a.text.length).filter((match) => {
+            if (match.index < end) return false;
+            end = match.index + match.text.length;
+            return true;
+        });
     };
 
     let recursive = args.get('recursive');
+    // `grep -r pattern` searches the working directory and names the files without a `./`.
+    let here = files.length === 0 && recursive;
     if (files.length === 0) files = recursive ? ['.'] : ['-'];
     let invert = args.get('invert-match');
     let quiet = args.get('quiet');
@@ -115,6 +123,7 @@ export function main(argv: string[], cwd: string): void {
     let search = (name: string, file: string) => {
         let count = 0;
         let number = 0;
+        let unreadable = false;
         let held: { number: number; line: string }[] = [];
         let trailing = 0;
         let last = 0;
@@ -150,9 +159,12 @@ export function main(argv: string[], cwd: string): void {
                     }
                 }
                 return count < max || trailing > 0;
+            }, (error) => {
+                unreadable = true;
+                report(`${name}: ${errorReason(error)}`);
             });
         }
-        if (quiet) return;
+        if (quiet || unreadable) return;
         if (listing) {
             if ((count > 0) === !args.get('files-without-match')) console.log(name);
         } else if (args.get('count')) {
@@ -167,8 +179,14 @@ export function main(argv: string[], cwd: string): void {
             report(`${name}: No such file or directory`);
         } else if (stat.isDirectory()) {
             if (!recursive) return report(`${name}: Is a directory`);
-            for (let entry of (fs.readdirSync(path) as string[]).sort()) {
-                visit(name.replace(/\/$/, '') + '/' + entry, path.replace(/\/$/, '') + '/' + entry);
+            let entries: string[];
+            try {
+                entries = (fs.readdirSync(path) as string[]).sort();
+            } catch (error: unknown) {
+                return report(`${name}: ${errorReason(error)}`);
+            }
+            for (let entry of entries) {
+                visit(name === '' ? entry : name.replace(/\/$/, '') + '/' + entry, path.replace(/\/$/, '') + '/' + entry);
             }
         } else {
             search(name, path);
@@ -178,7 +196,7 @@ export function main(argv: string[], cwd: string): void {
     for (let file of files) {
         if (done) break;
         if (file === '-') search(STDIN, '-');
-        else visit(file, resolve(cwd, file));
+        else visit(here ? '' : file, resolve(cwd, file));
     }
     // With -q a match is a success whatever else went wrong, as in GNU grep.
     process.exitCode = quiet && matched ? 0 : failed ? 2 : matched ? 0 : 1;

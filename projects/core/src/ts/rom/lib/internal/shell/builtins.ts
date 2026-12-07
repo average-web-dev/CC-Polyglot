@@ -214,11 +214,7 @@ export const builtins: Record<string, Builtin> = {
         return status;
     }),
     unset: builtin(unset, (args) => {
-        for (let name of args.positionals.name as string[]) {
-            // Once for the shell's own variable (given by whoever started it), once for the shared one.
-            delete process.env[name];
-            delete process.env[name];
-        }
+        for (let name of args.positionals.name as string[]) delete process.env[name];
         return 0;
     }),
     alias: builtin(alias, (args, io) => {

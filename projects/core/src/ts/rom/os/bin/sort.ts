@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// sort — sort the lines of files or stdin (by code points, as in the C locale).
+// sort — sort the lines of files or stdin (by their character codes, as in the C locale).
 
 import fs from 'fs';
 import { defineCommand } from 'util';
@@ -18,7 +18,7 @@ export const command = defineCommand({
         unique: { short: 'u', description: 'Of lines that compare equal, print the first only' },
         'ignore-case': { short: 'f', description: 'Compare letters of both cases as equal' },
         'ignore-leading-blanks': { short: 'b', description: 'Skip blanks at the start of the key' },
-        key: { type: 'string', short: 'k', multiple: true, placeholder: 'f[,f]', description: 'Sort by field f (to the last field given), e.g. -k2 -k1,1nr' },
+        key: { type: 'string', short: 'k', multiple: true, placeholder: 'f[.c][,f[.c]]', description: 'Sort from field f (character c) to the end given, e.g. -k2 -k1,1nr' },
         'field-separator': { type: 'string', short: 't', placeholder: 'char', description: 'Fields are separated by char (default: blanks)' },
         stable: { short: 's', description: 'Keep the order of lines with equal keys' },
         check: { short: 'c', description: 'Only check whether the input is sorted' },
@@ -30,7 +30,10 @@ export const command = defineCommand({
 
 interface Key {
     from: number;
+    fromChar: number;
+    /** Infinity: to the end of the line; a `toChar` of 0: to the end of the field. */
     to: number;
+    toChar: number;
     numeric: boolean;
     reverse: boolean;
     fold: boolean;
@@ -51,24 +54,50 @@ export function main(argv: string[], cwd: string): void {
         blanks: args.get('ignore-leading-blanks'),
     };
     let keys: Key[] = (args.get('key') ?? []).map((spec: string) => {
-        let match = /^(\d+)([bfnr]*)(?:,(\d+)([bfnr]*))?$/.exec(spec);
-        if (match === null || Number(match[1]) < 1) return command.fail(`invalid key: '${spec}'`);
+        let match = /^(\d+)(?:\.(\d+))?([bfnr]*)(?:,(\d+)(?:\.(\d+))?([bfnr]*))?$/.exec(spec);
+        if (match === null || Number(match[1]) < 1 || match[2] === '0') return command.fail(`invalid key: '${spec}'`);
         // Flags on a key replace the global ones.
-        let own = match[2]! + (match[4] ?? '');
+        let own = match[3]! + (match[6] ?? '');
         let rule = own === '' ? flags : {
             numeric: own.includes('n'), reverse: own.includes('r'), fold: own.includes('f'), blanks: own.includes('b'),
         };
-        return { from: Number(match[1]), to: match[3] === undefined ? Infinity : Number(match[3]), ...rule };
+        return {
+            from: Number(match[1]), fromChar: Number(match[2] ?? 1),
+            to: match[4] === undefined ? Infinity : Number(match[4]), toChar: Number(match[5] ?? 0), ...rule,
+        };
     });
-    if (keys.length === 0) keys = [{ from: 1, to: Infinity, ...flags }];
+    if (keys.length === 0) keys = [{ from: 1, fromChar: 1, to: Infinity, toChar: 0, ...flags }];
 
-    let keyOf = (line: string, key: Key): string => {
-        let text = line;
-        if (key.from !== 1 || key.to !== Infinity) {
-            let fields = separator !== undefined ? line.split(separator) : line.trim().split(/\s+/);
-            text = fields.slice(key.from - 1, key.to === Infinity ? undefined : key.to).join(separator ?? ' ');
+    /** Where each field starts and ends. Without -t a field includes the blanks before it. */
+    let fieldsOf = (line: string): { start: number; end: number }[] => {
+        let fields: { start: number; end: number }[] = [];
+        if (separator !== undefined) {
+            let start = 0;
+            for (let part of line.split(separator)) {
+                fields.push({ start, end: start + part.length });
+                start += part.length + 1;
+            }
+        } else {
+            let pattern = /[ \t]*[^ \t]+|[ \t]+$/g;
+            let match: RegExpExecArray | null;
+            while ((match = pattern.exec(line)) !== null) fields.push({ start: match.index, end: pattern.lastIndex });
         }
-        if (key.blanks) text = text.replace(/^\s+/, '');
+        return fields;
+    };
+    let keyOf = (line: string, key: Key): string => {
+        let start = 0;
+        let end = line.length;
+        let skip = (at: number) => key.blanks ? at + /^[ \t]*/.exec(line.slice(at))![0].length : at;
+        if (key.from !== 1 || key.fromChar !== 1 || key.to !== Infinity) {
+            let fields = fieldsOf(line);
+            let first = fields[key.from - 1];
+            start = first === undefined ? line.length : skip(first.start) + key.fromChar - 1;
+            let last = fields[key.to - 1];
+            if (last !== undefined) end = key.toChar === 0 ? last.end : skip(last.start) + key.toChar;
+        } else {
+            start = skip(0);
+        }
+        let text = line.slice(start, Math.max(start, end));
         return key.fold ? text.toUpperCase() : text;
     };
     let byKeys = (a: string, b: string): number => {

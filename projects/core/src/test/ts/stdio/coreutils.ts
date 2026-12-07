@@ -176,7 +176,13 @@ failsWith('grep', 2, 'grep: missing argument <pattern>');
 fs.mkdirSync('/work/tree/sub', { recursive: true });
 file('tree/sub/f', 'needle\n');
 prints('grep -R needle tree', 'tree/sub/f:needle\n');
-prints('cd tree; grep -r needle', './sub/f:needle\n');
+prints('cd tree; grep -r needle', 'sub/f:needle\n');
+prints('cd tree; grep -r needle .', './sub/f:needle\n');
+file('tree/sub/g', 'NEEDLE.\nneedles\n');
+prints('grep -r -i needle tree', 'tree/sub/f:needle\ntree/sub/g:NEEDLE.\ntree/sub/g:needles\n');
+prints('grep -r -F -i "needle." tree', 'tree/sub/g:NEEDLE.\n');
+failsWith('grep needle tree', 2, 'grep: tree: Is a directory');
+prints('echo concat | grep -o -e cat -e concat -e nca', 'concat\n');
 
 // ── df / du ────────────────────────────────────────────────────────────────────────────────────────────────────────
 let df = bash('df');
@@ -259,5 +265,56 @@ prints('GREETING=one bash -c \'unset GREETING; echo "[$GREETING]"\'', '[]\n');
 prints('export A=1; env | grep -x A=1; unset A', 'A=1\n');
 failsWith('env X=1 nope', 127, "env: 'nope': No such file or directory");
 eq(bash('env GREETING=hi grep zzz fruit').status, 1, 'the status of the program');
+
+// ── Review findings ────────────────────────────────────────────────────────────────────────────────────────────────
+prints('true | sort', '');
+prints('true | uniq -c', '');
+prints('true | head', '');
+prints('true | tail', '');
+prints('true | wc', '      0       0       0\n');
+prints('tail -c +4 numbers | head -n 2', '\n3\n');
+prints('cat numbers | head -c 3', '1\n2');
+prints('cat numbers | head -c -24', '1\n2');
+failsWith('head -n 0 nope', 1, 'head: nope: No such file or directory');
+prints('head -n 0 numbers', '');
+
+file('wide', 'a\tb\n\u{1F600}\u{1F600}\n');
+prints('wc -L wide', '9 wide\n');
+
+file('blanks', 'x  b\ny a\n');
+prints('sort -k2 blanks', 'x  b\ny a\n');
+prints('sort -b -k2 blanks', 'y a\nx  b\n');
+file('stable', 'b 1\na 1\nc 0\n');
+prints('sort -k2 stable', 'c 0\na 1\nb 1\n');
+prints('sort -s -k2 stable', 'c 0\nb 1\na 1\n');
+file('chars', 'ab9\nzz1\n');
+prints('sort -k1.3 chars', 'zz1\nab9\n');
+prints('sort -k1.2,1.2 chars', 'ab9\nzz1\n');
+
+fs.mkdirSync('/work/rmt/d1/inner', { recursive: true });
+fs.mkdirSync('/work/rmt/d2', { recursive: true });
+file('rmt/keep', 'k');
+let removed = bash('find rmt -name "d*" -exec rm -r {} \\;');
+eq(removed.status, 1, removed.err);
+assert(removed.err.includes('find: rmt/d1: No such file or directory'), removed.err);
+assert(removed.err.includes('find: rmt/d2: No such file or directory'), 'the run goes on: ' + removed.err);
+prints('find rmt', 'rmt\nrmt/keep\n');
+
+prints('date -d 2026-12-07 "+%F %T"', '2026-12-07 00:00:00\n');
+prints('date -d "2026-03-05 06:07" "+%-d/%-m %H:%M [%_d] [%0e] %-H"', '5/3 06:07 [ 5] [05] 6\n');
+failsWith('date -d 2026-02-30', 1, "date: invalid date '2026-02-30'");
+failsWith('date -g -I', 2, 'date: -g takes neither -I nor -R');
+
+fs.writeFileSync('/work/die.js', "process.kill(process.pid, 'SIGTERM');\n");
+eq(bash('env X=1 ./die.js').status, 143, 'a child ended by a signal');
+
+fs.mkdirSync('/work/bin', { recursive: true });
+file('bin/hi.js', 'console.log("hi from", process.env.PATH);\n');
+prints('env PATH=/work/bin hi', 'hi from /work/bin\n');
+prints('PATH=/work/bin hi', 'hi from /work/bin\n');
+prints('env PATH=/work/bin:/rom/os/bin which hi', '/work/bin/hi\n');
+
+// A subshell's unset of its own variable leaves the computer's one alone.
+prints('export A=shared; A=mine bash -c \'unset A; echo "[$A]"; env | grep -c ^A=; true\'; echo $A; unset A', '[]\n0\nshared\n');
 
 console.log('coreutils ok');

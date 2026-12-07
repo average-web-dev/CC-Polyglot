@@ -82,7 +82,25 @@ function format(time: number, pattern: string, utc: boolean, day?: number): stri
             default: return '%' + code;
         }
     };
-    return pattern.replace(/%(.)/g, (_, code: string) => field(code));
+    // Between % and the letter: - no padding, _ padding with spaces, 0 with zeros.
+    return pattern.replace(/%([-_0]?)(.)/g, (_, flag: string, code: string) => {
+        let text = field(code);
+        if (flag === '' || !/^ *\d+$/.test(text)) return text;
+        let digits = text.replace(/^[ 0]+(?=\d)/, '');
+        return flag === '-' ? digits : digits.padStart(text.length, flag === '_' ? ' ' : '0');
+    });
+}
+
+/** The time `text` names, in ms (NaN: none): @seconds, or an ISO date, which without a zone is local time. */
+function parseDate(text: string, utc: boolean): number {
+    if (/^@-?\d+(\.\d+)?$/.test(text)) return Number(text.slice(1)) * 1000;
+    let match = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?$/.exec(text);
+    if (match === null) return Date.parse(text);
+    let [year, month, day, hour, minute, second] = match.slice(1).map((part) => Number(part ?? 0)) as number[];
+    if (month! < 1 || month! > 12 || day! < 1 || day! > new Date(Date.UTC(year!, month!, 0)).getUTCDate()
+        || hour! > 23 || minute! > 59 || second! > 59) return NaN;
+    return utc ? Date.UTC(year!, month! - 1, day, hour, minute, second)
+        : new Date(year!, month! - 1, day, hour, minute, second).getTime();
 }
 
 export function main(argv: string[], cwd: string): void {
@@ -101,13 +119,15 @@ export function main(argv: string[], cwd: string): void {
     let file = args.get('reference');
     if (args.get('game')) {
         if (text !== undefined || file !== undefined) command.fail('-g takes neither -d nor -r');
-        if (given === undefined && !args.get('iso-8601') && !args.get('rfc-email')) pattern = 'Day %j %H:%M';
+        // The world has days, not a calendar.
+        if (args.get('iso-8601') || args.get('rfc-email')) command.fail('-g takes neither -I nor -R');
+        if (given === undefined) pattern = 'Day %j %H:%M';
         let now = system.epoch('ingame');
         console.log(format(now, pattern, true, Math.floor(now / 86400000)));
         return;
     }
     if (text !== undefined) {
-        time = /^@-?\d+(\.\d+)?$/.test(text) ? Number(text.slice(1)) * 1000 : Date.parse(text);
+        time = parseDate(text, args.get('utc'));
         if (Number.isNaN(time)) return fail('date', `invalid date '${text}'`);
     } else if (file !== undefined) {
         try {

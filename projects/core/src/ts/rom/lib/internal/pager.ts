@@ -10,7 +10,7 @@
 
 import { Term, ColorIndex } from '/rom/lib/term';
 import { CSI, Key, type ReadStream } from '/rom/lib/tty';
-import { current } from '/rom/lib/internal/tty';
+import { current, foreground, killGroup } from '/rom/lib/internal/tty';
 
 /** A piece of text in one colour. */
 export interface Span {
@@ -20,6 +20,9 @@ export interface Span {
 
 /** One row of the screen. */
 export type Line = Span[];
+
+/** A row of a plain text: the line it is a piece of, so that a search sees the line and not the screen. */
+type Row = Line & { source?: { text: string; room: number } };
 
 /** Plain text as lines (one span each, no colour). */
 export function plainLines(text: string, color?: ColorIndex): Line[] {
@@ -87,6 +90,7 @@ function termFor(keys: ReadStream): Term {
 
 /** Tabs expanded to every 8th column and control characters as ^X, so a file cannot write to the terminal. */
 function printable(text: string): string {
+    if (!/[\t\x00-\x1f\x7f]/.test(text)) return text;
     let out = '';
     for (let i = 0; i < text.length; i++) {
         let code = text.charCodeAt(i);
@@ -107,8 +111,11 @@ export function textRows(text: string, width: number, numbers = false): Line[] {
     source.forEach((line, index) => {
         let shown = printable(line);
         for (let at = 0; at === 0 || at < shown.length; at += room) {
-            let spans: Line = [{ text: shown.slice(at, at + room) }];
+            let spans: Row = [{ text: shown.slice(at, at + room) }];
             if (numbers) spans.unshift({ text: (at === 0 ? String(index + 1).padStart(6) : '      ') + ' ', color: ColorIndex.YELLOW });
+            // The first row of a line carries it.
+            if (at === 0) spans.source = { text: line, room };
+            else spans.source = { text: '', room: 0 };
             rows.push(spans);
         }
     });
@@ -124,6 +131,37 @@ function writeRow(term: Term, line: Line): void {
         term.setTextColor(span.color ?? ColorIndex.WHITE);
         term.write(span.text);
     }
+}
+
+/** The rows in which a match of `pattern` (a global one) starts. */
+function matchingRows(lines: Row[], pattern: RegExp): Set<number> {
+    let found = new Set<number>();
+    lines.forEach((row, index) => {
+        let source = row.source;
+        if (source !== undefined && source.room === 0) return;
+        let text = source?.text ?? textOf(row);
+        pattern.lastIndex = 0;
+        let match: RegExpExecArray | null;
+        while ((match = pattern.exec(text)) !== null) {
+            let column = source === undefined ? 0 : printable(text.slice(0, match.index)).length;
+            let wraps = source === undefined ? 0 : Math.floor(column / source.room);
+            // A match at the very end of a full row does not start a new one.
+            while (wraps > 0 && lines[index + wraps]?.source?.room !== 0) wraps--;
+            found.add(index + wraps);
+            if (match[0] === '') pattern.lastIndex++;
+            if (pattern.lastIndex > text.length) break;
+        }
+    });
+    return found;
+}
+
+/**
+ * A pager started in the background stops, as on Unix (SIGTTOU), until it is brought to the foreground: it must not
+ * take the screen of whoever has it.
+ */
+function waitForForeground(): void {
+    let job = current();
+    while (job.tty !== null && (foreground(job.tty) ?? job.pgid) !== job.pgid) killGroup(job.pgid, 'SIGSTOP');
 }
 
 export interface PageOptions {
@@ -149,6 +187,10 @@ export function page(title: string, render: (width: number) => Line[], options: 
         process.stdout.write(linesToText(lines) + '\n');
         return;
     }
+    waitForForeground();
+    // The terminal may have changed while the pager was stopped.
+    ({ width, height } = term.getSize());
+    lines = render(width);
     // The job only restores the terminal of a program that reads it: with stdin from a pipe, do it here.
     if (current().stdin !== keys) {
         let raw = keys.isRaw;
@@ -156,7 +198,7 @@ export function page(title: string, render: (width: number) => Line[], options: 
         process.on('exit', () => {
             term.setCursorBlink(true);
             process.stdout.write(CSI.alternateScreen(false));
-            keys.removeAllListeners();
+            keys.off('keydown', onKey);
             keys.setRawMode(raw);
             keys.setFlowing(flowing);
         });
@@ -203,12 +245,14 @@ export function page(title: string, render: (width: number) => Line[], options: 
             draw();
         }
     };
+    let found: Set<number> | undefined;
     /** Go to the next (`step` 1) or previous (-1) row matching the pattern. */
     let search = (step: number) => {
         if (pattern === undefined) return;
+        if (found === undefined) found = matchingRows(lines, pattern);
         let from = match >= 0 ? match + step : step > 0 ? top : top - 1;
         for (let row = from; row >= 0 && row < lines.length; row += step) {
-            if (!pattern.test(textOf(lines[row]!))) continue;
+            if (!found.has(row)) continue;
             match = row;
             top = Math.min(row, maxTop());
             message = undefined;
@@ -219,7 +263,7 @@ export function page(title: string, render: (width: number) => Line[], options: 
         draw();
     };
 
-    keys.on('keydown', (key) => {
+    let onKey = (key: TtyKeyInput) => {
         if (key.ctrlKey && !key.altKey) {
             if (key.code === Key.KEY_C || key.code === Key.KEY_D) process.exit();
             return;
@@ -228,10 +272,11 @@ export function page(title: string, render: (width: number) => Line[], options: 
             if (key.code === Key.ENTER) {
                 if (typing !== '') {
                     try {
-                        pattern = new RegExp(typing);
+                        pattern = new RegExp(typing, 'g');
                     } catch {
-                        pattern = new RegExp(typing.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                        pattern = new RegExp(typing.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
                     }
+                    found = undefined;
                 }
                 typing = undefined;
                 match = -1;
@@ -267,7 +312,8 @@ export function page(title: string, render: (width: number) => Line[], options: 
             case 'n': search(1); return;
             case 'N': search(-1); return;
         }
-    });
+    };
+    keys.on('keydown', onKey);
     // A pipeline's reader of the terminal finds it paused by the shell.
     keys.resume();
     process.stdout.on('resize', () => {
@@ -275,6 +321,7 @@ export function page(title: string, render: (width: number) => Line[], options: 
         lines = render(width);
         top = Math.min(top, maxTop());
         match = -1;
+        found = undefined;
         draw();
     });
     draw();
@@ -290,6 +337,7 @@ export function more(text: string): void {
         process.stdout.write(text);
         return;
     }
+    waitForForeground();
     let term = termFor(keys);
     let { width, height } = term.getSize();
     let lines = textRows(text, width);
@@ -307,6 +355,7 @@ export function more(text: string): void {
                 || key.key === 'j' || key.code === Key.ENTER || key.code === Key.ARROW_DOWN || key.ctrlKey && key.code === Key.KEY_C));
             keys.setRawMode(raw);
             process.stdout.write('\r' + ' '.repeat(prompt.length) + '\r');
+            if (key !== undefined && key.ctrlKey) process.exitCode = 130;
             if (key === undefined || key.key === 'q' || key.key === 'Q' || key.ctrlKey) return;
             left = key.key === ' ' || key.key === 'f' ? Math.max(1, height - 1) : 1;
         }

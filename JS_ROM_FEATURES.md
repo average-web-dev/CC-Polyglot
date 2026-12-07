@@ -267,7 +267,7 @@ Done (#73). Filters read stdin without a file (or `-`) and pass it on as it arri
 - `grep` (JS regex; `-e -i -v -w -x -F -E -n -H -h -o -c -l -L -m -q -s -r -R -A -B -C`).
 - `df [-h]` (the computer's drive, ROM and disks), `du` (`-a -s -d -c -h -b -x`; space as the drives count it).
 - `find` (`-name -iname -path -type -empty -size -newer -maxdepth -mindepth -print -delete -exec -prune`, `( ) ! -a -o`).
-- `which [-a]` (aliases, builtins, `PATH`), `sleep` (seconds, fractions, `s m h d`).
+- `which [-a]` (aliases, builtins, `PATH`), `sleep` (seconds, fractions, `s m h d`, `inf`).
 - `date [+format]` (real time; `-g` in-game; `-u -d -r -I -R`), `env [NAME=value…] [program args…]` (variables are
   shared by a computer, so there is no `-i` / `-u`).
 

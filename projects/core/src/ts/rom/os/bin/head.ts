@@ -5,7 +5,7 @@
 // head — print the first lines (or bytes) of files or stdin.
 
 import { defineCommand } from 'util';
-import { eachLine, numericArgs, readBytes, readStdin } from '/rom/lib/internal/program';
+import { eachLine, numericArgs, readBytes, readChunk, readStdin, readText } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'head',
@@ -36,8 +36,26 @@ export function main(argv: string[], cwd: string): void {
         printed++;
     };
 
+    /** The first `count` bytes of stdin, as they arrive: the writer may never end. */
+    let firstBytes = () => {
+        let left = count;
+        let encoder = new TextEncoder();
+        while (left > 0) {
+            let chunk = readChunk();
+            if (chunk === undefined) return;
+            let data = encoder.encode(chunk);
+            process.stdout.write(data.length <= left ? chunk : new TextDecoder().decode(data.subarray(0, left)));
+            left -= data.length;
+        }
+    };
+
     for (let file of files) {
         if (bytes !== undefined) {
+            if (file === '-' && !allBut) {
+                header(file);
+                firstBytes();
+                continue;
+            }
             let data = file === '-' ? new TextEncoder().encode(readStdin()) : readBytes('head', file, cwd);
             if (data === undefined) continue;
             header(file);
@@ -52,8 +70,8 @@ export function main(argv: string[], cwd: string): void {
             if (!started) { header(file); started = true; }
             process.stdout.write(line);
         };
-        // Nothing is wanted: do not wait for input.
-        let ok = count === 0 && !allBut || eachLine('head', file, cwd, (line, newline) => {
+        // Nothing is wanted: do not wait for input, but still report a file that cannot be read.
+        let ok = count === 0 && !allBut ? file === '-' || readText('head', file, cwd) !== undefined : eachLine('head', file, cwd, (line, newline) => {
             let whole = newline ? line + '\n' : line;
             if (!allBut) {
                 write(whole);

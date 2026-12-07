@@ -220,7 +220,7 @@ export class Shell {
                 }
                 let resolved: string;
                 try {
-                    resolved = resolveProgram(name, process.cwd());
+                    resolved = resolveProgram(name, process.cwd(), assignments.PATH);
                 } catch {
                     streams.stderr.write(name.includes('/')
                         ? `bash: ${name}: No such file or directory\n` : `bash: ${name}: command not found\n`);
