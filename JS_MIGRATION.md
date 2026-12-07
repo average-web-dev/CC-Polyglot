@@ -1137,7 +1137,7 @@ Accept: they adapt to the terminal size, work with keyboard (and mouse where it 
   `dev.averagewebdev.ccrhino.api`); Maven group, artifact names, mixin / access-transformer configs
 - [ ] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
   computer storage in the world save, network channels / payload ids, key mappings, creative tab, commands
-  (`/computercraft` → `/cc_rhino`), tags, data packs, the Modrinth project id and version scheme
+  (`/computercraft` → `/ccrhino`), tags, data packs, the Modrinth project id and version scheme
 - [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
   removal, tag the last commit that still has it as `lua-rom-last` (ROM, `test-rom`, easy to restore later, e.g. as a
   reference for #33)
@@ -1152,6 +1152,12 @@ Decided for M11 (2026-12-07):
 - **No world migration:** the new ids (`cc_rhino:computer`, …) drop computers and turtles from existing CC: Rhino
   worlds; only development worlds exist so far. Noted in the changelog; an id remapping on load can follow once there
   are player worlds.
+- **Names** (chosen with the user): mod id `cc_rhino`, display name "CC: Rhino"; Java root package
+  `dev.averagewebdev.ccrhino` (API `dev.averagewebdev.ccrhino.api`); Maven group `dev.averagewebdev.ccrhino`, jars
+  `cc-rhino-<mc>-<project>`; main classes `ComputerCraft` → `CCRhino`, `ComputerCraftAPI` → `CCRhinoAPI`; command
+  `/ccrhino`; config files `cc_rhino-server.toml` / `cc_rhino-client.toml`; world save folder `cc_rhino/`; own
+  version scheme starting at `0.1.0` (jar `cc-rhino-1.21.1-0.1.0.jar`). The Modrinth project id (`gu7yAYhd` is
+  CC: Tweaked's) is removed and publishing stays off until CC: Rhino has its own project.
 - Multiple runtimes per computer are out of scope (a feasibility study exists; nothing is prepared for it in M11).
 
 Accept: both mods in one Forge and one Fabric instance (dev run with CC: Tweaked as a runtime dependency): both kinds
