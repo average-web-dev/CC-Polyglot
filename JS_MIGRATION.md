@@ -1198,4 +1198,15 @@ Work done after this plan was written, mostly from the code review in October 20
   `readline`, programs run as jobs (fresh stdin, argv, cwd restore, alive while reading stdin, `process.exit`).
 - **TTYs (#50):** native TTYs, terminal emulator and virtual consoles replace the native `term`; see Phase 16.
 - **Planned:** ROM completion (Phase 17, ending with the own namespace `cc_rhino`), then the compatibility layer for CC: Tweaked addons (#33).
+- **Planned — engine (decided 2026-12-07):** the GraalJS evaluation (#83, branch `experiment/graaljs-eval`,
+  `benchmarks/graaljs/REPORT.md`) ends in a go/no-go. **If GraalJS is not adopted, Rhino moves to compiled mode**
+  through design (b) of #40: one context per process on its own virtual thread, blocking host calls park the thread
+  instead of capturing a continuation (continuations only work in interpreted frames), no green threads. The ROM / OS /
+  libraries are compiled **ahead of time** at build time (Rhino's `ClassCompiler`, shipped as classes; ~1.2 s build,
+  ~10 MiB of uncompressed classes) and shared by every context; user programs (`require.uncached`) stay interpreted or
+  are cached by content. Measured against today's interpreter (Ryzen 9 5900X, 200 computers): tick 48.9 → 17–19 ms
+  (21–24 ms blocking on virtual threads), ROM code 2.4–4× faster on most workloads, context + prelude 6.4 → 1.9 ms,
+  heap per context 970 → 415 KiB; cold start 0.60 → 0.74 s. Open for that path: the stack limit (compiled code has
+  none: catch `StackOverflowError` on the virtual thread), the instruction observer in compiled code, the class
+  loader under NeoForge / Fabric, and the 64 KiB method limit for user code.
 
