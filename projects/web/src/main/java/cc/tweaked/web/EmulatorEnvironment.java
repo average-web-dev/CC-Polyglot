@@ -5,8 +5,8 @@
 package cc.tweaked.web;
 
 import cc.tweaked.web.js.Callbacks;
-import dan200.computercraft.api.filesystem.Mount;
-import dan200.computercraft.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccrhino.api.filesystem.Mount;
+import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;

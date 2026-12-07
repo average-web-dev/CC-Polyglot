@@ -5,19 +5,19 @@
 package cc.tweaked.standalone;
 
 
-import dan200.computercraft.api.scripting.IComputerAPI;
-import dan200.computercraft.core.ComputerContext;
-import dan200.computercraft.core.CoreConfig;
-import dan200.computercraft.core.apis.IAPIEnvironment;
-import dan200.computercraft.core.apis.http.options.Action;
-import dan200.computercraft.core.apis.http.options.AddressRule;
-import dan200.computercraft.core.computer.Computer;
-import dan200.computercraft.core.filesystem.FileMount;
-import dan200.computercraft.core.filesystem.FileSystemException;
-import dan200.computercraft.core.filesystem.WritableFileMount;
-import dan200.computercraft.core.terminal.Terminal;
-import dan200.computercraft.core.terminal.TextBuffer;
-import dan200.computercraft.core.util.Colour;
+import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
+import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
+import dev.averagewebdev.ccrhino.core.apis.http.options.Action;
+import dev.averagewebdev.ccrhino.core.apis.http.options.AddressRule;
+import dev.averagewebdev.ccrhino.core.computer.Computer;
+import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
+import dev.averagewebdev.ccrhino.core.terminal.TextBuffer;
+import dev.averagewebdev.ccrhino.core.util.Colour;
 import org.apache.commons.cli.*;
 import org.apache.commons.cli.help.HelpFormatter;
 import org.jetbrains.annotations.Contract;

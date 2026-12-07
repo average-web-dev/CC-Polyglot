@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.core.computer;
+
+import dev.averagewebdev.ccrhino.api.scripting.IContext;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptTask;
+import dev.averagewebdev.ccrhino.core.Logging;
+import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+class JSContext implements IContext {
+    private static final Logger LOG = LoggerFactory.getLogger(JSContext.class);
+    private final Computer computer;
+
+    JSContext(Computer computer) {
+        this.computer = computer;
+    }
+
+    FileSystem getFileSystem() {
+        return computer.getFileSystem();
+    }
+
+    @Override
+    public long issueMainThreadTask(ScriptTask task) throws ScriptException {
+        final var taskID = computer.getUniqueTaskId();
+        final Runnable iTask = () -> {
+            try {
+                var result = task.execute();
+                computer.queueEvent(new CoreEvents.TaskComplete(taskID, true, result));
+            } catch (ScriptException e) {
+                computer.queueEvent(new CoreEvents.TaskComplete(taskID, false, e.getMessage()));
+            } catch (Exception t) {
+                LOG.error(Logging.JAVA_ERROR, "Error running task", t);
+                computer.queueEvent(new CoreEvents.TaskComplete(taskID, false, "Java Exception Thrown: " + t));
+            }
+        };
+        if (computer.queueMainThread(iTask)) {
+            return taskID;
+        } else {
+            throw new ScriptException("Task limit exceeded");
+        }
+    }
+}

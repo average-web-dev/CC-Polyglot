@@ -4,18 +4,18 @@
 
 package cc.tweaked.web.peripheral;
 
-import dan200.computercraft.api.scripting.ScriptException;
-import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.scripting.ScriptTable;
-import dan200.computercraft.api.peripheral.IComputerAccess;
-import dan200.computercraft.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptTable;
+import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
 import org.jspecify.annotations.Nullable;
 import org.teavm.jso.webaudio.AudioContext;
 
 import java.util.Optional;
 
-import static dan200.computercraft.api.scripting.ScriptValues.checkFinite;
+import static dev.averagewebdev.ccrhino.api.scripting.ScriptValues.checkFinite;
 
 /**
  * A minimal speaker peripheral, which implements {@code playAudio} and nothing else.

@@ -44,7 +44,7 @@ val generateBabelHelpers by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cl
     output = layout.buildDirectory.dir("generated/babelHelpers")
     args = listOf(
         "tsx", "src/build/babel-preset-rhino/build-helpers.mjs",
-        output.file("dan200/computercraft/core/engine/babel-helpers.js").get().asFile.absolutePath,
+        output.file("dev/averagewebdev/ccrhino/core/engine/babel-helpers.js").get().asFile.absolutePath,
     )
 }
 
@@ -144,7 +144,7 @@ tasks.check { dependsOn(checkChangelog) }
 cct.linters(minecraft = false, loader = null)
 
 // We configure the shadow jar to ship netty-codec and all its dependencies, relocating them under the
-// dan200.computercraft.core package.
+// dev.averagewebdev.ccrhino.core package.
 // This is used as part of the Forge build, so that our version of netty-codec is loaded under the GAME layer, and so
 // has access to our jar-in-jar'ed jzlib.
 tasks.shadowJar {
@@ -158,6 +158,6 @@ tasks.shadowJar {
     }
 
     for (pkg in listOf("io.netty.handler.codec", "io.netty.handler.proxy")) {
-        relocate(pkg, "dan200.computercraft.core.vendor.$pkg")
+        relocate(pkg, "dev.averagewebdev.ccrhino.core.vendor.$pkg")
     }
 }

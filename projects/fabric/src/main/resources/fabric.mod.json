@@ -18,19 +18,19 @@
     "environment": "*",
     "entrypoints": {
         "main": [
-            "dan200.computercraft.shared.ComputerCraft::init"
+            "dev.averagewebdev.ccrhino.shared.CCRhino::init"
         ],
         "client": [
-            "dan200.computercraft.client.ComputerCraftClient::init"
+            "dev.averagewebdev.ccrhino.client.CCRhinoClient::init"
         ],
         "jei_mod_plugin": [
-            "dan200.computercraft.client.integration.jei.JEIComputerCraft"
+            "dev.averagewebdev.ccrhino.client.integration.jei.JEICCRhino"
         ],
         "rei_client": [
-            "dan200.computercraft.client.integration.rei.REIComputerCraft"
+            "dev.averagewebdev.ccrhino.client.integration.rei.REICCRhino"
         ],
         "emi": [
-            "dan200.computercraft.client.integration.emi.EMIComputerCraft"
+            "dev.averagewebdev.ccrhino.client.integration.emi.EMICCRhino"
         ]
     },
     "mixins": [

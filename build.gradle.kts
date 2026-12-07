@@ -49,13 +49,13 @@ idea.project.settings.runConfigurations {
     register<JUnitExt>("CraftOS Tests") {
         vmParameters = "-ea"
         moduleName = "${idea.project.name}.core.test"
-        className = "dan200.computercraft.core.ComputerTestDelegate"
+        className = "dev.averagewebdev.ccrhino.core.ComputerTestDelegate"
     }
 
     register<JUnitExt>("CraftOS Tests (Fast)") {
         vmParameters = "-ea -Dcc.skip_keywords=slow"
         moduleName = "${idea.project.name}.core.test"
-        className = "dan200.computercraft.core.ComputerTestDelegate"
+        className = "dev.averagewebdev.ccrhino.core.ComputerTestDelegate"
     }
 
     register<JUnitExt>("Common Tests") {

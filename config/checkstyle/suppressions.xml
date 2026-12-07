@@ -11,8 +11,8 @@ SPDX-License-Identifier: MPL-2.0
     "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <suppressions>
     <!-- All the config options and method fields. -->
-    <suppress checks="StaticVariableName" files=".*[\\/]ComputerCraft.java" />
-    <suppress checks="StaticVariableName" files=".*[\\/]ComputerCraftAPI.java" />
+    <suppress checks="StaticVariableName" files=".*[\\/]CCRhino.java" />
+    <suppress checks="StaticVariableName" files=".*[\\/]CCRhinoAPI.java" />
 
     <!-- The commands API is documented in Lua. -->
     <suppress checks="SummaryJavadocCheck" files=".*[\\/]CommandAPI.java" />

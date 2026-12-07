@@ -16,7 +16,7 @@ publishing {
 
             pom {
                 name = "CC: Tweaked"
-                description = "CC: Tweaked is a fork of ComputerCraft, adding programmable computers, turtles and more to Minecraft."
+                description = "CC: Rhino is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (Rhino) runtime."
                 url = "https://github.com/cc-tweaked/CC-Tweaked"
 
                 scm {

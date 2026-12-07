@@ -1,11 +1,11 @@
 package com.example.examplemod;
 
-import dan200.computercraft.api.ComputerCraftAPI;
-import dan200.computercraft.api.component.ComputerComponents;
-import dan200.computercraft.api.scripting.Coerced;
-import dan200.computercraft.api.scripting.IComputerAPI;
-import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
+import dev.averagewebdev.ccrhino.api.component.ComputerComponents;
+import dev.averagewebdev.ccrhino.api.scripting.Coerced;
+import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.turtle.ITurtleAccess;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +30,7 @@ public class ExampleAPI implements IComputerAPI {
 
     public static void register() {
         // @start region=register
-        ComputerCraftAPI.registerAPIFactory(computer -> {
+        CCRhinoAPI.registerAPIFactory(computer -> {
             // Read the turtle component.
             var turtle = computer.getComponent(ComputerComponents.TURTLE);
             // If present then add our API.

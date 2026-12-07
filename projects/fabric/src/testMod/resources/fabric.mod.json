@@ -4,10 +4,10 @@
     "version": "1.0.0",
     "entrypoints": {
         "main": [
-            "dan200.computercraft.gametest.core.TestMod"
+            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
         ],
         "client": [
-            "dan200.computercraft.gametest.core.TestMod"
+            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
         ]
     },
     "mixins": [

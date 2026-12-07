@@ -1,6 +1,6 @@
 {
     "required": true,
-    "package": "dan200.computercraft.mixin.client",
+    "package": "dev.averagewebdev.ccrhino.mixin.client",
     "minVersion": "0.8",
     "compatibilityLevel": "JAVA_21",
     "injectors": {

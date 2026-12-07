@@ -1,9 +1,9 @@
 package com.example.examplemod.peripheral;
 
-import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.peripheral.AttachedComputerSet;
-import dan200.computercraft.api.peripheral.IComputerAccess;
-import dan200.computercraft.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.peripheral.AttachedComputerSet;
+import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import org.jspecify.annotations.Nullable;
 
 /**

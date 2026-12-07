@@ -107,10 +107,10 @@ sourceSets.all {
             check("NullAway", CheckSeverity.ERROR)
             option(
                 "NullAway:AnnotatedPackages",
-                listOf("dan200.computercraft", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
+                listOf("dev.averagewebdev.ccrhino", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
             )
             option("NullAway:ExcludedFieldAnnotations", listOf("org.spongepowered.asm.mixin.Shadow").joinToString(","))
-            option("NullAway:CastToNonNullMethod", "dan200.computercraft.core.util.Nullability.assertNonNull")
+            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccrhino.core.util.Nullability.assertNonNull")
             option("NullAway:CheckOptionalEmptiness")
             option("NullAway:AcknowledgeRestrictiveAnnotations")
 

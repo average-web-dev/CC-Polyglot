@@ -1,7 +1,7 @@
 package com.example.examplemod;
 
-import dan200.computercraft.api.client.turtle.RegisterTurtleModellersEvent;
-import dan200.computercraft.api.client.turtle.TurtleUpgradeModeller;
+import dev.averagewebdev.ccrhino.api.client.turtle.RegisterTurtleModellersEvent;
+import dev.averagewebdev.ccrhino.api.client.turtle.TurtleUpgradeModeller;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
