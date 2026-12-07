@@ -134,7 +134,8 @@ function prepare(program: string, args: string[], options: SpawnOptions, default
     validateArray(args, 'args');
     let parent = jobs.current();
     let cwd = options.cwd ?? parent.cwd;
-    let resolved = resolveProgram(program, cwd);
+    // As in Node, a PATH given to the child is the one it is looked up on.
+    let resolved = resolveProgram(program, cwd, options.env?.PATH);
     let stdio = options.stdio ?? defaultStdio;
     let jobOptions: jobs.JobOptions = { env: options.env };
     let streams: jobs.Stdio;

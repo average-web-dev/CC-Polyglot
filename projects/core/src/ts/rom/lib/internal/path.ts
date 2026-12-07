@@ -8,7 +8,6 @@
 // program found here is never a native or ROM core module of the same name.
 
 import fs from 'fs';
-import * as env from '/rom/lib/env';
 
 /** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
 export const DEFAULT_PATH = '/rom/os/bin:/rom/bin:/rom/games';
@@ -21,14 +20,14 @@ export function pathFor(device: string): string {
     return [DEVICE_DIRS[device], '/rom/os/bin', '/rom/bin', '/rom/games'].filter((dir) => dir !== undefined).join(':');
 }
 
-/** The directories on PATH. */
-export function programDirs(): string[] {
-    return (env.get('PATH') ?? DEFAULT_PATH).split(':').filter((dir) => dir.length > 0);
+/** The directories on `path` (default: the calling program's PATH). */
+export function programDirs(path: string | undefined = process.env.PATH): string[] {
+    return (path ?? DEFAULT_PATH).split(':').filter((dir) => dir.length > 0);
 }
 
 /** The path of program `name` (`<dir>/<name>.js` or `<dir>/<name>`) in the first directory of PATH that has it. */
-export function findProgram(name: string): string | undefined {
-    for (let dir of programDirs()) {
+export function findProgram(name: string, path?: string): string | undefined {
+    for (let dir of programDirs(path ?? process.env.PATH)) {
         let base = dir.replace(/\/+$/, '') + '/' + name;
         for (let file of [base + '.js', base]) {
             if (fs.existsSync(file) && !fs.statSync(file).isDirectory()) return base;
@@ -64,12 +63,12 @@ function notFound(program: string): Error {
  * Resolve a program like the shell does: a path against the working directory `cwd`, a bare name on PATH (never a
  * module of the same name: PATH is not require.paths). Throws ENOENT (`spawn <program> ENOENT`) if there is none.
  */
-export function resolveProgram(program: string, cwd: string): string {
+export function resolveProgram(program: string, cwd: string, path?: string): string {
     // As in bash: a name with a slash is a path (relative to cwd), only a bare name is looked up on PATH.
     let isPath = program.includes('/');
     let target = program;
     if (!isPath) {
-        let found = findProgram(program);
+        let found = findProgram(program, path);
         if (found === undefined) throw notFound(program);
         target = found;
     } else {

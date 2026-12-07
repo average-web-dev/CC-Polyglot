@@ -27,6 +27,12 @@ test.assert(drive !== undefined && drive.isDiskPresent(), 'a drive with a disk')
 test.eq('mnt/disk', drive.getMountPath(), 'mounted');
 test.assert(fs.existsSync('/mnt/disk'), '/mnt/disk exists');
 
+// df lists the disk as a file system of its own.
+let df = run('df');
+test.eq(0, df.status, df.err);
+test.assert(/ \/mnt\/disk\n/.test(df.out), df.out);
+test.assert(/ \/mnt\/disk\n$/.test(run('df', '/mnt/disk').out), 'df of the disk');
+
 test.eq(2, run('umount').status, 'usage');
 test.eq('umount: nowhere: Not a drive or a mount point\n', run('umount', 'nowhere').err);
 

@@ -57,7 +57,7 @@ function chdir(directory: string): void {
 }
 
 /** The calling program's own variables (child_process `env`, a service unit's), if it has `name`. */
-function overlayOf(name: string): Record<string, string> | undefined {
+function overlayOf(name: string): Record<string, string | undefined> | undefined {
     let overlay = jobs.current().env;
     return overlay !== null && Object.prototype.hasOwnProperty.call(overlay, name) ? overlay : undefined;
 }
@@ -86,14 +86,18 @@ const envProxy = new Proxy({} as Record<string, string | undefined>, {
     deleteProperty(_target, name) {
         if (typeof name !== 'string') return true;
         let overlay = overlayOf(name);
-        if (overlay !== undefined) delete overlay[name]; else env.unset(name);
+        // A variable of the program's own: removed for it (and its children), the shared one stays.
+        if (overlay === undefined) env.unset(name);
+        else if (env.has(name)) overlay[name] = undefined;
+        else delete overlay[name];
         return true;
     },
     has(_target, name) {
         return typeof name === 'string' && envGet(name) !== undefined;
     },
     ownKeys() {
-        return Object.keys({ ...env.all(), ...jobs.current().env });
+        let all: Record<string, string | undefined> = { ...env.all(), ...jobs.current().env };
+        return Object.keys(all).filter((name) => all[name] !== undefined);
     },
     getOwnPropertyDescriptor(_target, name) {
         if (typeof name !== 'string') return undefined;
