@@ -19,6 +19,7 @@ import java.util.Optional;
  * {@link ReadHandle#read(Optional) read functions} to access the contents of the file.
  *
  * @cc.module [kind=event] file_transfer.TransferredFile
+ * @cc-r.extends ReadHandle
  * @see ReadHandle
  */
 public class TransferredFile implements ObjectSource {

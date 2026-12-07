@@ -9,21 +9,28 @@
 // Fuel items in the inventory are burnt when the turtle runs low. It stops with a message at bedrock, when the
 // inventory has no free slot left, or when it is out of fuel.
 
-import { fail, parseCount, requireTurtle, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stop, clear, emptySlot, findItem, move, refuelFor } from '/rom/lib/internal/turtle_work';
 
-const USAGE = 'Usage: tunnel <length> [-t | --torches]';
+export const command = defineCommand({
+    name: 'tunnel',
+    description: 'Dig a tunnel 1 wide and 2 high straight ahead and walk through it. Fuel items in the inventory are '
+        + 'burnt when needed; it stops at bedrock, with a full inventory or out of fuel.',
+    options: {
+        torches: { short: 't', description: 'Place a torch from the inventory every 6 blocks' },
+    },
+    positionals: [{ name: 'length', required: true, type: 'integer', min: 1, description: 'Blocks to dig' }],
+    examples: ['tunnel 20', 'tunnel -t 64'],
+});
 const TORCH = 'minecraft:torch';
 const TORCH_EVERY = 6;
 const REPORT_EVERY = 8;
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let torches = args.includes('-t') || args.includes('--torches');
-    let rest = args.filter((arg) => arg !== '-t' && arg !== '--torches');
-    if (rest.length !== 1) return usageError(USAGE);
-    let length = parseCount(rest[0]);
-    if (length === undefined) return usageError(USAGE, `${rest[0]}: Not a positive length`, 'tunnel');
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
+    let torches = args.get('torches');
+    let length = args.positionals.length;
     let turtle = requireTurtle('tunnel');
     if (turtle === undefined) return;
     if (torches && findItem(turtle, TORCH) === 0) return fail('tunnel', 'no torches in the inventory');

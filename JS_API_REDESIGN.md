@@ -960,6 +960,14 @@ Decided with the user on 2026-12-05. Everything lives in `util`, as in Node:
   export through a side-effect-free require (cached; ROM programs through a manifest generated at build time) for
   Tab completion, `--help` and the generated man page; longer texts live in `/rom/man/<name>.md`.
 
+Implemented in M7 (17.27): number options and positionals also take `min` / `max`; `command.tryParse(argv, prefix)`
+returns the outcome instead of printing and exiting (bash's builtins use it); `command.fail(message)` reports a usage
+error found by the program; `command.complete(words, partial, ctx)` and `command.help(prefix, width)` serve the shell
+and `man`. The manifest is `/rom/commands.json`: `compile-ts.mjs` evaluates each `export const command =
+defineCommand({…})` statically (literals, `as const`, constants, spreads, nested `defineCommand` calls); entries
+with functions (custom completion or validation) are marked `"dynamic": true`, and the shell loads such a program's
+`command` itself (`require.uncached`, only when the source has `exports.command`, cached until the file changes).
+
 **util alignment (M7):** `util` follows Node's `util` where it fits. Besides `parseArgs`, check and add what the
 ROM needs or already has elsewhere: `util.types` (`isPromise`, `isDate`, `isRegExp`, typed-array checks, … — also for
 `structuredClone`), `util.callbackify`, `util.deprecate`, `util.debuglog` (services, M3), `util.parseEnv`

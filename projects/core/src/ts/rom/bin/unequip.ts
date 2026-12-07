@@ -8,15 +8,20 @@
 //   unequip [back]           pocket computer
 
 import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 import { emptySlot } from '/rom/lib/internal/turtle_work';
 
-const USAGE = 'Usage: unequip [left|right|back]';
+export const command = defineCommand({
+    name: 'unequip',
+    description: 'Take the upgrade off a turtle (the side that has one; when both do, you are asked; needs a free slot) '
+        + 'or a pocket computer; it goes back into the inventory.',
+    positionals: [{ name: 'side', choices: ['left', 'right', 'back'] }],
+    examples: ['unequip', 'unequip left'],
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    if (args.length > 1 || (args.length === 1 && !isSide(args[0]))) return usageError(USAGE);
-    let side = args[0] as string | undefined;
+export function main(argv: string[]): void {
+    let side: string | undefined = command.parse(argv).positionals.side;
 
     let device = currentDevice();
     if (device === undefined) return fail('unequip', 'requires a turtle or a pocket computer');
@@ -35,7 +40,7 @@ export function main(args: string[]): void {
         let used = sidesWhere(turtle, true);
         if (used.length === 0) return fail('unequip', 'Nothing to unequip');
         side = used.length === 1 ? used[0] : askSide('Which side?');
-        if (side === undefined) return usageError(USAGE, 'Which side? left or right', 'unequip');
+        if (side === undefined) return command.fail('Which side? left or right');
     }
     let at = side as 'left' | 'right';
     let previous = equipped(turtle, at);

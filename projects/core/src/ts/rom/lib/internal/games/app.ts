@@ -2,30 +2,11 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/games/app.ts — what the full-screen games share: argument parsing, taking the terminal and
-// reading keys.
+// /rom/lib/internal/games/app.ts — what the full-screen games share: taking the terminal and reading keys.
 
 import { Term } from '/rom/lib/term';
 import { CSI, Key } from '/rom/lib/tty';
 import type { Direction } from '/rom/lib/internal/games/worm';
-
-/**
- * Check the arguments of a game that takes none (only --help). Returns whether to go on; prints the usage (exit code 0)
- * or the error (`prog: message`, exit code 2) otherwise.
- */
-export function parseArgs(prog: string, args: string[], usage: string, description: string): boolean {
-    if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
-        console.log(`Usage: ${usage}\n${description}`);
-        return false;
-    }
-    if (args.length > 0) {
-        console.error(args[0].startsWith('-') ? `${prog}: unknown option '${args[0]}'` : `${prog}: unexpected argument '${args[0]}'`);
-        console.error(`Usage: ${usage}`);
-        process.exitCode = 2;
-        return false;
-    }
-    return true;
-}
 
 /** Switch to the alternate screen in raw mode; the end of the job puts everything back. */
 export function takeScreen(options: { mouse?: boolean } = {}): Term {

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 average-web-dev
+//
 // SPDX-License-Identifier: MPL-2.0
 
 // config — read and change the configuration of programs (see /rom/lib/config; values live in /etc/<name>.json):
@@ -15,20 +16,34 @@
 // Exit codes: 0 success, 1 an error (unknown key, invalid value), 2 a usage error.
 
 import config from 'config';
+import { defineCommand } from 'util';
 // Programs define their keys when they are loaded, so load the ones that have keys.
-import '/rom/bin/bash';
+import '/rom/lib/internal/shell/settings';
 import '/rom/bin/edit';
 import '/rom/lib/internal/net';
 import '/rom/lib/internal/gps';
 
-const USAGE = `Usage: config [list] [prefix]
-       config get <name.key>
-       config set <name.key> <value>
-       config unset <name.key>
-       config --help
-Use -- before a value that starts with a dash.`;
+const keys = (partial: string) => config.list().map((entry) => entry.path).filter((path) => path.startsWith(partial));
+const key = { name: 'key', required: true, placeholder: 'name.key', complete: keys } as const;
 
-class UsageError extends Error {}
+export const command = defineCommand({
+    name: 'config',
+    description: 'Read and change the configuration of programs (values live in /etc/<name>.json). Without a command: '
+        + 'list. Use -- before a value that starts with a dash.',
+    subcommands: {
+        list: defineCommand({
+            description: 'Every key (starting with the prefix) and its value; defaults are marked',
+            positionals: [{ name: 'prefix', complete: keys }],
+        }),
+        get: defineCommand({ description: 'Print a value (strings as they are, anything else as JSON)', positionals: [key] }),
+        set: defineCommand({
+            description: 'Set a value (read as the key\'s type)',
+            positionals: [key, { name: 'value', required: true, variadic: true, complete: () => [] }],
+        }),
+        unset: defineCommand({ description: 'Back to the default', positionals: [key] }),
+    },
+    examples: ['config list bash', 'config get motd.enabled', 'config set motd.enabled false', 'config unset edit.tabSize'],
+});
 
 function show(value: unknown): string {
     return typeof value === 'string' ? value : JSON.stringify(value);
@@ -39,30 +54,28 @@ function isDefined(path: string): boolean {
     return config.names().includes(path.split('.')[0]!);
 }
 
-function run(args: string[]): void {
-    let [command, ...rest] = args;
-    if (command === undefined || command === 'list') {
-        if (rest.length > 1) throw new UsageError('list takes at most one prefix');
-        let entries = config.list(rest[0] ?? '');
-        if (rest[0] !== undefined && entries.length === 0) throw new Error(`no key starts with '${rest[0]}'`);
+function run(args: Args<typeof command.definition>): void {
+    let sub = args.subcommand;
+    if (sub === undefined || sub.name === 'list') {
+        let prefix: string | undefined = sub?.name === 'list' ? sub.args.positionals.prefix : undefined;
+        let entries = config.list(prefix ?? '');
+        if (prefix !== undefined && entries.length === 0) throw new Error(`no key starts with '${prefix}'`);
         for (let entry of entries) {
             console.log(`${entry.path} = ${JSON.stringify(entry.value)}${entry.isSet ? '' : ' (default)'}`);
         }
         return;
     }
-    if (command === 'get') {
-        if (rest.length !== 1) throw new UsageError('get takes a key');
-        let path = rest[0]!;
+    if (sub.name === 'get') {
+        let path: string = sub.args.positionals.key;
         if (isDefined(path)) console.log(show(config.get(path)));
         else {
             let value = config.rawGet(path);
             if (value === undefined) throw new Error(`${path}: unknown key`);
             console.log(show(value));
         }
-    } else if (command === 'set') {
-        if (rest.length < 2) throw new UsageError('set takes a key and a value');
-        let path = rest[0]!;
-        let text = rest.slice(1).join(' ');
+    } else if (sub.name === 'set') {
+        let path: string = sub.args.positionals.key;
+        let text = (sub.args.positionals.value as string[]).join(' ');
         if (isDefined(path)) config.set(path, config.parse(path, text));
         else {
             let value: unknown = text;
@@ -70,31 +83,19 @@ function run(args: string[]): void {
             config.rawSet(path, value);
             console.error(`config: ${path}: not defined in this boot, stored without validation`);
         }
-    } else if (command === 'unset') {
-        if (rest.length !== 1) throw new UsageError('unset takes a key');
-        if (isDefined(rest[0]!)) config.unset(rest[0]!);
-        else config.rawUnset(rest[0]!);
-    } else {
-        throw new UsageError(`unknown command '${command}'`);
+    } else if (sub.name === 'unset') {
+        let path: string = sub.args.positionals.key;
+        if (isDefined(path)) config.unset(path);
+        else config.rawUnset(path);
     }
 }
 
-export function main(args: string[]): void {
-    let end = args.indexOf('--');
-    let options = end < 0 ? args : args.slice(0, end);
-    if (options.includes('--help') || options.includes('-h')) {
-        console.log(USAGE);
-        return;
-    }
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
     try {
-        run(end < 0 ? args : [...options, ...args.slice(end + 1)]);
+        run(args);
     } catch (error: any) {
-        if (error instanceof UsageError) {
-            console.error(`config: ${error.message}\n${USAGE}`);
-            process.exitCode = 2;
-        } else {
-            console.error(`config: ${error?.message ?? error}`);
-            process.exitCode = 1;
-        }
+        console.error(`config: ${error?.message ?? error}`);
+        process.exitCode = 1;
     }
 }

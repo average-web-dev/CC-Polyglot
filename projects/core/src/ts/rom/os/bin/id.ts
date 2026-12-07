@@ -6,9 +6,18 @@
 
 import system from 'system';
 import peripheral from 'peripheral';
+import { defineCommand } from 'util';
 
-export function main(args: string[]): void {
-    let name = args[0];
+export const command = defineCommand({
+    name: 'id',
+    description: 'Print the id (and label) of this computer, or the id of the disk in a drive or of a computer '
+        + 'attached as a peripheral.',
+    positionals: [{ name: 'device', description: 'A disk drive or computer: id, /dev path or side', complete: 'device' }],
+    examples: ['id', 'id left', 'id /dev/drive0'],
+});
+
+export function main(argv: string[]): void {
+    let name = command.parse(argv).positionals.device;
     if (name === undefined) {
         let label = system.getComputerLabel();
         console.log(`This is computer #${system.getComputerID()}` + (label != null ? ` (${label})` : ''));

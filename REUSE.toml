@@ -98,3 +98,12 @@ SPDX-License-Identifier = "Apache-2.0"
 path = "projects/core/src/test/resources/test-rom/data/json-parsing/**"
 SPDX-FileCopyrightText = "2016 Nicolas Seriot"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+# The JS ROM's man pages and tips: plain text shown as it is, where a header would be in the way.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = [
+    "projects/core/src/ts/rom/man/**",
+    "projects/core/src/ts/rom/motd.txt",
+]

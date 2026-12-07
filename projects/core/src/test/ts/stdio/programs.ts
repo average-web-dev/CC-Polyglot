@@ -26,11 +26,57 @@ function matches(text: string, pattern: RegExp, message: string): void {
 fs.mkdirSync('/work/dir', { recursive: true });
 fs.writeFileSync('/work/file.txt', 'x');
 
-// type
-eq(run('type', 'file.txt', 'dir').out, 'file.txt: file\ndir: directory\n');
-let missing = run('type', 'nope');
-eq(missing.status, 1);
-eq(missing.err, 'type: nope: No such file or directory\n');
+/** Run with `input` on stdin. */
+function runWith(input: string, name: string, ...args: string[]): { status: number | null; out: string; err: string } {
+    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work', input });
+    return { status: result.status, out: result.stdout, err: result.stderr };
+}
+
+// Every program has --help (exit code 0) and reports a wrong command line with exit code 2 (util.defineCommand).
+let help = run('cp', '--help');
+eq(help.status, 0);
+eq(help.out.split('\n')[0], 'Usage: cp [options] <source>...');
+let wrong = run('cp', '--nope');
+eq(wrong.status, 2);
+eq(wrong.err.split('\n')[0], "cp: unknown option '--nope'");
+
+// echo: -n, -e; anything else is printed
+eq(run('echo', 'a', 'b').out, 'a b\n');
+eq(run('echo', '-n', 'a').out, 'a');
+eq(run('echo', '-e', 'a\\tb\\c', 'x').out, 'a\tb');
+eq(run('echo', '-x', '--help').out, '-x --help\n');
+
+// cat, grep (stdin or files), sleep
+fs.writeFileSync('/work/lines.txt', 'apple\nBanana\ncherry\n');
+eq(run('cat', '-n', 'lines.txt').out, '     1  apple\n     2  Banana\n     3  cherry\n');
+eq(runWith('x\ny\n', 'cat').out, 'x\ny\n');
+eq(run('grep', 'an', 'lines.txt').out, 'Banana\n');
+eq(run('grep', '-i', '-c', 'A', 'lines.txt').out, '2\n');
+eq(run('grep', '-v', '-n', 'an', 'lines.txt').out, '1:apple\n3:cherry\n');
+eq(runWith('one\ntwo\n', 'grep', 'tw').out, 'two\n');
+eq(run('grep', 'zzz', 'lines.txt').status, 1, 'no match');
+eq(run('grep', '(', 'lines.txt').status, 2, 'a bad pattern');
+let slept = system.clock();
+eq(run('sleep', '0.2').status, 0);
+eq(system.clock() - slept >= 0.2, true, 'sleep waits');
+
+// ls hides dot files unless -a; one name per line without a TTY
+fs.writeFileSync('/work/.hidden', '');
+eq(run('ls').out.split('\n').indexOf('.hidden'), -1);
+eq(run('ls', '-a').out.split('\n').indexOf('.hidden') >= 0, true);
+fs.rmSync('/work/.hidden');
+
+// cp / mv into a directory
+eq(run('cp', 'file.txt', 'lines.txt', 'dir').status, 0);
+eq(fs.existsSync('/work/dir/file.txt') && fs.existsSync('/work/dir/lines.txt'), true);
+eq(run('cp', 'dir', 'dir2').status, 1, 'a directory needs -r');
+eq(run('cp', '-r', 'dir', 'dir2').status, 0);
+eq(fs.existsSync('/work/dir2/lines.txt'), true);
+eq(run('mv', 'dir2/file.txt', 'dir2/lines.txt', 'dir').status, 0);
+eq(fs.readdirSync('/work/dir2').length, 0);
+eq(run('mv', 'a', 'b', 'file.txt').status, 2, 'several sources need a directory');
+eq(run('rm', '-r', 'dir2').status, 0);
+eq(fs.existsSync('/work/dir2'), false);
 
 // drive
 eq(run('drive').out, 'hdd\n');
@@ -47,18 +93,18 @@ eq(system.getComputerLabel(), 'Mine');
 matches(run('id').out, /^This is computer #\d+ \(Mine\)\n$/, 'id with label');
 eq(run('label', 'clear').out, 'Computer label cleared\n');
 eq(system.getComputerLabel(), null, 'a @Nullable return is null, not undefined');
-eq(run('label').status, 1, 'usage');
+eq(run('label').status, 2, 'usage');
 eq(run('label', 'get', 'left').err, 'label: left: No disk drive\n');
 
 // monitor (no monitor attached in this test; the gametests have real ones)
-eq(run('monitor').status, 1, 'usage');
+eq(run('monitor').status, 2, 'usage');
 eq(run('monitor', 'left', 'ls').err, 'monitor: left: No monitor\n');
 eq(run('monitor', 'scale', 'left', '2').err, 'monitor: left: No monitor\n');
 
 // mount (no drive attached here; moving a disk is a gametest)
 eq(run('mount').out, 'No disks mounted\n');
 eq(run('mount', 'left', '/floppy').err, 'mount: left: No disk drive\n');
-eq(run('mount', 'left').status, 1, 'usage');
+eq(run('mount', 'left').status, 2, 'usage');
 
 // time and about
 matches(run('time').out, /^The time is \d{1,2}:\d\d [AP]M on Day \d+\n$/, 'time');
@@ -67,7 +113,7 @@ eq(run('about').out.split('\n')[0].indexOf(system.getHost()) >= 0, true, 'about 
 // programs: the programs on PATH in columns
 process.env.PATH = '/rom/os/bin';
 let programs = run('programs').out;
-matches(programs, /^about +cat +chat\n/, 'columns (51 wide without a TTY)');
+matches(programs, /^about\ncat\nchat\nchvt\n/, 'one per line without a TTY');
 eq(programs.indexOf('readline'), -1, 'no libraries');
 
 // A bare name is looked up on PATH only: `redstone` is the program, although there is a native module of that name.
@@ -87,7 +133,9 @@ eq(redstone.getBundledOutput('back')[14], true, 'bundled red');
 run('redstone', 'set', 'back', 'red', 'off');
 eq(redstone.getBundledOutput('back')[14], false);
 eq(run('redstone', 'set', 'top', '16').status, 1);
-eq(run('redstone', 'set', 'up', '1').err.indexOf('redstone: up: No such side') === 0, true);
+let side = run('redstone', 'set', 'up', '1');
+eq(side.status, 2);
+eq(side.err.split('\n')[0], "redstone: set: side: 'up' is not one of top, bottom, left, right, front, back");
 eq(run('redstone', 'probe').out, 'No redstone inputs\n');
 // pulse: on and off again, the program ends with the last pulse.
 let start = system.clock();

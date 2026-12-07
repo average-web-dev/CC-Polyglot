@@ -55,6 +55,12 @@ class StdioLibraryTest {
         run("util.js");
     }
 
+    /** util aligned with Node (17.27a), util.parseArgs and util.defineCommand (#79). */
+    @Test
+    void command() {
+        run("command.js");
+    }
+
     @Test
     void console() {
         run("console.js");
@@ -205,6 +211,12 @@ class StdioLibraryTest {
     @Test
     void modules() {
         run("modules.js");
+    }
+
+    /** The shell without a terminal: parsing, expansion, scripts, subshells, every program's metadata (M7). */
+    @Test
+    void shell() {
+        run("shell.js");
     }
 
     /** What plain-JS {@code require} sees of every ROM module (#49). */

@@ -1074,20 +1074,35 @@ low fuel with a clear message); pocket equip / unequip; on the wrong device `pro
 
 ### M7 — Shell and help
 
-- [ ] **17.27** Argument parsing and program metadata (#79, JS_API_REDESIGN.md → "Program metadata and argument
+- [x] **17.27** Argument parsing and program metadata (#79, JS_API_REDESIGN.md → "Program metadata and argument
   parsing"): `util.parseArgs` (Node), `util.defineCommand` → `Command.parse(argv)` → typed `Args` (`has`, `get`,
   positionals, nested subcommands, validation, completion handlers, generated `--help`); the exported `command` is
   the metadata for `--help`, completion and the man page (bash loads it through a side-effect-free require and
   caches it; ROM programs through a manifest generated at build time); retrofit every ROM program. Programs that only
   run top-level code get no metadata.
-- [ ] **17.27a** `util` aligned with Node's `util` (`types`, `callbackify`, `deprecate`, `debuglog`, `parseEnv`,
+  Done: `internal/util/command.ts`, `internal/util/parse_args.ts`, `internal/completion.ts`; the manifest
+  `/rom/commands.json` is written by `compile-ts.mjs` (`ccRhino.commandManifest`: definitions evaluated statically,
+  entries with functions marked `dynamic`); `internal/shell/metadata.ts` reads it or loads `exports.command`. Every
+  ROM program exports `command`; `internal/program` lost `wantsHelp` / `usageError`. `min` / `max` for numbers.
+- [x] **17.27a** `util` aligned with Node's `util` (`types`, `callbackify`, `deprecate`, `debuglog`, `parseEnv`,
   `aborted`, `TextEncoder` / `TextDecoder`, `MIMEType`, `getSystemErrorName`); ROM helpers with a Node equivalent
-  move there
-- [ ] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
-- [ ] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
-- [ ] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
-- [ ] **17.31** `man`, `help`, man pages for every program and module
-- [ ] **17.32** `motd`, `import`
+  move there. Also `process.emitWarning`.
+- [x] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
+  — `rom/lib/internal/shell/` (`syntax.ts` lexer/parser with aliases, `expand.ts` variables / field splitting /
+  globs, `shell.ts` lists, pipelines over native pipes in one process group, redirects, SIGPIPE when a reader
+  ends; `&>`, `2>>`, `$?` `$!` `$$` `$#` `$@`, `NAME=value cmd`). `bash -c` / scripts / `bash.run` use the same
+  `Shell`.
+- [x] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
+  (`internal/shell/builtins.ts`, each with `defineCommand` metadata; also `cd -`, `export`, `unset`, `env`, `kill`
+  with `%job`, `true`, `false`). The `type` program is gone: the builtin replaces it (bash semantics).
+- [x] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait` (job table in `Shell`, `%n` `%+` `%-`
+  `%prefix`; background jobs keep the terminal modes of the shell, `internal/tty` `continueForeground` /
+  `continueBackground` / `waitForeground(group)`; a non-simple background command runs in a `bash -c` subshell)
+- [x] **17.31** `man`, `help`, man pages for every program and module (`rom/os/bin/man.ts`: section 1 = the program's
+  `command` help + `/rom/man/<name>.md`, section 3 = `/rom/man/lib/<module>.md`, `-s`, `-k`; paged by
+  `internal/pager.ts` on a TTY, plain text in a pipe; assets copied by `ccRhino.assets`)
+- [x] **17.32** `motd`, `import` (`/etc/motd` or a tip from `/rom/motd.txt`, `motd.enabled`; `import [-f]` waits for
+  one `file_transfer`). Done early for the acceptance tests: `grep` and `sleep` (M8), `cat -n` / stdin, `ls -a -l -1`.
 
 Accept: Tab completes options and arguments of every ROM program; `ls | grep x > f` works; `sleep 10 &` + `jobs` +
 `fg`; Ctrl+Z stops and `bg` continues; `man ls` pages.

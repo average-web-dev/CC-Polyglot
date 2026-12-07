@@ -19,16 +19,58 @@
 import fs from 'fs';
 import path from 'path';
 import service from 'service';
+import { defineCommand } from 'util';
+import { completeKind } from '/rom/lib/internal/completion';
 import { resolveProgram } from '/rom/lib/internal/path';
 import { LOG_DIR } from '/rom/lib/internal/services';
 
-const USAGE = `Usage: systemctl list
-       systemctl status <unit>
-       systemctl start|stop|restart|reload <unit>...
-       systemctl enable <unit>... [--now]
-       systemctl enable <program> [--name=<unit>] [--restart=no|on-failure|always] [--after=<unit>] [--now] [-- args...]
-       systemctl disable <unit>... [--now]
-       systemctl logs [-f] [-n <lines>] [unit]`;
+const units = (partial: string) => service.list().map((s) => s.name).filter((name) => name.startsWith(partial));
+const unitList = { name: 'unit', required: true, variadic: true, complete: units } as const;
+const listCommand = defineCommand({ description: 'Every unit: state, enabled, pid, description' });
+
+export const command = defineCommand({
+    name: 'systemctl',
+    description: 'Control the services: units in /rom/services and /etc/services (see `man -s 3 service`).',
+    subcommands: {
+        list: listCommand,
+        'list-units': listCommand,
+        status: defineCommand({
+            description: 'State, pid, uptime, restarts and the last log lines of a unit',
+            positionals: [{ name: 'unit', required: true, complete: units }],
+        }),
+        start: defineCommand({ description: 'Start units', positionals: [unitList] }),
+        stop: defineCommand({ description: 'Stop units', positionals: [unitList] }),
+        restart: defineCommand({ description: 'Stop and start units', positionals: [unitList] }),
+        reload: defineCommand({ description: 'Send units SIGHUP (their reload)', positionals: [unitList] }),
+        enable: defineCommand({
+            description: 'Start units at boot; or create a unit /etc/services/<name>.json running a program (its '
+                + 'arguments after --)',
+            options: {
+                now: { description: 'Start it now too' },
+                name: { type: 'string', placeholder: 'unit', description: 'The new unit\'s name (default: the program\'s)' },
+                restart: { type: 'string', choices: ['no', 'on-failure', 'always'], description: 'When to restart the program' },
+                after: { type: 'string', multiple: true, placeholder: 'unit', description: 'Start after this unit', complete: units },
+            },
+            positionals: [{ name: 'unit', required: true, variadic: true, placeholder: 'unit | program',
+                complete: (partial: string, ctx: CompletionContext) => units(partial).concat(completeKind('program', partial, ctx)) }],
+        }),
+        disable: defineCommand({
+            description: 'No longer start units at boot',
+            options: { now: { description: 'Stop them too' } },
+            positionals: [unitList],
+        }),
+        logs: defineCommand({
+            description: 'A unit\'s log (/var/log/<unit>.log; every unit\'s without one)',
+            options: {
+                follow: { short: 'f', description: 'Keep printing what is appended, until Ctrl+C' },
+                lines: { short: 'n', type: 'integer', placeholder: 'n', description: 'Only the last n lines',
+                    validate: (n: number) => n >= 0 || 'must not be negative' },
+            },
+            positionals: [{ name: 'unit', complete: units }],
+        }),
+    },
+    examples: ['systemctl list', 'systemctl enable /miner.js --restart=always --now', 'systemctl logs -f miner'],
+});
 
 class UsageError extends Error {}
 
@@ -99,43 +141,6 @@ function status(name: string): void {
     }
 }
 
-/** systemctl enable's options; `rest` are the units (or the program), `programArgs` what follows `--`. */
-interface EnableOptions {
-    name?: string;
-    restart?: 'no' | 'on-failure' | 'always';
-    after: string[];
-    now: boolean;
-    rest: string[];
-    programArgs: string[];
-}
-
-function parseEnable(args: string[]): EnableOptions {
-    let options: EnableOptions = { after: [], now: false, rest: [], programArgs: [] };
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        if (arg === '--') {
-            options.programArgs = args.slice(i + 1);
-            break;
-        }
-        let match = /^--(name|restart|after)(?:=(.*))?$/.exec(arg);
-        if (match !== null) {
-            let value = match[2] ?? args[++i];
-            if (value === undefined) throw new UsageError(`--${match[1]} needs a value`);
-            if (match[1] === 'name') options.name = value;
-            else if (match[1] === 'after') options.after.push(value);
-            else if (value === 'no' || value === 'on-failure' || value === 'always') options.restart = value;
-            else throw new UsageError(`--restart: '${value}' is not one of no, on-failure, always`);
-        } else if (arg === '--now') {
-            options.now = true;
-        } else if (arg.startsWith('-')) {
-            throw new UsageError(`unknown option ${arg}`);
-        } else {
-            options.rest.push(arg);
-        }
-    }
-    return options;
-}
-
 function isUnit(name: string): boolean {
     try {
         service.status(name);
@@ -145,8 +150,18 @@ function isUnit(name: string): boolean {
     }
 }
 
-function enable(args: string[]): void {
-    let options = parseEnable(args);
+interface EnableOptions {
+    name?: string;
+    restart?: 'no' | 'on-failure' | 'always';
+    after: string[];
+    now: boolean;
+    /** The units (or the program). */
+    rest: string[];
+    /** What follows `--`: the program's arguments. */
+    programArgs: string[];
+}
+
+function enable(options: EnableOptions): void {
     let [first] = options.rest;
     if (first === undefined) throw new UsageError('no unit or program given');
     let isProgram = first.includes('/') || options.restart !== undefined || options.after.length > 0
@@ -182,12 +197,8 @@ function enable(args: string[]): void {
     if (options.now) service.start(name);
 }
 
-function disable(args: string[]): void {
-    let now = args.includes('--now');
-    let units = args.filter((arg) => arg !== '--now');
-    let unknown = units.find((arg) => arg.startsWith('-'));
-    if (unknown !== undefined) throw new UsageError(`unknown option ${unknown}`);
-    eachUnit(units, (name) => {
+function disable(names: string[], now: boolean): void {
+    eachUnit(names, (name) => {
         service.disable(name);
         console.log(`Disabled ${name}`);
         if (now) service.stop(name);
@@ -203,21 +214,9 @@ function logUnits(name: string | undefined): string[] {
     return service.list().map((s) => s.name).filter((unit) => fs.existsSync(`${LOG_DIR}/${unit}.log`));
 }
 
-function logs(args: string[]): void {
-    let follow = false;
-    let count: number | undefined;
-    let names: string[] = [];
-    for (let i = 0; i < args.length; i++) {
-        let arg = args[i];
-        if (arg === '-f' || arg === '--follow') follow = true;
-        else if (arg === '-n' || arg === '--lines') {
-            count = Number(args[++i]);
-            if (!Number.isInteger(count) || count < 0) throw new UsageError(`${arg} needs a number of lines`);
-        } else if (arg.startsWith('-')) throw new UsageError(`unknown option ${arg}`);
-        else names.push(arg);
-    }
-    if (names.length > 1) throw new UsageError('logs takes at most one unit');
-    let units = logUnits(names[0]);
+function logs(unit: string | undefined, count: number | undefined, follow: boolean): void {
+    let names = unit === undefined ? [] : [unit];
+    let units = logUnits(unit);
     let prefix = (unit: string) => (names.length === 0 ? `${unit}: ` : '');
     for (let unit of units) {
         for (let line of service.logs(unit, count)) console.log(prefix(unit) + line);
@@ -245,55 +244,55 @@ function logs(args: string[]): void {
     }, 250);
 }
 
-export function main(args: string[]): void {
-    let [command, ...rest] = args;
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
+    let sub = args.subcommand;
+    if (sub === undefined) return command.fail('missing command (see systemctl --help)');
+    let positionals: Record<string, any> = sub.args.positionals;
     try {
-        switch (command) {
+        switch (sub.name) {
             case 'list':
             case 'list-units':
                 list();
                 break;
             case 'status':
-                if (rest.length !== 1) throw new UsageError('status takes one unit');
-                status(rest[0]);
+                status(positionals.unit);
                 break;
             case 'start':
-                eachUnit(rest, (name) => service.start(name));
+                eachUnit(positionals.unit, (name) => service.start(name));
                 break;
             case 'stop':
-                eachUnit(rest, (name) => service.stop(name));
+                eachUnit(positionals.unit, (name) => service.stop(name));
                 break;
             case 'restart':
-                eachUnit(rest, (name) => service.restart(name));
+                eachUnit(positionals.unit, (name) => service.restart(name));
                 break;
             case 'reload':
-                eachUnit(rest, (name) => service.reload(name));
+                eachUnit(positionals.unit, (name) => service.reload(name));
                 break;
-            case 'enable':
-                enable(rest);
+            case 'enable': {
+                // Everything after `--` is the program's arguments.
+                let at = argv.indexOf('--');
+                let programArgs = at < 0 ? [] : argv.slice(at + 1);
+                let given: string[] = positionals.unit;
+                let options = sub.args.values as Record<string, any>;
+                enable({
+                    name: options.name, restart: options.restart, after: options.after, now: options.now,
+                    rest: given.slice(0, given.length - programArgs.length), programArgs,
+                });
                 break;
+            }
             case 'disable':
-                disable(rest);
+                disable(positionals.unit, (sub.args.values as Record<string, any>).now);
                 break;
-            case 'logs':
-                logs(rest);
+            case 'logs': {
+                let options = sub.args.values as Record<string, any>;
+                logs(positionals.unit, options.lines, options.follow);
                 break;
-            case undefined:
-            case '-h':
-            case '--help':
-                console.log(USAGE);
-                if (command === undefined) process.exitCode = 2;
-                break;
-            default:
-                throw new UsageError(`unknown command '${command}'`);
+            }
         }
     } catch (error: any) {
-        if (error instanceof UsageError) {
-            console.error(`systemctl: ${error.message}`);
-            console.error(USAGE);
-            process.exitCode = 2;
-        } else {
-            fail(error?.message ?? String(error));
-        }
+        if (error instanceof UsageError) command.fail(error.message);
+        fail(error?.message ?? String(error));
     }
 }

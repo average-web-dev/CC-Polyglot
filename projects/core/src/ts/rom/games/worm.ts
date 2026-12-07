@@ -7,7 +7,8 @@
 //   worm        arrows / WASD / hjkl steer, p pauses, q quits; the field follows the terminal's size
 
 import { ColorIndex } from '/rom/lib/term';
-import { takeScreen, parseArgs, isQuit, directionOf } from '/rom/lib/internal/games/app';
+import { defineCommand } from 'util';
+import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { WormGame } from '/rom/lib/internal/games/worm';
 import { Key } from '/rom/lib/tty';
@@ -16,8 +17,13 @@ type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
 const HINT = 'p pause q quit';
 
-export function main(args: string[]): void {
-    if (!parseArgs('worm', args, 'worm', 'A snake-style game. Arrows, WASD or hjkl steer, p pauses, q quits.')) return;
+export const command = defineCommand({
+    name: 'worm',
+    description: 'A snake-style game. Arrows, WASD or hjkl steer, p pauses, q quits.',
+});
+
+export function main(argv: string[]): void {
+    command.parse(argv);
 
     let term = takeScreen();
     let canvas = new Canvas(term);

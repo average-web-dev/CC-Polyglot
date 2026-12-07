@@ -37,7 +37,7 @@ eq(run('/rom/bin/turtle/go').status, 2, 'go without arguments');
 eq(run('/rom/bin/turtle/go', 'sideways').status, 2, 'go with a wrong direction');
 eq(run('/rom/bin/turtle/tunnel', 'x').status, 2, 'tunnel with a wrong length');
 eq(run('/rom/bin/turtle/turn', '--help').status, 0, 'turn --help');
-eq(run('/rom/bin/turtle/turn', '--help').out, 'Usage: turn <left|right> [count]\n');
+eq(run('/rom/bin/turtle/turn', '--help').out.split('\n')[0], 'Usage: turn <direction> [count]');
 eq(run('/rom/bin/command/exec').status, 2, 'exec without a command');
 // Only a first argument asks for help: the rest belongs to the command.
 eq(run('/rom/bin/command/exec', 'say', '-h').err, 'exec: requires a command computer\n', 'exec say -h is no help request');

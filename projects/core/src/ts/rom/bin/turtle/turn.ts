@@ -4,16 +4,21 @@
 
 // turn — turn the turtle on the spot: `turn left`, `turn right 3`.
 
-import { fail, parseCount, requireTurtle, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail, requireTurtle } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: turn <left|right> [count]';
+export const command = defineCommand({
+    name: 'turn',
+    description: 'Turn the turtle on the spot.',
+    positionals: [
+        { name: 'direction', required: true, choices: ['left', 'right'] },
+        { name: 'count', type: 'integer', min: 1, description: 'How often (default 1)' },
+    ],
+    examples: ['turn left', 'turn right 2'],
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let [direction, countText, ...extra] = args;
-    if ((direction !== 'left' && direction !== 'right') || extra.length > 0) return usageError(USAGE);
-    let count = countText === undefined ? 1 : parseCount(countText);
-    if (count === undefined) return usageError(USAGE, `${countText}: Not a positive count`, 'turn');
+export function main(argv: string[]): void {
+    let { direction, count = 1 } = command.parse(argv).positionals;
     let turtle = requireTurtle('turn');
     if (turtle === undefined) return;
     let turn = direction === 'left' ? turtle.turnLeft : turtle.turnRight;

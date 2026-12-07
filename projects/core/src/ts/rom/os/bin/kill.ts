@@ -9,7 +9,9 @@
 //   kill -- -<pgid>             every program of a process group (also after -s <signal>)
 //   kill -l                     list the signals
 
-import { Signal } from 'system';
+import system, { Signal } from 'system';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
 /** `text` (TERM, SIGTERM, 15) as a Signal, or undefined. */
 function signalOf(text: string): Signal | undefined {
@@ -20,39 +22,52 @@ function signalOf(text: string): Signal | undefined {
     return undefined;
 }
 
-export function main(args: string[]): void {
-    if (args[0] === '-l') {
+export const command = defineCommand({
+    name: 'kill',
+    description: 'Send programs a signal (default SIGTERM) by process id (see `ps`), or a process group by -pgid '
+        + '(after --). -<signal> works too: -9, -KILL, -STOP.',
+    options: {
+        signal: { type: 'string', short: 's', placeholder: 'signal', description: 'The signal: a name (with or without SIG) or number',
+            complete: (partial) => Object.keys(Signal).filter((name) => name.startsWith(partial.toUpperCase())) },
+        list: { short: 'l', description: 'List the signals' },
+    },
+    positionals: [{ name: 'pid', variadic: true, description: 'Process ids; -pgid for a group (after --)',
+        complete: (partial) => system.processes().map((info) => String(info.pid)).filter((pid) => pid.startsWith(partial)) }],
+    examples: ['kill 12', 'kill -9 12', 'kill -s STOP 12', 'kill -- -12'],
+});
+
+export function main(argv: string[]): void {
+    // -9, -KILL, -SIGKILL: shorthand for -s.
+    let first = argv[0];
+    if (first !== undefined && /^-(\d+|[A-Za-z]{2,})$/.test(first) && !/^-(l|s|-.*)$/.test(first) && first !== '--help') {
+        argv = ['-s', first.slice(1), ...argv.slice(1)];
+    }
+    let args = command.parse(argv);
+    if (args.get('list')) {
         console.log(Object.entries(Signal).map(([name, number]) => `${number}) ${name}`).join('  '));
         return;
     }
     let signal: Signal = Signal.SIGTERM;
-    let pids = args;
-    if (args[0] === '-s' || (args[0]?.startsWith('-') && args[0].length > 1 && args[0] !== '--')) {
-        let given = args[0] === '-s' ? args[1] : args[0].slice(1);
-        let named = given === undefined ? undefined : signalOf(given);
-        if (named === undefined) return fail(`kill: ${given ?? ''}: invalid signal specification`);
+    let given = args.get('signal');
+    if (given !== undefined) {
+        let named = signalOf(given);
+        if (named === undefined) return fail('kill', `${given}: invalid signal specification`);
         signal = named;
-        pids = args.slice(args[0] === '-s' ? 2 : 1);
     }
-    if (pids[0] === '--') pids = pids.slice(1);
-    if (pids.length === 0) return fail('Usage: kill [-s signal | -signal] [--] <pid | -pgid>… | kill -l');
+    let pids: string[] = args.positionals.pid;
+    if (pids.length === 0) command.fail('missing process id');
     for (let text of pids) {
         let pid = Number(text);
         if (!Number.isInteger(pid) || text.trim() === '') {
-            fail(`kill: ${text}: arguments must be process ids`);
+            fail('kill', `${text}: arguments must be process ids`);
             continue;
         }
         try {
             process.kill(pid, signal);
         } catch (error: any) {
-            fail(error?.code === 'ESRCH' ? `kill: (${pid}) - No such process`
-                : error?.code === 'EPERM' ? `kill: (${pid}) - Operation not permitted`
-                : `kill: ${error?.message ?? error}`);
+            fail('kill', error?.code === 'ESRCH' ? `(${pid}) - No such process`
+                : error?.code === 'EPERM' ? `(${pid}) - Operation not permitted`
+                : `${error?.message ?? error}`);
         }
     }
-}
-
-function fail(message: string): void {
-    console.error(message);
-    process.exitCode = 1;
 }

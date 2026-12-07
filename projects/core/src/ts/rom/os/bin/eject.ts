@@ -6,14 +6,18 @@
 // only one that holds a disk).
 
 import peripheral from 'peripheral';
-import { fail, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
 
-const USAGE = 'Usage: eject [drive]';
+export const command = defineCommand({
+    name: 'eject',
+    description: 'Eject the disk from a disk drive. Without a drive: the only drive, or the only one holding a disk.',
+    positionals: [{ name: 'drive', description: 'Id, /dev path or side', complete: 'device' }],
+    examples: ['eject', 'eject left'],
+});
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    if (args.length > 1) return usageError(USAGE);
-    let drive = args[0];
+export function main(argv: string[]): void {
+    let drive = command.parse(argv).positionals.drive;
     if (drive === undefined) {
         let drives = peripheral.find('drive');
         // Plain loops: device calls block and cannot run inside Array.prototype callbacks.

@@ -54,6 +54,8 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
+    // Copied as they are (the tsconfig's ccRhino.assets): man pages, the motd tips.
+    inputs.files(fileTree("src/ts/rom") { include("man/**", "motd.txt") }).withPropertyName("assets")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
     dependsOn(":common:generateTsTypes")

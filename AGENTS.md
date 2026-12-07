@@ -152,7 +152,10 @@ part of `assemble`.
 | TS → Rhino JS compiler (tsc type-check + Babel emit), `babel-preset-rhino`, native `babel-helpers` module | `projects/core/src/build/compile-ts.mjs`, `projects/core/src/build/babel-preset-rhino/`, `core/engine/JSBabelHelpers.java`; feature matrix: `core/engine/JSRhinoFeatureTest.java` + `src/test/ts/features/` |
 | `image` (pixels, lines, boxes, .nfp / .nft on a Term), `Term.tabulate` / `page`, `system.formatTime`, the `js` REPL (#3) | `src/ts/rom/lib/image.ts`, `rom/lib/term.ts`, `rom/lib/system.ts`, `rom/os/bin/js.ts`; types `src/ts/types/{image,term,system}.d.ts` |
 | vi editor (#10): program, and the editor core without a terminal (buffer + undo, motions, Normal / Visual modes, registers, search, ex commands, view) | `src/ts/rom/bin/vi.ts` (`vim.ts`), `src/ts/rom/lib/internal/vi/` (`buffer.ts`, `editor.ts`, `normal.ts`, `motions.ts`, `registers.ts`, `search.ts`, `ex.ts`, `view.ts`, `tabs.ts`); tests `src/test/ts/stdio/vi.ts` |
-| Config (#69): `config.define(name, schema)` → typed, validated values with defaults in `/etc/<name>.json`, `config_change` event on the bus; the `config` program | `src/ts/rom/lib/config.ts`, `rom/os/bin/config.ts`; types `src/ts/types/config.d.ts`; keys of the ROM are defined in `rom/bin/bash.ts`, `rom/bin/edit.ts`; tests `src/test/ts/stdio/config.ts` |
+| Config (#69): `config.define(name, schema)` → typed, validated values with defaults in `/etc/<name>.json`, `config_change` event on the bus; the `config` program | `src/ts/rom/lib/config.ts`, `rom/os/bin/config.ts`; types `src/ts/types/config.d.ts`; keys of the ROM are defined in `rom/lib/internal/shell/settings.ts` (`bash.*`, `motd.*`), `rom/bin/edit.ts`; tests `src/test/ts/stdio/config.ts` |
+| Shell (M7, #72 / #59): command language (lexer/parser, aliases, expansion, globs), pipelines / redirects / lists, job table and job control, builtins, Tab completion | `src/ts/rom/bin/bash.ts`, `rom/lib/internal/shell/` (`syntax.ts`, `expand.ts`, `shell.ts`, `builtins.ts`, `metadata.ts`, `settings.ts`, `motd.ts`), `internal/tty.ts` (`waitForeground(group)`, `continueForeground` / `continueBackground`, `Job.background`), `internal/stream.ts` (`PipeWriteStream.onBrokenPipe` → SIGPIPE); tests `StdioShellLanguageTest`, `StdioShellTest` |
+| Program metadata (#79): `util.defineCommand` / `parseArgs`, completion kinds, the build-time manifest `/rom/commands.json` | `rom/lib/internal/util/{command,parse_args}.ts`, `rom/lib/internal/completion.ts`, `src/build/compile-ts.mjs` (`ccRhino.commandManifest`, `ccRhino.assets`), `rom/lib/internal/shell/metadata.ts`; types `src/ts/types/util.d.ts`; tests `src/test/ts/stdio/command.ts` |
+| Help: `man` (pager `internal/pager.ts`), man pages (`src/ts/rom/man/<program>.md`, `man/lib/<module>.md`), `motd` (`rom/motd.txt`), `import` | `src/ts/rom/os/bin/{man,motd,import}.ts`, `src/ts/rom/man/`; REUSE annotation in `REUSE.toml` |
 | ROM (TypeScript, transpiled to `/rom`, bios to `bios.js`) | `projects/core/src/ts/` (`bios.ts`, `rom/os`, `rom/bin`, `rom/os/bin`, `rom/lib`, `types/`) |
 | Legacy Lua ROM (reference only, not shipped to the JS machine) | `projects/core/src/main/resources/data/computercraft/lua/` |
 | Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dan200/computercraft/core/computer/ComputerBootstrap.java` |
@@ -414,6 +417,38 @@ part of `assemble`.
   - **One-shot tools** (`cat`, `ls`, `cp`, …) are straight-line code with the sync APIs; events gain nothing there.
     Blocking loops (`while (…) term.readInput()`, polling with `sleep`) only where the work is truly sequential (a
     one-shot prompt, a script).
+  - **The command line** (#79, every ROM program): describe it once and parse with it —
+    ```ts
+    import { defineCommand } from 'util';
+
+    export const command = defineCommand({
+        name: 'tunnel',
+        description: 'Dig a tunnel …',                    // the help's and man page's text
+        options: { torches: { short: 't', description: 'Place torches' },
+                   depth: { type: 'integer', min: 1, placeholder: 'n' } },
+        positionals: [{ name: 'length', required: true, type: 'integer', min: 1 }],
+        examples: ['tunnel 20', 'tunnel -t 64'],
+    });
+
+    export function main(argv: string[]): void {
+        let args = command.parse(argv);                   // --help → exit 0; wrong usage → `prog: msg`, exit 2
+        let length = args.positionals.length;             // typed from the definition: number
+        if (args.get('torches')) { … }
+    }
+    ```
+    Keep the definition a **literal** (strings, numbers, arrays, objects, `as const` constants, spreads, nested
+    `defineCommand` for `subcommands`): the build evaluates it into `/rom/commands.json`, so Tab completion and `man`
+    never load the program. A function (`complete: (partial, ctx) => […]`, `validate`) is fine but marks the entry
+    `dynamic`, and the shell then loads the module for completion — its top level must only define things. Prefer the
+    built-in completions (`complete: 'file' | 'directory' | 'program' | 'device'`; strings default to files),
+    `choices`, `min` / `max`. Usage errors the parser cannot see: `return command.fail('message')` (exit 2); other
+    failures: `fail(prog, message)` from `internal/program` (exit 1). A program that runs another program or script
+    takes its arguments with a last `{ variadic: true, passthrough: true }` positional (options after the name are not
+    its own: `monitor right ls -l`, `bash script.sh -v`); a word like `-1` is a positional. Another name for a short
+    option: `shortAliases(argv, { R: 'r' })` (`internal/program`). A program that only waits for an event holds
+    `keepAlive()` (`internal/program`; never `internal/loop` from a program). Programs that parse their words themselves
+    (echo) still export `command` as metadata. Longer text goes to `src/ts/rom/man/<name>.md` (Markdown, appended to the
+    generated part of `man <name>`); a module's page is `man/lib/<module>.md`.
 - Node-style classes (`Console`, `readline.Interface`, the internal `EventEmitter`, `Timeout`/`Immediate`) are real
   `class`es; `Console` and the readline `Interface`s are exported through `/rom/lib/internal/callable`, so that, as in
   Node, they also work without `new`.

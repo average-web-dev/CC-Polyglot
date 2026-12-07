@@ -245,10 +245,10 @@ const proc: Process = {
 
     uptime(): number { return system.clock(); },
 
-    emitWarning(warning: string | Error, type?: string): void {
+    emitWarning(warning: string | Error, type?: string, code?: string): void {
         let message = typeof warning === 'string' ? warning : warning.message;
         let name = typeof warning === 'string' ? (type ?? 'Warning') : (warning.name || 'Warning');
-        jobs.current().stderr.write(`${name}: ${message}\n`);
+        jobs.current().stderr.write(`${code !== undefined ? `[${code}] ` : ''}${name}: ${message}\n`);
     },
 };
 

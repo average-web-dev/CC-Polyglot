@@ -7,7 +7,8 @@
 //   falling     left/right (a/d) move, up (w) turns, down (s) drops faster, space drops at once, p pauses, q quits
 
 import { ColorIndex } from '/rom/lib/term';
-import { takeScreen, parseArgs, isQuit, directionOf } from '/rom/lib/internal/games/app';
+import { defineCommand } from 'util';
+import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { FallingGame, type PieceKind } from '/rom/lib/internal/games/falling';
 import { Key } from '/rom/lib/tty';
@@ -15,8 +16,13 @@ import { Key } from '/rom/lib/tty';
 const WELL_WIDTH = 10;
 const PANEL_WIDTH = 14;
 
-export function main(args: string[]): void {
-    if (!parseArgs('falling', args, 'falling', 'A falling-blocks puzzle. Arrows or WASD move and turn, space drops, p pauses, q quits.')) return;
+export const command = defineCommand({
+    name: 'falling',
+    description: 'A falling-blocks puzzle. Arrows or WASD move and turn, space drops, p pauses, q quits.',
+});
+
+export function main(argv: string[]): void {
+    command.parse(argv);
 
     let term = takeScreen();
     let canvas = new Canvas(term);

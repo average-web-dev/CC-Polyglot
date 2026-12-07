@@ -11,10 +11,20 @@
 // start when it is full (and again at the end), burns fuel items when it runs low, and walks home when it is done,
 // at bedrock, when the fuel only just suffices for the way back, or when it cannot carry on.
 
-import { fail, parseCount, requireTurtle, usageError, wantsHelp } from '/rom/lib/internal/program';
+import { defineCommand } from 'util';
+import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { SLOTS, Stop, canAfford, clear, emptySlot, move, refuelFor } from '/rom/lib/internal/turtle_work';
 
-const USAGE = 'Usage: excavate <diameter> [--depth <layers>]';
+export const command = defineCommand({
+    name: 'excavate',
+    description: 'Dig a square pit down to bedrock (or --depth layers) and bring everything back up; it goes home '
+        + 'to refuel or unload when needed.',
+    options: {
+        depth: { type: 'integer', min: 1, placeholder: 'layers', description: 'Dig at most this many layers' },
+    },
+    positionals: [{ name: 'diameter', required: true, type: 'integer', min: 1, description: 'The side of the square' }],
+    examples: ['excavate 5', 'excavate 3 --depth 10'],
+});
 
 /** The turtle's position (x to the right of the start, z ahead, depth below it) and heading (0 ahead, 1 right …). */
 class Pit {
@@ -108,19 +118,10 @@ class Pit {
     }
 }
 
-export function main(args: string[]): void {
-    if (wantsHelp(args, USAGE)) return;
-    let diameter: number | undefined;
-    let maxDepth = Infinity;
-    for (let i = 0; i < args.length; i++) {
-        if (args[i] === '--depth') {
-            let depth = parseCount(args[++i]);
-            if (depth === undefined) return usageError(USAGE, `${args[i] ?? ''}: Not a positive depth`, 'excavate');
-            maxDepth = depth;
-        } else if (diameter === undefined && parseCount(args[i]) !== undefined) diameter = parseCount(args[i]);
-        else return usageError(USAGE);
-    }
-    if (diameter === undefined) return usageError(USAGE);
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
+    let diameter = args.positionals.diameter;
+    let maxDepth = args.get('depth') ?? Infinity;
     let turtle = requireTurtle('excavate');
     if (turtle === undefined) return;
     run(turtle, diameter, maxDepth);

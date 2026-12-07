@@ -19,8 +19,21 @@ import { CSI } from '/rom/lib/tty';
 import { resolve } from '/rom/lib/resolve';
 import { Editor, type FileIO } from '/rom/lib/internal/vi/editor';
 import { View } from '/rom/lib/internal/vi/view';
+import { defineCommand } from 'util';
 
-export function main(args: string[], cwd: string): void {
+/** vi's command line (vim's too). */
+export const VI_DEFINITION = {
+    name: 'vi',
+    description: 'A modal text editor like vi / vim: Normal mode moves and changes text, Insert mode (i, a, o) types '
+        + 'it, `:` runs commands (:w, :q, :wq, :q!, :help).',
+    positionals: [{ name: 'file', description: 'Without one: a new buffer (:w name writes it)' }],
+    examples: ['vi startup.js'],
+} as const;
+
+export const command = defineCommand(VI_DEFINITION);
+
+export function main(argv: string[], cwd: string): void {
+    let args = [command.parse(argv).positionals.file].filter((file): file is string => file !== undefined);
     let io: FileIO = {
         read: (path) => {
             let file = resolve(cwd, path);

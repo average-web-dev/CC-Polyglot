@@ -12,13 +12,35 @@
 
 import peripheral from 'peripheral';
 import { spawnSync } from 'child_process';
+import { defineCommand } from 'util';
 
-const USAGE = 'Usage: monitor <name> <program> [args…]\n       monitor scale <name> <0.5-5>';
+export const command = defineCommand({
+    name: 'monitor',
+    description: 'Run a program on a monitor (its TTY is the program\'s stdin, stdout and stderr; touches arrive as '
+        + 'mouse input), or with `monitor scale <name> <0.5-5>` set its text scale.',
+    positionals: [
+        { name: 'name', required: true, description: 'The monitor: id, /dev path or side (or `scale`)',
+            complete: (partial: string) => ['scale'].filter((word) => word.startsWith(partial)).concat(monitors(partial)) },
+        { name: 'program', required: true, complete: 'program' },
+        { name: 'args', variadic: true, passthrough: true },
+    ],
+    examples: ['monitor right worm', 'monitor scale right 0.5'],
+});
 
-export function main(args: string[]): void {
-    if (args[0] === 'scale' && args.length === 3) return scale(args[1], args[2]);
-    let [name, program, ...rest] = args;
-    if (program === undefined) return fail(USAGE);
+/** The monitors' ids and /dev paths starting with `partial`. */
+function monitors(partial: string): string[] {
+    let names: string[] = [];
+    for (let device of peripheral.list()) {
+        if (device.types.indexOf('monitor') < 0) continue;
+        for (let name of [device.id, device.path]) if (name !== undefined && name.startsWith(partial)) names.push(name);
+    }
+    return names;
+}
+
+export function main(argv: string[]): void {
+    if (argv[0] === 'scale' && argv.length === 3) return scale(argv[1]!, argv[2]!);
+    let args = command.parse(argv);
+    let { name, program, args: rest } = args.positionals;
     if (!peripheral.hasType(name, 'monitor')) return fail(`monitor: ${name}: No monitor`);
     let tty = peripheral.call(name, 'getTty') as TtyHandle;
     let result = spawnSync(program, rest, { stdio: tty });
