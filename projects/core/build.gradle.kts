@@ -120,9 +120,6 @@ tasks.processResources {
 
     from(transpileTypeScript) { into("data/computercraft/js") }
     from(generateBabelHelpers)
-
-    var props = mapOf("gitContributors" to cct.gitContributors.get().joinToString("\n"))
-    filesMatching("data/computercraft/js/rom/help/credits.md") { expand(props) }
 }
 
 tasks.processTestResources {
@@ -132,14 +129,6 @@ tasks.processTestResources {
 tasks.test {
     systemProperty("cct.test-files", layout.buildDirectory.dir("tmp/testFiles").getAbsolutePath())
 }
-
-val checkChangelog by tasks.registering(cc.tweaked.gradle.CheckChangelog::class) {
-    version = modVersion
-    whatsNew = file("src/main/resources/data/computercraft/js/rom/help/whatsnew.md")
-    changelog = file("src/main/resources/data/computercraft/js/rom/help/changelog.md")
-}
-
-tasks.check { dependsOn(checkChangelog) }
 
 cct.linters(minecraft = false, loader = null)
 

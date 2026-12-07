@@ -4,16 +4,12 @@
 
 package dev.averagewebdev.ccrhino.core.computer;
 
-import com.google.common.io.CharStreams;
 import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Objects;
 
 import static java.time.Duration.ofSeconds;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -51,13 +47,5 @@ public class ComputerTest {
             var objects = require('custom').getObjects();
             assert(objects[0] !== objects[1]);
             """, i -> i.addApi(new CustomApi()), 50);
-    }
-
-    public static void main(String[] args) throws Exception {
-        var stream = ComputerTest.class.getClassLoader().getResourceAsStream("benchmark.lua");
-        try (var reader = new InputStreamReader(Objects.requireNonNull(stream), StandardCharsets.UTF_8)) {
-            var contents = CharStreams.toString(reader);
-            ComputerBootstrap.run(contents, 1000);
-        }
     }
 }

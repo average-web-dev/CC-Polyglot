@@ -127,7 +127,6 @@ val lintLua by tasks.registering(IlluaminateExec::class) {
     inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate.sexp")
     // Sources
     inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
-    inputs.files(project(":core").fileTree("src/main/resources/data/computercraft/lua")).withPropertyName("lua rom")
 
     args = listOf("lint")
     workingDir = rootProject.projectDir
