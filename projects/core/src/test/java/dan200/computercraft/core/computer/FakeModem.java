@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dan200.computercraft.core.computer;
+
+import dan200.computercraft.api.peripheral.IComputerAccess;
+import dan200.computercraft.api.peripheral.IPeripheral;
+import dan200.computercraft.api.scripting.ScriptException;
+import dan200.computercraft.api.scripting.ScriptFunction;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A modem without a world, for the tests of the networking libraries: it records what is transmitted, and the test
+ * program lets it "receive" messages. The method names are those of the real modem.
+ */
+public class FakeModem implements IPeripheral {
+    private final boolean wireless;
+    private final Set<Integer> channels = new HashSet<>();
+    private final List<Object> sent = new ArrayList<>();
+    private volatile boolean full;
+
+    public FakeModem(boolean wireless) {
+        this.wireless = wireless;
+    }
+
+    @Override
+    public String getType() {
+        return "modem";
+    }
+
+    @ScriptFunction
+    public final synchronized void open(int channel) throws ScriptException {
+        if (full) throw new ScriptException("Too many open channels");
+        channels.add(channel);
+    }
+
+    @ScriptFunction
+    public final synchronized boolean isOpen(int channel) {
+        return channels.contains(channel);
+    }
+
+    @ScriptFunction
+    public final synchronized void closeAll() {
+        channels.clear();
+    }
+
+    /** Behave like a modem with every channel in use. */
+    @ScriptFunction
+    public final void setFull(boolean value) {
+        full = value;
+    }
+
+    @ScriptFunction
+    public final boolean isWireless() {
+        return wireless;
+    }
+
+    @ScriptFunction
+    public final synchronized void transmit(int channel, int replyChannel, Object payload) {
+        sent.add(payload);
+    }
+
+    @ScriptFunction
+    public final synchronized List<Object> sent() {
+        return new ArrayList<>(sent);
+    }
+
+    /** Queue a {@code modem_message} as if a modem with the name {@code name} had heard {@code payload}. */
+    @ScriptFunction
+    public final void deliver(IComputerAccess computer, String name, int channel, Object payload, double distance) {
+        computer.queueEvent("modem_message", name, channel, channel, payload, distance);
+    }
+
+    @Override
+    public boolean equals(@Nullable IPeripheral other) {
+        return this == other;
+    }
+}

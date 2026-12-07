@@ -18,7 +18,7 @@
             "/rom/*": ["./rom/*"]
         }
     },
-    "ccRhino": { "esModuleSyntaxOnly": true },
+    "ccRhino": { "esModuleSyntaxOnly": true, "copyJson": true },
     "include": [".", "./../../../common/build/tsTypes"],
     "exclude": ["node_modules"]
 }

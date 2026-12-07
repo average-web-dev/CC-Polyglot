@@ -17,6 +17,8 @@ import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
 import { pathFor } from '/rom/lib/internal/path';
 import * as services from '/rom/lib/internal/services';
+import { hostname } from '/rom/lib/internal/hostname';
+import * as netd from '/rom/lib/internal/netd';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -92,6 +94,14 @@ system.on('tty_bell', () => {
         }
     }, 0);
 });
+
+// The network: every computer answers echo requests and hostname queries (`ping`, `dns`).
+try {
+    netd.start();
+    klog('ok', 'Network: ' + hostname());
+} catch (error: any) {
+    klog('fail', 'Cannot start the network: ' + (error?.message ?? error));
+}
 
 // Services (units in /rom/services and /etc/services; `systemctl`) start before the first shell. A unit that fails
 // is reported and never holds up the boot.

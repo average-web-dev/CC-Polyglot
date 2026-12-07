@@ -139,6 +139,21 @@ class StdioLibraryTest {
         run("config.js");
     }
 
+    /** dgram, dns, rednet, hostname and the GPS arithmetic on one computer (M5, #70). */
+    @Test
+    void net() {
+        run("net.js");
+    }
+
+    /** The network layer with modems: async code, hostnames, distances, foreign modems, closed channels (M5). */
+    @Test
+    void netModems() {
+        run("net-modem.js", x -> {
+            x.getEnvironment().setPeripheral(ComputerSide.TOP, new FakeModem(true));
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeModem(false));
+        });
+    }
+
     /** The peripheral module: devices by id, side or /dev path (#61). */
     @Test
     void peripheral() {

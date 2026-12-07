@@ -138,6 +138,18 @@ private class HttpServerHandler(private val stats: ServerStats) : SimpleChannelI
                 respond(ctx, request, HttpResponseStatus.OK, "{\"method\":${jsonString(request.method().name())},\"headers\":{$headers},\"body\":$body}", "application/json")
             }
             "/json" -> respond(ctx, request, HttpResponseStatus.OK, "{\"hello\":\"world\",\"list\":[1,2,3]}", "application/json")
+            "/..%2Fescaped.txt" -> respond(ctx, request, HttpResponseStatus.OK, "escaped", "text/plain")
+            "/binary" -> {
+                val response = DefaultFullHttpResponse(
+                    request.protocolVersion(),
+                    HttpResponseStatus.OK,
+                    Unpooled.wrappedBuffer(byteArrayOf(0, -1, -128, 10, -56, 65)),
+                )
+                response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/octet-stream")
+                HttpUtil.setContentLength(response, response.content().readableBytes().toLong())
+                sendHttpResponse(ctx, request, response, true)
+            }
+            "/script.js" -> respond(ctx, request, HttpResponseStatus.OK, "console.log('ran ' + process.argv.slice(2).join(','));", "text/javascript")
             "/redirect" -> {
                 val response = DefaultFullHttpResponse(request.protocolVersion(), HttpResponseStatus.FOUND)
                 response.headers().set(HttpHeaderNames.LOCATION, "/")

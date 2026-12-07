@@ -1052,12 +1052,12 @@ their modules (JS_ROM_FEATURES.md → "Config keys").
 
 ### M5 — Networking
 
-- [ ] **17.19** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
+- [x] **17.19** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
   (`/etc/hostname`, `/etc/hosts`, network lookup), `hostname`, `ping`
-- [ ] **17.20** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
-- [ ] **17.21** `gps` library, program and service `gps-host`
-- [ ] **17.22** `wget`, `curl`
-- [ ] **17.23** `chat`; service `rednet-repeat`
+- [x] **17.20** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
+- [x] **17.21** `gps` library, program and service `gps-host`
+- [x] **17.22** `wget`, `curl`
+- [x] **17.23** `chat`; service `rednet-repeat`
 
 Accept: gametests with several computers: messages, broadcast, hostname lookup, timeout, relaying across range;
 `gps locate` with four hosts returns the right position; `wget` saves a file from the local test server.

@@ -159,6 +159,7 @@ part of `assemble`.
 | Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
 | Engine unit tests (`JSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dan200/computercraft/core/engine/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based) |
+| Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
 | Gametest mod (TS test programs in `ts/computer/`, structures, Kotlin tests) | `projects/common/src/testMod/` |
 
 ## Runtime model (short)
@@ -241,6 +242,17 @@ part of `assemble`.
   through `internal/peripheral.setDeviceFile` / `removeDeviceFile` (not passed on by `peripheral`); it emits
   `device_attach` / `device_detach`. A BEL in a program's output (not one ending an OSC) makes `tty.WriteStream` emit
   `tty_bell`; the OS plays it on the first speaker (`playNote('bell', 1, 12)`, at most once per tick).
+- Networking (M5, #70): `dgram` sockets send *datagrams* `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` as modem
+  messages on one channel (`internal/net` `CHANNEL`) through the computer's own side modems (`net.modems`); the address is
+  the computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters (`rednet-repeat` passes datagrams on, GPS uses ttl 0).
+  Every computer's OS (`internal/netd`, started in `rom/os/index.ts`) answers echo (port 7) and hostname queries (port 53), so
+  without the OS (engine tests, the gametest bios) a test calls `require('/rom/lib/internal/netd').start()`. `rednet` keeps
+  one reuseAddr socket per program (`WeakMap` keyed by the job context). Datagrams to the own computer go through the event
+  `net_loopback` (not through a modem). Modem methods go through `peripheral.call`, which is refused in async code and
+  in `emit()` listeners of other threads: touch a modem only from `setImmediate` / timers, native event listeners or a
+  program's own code (`dgram` opens the channel and transmits that way; `FakeModem` + `stdio/net-modem.ts` test it).
+  ROM `.json` files (service units in `rom/services/`) are copied by `compile-ts.mjs`
+  (`ccRhino.copyJson`). Gametests with several computers use ids 2–12 (CCTestCommand copies the test programs to each).
 - Node-style stdio (#34) is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline`,
   `readline/promises`, `tty`, `term`, plus `geometry` (immutable `Point` / `Vector`) and `color` (immutable RGBA
   `Color`; `Dye`, the 16 dye ids, e.g. for bundled cables). These "ROM core modules" resolve before `require.paths` and with a `node:`

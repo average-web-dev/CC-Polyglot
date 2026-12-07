@@ -117,7 +117,11 @@ class CCTestCommand {
 
     public static void importFiles(MinecraftServer server) {
         try {
-            Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server));
+            Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, 0));
+            // The network tests use computers 2 to 12 (0 and 1 are the ordinary test computers).
+            for (var id = 2; id <= LAST_NETWORK_COMPUTER; id++) {
+                Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, id));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -125,14 +129,16 @@ class CCTestCommand {
 
     static void exportFiles(MinecraftServer server) {
         try {
-            Copier.replicate(getWorldComputerPath(server), getSourceComputerPath());
+            Copier.replicate(getWorldComputerPath(server, 0), getSourceComputerPath());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static Path getWorldComputerPath(MinecraftServer server) {
-        return server.getWorldPath(LOCATION).resolve("computer").resolve("0");
+    private static final int LAST_NETWORK_COMPUTER = 12;
+
+    private static Path getWorldComputerPath(MinecraftServer server, int id) {
+        return server.getWorldPath(LOCATION).resolve("computer").resolve(Integer.toString(id));
     }
 
     /**

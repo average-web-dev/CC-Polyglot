@@ -21,7 +21,7 @@ import java.util.*
 /**
  * `fetch` and `WebSocket` (M2, 17.9 / 17.10) on a real computer with the ROM mounted, against the local test server
  * of the HTTP tests. The programs are the TypeScript fixtures `fetch.ts`, `websocket.ts` and `fetch-disabled.ts`
- * (`src/test/ts/stdio/`); the port of the server is in `/server.js`.
+ * (`src/test/ts/stdio/`), and `download.ts` for the programs `wget` and `curl` (M5); the port of the server is in `/server.js`.
  */
 class WebGlobalsHttpTest {
     companion object {
@@ -78,6 +78,11 @@ class WebGlobalsHttpTest {
     @Test
     fun `WebSocket against the test server`() {
         runServer { server -> run("websocket.js", server.port) }
+    }
+
+    @Test
+    fun `wget and curl against the test server`() {
+        runServer { server -> run("download.js", server.port) }
     }
 
     @Test
