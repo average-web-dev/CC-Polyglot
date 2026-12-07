@@ -38,8 +38,8 @@ class V1460Mixin {
         var map = ci.getReturnValue();
 
         // Basic inventories
-        registerTurtle(schema, map, "cc_rhino:turtle_normal");
-        registerTurtle(schema, map, "cc_rhino:turtle_advanced");
+        cc_rhino$registerTurtle(schema, map, "cc_rhino:turtle_normal");
+        cc_rhino$registerTurtle(schema, map, "cc_rhino:turtle_advanced");
         registerInventory(schema, map, "cc_rhino:printer");
 
         // Disk drives contain a single item
@@ -48,7 +48,9 @@ class V1460Mixin {
         ));
     }
 
-    private static TypeTemplate upgradeData(Schema schema) {
+    // Prefixed: CC: Tweaked merges helpers of the same names into V1460, not all of them @Unique.
+    @Unique
+    private static TypeTemplate cc_rhino$upgradeData(Schema schema) {
         return DSL.or(
             // Pre-1.20.5 we just use the upgrade ID.
             DSL.constType(NamespacedSchema.namespacedString()),
@@ -58,10 +60,10 @@ class V1460Mixin {
     }
 
     @Unique
-    private static void registerTurtle(Schema schema, Map<String, Supplier<TypeTemplate>> map, String name) {
+    private static void cc_rhino$registerTurtle(Schema schema, Map<String, Supplier<TypeTemplate>> map, String name) {
         schema.register(map, name, () -> DSL.optionalFields(
-            "LeftUpgrade", upgradeData(schema),
-            "RightUpgrade", upgradeData(schema),
+            "LeftUpgrade", cc_rhino$upgradeData(schema),
+            "RightUpgrade", cc_rhino$upgradeData(schema),
             "Items", DSL.list(References.ITEM_STACK.in(schema))
         ));
     }

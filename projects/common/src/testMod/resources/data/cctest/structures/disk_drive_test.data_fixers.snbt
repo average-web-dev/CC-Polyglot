@@ -33,6 +33,7 @@
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "cc_rhino:disk_drive{facing:north,state:full}"
+        "cc_rhino:disk_drive{facing:north,state:full}",
+        "cc_rhino:disk_drive{facing:north,state:empty}"
     ]
 }

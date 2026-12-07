@@ -21,8 +21,10 @@ public class TurtleUpgradeComponentizationFix extends DataFix {
 
     @Override
     protected TypeRewriteRule makeRule() {
+        // DFU compares rewrite functions by name: CC: Tweaked's fix of its own turtles uses "Turtle upgrade
+        // componentization", which would make ours run twice when both mods are installed.
         return fixTypeEverywhereTyped(
-            "Turtle upgrade componentization",
+            "CC: Rhino turtle upgrade componentization",
             getInputSchema().getType(References.BLOCK_ENTITY),
             getOutputSchema().getType(References.BLOCK_ENTITY),
             ComponentizationFixers.makeBlockEntityRewrites(getInputSchema(), getOutputSchema())
