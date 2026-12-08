@@ -24,7 +24,7 @@ plugins {
 val modVersion: String by extra
 val mcVersion: String by extra
 
-group = "cc.tweaked"
+group = "dev.averagewebdev.ccrhino"
 version = modVersion
 
 base.archivesName.convention("cc-rhino-$mcVersion-${project.name}")
@@ -107,10 +107,10 @@ sourceSets.all {
             check("NullAway", CheckSeverity.ERROR)
             option(
                 "NullAway:AnnotatedPackages",
-                listOf("dan200.computercraft", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
+                listOf("dev.averagewebdev.ccrhino", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
             )
             option("NullAway:ExcludedFieldAnnotations", listOf("org.spongepowered.asm.mixin.Shadow").joinToString(","))
-            option("NullAway:CastToNonNullMethod", "dan200.computercraft.core.util.Nullability.assertNonNull")
+            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccrhino.core.util.Nullability.assertNonNull")
             option("NullAway:CheckOptionalEmptiness")
             option("NullAway:AcknowledgeRestrictiveAnnotations")
 
@@ -144,12 +144,12 @@ tasks.withType(AbstractArchiveTask::class.java).configureEach {
 tasks.jar {
     manifest {
         attributes(
-            "Specification-Title" to "computercraft",
-            "Specification-Vendor" to "SquidDev",
+            "Specification-Title" to "cc_rhino",
+            "Specification-Vendor" to "average-web-dev",
             "Specification-Version" to "1",
-            "Implementation-Title" to "cctweaked-${project.name}",
+            "Implementation-Title" to "cc-rhino-${project.name}",
             "Implementation-Version" to modVersion,
-            "Implementation-Vendor" to "SquidDev",
+            "Implementation-Vendor" to "average-web-dev",
         )
     }
 }

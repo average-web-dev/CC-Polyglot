@@ -20,13 +20,13 @@ cct {
 }
 
 neoForge {
-    val computercraft by mods.registering {
+    val cc_rhino by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
     }
 
-    val computercraftDatagen by mods.registering {
+    val ccRhinoDatagen by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
@@ -48,7 +48,7 @@ neoForge {
             ideName = "Forge - ${name.capitalise()}"
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "debug")
-            loadedMods.add(computercraft)
+            loadedMods.add(cc_rhino)
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
@@ -81,8 +81,8 @@ neoForge {
         }
 
         register("data") {
-            configureForData("computercraft", sourceSets.main.get())
-            loadedMods = listOf(computercraftDatagen.get())
+            configureForData("cc_rhino", sourceSets.main.get())
+            loadedMods = listOf(ccRhinoDatagen.get())
         }
 
         fun RunModel.configureForGameTest() {
@@ -96,7 +96,7 @@ neoForge {
                 project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
-            programArgument("--mixin.config=computercraft-gametest.mixins.json")
+            programArgument("--mixin.config=cc_rhino-gametest.mixins.json")
             loadedMods.add(testMod)
 
             jvmArgument("-ea")
@@ -120,6 +120,20 @@ neoForge {
                 layout.buildDirectory.dir("test-results/runGametest.xml").getAbsolutePath(),
             )
             gameDirectory = file("run/gametest")
+        }
+
+        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        register("gametestWithCCTweaked") {
+            type = "gameTestServer"
+            configureForGameTest()
+
+            systemProperty("forge.logging.console.level", "info")
+            systemProperty(
+                "cctest.gametest-report",
+                layout.buildDirectory.dir("test-results/runGametestWithCCTweaked.xml").getAbsolutePath(),
+            )
+            systemProperty("cctest.with-cc-tweaked", "true")
+            gameDirectory = file("run/gametestWithCCTweaked")
         }
 
         register("exampleClient") {
@@ -147,13 +161,19 @@ configurations {
         shouldResolveConsistentlyWith(additionalRuntimeClasspath.get())
     }
 
-    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath")) {
+    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath", "gametestWithCCTweakedAdditionalRuntimeClasspath")) {
         named(testConfig) { extendsFrom(testAdditionalRuntimeClasspath.get()) }
     }
 
     register("testWithIris") {
         isCanBeConsumed = false
         isCanBeResolved = true
+    }
+
+    register("ccTweaked") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
     }
 
     // Declare a configuration for projects which are on the compile and runtime classpath, but not treated as
@@ -208,6 +228,8 @@ dependencies {
 
     "testWithIris"(libs.iris.forge)
     "testWithIris"(libs.sodium.forge)
+
+    "ccTweaked"(libs.ccTweaked.forge)
 }
 
 // Compile tasks
@@ -249,6 +271,12 @@ tasks.test {
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+}
+
+val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    usesService(MinecraftRunnerService.get(gradle))
+    withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"), provided = setOf("jzlib"))
 }
 
 // Every game test run copies the compiled test computer programs into its world.

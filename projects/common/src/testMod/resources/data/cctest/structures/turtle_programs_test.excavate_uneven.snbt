@@ -248,13 +248,13 @@
         {pos: [6, 4, 5], state: "minecraft:stone"},
         {pos: [6, 4, 6], state: "minecraft:stone"},
         {pos: [4, 5, 0], state: "minecraft:chest{facing:south,type:single,waterlogged:false}"},
-        {pos: [4, 5, 1], state: "computercraft:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 96000, Items: [], Label: "turtle_programs_test.excavate_uneven", LeftUpgrade: "minecraft:diamond_pickaxe", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "computercraft:turtle_normal"}}
+        {pos: [4, 5, 1], state: "cc_rhino:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 96000, Items: [], Label: "turtle_programs_test.excavate_uneven", LeftUpgrade: "minecraft:diamond_pickaxe", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_rhino:turtle_normal"}}
     ],
     entities: [],
     palette: [
         "minecraft:bedrock",
         "minecraft:stone",
         "minecraft:chest{facing:south,type:single,waterlogged:false}",
-        "computercraft:turtle_normal{facing:south,waterlogged:false}"
+        "cc_rhino:turtle_normal{facing:south,waterlogged:false}"
     ]
 }

@@ -4,16 +4,16 @@
     "version": "1.0.0",
     "entrypoints": {
         "main": [
-            "dan200.computercraft.gametest.core.TestMod"
+            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
         ],
         "client": [
-            "dan200.computercraft.gametest.core.TestMod"
+            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
         ]
     },
     "mixins": [
-        "computercraft-gametest.mixins.json"
+        "cc_rhino-gametest.mixins.json"
     ],
     "depends": {
-        "computercraft": "*"
+        "cc_rhino": "*"
     }
 }

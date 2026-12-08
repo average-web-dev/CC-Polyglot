@@ -12,6 +12,10 @@ Like its parent, it builds on the much-beloved [ComputerCraft] and runs on both 
 
 CC: Rhino is an independent fork and is not affiliated with or endorsed by the CC: Tweaked or ComputerCraft teams.
 
+CC: Rhino has its own namespace (mod id `cc_rhino`, command `/ccrhino`), so it can be installed next to CC: Tweaked;
+both kinds of computer work in one world. Worlds are not migrated between the two mods. See the
+[changelog](CHANGELOG.md).
+
 ## Contributing
 CC: Rhino is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.
 Please don't open pull requests for now. Bug reports and feedback are welcome as [issues][issues]. Once things are more
@@ -43,22 +47,22 @@ repositories {
 
 dependencies {
   // Vanilla (i.e. for multi-loader systems)
-  compileOnly("cc.tweaked:cc-rhino-$mcVersion-common-api:$rhinoVersion")
+  compileOnly("dev.averagewebdev.ccrhino:cc-rhino-$mcVersion-common-api:$rhinoVersion")
 
   // Forge Gradle
-  compileOnly("cc.tweaked:cc-rhino-$mcVersion-forge-api:$rhinoVersion")
-  runtimeOnly("cc.tweaked:cc-rhino-$mcVersion-forge:$rhinoVersion")
+  compileOnly("dev.averagewebdev.ccrhino:cc-rhino-$mcVersion-forge-api:$rhinoVersion")
+  runtimeOnly("dev.averagewebdev.ccrhino:cc-rhino-$mcVersion-forge:$rhinoVersion")
 
   // Fabric Loom
-  modCompileOnly("cc.tweaked:cc-rhino-$mcVersion-fabric-api:$rhinoVersion")
-  modRuntimeOnly("cc.tweaked:cc-rhino-$mcVersion-fabric:$rhinoVersion")
+  modCompileOnly("dev.averagewebdev.ccrhino:cc-rhino-$mcVersion-fabric-api:$rhinoVersion")
+  modRuntimeOnly("dev.averagewebdev.ccrhino:cc-rhino-$mcVersion-fabric:$rhinoVersion")
 }
 ```
 
-Only use classes within the `dan200.computercraft.api` package. Non-API classes are subject to change at any point.
+Only use classes within the `dev.averagewebdev.ccrhino.api` package. Non-API classes are subject to change at any point.
 
 The API is **not** compatible with CC: Tweaked addons: Lua-specific types (`@LuaFunction`, `ILuaContext`, …) are
-replaced by the scripting API in `dan200.computercraft.api.scripting` (`@ScriptFunction`, `MethodResult`, `Result`).
+replaced by the scripting API in `dev.averagewebdev.ccrhino.api.scripting` (`@ScriptFunction`, `MethodResult`, `Result`).
 Mods written against CC: Tweaked will not work unchanged; a compatibility layer is tracked in [#33][compat].
 
 We bundle the API sources with the jar, so documentation should be easily viewable within your editor.

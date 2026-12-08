@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2022 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.shared.details;
+
+import dev.averagewebdev.ccrhino.api.detail.DetailProvider;
+import dev.averagewebdev.ccrhino.api.detail.FabricDetailRegistries;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.minecraft.core.registries.BuiltInRegistries;
+
+import java.util.Map;
+
+/**
+ * {@link DetailProvider} support for fluids.
+ *
+ * @see FabricDetailRegistries#FLUID_VARIANT
+ */
+public class FluidDetails {
+    public static void fillBasic(Map<? super String, Object> data, StorageView<FluidVariant> fluid) {
+        data.put("name", DetailHelpers.getId(BuiltInRegistries.FLUID, fluid.getResource().getFluid()));
+        data.put("amount", fluid.getAmount());
+    }
+
+    public static void fill(Map<? super String, Object> data, StorageView<FluidVariant> fluid) {
+        @SuppressWarnings("deprecation")
+        var holder = fluid.getResource().getFluid().builtInRegistryHolder();
+        data.put("tags", DetailHelpers.getTags(holder));
+    }
+}

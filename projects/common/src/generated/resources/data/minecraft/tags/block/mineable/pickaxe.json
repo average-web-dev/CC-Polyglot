@@ -1,18 +1,18 @@
 {
   "values": [
-    "computercraft:computer_normal",
-    "computercraft:computer_advanced",
-    "computercraft:turtle_normal",
-    "computercraft:turtle_advanced",
-    "computercraft:speaker",
-    "computercraft:disk_drive",
-    "computercraft:printer",
-    "computercraft:monitor_normal",
-    "computercraft:monitor_advanced",
-    "computercraft:wireless_modem_normal",
-    "computercraft:wireless_modem_advanced",
-    "computercraft:wired_modem_full",
-    "computercraft:cable",
-    "computercraft:redstone_relay"
+    "cc_rhino:computer_normal",
+    "cc_rhino:computer_advanced",
+    "cc_rhino:turtle_normal",
+    "cc_rhino:turtle_advanced",
+    "cc_rhino:speaker",
+    "cc_rhino:disk_drive",
+    "cc_rhino:printer",
+    "cc_rhino:monitor_normal",
+    "cc_rhino:monitor_advanced",
+    "cc_rhino:wireless_modem_normal",
+    "cc_rhino:wireless_modem_advanced",
+    "cc_rhino:wired_modem_full",
+    "cc_rhino:cable",
+    "cc_rhino:redstone_relay"
   ]
 }

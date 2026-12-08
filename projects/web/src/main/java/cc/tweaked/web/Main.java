@@ -5,7 +5,7 @@
 package cc.tweaked.web;
 
 import cc.tweaked.web.js.Callbacks;
-import dan200.computercraft.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.ComputerContext;
 import org.teavm.jso.browser.Window;
 
 import java.util.ArrayList;

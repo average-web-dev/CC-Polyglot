@@ -39,7 +39,7 @@ jobs:
     - name: 📤 Upload Jar
       uses: actions/upload-artifact@v4
       with:
-        name: CC-Tweaked
+        name: CC-Rhino
         path: ./jars
 
     - name: 🧪 Run tests
@@ -50,6 +50,9 @@ jobs:
 
     - name: 🧪 Run integration tests
       run: ./gradlew runGametest
+
+    - name: "🧪 Run integration tests next to CC: Tweaked"
+      run: ./gradlew runGametestWithCCTweaked
 
     - name: 🧪 Parse test reports
       run: ./tools/parse-reports.py

@@ -32,7 +32,7 @@ val javadocOverview by tasks.registering(Copy::class) {
 
 tasks.javadoc {
     title = "CC: Tweaked $version for Minecraft $mcVersion"
-    include("dan200/computercraft/api/**/*.java")
+    include("dev/averagewebdev/ccrhino/api/**/*.java")
 
     options {
         (this as StandardJavadocDocletOptions)
@@ -42,15 +42,15 @@ tasks.javadoc {
 
         groups = mapOf(
             "Common" to listOf(
-                "dan200.computercraft.api",
-                "dan200.computercraft.api.lua",
-                "dan200.computercraft.api.peripheral",
+                "dev.averagewebdev.ccrhino.api",
+                "dev.averagewebdev.ccrhino.api.scripting",
+                "dev.averagewebdev.ccrhino.api.peripheral",
             ),
             "Upgrades" to listOf(
-                "dan200.computercraft.api.client.turtle",
-                "dan200.computercraft.api.pocket",
-                "dan200.computercraft.api.turtle",
-                "dan200.computercraft.api.upgrades",
+                "dev.averagewebdev.ccrhino.api.client.turtle",
+                "dev.averagewebdev.ccrhino.api.pocket",
+                "dev.averagewebdev.ccrhino.api.turtle",
+                "dev.averagewebdev.ccrhino.api.upgrades",
             ),
         )
 

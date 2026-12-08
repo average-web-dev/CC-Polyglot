@@ -7,8 +7,8 @@ modId="examplemod"
 version="1.0.0"
 
 [[dependencies.examplemod]]
-modId="computercraft"
+modId="cc_rhino"
 mandatory=true
-versionRange="[1.0,)"
+versionRange="[0.1,)"
 ordering="AFTER"
 side="BOTH"

@@ -4,9 +4,9 @@
 
 package cc.tweaked.standalone;
 
-import dan200.computercraft.api.filesystem.Mount;
-import dan200.computercraft.core.computer.GlobalEnvironment;
-import dan200.computercraft.core.filesystem.FileMount;
+import dev.averagewebdev.ccrhino.api.filesystem.Mount;
+import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,7 +34,7 @@ public class StandaloneGlobalEnvironment implements GlobalEnvironment {
 
     @Override
     public String getUserAgent() {
-        return "computercraft/1.0";
+        return "cc_rhino/1.0";
     }
 
     @Override

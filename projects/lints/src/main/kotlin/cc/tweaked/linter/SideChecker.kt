@@ -106,7 +106,7 @@ internal class SideProvider {
     companion object {
         private val notClientPackages = listOf(
             // Ugly! But we do what we must.
-            "dan200.computercraft.shared.network.client",
+            "dev.averagewebdev.ccrhino.shared.network.client",
         )
 
         private val clientPackages = listOf(

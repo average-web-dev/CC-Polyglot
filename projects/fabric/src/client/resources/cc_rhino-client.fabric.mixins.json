@@ -1,0 +1,20 @@
+{
+    "required": true,
+    "package": "dev.averagewebdev.ccrhino.mixin.client",
+    "minVersion": "0.8",
+    "compatibilityLevel": "JAVA_21",
+    "injectors": {
+        "defaultRequire": 1
+    },
+    "client": [
+        "BlockModelAccessor",
+        "BlockRenderDispatcherMixin",
+        "DebugScreenOverlayMixin",
+        "GameRendererMixin",
+        "ItemFrameRendererMixin",
+        "ItemInHandRendererMixin",
+        "MinecraftMixin",
+        "MultiPlayerGameModeMixin",
+        "SoundEngineMixin"
+    ]
+}

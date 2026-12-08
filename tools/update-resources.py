@@ -121,7 +121,7 @@ def main() -> None:
 
     dir: pathlib.Path = spec.parse_args().dir
 
-    texture_path = dir / "assets" / "computercraft" / "textures"
+    texture_path = dir / "assets" / "cc_rhino" / "textures"
 
     transformed: list[pathlib.Path] = []
 

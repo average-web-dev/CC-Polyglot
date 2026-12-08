@@ -8,9 +8,6 @@
   /doc/
   ; TODO(rhino): /projects/common/build/docs/luaJavadoc/ removed — the cct-javadoc doclet does not yet
   ; understand this fork's @ScriptFunction / api.scripting rename, so luaJavadoc is disabled.
-  /projects/core/src/main/resources/data/computercraft/lua/bios.lua
-  /projects/core/src/main/resources/data/computercraft/lua/rom/
-  /projects/core/src/test/resources/test-rom
   /projects/web/src/frontend/mount)
 
 (doc
@@ -37,14 +34,9 @@
 
   (library-path
     /doc/stub/
-    ; TODO(rhino): luaJavadoc output removed (see note above). Java-defined API docs will not resolve.
-    /projects/core/src/main/resources/data/computercraft/lua/rom/apis/
-    /projects/core/src/main/resources/data/computercraft/lua/rom/apis/command/
-    /projects/core/src/main/resources/data/computercraft/lua/rom/apis/turtle/
-
-    /projects/core/src/main/resources/data/computercraft/lua/rom/modules/main/
-    /projects/core/src/main/resources/data/computercraft/lua/rom/modules/command/
-    /projects/core/src/main/resources/data/computercraft/lua/rom/modules/turtle/))
+    ; TODO(rhino): luaJavadoc output removed (see note above). Java-defined API docs will not resolve. The Lua ROM
+    ; left the repository in M11 (tag lua-rom-last).
+    ))
 
 (at /
   (linters
@@ -82,39 +74,9 @@
       ;; isn't smart enough.
       sleep write printError read rs)))
 
-;; We disable the unused global linter in bios.lua, APIs and our documentation
-;; stubs docs. In the future hopefully we'll get illuaminate to handle this.
-(at
-  (/doc/stub/
-   /projects/core/src/main/resources/data/computercraft/lua/bios.lua
-   /projects/core/src/main/resources/data/computercraft/lua/rom/apis/)
+;; We disable the unused global linter in our documentation stubs.
+(at /doc/stub/
   (linters -var:unused-global)
   (lint (allow-toplevel-global true)))
-
-;; Suppress warnings for currently undocumented modules.
-(at
-  (; Lua APIs
-   /projects/core/src/main/resources/data/computercraft/lua/rom/apis/window.lua)
-
-  (linters -doc:undocumented -doc:undocumented-arg -doc:undocumented-return))
-
-;; Suppress warnings for various APIs using its own deprecated members.
-(at
-  (/projects/core/src/main/resources/data/computercraft/lua/bios.lua
-   /projects/core/src/main/resources/data/computercraft/lua/rom/apis/turtle/turtle.lua)
-  (linters -var:deprecated))
-
-;; Suppress unused variable warnings in the parser.
-(at /projects/core/src/main/resources/data/computercraft/lua/rom/modules/main/cc/internal/syntax/parser.lua
-  (linters -var:unused))
-
-(at /projects/core/src/test/resources/test-rom
-  ; We should still be able to test deprecated members.
-  (linters -var:deprecated)
-
-  (lint
-    (globals
-      :max sleep write
-      cct_test describe expect howlci fail it pending stub before_each)))
 
 (at /projects/web/src/frontend/mount/expr_template.lua (lint (globals :max __expr__)))

@@ -1,0 +1,7 @@
+{
+  "type": "cc_rhino:tool",
+  "adjective": {"translate": "upgrade.cc_rhino.diamond_sword.adjective"},
+  "breakable": "cc_rhino:turtle_sword_harvestable",
+  "damageMultiplier": 9.0,
+  "item": "minecraft:diamond_sword"
+}

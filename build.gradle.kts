@@ -22,16 +22,16 @@ val mcVersion: String by extra
 
 githubRelease {
     token(findProperty("githubApiKey") as String? ?: "")
-    owner = "cc-tweaked"
-    repo = "CC-Tweaked"
+    owner = "average-web-dev"
+    repo = "CC-Rhino"
     targetCommitish = cct.gitBranch
 
     tagName = "v$mcVersion-$modVersion"
     releaseName = "[$mcVersion] $modVersion"
     body = provider {
-        "## " + project(":core").file("src/main/resources/data/computercraft/lua/rom/help/whatsnew.md")
-            .readLines()
-            .takeWhile { it != "Type \"help changelog\" to see the full version history." }
+        rootProject.file("CHANGELOG.md").readLines()
+            .dropWhile { !it.startsWith("## $modVersion") }.drop(1)
+            .takeWhile { !it.startsWith("## ") }
             .joinToString("\n").trim()
     }
     prerelease = isUnstable
@@ -44,18 +44,6 @@ idea.project.settings.runConfigurations {
         vmParameters = "-ea"
         moduleName = "${idea.project.name}.core.test"
         packageName = ""
-    }
-
-    register<JUnitExt>("CraftOS Tests") {
-        vmParameters = "-ea"
-        moduleName = "${idea.project.name}.core.test"
-        className = "dan200.computercraft.core.ComputerTestDelegate"
-    }
-
-    register<JUnitExt>("CraftOS Tests (Fast)") {
-        vmParameters = "-ea -Dcc.skip_keywords=slow"
-        moduleName = "${idea.project.name}.core.test"
-        className = "dan200.computercraft.core.ComputerTestDelegate"
     }
 
     register<JUnitExt>("Common Tests") {

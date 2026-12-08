@@ -1,24 +1,24 @@
 package com.example.examplemod;
 
-import dan200.computercraft.api.ComputerCraftAPI;
-import dan200.computercraft.api.component.ComputerComponents;
-import dan200.computercraft.api.scripting.Coerced;
-import dan200.computercraft.api.scripting.IComputerAPI;
-import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
+import dev.averagewebdev.ccrhino.api.component.ComputerComponents;
+import dev.averagewebdev.ccrhino.api.scripting.Coerced;
+import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.turtle.ITurtleAccess;
 import org.jspecify.annotations.Nullable;
 
 /**
  * An example API that will be available on every turtle. This demonstrates both registering an API, and how to write
- * Lua-facing functions.
+ * script-facing functions.
  * <p>
  * This API is not available as a global (as {@link #getNames() returns nothing}), but is instead accessible via
  * {@code require} (see {@link #getModuleName()}).
  *
  * <h2>Example</h2>
- * <pre class="language language-lua">{@code
- * local my_api = require("example.my_api")
- * print("Turtle is facing " .. my_api.getDirection())
+ * <pre class="language language-js">{@code
+ * const myApi = require("example.my_api");
+ * console.log("Turtle is facing " + myApi.getDirection());
  * }</pre>
  */
 public class ExampleAPI implements IComputerAPI {
@@ -30,7 +30,7 @@ public class ExampleAPI implements IComputerAPI {
 
     public static void register() {
         // @start region=register
-        ComputerCraftAPI.registerAPIFactory(computer -> {
+        CCRhinoAPI.registerAPIFactory(computer -> {
             // Read the turtle component.
             var turtle = computer.getComponent(ComputerComponents.TURTLE);
             // If present then add our API.
@@ -50,7 +50,7 @@ public class ExampleAPI implements IComputerAPI {
     }
 
     /**
-     * A Lua-facing function function that returns the direction the turtle is facing.
+     * A script-facing function that returns the direction the turtle is facing.
      *
      * @return The turtle's direction.
      */
@@ -60,7 +60,7 @@ public class ExampleAPI implements IComputerAPI {
     }
 
     /**
-     * A Lua-facing function using {@link Coerced}. Unlike a {@link ScriptFunction} taking a raw {@link String}, this will
+     * A script-facing function using {@link Coerced}. Unlike a {@link ScriptFunction} taking a raw {@link String}, this will
      * accept any value, and convert it to a string.
      *
      * @param myString The value to write.

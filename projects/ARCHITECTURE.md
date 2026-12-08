@@ -13,9 +13,10 @@ sub-projects interact. This document provides a high-level overview of the entir
 CC: Tweaked is split into 4 primary modules (`core`, `common`, `fabric`, `forge`). These themselves are then split into
 a public API (i.e `core-api`) and the actual implementation (i.e. `core`).
 
- - `core`: This contains the core "computer" part of ComputerCraft, such as the Lua VM, filesystem and builtin APIs.
-   This is also where the Lua ROM is located (`projects/core/src/main/resources/data/computercraft/lua`). Notably this
-   project does _not_ depend on Minecraft, making it possible to use it in emulators and other tooling.
+ - `core`: This contains the core "computer" part of CC: Rhino, such as the JavaScript engine (Rhino), filesystem and
+   builtin APIs. This is also where the ROM is located (TypeScript in `projects/core/src/ts`, compiled to JavaScript at
+   build time; the old Lua ROM is kept at the Git tag `lua-rom-last`). Notably this project does _not_ depend on
+   Minecraft, making it possible to use it in emulators and other tooling.
 
  - `common`: This contains all non mod-loader-specific Minecraft code. This is where computers, turtles and peripherals
    are defined (and everything else Minecraft-related!).
@@ -27,7 +28,7 @@ a public API (i.e `core-api`) and the actual implementation (i.e. `core`).
 
 When we need to call loader-specific code from our own code (for instance, sending network messages or firing
 loader-specific events), we use a `PlatformHelper` interface (defined in
-`projects/common/src/main/java/dan200/computercraft/shared/platform/PlatformHelper.java`). This abstracts over most
+`projects/common/src/main/java/dev/averagewebdev/ccrhino/shared/platform/PlatformHelper.java`). This abstracts over most
 loader-specific code we need to use, and is then implemented by each mod-loader-specific project. The concrete
 implementation is then loaded with Java's [`ServiceLoader`][ServiceLoader], in a design based on [jaredlll08's
 multi-loader template][MultiLoader-Template]. We use a similar system for communicating between the API and its
@@ -37,18 +38,18 @@ implementation.
 flowchart LR
 subgraph Common
     platform(PlatformHelper)
-    impl[AbstractComputerCraftAPI]
+    impl[AbstractCCRhinoAPI]
 end
 subgraph API
-    api(ComputerCraft API) --> impl
+    api(CCRhinoAPI) --> impl
 end
 subgraph Forge[Forge]
     platform --> forgePlatform[PlatformHelperImpl]
-    impl -.-> forgeImpl[ComputerCraftAPIImpl]
+    impl -.-> forgeImpl[CCRhinoAPIImpl]
 end
 subgraph Fabric
     platform --> fabricPlatform[PlatformHelperImpl]
-    impl -.-> fabricImpl[ComputerCraftAPIImpl]
+    impl -.-> fabricImpl[CCRhinoAPIImpl]
 end
 ```
 
@@ -119,16 +120,10 @@ class ArrayListTest implements ListContract<ArrayList<Integer>> {
 
 This is especially useful when testing `PlatformHelper` and other mod loader abstractions.
 
-### Lua tests
-While the majority of CC: Tweaked is written in Java, a significant portion of the code is written in Lua. As such, it's
-also useful to test that.
-
-This is done by starting a Lua VM with all of ComputerCraft's APIs loaded, then starting a custom test framework
-(`mcfly.lua`). This test framework discovers tests and sends them back to the Java side. These are turned into JUnit
-tests which are then in turn run on the computer again. This allows the tests to integrate with existing Java testing
-tooling (for instance, XML test reports and IDE integration).
-
-There's a slightly more detailed description of the process at `ComputerTestDelegate.java`.
+### ROM tests
+Most of the ROM is written in TypeScript. Its libraries and programs are tested by TypeScript test programs
+(`projects/core/src/test/ts/`), which run on a real computer through `ComputerBootstrap` / `TerminalHarness` and report
+back to JUnit (see `StdioLibraryTest`).
 
 ### Game tests
 CC: Tweaked also runs several tests in-game using Minecraft's [gametest framework][mc-test]. These work by starting
