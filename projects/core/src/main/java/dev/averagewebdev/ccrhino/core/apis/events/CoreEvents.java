@@ -134,12 +134,14 @@ public final class CoreEvents {
     }
 
     /**
-     * A websocket was closed by the server or lost its connection. Closing it with {@code close()} queues no event.
+     * A websocket was closed: the server closed it, answered the close frame sent by {@code close()}, or did not
+     * answer it in time (code 1006); or the connection was lost (no code). Dropping the connection through the
+     * request handle's {@code close()} queues no event.
      *
      * @param id     The connection's id.
      * @param url    The URL that was connected to.
      * @param reason The close reason, if there is one.
-     * @param code   The close status code, if the server sent one.
+     * @param code   The close status code (1005 for a close frame without one), or none if the connection was lost.
      */
     @Event("websocket_closed")
     public record WebsocketClosed(int id, String url, @Nullable String reason, @Nullable Integer code) {

@@ -172,6 +172,19 @@ public class PocketComputerItem extends Item {
         return getCreatorModId(stack);
     }
 
+    @ForgeOverride
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged
+            || oldStack.getItem() != newStack.getItem()
+            || oldStack.getCount() != newStack.getCount()
+            || !Objects.equals(oldStack.get(ModRegistry.DataComponents.COMPUTER_ID.get()), newStack.get(ModRegistry.DataComponents.COMPUTER_ID.get()));
+    }
+
+    @FabricOverride
+    public boolean allowComponentsUpdateAnimation(Player player, InteractionHand hand, ItemStack oldStack, ItemStack newStack) {
+        return shouldCauseReequipAnimation(oldStack, newStack, false);
+    }
+
     /**
      * Get (or create) the pocket brain and turn it on, ready for the player to interact with.
      *
@@ -239,15 +252,23 @@ public class PocketComputerItem extends Item {
 
     @Override
     public void onCraftedPostProcess(ItemStack stack, Level level) {
-        // Normally we treat the computer instance as the source of truth, and copy the computer's state back to the
-        // item. However, if we've just crafted the computer with an upgrade, we should sync the other way, and update
-        // the computer.
         var server = level.getServer();
         if (server == null) return;
 
         var computer = getServerComputer(server, stack);
         if (computer == null) return;
 
+        // Crafting copies every component, the computer reference included. If the family changed (normal to
+        // advanced), drop the old computer at once so that a new one with the right family is created.
+        if (computer.getFamily() != family) {
+            computer.close();
+            stack.remove(ModRegistry.DataComponents.COMPUTER.get());
+            return;
+        }
+
+        // Normally we treat the computer instance as the source of truth, and copy the computer's state back to the
+        // item. However, if we've just crafted the computer with an upgrade, we should sync the other way, and update
+        // the computer.
         var brain = computer.getBrain();
         brain.setUpgrade(getUpgradeWithData(stack));
         brain.setColour(DyedItemColor.getOrDefault(stack, -1));

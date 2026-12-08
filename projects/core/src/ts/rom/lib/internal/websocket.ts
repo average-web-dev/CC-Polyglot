@@ -8,9 +8,10 @@
 // Installed lazily by /rom/lib/internal/globals.
 //
 // Differences: binary messages always arrive as `ArrayBuffer`s (`binaryType` is `'arraybuffer'`, there are no
-// `Blob`s); `close()` ends the connection without sending a close frame with the code and reason, so the `close` event
-// of a connection closed by the program reports them as given. A WebSocket that is connecting or open keeps the
-// program alive until it is closed. If WebSocket connections are turned off, every connection fails (`error`, `close`).
+// `Blob`s). `close(code?, reason?)` runs the closing handshake: the `close` event reports the code and reason the
+// server answered with, or 1006 (`wasClean` false) if it did not answer within 5 seconds. A WebSocket that is
+// connecting, open or closing keeps the program alive until it is closed. If WebSocket connections are turned off,
+// every connection fails (`error`, `close`).
 
 import codec from 'internal/codec';
 import events from 'internal/events';
@@ -75,7 +76,7 @@ export class CloseEvent extends Event {
 /** What `internal/http` gives for the open connection (`WebsocketHandle`). */
 interface SocketHandle {
     send(message: string | ArrayBuffer | ArrayBufferView): void;
-    close(): void;
+    close(code?: number, reason?: string): void;
     getResponseHeaders(): Record<string, string>;
 }
 
@@ -89,8 +90,9 @@ export interface WebSocketOptions {
 }
 
 const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const NORMAL_CLOSURE = 1000;
+const GOING_AWAY = 1001;
 const ABNORMAL_CLOSURE = 1006;
-const NO_STATUS = 1005;
 
 function toProtocols(value: unknown): string[] {
     let list = value === undefined ? [] : typeof value === 'string' ? [value] : [...(value as Iterable<string>)].map(String);
@@ -198,23 +200,27 @@ export class WebSocket extends EventTarget {
     close(code?: number, reason?: string): void {
         if (code !== undefined) {
             code = Number(code);
-            if (code !== 1000 && !(code >= 3000 && code <= 4999)) {
+            if (code !== NORMAL_CLOSURE && !(code >= 3000 && code <= 4999)) {
                 throw new DOMException(`The code must be either 1000, or between 3000 and 4999. ${code} is neither.`, 'InvalidAccessError');
             }
         }
-        if (reason !== undefined && codec.utf8Encode(String(reason)).length > 123) {
+        let reasonText = reason === undefined ? '' : String(reason);
+        if (codec.utf8Encode(reasonText).length > 123) {
             throw new DOMException('The message must not be greater than 123 bytes.', 'SyntaxError');
         }
         if (this.#state === WebSocket.CLOSING || this.#state === WebSocket.CLOSED) return;
         let wasConnecting = this.#state === WebSocket.CONNECTING;
         this.#state = WebSocket.CLOSING;
-        this.#release();
         if (wasConnecting) {
+            this.#release();
             this.#request?.close();
             this.#fail();
         } else {
-            this.#socket?.close();
-            this.#later(() => this.#closed(code ?? NO_STATUS, reason === undefined ? '' : String(reason), true));
+            // A reason needs a code to travel with (WHATWG: no code but a reason means 1000).
+            if (code === undefined && reasonText !== '') code = NORMAL_CLOSURE;
+            // The `close` event follows the server's answer (`websocket_closed`), or 1006 if it never answers.
+            if (code === undefined) this.#socket!.close();
+            else this.#socket!.close(code, reasonText);
         }
     }
 
@@ -240,13 +246,15 @@ export class WebSocket extends EventTarget {
     }
 
     #listen(id: number): void {
-        // If the program ends while the socket is connecting or open, the engine calls this: close the connection (it
-        // would keep one of the computer's websocket slots until the computer reboots). Nobody is left to see events.
+        // If the program ends while the socket is connecting, open or closing, the engine calls this: close the
+        // connection (it would keep one of the computer's websocket slots until the computer reboots). Nobody is left
+        // to see events. An open socket says "going away"; the native side drops it if the server does not answer.
         let keepAlive = loop.handle(() => {
+            let wasOpen = this.#state === WebSocket.OPEN;
             this.#state = WebSocket.CLOSED;
             this.#release();
-            this.#socket?.close();
-            this.#request?.close();
+            if (this.#socket === null) this.#request?.close();
+            else if (wasOpen) this.#socket.close(GOING_AWAY);
         });
         let released = false;
 
@@ -282,7 +290,8 @@ export class WebSocket extends EventTarget {
                 this.#state = WebSocket.CLOSING;
                 this.#fail();
             } else {
-                this.#closed(code, reason ?? '', true);
+                // 1006: we sent a close frame and the server never answered.
+                this.#closed(code, reason ?? '', code !== ABNORMAL_CLOSURE);
             }
         };
 

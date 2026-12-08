@@ -36,6 +36,8 @@ import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -58,8 +60,21 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         return Math.min(configured <= 0 ? MAX_MESSAGE_SIZE : configured, CoreConfig.jsMaxArrayBufferSize);
     }
 
+    /**
+     * How long to wait for the server's answer to our {@link CloseWebSocketFrame} before closing the channel, in
+     * seconds.
+     */
+    private static final long CLOSE_TIMEOUT = 5;
+
+    /** The close code reported when the server never answered our close frame. */
+    private static final int ABNORMAL_CLOSURE = 1006;
+
     private @Nullable Future<?> executorFuture;
     private @Nullable ChannelFuture channelFuture;
+    private @Nullable ScheduledFuture<?> closeFuture;
+
+    /** Whether we sent a close frame: no more messages may be sent, but the socket stays open for the answer. */
+    private volatile boolean isClosing = false;
 
     private final IAPIEnvironment environment;
     private final int id;
@@ -161,7 +176,14 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
     }
 
-    void close(int status, String reason) {
+    /**
+     * The connection ended: the server sent a close frame (or answered ours), the connection was lost, or the server
+     * did not answer our close frame in time. Queues {@code websocket_closed}.
+     *
+     * @param status The close code, or {@code -1} if there is none (the connection was lost).
+     * @param reason The reason, or an error message if the connection was lost.
+     */
+    void serverClose(int status, String reason) {
         if (tryClose()) {
             environment.queueEvent(new CoreEvents.WebsocketClosed(id, address,
                 Strings.isNullOrEmpty(reason) ? null : reason,
@@ -175,6 +197,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
 
         executorFuture = closeFuture(executorFuture);
         channelFuture = closeChannel(channelFuture);
+        closeFuture = closeFuture(closeFuture);
     }
 
     IAPIEnvironment environment() {
@@ -212,7 +235,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
 
     private void sendMessage(WebSocketFrame frame, long size) throws ScriptException {
         var channel = channel();
-        if (channel == null) return;
+        if (channel == null || isClosing) throw new ScriptException(CLOSED_ERROR);
 
         // Grow the number of in-flight requests, aborting if we've hit the limit. This is then decremented when the
         // promise finishes.
@@ -222,5 +245,22 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
 
         environment.observe(Metrics.WEBSOCKET_OUTGOING, size);
         channel.writeAndFlush(frame).addListener(onSend);
+    }
+
+    @Override
+    public void close(int status, String reason) {
+        // Closing is idempotent: it must not fail if the socket is already closed or closing.
+        var channel = channel();
+        if (channel == null || isClosed() || isClosing) return;
+
+        isClosing = true;
+
+        var frame = status < 0 ? new CloseWebSocketFrame() : new CloseWebSocketFrame(status, reason);
+        environment.observe(Metrics.WEBSOCKET_OUTGOING, frame.content().readableBytes());
+        channel.writeAndFlush(frame);
+
+        // Force-close the socket if the server does not answer. This reimplements
+        // WebSocketProtocolHandler.applyCloseSentTimeout: our CustomWebSocketHandshaker cannot set forceCloseTimeoutMillis.
+        closeFuture = channel.eventLoop().schedule(() -> serverClose(ABNORMAL_CLOSURE, ""), CLOSE_TIMEOUT, TimeUnit.SECONDS);
     }
 }

@@ -25,6 +25,9 @@ public interface WebsocketClient extends Closeable {
     String CLOSE_EVENT = "websocket_closed";
     String MESSAGE_EVENT = "websocket_message";
 
+    /** The error thrown when using a websocket that is closed or closing. */
+    String CLOSED_ERROR = "attempt to use a closed file";
+
     /**
      * Determine whether this websocket is closed.
      *
@@ -37,6 +40,15 @@ public interface WebsocketClient extends Closeable {
      */
     @Override
     void close();
+
+    /**
+     * Start the closing handshake: send a close frame and wait for the server's answer, which queues
+     * {@code websocket_closed}. Messages can no longer be sent, but still arrive until then.
+     *
+     * @param status The close code, or {@code -1} for a close frame without one.
+     * @param reason The reason sent with the close code.
+     */
+    void close(int status, String reason);
 
     /**
      * Send a text websocket frame.
