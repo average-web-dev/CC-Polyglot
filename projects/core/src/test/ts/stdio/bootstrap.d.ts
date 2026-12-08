@@ -10,6 +10,12 @@
  */
 declare function assert(value: boolean, message?: string): asserts value;
 
+/**
+ * Installed by ComputerBootstrap's test bios: `require` as ROM library code has it, for tests of the native
+ * `internal/*` modules, which a test program (like any program) cannot require itself (#78).
+ */
+declare function requireInternal(id: string): unknown;
+
 /** The ROM's internal EventEmitter (/rom/lib/internal/emitter.ts, not a public module), used to fake input streams. */
 interface InternalEventEmitter {
     on(event: string | symbol, listener: (...args: any[]) => void): this;

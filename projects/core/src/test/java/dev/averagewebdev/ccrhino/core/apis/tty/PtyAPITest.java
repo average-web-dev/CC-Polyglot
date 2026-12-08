@@ -22,7 +22,7 @@ class PtyAPITest {
     @Test
     void virtual_tty_size_and_buffered_output() {
         run("""
-            var pty = require('internal/pty');
+            var pty = requireInternal('internal/pty');
             var tty = pty.create(20, 5);
             assert(tty.getSize().columns === 20 && tty.getSize().rows === 5, 'size');
             assert(tty.isResizable(), 'virtual TTYs are resizable');
@@ -43,7 +43,7 @@ class PtyAPITest {
     @Test
     void blocking_read_is_woken_by_another_thread() {
         run("""
-            var pty = require('internal/pty');
+            var pty = requireInternal('internal/pty');
             var parallel = require('parallel');
             var system = require('system');
             var tty = pty.create();
@@ -61,7 +61,7 @@ class PtyAPITest {
     @Test
     void raw_mode_and_end_of_input() {
         run("""
-            var tty = require('internal/pty').create();
+            var tty = requireInternal('internal/pty').create();
             var stdin = tty.getStdin();
             stdin.write('\\u0004');
             assert(stdin.read() === undefined, 'Ctrl+D on an empty line');
@@ -83,7 +83,7 @@ class PtyAPITest {
     void promise_read() {
         run("""
             var async = require('async');
-            var tty = async.unwrap(require('internal/pty/promises').create());
+            var tty = async.unwrap(requireInternal('internal/pty/promises').create());
             var stdin = async.unwrap(tty.getStdin());
             var pending = stdin.read();
             async.unwrap(stdin.write('x\\r'));

@@ -11,8 +11,10 @@ import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -313,5 +315,140 @@ class JSRequireTest {
         } finally {
             machine.close();
         }
+    }
+
+    // --- internal/* only for ROM library code (#78) ---------------------------
+
+    /** A module that tries {@code require(id).value()} and exports the result, or the error message. */
+    private static String tryRequire(String id) {
+        return "var r; try { r = require('" + id + "').value(); } catch (e) { r = e.message; } module.exports = r;";
+    }
+
+    private static JSMachineBuilder withSecret(JSMachineBuilder builder) {
+        return builder.api("internal/secret", Map.of("value", (target, context, args) -> MethodResult.of("native")));
+    }
+
+    private static String jsArray(List<String> files) {
+        return files.stream().map(f -> "'/" + f + "'").collect(Collectors.joining(", ", "[", "]"));
+    }
+
+    @Test
+    void internal_modules_are_for_rom_library_code_only() throws Exception {
+        var mount = new MemoryMount();
+        var trusted = List.of("rom/lib/lib.js", "rom/lib/internal/deep/lib.js", "rom/os/index.js", "rom/os/x/os.js");
+        var untrusted = List.of(
+            "rom/os/bin/prog.js", "rom/os/sbin/daemon.js", "rom/bin/prog.js", "rom/games/game.js", "home/user.js",
+            "rom/library.js", "rom/osx/prog.js"
+        );
+        for (var file : trusted) mount.addFile(file, tryRequire("internal/secret"));
+        for (var file : untrusted) mount.addFile(file, tryRequire("internal/secret"));
+        // A program can't borrow the global require (indirect eval, new Function, globalThis): it belongs to no module.
+        mount.addFile("home/global.js", """
+            var r; try { r = (0, eval)('require')('internal/secret').value(); } catch (e) { r = e.message; }
+            module.exports = r;""");
+        mount.addFile("home/resolve.js", """
+            var r; try { r = require.resolve('internal/secret'); } catch (e) { r = e.message; }
+            module.exports = r;""");
+        mount.addFile("rom/lib/resolve.js", "module.exports = require.resolve('internal/secret');");
+        mount.addFile("home/promises.js", "try { require('internal/secret/promises'); } catch (e) { module.exports = e.message; }");
+        var rec = new JSMachineBuilder.Recorder();
+
+        var machine = withSecret(new JSMachineBuilder().restrictInternal())
+            .fileSystem(fsWith(mount))
+            .api(rec, rec.methods())
+            .bios("""
+                var probe = require('probe');
+                try { require('internal/secret'); probe.record('bios: native'); } catch (e) { probe.record(e.message); }
+                %s.forEach(function (p) { probe.record(p + ': ' + require(p)); });
+                %s.forEach(function (p) { probe.record(p + ': ' + require(p)); });
+                probe.record(require('/home/global'));
+                probe.record(require('/home/resolve'));
+                probe.record(require('/rom/lib/resolve'));
+                probe.record(require('/home/promises'));
+                """.formatted(jsArray(trusted), jsArray(untrusted)))
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+
+            var notFound = "MODULE_NOT_FOUND: internal/secret";
+            var expected = new ArrayList<Object>();
+            expected.add(notFound);
+            for (var file : trusted) expected.add("/" + file + ": native");
+            for (var file : untrusted) expected.add("/" + file + ": " + notFound);
+            expected.addAll(List.of(notFound, notFound, "internal/secret", "MODULE_NOT_FOUND: internal/secret/promises"));
+            assertEquals(expected, rec.values);
+        } finally {
+            machine.close();
+        }
+    }
+
+    @Test
+    void hidden_internal_names_resolve_like_any_bare_name() throws Exception {
+        // For a program an internal/* id is just a name on require.paths, as in Node.
+        var mount = new MemoryMount();
+        mount.addFile("lib/internal/secret.js", "module.exports = { value: function () { return 'own file'; } };");
+        mount.addFile("home/user.js", tryRequire("internal/secret"));
+        mount.addFile("rom/lib/lib.js", tryRequire("internal/secret"));
+        var rec = new JSMachineBuilder.Recorder();
+
+        var machine = withSecret(new JSMachineBuilder().restrictInternal())
+            .fileSystem(fsWith(mount))
+            .api(rec, rec.methods())
+            .bios("""
+                var probe = require('probe');
+                require.paths = ['/lib'];
+                probe.record(require('/home/user'));
+                probe.record(require('/rom/lib/lib'));
+                """)
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+            assertEquals(List.of("own file", "native"), rec.values);
+        } finally {
+            machine.close();
+        }
+    }
+
+    @Test
+    void engine_tests_keep_access_to_internal_modules() throws Exception {
+        var mount = new MemoryMount();
+        mount.addFile("home/user.js", tryRequire("internal/secret"));
+        var rec = new JSMachineBuilder.Recorder();
+
+        var machine = withSecret(new JSMachineBuilder())
+            .fileSystem(fsWith(mount))
+            .api(rec, rec.methods())
+            .bios("""
+                var probe = require('probe');
+                probe.record(require('internal/secret').value());
+                probe.record(require('/home/user'));
+                """)
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+            assertEquals(List.of("native", "native"), rec.values);
+        } finally {
+            machine.close();
+        }
+    }
+
+    @Test
+    void rom_library_directories() {
+        assertTrue(JSRequire.isRomLibrary("rom/lib"));
+        assertTrue(JSRequire.isRomLibrary("/rom/lib/internal/vi"));
+        assertTrue(JSRequire.isRomLibrary("ROM/Lib"));
+        assertTrue(JSRequire.isRomLibrary("rom/os"));
+        assertFalse(JSRequire.isRomLibrary(""));
+        assertFalse(JSRequire.isRomLibrary("/"));
+        assertFalse(JSRequire.isRomLibrary("rom"));
+        assertFalse(JSRequire.isRomLibrary("rom/libx"));
+        assertFalse(JSRequire.isRomLibrary("rom/os/bin"));
+        assertFalse(JSRequire.isRomLibrary("rom/os/sbin/x"));
+        assertFalse(JSRequire.isRomLibrary("rom/bin"));
+        assertFalse(JSRequire.isRomLibrary("rom/lib/../bin"));
+        assertFalse(JSRequire.isRomLibrary("home/rom/lib"));
     }
 }

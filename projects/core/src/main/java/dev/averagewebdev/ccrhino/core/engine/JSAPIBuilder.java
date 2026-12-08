@@ -21,7 +21,6 @@ import java.util.LinkedHashMap;
 /** Builds a Rhino {@link Scriptable} object exposing all {@link ApiMethod}s of a CC API object. */
 final class JSAPIBuilder {
     private static final String SYNC_SUFFIX = "Sync";
-    private static final String INTERNAL_PREFIX = "internal/";
 
     private JSAPIBuilder() {}
 
@@ -71,9 +70,9 @@ final class JSAPIBuilder {
 
         // Messages name the public ROM module around a native `internal/<name>` module (#62); a module without a
         // wrapper (`internal/http`, `internal/codec`, …) keeps its name, as that is the one a script can require.
-        var publicName = module != null && module.startsWith(INTERNAL_PREFIX)
-            && JSRequire.ROM_CORE_MODULES.contains(module.substring(INTERNAL_PREFIX.length()))
-            ? module.substring(INTERNAL_PREFIX.length()) : module;
+        var publicName = module != null && module.startsWith(JSRequire.INTERNAL_PREFIX)
+            && JSRequire.ROM_CORE_MODULES.contains(module.substring(JSRequire.INTERNAL_PREFIX.length()))
+            ? module.substring(JSRequire.INTERNAL_PREFIX.length()) : module;
         var hint = publicName != null
             ? "require('" + publicName + "/promises')"
             : "the /promises module the object came from";

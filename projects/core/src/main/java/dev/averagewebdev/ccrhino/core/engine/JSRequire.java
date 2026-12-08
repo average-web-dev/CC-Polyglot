@@ -15,6 +15,8 @@ import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,18 +28,31 @@ import java.util.Set;
  * JS-side {@code require()} function (defined in {@link JSMachine#REQUIRE_SETUP_JS}): calling the wrapper from JS
  * preserves Rhino's interpreter frame chain, which is required for {@link Context#captureContinuation()} to work
  * through {@code require()}'d module code.
+ *
+ * <p>The native modules named {@code internal/<name>} are for ROM library code only (#78): a module may require them
+ * when it lives in a {@linkplain #isRomLibrary(String) ROM library directory}. The caller is known by the directory
+ * its {@code require} function was made for (a closure of the require setup, which programs cannot reach); the global
+ * {@code require} of the bios, also reachable from programs through {@code globalThis} and {@code eval}, belongs to no
+ * module. For everybody else these modules do not exist: the id resolves as a file on {@code require.paths} like any
+ * other bare name, and fails with {@code MODULE_NOT_FOUND}, as Node's own {@code internal/*} modules do.
  */
 @SuppressWarnings("serial")
 final class JSRequire extends ScriptableObject {
 
     private final @Nullable FileSystem fileSystem;
+    private final boolean restrictInternal;
     private final Map<String, Object> nativeModules = new HashMap<>();
     // Resolved path -> module object ({ exports, id, filename }). The JS side calls setCache() *before* a module
     // executes, so circular requires find the partially-initialised module, and deleteCache() if it throws.
     private final Map<String, Scriptable> cache = new HashMap<>();
 
-    JSRequire(Scriptable scope, @Nullable FileSystem fileSystem) {
+    /**
+     * @param restrictInternal Whether only ROM library code may require {@code internal/*}. Off only for engine tests
+     *                         without a ROM, whose scripts talk to the native modules directly.
+     */
+    JSRequire(Scriptable scope, @Nullable FileSystem fileSystem, boolean restrictInternal) {
         this.fileSystem = fileSystem;
+        this.restrictInternal = restrictInternal;
         setParentScope(scope);
         setPrototype(ScriptableObject.getClassPrototype(scope, "Object"));
         ScriptableObject.putProperty(this, "lookup", new LookupFn());
@@ -91,6 +106,7 @@ final class JSRequire extends ScriptableObject {
     private static final Set<String> HARDWARE_MODULES = Set.of("turtle", "pocket", "commands");
 
     private static final String NODE_PREFIX = "node:";
+    static final String INTERNAL_PREFIX = "internal/";
     private static final String PROMISES_SUFFIX = "/promises";
 
     /** The absolute path of a ROM core module, or {@code null} if {@code id} does not name one. */
@@ -103,7 +119,34 @@ final class JSRequire extends ScriptableObject {
     private boolean missingHardware(String id) {
         var name = id.startsWith(NODE_PREFIX) ? id.substring(NODE_PREFIX.length()) : id;
         if (name.endsWith(PROMISES_SUFFIX)) name = name.substring(0, name.length() - PROMISES_SUFFIX.length());
-        return HARDWARE_MODULES.contains(name) && !nativeModules.containsKey("internal/" + name);
+        return HARDWARE_MODULES.contains(name) && !nativeModules.containsKey(INTERNAL_PREFIX + name);
+    }
+
+    private static final String ROM_LIB = "rom/lib";
+    private static final String ROM_OS = "rom/os";
+    /** Programs of the OS: ROM code, but programs, which use the ROM libraries like any other program. */
+    private static final List<String> ROM_OS_PROGRAMS = List.of("rom/os/bin", "rom/os/sbin");
+
+    /**
+     * Whether a module in {@code dir} is ROM library code, which may require the native {@code internal/*} modules:
+     * {@code /rom/lib} and {@code /rom/os} (the OS itself) with their subdirectories, but not the programs in
+     * {@code /rom/os/bin} and {@code /rom/os/sbin} (nor those in {@code /rom/bin} or {@code /rom/games}). The ROM is
+     * read-only, so nothing else can put a module there.
+     */
+    static boolean isRomLibrary(String dir) {
+        // Mounts are matched case-insensitively, so /ROM/LIB is the ROM too.
+        var path = normalize(dir).toLowerCase(Locale.ROOT);
+        if (within(path, ROM_LIB)) return true;
+        return within(path, ROM_OS) && ROM_OS_PROGRAMS.stream().noneMatch(programs -> within(path, programs));
+    }
+
+    private static boolean within(String path, String dir) {
+        return path.equals(dir) || path.startsWith(dir + "/");
+    }
+
+    /** Whether {@code id} names a native module that a module in {@code dir} must not see. */
+    private boolean hidden(String id, String dir) {
+        return restrictInternal && id.startsWith(INTERNAL_PREFIX) && !isRomLibrary(dir);
     }
 
     private String resolvePath(String id, String currentDir, @Nullable Object jsPaths) {
@@ -201,7 +244,7 @@ final class JSRequire extends ScriptableObject {
         public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
             var id = Context.toString(args[0]);
 
-            var nat = nativeModules.get(id);
+            var nat = hidden(id, currentDir(args)) ? null : nativeModules.get(id);
             if (nat instanceof LazyModule lazy) {
                 nat = lazy.create(cx, ScriptableObject.getTopLevelScope(JSRequire.this));
                 nativeModules.put(id, nat);
@@ -237,7 +280,7 @@ final class JSRequire extends ScriptableObject {
         @Override
         public Object call(Context cx, Scriptable scope, Scriptable thisObj, Object[] args) {
             var id = Context.toString(args[0]);
-            if (nativeModules.containsKey(id)) return id;
+            if (nativeModules.containsKey(id) && !hidden(id, currentDir(args))) return id;
             if (missingHardware(id)) throw moduleNotFound(id);
 
             var resolved = resolvePath(id, currentDir(args), jsPaths(args));

@@ -51,6 +51,7 @@ final class JSMachineBuilder {
     private Runnable scheduleTick = () -> {
     };
     private MachineTimers timers = MachineTimers.NONE;
+    private boolean restrictInternal = false;
     private final List<IComputerAPI> apis = new ArrayList<>();
     private final Map<Object, Map<String, ApiMethod>> methods = new HashMap<>();
 
@@ -78,6 +79,15 @@ final class JSMachineBuilder {
     /** The game-tick timers behind {@code setTimeout} &amp; co. (see {@link MachineEnvironment#timers()}). */
     JSMachineBuilder timers(MachineTimers timers) {
         this.timers = timers;
+        return this;
+    }
+
+    /**
+     * Allow {@code internal/*} only to ROM library code, as on a real computer (#78). Off by default: engine tests
+     * have no ROM, so their bios and modules require the native modules directly.
+     */
+    JSMachineBuilder restrictInternal() {
+        this.restrictInternal = true;
         return this;
     }
 
@@ -135,7 +145,7 @@ final class JSMachineBuilder {
         var env = new MachineEnvironment(
             context, MetricsObserver.discard(), timeout, apis, supplier, "test", fileSystem, scheduleTick, timers);
         var stream = new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
-        return new JSMachine(env, stream);
+        return new JSMachine(env, stream, restrictInternal);
     }
 
     /**

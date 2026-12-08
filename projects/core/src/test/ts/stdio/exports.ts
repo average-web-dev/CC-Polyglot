@@ -169,7 +169,7 @@ const wrappers: [string, string, string[] | null, string[]][] = [
 ];
 for (const [name, nativeName, extras, omitted] of wrappers) {
     let wrapper = require(name) as Record<string, unknown>;
-    let native = require(nativeName) as Record<string, unknown>;
+    let native = requireInternal(nativeName) as Record<string, unknown>;
     eq(Object.prototype.hasOwnProperty.call(wrapper, '__esModule'), false, name + ': no __esModule flag');
     // Some native keys stay internal (e.g. /dev is filled by the OS, internal/devices).
     let passed = Object.keys(native).filter((key) => omitted.indexOf(key) < 0);

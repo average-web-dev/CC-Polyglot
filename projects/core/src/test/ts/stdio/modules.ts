@@ -185,6 +185,21 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
     matches(throws(() => require(name)).message, new RegExp('MODULE_NOT_FOUND: ' + name), name);
 }
 
+// The native modules are for ROM library code only (#78): a program (this test is one) does not find them, whichever
+// require it uses, while the ROM's own libraries still do.
+const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
+    'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async'];
+const globalRequire = (0, eval)('require') as typeof require;
+for (const name of natives) {
+    matches(throws(() => require(name)).message, new RegExp('^MODULE_NOT_FOUND: ' + name + '$'), name);
+    matches(throws(() => require.resolve(name)).message, /^MODULE_NOT_FOUND/, 'resolve ' + name);
+    matches(throws(() => globalRequire(name)).message, /^MODULE_NOT_FOUND/, 'global require ' + name);
+    eq(typeof requireInternal(name), 'object', name + ' from ROM library code');
+}
+// The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path, as the ROM's
+// programs do.
+eq(typeof (require('/rom/lib/internal/program') as { keepAlive: unknown }).keepAlive, 'function', 'internal/program');
+
 // Errors name the public module, not internal/<name>.
 const blocking = asyncMod.unwrap((async () => {
     try {
