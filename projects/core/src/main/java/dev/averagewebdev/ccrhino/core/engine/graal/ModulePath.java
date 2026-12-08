@@ -31,7 +31,10 @@ import java.util.Set;
  * {@code file:///rom/lib/fs.js} on every OS. It is only a value: it reaches no host file.
  * <p>
  * Its last name may carry a query ({@code prog.js?v=2}), as in Node: the same file, but another module (a fresh
- * instance). The query is part of the path (and of its URI), not of the {@linkplain #computerPath file}.
+ * instance). The query is part of the path (and of its URI), not of the {@linkplain #computerPath file}. Inside the
+ * path it is written {@code prog.js%3Fv=2} ({@link #QUERY_MARK}): Truffle turns module paths into host paths
+ * ({@code Paths.get(path.toString())}, to look for its internal resources), and {@code ?} is no path character on
+ * Windows. {@link #toUri} writes the query as a URI query again.
  */
 final class ModulePath implements Path {
     static final String SEPARATOR = "/";
@@ -48,6 +51,7 @@ final class ModulePath implements Path {
 
     /** Parse a {@code /}-separated path ({@code \} counts as a separator too, empty segments are dropped). */
     static ModulePath of(String path) {
+        path = path.replace(QUERY, QUERY_MARK);
         var absolute = path.startsWith("/") || path.startsWith("\\");
         var names = Arrays.stream(path.split("[/\\\\]+")).filter(s -> !s.isEmpty()).toArray(String[]::new);
         if (names.length == 0) return absolute ? ROOT : EMPTY;
@@ -62,13 +66,15 @@ final class ModulePath implements Path {
     }
 
     static final String QUERY = "?";
+    /** How a query starts inside a path: the URL encoding of {@code ?}, which every host OS allows in a file name. */
+    static final String QUERY_MARK = "%3F";
 
     /** The computer's form of this path's file: no leading slash, no query ({@code rom/lib/fs.js}). */
     String computerPath() {
         var names = normalizedNames();
         if (!names.isEmpty()) {
             var last = names.getLast();
-            var query = last.indexOf(QUERY);
+            var query = last.indexOf(QUERY_MARK);
             if (query >= 0) names.set(names.size() - 1, last.substring(0, query));
         }
         return String.join(SEPARATOR, names);
@@ -78,8 +84,8 @@ final class ModulePath implements Path {
     String query() {
         if (names.length == 0) return "";
         var last = names[names.length - 1];
-        var query = last.indexOf(QUERY);
-        return query < 0 ? "" : last.substring(query);
+        var query = last.indexOf(QUERY_MARK);
+        return query < 0 ? "" : QUERY + last.substring(query + QUERY_MARK.length());
     }
 
     private List<String> normalizedNames() {
@@ -201,10 +207,10 @@ final class ModulePath implements Path {
     public URI toUri() {
         try {
             var path = "/" + String.join(SEPARATOR, names);
-            var query = path.indexOf(QUERY);
+            var query = path.lastIndexOf(QUERY_MARK);
             // An empty authority: file:///rom/lib/fs.js, as GraalJS writes file URIs.
-            return query < 0 ? new URI("file", "", path, null, null)
-                : new URI("file", "", path.substring(0, query), path.substring(query + 1), null);
+            return query < 0 || path.indexOf('/', query) >= 0 ? new URI("file", "", path, null, null)
+                : new URI("file", "", path.substring(0, query), path.substring(query + QUERY_MARK.length()), null);
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }

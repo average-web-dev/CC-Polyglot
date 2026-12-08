@@ -1657,6 +1657,9 @@ binding:
 - A path names the file, the file plus `.js`, or the directory's `index.js` (Node's CommonJS rules, used for `import`
   too).
 - A query names a fresh instance of the same file (`import('./prog.js?v=2')`, as in Node).
+  - Inside a module path the query is written `%3F…` (`ModulePath.QUERY_MARK`), and its URI has a real `?query`.
+    Truffle turns every module path into a host path (`Paths.get`, to look for internal resources), and Windows
+    refuses `?` in paths. Windows CI found this.
 - Formats: `.mjs` is an ES module, `.cjs` CommonJS. A `.js` file is CommonJS unless it has `import` / `export`
   declarations and does not compile as a CommonJS function body (Node's syntax detection; `graal/ModuleFormat`).
 

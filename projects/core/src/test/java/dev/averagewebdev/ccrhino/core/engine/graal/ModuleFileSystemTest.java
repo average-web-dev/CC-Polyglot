@@ -97,6 +97,10 @@ class ModuleFileSystemTest {
         assertThrows(UnsupportedOperationException.class, () -> modules.parsePath(URI.create("http://example.com/x.js")));
         assertEquals("file:///home/prog.js?v=1", path("/home/prog.js?v=1").toUri().toString());
         assertEquals(path("/home/prog.js?v=1"), modules.parsePath(path("/home/prog.js?v=1").toUri()));
+        // Truffle makes a host path of it (Paths.get(toString())): no '?', which Windows refuses in paths.
+        assertEquals("/home/prog.js%3Fv=1", path("/home/prog.js?v=1").toString());
+        assertEquals("?v=1", path("/home/prog.js?v=1").query());
+        assertEquals("home/prog.js", path("/home/prog.js?v=1").computerPath());
     }
 
     @Test
