@@ -135,9 +135,15 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `util.types` & co.): Rhino's build keeps them lazy (`modules.mjs` compiles an import whose bindings are only
   re-exported with Babel's `lazy`), GraalJS loads them with the module. Avoid import cycles between ROM modules: as
   native ES modules a cycle is a temporal-dead-zone error (`readline` and `readline/promises` share
-  `internal/readline`). TypeScript's `import x = require()` / `export =` are rejected where the
-  tsconfig has `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, tests; not inherited through `extends`); user
-  projects may still use them (Babel compiles them to `require` / `module.exports`). ROM tests import ROM internals
+  `internal/readline`).
+  **Rule (user, 2026-12-08):** ROM, OS, programs and test sources export with ES syntax only (`export function`,
+  `export const`, `export { … }`; one-object modules `export { x as 'module.exports' }`), never
+  `module.exports = …` / `exports.x = …` / `export =`. Babel compiles that to CommonJS for Rhino.
+  - Where the tsconfig has `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, core tests, gametest programs; not
+    inherited through `extends`), `compile-ts.mjs` rejects TypeScript's `import x = require()` / `export =` and any
+    assignment to the global `module.exports` / `exports`.
+  - JS written as text (programs a test puts on disk to check CommonJS support) is exempt.
+  - User projects may still use the CommonJS forms (Babel compiles them to `require` / `module.exports`). ROM tests import ROM internals
   with plain `require('/rom/lib/…')` (an `import` would pull the ROM source into the test program).
   Babel is a build-time npm devDependency only; the jar ships compiled JS. `JSRhinoFeatureTest` pins Rhino's feature
   matrix (native vs. transformed, snippets per feature) and runs the compiled fixtures in `src/test/ts/features/`.

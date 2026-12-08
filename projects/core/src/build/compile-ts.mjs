@@ -27,9 +27,9 @@
 // fixtures, which ship both until Rhino leaves).
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
-// (`import x = require("x")`, `export =`) still compile, unless the tsconfig opts out of them with a top-level
-// `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do; the option is not inherited through
-// `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
+// (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
+// tsconfig opts out of them with a top-level `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
+// the option is not inherited through `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
 //
 // Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
@@ -44,6 +44,10 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 
 /** The engines a project can be built for. */
 const ENGINES = ["rhino", "graaljs"];
+
+/** How the ES-module-only check tells a project to export. */
+const ES_EXPORTS_HINT = "Use ES module syntax: named exports (`export function f…`, `export const x`, `export { a, b }`; " +
+    "a module whose value is one object: `export { x as 'module.exports' }`)";
 
 if (isMainThread) {
     await main();
@@ -256,11 +260,13 @@ async function main() {
                         "Use ES module syntax: `import x from \"m\"` (or `import * as x`, `import { a } from \"m\"`) " +
                         "instead of `import x = require(\"m\")`."));
                 } else if (ts.isExportAssignment(statement) && statement.isExportEquals) {
-                    diagnostics.push(error(file, statement,
-                        "Use ES module syntax: named exports (`export function f…`, `export { a, b }`) instead of " +
-                        "`export = …`. (A module whose value must be `module.exports` itself assigns " +
-                        "`module.exports`.)"));
+                    diagnostics.push(error(file, statement, ES_EXPORTS_HINT + " instead of `export = …`."));
                 }
+            }
+            const checker = program.getTypeChecker();
+            for (const node of commonJsExportAssignments(ts, checker, file)) {
+                diagnostics.push(error(file, node, ES_EXPORTS_HINT + " instead of assigning `module.exports` / " +
+                    "`exports`."));
             }
         }
     }
@@ -369,6 +375,42 @@ function stripJsonComments(text) {
 function isCommonJsForm(ts, statement) {
     return (ts.isImportEqualsDeclaration(statement) && ts.isExternalModuleReference(statement.moduleReference))
         || (ts.isExportAssignment(statement) && statement.isExportEquals === true);
+}
+
+/**
+ * The CommonJS export assignments in a file: `module.exports = …`, `module.exports.x = …`, `exports.x = …`,
+ * `exports = …` (also compound, e.g. `+=`), where `module` / `exports` are not declared by the file itself. Code in
+ * strings (programs a test writes to disk) is not code here.
+ */
+function commonJsExportAssignments(ts, checker, file) {
+    const found = [];
+    const isGlobal = (identifier, name) => {
+        if (!ts.isIdentifier(identifier) || identifier.text !== name) return false;
+        const symbol = checker.getSymbolAtLocation(identifier);
+        return !symbol?.declarations?.some((declaration) => !declaration.getSourceFile().isDeclarationFile);
+    };
+    const isExportsTarget = (target) => {
+        if (isGlobal(target, "exports")) return true;
+        if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) {
+            const object = target.expression;
+            if (isGlobal(object, "exports")) return true;
+            if (ts.isPropertyAccessExpression(target) && target.name.text === "exports" && isGlobal(object, "module")) {
+                return true;
+            }
+            return (ts.isPropertyAccessExpression(object) && object.name.text === "exports"
+                && isGlobal(object.expression, "module"));
+        }
+        return false;
+    };
+    const visit = (node) => {
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+            && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment && isExportsTarget(node.left)) {
+            found.push(node);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return found;
 }
 
 /** Copy the `.json` files under `from` (not tsconfigs) to the same relative paths under `to`. */
