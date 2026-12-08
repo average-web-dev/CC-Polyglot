@@ -17,6 +17,9 @@ import io.netty.util.CharsetUtil;
 import java.nio.charset.StandardCharsets;
 
 class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
+    /** The close code of a close frame without a status code. */
+    private static final int NO_STATUS = 1005;
+
     private final Websocket websocket;
     private final Options options;
     private final CustomWebSocketHandshaker handshaker;
@@ -66,7 +69,9 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
             websocket.environment().observe(Metrics.WEBSOCKET_INCOMING, data.length);
             websocket.environment().queueEvent(CoreEvents.WebsocketMessage.binary(websocket.id(), websocket.address(), data));
         } else if (frame instanceof CloseWebSocketFrame closeFrame) {
-            websocket.close(closeFrame.statusCode(), closeFrame.reasonText());
+            // A close frame without a status code counts as 1005 (RFC 6455, section 7.1.5).
+            var status = closeFrame.statusCode();
+            websocket.serverClose(status < 0 ? NO_STATUS : status, closeFrame.reasonText());
         }
     }
 
@@ -78,7 +83,7 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
 
     private void fail(String message) {
         if (handshakeComplete) {
-            websocket.close(-1, message);
+            websocket.serverClose(-1, message);
         } else {
             websocket.failure(message);
         }

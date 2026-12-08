@@ -29,6 +29,7 @@ world migration from CC: Tweaked. `process.platform` stays `'computercraft'`.
 | [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | Target JS API surface per module (`fs`, `system`, `os`, `turtle`, …) |
 | [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) | Feature spec for every ROM library/program to port |
 | [projects/ARCHITECTURE.md](projects/ARCHITECTURE.md) | Upstream module layout (core / common / forge / fabric) |
+| [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) | Last reviewed upstream CC: Tweaked commit, what was ported / skipped, how to review the next range |
 
 The checklists in `JS_MIGRATION.md` sometimes lag behind the code — verify against the source and tick items off
 when you finish them.

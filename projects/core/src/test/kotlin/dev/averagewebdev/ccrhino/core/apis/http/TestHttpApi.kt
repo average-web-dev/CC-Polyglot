@@ -24,11 +24,13 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.lang.ref.Reference
 import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class TestHttpApi {
     companion object {
@@ -89,10 +91,63 @@ class TestHttpApi {
                 assertThat("Received a return message", message.message, equalTo<Any>("HELLO"))
                 assertThat("Message is text", message.binary, equalTo(false))
 
-                websocket.close()
+                websocket.close(Optional.of(1000), Optional.of("done"))
+                assertThrows<ScriptException>("Cannot send while closing") {
+                    websocket.send(ObjectArguments("late", false))
+                }
 
-                val closeEvent = pullEventOrTimeout(500.milliseconds, "websocket_closed")
-                assertThat("No event was queued", closeEvent, equalTo(null))
+                // The server answers our close frame with its own.
+                val closeEvent = pullEvent("websocket_closed")
+                assertThat(closeEvent, array(equalTo("websocket_closed"), equalTo(pending.id()), equalTo(url), equalTo("done"), equalTo(1000)))
+            }
+        }
+    }
+
+    @Test
+    fun `Closing without a code reports 1005`() {
+        runServer { server ->
+            ScriptTaskRunner.runTest {
+                val url = "ws://127.0.0.1:${server.port}/ws"
+                val httpApi = addApi(HTTPAPI(environment))
+                val pending = httpApi.websocket(ObjectArguments(url))
+                val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
+
+                websocket.close(Optional.empty(), Optional.empty())
+                val closeEvent = pullEvent("websocket_closed")
+                assertThat(closeEvent, array(equalTo("websocket_closed"), equalTo(pending.id()), equalTo(url), nullValue(), equalTo(1005)))
+            }
+        }
+    }
+
+    @Test
+    fun `Closes the websocket if the server does not answer the close frame`() {
+        runServer(closeWebsocket = false) { server ->
+            ScriptTaskRunner.runTest(timeout = 10.seconds) {
+                val url = "ws://127.0.0.1:${server.port}/ws"
+                val httpApi = addApi(HTTPAPI(environment))
+                val pending = httpApi.websocket(ObjectArguments(url))
+                val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
+
+                websocket.close(Optional.of(1000), Optional.empty())
+                val closeEvent = pullEvent("websocket_closed")
+                assertThat(closeEvent, array(equalTo("websocket_closed"), equalTo(pending.id()), equalTo(url), nullValue(), equalTo(1006)))
+
+                Reference.reachabilityFence(websocket)
+            }
+        }
+    }
+
+    @Test
+    fun `Rejects invalid close codes and reasons`() {
+        runServer { server ->
+            ScriptTaskRunner.runTest {
+                val httpApi = addApi(HTTPAPI(environment))
+                httpApi.websocket(ObjectArguments("ws://127.0.0.1:${server.port}/ws"))
+                val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
+
+                assertThrows<ScriptException> { websocket.close(Optional.of(1006), Optional.empty()) }
+                assertThrows<ScriptException> { websocket.close(Optional.of(1000), Optional.of("x".repeat(124))) }
+                websocket.close(Optional.of(4000), Optional.empty())
             }
         }
     }
@@ -115,7 +170,7 @@ class TestHttpApi {
                     }
                 }
 
-                websocket.close()
+                websocket.close(Optional.empty(), Optional.empty())
 
                 assertThat(error.message, equalTo("Too many ongoing websocket messages"))
             }
@@ -367,8 +422,8 @@ class TestHttpApi {
                 assertThat(got1.message, equalTo("ONE"))
                 assertThat(got2.message, equalTo("TWO"))
 
-                firstSocket.close()
-                secondSocket.close()
+                firstSocket.close(Optional.empty(), Optional.empty())
+                secondSocket.close(Optional.empty(), Optional.empty())
             }
         }
     }
@@ -385,7 +440,7 @@ class TestHttpApi {
                 websocket.send(ObjectArguments("Hi", false))
                 val message = pullEvent("websocket_message")
                 assertThat(message, array(equalTo("websocket_message"), equalTo(pending.id()), equalTo(url), equalTo("HI"), equalTo(false)))
-                websocket.close()
+                websocket.close(Optional.empty(), Optional.empty())
             }
         }
     }

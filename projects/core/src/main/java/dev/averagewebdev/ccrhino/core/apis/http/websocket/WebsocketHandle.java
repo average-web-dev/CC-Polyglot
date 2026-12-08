@@ -33,6 +33,12 @@ import static dev.averagewebdev.ccrhino.core.apis.http.websocket.WebsocketClient
  * @see dev.averagewebdev.ccrhino.core.apis.HTTPAPI#websocket On how to open a websocket.
  */
 public class WebsocketHandle implements ObjectProperties {
+    private static final int NORMAL_CLOSURE = 1000;
+    private static final int GOING_AWAY = 1001;
+    private static final int MIN_APPLICATION_CODE = 3000;
+    private static final int MAX_APPLICATION_CODE = 4999;
+    private static final int MAX_REASON_BYTES = 123;
+
     private static final ThreadLocal<CharsetDecoder> DECODER = ThreadLocal.withInitial(() -> StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPLACE));
 
     private final IAPIEnvironment environment;
@@ -127,12 +133,29 @@ public class WebsocketHandle implements ObjectProperties {
     }
 
     /**
-     * Close this websocket. This will terminate the connection, meaning messages can no longer be sent or received
-     * along it. Closing it yourself queues no {@code websocket_closed} event.
+     * Close this websocket: send a close frame to the server and wait for its answer. Messages can no longer be sent;
+     * the {@code websocket_closed} event (with the code the server answered) follows once the server answered, or
+     * after 5 seconds with code 1006 if it did not. Closing an already closed websocket does nothing.
+     *
+     * @param code   The close code: 1000, 1001 (going away), or 3000 to 4999. Without one, the close frame carries no
+     *               code.
+     * @param reason Why the websocket is closed (at most 123 bytes as UTF-8); only sent with a code.
+     * @throws ScriptException If the code or the reason is invalid.
      */
     @ScriptFunction
-    public final void close() {
-        websocket.close();
+    public final void close(Optional<Integer> code, Optional<String> reason) throws ScriptException {
+        if (code.isPresent()) {
+            int value = code.get();
+            if (value != NORMAL_CLOSURE && value != GOING_AWAY && (value < MIN_APPLICATION_CODE || value > MAX_APPLICATION_CODE)) {
+                throw new ScriptException("Close code must be 1000, 1001, or between 3000 and 4999");
+            }
+        }
+        var reasonText = reason.orElse("");
+        if (reasonText.getBytes(StandardCharsets.UTF_8).length > MAX_REASON_BYTES) {
+            throw new ScriptException("Close reason must be at most 123 bytes");
+        }
+
+        websocket.close(code.orElse(-1), reasonText);
     }
 
     /**
@@ -160,7 +183,7 @@ public class WebsocketHandle implements ObjectProperties {
     }
 
     private void checkOpen() throws ScriptException {
-        if (websocket.isClosed()) throw new ScriptException("attempt to use a closed file");
+        if (websocket.isClosed()) throw new ScriptException(WebsocketClient.CLOSED_ERROR);
     }
 
     private final class ReceiveCallback implements ICallback {

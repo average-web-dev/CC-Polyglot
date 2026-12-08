@@ -1398,6 +1398,19 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
 - [ ] The blocking errors inside async code / native callbacks are removed (#38, the "cannot be used inside async
   code" checks).
 - [ ] Programs mostly unchanged (sync APIs stay).
+- [ ] **ROM and OS code use the `/promises` modules and `async` / `await` more** (requested by the user, 2026-12-08).
+  With native `async` on GraalJS, independent native calls should be started together and awaited with
+  `Promise.all`, instead of one blocking call after another.
+  - Examples: inventory scans in `internal/turtle_work.ts` (`emptySlot`, `findItem`, `refuelFor`: all 16
+    `getItemCount` / `getItemDetail` at once), `peripheral` / `/dev` discovery, `df` / `du` / `find` stats, and
+    network lookups.
+  - Turtle movements can be issued ahead, e.g. `tunnel` / `go` with a known path: `turtle/promises` queues them and
+    runs one command per tick. The queue holds at most 16 pending commands (`TurtleBrain`, "Too many ongoing turtle
+    commands").
+  - Caveat: a failed queued command does **not** cancel the ones after it. Dependent steps stay sequential, such as
+    dig → move → retry in `move()` / `clear()`; a queued move would still run after the dig before it failed.
+    Pipelining needs a check of the results and a way back, or a native "abort the rest of the queue on failure".
+  - Each conversion needs a test that the order and the failure handling stay the same.
 
 ### 18.6 — Limits, tests, docs
 - [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.

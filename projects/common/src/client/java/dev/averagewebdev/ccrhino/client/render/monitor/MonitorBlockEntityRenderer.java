@@ -11,9 +11,9 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import dev.averagewebdev.ccrhino.annotations.ForgeOverride;
 import dev.averagewebdev.ccrhino.client.FrameInfo;
 import dev.averagewebdev.ccrhino.client.integration.ShaderMod;
+import dev.averagewebdev.ccrhino.client.render.BoundedBlockEntityRenderer;
 import dev.averagewebdev.ccrhino.client.render.RenderTypes;
 import dev.averagewebdev.ccrhino.client.render.text.DirectFixedWidthFontRenderer;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
@@ -27,7 +27,6 @@ import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorBlockEntity;
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccrhino.shared.util.DirectionUtil;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
@@ -44,7 +43,7 @@ import static dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRendere
 import static dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer.FONT_WIDTH;
 import static dev.averagewebdev.ccrhino.core.util.Nullability.assertNonNull;
 
-public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBlockEntity> {
+public class MonitorBlockEntityRenderer implements BoundedBlockEntityRenderer<MonitorBlockEntity> {
     /**
      * {@link MonitorBlockEntity#RENDER_MARGIN}, but a tiny bit of additional padding to ensure that there is no space between
      * the monitor frame and contents.
@@ -263,7 +262,7 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
         return Config.monitorDistance;
     }
 
-    @ForgeOverride
+    @Override
     public AABB getRenderBoundingBox(MonitorBlockEntity monitor) {
         return monitor.getRenderBoundingBox();
     }

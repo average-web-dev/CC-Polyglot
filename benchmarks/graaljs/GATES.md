@@ -284,7 +284,7 @@ comparing versions as major.minor:
 | Polyglot | `MIN_COMPILER_VERSION` | JDK range | So the JIT works with |
 |---|---|---|---|
 | 25.0.4 | 23.1.2 | 21 – 25 | GraalVM compilers 23.1.2 … 25.0.x, e.g. GraalVM for JDK 21 / GraalVM 25.0.x [A: only 25.0.4 tested] |
-| 25.6.5.1 | 25.1.0 | 25 only | GraalVM 25.1 … 25.6 [A: none tested] |
+| 25.6.5.1 | 25.1.0 | 25 only | GraalVM 25.1 … 25.6 [V: GraalVM CE 25.6.5.1, see below; 25.1–25.5 not tested] |
 
 Without libgraal ("jargraal"), the compiler version must equal the polyglot version (major.minor) [V: the code]. Truffle
 25.1 drops jargraal altogether, so with a plain OpenJDK there is no JIT from 25.1 on (Truffle changelog, version 25.1,
@@ -295,8 +295,8 @@ This explains what we saw: 25.6.5.1 on GraalVM 25.0.4 falls back to the interpre
 
 - A mod with polyglot 25.0.x gets the JIT on every GraalVM 25.0.x update, not only on 25.0.4 [A: from the code].
 - Since September 2025, GraalVM has monthly feature releases on JDK 25 (`25.1.3`, `25.2.4`, … `25.6.5.1` of
-  24 Nov 2026; graalvm.org release calendar). So polyglot 25.6.5.1, the prototype's default, would get the JIT on
-  Oracle GraalVM 25.6.5.1 [A: needs that JDK, a download].
+  24 Nov 2026; graalvm.org release calendar). Polyglot 25.6.5.1, the prototype's default, gets the JIT on GraalVM
+  25.6.5.1 [V, see "JIT check on GraalVM 25.6.5.1" below].
 - A GraalVM newer than the bundled polyglot never works (compiler > polyglot).
 
 **Version policy (the user decides):**
@@ -309,8 +309,27 @@ This explains what we saw: 25.6.5.1 on GraalVM 25.0.4 falls back to the interpre
   not on 25.1+, which is where Oracle's feature releases go. There is no `sandbox.MaxStackFrames` [V].
 - (c) One jar per GraalVM line (25.0 LTS and the newest feature release).
 
-Recommendation: **(a)**, if a test on GraalVM 25.6.5.1 confirms the JIT. The diagnostic's warning now names the rule
+Recommendation: **(a)**; the JIT on GraalVM 25.6.5.1 is confirmed (below). **Decided by the user (2026-12-08): (a).** The diagnostic's warning now names the rule
 (not newer than the bundled GraalJS, at least 25.1 from 25.1 on).
+
+### JIT check on GraalVM 25.6.5.1 (2026-12-08) [V]
+
+Oracle publishes no 25.6 download under its usual URLs (`download.oracle.com/graalvm/25/latest/` is the 25.0 LTS
+line), so the check used the **GraalVM Community** build of the same release: `graalvm-community-jdk-25i6-25.0.5.1_linux-x64_bin.tar.gz`
+from the `graal-25.6.5.1` release of `graalvm/graalvm-ce-builds` (316,288,933 bytes, SHA-256 matching the published
+`.sha256`), `GRAALVM_VERSION="25.6.5.1"`, `GraalVM CE 25.6.5.1+2.1 (build 25.0.5.1+2-jvmci-25.6-b29)`. It also ships
+libgraal, so the version rule above applies.
+
+Probe: the GraalJS 25.6.5.1 jars (`syncGraal`) on the module path, one context, a hot loop
+`for (let i = 0; i < 2e7; i++) s = (s + i * i) % 1000003`, 10 rounds:
+
+| JDK | `Engine.getImplementationName()` | round 1 | rounds 2–10 |
+|---|---|---|---|
+| GraalVM CE 25.6.5.1 | `GraalVM CE` (optimizing runtime) | 384 ms | 218–223 ms |
+| OpenJDK 25.0.5.1 | `Interpreted` | 869 ms | 759–783 ms |
+
+So the newest GraalJS gets the JIT on the GraalVM release of the same version, as the rule predicts. Not tested: Oracle
+GraalVM 25.6 (if it exists), GraalVM 25.1–25.5 with polyglot 25.6.5.1, and the mod itself on GraalVM 25.6.5.1.
 
 ## Existing solutions: graalmc and other mods (#83)
 
@@ -453,8 +472,8 @@ None was made for this report. Each one would need the user's approval, typed in
 1. **A NeoForge 21.1.x installer ≥ 21.1.185** (Java 25 without the ASM swap; gate 2).
 2. **Mods that bundle GraalJS, from Modrinth**, for the clash test (gate 2 / 3): Integrated Scripting with its
    dependencies, and the "Graal" / "GraalJS" library mods.
-3. **Oracle GraalVM 25.6.5.1** (or another 25.1+ JDK): confirm that polyglot 25.6.5.1 gets the JIT there (the version
-   rule above, gate 3).
+3. ~~**Oracle GraalVM 25.6.5.1** (or another 25.1+ JDK)~~: done on 2026-12-08 with GraalVM Community 25.6.5.1 (the
+   user approved the download); the JIT works, see "JIT check on GraalVM 25.6.5.1".
 4. **The "Graal" (graalmc) mod jar** from Modrinth: check its JIT and its clash with our jar on NeoForge and Fabric.
 5. **Oracle's `truffle-enterprise` and `js-isolate` artifacts** for `ISOLATED` / `UNTRUSTED` and
    `sandbox.MaxHeapMemory` (gate 1). They are under the Oracle license.

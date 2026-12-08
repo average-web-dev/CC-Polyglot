@@ -40,9 +40,10 @@ public class WebsocketRequestHandle implements ObjectProperties {
     }
 
     /**
-     * Cancel the connection attempt or, once connected, close the websocket (as {@code close()} of the
-     * {@code websocket_success} handle does). The connection no longer counts towards the limit of open websockets
-     * and no {@code websocket_success} / {@code websocket_failure} / {@code websocket_closed} event is queued.
+     * Cancel the connection attempt or, once connected, drop the connection at once, without a closing handshake
+     * (unlike {@code close()} of the {@code websocket_success} handle). The connection no longer counts towards the
+     * limit of open websockets and no {@code websocket_success} / {@code websocket_failure} /
+     * {@code websocket_closed} event is queued.
      * <p>
      * If the connection already succeeded or failed, that event is already in the event queue and still arrives.
      */
