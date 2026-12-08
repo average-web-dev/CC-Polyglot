@@ -10,6 +10,9 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,19 +22,25 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Phase 8.5 — {@code require()} loads file-based modules from the CC {@link FileSystem}, executes them, returns their
  * {@code module.exports}, and caches the result. Modules are cached before their body runs, so circular requires see
  * partial exports; {@code require.uncached} runs a module fresh every time (used for programs).
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSRequireTest {
-    private static FileSystem fsWith(MemoryMount mount) throws Exception {
+    @Parameter
+    String engine;
+
+    private FileSystem fsWith(MemoryMount mount) throws Exception {
         return new FileSystem("hdd", mount);
     }
 
     /** A {@code writer.write(path, contents)} API that edits the mount from JS, simulating an editor. */
-    private static Map<String, ApiMethod> writerMethods(MemoryMount mount) {
+    private Map<String, ApiMethod> writerMethods(MemoryMount mount) {
         return Map.of("write", (target, context, args) -> {
             mount.addFile(args.getString(0), args.getString(1));
             return MethodResult.of();
@@ -53,7 +62,7 @@ class JSRequireTest {
                 probe.record(g.value);
                 probe.record(g.hello());
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "require of a filesystem module should succeed: " + result.getMessage());
@@ -78,7 +87,7 @@ class JSRequireTest {
                 if (a !== b) throw new Error('expected cached module identity');
                 if (a.n !== b.n) throw new Error('expected cached value');
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "repeated require should return the cached exports: " + result.getMessage());
@@ -92,7 +101,7 @@ class JSRequireTest {
         var machine = new JSMachineBuilder()
             .fileSystem(fsWith(new MemoryMount()))
             .bios("require('/nope');")
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertTrue(result.isError(), "missing module should error");
@@ -127,7 +136,7 @@ class JSRequireTest {
                 probe.record(a.late);
                 probe.record(require('/b').sawA);
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "circular require should terminate: " + result.getMessage());
@@ -150,7 +159,7 @@ class JSRequireTest {
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
             .bios("require('probe').record(require('/self').selfBefore);")
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "self require should terminate: " + result.getMessage());
@@ -172,7 +181,7 @@ class JSRequireTest {
                 if (typeof f !== 'function' || f() !== 'called') throw new Error('expected reassigned exports');
                 if (require('/fn') !== f) throw new Error('expected cached reassigned exports');
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -198,7 +207,7 @@ class JSRequireTest {
                 if (!threw) throw new Error('expected first require to throw');
                 if (require('/flaky').ok !== true) throw new Error('expected module to be re-executed');
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -230,7 +239,7 @@ class JSRequireTest {
                 // ...nor reuse an existing cache entry.
                 probe.record(require.uncached('/prog').run);
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "uncached load should succeed: " + result.getMessage());
@@ -254,7 +263,7 @@ class JSRequireTest {
                 require('writer').write('prog.js', "exports.v = 'new';");
                 if (require.uncached('/prog').v !== 'new') throw new Error('expected edited source');
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -280,7 +289,7 @@ class JSRequireTest {
                 try { require.resolve('missing'); probe.record('resolved?'); }
                 catch (e) { probe.record(String(e.message).indexOf('MODULE_NOT_FOUND') >= 0); }
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -303,11 +312,11 @@ class JSRequireTest {
                 var probe = require('probe');
                 try { require.uncached('/bad'); } catch (e) {
                     probe.record(e.message);
-                    probe.record(String(e.stack).indexOf('at /bad.js:3') >= 0);
+                    probe.record(String(e.stack).indexOf('/bad.js:3') >= 0);
                 }
                 try { require('/missing'); } catch (e) { probe.record(e.message); }
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -320,38 +329,38 @@ class JSRequireTest {
     // --- internal/* only for ROM library code (#78) ---------------------------
 
     /** A module that tries {@code require(id).value()} and exports the result, or the error message. */
-    private static String tryRequire(String id) {
+    private String tryRequire(String id) {
         return tryRequire("require", id);
     }
 
     /** Like {@link #tryRequire(String)}, through the require function {@code require} (a JS expression). */
-    private static String tryRequire(String require, String id) {
+    private String tryRequire(String require, String id) {
         return "var r; try { r = (" + require + ")('" + id + "').value(); } catch (e) { r = e.message; } module.exports = r;";
     }
 
-    private static JSMachineBuilder withSecret(JSMachineBuilder builder) {
+    private JSMachineBuilder withSecret(JSMachineBuilder builder) {
         return builder.api("internal/secret", Map.of("value", (target, context, args) -> MethodResult.of("native")));
     }
 
     /** A computer's file system: {@code root} with {@code rom} mounted as the ROM at /rom. */
-    private static FileSystem withRom(MemoryMount root, MemoryMount rom) throws Exception {
+    private FileSystem withRom(MemoryMount root, MemoryMount rom) throws Exception {
         var fs = fsWith(root);
         fs.mountRom("rom", "rom", rom);
         return fs;
     }
 
-    private static String jsArray(List<String> files) {
+    private String jsArray(List<String> files) {
         return files.stream().map(f -> "'/" + f + "'").collect(Collectors.joining(", ", "[", "]"));
     }
 
     /** Run {@code bios} on a restricted machine and return what it recorded. */
-    private static List<Object> runRestricted(FileSystem fs, String bios) throws Exception {
+    private List<Object> runRestricted(FileSystem fs, String bios) throws Exception {
         var rec = new JSMachineBuilder.Recorder();
         var machine = withSecret(new JSMachineBuilder().restrictInternal())
             .fileSystem(fs)
             .api(rec, rec.methods())
             .bios(bios)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -361,10 +370,16 @@ class JSRequireTest {
         }
     }
 
+    /** The #78 rule is not enforced on GraalJS yet: it moves into the 18.3 loader. */
+    private static final String ROM_ONLY = "internal/* is restricted on Rhino only until 18.3";
+    /** {@code tslib} and {@code internal/async} do not exist on GraalJS. */
+    private static final String NO_TSLIB = "tslib does not exist on GraalJS";
+
     private static final String NOT_FOUND = "MODULE_NOT_FOUND: internal/secret";
 
     @Test
     void internal_modules_are_for_rom_library_code_only() throws Exception {
+        assumeTrue(MachineEngines.RHINO.equals(engine), ROM_ONLY);
         var rom = new MemoryMount();
         var trusted = List.of("rom/lib/lib.js", "rom/lib/internal/deep/lib.js");
         var untrusted = List.of(
@@ -409,6 +424,7 @@ class JSRequireTest {
 
     @Test
     void rom_library_code_must_be_on_the_rom_mount() throws Exception {
+        assumeTrue(MachineEngines.RHINO.equals(engine), ROM_ONLY);
         // The path is not enough: rom/lib on the computer's own drive (no ROM mounted) is no ROM code.
         var root = new MemoryMount().addFile("rom/lib/lib.js", tryRequire("internal/secret"));
         var values = runRestricted(fsWith(root), "require('probe').record(require('/rom/lib/lib'));");
@@ -417,6 +433,7 @@ class JSRequireTest {
 
     @Test
     void hidden_internal_names_resolve_like_any_bare_name() throws Exception {
+        assumeTrue(MachineEngines.RHINO.equals(engine), ROM_ONLY);
         // For a program an internal/* id is just a name on require.paths, as in Node.
         var root = new MemoryMount()
             .addFile("lib/internal/secret.js", "module.exports = { value: function () { return 'own file'; } };")
@@ -442,6 +459,7 @@ class JSRequireTest {
 
     @Test
     void programs_cannot_patch_the_helpers_rom_code_uses() throws Exception {
+        assumeTrue(MachineEngines.RHINO.equals(engine), NO_TSLIB);
         var rom = new MemoryMount()
             .addFile("lib/devices.js", ROM_MODULE)
             .addFile("lib/reload.js", "exports.reload = function () { return require.uncached('/rom/lib/devices'); };");
@@ -501,18 +519,24 @@ class JSRequireTest {
                 var probe = require('probe');
                 probe.record(Object.getPrototypeOf(require('internal/secret')) === null);
                 probe.record(Object.getPrototypeOf(require('internal/loop')) === null);
-                probe.record(Object.isFrozen(require('internal/async')));
-                probe.record(Object.isFrozen(require('tslib')));
+                if (%s) {
+                    probe.record(Object.isFrozen(require('internal/async')));
+                    probe.record(Object.isFrozen(require('tslib')));
+                }
                 probe.record(Object.isFrozen(require('babel-helpers')));
                 // The helpers that replace themselves on their first call still work.
                 probe.record(require('babel-helpers').extends({}, { a: 1 }).a);
                 probe.record(require('babel-helpers').typeof('x'));
-                """)
-            .build();
+                """.formatted(MachineEngines.RHINO.equals(engine)))
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
-            assertEquals(List.of(true, true, true, true, true, 1L, "string"), rec.values);
+            // tslib and internal/async exist on Rhino only.
+            var expected = MachineEngines.RHINO.equals(engine)
+                ? List.<Object>of(true, true, true, true, true, 1L, "string")
+                : List.<Object>of(true, true, true, 1L, "string");
+            assertEquals(expected, rec.values);
         } finally {
             machine.close();
         }
@@ -532,7 +556,7 @@ class JSRequireTest {
                 probe.record(require('internal/secret').value());
                 probe.record(require('/home/user'));
                 """)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());

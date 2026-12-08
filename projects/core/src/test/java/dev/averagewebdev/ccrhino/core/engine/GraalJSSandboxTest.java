@@ -159,7 +159,9 @@ class GraalJSSandboxTest {
         assertEquals(7, values.size());
         for (var value : values) {
             assertNull(leak(String.valueOf(value)), "leaks: " + value);
-            assertTrue(String.valueOf(value).contains("\"ctorEscape\":\"undefinedundefinedundefined\""), "escape: " + value);
+            // Native modules have no prototype (no constructor to climb); everything else reaches only the JS realm.
+            assertTrue(Pattern.compile("\"ctorEscape\":\"(undefinedundefinedundefined|threw TypeError)").matcher(String.valueOf(value)).find(),
+                "escape: " + value);
         }
     }
 

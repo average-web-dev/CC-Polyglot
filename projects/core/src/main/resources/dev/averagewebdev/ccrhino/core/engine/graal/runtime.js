@@ -27,7 +27,8 @@
 
     /** A plain object of JS functions around host functions (natives, returned objects), plus read-only properties. */
     function makeObject(names, fns, props, handle) {
-        const object = {};
+        // Native modules have no prototype, as on Rhino (a getter on Object.prototype never sees one).
+        const object = handle >= 0 ? {} : Object.create(null);
         if (handle >= 0) handles.set(object, handle);
         for (let i = 0; i < names.length; i++) {
             const fn = fns[i];
@@ -41,6 +42,10 @@
             }
         }
         return object;
+    }
+
+    function nullProto(members) {
+        return Object.assign(Object.create(null), members);
     }
 
     /** A JS function around one host function (an IFunction). */
@@ -206,7 +211,7 @@
         });
     }
 
-    const events = {
+    const events = nullProto({
         on: (event, fn) => { addListener(event, fn, false); },
         once: (event, fn) => { addListener(event, fn, true); },
         off: (event, fn) => { removeListener(event, fn); },
@@ -215,8 +220,8 @@
         queueMicrotask: queueMicrotaskCallback,
         setImmediate: fn => setImmediateCallback(fn, []),
         clearImmediate: clearImmediateCallback,
-    };
-    const eventsPromises = Object.assign({}, events, { emit: (event, ...args) => {
+    });
+    const eventsPromises = Object.assign(Object.create(null), events, { emit: (event, ...args) => {
         try {
             return Promise.resolve(emit(event, ...args));
         } catch (e) {
@@ -228,7 +233,7 @@
 
     const timers = new Map();
 
-    const loop = {
+    const loop = nullProto({
         schedule(fn, ticks, repeat, ref, reuse) {
             if (typeof fn !== 'function') throw makeError('bad argument #1 (function expected, got ' + typeof fn + ')', null, 'TypeError');
             const id = host.timerStart(Math.max(1, Math.min(2147483647, Math.ceil(Number(ticks) || 1))), !!repeat, ref !== false, reuse | 0);
@@ -244,7 +249,7 @@
         handle: () => host.handle(),
         handleRef: (id, flag) => { host.handleRef(id, !!flag); },
         handleClose: id => { host.handleClose(id); },
-    };
+    });
 
     const MS_PER_TICK = 50;
 
@@ -343,7 +348,8 @@
         require.uncached = id => load(id, dir, true);
         require.resolve = id => {
             const resolved = host.resolve(String(id), dir, paths.map(String));
-            return resolved.native !== undefined ? resolved.native : resolved.path;
+            // As on Rhino: the file system's path, without the leading slash.
+            return resolved.native !== undefined ? resolved.native : resolved.path.substring(1);
         };
         Object.defineProperty(require, 'paths', {
             get: () => paths,
@@ -488,6 +494,8 @@
 
     return {
         makeObject, makeFunction, bytesFromLatin1, kindOf, binaryOf, entriesOf, makeError, describe, deferred,
+        // Taken before any script runs: scripts may replace the global one.
+        freeze: Object.freeze,
         newObject: () => ({}),
         newArray: length => new Array(length),
         undefined: undefined,

@@ -146,6 +146,11 @@ final class HeapGuard {
             if (lastCheck != 0 && now - lastCheck < MIN_INTERVAL.toNanos()) return;
             lastCheck = now;
         }
+        checkNow();
+    }
+
+    /** Kill one process now. @return The process killed, or {@code null}. */
+    @Nullable GraalProcess checkNow() {
         var sampled = new HashMap<GraalProcess, Long>();
         for (var entry : allocated.entrySet()) {
             var process = threads.get(entry.getKey());
@@ -157,9 +162,10 @@ final class HeapGuard {
             if (hold.pid() == process.pid) holders.add(new Holder<>(process, hold.since()));
         }
         var victim = chooseVictim(sampled, holders);
-        if (victim == null) return;
+        if (victim == null) return null;
         LOG.warn("The heap is short: ending GraalJS process {} of computer {}", victim.pid, victim.machine.name());
         kill(victim);
+        return victim;
     }
 
     /** A process holding its computer's permit since {@code since} ({@link System#nanoTime()}). */

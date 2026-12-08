@@ -559,9 +559,9 @@ class GraalJSProcessTest {
             const names = Object.getOwnPropertyNames(globalThis).filter(n => /^(Java|Polyglot|Graal|Packages|java|javax|load|print|quit|read)/.test(n));
             probe.record(names.join(','));
             probe.record(typeof test.echo.call);
-            probe.record(String(Object.getPrototypeOf(test)));
+            probe.record(Object.getPrototypeOf(test) === null);
             try { probe.record(String(test.echo.constructor('return this')() === globalThis)); } catch (e) { probe.record(e.name); }
             """);
-        assertEquals(List.of("", "function", "[object Object]", "true"), rec.values);
+        assertEquals(List.of("", "function", true, "true"), rec.values);
     }
 }

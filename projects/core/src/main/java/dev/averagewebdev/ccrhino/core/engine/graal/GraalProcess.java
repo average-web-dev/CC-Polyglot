@@ -808,11 +808,18 @@ final class GraalProcess implements ProcessRuntime {
         return Objects.requireNonNull(context).eval(Source.newBuilder("js", wrapped, path).buildLiteral());
     }
 
+    private @Nullable Value babelHelpers;
+
     private Value nativeModule(String name) {
         var bridge = Objects.requireNonNull(this.bridge);
         if (GraalJSMachine.BABEL_HELPERS.equals(name)) {
-            var module = Objects.requireNonNull(context).eval(babelHelpersSource());
-            return module;
+            // One frozen object per process, as on Rhino (JSRequire), so programs cannot patch what the ROM uses.
+            var helpers = babelHelpers;
+            if (helpers == null) {
+                helpers = bridge.runtime.getMember("freeze").execute(Objects.requireNonNull(context).eval(babelHelpersSource()));
+                babelHelpers = helpers;
+            }
+            return helpers;
         }
         var module = bridge.module(name);
         if (module == null) throw moduleNotFound(name);

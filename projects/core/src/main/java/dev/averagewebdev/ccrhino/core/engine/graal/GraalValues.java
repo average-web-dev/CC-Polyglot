@@ -248,7 +248,10 @@ final class GraalValues {
             for (var component : java.getClass().getRecordComponents()) {
                 Object value;
                 try {
-                    value = component.getAccessor().invoke(java);
+                    // A non-public record of another package (JSValues, in core.engine, reaches its own nestmates).
+                    var accessor = component.getAccessor();
+                    if (!accessor.canAccess(java)) accessor.trySetAccessible();
+                    value = accessor.invoke(java);
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException("Cannot read record component " + component, e);
                 }

@@ -10,6 +10,9 @@ import dev.averagewebdev.ccrhino.api.scripting.ScriptTask;
 import dev.averagewebdev.ccrhino.api.scripting.TaskCompletion;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -22,7 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Phase 8.3 — a blocking API method (one that issues a main-thread task) suspends JS via a Rhino continuation on the
  * first {@code handleEvent}, then resumes from the call site with the task result when {@code task_complete} fires.
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSBlockingAPITest {
+    @Parameter
+    String engine;
+
     /**
      * A context that runs each task immediately (simulating the main thread) and hands back an incrementing task id.
      * The result is stored on the {@code TaskCallback} so the {@code task_complete} resume returns it to JS.
@@ -37,7 +45,7 @@ class JSBlockingAPITest {
         }
     }
 
-    private static Map<String, ApiMethod> diggingTurtle() {
+    private Map<String, ApiMethod> diggingTurtle() {
         // turtle.dig() queues a main-thread task that returns `true`, then yields until task_complete.
         return Map.of("dig", (target, context, args) ->
             context.executeMainThreadTask(() -> true));
@@ -58,7 +66,7 @@ class JSBlockingAPITest {
                 var ok = turtle.dig();
                 probe.record(ok);
                 """)
-            .build();
+            .build(engine);
         try {
             // Boot: dig() yields, so only the code before it has run. The continuation is now pending.
             var boot = machine.handleEvent(null, null);
@@ -88,7 +96,7 @@ class JSBlockingAPITest {
                 var ok = turtle.dig();
                 probe.record(ok);
                 """)
-            .build();
+            .build(engine);
         try {
             machine.handleEvent(null, null);
             // A task_complete for a different task id must not resume our continuation.
@@ -101,7 +109,7 @@ class JSBlockingAPITest {
     }
 
     /** A module whose {@code wait(id)} parks until {@code task_complete} fires for {@code id}. */
-    private static Map<String, ApiMethod> awaitingTask() {
+    private Map<String, ApiMethod> awaitingTask() {
         return Map.of("wait", (target, context, args) -> TaskCompletion.await(args.getLong(0)));
     }
 
@@ -123,7 +131,7 @@ class JSBlockingAPITest {
                 }
                 p.record('after');
                 """)
-            .build();
+            .build(engine);
         try {
             assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
             var result = machine.handleEvent("task_complete", new Object[]{ 7L, false, "boom" });
@@ -144,7 +152,7 @@ class JSBlockingAPITest {
                 require('t').wait(7);
                 require('probe').record('ok');
                 """)
-            .build();
+            .build(engine);
         try {
             assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
             var result = machine.handleEvent("task_complete", new Object[]{ 7L, false, "boom" });
@@ -172,7 +180,7 @@ class JSBlockingAPITest {
                 });
                 events.on('go', function () { p.record('b:' + t.wait(8)); });
                 """)
-            .build();
+            .build(engine);
         try {
             assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
             assertFalse(machine.handleEvent("go", new Object[0]).isError(), "listeners should park");
