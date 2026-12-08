@@ -159,11 +159,20 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 
 #### js
 
-Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`). Prompt `> `, `... ` for unfinished
-input. Expressions run as `new Function('return (…)')` (they may block); statements through an indirect eval, so
-declarations stay. Results via `util.inspect` (coloured), last result `_`, last error `_error`. Tab completion of
-globals and properties. `.help`, `.break`, `.exit`; Ctrl+C clears (twice on an empty line exits), Ctrl+D exits.
-Limits: input is not compiled by Babel; blocking calls only in expressions; globals are shared.
+Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`, evaluator `rom/lib/internal/repl.ts`;
+#3, #42). Prompt `> `, `... ` for unfinished input (open brackets, strings, templates, comments). Every input runs
+as the body of a `new Function` inside `with (scope)`, so any statement may block; top-level declarations are
+rewritten into the REPL's own scope (`let` / `const` → `var`, `function f` → `f = function f`), and globals an
+undeclared assignment creates are moved there, so nothing leaks onto the computer's shared global object. The value of
+the last statement (if an expression) is shown via `util.inspect` (coloured) and kept in `_`, the last error in
+`_error`; a promise result is waited for (`async.unwrap`) and its value shown. `require` resolves `./` against the
+working directory. Tab completes names, properties and module names in `require('`. `.help`, `.break`, `.clear`
+(fresh scope), `.load <file>`, `.save <file>`, `.exit`; history in `~/.js_history`. Ctrl+C clears the line (twice on
+an empty line exits) or stops a running input: it runs in a thread of its own (`parallel.waitForAny` against the
+interrupt), so a blocked call or pending promise is abandoned and the prompt comes back. Ctrl+D exits.
+Limits: input is not compiled by Babel (no `class`, `async`); `const` can be reassigned; a loop that never blocks
+cannot be interrupted (keys arrive only between events; the engine would need an interrupt checked at its safepoint).
+No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
 
 #### mount, monitor
 

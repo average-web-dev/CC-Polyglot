@@ -201,6 +201,12 @@ class StdioLibraryTest {
         run("vi.js");
     }
 
+    /** The evaluator of the js REPL (#42), without a terminal. */
+    @Test
+    void repl() {
+        run("repl.js");
+    }
+
     /** The rules of the games (worm, falling, paint), without a terminal. */
     @Test
     void games() {

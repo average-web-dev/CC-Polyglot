@@ -1,0 +1,113 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+// The evaluator of the js REPL (/rom/lib/internal/repl, #42): declarations that stay in the REPL's own scope, blocking
+// calls in statements, the value of the last statement, `require` against the working directory, `.clear`, no globals
+// left behind, completion. Run by StdioLibraryTest; the program itself is tested by StdioReplTest.
+
+import * as prelude from './prelude';
+import fs from 'fs';
+
+const eq = prelude.eq;
+
+// Module names are completed from require.paths, which the test bios leaves without /rom/lib.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
+
+/** The part of the (internal, untyped here) module the tests use. */
+interface Repl {
+    readonly scope: Record<string, unknown>;
+    run(code: string): unknown;
+    clear(): void;
+    complete(line: string): [string[], string];
+}
+
+const replModule = require('/rom/lib/internal/repl') as {
+    Repl: new (options?: { cwd?: () => string }) => Repl;
+    compile(code: string): { body: string; names: string[] };
+    isIncomplete(code: string): boolean;
+};
+
+const globalObject = (0, eval)('this') as Record<string, unknown>;
+const globalsBefore = Object.getOwnPropertyNames(globalObject).sort().join();
+
+let cwd = '/work';
+let repl = new replModule.Repl({ cwd: () => cwd });
+
+// ── results: the value of the last statement, if it is an expression ──────────────────────────────────────────────
+
+eq(repl.run('1 + 41'), 42);
+eq(repl.run('1 + 41;'), 42, 'a trailing semicolon');
+eq(repl.run('let a = 1; a + 1'), 2, 'statements, then an expression');
+eq(repl.run('let b = 5'), undefined, 'a declaration has no value');
+eq(repl.run('if (b > 1) { b = 6 }'), undefined, 'neither has an if');
+eq(repl.run('b'), 6);
+eq(repl.run('b\n+ 1'), 7, 'an expression over two lines');
+eq(JSON.stringify(repl.run('{ x: 1 }')), '{"x":1}', 'braces alone are an object');
+eq(repl.run('"a;b".length // a comment;'), 3, 'semicolons in strings and comments');
+eq(repl.run('/[;(]/.test("(")'), true, 'brackets in a regular expression');
+
+// ── declarations stay, in the REPL's scope ──────────────────────────────────────────────────────────────────────────
+
+repl.run('const c = 3, d = c + 1');
+eq(repl.run('c * d'), 12, 'const with two declarators');
+repl.run('var { e, f: [g], ...rest } = { e: 1, f: [2], h: 3 }');
+eq(repl.run('[e, g, rest.h].join()'), '1,2,3', 'destructuring');
+repl.run('function twice(x) {\n  return x * 2;\n}');
+eq(repl.run('twice(21)'), 42, 'a function declaration');
+eq(repl.run('function noop() {}'), undefined, 'a function declaration has no value');
+repl.run('let count = 0; function inc() { return ++count; }');
+repl.run('inc(); inc()');
+eq(repl.run('count'), 2, 'a function sees the variables of the scope, not copies');
+repl.run('let c = 30');
+eq(repl.run('c'), 30, 'declaring a name again assigns it');
+repl.run('implicit = 9');
+eq(repl.run('implicit'), 9, 'an assignment to an undeclared name');
+eq(repl.scope.implicit, 9, 'lands in the scope');
+eq(repl.run('for (let i = 0; i < 3; i++) { count += i }\ncount'), 5, 'a loop variable stays local');
+eq(repl.scope.i, undefined);
+
+// ── blocking calls work in statements too ───────────────────────────────────────────────────────────────────────────
+
+eq(repl.run('const system = require("system"); system.sleep(1); "slept"'), 'slept');
+
+// ── errors are thrown; the REPL goes on ─────────────────────────────────────────────────────────────────────────────
+
+prelude.throws(() => repl.run('missing + 1'));
+prelude.throws(() => repl.run('let = ;'));
+eq(repl.run('c'), 30, 'the scope survives errors');
+
+// ── require resolves against the working directory ──────────────────────────────────────────────────────────────────
+
+fs.mkdirSync('/work', { recursive: true });
+fs.writeFileSync('/work/answer.js', 'module.exports = 42;\n');
+eq(repl.run('require("./answer")'), 42);
+eq(repl.run('require.resolve("./answer.js")'), 'work/answer.js', 'require.resolve');
+cwd = '/';
+eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
+eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
+
+// ── no globals left behind ──────────────────────────────────────────────────────────────────────────────────────────
+
+eq(Object.getOwnPropertyNames(globalObject).sort().join(), globalsBefore, 'the global object is untouched');
+
+// ── .clear ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+repl.clear();
+eq(repl.run('typeof c'), 'undefined', 'the variables are gone');
+eq(repl.run('typeof require'), 'function', 'require stays');
+
+// ── completion ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+repl.run('let longName = { alpha: 1, beta: 2 }');
+eq(repl.complete('long')[0].join(), 'longName', 'a variable of the scope');
+eq(repl.complete('longName.al').join('|'), 'alpha|al', 'a property');
+assert(repl.complete('Math.fl')[0].indexOf('floor') >= 0, 'a property of a global');
+assert(repl.complete("require('rea")[0].indexOf('readline') >= 0, 'a module name');
+
+// ── unfinished input ────────────────────────────────────────────────────────────────────────────────────────────────
+
+eq(replModule.isIncomplete('function f() {'), true);
+eq(replModule.isIncomplete('`a\n'), true, 'an open template literal');
+eq(replModule.isIncomplete('"{"'), false, 'a bracket in a string');
+eq(replModule.compile('let x = 1, y\nfunction z() {}').names.join(), 'x,y,z', 'the declared names');
