@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.client.gui.GuiSprites;
 import dev.averagewebdev.ccrhino.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccrhino.core.util.Colour;
+import dev.averagewebdev.ccrhino.shared.ModRegistry;
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccrhino.shared.config.Config;
 import dev.averagewebdev.ccrhino.shared.pocket.items.PocketComputerItem;
@@ -47,8 +48,14 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
 
         int termWidth, termHeight;
         if (terminal == null) {
-            termWidth = Config.DEFAULT_POCKET_TERM_WIDTH;
-            termHeight = Config.DEFAULT_POCKET_TERM_HEIGHT;
+            var terminalSize = stack.get(ModRegistry.DataComponents.TERMINAL_SIZE.get());
+            if (terminalSize != null) {
+                termWidth = terminalSize.width();
+                termHeight = terminalSize.height();
+            } else {
+                termWidth = Config.DEFAULT_POCKET_TERM_WIDTH;
+                termHeight = Config.DEFAULT_POCKET_TERM_HEIGHT;
+            }
         } else {
             termWidth = terminal.getWidth();
             termHeight = terminal.getHeight();
