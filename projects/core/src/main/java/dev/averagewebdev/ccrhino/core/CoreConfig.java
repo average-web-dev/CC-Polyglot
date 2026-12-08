@@ -34,6 +34,8 @@ public final class CoreConfig {
      * blocking writer waits); a pipe never holds more than {@code 4 ×} this (further writes are dropped).
      */
     public static int pipeCapacity = 64 * 1024;
+    /** How many processes a computer on GraalJS may run at once ({@code spawn} fails with {@code EAGAIN} beyond). */
+    public static int maxProcesses = 64;
     /** The number of virtual consoles of an advanced (colour) computer; normal computers have one. */
     public static int advancedConsoles = 4;
     public static String defaultComputerSettings = "";

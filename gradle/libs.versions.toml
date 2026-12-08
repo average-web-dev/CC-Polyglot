@@ -28,6 +28,8 @@ asm = "9.9.1"
 autoService = "1.1.1"
 checkerFramework = "4.0.0"
 rhino = "1.9.1"
+# GraalJS (Phase 18, #83): the newest release, decided by the user; the JIT works on GraalVM 25.1 … this version.
+graaljs = "25.6.5.1"
 commonsCli = "1.11.0"
 jetbrainsAnnotations = "26.1.0"
 jspecify = "1.0.0"
@@ -86,6 +88,19 @@ asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 autoService = { module = "com.google.auto.service:auto-service", version.ref = "autoService" }
 checkerFramework = { module = "org.checkerframework:checker-qual", version.ref = "checkerFramework" }
 rhino = { module = "org.mozilla:rhino", version.ref = "rhino" }
+graal-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "graaljs" }
+# The jars of org.graalvm.polyglot:js-community (a POM), listed one by one in the graaljs bundle.
+graal-jsLanguage = { module = "org.graalvm.js:js-language", version.ref = "graaljs" }
+graal-regex = { module = "org.graalvm.regex:regex", version.ref = "graaljs" }
+graal-collections = { module = "org.graalvm.sdk:collections", version.ref = "graaljs" }
+graal-jniutils = { module = "org.graalvm.sdk:jniutils", version.ref = "graaljs" }
+graal-nativeimage = { module = "org.graalvm.sdk:nativeimage", version.ref = "graaljs" }
+graal-word = { module = "org.graalvm.sdk:word", version.ref = "graaljs" }
+graal-icu4j = { module = "org.graalvm.shadowed:icu4j", version.ref = "graaljs" }
+graal-xz = { module = "org.graalvm.shadowed:xz", version.ref = "graaljs" }
+graal-truffleApi = { module = "org.graalvm.truffle:truffle-api", version.ref = "graaljs" }
+graal-truffleCompiler = { module = "org.graalvm.truffle:truffle-compiler", version.ref = "graaljs" }
+graal-truffleRuntime = { module = "org.graalvm.truffle:truffle-runtime", version.ref = "graaljs" }
 commonsCli = { module = "commons-cli:commons-cli", version.ref = "commonsCli" }
 fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "fastutil" }
 neoMergeTool = { module = "net.neoforged:mergetool", version.ref = "neoMergeTool" }
@@ -182,6 +197,8 @@ shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
 versionCatalogUpdate = { id = "nl.littlerobots.version-catalog-update", version.ref = "versionCatalogUpdate" }
 
 [bundles]
+# Every jar of GraalJS, for jar-in-jar (Fabric's include and NeoForge's jarJar are not transitive).
+graaljs = ["graal-polyglot", "graal-jsLanguage", "graal-regex", "graal-collections", "graal-jniutils", "graal-nativeimage", "graal-word", "graal-icu4j", "graal-xz", "graal-truffleApi", "graal-truffleCompiler", "graal-truffleRuntime"]
 annotations = ["checkerFramework", "jetbrainsAnnotations", "jspecify"]
 kotlin = ["kotlin-stdlib", "kotlin-coroutines"]
 

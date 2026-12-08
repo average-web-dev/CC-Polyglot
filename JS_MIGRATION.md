@@ -1363,23 +1363,272 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
   scheduled from 18.2 on, on Rhino `TimeoutState` stays the watchdog.)
 
 ### 18.2 — Per-process runtime on GraalJS
-- [ ] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
-  immediates, I/O completions and signals; Node's exit rules (`waitIdle` = the loop is empty).
-- [ ] The host bridge:
-  - `@ScriptFunction` as `ProxyExecutable`;
-  - `MethodResult` and main-thread tasks park the thread;
-  - errors via `Value.throwException` (no Java messages leaking; `JSCallShim` goes);
-  - binary data as `Uint8Array` views;
-  - records and objects.
-- [ ] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
-- [ ] The watchdog on its own thread (found in the 18.1 review; harmless on Rhino, where nothing schedules it):
+
+**Design (2026-12-08).** `-Dcc-rhino.engine=graaljs` (`MachineEngines`) runs a computer on GraalJS: the machine is
+the host of the computer, every process is a GraalJS `Context` of its own on a virtual thread, and each process's
+runtime is a `ProcessRuntime` of the 18.1 kernel. Rhino stays the default and is unchanged. The code lives in
+`core/engine/graal/` plus `core/engine/GraalJSLoader` (packaging), split for Phase 19 into a language-neutral host and
+the JS binding:
+- host (no polyglot or JS type): `GraalJSMachine` (gate, routing, operations), `GraalProcess` (thread, loop, parking,
+  permit, signals, timers, handles), `GuestRuntime` (what the host needs from a language), `NativeError` (the one
+  mapping of a Java failure to a neutral error), `GraalWatchdog`, `HeapGuard`;
+- JS binding: `GraalJSBinding` (the context, the loop's entry points, the host functions of `runtime.js`, the
+  CommonJS loader), `GraalBridge`, `GraalValues`, `GraalKernelModule`, `graal/runtime.js`; `GraalEngine` (the shared
+  `Engine` and the context options).
+
+```
+ComputerThread ──▶ Kernel.handleEvent ──▶ GraalJSMachine (host of one computer)
+                                            ├─ shared Engine (GraalEngine: one per JVM, the sandbox options)
+                                            ├─ the gate: processes run JS only while the computer thread lends its slot
+                                            ├─ event routing: parked host calls (TIMER / IO / YIELD), listeners per process
+                                            └─ GraalProcess (pid 0 = bios, then one per spawned process)
+                                                 Context + virtual thread + task queue (the process's loop)
+GraalWatchdog (one daemon thread) ──▶ Watchdog.check per kernel     HeapGuard (JFR + Old Gen) ──▶ Kernel.forceKill
+```
+
+Scheduling: **the computer thread lends its slot.** `handleEvent` routes the event (wakes the host calls parked
+for it, queues a task in every process that listens), opens the gate and waits until every process is quiescent: idle
+in its loop, or parked in a host call that waits for an event. A process takes the computer's `CpuPermit` for each
+task (fair, so one process of a computer runs JS at a time) and releases it when the task ends or it parks.
+- When the time slice is used up (`TimeoutState.isPaused()`, other computers waiting) or after half of
+  `TimeoutState.TIMEOUT`, the machine closes the gate (no new task starts), queues a `cc:js-tick` and returns `OK`: the
+  next event continues. A task already running finishes on its own thread: `handleEvent` waits 250 ms for it, and
+  one that runs longer goes on outside the computer's slot, bounded by the watchdog (waiting longer would keep the
+  next event, e.g. Ctrl+C, from the kernel until the watchdog ends the process). So one
+  `handleEvent` never comes near the computer-wide timeout, and the computer-wide `TimeoutState` abort does not fire
+  for a runaway process: the per-process watchdog ends only that process.
+- Everything that wakes a process comes through `handleEvent`: timers are `timer` events, main-thread tasks end with
+  `task_complete`, a `MethodResult.yield()` asks for a `cc:js-tick`. An idle computer costs nothing.
+- `Kernel.handleEvent` holds the root's permit only for a machine that runs on the caller's thread (Rhino); a machine
+  with threads of its own says so (`IMachine.ownsThreads()`).
+- `handleEvent` therefore returns with every process quiescent, as Rhino's does, so the engine tests that drive a
+  machine event by event run against both engines. The computer thread waits on a condition of its own (`quiet`),
+  signalled only when a process becomes quiescent or ends; processes wait on `changed`. Nothing is signalled while
+  everything is idle.
+- A new process creates its context only inside the computer's slot (gate open, permit held). A computer has at
+  most `CoreConfig.maxProcesses` processes (config `max_processes`, default 64); `spawn` beyond that throws `EAGAIN`.
+- No lost wake-ups: a process that is between a host call returning a `MethodResult` and parking records the timer /
+  IO events routed meanwhile (at most 64) and matches them when it parks; a timer is started and owned atomically.
+- A process that ends outside the slot (killed from outside) asks for a tick when it woke a `waitpid`; an ending
+  process counts as busy until it is gone, so `handleEvent` does not return while its parent is about to be woken.
+- A machine that failed between events (the watchdog stopping the root, the heap guard) asks for a tick, and
+  `handleEvent` of a closed machine returns the failure, so the computer shuts down instead of staying a zombie.
+
+The process (`GraalProcess`, the loop):
+- A Node-style loop on the process's virtual thread: take a task (an event for its listeners, a due timer, an
+  immediate, a promise settled by a host operation, a signal, the end), run it; GraalJS drains microtasks after each
+  task. Timers are game-tick timers (`MachineTimers`, `timer` events), as on Rhino; same-tick timers run in due order.
+- Node's exit rule: the process ends when its main code has run and the loop has no ref'd work: no ref'd timer, no
+  immediate, no pending `/promises` operation, no ref'd keep-alive handle (`internal/loop.handle`). Listeners of
+  native events do not keep it alive (Node semantics, as on Rhino).
+- A blocking host call parks the thread (it releases the permit) until the event it waits for arrives; the call then
+  takes the permit again and returns. So sync APIs work everywhere: in callbacks, in `async` functions, in promise jobs.
+- Ending: `process.exit(code)` runs the `'exit'` listeners synchronously (as Node does) and then closes the context
+  from inside (`close(true)`: nothing of the process runs any more, `catch` cannot stop it). An uncaught exception or
+  an unhandled rejection (`js.unhandled-rejections=handler`, at the end of the microtask drain, Node ≥ 15) ends the
+  process with exit code 1 and the error on its stderr; the `'exit'` listeners run first.
+- Signals: `terminate(signal)` interrupts the running JS (`Context.interrupt`, repeated from a helper thread while the
+  task still runs; a parked host call is woken and ends the process from inside, so no `catch` sees it) and the loop
+  then ends the process with 128 + n after its `'exit'` listeners (the kernel's `exiting`). A process that signals
+  itself runs its `'exit'` listeners at once and closes itself, like `process.exit`. A signal that arrives while the
+  `'exit'` listeners run interrupts them (the process ends with that signal's code).
+- `SIGKILL` and `close()` (the watchdog's hard step, the heap guard) run **no** listener, `catch` or `finally`: the
+  process thread closes its own context (`close(true)` from inside a parked call, after an interrupt of running JS,
+  or when its loop wakes). Only if the running JS does not stop within 2 s is the context closed from outside.
+  `signal(signal)` queues a task that runs `process.on(signal)` listeners. `stop()` holds the queue and keeps a woken
+  host call parked; JS that is running finishes its current task first (GraalJS cannot suspend at a safepoint we
+  control; Rhino cannot either). `resume()` releases what was held, in order.
+- When a process ends, the runtime calls `Kernel.exit` and wakes its `waitpid` callers; the parent learns the code.
+
+The host bridge (`GraalBridge`, `GraalValues`; the conditions of GATES gate 1):
+- Native modules (`IComputerAPI`) and returned objects with script methods (`@ScriptFunction`, `IDynamicObject`,
+  `ObjectProperties`) become plain JS objects whose functions are JS arrow functions around the host function
+  (`new` on them is "not a constructor"); no host object or `ProxyExecutable` reaches a script.
+- A `MethodResult` with a destination parks the thread (TIMER: the timer's id, IO: the event filter, YIELD: the next
+  tick). The `ICallback` runs on the process's own thread with the permit held, never on the computer thread (it may
+  touch the process's values); a new `MethodResult` with a callback parks again. `@ScriptFunction(mainThread = true)`
+  is such a result already (`task_complete`). Arguments of a call whose work leaves the process thread
+  (`IArguments.escapes()`, e.g. main-thread methods) are converted to Java at once, so no GraalJS value is read on
+  another thread; functions among them are dropped.
+- Each `x` also exists as `x/promises`: the same functions returning promises, settled by a task of the process's
+  loop when the operation completes; objects returned through it get promise methods.
+- Errors: one mapping point, `NativeError.of(Throwable)` → name, message and extra fields; the binding only turns
+  that into a JS error (`GraalBridge.errorValue`), for native methods and the runtime's host functions alike. A
+  `ScriptException` becomes a JS `Error` with its message and extra properties (`code`, …), thrown at the call site
+  with `Value.throwException`; any other `Throwable` is logged and becomes `Error("Internal error in native
+  method")`: no Java class name or message (also for `Error`s other than `StackOverflowError`, which becomes a
+  `RangeError`). GraalJS's own exceptions passing through (an interrupt, a cancel, a JS error from a callback) and
+  `VirtualMachineError`s are rethrown unchanged. A failed parked call throws at its call site (no `JSCallShim`).
+- Nesting: host calls nested more than 64 deep in one process (JS → host → JS → …) throw
+  `RangeError: Maximum call stack size exceeded`, before a Java `StackOverflowError` can happen in Truffle's frames.
+- Values, as `JSValues` does for Rhino: numbers as `Long` when integral else `Double`, JS arrays as `ArrayTable`
+  (1-based `Long` keys; now a public class shared by both engines, so modem messages between a Rhino and a GraalJS
+  computer keep their shape), objects as `JSTable` (own enumerable data properties, no getter runs; cycles and depth >
+  128 are a `ScriptException`, as on Rhino), binary data (`ArrayBuffer`, typed arrays, `DataView`) as a read-only
+  `ByteBuffer` copy, a function as an opaque callback only as an argument itself (nested in an object or array it is
+  dropped, so no function of one process reaches another, e.g. through a modem). Back: `byte[]` / `ByteBuffer` →
+  `Uint8Array` (base64 through `Uint8Array.fromBase64`), records → objects (component names), maps → objects,
+  collections / arrays / `ArrayTable` → arrays, enums (`name()`), `void` → `undefined`, `null` → `null`
+  (`undefinedIfNull` honoured), objects with script methods → plain objects of wrapped functions (remembered in a
+  `WeakMap`, so such a handle passed back, e.g. a TTY stream as a child's stdout, finds its Java object again). A
+  GraalJS value of another context is never handed back (it becomes `undefined`). The function handle is no record,
+  so Rhino's record conversion cannot read it either when it reaches a Rhino computer (a modem message).
+- Scripts cannot steer the conversion: `runtime.js` captures the intrinsics it uses (`Reflect.apply`, `Array.isArray`,
+  `Object.keys`, `Object.defineProperty`, `Promise`, `Map`, `WeakMap`, `Uint8Array`, …) before any script runs,
+  binary data is recognised and sized by the engine, not by a script-visible `byteLength` or `instanceof` (an
+  `ArrayBuffer` through the interop buffer, `hasBufferElements` / `getBufferSize`; a typed array or `DataView` through
+  `ArrayBuffer.isView` and the captured intrinsic `buffer` / `byteOffset` / `byteLength` getters, then its buffer) and
+  refused above `jsMaxArrayBufferSize`, and objects made for scripts
+  get their keys defined (`Object.defineProperty`), so a `__proto__` key stays a key and no prototype setter runs.
+  Native module objects have a null prototype.
+
+The sandbox (`GraalEngine`; **decided by the user (2026-12-08): `SandboxPolicy.TRUSTED` plus our own hardening**,
+because GraalJS 25.6.5.1 refuses the limit options, `js.timezone` and the `js.*-builtin` switches under
+`CONSTRAINED`): `HostAccess.NONE`, no host class lookup or loading, `IOAccess.NONE`, no threads, processes, native
+access, polyglot access, environment or inner-context options; `out` / `err` go to the log. Off: `js.print`,
+`js.load`, `js.console`, `js.polyglot-builtin`, `js.polyglot-evalfile`, `js.agent-can-block`,
+`js.java-package-globals`. Pinned: `js.locale=en-US`, `js.timezone=UTC`. From `CoreConfig`:
+`js.string-length-limit` (`jsMaxStringLength`), `js.max-typed-array-length` (`jsMaxArrayBufferSize`),
+`js.max-apply-argument-length` (500 000, as on Rhino). `js.graal-builtin` stays on only so that the runtime can take
+`Graal.setUnhandledPromiseRejectionHandler` before it deletes `Graal`, `Java` and the other non-standard globals.
+`SandboxSuite` (the escape suite of gate 1, now a JUnit test against the real bridge) checks all of it.
+
+Watchdog and limits:
+- `GraalWatchdog`: one daemon platform thread checks every live GraalJS kernel every 50 ms (`Watchdog.check`).
+  Soft (the permit held for `TimeoutState.TIMEOUT`): `interrupt()` — the running task is aborted and the process ends
+  with "Too long without yielding" (exit code 1). Hard (+ `ABORT_TIMEOUT`): `Kernel.forceKill` → `close(true)`. The
+  root process (the bios) running away stops the computer ("Too long without yielding"), as today.
+- A process whose context reports `resourceExhausted` (a host `OutOfMemoryError`, a stack overflow Truffle could not
+  turn into a `RangeError`) is closed at once.
+- Thread safety (the 18.1 review): every public method of `Kernel` is `synchronized`, so process threads, the
+  computer thread and the watchdog share the table safely. Lock order: kernel, then machine; runtime methods only
+  set state and wake threads. On Rhino nothing changes (the lock is uncontended), and the Rhino watchdog stays
+  unscheduled (`RhinoProcess.interrupt` / `close` still need the computer's context; `TimeoutState` + the safepoint
+  remain Rhino's watchdog until Rhino leaves in 18.7).
+- `HeapGuard` (best effort, #19; **decided by the user: a guard instead of a hard heap limit**): one per JVM, started
+  with the first GraalJS machine. JFR `jdk.ObjectAllocationSample` events (throttled) are kept for a sliding window of
+  10 s, per process thread and in total. Every 2 s the guard reads the old generation's usage after the last
+  collection (it sets no JVM threshold, which other tools may own). When that stayed ≥ 85 % of its maximum for 3
+  checks in a row, the process with the most sampled allocation in the window is killed like SIGKILL (the root: the
+  computer stops) — only if it allocated ≥ 16 MiB and the GraalJS processes made ≥ 25 % of all sampled allocation;
+  otherwise the pressure is not theirs and nobody is killed (no fallback victim). After a kill it waits until the
+  usage fell below 75 % or 10 s passed. Allocation is not retention, so a process that churns garbage can be killed
+  instead of the one that leaks; without JFR the guard is off (logged).
+
+Modules (the smallest loader; the CJS-or-ESM decision is 18.3): every process has a CommonJS `require` over the
+computer's file system (relative and absolute paths, `.js`, `index.js`, `require.paths` = `/rom/lib`, a module cache
+per process) and the native modules: the computer's APIs (`internal/*` and their `/promises`), `babel-helpers`
+(the same generated source as on Rhino, so the lowered ROM loads unchanged), and the GraalJS engine modules:
+- `internal/events` (`on` / `once` / `off` / `listenerCount` / `emit` / `queueMicrotask` / `setImmediate` /
+  `clearImmediate`): native events reach a process only while it listens; `emit` gives listeners of the same process
+  the arguments by reference and those of other processes a copy (converted through Java like a native event, so a
+  function throws `DataCloneError`); native names are refused (`ERR_RESERVED_EVENT`).
+- `internal/loop` (`schedule` / `cancel` / `refresh` / `ref`, `handle` / `handleRef` / `handleClose`): the primitives
+  of the ROM's `timers`. The job-context functions (`setContext`, `exitContext`, `post`, `stopContext`, …) and
+  `waitIdle` do not exist: a process is a context now (18.5 rewrites their ROM users).
+- `internal/kernel`: `kill`, `killGroup`, `info`, `list`, `pid`, `handleSignals`, plus `spawn({ program, argv, cwd,
+  env, stdout, stderr, session, group, pgid })` → pid (create, start and run a program as a process), `waitpid(pid)` →
+  `{ code, signal }` (parks; also in `internal/kernel/promises`; only the parent may wait, others get `ECHILD`; the
+  statuses of a process's children go when it ends, at most 256 unreaped are kept) and `setOutput(stream)` (the caller's stdout and
+  stderr; the in-game bios points the root at the first console). The rest of the 18.1 table functions (foreground,
+  sessions for TTYs) follow with the ROM in 18.5.
+- `parallel`, `async.unwrap`, `tslib` and the Rhino blocking checks do not exist on GraalJS (18.5 removes their users).
+
+The globals of a process (`graal/runtime.js`, until the ROM's `internal/globals` takes over in 18.5): `require`,
+`process` (`pid`, `ppid`, `argv`, `env`, `cwd()`, `exit`, `exitCode`, `on` / `once` / `off` for `'exit'` and signals,
+`kill`, `nextTick`, `stdout` / `stderr` with `write`), `console` (`log` / `info` / `warn` / `error` / `debug`),
+`setTimeout` & co. (with `ref` / `unref` / `hasRef` / `refresh`), `setImmediate` / `clearImmediate`,
+`queueMicrotask`. A process's stdout / stderr are what its parent passed: a native stream with `write` (e.g. a TTY's),
+the parent's own (`'inherit'`, the default), or nothing (`'ignore'`); the root's go to the log until the bios calls
+`setOutput`. A write to a full pipe is dropped (streams with back-pressure come with the ROM in 18.5).
+
+The bios: engine tests hand the machine their bios, which runs as pid 0. In the game the ROM's `bios.js` cannot run
+on GraalJS before 18.5, so the `graaljs` factory boots a small GraalJS bios instead (as the prototype did): it
+activates the screen and runs `/startup.js` from the computer's drive as a process on the first console; Ctrl+C and
+the terminate button send it `SIGINT`.
+
+Packaging (option C of gate 3, decided): NeoForge stores the GraalJS jars as resources under
+`META-INF/cc-rhino/graaljs/` and `GraalJSLoader` loads GraalJS in a class loader of its own (child-first for GraalJS
+packages the boot layer lacks, `META-INF/services` only from our jars); Fabric puts them on the class path (jar-in-jar).
+`-PgraaljsIsolated=false` falls back to jar-in-jar on NeoForge (with `-PgraaljsForGraalVM` for a GraalVM JDK);
+`-PgraaljsVersion` builds against another GraalJS; `-PgraalvmHome` runs `runGametestGraal` on a GraalVM. Version: the
+newest GraalJS, 25.6.5.1 (decided). The startup diagnostic logs the engine, the Truffle runtime and why there is no
+JIT. The machine's own package (`core.engine.graal`) is loaded by the isolating loader and uses only public API of the
+rest of the mod.
+
+Defaults taken (no user decision needed):
+- The computer thread lends its slot (above) instead of letting processes run freely on the carrier pool: the
+  `ComputerThread` budget stays the knob for how much JS a server runs.
+- In 18.2 a GraalJS process has the engine's globals, not the ROM's (`internal/globals`, `process.ts`, `internal/tty`
+  build on Rhino's job contexts and green threads); the ROM programs and the shell run on GraalJS from 18.5 on.
+- The FS callbacks (`fs.readFile(path, cb)`) build Rhino values directly (`FSAPI.withCallback`): on GraalJS they throw
+  until 18.5 (the ROM's `fs` wrapper can implement them over `fs/promises`); the sync and promise flavours work.
+- The `internal/*` restriction of #78 is not enforced on GraalJS yet; it moves into the 18.3 loader.
+- `process_start` / `process_end` events are not emitted on GraalJS (the ROM emits them on Rhino); `waitpid` replaces
+  them for the parent.
+- A process blocked in a sync call runs nothing else (Node's semantics): its listeners of other events run after the
+  call returns, where on Rhino they run meanwhile in other green threads (`JSConcurrentEventTest` pins both orders).
+- Engine tests (`JSBlockingAPITest`, `JSConcurrentEventTest`, `JSEventBridgeTest`, `JSObjectPropertiesTest`,
+  `JSRequireTest`, `JSValuesTest`) run on both engines (`@ParameterizedClass`). Rhino only: the #78 tests of
+  `JSRequireTest` (`internal_modules_are_for_rom_library_code_only`, `rom_library_code_must_be_on_the_rom_mount`,
+  `hidden_internal_names_resolve_like_any_bare_name`; 18.3) and `programs_cannot_patch_the_helpers_rom_code_uses`
+  (`tslib`). Rhino only, as they test Rhino's machinery or the ROM's job model: `JSAbortTest`, `JSSafePointTest`,
+  `JSResourceLimitTest`, `JSSandboxTest`, `JSRhinoFeatureTest`, `JSTypeScriptAsyncTest` (Rhino's continuations,
+  limits, sandbox and lowering; their GraalJS counterparts are `GraalJSSandboxTest` and `GraalJSProcessTest`),
+  `JSParallelTest`, `JSPromisesTest`, `JSTimersTest`, `JSEventEmitTest`, `JSEventLoopTimingTest`, `JSFsAPITest`
+  (FS callbacks), `JSMachineTest`, `JSKernelModuleTest` (the Rhino `internal/kernel`) and the `Stdio*` tests (18.5).
+
+- [x] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
+  immediates, I/O completions and signals; Node's exit rules (the loop is empty).
+- [x] The host bridge:
+  - `@ScriptFunction` methods handed out wrapped in JS functions, never as a raw `ProxyExecutable`;
+  - `MethodResult` and main-thread tasks park the virtual thread;
+  - `Throwable` mapped to JS errors without Java names or messages (`Value.throwException`; no `JSCallShim`);
+  - binary data as `Uint8Array`, records and objects;
+  - a nesting limit for host calls.
+- [x] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
+- [x] The sandbox of GATES gate 1 (`TRUSTED` + our hardening, see above), the limit options from `CoreConfig`;
+  `SandboxSuite` in the tests.
+- [x] The watchdog on its own thread (found in the 18.1 review; harmless on Rhino, where nothing schedules it):
   - `Watchdog.check` reads `Kernel.process()` (a plain `TreeMap`) from another thread: make the table safe to read
     there (a concurrent map, or the kernel's own lock), as `CpuPermit.hold()` already is;
   - `RhinoProcess.interrupt` / `close` need the computer's context (`Context.getCurrentContext()`): the GraalJS
     runtime must do both from any thread (`Context.close(true)`, an interrupt), and a Rhino watchdog would have to
-    post them onto the computer thread.
-- [ ] Respect the Phase 19 boundaries ("Already in Phase 18"): no language in the kernel, host parts kept apart from
-  the JS binding, plain values across threads and processes, one error mapping.
+    post them onto the computer thread;
+  - soft = `interrupt`, hard = `close(true)`, and close a process whose context reported `resourceExhausted`.
+- [x] The CPU permit per process.
+- [x] The best-effort heap guard (#19).
+- [x] Packaging (option C) and the startup diagnostic; GraalJS 25.6.5.1.
+- [x] A GraalJS test harness running programs as kernel processes; the engine tests on both engines where they apply.
+- [x] The 18.2 fixes add no language dependency (Phase 19, "Already in Phase 18"): `core.kernel` talks to a process
+  only through `ProcessRuntime` and has no polyglot or JS type or hook; the host (`GraalJSMachine`, `GraalProcess`,
+  `GuestRuntime`, `NativeError`, `GraalWatchdog`, `HeapGuard`) imports no `org.graalvm.polyglot` and touches no guest
+  value, the binding is `GraalJSBinding` + `GraalBridge` + `GraalValues` + `runtime.js` (19.2 moves the host, it
+  does not rewrite it); main-thread arguments are plain Java values converted on the process's thread; errors have
+  one mapping point (`NativeError`); values between processes are plain copies (`system.emit` refuses functions with
+  `DataCloneError`, data drops them, a function handle never reaches another process); no new flag on
+  `@ScriptFunction`. The machine still names its binding in two places (`newGuest`, the bios), which 19.1's registry
+  replaces.
+  - `runtime.js`: everything at the host boundary (value conversion, handles, errors, the promises of host
+    operations) uses intrinsics captured before any program ran. The interim Node globals it defines until 18.5
+    (listener lists, timers, the `require` cache, `console` formatting) still call ordinary built-ins: a program that
+    patches them only breaks itself. They go with 18.5, when the ROM's `internal/globals` takes over; what stays in
+    the binding then must keep to captured intrinsics.
+- [x] The review of `cd59dc780` (2026-12-08), each fix with a test (`GraalJSProcessTest`, `GraalJSSandboxTest`,
+  `graal/GraalJSMachineTest`, `graal/HeapGuardTest`, gametest `graaljs_test.interrupt`; CI runs `runGametestGraal`):
+  - main-thread methods read GraalJS values on the server thread → `escapes()` converts eagerly;
+  - `SIGKILL` ran `'exit'` listeners, a process stuck in them could not be killed → the semantics above;
+  - busy hand-over between the computer thread and idle processes → the `quiet` condition;
+  - script-controlled sizes and intrinsics during conversion, forged handles → captured intrinsics, interop buffers;
+  - functions nested in values crossed into other processes → dropped, foreign values refused;
+  - lost wake-ups, context creation outside the slot, no process limit → see Scheduling; a task still running
+    when the gate closes gets 250 ms, then runs on outside the slot until the watchdog ends it (deliberate, above);
+  - the heap guard's window, fallback victim, trigger and JVM thresholds → the policy above;
+  - only `Exception` caught; zombie machines; `waitpid` stealing / never reaping; `[[Set]]` on result objects; no
+    Ctrl+C in the GraalJS bios; I/O callbacks on the computer thread → fixed as described above.
+  - Left as is: `MainThreadContext` still words a host exception as "Java Exception Thrown" (shared with Rhino; the
+    GraalJS cause, values read off-thread, is gone). The watchdog's budget is per task, as on Rhino per event: a
+    process that yields between tasks starts a new budget, but it also gives up the permit in between.
 
 ### 18.3 — Modules
 - [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.
@@ -1416,6 +1665,11 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
 
 ### 18.6 — Limits, tests, docs
 - [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.
+- [ ] Size and publishing (found in the 18.2 review): the mod jars grew to ~34 MB (Forge / Fabric) for the 12 GraalJS
+  jars (67 MiB uncompressed). The published `:core` POM pulls GraalJS (`implementation(polyglot)` + `runtimeOnly`
+  of the bundle) into every addon that depends on it; decide whether it becomes optional (a separate artifact or
+  `compileOnly` + the loader) before release. On Fabric the jars are on the class path, where another mod bundling
+  Truffle / GraalJS of a different version clashes.
 - [ ] Re-baseline the engine tests (≈ 180), `JSSandboxTest`, the TS stdio suites and the gametests. Run the
   benchmarks against the real mod.
 - [ ] A performance guide (loader, JDK, GraalVM version matching); part of #51.

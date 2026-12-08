@@ -26,8 +26,12 @@ import java.util.function.IntSupplier;
  * {@link dev.averagewebdev.ccrhino.core.engine.MachineEnvironment#kernel()}; ROM library code through the native module
  * {@code internal/kernel}.
  * <p>
- * Everything but {@link #close} and the {@link CpuPermit} runs on the thread that runs the computer: on Rhino inside
- * the machine's execution, so a runtime can act on the context at once.
+ * A machine may run every process on the thread that runs the computer, inside its execution, so a runtime can act at
+ * once; or give each process a thread of its own ({@link IMachine#ownsThreads()}). Then the processes call the kernel
+ * from their own threads, the computer thread routes input and the watchdog reads the table from a thread of its own:
+ * every method that reads or changes
+ * the process model is {@code synchronized} (the kernel's lock). The lock is taken before any lock of the engine, and a
+ * {@link ProcessRuntime} only records what to do and wakes threads, so it never waits under it.
  */
 public final class Kernel {
     /** The root process: the bios and the OS. It cannot be signalled. */
@@ -109,6 +113,8 @@ public final class Kernel {
     public MachineResult handleEvent(@Nullable String event, @Nullable Object @Nullable [] arguments) {
         var machine = this.machine;
         if (machine == null) return MachineResult.GENERIC_ERROR;
+        // A machine whose processes have threads of their own takes the permit per process.
+        if (machine.ownsThreads()) return machine.handleEvent(event, arguments);
         // On Rhino one thread runs the whole computer for each event, as the root process (see CpuPermit).
         if (!permit.tryAcquire(ROOT)) return MachineResult.error("The computer is already running");
         try {
@@ -136,7 +142,7 @@ public final class Kernel {
     // ── The process table ──────────────────────────────────────────────────────────
 
     /** Create a process (not started yet) as a child of {@code parentPid}: by default in its group, session and TTY. */
-    public int spawn(int parentPid, Spawn request) {
+    public synchronized int spawn(int parentPid, Spawn request) {
         var parent = table.getOrDefault(parentPid, root);
         var pid = nextPid++;
         var tty = parent.tty();
@@ -165,7 +171,7 @@ public final class Kernel {
     }
 
     /** The process is starting: it is in the table from now on, and uses its TTY. */
-    public boolean start(int pid) {
+    public synchronized boolean start(int pid) {
         var process = created.remove(pid);
         if (process == null) return false;
         process.markStarted();
@@ -180,7 +186,7 @@ public final class Kernel {
      *
      * @return The signal it was killed with before it could run (its code must not run), or {@code null}.
      */
-    public @Nullable Signal attach(int pid, ProcessRuntime runtime) {
+    public synchronized @Nullable Signal attach(int pid, ProcessRuntime runtime) {
         var process = table.get(pid);
         if (process == null || pid == ROOT) return null;
         process.setRuntime(runtime);
@@ -194,7 +200,7 @@ public final class Kernel {
      * do not run any more); a signal it does not catch whose default action ends a process still ends the exit
      * listeners, but is never kept pending.
      */
-    public void exiting(int pid) {
+    public synchronized void exiting(int pid) {
         var process = table.get(pid);
         if (process == null || pid == ROOT || process.exiting()) return;
         var wasStopped = process.stopped();
@@ -208,7 +214,7 @@ public final class Kernel {
      *
      * @return The id of the TTY no running process uses any more because of this, or -1.
      */
-    public int exit(int pid) {
+    public synchronized int exit(int pid) {
         if (pid == ROOT) return -1;
         var process = table.remove(pid);
         if (process == null) {
@@ -229,37 +235,37 @@ public final class Kernel {
     }
 
     /** The running process {@code pid} (the root included), or {@code null}. */
-    public @Nullable KernelProcess process(int pid) {
+    public synchronized @Nullable KernelProcess process(int pid) {
         return table.get(pid);
     }
 
     /** The process {@code pid}, running or created and not started yet, or {@code null}. */
-    public @Nullable KernelProcess lookup(int pid) {
+    public synchronized @Nullable KernelProcess lookup(int pid) {
         var process = table.get(pid);
         return process != null ? process : created.get(pid);
     }
 
     /** The running processes, in pid order. */
-    public List<KernelProcess> processes() {
+    public synchronized List<KernelProcess> processes() {
         return List.copyOf(table.values());
     }
 
-    public void setCwd(int pid, String cwd) {
+    public synchronized void setCwd(int pid, String cwd) {
         var process = lookup(pid);
         if (process != null) process.setCwd(cwd);
     }
 
-    public void setArgv(int pid, List<String> argv) {
+    public synchronized void setArgv(int pid, List<String> argv) {
         var process = lookup(pid);
         if (process != null) process.setArgv(argv);
     }
 
-    public void setService(int pid, @Nullable String service) {
+    public synchronized void setService(int pid, @Nullable String service) {
         var process = lookup(pid);
         if (process != null) process.setService(service);
     }
 
-    public void setBackground(int pid, boolean background) {
+    public synchronized void setBackground(int pid, boolean background) {
         var process = lookup(pid);
         if (process != null) process.setBackground(background);
     }
@@ -267,19 +273,19 @@ public final class Kernel {
     // ── TTYs ───────────────────────────────────────────────────────────────────────
 
     /** The foreground process group of {@code tty}, or {@code null} if no session controls it. */
-    public @Nullable Integer foreground(int tty) {
+    public synchronized @Nullable Integer foreground(int tty) {
         var state = control.get(tty);
         return state == null ? null : state.foreground;
     }
 
     /** Make {@code pgid} the foreground process group of {@code tty} (tcsetpgrp), within its session. */
-    public void setForeground(int tty, int pgid) {
+    public synchronized void setForeground(int tty, int pgid) {
         var state = control.get(tty);
         if (state != null) state.foreground = pgid;
     }
 
     /** Whether a running process has {@code tty} as its controlling terminal. */
-    public boolean inUse(int tty) {
+    public synchronized boolean inUse(int tty) {
         return users.getOrDefault(tty, 0) > 0;
     }
 
@@ -287,7 +293,7 @@ public final class Kernel {
      * Whether what is typed on {@code tty} reaches the process {@code pid}: only processes of its foreground group get
      * it (and those that do not have it as their controlling terminal, or that the kernel does not know).
      */
-    public boolean acceptsInput(int tty, int pid) {
+    public synchronized boolean acceptsInput(int tty, int pid) {
         var state = control.get(tty);
         if (state == null) return true;
         var process = table.get(pid);
@@ -297,12 +303,12 @@ public final class Kernel {
     // ── Signals ────────────────────────────────────────────────────────────────────
 
     /** Called with a pid when a process stops or continues (job control waits for it). */
-    public void onStateChange(@Nullable IntConsumer listener) {
+    public synchronized void onStateChange(@Nullable IntConsumer listener) {
         stateListener = listener;
     }
 
     /** Whether the process {@code pid} listens to {@code signal} ({@code process.on}), replacing its default action. */
-    public void catchSignal(int pid, Signal signal, boolean caught) {
+    public synchronized void catchSignal(int pid, Signal signal, boolean caught) {
         var process = table.get(pid);
         if (process != null) process.setCaught(signal, caught);
     }
@@ -315,7 +321,7 @@ public final class Kernel {
      *
      * @return Whether there was such a running process (the root never is).
      */
-    public boolean kill(int pid, Signal signal) {
+    public synchronized boolean kill(int pid, Signal signal) {
         var process = table.get(pid);
         if (process == null || pid == ROOT) return false;
         if (process.exiting()) {
@@ -350,7 +356,7 @@ public final class Kernel {
      *
      * @return Whether the group had a running process.
      */
-    public boolean killGroup(int caller, int pgid, Signal signal) {
+    public synchronized boolean killGroup(int caller, int pgid, Signal signal) {
         var members = new ArrayList<Integer>();
         for (var process : table.values()) {
             if (process.pgid() == pgid && process.pid() != ROOT) members.add(process.pid());
@@ -394,7 +400,7 @@ public final class Kernel {
     }
 
     /** End {@code pid} at once without running its code (the watchdog's hard action), as {@code SIGKILL}. */
-    public void forceKill(int pid) {
+    public synchronized void forceKill(int pid) {
         var process = table.get(pid);
         if (process == null || pid == ROOT) return;
         var runtime = process.runtime();
@@ -405,12 +411,12 @@ public final class Kernel {
     // ── Input ──────────────────────────────────────────────────────────────────────
 
     /** From now on Ctrl+C and Ctrl+Z are signals for a TTY's foreground group (the OS calls it at boot). */
-    public void handleSignals() {
+    public synchronized void handleSignals() {
         signalsHandled = true;
     }
 
     /** Whether the OS handles Ctrl+C itself (otherwise the engine makes blocked calls throw "Terminated"). */
-    public boolean signalsHandled() {
+    public synchronized boolean signalsHandled() {
         return signalsHandled;
     }
 
@@ -421,7 +427,7 @@ public final class Kernel {
      *
      * @return Whether the kernel acted on it.
      */
-    public boolean routeInput(String event, @Nullable Object @Nullable [] arguments) {
+    public synchronized boolean routeInput(String event, @Nullable Object @Nullable [] arguments) {
         if (!signalsHandled) return false;
         Signal signal;
         if (TERMINATE_EVENT.equals(event)) {
@@ -447,7 +453,7 @@ public final class Kernel {
      * share nothing (Phase 18): across processes events are copied (structured clones), within one they are passed by
      * reference, as in Node.
      */
-    public boolean sharesObjects(int fromPid, int toPid) {
+    public synchronized boolean sharesObjects(int fromPid, int toPid) {
         return fromPid == toPid;
     }
 }

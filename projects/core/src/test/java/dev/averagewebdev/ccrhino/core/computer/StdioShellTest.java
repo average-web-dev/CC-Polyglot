@@ -178,7 +178,8 @@ class StdioShellTest {
             x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeDrive("mnt/disk", bootable));
             x.getEnvironment().setPeripheral(ComputerSide.RIGHT, new FakeDrive("mnt/disk2", new MemoryMount().addFile("data.txt", "x")));
         })) {
-            h.waitForText("Boot Selection");
+            // The menu is drawn line by line: the footer comes last, so then every entry is on the screen.
+            h.waitForText("Enter boot");
             assertTrue(h.screen().contains("Rescue"), h.screen());
             assertFalse(h.screen().contains("mnt/disk2"), "a disk without boot.js is no entry: " + h.screen());
             h.key(KEY_DOWN);

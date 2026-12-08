@@ -17,7 +17,6 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class JSValues {
@@ -32,28 +31,6 @@ public final class JSValues {
     private static final Object IN_PROGRESS = new Object();
 
     private JSValues() {}
-
-    /** The Java representation of a JS object (or, as {@link ArrayTable}, a JS array) produced by {@link #toJava}. */
-    @SuppressWarnings("serial")
-    static class JSTable extends LinkedHashMap<Object, Object> {
-    }
-
-    /**
-     * The Java representation of a JS array: a {@link Map} with 1-based {@link Long} keys (holes and unconvertible
-     * elements are absent), which also remembers the array's length so {@link #toJs} can rebuild it as a JS array.
-     */
-    @SuppressWarnings("serial")
-    static final class ArrayTable extends JSTable {
-        private final long length;
-
-        ArrayTable(long length) {
-            this.length = length;
-        }
-
-        long length() {
-            return length;
-        }
-    }
 
     /**
      * Convert a Java/CC value to a Rhino JS value.

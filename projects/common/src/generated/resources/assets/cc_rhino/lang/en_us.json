@@ -96,6 +96,8 @@
   "gui.cc_rhino.config.execution.max_main_computer_time.tooltip": "The ideal maximum time a computer can execute for in a tick, in milliseconds.\nNote, we will quite possibly go over this limit, as there's no way to tell how\nlong a will take - this aims to be the upper bound of the average time.",
   "gui.cc_rhino.config.execution.max_main_global_time": "Server tick global time limit",
   "gui.cc_rhino.config.execution.max_main_global_time.tooltip": "The maximum time that can be spent executing tasks in a single tick, in\nmilliseconds.\nNote, we will quite possibly go over this limit, as there's no way to tell how\nlong a will take - this aims to be the upper bound of the average time.",
+  "gui.cc_rhino.config.execution.max_processes": "Maximum processes (GraalJS)",
+  "gui.cc_rhino.config.execution.max_processes.tooltip": "The maximum number of processes a computer running on GraalJS may run at once.\nStarting another one fails with EAGAIN.",
   "gui.cc_rhino.config.execution.pipe_capacity": "Pipe capacity (bytes)",
   "gui.cc_rhino.config.execution.pipe_capacity.tooltip": "How many characters a pipe between programs (or a virtual terminal's output)\nbuffers before its writer is held back. A pipe never holds more than four times\nthis; further writes are dropped.",
   "gui.cc_rhino.config.execution.tooltip": "Controls execution behaviour of computers. This is largely intended for\nfine-tuning servers, and generally shouldn't need to be touched.",

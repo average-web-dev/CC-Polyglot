@@ -8,6 +8,9 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -26,13 +29,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * nested or getter-bearing objects are rejected or handled without overflowing the Java stack (#20), and binary data
  * crosses as {@code Uint8Array} ⇄ {@link ByteBuffer} / {@code byte[]} (#66).
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSValuesTest {
+    @Parameter
+    String engine;
+
     /** Run a bios with the {@code probe} recorder and an {@code echo} module, asserting it finishes without error. */
-    private static List<Object> run(String bios) throws Exception {
+    private List<Object> run(String bios) throws Exception {
         return run(bios, Map.of());
     }
 
-    private static List<Object> run(String bios, Map<String, ApiMethod> extra) throws Exception {
+    private List<Object> run(String bios, Map<String, ApiMethod> extra) throws Exception {
         var rec = new JSMachineBuilder.Recorder();
         var echo = new HashMap<String, ApiMethod>(extra);
         echo.put("echo", (target, context, args) -> MethodResult.of(args.get(0)));
@@ -41,7 +49,7 @@ class JSValuesTest {
             .api(rec, rec.methods())
             .api("echo", echo)
             .bios("var probe = require('probe'); var e = require('echo');\n" + bios)
-            .build();
+            .build(engine);
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
@@ -314,14 +322,14 @@ class JSValuesTest {
         assertEquals(List.of(true, "1,254,254"), values);
     }
 
-    private static byte[] bytesOf(Object value) {
+    private byte[] bytesOf(Object value) {
         var buffer = assertInstanceOf(ByteBuffer.class, value);
         var bytes = new byte[buffer.remaining()];
         buffer.get(buffer.position(), bytes);
         return bytes;
     }
 
-    private static void assertContains(String actual, String expected) {
+    private void assertContains(String actual, String expected) {
         if (!actual.contains(expected)) {
             throw new AssertionError("Expected \"" + actual + "\" to contain \"" + expected + "\"");
         }

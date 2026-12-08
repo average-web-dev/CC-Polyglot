@@ -43,6 +43,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> jsMaxStackDepth;
     public static final ConfigFile.Value<Integer> jsMaxStringLength;
     public static final ConfigFile.Value<Integer> jsMaxArrayBufferSize;
+    public static final ConfigFile.Value<Integer> maxProcesses;
     public static final ConfigFile.Value<Integer> advancedConsoles;
     public static final ConfigFile.Value<Integer> pipeCapacity;
 
@@ -204,6 +205,12 @@ public final class ConfigSpec {
                     The maximum size in bytes of a JavaScript ArrayBuffer (including the buffers
                     behind typed arrays). Larger buffers throw a catchable RangeError.""")
                 .defineInRange("js_max_array_buffer_size", CoreConfig.jsMaxArrayBufferSize, 1024, Integer.MAX_VALUE);
+
+            maxProcesses = builder
+                .comment("""
+                    The maximum number of processes a computer running on GraalJS may run at once.
+                    Starting another one fails with EAGAIN.""")
+                .defineInRange("max_processes", CoreConfig.maxProcesses, 2, 4096);
 
             advancedConsoles = builder
                 .comment("""
@@ -453,6 +460,7 @@ public final class ConfigSpec {
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
         CoreConfig.jsMaxArrayBufferSize = jsMaxArrayBufferSize.get();
         CoreConfig.advancedConsoles = advancedConsoles.get();
+        CoreConfig.maxProcesses = maxProcesses.get();
         CoreConfig.pipeCapacity = pipeCapacity.get();
 
         // Update our log filter if needed.
