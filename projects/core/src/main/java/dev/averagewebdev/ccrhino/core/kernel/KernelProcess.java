@@ -27,6 +27,7 @@ public final class KernelProcess {
     private boolean background;
     private boolean stopped;
     private boolean started;
+    private boolean exiting;
     private boolean ended;
     private final Set<Signal> caught = EnumSet.noneOf(Signal.class);
     private @Nullable Signal pendingSignal;
@@ -97,6 +98,14 @@ public final class KernelProcess {
         return stopped;
     }
 
+    /**
+     * Its code has ended and it only runs its exit listeners ({@code process.on('exit')}) now: it cannot be stopped,
+     * and only signals that end it reach it.
+     */
+    public boolean exiting() {
+        return exiting;
+    }
+
     /** Whether it is in the process table: started and not ended yet. */
     public boolean running() {
         return started && !ended;
@@ -139,6 +148,12 @@ public final class KernelProcess {
     void markEnded() {
         ended = true;
         stopped = false;
+    }
+
+    void markExiting() {
+        exiting = true;
+        stopped = false;
+        pendingSignal = null;
     }
 
     boolean ended() {

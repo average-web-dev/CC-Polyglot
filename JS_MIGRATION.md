@@ -1301,10 +1301,11 @@ The native module **`internal/kernel`** (ROM library code only, #78; types hand-
 
 | Function | |
 |---|---|
-| `spawn({ argv, cwd, session?: { tty }, group?, pgid?, background? })` → `ProcessInfo` | A child of the calling process (see `createJob`), created but not started (not listed, cannot be signalled). |
+| `spawn({ argv, cwd, session?: { tty }, group?, pgid?, background? })` → `ProcessInfo` | A child of the calling process (see `createJob`), created but not started (not listed, cannot be signalled). A start that fails discards it with `exit(pid)` (the ROM's `discardJob`), which also gives up the TTY its new session took. |
 | `start(pid)` | It starts: in the table from now on, a user of its TTY. |
 | `self()` → pid | The calling process (0 = the root: bios, OS). |
 | `attach(pid)` | Bind the calling thread to the process (Rhino: `JSThread.pid`); throws the signal it was killed with before it ran. |
+| `exiting(pid)` | Its code has ended: bind the calling thread to run its `'exit'` listeners. It is no longer stopped, a pending signal is dropped; from now on only signals it does not catch that end a process reach it (they end the listeners) and none is kept pending. |
 | `exit(pid)` → tty id or −1 | The process has ended: out of the table; the TTY id when that released it. |
 | `info(pid)` / `list()` | `ProcessInfo` snapshots (pid order); `undefined` for an unknown pid. |
 | `pids()` / `pgid(pid)` / `isStopped(pid)` / `isBackground(pid)` | Cheap reads for the ROM's hot paths. |
@@ -1322,7 +1323,10 @@ objects, as in 18.2 (where it cannot):
 - `system.emit` passes its arguments by reference to listeners of the calling process (Node semantics) and as
   structured clones (the ROM's `structuredClone`, registered with `setCloner`) to listeners of every other process. A
   value that cannot be cloned (a function, a native object) throws `DataCloneError` from `emit`, as `postMessage`
-  does. Same for `system/promises.emit` and Java's `fireNow` (one conversion per process). Without a cloner
+  does: the clones for every listening process are made before any listener is taken (`once` listeners stay) or
+  runs. Same for `system/promises.emit` and Java's `fireNow` (one conversion per process). `dgram.send` clones its
+  message up front on every path (loopback and modems), so an uncloneable message fails the send with
+  `DataCloneError` whether or not another program listens. Without a cloner
   (engine tests without the ROM) references are passed as before.
 - Behaviour change, documented in `system.d.ts`: a listener in another program gets a copy, so mutating it does not
   reach the emitter, and frozen objects arrive unfrozen.
@@ -1368,6 +1372,12 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
   - binary data as `Uint8Array` views;
   - records and objects.
 - [ ] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
+- [ ] The watchdog on its own thread (found in the 18.1 review; harmless on Rhino, where nothing schedules it):
+  - `Watchdog.check` reads `Kernel.process()` (a plain `TreeMap`) from another thread: make the table safe to read
+    there (a concurrent map, or the kernel's own lock), as `CpuPermit.hold()` already is;
+  - `RhinoProcess.interrupt` / `close` need the computer's context (`Context.getCurrentContext()`): the GraalJS
+    runtime must do both from any thread (`Context.close(true)`, an interrupt), and a Rhino watchdog would have to
+    post them onto the computer thread.
 
 ### 18.3 — Modules
 - [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.

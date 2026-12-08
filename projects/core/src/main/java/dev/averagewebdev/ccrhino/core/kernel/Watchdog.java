@@ -47,10 +47,10 @@ public final class Watchdog {
 
     /** Look at the permit's holder at {@code now} ({@link System#nanoTime()}) and act. */
     public Verdict check(long now) {
-        var permit = kernel.permit();
-        var pid = permit.holder();
+        var hold = kernel.permit().hold();
+        var pid = hold.pid();
         if (pid == CpuPermit.NONE) return Verdict.NONE;
-        var since = permit.heldSince();
+        var since = hold.since();
         var held = now - since;
         if (held < softNanos) return Verdict.NONE;
         if (pid == Kernel.ROOT) return held >= hardNanos ? Verdict.ROOT : Verdict.NONE;

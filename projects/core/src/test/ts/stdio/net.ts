@@ -106,6 +106,12 @@ let [object] = wait(incoming);
 eq(JSON.stringify(object.list), '[1,"two",{"three":3}]');
 eq(object.data.length, 3);
 
+// what cannot be cloned is not sent, on any path (another program would get a structured clone)
+let cloneError = wait(new Promise<any>((resolve) => {
+    sender.send({ f() {} }, 5000, String(id), (error) => resolve(error));
+}));
+eq(cloneError?.name, 'DataCloneError');
+
 // a reply goes to the sender's port; the socket does not hear itself
 incoming = onceMessage(sender);
 receiver.send('pong', from.port, from.address);

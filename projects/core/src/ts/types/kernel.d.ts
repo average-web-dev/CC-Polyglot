@@ -54,6 +54,12 @@ interface KernelModule {
      * a signal that ended it before (its code must not run). A process stopped before is stopped now.
      */
     attach(pid: number): void;
+    /**
+     * The code of `pid` has ended; bind the calling thread to it to run its exit listeners. The process is no longer
+     * stopped, a signal still pending is dropped, and only signals it does not catch that end a process reach it from
+     * now on (they end the exit listeners). Throws nothing.
+     */
+    exiting(pid: number): void;
     /** The process has ended: out of the table. Returns the id of the TTY this released (no process uses it), or -1. */
     exit(pid: number): number;
     /** A frozen snapshot of a running process, or undefined. */

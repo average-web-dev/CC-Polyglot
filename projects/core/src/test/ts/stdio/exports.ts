@@ -40,7 +40,7 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/internal/callable': ['object', ['callable']],
     '/rom/lib/internal/emitter': ['object', ['EventEmitter', 'errorMonitor']],
     '/rom/lib/internal/tty': ['object', ['CATCHABLE', 'CSI', 'Job', 'console', 'continueBackground', 'continueForeground',
-        'createJob', 'createVirtual', 'current', 'cursorColumn', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals',
+        'createJob', 'createVirtual', 'current', 'cursorColumn', 'discardJob', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals',
         'inUse', 'infoOf', 'kill', 'killGroup', 'processOf', 'processes', 'requestExit', 'root', 'run', 'runForeground',
         'setForeground', 'signalName', 'signalOf', 'signalsChanged', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait', 'waitAll',
         'waitForeground']],

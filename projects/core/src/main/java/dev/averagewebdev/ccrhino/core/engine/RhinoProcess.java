@@ -96,7 +96,7 @@ final class RhinoProcess implements ProcessRuntime {
     }
 
     @Override
-    public void close() {
-        terminate(Signal.SIGKILL);
+    public boolean close() {
+        return terminate(Signal.SIGKILL);
     }
 }

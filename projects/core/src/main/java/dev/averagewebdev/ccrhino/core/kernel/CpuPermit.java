@@ -20,8 +20,12 @@ public final class CpuPermit {
     public static final int NONE = -1;
 
     private final Semaphore semaphore = new Semaphore(1, true);
-    private volatile int holder = NONE;
-    private volatile long since;
+    /** Who holds the permit since when, published together (the watchdog reads it from another thread). */
+    private volatile Hold hold = new Hold(NONE, 0);
+
+    /** Who holds the permit ({@link #NONE}: nobody) since when ({@link System#nanoTime()}). */
+    public record Hold(int pid, long since) {
+    }
 
     /** Wait for the permit, then hold it for {@code pid}. */
     public void acquire(int pid) throws InterruptedException {
@@ -37,24 +41,29 @@ public final class CpuPermit {
     }
 
     private void taken(int pid) {
-        since = System.nanoTime();
-        holder = pid;
+        hold = new Hold(pid, System.nanoTime());
     }
 
     /** Give the permit up; {@code pid} must hold it. */
     public void release(int pid) {
+        var holder = hold.pid();
         if (holder != pid) throw new IllegalStateException("Process " + pid + " does not hold the CPU permit (" + holder + " does)");
-        holder = NONE;
+        hold = new Hold(NONE, 0);
         semaphore.release();
     }
 
     /** The process holding the permit, or {@link #NONE}. */
     public int holder() {
-        return holder;
+        return hold.pid();
     }
 
     /** When the current holder took the permit ({@link System#nanoTime()}). */
     public long heldSince() {
-        return since;
+        return hold.since();
+    }
+
+    /** The holder and since when, read at once (a watchdog on another thread never pairs one with the other's time). */
+    public Hold hold() {
+        return hold;
     }
 }

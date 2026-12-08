@@ -362,10 +362,18 @@ public final class EventLoop {
         return copy instanceof Scriptable array ? cx.getElements(array) : args;
     }
 
-    /** The structured clone of the argument array {@code args} (one JS array), for {@code system.emit}'s JS. */
-    Object cloneArgs(Context cx, Scriptable scope, Object args) {
-        var cloner = this.cloner;
-        return cloner == null ? args : cloner.call(cx, scope, scope, new Object[]{ args });
+    /**
+     * {@code args} for every process that listens to {@code event} (see {@link #argsFor}), made before any listener is
+     * taken or run: a value that cannot be cloned throws before anything happened, and {@code once} listeners stay.
+     */
+    private Map<Integer, Object[]> argsPerProcess(Context cx, Scriptable scope, String event, int from, Object[] args) {
+        var perProcess = new HashMap<Integer, Object[]>();
+        perProcess.put(from, args);
+        for (var entry : emitter.peek(event)) {
+            if (entry.owner().isDead()) continue;
+            perProcess.computeIfAbsent(entry.owner().effective().pid(), to -> argsFor(cx, scope, from, to, args));
+        }
+        return perProcess;
     }
 
     /**
@@ -911,7 +919,7 @@ public final class EventLoop {
     boolean dispatchNow(Context cx, Scriptable scope, String event, Object[] callerArgs) {
         var any = false;
         var from = currentPid();
-        var perProcess = new HashMap<Integer, Object[]>();
+        var perProcess = argsPerProcess(cx, scope, event, from, callerArgs);
         for (var entry : emitter.take(event)) {
             if (entry.owner().isDead()) continue;
             any = true;
@@ -948,12 +956,15 @@ public final class EventLoop {
      *   owner, from Java: like normal dispatch, it cannot block (it gets the usual "cannot be used inside callbacks
      *   run by native code" error) and an error fails its owner instead of reaching the caller.</li>
      * </ul>
-     * <p>When listeners of other processes than the caller's are among them, the array has a property {@code copy}: per
-     * listener the pid whose structured clone of the arguments it gets, or -1 for the caller's own values.
+     * <p>When listeners of other processes than the caller's are among them, the array has a property {@code args}: per
+     * listener the structured clone of {@code args} for its process (one per process), or {@code undefined} for the
+     * caller's own values. The clones are made before any listener is taken (see {@link #argsPerProcess}).
      */
-    Scriptable emitPlan(Context cx, Scriptable scope, String event) {
+    Scriptable emitPlan(Context cx, Scriptable scope, String event, Object[] args) {
         var caller = currentThread();
         var callerPid = caller.pid();
+        var perProcess = argsPerProcess(cx, scope, event, callerPid, args);
+        var cloned = new HashMap<Integer, Scriptable>();
         var listeners = new ArrayList<Object>();
         var copies = new ArrayList<Object>();
         var copying = false;
@@ -961,9 +972,10 @@ public final class EventLoop {
             if (entry.owner().isDead()) continue;
             var owner = entry.owner().effective();
             var ownerPid = owner.pid();
-            var copy = cloner != null && ownerPid != callerPid;
+            var ownerArgs = perProcess.computeIfAbsent(ownerPid, to -> argsFor(cx, scope, callerPid, to, args));
+            var copy = ownerArgs != args;
             copying |= copy;
-            copies.add(copy ? ownerPid : -1);
+            copies.add(copy ? cloned.computeIfAbsent(ownerPid, pid -> cx.newArray(scope, ownerArgs)) : Undefined.instance);
             if (isSelfOrAncestor(owner, caller)) {
                 listeners.add(entry.fn());
             } else {
@@ -973,7 +985,7 @@ public final class EventLoop {
             }
         }
         var plan = cx.newArray(scope, listeners.toArray());
-        if (copying) ScriptableObject.putProperty(plan, "copy", cx.newArray(scope, copies.toArray()));
+        if (copying) ScriptableObject.putProperty(plan, "args", cx.newArray(scope, copies.toArray()));
         return plan;
     }
 

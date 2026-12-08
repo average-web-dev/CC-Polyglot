@@ -33,6 +33,10 @@ public interface ProcessRuntime {
     /** The watchdog's soft action: abort the JS this process is running now, and only that. */
     void interrupt();
 
-    /** The watchdog's hard action: end the process at once, without running any of its code. */
-    void close();
+    /**
+     * The watchdog's hard action: end the process at once, without running any of its code.
+     *
+     * @return Whether there was running code to end (see {@link #terminate}).
+     */
+    boolean close();
 }

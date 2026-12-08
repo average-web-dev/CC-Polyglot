@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.core.kernel;
 
+import dev.averagewebdev.ccrhino.core.util.Nullability;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -54,8 +55,9 @@ class KernelTest {
         }
 
         @Override
-        public void close() {
+        public boolean close() {
             calls.add(pid + " close");
+            return running;
         }
     }
 
@@ -289,6 +291,62 @@ class KernelTest {
         kernel.forceKill(pid);
         kernel.forceKill(Kernel.ROOT);
         assertEquals(List.of(pid + " close"), calls);
+    }
+
+    @Test
+    void forceKillWithoutRunningCodeIsPending() {
+        var pid = kernel.spawn(Kernel.ROOT, spawn("prog"));
+        kernel.start(pid);
+        var runtime = new FakeRuntime(calls, pid);
+        kernel.attach(pid, runtime);
+        runtime.running = false;
+        kernel.forceKill(pid);
+        assertEquals(Signal.SIGKILL, kernel.attach(pid, runtime), "not lost");
+    }
+
+    @Test
+    void createdButNeverStartedIsDiscarded() {
+        var pid = kernel.spawn(Kernel.ROOT, session(5, "bash"));
+        assertEquals(Integer.valueOf(pid), kernel.foreground(5), "the new session controls the TTY");
+        assertEquals(-1, kernel.exit(pid));
+        assertNull(kernel.lookup(pid));
+        assertNull(kernel.foreground(5), "a discarded session gives the TTY up");
+        assertTrue(kernel.acceptsInput(5, Kernel.ROOT));
+    }
+
+    @Test
+    void exitingProcessesOnlyEnd() {
+        var changed = new ArrayList<Integer>();
+        kernel.onStateChange(changed::add);
+        var pid = kernel.spawn(Kernel.ROOT, spawn("prog"));
+        kernel.start(pid);
+        var runtime = new FakeRuntime(calls, pid);
+        kernel.attach(pid, runtime);
+        kernel.catchSignal(pid, Signal.SIGUSR1, true);
+        kernel.kill(pid, Signal.SIGSTOP);
+        runtime.running = false;
+        kernel.kill(pid, Signal.SIGTERM);
+        calls.clear();
+        changed.clear();
+
+        // Its code ended (killed while stopped); it runs its exit listeners now.
+        kernel.exiting(pid);
+        assertEquals("running", Nullability.assertNonNull(kernel.process(pid)).info().state(), "not stopped any more");
+        assertEquals(List.of(pid), changed, "waiters see it continue");
+        assertNull(kernel.attach(pid, runtime), "the pending signal was dropped");
+        calls.clear();
+
+        kernel.kill(pid, Signal.SIGSTOP);
+        kernel.kill(pid, Signal.SIGTSTP);
+        kernel.kill(pid, Signal.SIGUSR1);
+        kernel.kill(pid, Signal.SIGCONT);
+        assertEquals(List.of(), calls, "no stop, no listeners");
+        assertFalse(Nullability.assertNonNull(kernel.process(pid)).stopped());
+
+        kernel.kill(pid, Signal.SIGINT);
+        kernel.forceKill(pid);
+        assertEquals(List.of(pid + " terminate SIGINT", pid + " close"), calls, "ending signals end the exit listeners");
+        assertNull(kernel.attach(pid, runtime), "but are not kept pending");
     }
 
     @Test

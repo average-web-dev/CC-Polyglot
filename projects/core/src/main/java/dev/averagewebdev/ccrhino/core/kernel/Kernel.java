@@ -7,8 +7,6 @@ package dev.averagewebdev.ccrhino.core.kernel;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
 import dev.averagewebdev.ccrhino.core.engine.MachineResult;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,8 +30,6 @@ import java.util.function.IntSupplier;
  * the machine's execution, so a runtime can act on the context at once.
  */
 public final class Kernel {
-    private static final Logger LOG = LoggerFactory.getLogger(Kernel.class);
-
     /** The root process: the bios and the OS. It cannot be signalled. */
     public static final int ROOT = 0;
 
@@ -193,7 +189,22 @@ public final class Kernel {
     }
 
     /**
-     * The process has ended: out of the table; its session gives up its TTY.
+     * The process's code has ended (its result is known) and it runs its exit listeners now: it is no longer stopped,
+     * a signal still pending is dropped, and from now on stops and caught signals are ignored (its signal listeners
+     * do not run any more); a signal it does not catch whose default action ends a process still ends the exit
+     * listeners, but is never kept pending.
+     */
+    public void exiting(int pid) {
+        var process = table.get(pid);
+        if (process == null || pid == ROOT || process.exiting()) return;
+        var wasStopped = process.stopped();
+        process.markExiting();
+        if (wasStopped) changed(process);
+    }
+
+    /**
+     * The process has ended: out of the table; its session gives up its TTY. A process that was created and never
+     * started is discarded the same way (a failed start).
      *
      * @return The id of the TTY no running process uses any more because of this, or -1.
      */
@@ -201,7 +212,9 @@ public final class Kernel {
         if (pid == ROOT) return -1;
         var process = table.remove(pid);
         if (process == null) {
-            created.remove(pid);
+            var discarded = created.remove(pid);
+            var tty = discarded == null ? null : discarded.tty();
+            if (tty != null && control.get(tty) instanceof TtyControl state && state.session == pid) control.remove(tty);
             return -1;
         }
         process.markEnded();
@@ -305,6 +318,11 @@ public final class Kernel {
     public boolean kill(int pid, Signal signal) {
         var process = table.get(pid);
         if (process == null || pid == ROOT) return false;
+        if (process.exiting()) {
+            var ends = signal == Signal.SIGKILL || (signal.action() == Signal.Action.TERMINATE && !process.catches(signal));
+            if (ends) terminate(process, signal);
+            return true;
+        }
         var listening = process.catches(signal);
         switch (signal) {
             case SIGKILL -> terminate(process, signal);
@@ -344,7 +362,9 @@ public final class Kernel {
 
     private void terminate(KernelProcess process, Signal signal) {
         var runtime = process.runtime();
-        if (runtime == null || !runtime.terminate(signal)) process.setPendingSignal(signal);
+        var ended = runtime != null && runtime.terminate(signal);
+        // Nothing to end yet: the process gets the signal when it attaches (an exiting one has nothing left to run).
+        if (!ended && !process.exiting()) process.setPendingSignal(signal);
     }
 
     private void stop(KernelProcess process) {
@@ -378,11 +398,8 @@ public final class Kernel {
         var process = table.get(pid);
         if (process == null || pid == ROOT) return;
         var runtime = process.runtime();
-        if (runtime == null) {
-            process.setPendingSignal(Signal.SIGKILL);
-        } else {
-            runtime.close();
-        }
+        var ended = runtime != null && runtime.close();
+        if (!ended && !process.exiting()) process.setPendingSignal(Signal.SIGKILL);
     }
 
     // ── Input ──────────────────────────────────────────────────────────────────────
@@ -418,11 +435,8 @@ public final class Kernel {
         if (tty == 0) tty = visibleTty.getAsInt();
         var state = control.get(tty);
         if (state == null) return false;
-        try {
-            killGroup(ROOT, state.foreground, signal);
-        } catch (RuntimeException e) {
-            LOG.error("Delivering {} to process group {} failed", signal, state.foreground, e);
-        }
+        // A failure of the runtime (an abort of the engine) is the engine's to handle.
+        killGroup(ROOT, state.foreground, signal);
         return true;
     }
 

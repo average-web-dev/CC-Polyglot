@@ -438,7 +438,13 @@ kernel.onSignal((pid, signal) => {
 });
 kernel.onStateChange((pid) => {
     let job = table.get(pid);
-    if (job !== undefined) notify(job);
+    if (job === undefined) return;
+    // Called while the kernel delivers a signal (Ctrl+Z, kill): a failure here is reported, the signal still counts.
+    try {
+        notify(job);
+    } catch (error: unknown) {
+        terminal.stderr.write(formatError('<signal>', error) + '\n');
+    }
 });
 
 /**
@@ -562,7 +568,8 @@ function emitExit(job: Job, result: JobResult): JobResult {
     try {
         parallel.waitForAll(() => {
             loop.setContext(job, job.tty?.handle.getId() ?? 0);
-            kernel.attach(job.id);
+            // Not stopped any more, and a signal sent after the code ended does not change this result.
+            kernel.exiting(job.id);
             for (let listener of listeners) listener(result.code);
         });
     } catch (e: unknown) {
@@ -594,9 +601,20 @@ function body(job: Job, resolved: string, args: string[]): void {
 export function start(job: Job, resolved: string, args: string[]): void {
     table.set(job.id, job);
     kernel.start(job.id);
-    if (ownsTerminal(job)) takeTerminal(job);
-    announce(job, infoOf(job));
-    parallel.spawn(() => supervise(job, resolved, args));
+    try {
+        if (ownsTerminal(job)) takeTerminal(job);
+        announce(job, infoOf(job));
+        parallel.spawn(() => supervise(job, resolved, args));
+    } catch (error: unknown) {
+        if (job.savedModes !== null && job.tty !== null) applyModes(job.tty, job.savedModes);
+        endJob(job, { code: 1, error });
+        throw error;
+    }
+}
+
+/** Forget `job`, created with createJob() and never started (its start failed): it gives up its group and session. */
+export function discardJob(job: Job): void {
+    if (!table.has(job.id) && job.result === undefined) kernel.exit(job.id);
 }
 
 function supervise(job: Job, resolved: string, args: string[]): void {

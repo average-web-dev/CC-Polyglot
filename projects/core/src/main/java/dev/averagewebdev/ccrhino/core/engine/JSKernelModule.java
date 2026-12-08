@@ -121,6 +121,13 @@ final class JSKernelModule {
             if (pending != null) throw new JavaScriptException(RhinoProcess.signalError(c, scope, pending), null, 0);
             return Undefined.instance;
         });
+        put(cx, module, "exiting", (c, args) -> {
+            var pid = integer(args, 0);
+            if (kernel.process(pid) == null || pid == Kernel.ROOT) return Undefined.instance;
+            kernel.exiting(pid);
+            loop.currentThread().pid = pid;
+            return Undefined.instance;
+        });
         put(cx, module, "exit", (c, args) -> {
             var pid = integer(args, 0);
             runtimes.remove(pid);

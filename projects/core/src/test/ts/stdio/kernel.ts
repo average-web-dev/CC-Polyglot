@@ -10,6 +10,7 @@ import asyncMod from 'async';
 import fs from 'fs';
 import system, { Signal } from 'system';
 import { spawn, type ChildProcess } from 'child_process';
+import type { TTY } from 'tty';
 
 const { eq, throws } = prelude;
 
@@ -76,6 +77,26 @@ try {
     check('function', e.name);
 }
 
+// A value that cannot be cloned throws before any listener is taken: the test's once listener stays.
+try {
+    system.emit('k_once', { f: function () {} });
+    check('once', 'no error');
+} catch (e) {
+    check('once', e.name);
+}
+system.emit('k_once', { n: 2 });
+
+// system/promises.emit clones first too: no listener ran, not even this program's own.
+var ownRan = false;
+system.on('k_promised', function () { ownRan = true; });
+try {
+    require('async').unwrap(require('system/promises').emit('k_promised', { f: function () {} }));
+    check('promised', 'no error');
+} catch (e) {
+    check('promised', e.name);
+}
+check('ownRan', ownRan);
+
 // The test emits to this program: it gets a copy too.
 system.on('k_down', function (o) {
     o.mutated = true;
@@ -92,6 +113,11 @@ system.on('k_cross' as any, (o: any) => {
     o.touched = true;
 });
 
+let onceGot: any[] = [];
+system.once('k_once' as any, (o: any) => { onceGot.push(o); });
+let promised = 0;
+system.on('k_promised' as any, () => { promised++; });
+
 let child = spawn('/progs/emitter.js', [], { stdio: 'ignore' });
 system.sleep(2);
 eq(received.length, 1, 'one clonable event reached the test');
@@ -107,7 +133,11 @@ system.emit('k_down' as any, down);
 eq(waitExit(child), 0);
 eq((down as any).mutated, undefined, 'the program changed its own copy');
 eq(fs.readFileSync('/progs/emitter.out', 'utf8'),
-    ['same=true', 'seen=true', 'untouched=true', 'function=DataCloneError', 'down=hello'].join('\n'));
+    ['same=true', 'seen=true', 'untouched=true', 'function=DataCloneError', 'once=DataCloneError',
+        'promised=DataCloneError', 'ownRan=false', 'down=hello'].join('\n'));
+eq(onceGot.length, 1, 'a once listener survives a failed clone');
+eq(onceGot[0]?.n, 2);
+eq(promised, 0, 'no listener ran for the failed system/promises.emit');
 
 // Within the root process the test's own listeners still get references.
 let local = { n: 1 };
@@ -121,3 +151,42 @@ let viaPromise: unknown;
 system.once('k_local' as any, (o: unknown) => { viaPromise = o; });
 asyncMod.unwrap((require('system/promises') as SystemModulePromises).emit('k_local' as any, local));
 eq(viaPromise, local, 'system/promises.emit within a process: by reference');
+
+// ── Exit listeners of a stopped program that is killed ───────────────────────────────────────────────────────────
+
+// They run (and may block) although the program was stopped; the job ends with the signal's code.
+fs.writeFileSync('/progs/stopped.js', `
+var system = require('system');
+var fs = require('fs');
+process.on('exit', function (code) {
+    system.sleep(1);
+    fs.writeFileSync('/progs/stopped.out', String(code));
+});
+setTimeout(function () {}, 100000);
+`);
+let stoppedChild = spawn('/progs/stopped.js', [], { stdio: 'ignore' });
+system.sleep(1);
+stoppedChild.kill('SIGSTOP');
+eq(system.process(stoppedChild.pid!)?.state, 'stopped');
+stoppedChild.kill('SIGTERM');
+eq(waitExit(stoppedChild), null);
+eq(stoppedChild.signalCode, 'SIGTERM');
+eq(fs.readFileSync('/progs/stopped.out', 'utf8'), '143', 'the exit listener ran to its end');
+eq(system.process(stoppedChild.pid!), undefined);
+
+// ── A job that never started gives up what it took ────────────────────────────────────────────────────────────
+
+interface UnstartedJob { id: number; pgid: number }
+const jobs = require('/rom/lib/internal/tty') as {
+    createVirtual(): TTY;
+    ttyStdio(tty: TTY): unknown;
+    createJob(stdio: unknown, argv: string[], cwd: string, options: { session: { tty: TTY } }): UnstartedJob;
+    discardJob(job: UnstartedJob): void;
+};
+let virtual = jobs.createVirtual();
+let id = virtual.handle.getId();
+let unstarted = jobs.createJob(jobs.ttyStdio(virtual), ['bash', '/progs/never.js'], '/', { session: { tty: virtual } });
+eq(kernel.foreground(id), unstarted.pgid, 'its new session controls the TTY');
+jobs.discardJob(unstarted);
+eq(kernel.foreground(id), undefined, 'discarded: the TTY is free again');
+eq(kernel.pids().includes(unstarted.id), false);
