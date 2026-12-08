@@ -1220,7 +1220,8 @@ prototype is on `experiment/graaljs-mod` (f6c024598). All four gates are **go**;
 - [x] **Sandbox test**: go, with conditions.
   - The escape suite reached no host class, object or file.
   - There is no per-context heap limit. A best-effort heap guard (JFR allocation samples + an Old Gen threshold)
-    kills the biggest allocator (#19).
+    kills the biggest allocator (#19). **Decided by the user:** the guard is enough for now, documented as best
+    effort; it can be tightened later if problems show up.
   - The conditions for 18.2 are listed in GATES.md: wrapped host functions, `Throwable` mapping, nesting limit,
     `SandboxPolicy.CONSTRAINED`, the limit options, watchdog, heap guard.
 - [x] **NeoForge on GraalVM**: go. An isolating class loader for GraalJS gives one NeoForge jar for both JDKs, with
