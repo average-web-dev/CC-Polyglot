@@ -42,7 +42,7 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node �
 ./gradlew :core:compileJava                      # core engine + APIs
 ./gradlew :core:test                             # all core tests
 ./gradlew :core:test --tests "dev.averagewebdev.ccrhino.core.engine.*"   # JS engine tests
-./gradlew :core:processResources                 # transpiles src/ts → build/generated/js (transpileTypeScript)
+./gradlew :core:processResources                 # transpiles src/ts → build/generated/js + js-graal (transpileTypeScript)
 ./gradlew :common:generateTsTypes                # .d.ts from @ScriptFunction javadoc → common/build/tsTypes
 ./gradlew :common:compileJava                    # turtles, peripherals, shared MC code
 ./gradlew runGametest                           # in-game integration tests (Forge + Fabric, starts a server)
@@ -51,8 +51,9 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node �
 ```
 
 Developing the bios / ROM in game: the `client` / `server` run configurations (Fabric and Forge) set
-`-Dcc-rhino.rom-dir=projects/core/build/generated/js`, so `ComputerExecutor` loads `bios.js` and mounts `/rom` from that
-directory (a `FileMount`, read on every boot) instead of the mod's resources. Keep
+`-Dcc-rhino.rom-dir=projects/core/build/generated`, the directory holding a build per engine (`js` for Rhino, `js-graal`
+for GraalJS, Phase 18.4), so `ComputerExecutor` loads `<build>/bios.js` and mounts `/rom` from `<build>/rom` (a
+`FileMount`, read on every boot) instead of the mod's resources (`data/cc_rhino/js[-graal]/`). Keep
 `./gradlew :core:transpileTypeScript --continuous` running and `reboot` the computer after a change; only Java changes
 need a restart. The gametest runs and the built jar use the resources as before.
 
@@ -91,7 +92,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 - The ROM, the TS test fixtures and user projects are compiled by `projects/core/src/build/compile-ts.mjs
   --project <tsconfig>` (#47, #49): tsc **only type-checks** (the ROM tsconfig sets `noEmit`, `module: preserve`,
   `esModuleInterop`, `isolatedModules`, `useDefineForClassFields`), then Babel compiles each file on its own:
-  `@babel/preset-typescript` strips the types (type-only imports are elided), then **`babel-preset-rhino`**
+  `@babel/preset-typescript` strips the types (imports used only as types are elided, also without `type`:
+  `elideTypeOnlyImports`), then **`babel-preset-rhino`**
   (`src/build/babel-preset-rhino/`) applies exactly the transforms Rhino needs (`async` functions, async
   generators and `for await` → native generators driven by `asyncToGenerator`/`wrapAsyncGenerator` — never
   regenerator; class fields/`#private`/static blocks, classes, block scoping in
@@ -104,6 +106,18 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   inline, so they declare no globals. Source maps (`sourceMap`/`inlineSourceMap`) map straight to the `.ts` files.
   Output paths follow `outDir`/`rootDir` like tsc's; `noEmitOnError` is honoured. `tslib` stays a native module for
   TS compiled elsewhere.
+- **Two builds (Phase 18.4)** until Rhino leaves (18.7): a tsconfig with `"ccRhino": { "graaljsOutDir": … }` is also
+  compiled for GraalJS (a second Babel worker) by **`babel-preset-graaljs`**: types stripped and nothing else — native
+  ES modules, modern syntax, no helpers, no `babel-helpers` require; it refuses `module` / `exports` in an ES module.
+  The ROM (`build/generated/js` → jar `data/cc_rhino/js/`, `js-graal` → `data/cc_rhino/js-graal/`), the engine fixtures
+  (`testJs` / `testJs-graal` → `ts-fixtures/` / `ts-fixtures-graal/`) and the gametest programs (`testModJs` /
+  `testModJs-graal`, the latter for `runGametestGraal`) have both; the command manifest and copied assets go to each.
+  The engine picks its build (`IMachine.Factory.romDirectory()`). User projects choose with `"ccRhino": { "engine":
+  "graaljs" }` (default `rhino`); TypeScript's `import = require` / `export =` files become CommonJS for GraalJS too.
+  On GraalJS only `babel-helpers` stays registered, for CommonJS compiled for Rhino (no `tslib`, `async` helper or
+  `Symbol.asyncIterator` polyfill). `GraalJSFeatureTest` pins GraalJS's native features and runs the compiled
+  `features/` fixtures; `GraalJSRomTest` loads every ROM module on both engines and compares their shapes;
+  `ComputerBootstrap.runGraal` runs a test ES module (`/test.mjs`) on a GraalJS computer over GraalJS's ROM.
 - **Module syntax (#49):** sources use ES modules. Native modules (`declare module "fs" { export = … }`):
   `import fs from 'fs'` (canonical; `esModuleInterop` + `interopRequireDefault`), `import * as fs from 'fs'`, and
   `import { readFileSync } from 'fs'` all work. ROM libraries have **named exports only**, so plain-JS `require('util')`
@@ -112,10 +126,16 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `__esModule` flag is only set for a module with a default export, so a default import of any other module is its
   `module.exports` (Node semantics, matching the `export =` typings); a namespace import of a CommonJS module is an
   object inheriting from it with `default` = the module (the engine's `interopRequireWildcard`, no copying). Named
-  imports are live bindings (`(0, _m.f)(…)`). Exceptions: `console` and `process` assign `module.exports = …` (the
-  module *is* the object, as in Node; ROM code imports them as `import proc from 'process'`, typed by the ambient
-  declarations), and `readline.promises` / `timers.promises` are lazy getters defined on `exports`
-  (`export declare const promises` types them). TypeScript's `import x = require()` / `export =` are rejected where the
+  imports are live bindings (`(0, _m.f)(…)`). A module whose value is one object exports it as `"module.exports"`
+  (Node's `require(esm)` convention, Phase 18.4): `export { proc as 'module.exports' }` (`console`, `process`, `events`);
+  Rhino's build turns that into `module.exports = proc`, GraalJS's `require` and default import return it. ROM code
+  imports them as `import proc from 'process'`, typed by the ambient declarations. A module that hands itself out
+  imports itself by name (`import self from 'system'`), never `module.exports`. Members that were lazy getters are
+  re-exports of an import (`import promises from 'timers/promises'; export { promises }`; `readline`, `dns`, `path.posix`,
+  `util.types` & co.): Rhino's build keeps them lazy (`modules.mjs` compiles an import whose bindings are only
+  re-exported with Babel's `lazy`), GraalJS loads them with the module. Avoid import cycles between ROM modules: as
+  native ES modules a cycle is a temporal-dead-zone error (`readline` and `readline/promises` share
+  `internal/readline`). TypeScript's `import x = require()` / `export =` are rejected where the
   tsconfig has `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, tests; not inherited through `extends`); user
   projects may still use them (Babel compiles them to `require` / `module.exports`). ROM tests import ROM internals
   with plain `require('/rom/lib/…')` (an `import` would pull the ROM source into the test program).
@@ -166,7 +186,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Turtle API + command queue | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` |
 | Turtle energy (FE / Tech Reborn Energy) | `forge|fabric/.../shared/turtle/TurtleEnergyStorage.java`, `TurtleBrain.pushEnergy` |
 | TypeScript → `.d.ts` generator | `projects/tsdoclet/` |
-| TS → Rhino JS compiler (tsc type-check + Babel emit), `babel-preset-rhino`, native `babel-helpers` module | `projects/core/src/build/compile-ts.mjs`, `projects/core/src/build/babel-preset-rhino/`, `core/engine/JSBabelHelpers.java`; feature matrix: `core/engine/JSRhinoFeatureTest.java` + `src/test/ts/features/` |
+| TS → JS compiler (tsc type-check + Babel emit per engine), `babel-preset-rhino`, `babel-preset-graaljs` (18.4), native `babel-helpers` module | `projects/core/src/build/compile-ts.mjs`, `projects/core/src/build/babel-preset-rhino/`, `src/build/babel-preset-graaljs/`, `core/engine/JSBabelHelpers.java`; feature matrices: `core/engine/JSRhinoFeatureTest.java`, `core/engine/GraalJSFeatureTest.java` + `src/test/ts/features/`; ROM on both engines: `core/computer/GraalJSRomTest.java` |
 | `image` (pixels, lines, boxes, .nfp / .nft on a Term), `Term.tabulate` / `page`, `system.gameDate` (#63), the `js` REPL (#3, #42) | `src/ts/rom/lib/image.ts`, `rom/lib/term.ts`, `rom/lib/system.ts`, `rom/os/bin/js.ts` (evaluator `rom/lib/internal/repl.ts`; tests `stdio/repl.ts`, `StdioReplTest`); types `src/ts/types/{image,term,system}.d.ts` |
 | vi editor (#10): program, and the editor core without a terminal (buffer + undo, motions, Normal / Visual modes, registers, search, ex commands, view) | `src/ts/rom/bin/vi.ts` (`vim.ts`), `src/ts/rom/lib/internal/vi/` (`buffer.ts`, `editor.ts`, `normal.ts`, `motions.ts`, `registers.ts`, `search.ts`, `ex.ts`, `view.ts`, `tabs.ts`); tests `src/test/ts/stdio/vi.ts` |
 | Config (#69): `config.define(name, schema)` → typed, validated values with defaults in `/etc/<name>.json`, `config_change` event on the bus; the `config` program | `src/ts/rom/lib/config.ts`, `rom/os/bin/config.ts`; types `src/ts/types/config.d.ts`; keys of the ROM are defined in `rom/lib/internal/shell/settings.ts` (`bash.*`, `motd.*`), `rom/bin/edit.ts`; tests `src/test/ts/stdio/config.ts` |
@@ -239,8 +259,12 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `/@native/<id>.js`, `require.paths`); `.mjs` is ESM, `.cjs` CommonJS, a `.js` file is ESM when it has
   `import`/`export` declarations (`ModuleFormat`, confirmed by parsing). `import` of a CommonJS file goes through a
   made-up module whose default export is `module.exports` (or its `default` with `__esModule`) and whose named exports
-  are lexed from the source; `require` of an ES module evaluates it synchronously and returns its namespace. The
-  runtime's `main` imports the program. Rhino keeps the CommonJS loader (`JSRequire`).
+  are lexed from the source; `require` of an ES module evaluates it synchronously and returns its namespace (or its
+  `"module.exports"` export). A ROM ES module imported *by name* (`import fs from 'fs'`) is read through a builtin face
+  (`/@builtin/rom/lib/fs.js`, 18.4) whose default export is the module's namespace or `"module.exports"`, as on Rhino
+  and in Node; an import by path has no default. Known gap: `require` of an ES module that throws while evaluating does
+  not throw (GraalJS reports the error later, ending the process); `import()` does. The runtime's `main` imports the
+  program. Rhino keeps the CommonJS loader (`JSRequire`).
 - `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
   `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
   state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,

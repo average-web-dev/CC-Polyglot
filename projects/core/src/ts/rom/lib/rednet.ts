@@ -17,6 +17,8 @@ import { unwrap } from 'async';
 import * as core from '/rom/lib/internal/rednet';
 import type { Message, ReceiveOptions } from '/rom/lib/internal/rednet';
 import { validateFunction, validateOneOf } from '/rom/lib/internal/validators';
+// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+import self from 'rednet';
 
 export const host = core.host;
 export const unhost = core.unhost;
@@ -44,12 +46,12 @@ export function on(event: 'message', listener: (message: Message) => void): type
     validateFunction(listener, 'listener');
     core.events().on(event, listener);
     core.refresh();
-    return module.exports as typeof import('/rom/lib/rednet');
+    return self;
 }
 
 export function off(event: 'message', listener: (message: Message) => void): typeof import('/rom/lib/rednet') {
     validateOneOf(event, 'event', ['message']);
     core.events().off(event, listener);
     core.refresh();
-    return module.exports as typeof import('/rom/lib/rednet');
+    return self;
 }

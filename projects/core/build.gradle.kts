@@ -30,9 +30,13 @@ tasks.named("npmInstall") {
     onlyIf { hasTypeScriptSources }
 }
 
-// The TypeScript compiler: tsc type-checks, Babel with babel-preset-rhino emits (see compile-ts.mjs). package-lock.json
+// The TypeScript compiler: tsc type-checks, Babel emits per engine with babel-preset-rhino / babel-preset-graaljs (see
+// compile-ts.mjs). package-lock.json
 // pins the tsc and Babel versions, and so their output.
-val tsCompiler = files("src/build/compile-ts.mjs", fileTree("src/build/babel-preset-rhino"), rootProject.file("package-lock.json"))
+val tsCompiler = files(
+    "src/build/compile-ts.mjs", fileTree("src/build/babel-preset-rhino"), fileTree("src/build/babel-preset-graaljs"),
+    rootProject.file("package-lock.json"),
+)
 
 // Babel's runtime helpers, generated from @babel/helpers, which the engine provides as its native `babel-helpers`
 // module (JSBabelHelpers).
@@ -61,7 +65,10 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     dependsOn(":common:generateTsTypes")
     inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
 
+    // Rhino's build (CommonJS, lowered) and GraalJS's (native ES modules), from one type-check: the tsconfig's
+    // outDir and ccRhino.graaljsOutDir (Phase 18.4, until Rhino leaves in 18.7).
     output = layout.buildDirectory.dir("generated/js")
+    extraOutput = layout.buildDirectory.dir("generated/js-graal")
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")
@@ -84,6 +91,7 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
     inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
 
     output = layout.buildDirectory.dir("generated/testJs")
+    extraOutput = layout.buildDirectory.dir("generated/testJs-graal")
 
     inputs.files(tsCompiler).withPropertyName("compiler")
     args = listOf("tsx", "src/build/compile-ts.mjs", "--project", "src/test/ts/tsconfig.json")
@@ -122,12 +130,14 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript) { into("data/cc_rhino/js") }
+    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_rhino/js") }
+    from(transpileTypeScript.flatMap { it.extraOutput }) { into("data/cc_rhino/js-graal") }
     from(generateBabelHelpers)
 }
 
 tasks.processTestResources {
-    from(transpileTestTypeScript) { into("ts-fixtures") }
+    from(transpileTestTypeScript.flatMap { it.output }) { into("ts-fixtures") }
+    from(transpileTestTypeScript.flatMap { it.extraOutput }) { into("ts-fixtures-graal") }
 }
 
 tasks.test {

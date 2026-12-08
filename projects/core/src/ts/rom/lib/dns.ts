@@ -40,10 +40,8 @@ export function lookup(hostname: string, ...args: unknown[]): void {
     }), (error: Error) => setImmediate(() => callback(error)));
 }
 
-// dns.promises, loaded on first use (dns/promises imports this module): a getter on the exports object.
-export declare const promises: typeof import('dns/promises');
-Object.defineProperty(exports, 'promises', {
-    get: function () { return require('/rom/lib/dns/promises'); },
-    enumerable: true, configurable: true,
-});
+// dns.promises: only re-exported, which Rhino's build loads on first use (a getter on the exports object, see
+// babel-preset-rhino/modules.mjs).
+import promises from 'dns/promises';
+export { promises };
 

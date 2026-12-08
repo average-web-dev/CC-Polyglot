@@ -182,4 +182,6 @@ Object.defineProperty(EventEmitter, 'defaultMaxListeners', {
     enumerable: true,
     configurable: true,
 });
-module.exports = EventEmitter;
+// The module's value is the class (Node's "module.exports" export: require('events') === EventEmitter, also on
+// GraalJS); EventEmitter and errorMonitor are named exports for ES module importers, as in Node.
+export { EventEmitter, errorMonitor, EventEmitter as 'module.exports' };

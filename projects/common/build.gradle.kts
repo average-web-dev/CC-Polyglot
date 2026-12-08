@@ -111,9 +111,12 @@ val transpileTestModTypeScript by tasks.registering(NpxExecToDir::class) {
     setDependsOn(listOf(":core:npmInstall", generateTsTypes))
 
     output = layout.buildDirectory.dir("generated/testModJs")
+    // The same programs for GraalJS (ccRhino.graaljsOutDir, Phase 18.4).
+    extraOutput = layout.buildDirectory.dir("generated/testModJs-graal")
 
     inputs.files(
         core.file("src/build/compile-ts.mjs"), core.fileTree("src/build/babel-preset-rhino"),
+        core.fileTree("src/build/babel-preset-graaljs"),
         rootProject.file("package-lock.json"),
     ).withPropertyName("compiler")
     args = listOf("tsx", "../core/src/build/compile-ts.mjs", "--project", "src/testMod/ts/tsconfig.json")

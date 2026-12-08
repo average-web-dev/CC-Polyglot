@@ -4,6 +4,6 @@
         "outDir": "../../../build/generated/testModJs",
         "rootDir": "."
     },
-    "ccRhino": { "esModuleSyntaxOnly": true },
+    "ccRhino": { "esModuleSyntaxOnly": true, "graaljsOutDir": "../../../build/generated/testModJs-graal" },
     "include": [".", "../../../../core/src/ts/types", "../../../build/tsTypes"]
 }

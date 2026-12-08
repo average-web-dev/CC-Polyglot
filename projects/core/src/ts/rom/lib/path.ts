@@ -11,6 +11,8 @@
 
 import proc from 'process';
 import { validateObject, validateString } from '/rom/lib/internal/validators';
+// The module itself, as `posix` (its exports object on Rhino, its namespace on GraalJS).
+import posix from 'path';
 
 export const sep = '/';
 /** The separator of PATH-like lists. */
@@ -143,7 +145,7 @@ export function toNamespacedPath(path: string): string {
 }
 
 /** The POSIX flavour: this module itself. */
-export const posix: PathModule = module.exports as PathModule;
+export { posix };
 
 // The exports implement the module's public type (types/path.d.ts).
 type Exports<T extends PathModule> = T;

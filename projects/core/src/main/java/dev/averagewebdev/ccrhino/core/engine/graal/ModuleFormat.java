@@ -39,6 +39,8 @@ final class ModuleFormat {
     private static final Pattern EXPORT_DEFINE = Pattern.compile(
         "Object\\s*\\.\\s*defineProperty\\s*\\(\\s*(?:module\\s*\\.\\s*)?exports\\s*,\\s*(['\"])([^'\"\\\\]+)\\1");
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_$][\\w$]*");
+    /** {@code … as "module.exports"} in an ES module's export list (Node's convention for require(esm)). */
+    private static final Pattern MODULE_EXPORTS_EXPORT = Pattern.compile("\\bas\\s+(['\"])module\\.exports\\1");
 
     private ModuleFormat() {
     }
@@ -86,6 +88,32 @@ final class ModuleFormat {
         out.append("const o = m !== null && (typeof m === 'object' || typeof m === 'function');\n");
         out.append("export default o && m.__esModule === true ? m.default : m;\n");
         exportMembers(out, names, true);
+        return out.toString();
+    }
+
+    /**
+     * Whether an ES module's source exports {@code "module.exports"}: the value of the module (Node's convention, which
+     * {@code require} honours), such as the ROM's {@code console}.
+     */
+    static boolean exportsModuleValue(String text) {
+        return MODULE_EXPORTS_EXPORT.matcher(text).find();
+    }
+
+    /**
+     * The ES module standing for the ROM ES module at {@code path} when imported by name (Phase 18.4): it has the
+     * module's exports, and its default export is the module's {@code "module.exports"} export ({@code moduleValue}) or
+     * else the module's namespace, as Node's built-in modules' default export is their {@code module.exports}.
+     */
+    static String builtinFace(String path, boolean moduleValue) {
+        var target = quote(path);
+        var out = new StringBuilder();
+        out.append("export * from ").append(target).append(";\n");
+        if (moduleValue) {
+            out.append("export { \"module.exports\" as default } from ").append(target).append(";\n");
+        } else {
+            out.append("import * as ns from ").append(target).append(";\n");
+            out.append("export default ns;\n");
+        }
         return out.toString();
     }
 

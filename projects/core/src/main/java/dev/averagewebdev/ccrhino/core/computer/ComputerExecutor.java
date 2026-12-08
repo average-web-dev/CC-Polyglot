@@ -365,9 +365,11 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     /**
-     * For developing the ROM: a directory with {@code bios.js} and {@code rom/} (the output of
-     * {@code :core:transpileTypeScript}) to load instead of the mod's resources, read afresh on every boot. The dev run
-     * configurations set it, so a rebuilt ROM only needs a reboot of the computer. Never set in production.
+     * For developing the ROM: a directory with a directory per engine's build ({@code js/}, {@code js-graal/}, see
+     * {@link IMachine.Factory#romDirectory()}), each with {@code bios.js} and {@code rom/} (the output of
+     * {@code :core:transpileTypeScript}, {@code projects/core/build/generated}), to load instead of the mod's
+     * resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot of
+     * the computer. Never set in production.
      */
     private static final @Nullable Path DEV_ROM_DIR = devRomDir();
 
@@ -380,8 +382,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     @Nullable
     private Mount getRomMount() {
-        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve("rom"));
-        return computer.getGlobalEnvironment().createResourceMount("cc_rhino", "js/rom");
+        var directory = machineFactory.romDirectory();
+        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(directory).resolve("rom"));
+        return computer.getGlobalEnvironment().createResourceMount("cc_rhino", directory + "/rom");
     }
 
     @Nullable
@@ -424,9 +427,10 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         // Load the bios resource
         InputStream biosStream = null;
         try {
+            var directory = machineFactory.romDirectory();
             biosStream = DEV_ROM_DIR != null
-                ? Files.newInputStream(DEV_ROM_DIR.resolve("bios.js"))
-                : computer.getGlobalEnvironment().createResourceFile("cc_rhino", "js/bios.js");
+                ? Files.newInputStream(DEV_ROM_DIR.resolve(directory).resolve("bios.js"))
+                : computer.getGlobalEnvironment().createResourceFile("cc_rhino", directory + "/bios.js");
         } catch (Exception e) {
             LOG.error("Failed to load BIOS", e);
         }

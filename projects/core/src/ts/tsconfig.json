@@ -20,6 +20,7 @@
     },
     "ccRhino": {
         "esModuleSyntaxOnly": true,
+        "graaljsOutDir": "../../build/generated/js-graal",
         "copyJson": true,
         "commandManifest": "rom/commands.json",
         "assets": ["rom/man", "rom/motd.txt"]

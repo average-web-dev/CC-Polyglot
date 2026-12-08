@@ -22,6 +22,8 @@ import events from 'internal/events';
 import { infoOf as namedInfoOf } from '/rom/lib/internal/devices';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
 import { Dir } from '/rom/lib/internal/constants';
+// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+import self from 'peripheral';
 
 const DEV = Dir.DEV + '/';
 
@@ -118,19 +120,19 @@ const EVENT_NAMES = Object.keys(EVENTS) as (keyof typeof EVENTS)[];
 export function on<K extends keyof PeripheralEventMap>(event: K, listener: (...args: PeripheralEventMap[K]) => void): PeripheralModule {
     validateOneOf(event, 'event', EVENT_NAMES);
     events.on(EVENTS[event], listener as any);
-    return module.exports as PeripheralModule;
+    return self;
 }
 
 export function once<K extends keyof PeripheralEventMap>(event: K, listener: (...args: PeripheralEventMap[K]) => void): PeripheralModule {
     validateOneOf(event, 'event', EVENT_NAMES);
     events.once(EVENTS[event], listener as any);
-    return module.exports as PeripheralModule;
+    return self;
 }
 
 export function off<K extends keyof PeripheralEventMap>(event: K, listener: (...args: PeripheralEventMap[K]) => void): PeripheralModule {
     validateOneOf(event, 'event', EVENT_NAMES);
     events.off(EVENTS[event], listener as any);
-    return module.exports as PeripheralModule;
+    return self;
 }
 
 // The exports implement the module's public type (types/peripheral.d.ts).

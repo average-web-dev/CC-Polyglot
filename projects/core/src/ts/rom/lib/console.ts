@@ -382,5 +382,5 @@ Object.defineProperty(globalConsole, 'Console', {
 });
 
 // The module is the global console itself (`require('console') === console`), as in Node: not a namespace of named
-// exports, so it replaces module.exports.
-module.exports = globalConsole;
+// exports, so it is the module's value (Node's "module.exports" export).
+export { globalConsole as 'module.exports' };

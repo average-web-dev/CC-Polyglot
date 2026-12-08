@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
 
@@ -55,11 +56,15 @@ final class GraalJSBinding implements GuestRuntime {
 
     /** Where the ES module faces of the native modules live ({@code /@native/internal/fs.js}). */
     private static final String NATIVE_DIR = "@native/";
+    /** Where the faces of ROM modules imported by name live ({@code /@builtin/rom/lib/fs.js}, Phase 18.4). */
+    private static final String BUILTIN_DIR = "@builtin/";
 
     private final GraalProcess process;
     private final GraalJSMachine machine;
     private final ModuleFileSystem modules;
     private final Map<String, String> nativeFaces = new HashMap<>();
+    /** The faces of ROM ES modules imported by name, and which ROM files are ES modules ({@code null}: CommonJS). */
+    private final Map<String, Optional<String>> builtinFaces = new HashMap<>();
     private final Map<String, ModuleFormat.Kind> kinds = new HashMap<>();
     private int freshImports;
     private volatile @Nullable Context context;
@@ -77,7 +82,8 @@ final class GraalJSBinding implements GuestRuntime {
 
             @Override
             public @Nullable String generated(String path) {
-                return nativeFace(path);
+                var face = nativeFace(path);
+                return face != null ? face : builtinFace(path);
             }
 
             @Override
@@ -256,12 +262,46 @@ final class GraalJSBinding implements GuestRuntime {
         }
     }
 
-    /** {@code import}: the absolute path of a bare specifier, or {@code null} (see {@link ModuleFileSystem.Resolver#bare}). */
+    /**
+     * {@code import}: the absolute path of a bare specifier, or {@code null} (see {@link ModuleFileSystem.Resolver#bare}).
+     * A ROM ES module imported by name is reached through its {@linkplain #builtinFace face}, as Node's built-in modules
+     * are: {@code import fs from 'fs'} is the module itself.
+     */
     private @Nullable String resolveBare(String specifier) {
         if (isNative(specifier)) return "/" + NATIVE_DIR + specifier + ".js";
         if (JSModules.missingHardware(specifier, machine::isNativeModule)) return null;
         var resolved = resolveFile(specifier, "", modulePaths(), false);
-        return resolved == null ? null : resolved.toString();
+        if (resolved == null) return null;
+        var file = resolved.computerPath();
+        if (resolved.query().isEmpty() && romEsmFace(file) != null) return "/" + BUILTIN_DIR + file;
+        return resolved.toString();
+    }
+
+    /** The face at {@code path} ({@code @builtin/rom/lib/fs.js}) of a ROM ES module imported by name, or {@code null}. */
+    private @Nullable String builtinFace(String path) {
+        return path.startsWith(BUILTIN_DIR) ? romEsmFace(path.substring(BUILTIN_DIR.length())) : null;
+    }
+
+    /**
+     * The face of the ROM file {@code file} when imported by name, or {@code null} if it is no ROM ES module. ROM modules
+     * have named exports only (#49), and on Rhino a default import of one is the module object: the face keeps that
+     * meaning (Phase 18.4). Its default export is the module's namespace (the object {@code require} gives too), or its
+     * {@code "module.exports"} export (a module whose value is one object, such as {@code console}); its other exports
+     * are the module's.
+     */
+    private @Nullable String romEsmFace(String file) {
+        if (!file.endsWith(".js")) return null;
+        return builtinFaces.computeIfAbsent(file, f -> {
+            if (!isRom(f)) return Optional.empty();
+            String text;
+            try {
+                text = readText(f);
+            } catch (RuntimeException e) {
+                return Optional.empty();
+            }
+            if (kindOf(f, text) != ModuleFormat.Kind.ESM) return Optional.empty();
+            return Optional.of(ModuleFormat.builtinFace("/" + f, ModuleFormat.exportsModuleValue(text)));
+        }).orElse(null);
     }
 
     /** {@code require.paths} as it is now. */
@@ -287,7 +327,8 @@ final class GraalJSBinding implements GuestRuntime {
         if (!isNative(id)) return null;
         var face = nativeFaces.get(id);
         if (face == null) {
-            var module = nativeModule(id);
+            // The engine's own modules live in runtime.js; the face needs their members too.
+            var module = ENGINE_MODULES.contains(id) ? requireBridge().runtime.invokeMember("nativeModule", id) : nativeModule(id);
             face = ModuleFormat.nativeFace(id, module.getMemberKeys());
             nativeFaces.put(id, face);
         }
