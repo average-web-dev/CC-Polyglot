@@ -26,6 +26,8 @@ export const CSI = {
     home: `${ESC}[H`,
     /** Back to the default colours. */
     reset: `${ESC}[0m`,
+    /** Ring the bell (BEL; the OS plays it on a speaker). */
+    bell: '\x07',
     /**
      * Select graphic rendition: SGR parameters such as `1` (bold), `31` (red text) or `39` (default text colour), as
      * util.styleText writes them.

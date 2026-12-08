@@ -74,6 +74,10 @@ interface ResizeListener {
     native: (tty: number) => void;
 }
 
+const BEL_BYTE = CSI.bell.charCodeAt(0);
+/** Bytes decoded per String.fromCharCode.apply call (stays below the apply argument limit). */
+const DECODE_SLICE = 4096;
+
 /**
  * Whether written text rings the terminal bell: a BEL (`\x07`) outside an OSC sequence (`ESC ] … BEL` ends one). The
  * emulator ignores BEL; the OS plays it on a speaker (`tty_bell`).
@@ -84,15 +88,15 @@ function hasBell(chunk: string | ArrayBufferView): boolean {
         data = chunk;
     } else {
         let bytes = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
-        if (bytes.indexOf(7) < 0) return false;
-        // Rare (the output has a BEL): decode to look for OSC sequences, in slices to stay below the apply limit.
+        if (bytes.indexOf(BEL_BYTE) < 0) return false;
+        // Rare (the output has a BEL): decode to look for OSC sequences.
         data = '';
-        for (let i = 0; i < bytes.length; i += 4096) {
-            data += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096) as unknown as number[]);
+        for (let i = 0; i < bytes.length; i += DECODE_SLICE) {
+            data += String.fromCharCode.apply(null, bytes.subarray(i, i + DECODE_SLICE) as unknown as number[]);
         }
     }
-    if (data.indexOf('\x07') < 0) return false;
-    return data.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').indexOf('\x07') >= 0;
+    if (data.indexOf(CSI.bell) < 0) return false;
+    return data.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').indexOf(CSI.bell) >= 0;
 }
 
 /**

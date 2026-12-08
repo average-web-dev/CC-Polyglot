@@ -82,6 +82,8 @@ interface TtyEscapes {
     readonly home: string;
     /** Back to the default colours. */
     readonly reset: string;
+    /** Ring the bell (BEL; the OS plays it on a speaker). */
+    readonly bell: string;
     /** Select graphic rendition: SGR parameters such as `1` (bold), `31` (red text) or `39` (default text colour). */
     sgr(...params: number[]): string;
     /**
