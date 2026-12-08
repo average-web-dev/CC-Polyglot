@@ -1378,6 +1378,8 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
   - `RhinoProcess.interrupt` / `close` need the computer's context (`Context.getCurrentContext()`): the GraalJS
     runtime must do both from any thread (`Context.close(true)`, an interrupt), and a Rhino watchdog would have to
     post them onto the computer thread.
+- [ ] Respect the Phase 19 boundaries ("Already in Phase 18"): no language in the kernel, host parts kept apart from
+  the JS binding, plain values across threads and processes, one error mapping.
 
 ### 18.3 — Modules
 - [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.
@@ -1429,6 +1431,188 @@ Accept:
 - Killing / stopping a process is reliable, and a runaway process does not end the computer.
 - Heap and tick numbers are at least as good as today's on a stock JDK.
 - The JIT works on a matching GraalVM.
+
+---
+
+## Phase 19 — Language-neutral runtime: pluggable languages, replaceable main language
+
+Requested by the user on 2026-12-08. Builds on Phase 18 and starts after it. The constraints below already apply to
+the 18.2 fixes and to 18.3 / 18.5 (see "Already in Phase 18").
+
+**Scope (decided by the user, 2026-12-08): only one language is implemented, JavaScript on GraalJS.** Phase 19 cuts
+the architecture so that more languages can follow, but builds no second runtime, binding or type backend. The
+acceptance criterion below is a design rule that the architecture test (19.1) and the structure of the conformance
+suite (19.8) check. It is not proven with a second language.
+
+Linked with **#82** (declared, auto-validated arguments for `@ScriptFunction`): #82 becomes part of layer 4. Its
+declared signatures, overloads, constraints and error structure are written against the neutral value model, not
+against JS.
+
+**Goal.**
+- More languages can be added as plug-ins.
+- Even the main language can be replaced: the language of the OS, the shell and the system programs.
+- No layer below the language binding knows a concrete language.
+
+**Acceptance.** Adding a language means only these five things; the kernel, the host, the native APIs and the shell
+stay unchanged:
+- the runtime contract;
+- the binding;
+- a type output backend;
+- an entry in the registry;
+- a green conformance suite.
+
+### Layers and contracts
+
+1. **Kernel** (language-free). It owns:
+   - the process table, groups, sessions, signals and the foreground per TTY;
+   - pipes and event delivery;
+   - the CPU budget and the watchdog.
+
+   It knows only processes and runtimes, never a language. *Today (18.1):* `core.kernel` imports no engine, but its
+   Javadoc speaks of JS. `internal/kernel` exists once per engine (`JSKernelModule`, the 18.2 branch's
+   `GraalKernelModule`). The cross-process copy is a JS hook: `setCloner` with the ROM's `structuredClone`.
+2. **Runtime contract** (one implementation per language). It can:
+   - start a process;
+   - deliver a signal;
+   - stop / continue, interrupt and hard-end it;
+   - report the exit code;
+   - apply resource limits.
+
+   The kernel talks only through it. *Today:* `ProcessRuntime` has `terminate`, `stop` / `resume`, `signal`,
+   `interrupt` and `close`. Missing: start (today the ROM's `internal/tty` loads the program as a JS module), the exit
+   code report (today `exit(pid)` from the ROM) and limits.
+3. **Shared engine host** (language-neutral). It holds:
+   - a thread per process, and parking in blocking calls;
+   - the CPU permit, the watchdog and the heap guard;
+   - isolated loading of the engine, and the startup diagnostic.
+
+   All runtimes on the same engine platform share it (on Truffle: GraalJS, GraalPy, …). *Today:* these parts sit in
+   `engine/graal` next to the JS-specific code.
+4. **Native API description** (today's `@ScriptFunction`), language-neutral:
+   - **A neutral value model:** absent, boolean, integer, float, text, bytes, list, map / record, callable function,
+     and a handle with methods and properties.
+   - **Semantics instead of language terms.** "null means absent" instead of a language's own variant;
+     `undefinedIfNull` goes. Optional parameters and options records (`@cc-r.options`) stay.
+   - **One definition for sync and async.** Each binding derives its own async form. Today the `/promises` modules
+     are already derived, but `foo` / `fooSync` / callback pairs are written by hand (#82).
+   - **Errors as a neutral structure:** message, code and extra fields. Internal class names and messages never get
+     out.
+   - **Names:** one canonical name. The binding maps it onto its language's convention, with an optional override per
+     language.
+   - **Events:** neutral records, as today (`@Event`).
+5. **Language binding** (the only new thing per language):
+   - It translates values between the neutral model and the language, both ways, always on the process's thread.
+   - It wraps host functions as native functions of the language.
+   - It maps errors and names, and creates the language's async form.
+   - The helper code that has to run in the guest stays minimal and is protected against mutated built-ins.
+6. **Program resolution.** A registry maps a program to a runtime:
+   - by a header line (like a shebang), a file extension or an explicit registration;
+   - the shell and `child_process` stay language-free;
+   - the kernel decides which runtime a program gets, through the registry.
+7. **Process boundary:**
+   - Only values of the neutral model cross between processes, always copied, never shared.
+   - Pipes carry bytes, events carry neutral records, exit codes are numbers.
+   - So processes of different languages are fully interoperable (pipelines, signals, job control).
+8. **Replaceable OS and main language:**
+   - The boot chain is firmware → init → services → shell. Each link is just a program started through the registry.
+   - Which language init and the system programs use is configuration, not architecture.
+   - The standard library exists once per language, as a thin layer over the same native APIs.
+   - *Today:* `ComputerExecutor` loads `bios.js` directly.
+9. **Types and docs:**
+   - The generator works on a neutral type model derived from the API description.
+   - Each language has an output backend for type stubs and docs.
+   - Language-specific type information is only an optional override per backend. Today's `@cc-r.*` tags become
+     overrides of the TypeScript backend.
+10. **Security and tests:**
+    - Every runtime meets the same sandbox requirements: no access to host classes, no leaks of internals, limits,
+      watchdog, heap guard.
+    - A conformance suite is parametrised over all runtimes, with the same cases for:
+      - value translation and errors;
+      - blocking / async and signals;
+      - escape attempts.
+    - A new language counts as done only when it passes the suite.
+
+**Namespaces.** Each language lives in a namespace of its own, starting with JS:
+- **Java:**
+  - The runtime, the binding and the type backend of a language are in `dev.averagewebdev.ccrhino.lang.<language>`
+    (`lang.js` for GraalJS).
+  - Language-neutral code is never placed there and never imports it.
+  - The registry finds a runtime through a provider (`ServiceLoader`), not by naming its class.
+  - No language imports another one.
+- **Resources:** a language's guest helpers (today `runtime.js`), firmware and standard library are under
+  `lang/<language>/`.
+- **ROM:** each language's standard library has a directory of its own. The layout is decided in 19.6. Program
+  directories on `PATH` stay shared, since the registry decides the runtime per program.
+- **Types and docs:** each backend writes into a directory of its own (`build/types/<language>`).
+- **Configuration and the registry:** a language is named by its id (`js`), and its own settings are under that id.
+- **Tests:** a language's binding tests are in its namespace. The conformance cases are shared.
+
+### Already in Phase 18
+
+- **18.2 (the review fixes)** do not build anything new here, but must not add new language dependencies:
+  - The kernel talks to a process only through `ProcessRuntime`. `core.kernel` gets no polyglot or JS types and no
+    JS-specific hooks.
+  - Language-neutral host parts are separate classes from the JS binding: the virtual thread and loop, parking,
+    permit, watchdog, heap guard, loader and diagnostic go one way; `GraalValues`, `GraalBridge` and `runtime.js` the
+    other. Then 19.2 is a move, not a rewrite.
+  - Arguments are converted from guest values into plain Java values on the process's thread, before a main-thread
+    call. No polyglot `Value` reaches another thread.
+  - Errors have one mapping point: `Throwable` → message, code and fields → the language's error.
+  - Values between processes (events, `system.emit`, modem payloads) are copied as plain values. Functions are
+    refused, and no `Value` of another context is handed on.
+  - `runtime.js` stays minimal and does not use built-ins that a program can replace.
+  - No new JS-specific flags on `@ScriptFunction`.
+- **18.3:** the module loader sits inside the JS binding. Program resolution (which runtime) is the registry's job.
+- **18.5:** ROM process code calls the kernel through one `internal/kernel` description, not one per engine.
+
+### 19.1 — Contracts and boundaries
+- [ ] Complete `ProcessRuntime`: start (program, argv, cwd, environment, stdio), exit code report and limits.
+- [ ] A `LanguageRuntime` / provider interface and a registry (header line, extension, explicit registration).
+- [ ] An architecture test: `core.kernel`, the host and `core.apis` import no engine and no language (no
+  `org.graalvm`, no `org.mozilla`, no `core.engine.*`, no `lang.*`). It also checks that no `lang.<a>` imports a
+  `lang.<b>`.
+- [ ] The namespaces: `lang.js` (Java), `lang/js/` (resources) and the language id `js` in the registry.
+
+### 19.2 — Shared engine host
+- [ ] Move the thread per process, parking, CPU permit, watchdog, heap guard, isolated loader and startup diagnostic
+  out of `engine/graal` into a language-neutral host.
+
+### 19.3 — Neutral API description (with #82)
+- [ ] The value model in `core-api`.
+- [ ] Absent instead of `undefinedIfNull`.
+- [ ] Declared signatures, overloads and constraints (#82).
+- [ ] A neutral error structure.
+- [ ] Canonical names with per-language overrides.
+- [ ] One definition for sync and async, replacing the hand-written `foo` / `fooSync` / callback pairs.
+- [ ] Peripheral methods and addon APIs through the same description.
+
+### 19.4 — JS binding on the model
+- [ ] The JS-specific code moves into `lang.js`: `GraalValues`, `GraalBridge`, the `internal/kernel` module and
+  `runtime.js` from `engine/graal`.
+- [ ] GraalJS translates between the neutral model and JS.
+- [ ] Node names, Node error codes (`ERR_*`), the callback / `/promises` forms and `Uint8Array` are derived in the
+  binding, not declared in Java.
+
+### 19.5 — Process boundary and registry in the kernel
+- [ ] The kernel starts programs through the registry.
+- [ ] Cross-process copies use the neutral model and replace `setCloner`.
+- [ ] Pipes, events and exit codes are language-free.
+- [ ] A pipeline across two languages works.
+
+### 19.6 — Boot chain and main language as configuration
+- [ ] Firmware → init → services → shell, each link through the registry.
+- [ ] The main language is a setting.
+- [ ] The standard library becomes a thin layer per language.
+
+### 19.7 — Types and docs
+- [ ] The tsdoclet works on a neutral type model, with TypeScript as the first backend.
+- [ ] The `@cc-r.*` tags become TypeScript-backend overrides.
+- [ ] Docs per backend.
+
+### 19.8 — Conformance suite
+- [ ] The suite, parametrised over runtimes (values, errors, blocking / async, signals, escapes). JS on GraalJS is
+  the only runtime and passes it.
+- [ ] Not in this phase: a second language. Which one, and when, is for the user to decide later.
 
 ---
 
