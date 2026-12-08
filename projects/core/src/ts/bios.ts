@@ -144,8 +144,6 @@ require('/rom/lib/internal/globals');
       let remaining   = TIMEOUT_SECS;
       let tickTimerId = system.startTimer(1);
 
-      drawMenu(entries, selected, remaining);
-
       function cleanup(): void {
           process.stdin.off("keydown", onKey);
           system.off("timer", onTimer);
@@ -196,9 +194,11 @@ require('/rom/lib/internal/globals');
           }
       }
 
+      // Listen before the menu shows: a key pressed as soon as it appears must reach it, not the cooked line editor.
       process.stdin.setRawMode(true);
       process.stdin.on("keydown", onKey);
       system.on("timer", onTimer);
+      drawMenu(entries, selected, remaining);
   }
 
   // ── Main boot sequence ─────────────────────────────────────────────────────
