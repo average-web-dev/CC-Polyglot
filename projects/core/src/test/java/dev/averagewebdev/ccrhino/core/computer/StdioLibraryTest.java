@@ -8,6 +8,7 @@ import dev.averagewebdev.ccrhino.core.apis.FakeDrive;
 import dev.averagewebdev.ccrhino.core.apis.FakeSpeaker;
 import dev.averagewebdev.ccrhino.core.apis.PeripheralAPITest;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -199,6 +200,12 @@ class StdioLibraryTest {
     @Test
     void vi() {
         run("vi.js");
+    }
+
+    /** system.gameDate and the programs showing the world's time (#63), on day 3 at 18:30. */
+    @Test
+    void gameDate() {
+        run("game-date.js", x -> ((BasicEnvironment) x.getEnvironment().getComputerEnvironment()).setWorldTime(3, 18.5));
     }
 
     /** The evaluator of the js REPL (#42), without a terminal. */

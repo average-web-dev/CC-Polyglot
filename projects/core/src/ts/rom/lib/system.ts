@@ -51,7 +51,9 @@ export { yield_ as yield };
  * `toLocale…String` use the server's time zone (Rhino has no Intl and ignores their options).
  */
 export function gameDate(): Date {
-    return new Date(Date.UTC(1970, 0, native.day()) + Math.round(native.time() * 3600000));
+    // One read of day and time together (two calls could straddle the tick that moves them). epoch('ingame') counts
+    // day 1 from 1970-01-02.
+    return new Date(native.epoch('ingame') - 86400000);
 }
 
 function jobs(): typeof Jobs {

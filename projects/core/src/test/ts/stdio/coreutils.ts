@@ -303,7 +303,7 @@ prints('find rmt', 'rmt\nrmt/keep\n');
 prints('date -d 2026-12-07 "+%F %T"', '2026-12-07 00:00:00\n');
 prints('date -d "2026-03-05 06:07" "+%-d/%-m %H:%M [%_d] [%0e] %-H"', '5/3 06:07 [ 5] [05] 6\n');
 failsWith('date -d 2026-02-30', 1, "date: invalid date '2026-02-30'");
-failsWith('date -g -I', 2, 'date: -g takes neither -I nor -R');
+prints('date -g -I', '1969-12-31\n');
 
 fs.writeFileSync('/work/die.js', "process.kill(process.pid, 'SIGTERM');\n");
 eq(bash('env X=1 ./die.js').status, 143, 'a child ended by a signal');
