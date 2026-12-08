@@ -98,6 +98,15 @@ cwd = '/';
 eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
 eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
 
+// The REPL's require is the root one, with a program's rights: the native internal/* modules do not exist for it (#78),
+// though internal/repl itself is ROM library code.
+const notFound = /^MODULE_NOT_FOUND: internal\/fs$/;
+prelude.matches(prelude.throws(() => repl.run('require("internal/fs")')).message, notFound, 'require');
+prelude.matches(prelude.throws(() => repl.run('require.resolve("internal/fs")')).message, notFound, 'resolve');
+prelude.matches(prelude.throws(() => repl.run('require.uncached("internal/fs")')).message, notFound, 'uncached');
+let fresh = new replModule.Repl().scope.require as (id: string) => unknown;
+prelude.matches(prelude.throws(() => fresh('internal/fs')).message, notFound, 'the require of a REPL a program made');
+
 // ── no globals left behind ──────────────────────────────────────────────────────────────────────────────────────────
 
 eq(Object.getOwnPropertyNames(globalObject).sort().join(), globalsBefore, 'the global object is untouched');
