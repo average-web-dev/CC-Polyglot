@@ -160,7 +160,8 @@ class GraalJSModulesTest {
             import { bump } from '/home/data.mjs';
             record(dep + ', ' + dir);
             bump();
-            const fresh = await import('./data.mjs?v=1');
+            let fresh;
+            try { fresh = await import('./data.mjs?v=1'); } catch (e) { record('fresh import failed: ' + e.stack); }
             record('cached ' + bump() + ', fresh ' + fresh.bump());
             require.paths.push('/lib');
             record((await import('later')).default);
@@ -175,10 +176,15 @@ class GraalJSModulesTest {
             .addFile("home/esm.mjs", "export const value = 'from esm'; export default 'esm default'; globalThis.esmRuns = (globalThis.esmRuns || 0) + 1;")
             .addFile("home/syntax.js", "import { value } from './esm.mjs';\nexport const seen = value;")
             .addFile("home/cjs.js", """
-                const esm = require('./esm.mjs');
-                const syntax = require('./syntax');
-                const again = require.uncached('./esm.mjs');
-                module.exports = [esm.value, esm.default, syntax.seen, esm === require('./esm.mjs'), again !== esm, globalThis.esmRuns].join();
+                // A failure is the module's value, so that the assertion shows it.
+                try {
+                    const esm = require('./esm.mjs');
+                    const syntax = require('./syntax');
+                    const again = require.uncached('./esm.mjs');
+                    module.exports = [esm.value, esm.default, syntax.seen, esm === require('./esm.mjs'), again !== esm, globalThis.esmRuns].join();
+                } catch (e) {
+                    module.exports = 'failed: ' + e.stack;
+                }
                 // An `export` in a string does not make an ES module.
                 const text = `
                 export default 1`;
