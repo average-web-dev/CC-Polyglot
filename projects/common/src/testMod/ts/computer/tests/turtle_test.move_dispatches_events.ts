@@ -3,15 +3,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Other events are dispatched to listeners while a turtle command waits for a multi-tick move to finish animating.
-import events from 'events';
 import system from 'system';
 import turtle from 'turtle';
 
 let moving = false;
 let timer = -1;
 const seen: string[] = [];
-events.on('timer', function (id) { if (moving && id === timer) seen.push('timer'); });
-events.on('redstone', function () { if (moving) seen.push('redstone'); });
+system.on('timer', function (id) { if (moving && id === timer) seen.push('timer'); });
+system.on('redstone', function () { if (moving) seen.push('redstone'); });
 
 // The first move completes on the next tick, but starts an 8 tick animation. The next command only runs once that
 // animation has finished.

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:any_of",
+          "terms": [
+            {"condition": "cc_rhino:block_named"},
+            {"condition": "cc_rhino:has_id"},
+            {"condition": "minecraft:inverted", "term": {"condition": "cc_rhino:player_creative"}}
+          ]
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [{"function": "minecraft:copy_components", "source": "block_entity"}],
+          "name": "cc_rhino:turtle_advanced"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "cc_rhino:blocks/turtle_advanced"
+}

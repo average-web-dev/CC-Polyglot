@@ -11,31 +11,47 @@
 //                                               seconds each (default 0.5); event driven, it ends with the last pulse
 
 import redstone from 'redstone';
-import util from 'util';
+import util, { defineCommand } from 'util';
 import { Dye } from '/rom/lib/color';
-
-const USAGE = [
-    'Usage: redstone probe',
-    '       redstone set <side> <0-15 | on | off>',
-    '       redstone set <side> <dye> <on | off>',
-    '       redstone pulse <side> [count] [period]',
-].join('\n');
 
 /** The dye ids by lower-case name (red, light_blue, …). */
 const DYES: Record<string, Dye> = {};
 for (let [name, id] of Object.entries(Dye)) DYES[name.toLowerCase()] = id;
 
-export function main(args: string[]): void {
-    let [command, side, ...rest] = args;
-    if (command === 'probe' && side === undefined) return probe();
-    if (side === undefined || redstone.getSides().indexOf(side as ComputerSide) < 0) {
-        return fail(side === undefined ? USAGE : `redstone: ${side}: No such side (${redstone.getSides().join(', ')})`);
+const SIDES = ['top', 'bottom', 'left', 'right', 'front', 'back'] as const;
+const side = { name: 'side', required: true, choices: SIDES } as const;
+
+export const command = defineCommand({
+    name: 'redstone',
+    description: 'Read and set the computer\'s redstone signals.',
+    subcommands: {
+        probe: defineCommand({ description: 'Print the input on every side (strength, and the bundled channels that are on)' }),
+        set: defineCommand({
+            description: 'Set the output strength (0-15, on, off), or with a dye one channel of a bundled cable',
+            positionals: [side, { name: 'value', required: true, placeholder: '0-15 | on | off | dye',
+                complete: (partial: string) => ['on', 'off', ...Object.keys(DYES)].filter((v) => v.startsWith(partial)) },
+            { name: 'state', choices: ['on', 'off'], description: 'With a dye: the channel\'s state' }],
+        }),
+        pulse: defineCommand({
+            description: 'Switch the output on and off `count` times, `period` seconds each',
+            positionals: [side, { name: 'count', type: 'integer', description: 'Default 1' },
+                { name: 'period', type: 'number', description: 'Seconds, default 0.5' }],
+        }),
+    },
+    examples: ['redstone probe', 'redstone set back 15', 'redstone set back red on', 'redstone pulse left 3 1'],
+});
+
+export function main(argv: string[]): void {
+    let args = command.parse(argv);
+    let sub = args.subcommand;
+    if (sub === undefined) return command.fail('missing command (probe, set or pulse)');
+    if (sub.name === 'probe') return probe();
+    let at = sub.args.positionals.side as ComputerSide;
+    if (sub.name === 'set') {
+        let { value, state } = sub.args.positionals;
+        return state === undefined ? setStrength(at, value) : setChannel(at, value, state);
     }
-    let at = side as ComputerSide;
-    if (command === 'set' && rest.length === 1) return setStrength(at, rest[0]);
-    if (command === 'set' && rest.length === 2) return setChannel(at, rest[0], rest[1]);
-    if (command === 'pulse' && rest.length <= 2) return pulse(at, rest[0] ?? '1', rest[1] ?? '0.5');
-    fail(USAGE);
+    pulse(at, sub.args.positionals.count ?? 1, sub.args.positionals.period ?? 0.5);
 }
 
 function probe(): void {
@@ -67,11 +83,9 @@ function setChannel(side: ComputerSide, dye: string, value: string): void {
     redstone.setBundledOutput(side, { [id]: value === 'on' });
 }
 
-function pulse(side: ComputerSide, countText: string, periodText: string): void {
-    let count = Number(countText);
-    let period = Number(periodText);
-    if (!Number.isInteger(count) || count < 1) return fail(`redstone: ${countText}: Not a positive count`);
-    if (!(period > 0)) return fail(`redstone: ${periodText}: Not a positive number of seconds`);
+function pulse(side: ComputerSide, count: number, period: number): void {
+    if (count < 1) return fail(`redstone: ${count}: Not a positive count`);
+    if (!(period > 0)) return fail(`redstone: ${period}: Not a positive number of seconds`);
     let on = false;
     let left = count;
     let toggle = () => {

@@ -11,13 +11,13 @@
         {pos: [2, 0, 0], state: "minecraft:polished_andesite"},
         {pos: [2, 0, 1], state: "minecraft:polished_andesite"},
         {pos: [2, 0, 2], state: "minecraft:polished_andesite"},
-        {pos: [0, 1, 1], state: "computercraft:disk_drive{facing:north,state:full}", nbt: {Item: {Count: 1b, id: "minecraft:music_disc_13"}, id: "computercraft:disk_drive"}},
-        {pos: [1, 1, 1], state: "computercraft:computer_advanced{facing:north,state:blinking}", nbt: {ComputerId: 1, Label: "disk_drive_test.audio_disk", On: 1b, id: "computercraft:computer_advanced"}}
+        {pos: [0, 1, 1], state: "cc_rhino:disk_drive{facing:north,state:full}", nbt: {Item: {Count: 1b, id: "minecraft:music_disc_13"}, id: "cc_rhino:disk_drive"}},
+        {pos: [1, 1, 1], state: "cc_rhino:computer_advanced{facing:north,state:blinking}", nbt: {ComputerId: 1, Label: "disk_drive_test.audio_disk", On: 1b, id: "cc_rhino:computer_advanced"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "computercraft:disk_drive{facing:north,state:full}",
-        "computercraft:computer_advanced{facing:north,state:blinking}"
+        "cc_rhino:disk_drive{facing:north,state:full}",
+        "cc_rhino:computer_advanced{facing:north,state:blinking}"
     ]
 }

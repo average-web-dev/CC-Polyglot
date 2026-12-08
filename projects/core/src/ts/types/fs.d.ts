@@ -5,7 +5,7 @@
 // Shapes used by the `fs` module (Node `fs`-compatible). The functions themselves are generated from FSAPI.java
 // (common/build/tsTypes/FSAPI.d.ts); this file adds the data types and the non-function properties.
 
-/** Text encodings understood by `fs` (`"utf8"` is the default). `latin1`/`binary`/`ascii` give one char per byte. */
+/** Text encodings understood by `fs` (without one, reads return a `Uint8Array`). `latin1`/`binary`/`ascii` give one char per byte. */
 type FsEncoding = "utf8" | "utf-8" | "latin1" | "binary" | "ascii" | "base64" | "hex";
 
 /** A Node-style fs error: `code` is e.g. `"ENOENT"`, `"EEXIST"`, `"ENOTDIR"`, `"EISDIR"`, `"ENOTEMPTY"`, `"EROFS"`. */
@@ -122,7 +122,7 @@ interface FsConstants {
     readonly COPYFILE_FICLONE_FORCE: number;
 }
 
-// Merges with the generated `interface FSAPI`.
+// Merges with the generated `interface FSAPI` (the native `internal/fs`).
 interface FSAPI {
     /** Access modes and copy flags (`fs.constants.F_OK`, `fs.constants.COPYFILE_EXCL`, …). */
     readonly constants: FsConstants;
@@ -131,3 +131,21 @@ interface FSAPI {
     readonly W_OK: number;
     readonly X_OK: number;
 }
+
+interface FSAPIPromises {
+    readonly constants: FsConstants;
+}
+
+/** The `fs` module (ROM module /rom/lib/fs around the native `internal/fs`). */
+interface FsModule extends FSAPI {}
+/** The `fs/promises` module. */
+interface FsModulePromises extends FSAPIPromises {}
+
+declare function require(id: "fs"): FsModule;
+declare function require(id: "node:fs"): FsModule;
+declare function require(id: "fs/promises"): FsModulePromises;
+declare function require(id: "node:fs/promises"): FsModulePromises;
+declare module "fs" { const fs: FsModule; export = fs; }
+declare module "node:fs" { const fs: FsModule; export = fs; }
+declare module "fs/promises" { const fsPromises: FsModulePromises; export = fsPromises; }
+declare module "node:fs/promises" { const fsPromises: FsModulePromises; export = fsPromises; }

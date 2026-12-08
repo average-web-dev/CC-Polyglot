@@ -4,13 +4,13 @@
 
 package cc.tweaked.standalone;
 
-import dan200.computercraft.core.apis.events.CoreEvents;
-import dan200.computercraft.core.apis.handles.ArrayByteChannel;
-import dan200.computercraft.core.apis.transfer.TransferredFile;
-import dan200.computercraft.core.apis.transfer.TransferredFiles;
-import dan200.computercraft.core.computer.Computer;
-import dan200.computercraft.core.input.EventComputerInput;
-import dan200.computercraft.core.input.UserComputerInput;
+import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
+import dev.averagewebdev.ccrhino.core.apis.handles.ArrayByteChannel;
+import dev.averagewebdev.ccrhino.core.apis.transfer.TransferredFile;
+import dev.averagewebdev.ccrhino.core.apis.transfer.TransferredFiles;
+import dev.averagewebdev.ccrhino.core.computer.Computer;
+import dev.averagewebdev.ccrhino.core.input.EventComputerInput;
+import dev.averagewebdev.ccrhino.core.input.UserComputerInput;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWDropCallback;
 import org.lwjgl.glfw.GLFWKeyCallbackI;

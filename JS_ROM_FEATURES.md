@@ -16,14 +16,15 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | Path | Contents |
 |---|---|
 | `bios.ts` → `/bios.js` | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/os` |
-| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, consoles (getty-like), later services |
+| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
-| `rom/games/` | games, on `PATH` (planned) |
-| `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
-| `rom/services/` | system service units (planned) |
-| `rom/man/` | long-form manual pages (planned) |
+| `rom/games/` | games, on `PATH` |
+| `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here can require the native `internal/*` modules (#78): `internal/codec`, `internal/http` & co. are not reachable from programs, which use `TextEncoder` / `atob` / `fetch` / `WebSocket` / `audio/dfpwm` |
+| `rom/services/` | system service units (read by init; none shipped yet) |
+| `rom/man/` | man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3); `rom/motd.txt` the tips |
+| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccRhino.commandManifest`) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
 ## Boot
@@ -32,38 +33,39 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
    `require.paths` (`/rom/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
    requires `/rom/os`.
 2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
-   (`/rom/os/bin:/rom/bin`), runs a shell on every console that is shown and not used (`console_show` /
+   (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
-3. **Planned (M3)**: before the first shell, init starts the enabled services in dependency order; `motd` is shown
-   by the console login (M7). There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program
-   that should run at boot is a service.
+3. Before the first shell, init starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
+   (#68); a unit that fails is reported and never holds up the boot. `motd` is shown by the console login (M7).
+   There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program that should run at boot is
+   a service (`systemctl enable <program>`).
 
 ## Lua ROM → CC: Rhino
 
 | CC: Tweaked | CC: Rhino | Status |
 |---|---|---|
 | `print`, `write`, `read`, `printError`, `io` | `console`, `process.stdout/stdin`, `readline`, `fs` | done (#34) |
-| `os` | `system` (incl. the event bus after M1), timers, `process` | done |
+| `os` | `system` (incl. the event bus: `system.on`), timers, `process`, Node's `os` | done |
 | `fs` (paths) | `fs` (Node), `path` | done |
 | `term`, `window`, `multishell` | TTYs, `Term`, virtual TTYs (`internal/pty`), virtual consoles + `chvt` | done (#50) |
 | `colors`/`colours` | `color` (`Color`, `Dye`), colour indices `ColorIndex` | done (#2, #54) |
 | `keys` | `Key` (`term`, `tty`), `'keydown'` / `'keyup'` | done (#2) |
 | `vector` | `geometry` (`Point`, `Vector`) | done (#2) |
-| `textutils` | `JSON`, `util.inspect`, `Term.tabulate` / `page`, `system.formatTime`, `encodeURIComponent` | done (#3) |
+| `textutils` | `JSON`, `util.inspect`, `Term.tabulate` / `page`, `system.gameDate()` (#63), `encodeURIComponent` | done (#3) |
 | `paintutils`, `cc.image.nft` | `image` | done (#3) |
 | `cc.pretty` | `util.inspect` | done |
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
 | `cc.strings` | `String.prototype.*`, `Term.print` wraps | not needed |
 | `cc.require`, `cc.internal.*` | `require`, engine | not needed |
-| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | native modules; all become `internal/*` with ROM wrappers in M1 | done / M1 |
+| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
 | `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M6 |
 | `http` wrappers | `fetch`, `WebSocket` (web standard) | M2 |
 | `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M2 |
 | startup, autorun | services (`systemctl`) | M3 |
 | `settings`, `set` | `config` module + `config` program | M4 |
 | `rednet`, `gps` | `dgram`, `dns`, `rednet` helper, `gps` | M5 |
-| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | program `usage` metadata + `complete()` export | M7 |
-| `help` | `man`, `help` | M7 |
+| `cc.completion`, `cc.shell.completion`, `shell.setCompletionFunction` | `export const command = util.defineCommand({…})` (completion handlers) | done (M7) |
+| `help` | `man`, `help` | done (M7) |
 | `cc.audio.dfpwm`, `speaker` | `Audio` (HTML), `audio`, `audio/dfpwm` | M9 |
 | `apis`, `pastebin`, `adventure`, `redirection`, `lua`, `import` (Lua) | — | dropped |
 
@@ -72,9 +74,10 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 - A program is a module in a `PATH` directory. It exports `main(args, cwd)` (may be `async`) or runs its top-level
   code; exit code = `process.exitCode` (0 ok, 1 error, 2 usage). Errors go to stderr as `<prog>: <message>`.
 - Event-driven programs (listeners, timers) end when nothing ref'd is left or on `process.exit()`.
-- **Planned (M7)**: programs that export `main` may export `usage = { description, args, options }` (options in `util.parseArgs` form). It
-  provides `-h`/`--help`, parsing (`util.parseArgs`), bash completion (plus an optional `export function
-  complete(args, ctx)` for dynamic values) and the man page. Every ROM program gets one.
+- Programs that export `main` export `command = util.defineCommand({ name, description, options, positionals,
+  subcommands, examples })` and parse with `command.parse(argv)`: typed arguments, `-h`/`--help`, usage errors
+  (`prog: message`, the usage, exit code 2), bash completion (built-in kinds `file`, `directory`, `program`,
+  `device`, or a function) and the man page. Every ROM program has one (see AGENTS.md, "Writing a program").
 - Reads stdin when no file argument is given (filters: `cat`, `grep`, `head`, …).
 
 ---
@@ -89,8 +92,9 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
 | `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
-| `child_process`, `os` | `spawn` / `spawnSync` / `exec` / `execSync`; `os.run` (moves to `child_process` in M1, `os` becomes Node's) |
-| `system` (+`/promises`) | computer, in-game time, timers, `formatTime`, process table, `Signal` (#60) |
+| `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
+| `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
+| `system` (+`/promises`) | computer, in-game time (`gameDate()`), timers, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
@@ -116,12 +120,14 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 
 | Program | Summary |
 |---|---|
-| `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset env`, programs as jobs |
+| `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset` (and those of M7), programs as jobs |
 | `edit` | simple full-screen editor (like nano), event driven |
 | `vi` / `vim` | modal editor (#10), see below |
 | `js` | JavaScript REPL, see below |
 | `about`, `id`, `label`, `time`, `reboot`, `shutdown` | computer info and control |
-| `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `type`, `echo`, `clear` | files and output |
+| `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `echo`, `clear` | files and output (`type` is a bash builtin) |
+| `touch`, `less`, `more`, `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `tee` | Linux basics: files and filters (M8) |
+| `df`, `du`, `find`, `which`, `sleep`, `date`, `env` | Linux basics: disks, search, time, environment (M8) |
 | `drive`, `mount` | where a path lives; disk mount points under `/mnt` |
 | `peripherals`, `monitor`, `redstone` | devices: list, run a program on a monitor / text scale, redstone signals |
 | `ps`, `kill`, `chvt`, `programs` | processes, virtual consoles, programs on `PATH` |
@@ -153,11 +159,25 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 
 #### js
 
-Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`). Prompt `> `, `... ` for unfinished
-input. Expressions run as `new Function('return (…)')` (they may block); statements through an indirect eval, so
-declarations stay. Results via `util.inspect` (coloured), last result `_`, last error `_error`. Tab completion of
-globals and properties. `.help`, `.break`, `.exit`; Ctrl+C clears (twice on an empty line exits), Ctrl+D exits.
-Limits: input is not compiled by Babel; blocking calls only in expressions; globals are shared.
+Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`, evaluator `rom/lib/internal/repl.ts`;
+#3, #42). Prompt `> `, `... ` for unfinished input (open brackets, strings, templates, comments). Every input runs
+as the body of a `new Function` inside `with (scope)`, so any statement may block; top-level declarations are
+rewritten into the REPL's own scope (`let` / `const` → `var`, `function f` → `f = function f` hoisted to the start),
+and globals an undeclared assignment creates during the input are moved there, so nothing leaks onto the computer's
+shared global object (assigning an existing global still changes it for everyone). `require` is the engine's root
+`require`, so the REPL has a program's rights, not a ROM library's. The value of
+the last statement (if an expression) is shown via `util.inspect` (coloured) and kept in `_`, the last error in
+`_error`; a promise result is waited for (`async.unwrap`) and its value shown. `require` resolves `./` against the
+working directory. Tab completes names, properties and module names in `require('`. `.help`, `.break`, `.clear`
+(fresh scope), `.load <file>`, `.save <file>`, `.exit`; history in `~/.js_history`. Ctrl+C clears the line (twice on
+an empty line exits) or stops a running input: it runs in a thread of its own (`parallel.waitForAny` against the
+interrupt), so a blocked call or pending promise is abandoned and the prompt comes back; programs the input started
+are ended first (SIGINT, then SIGKILL), as their supervisors live in its thread. Lines typed while an input runs are
+queued (Ctrl+C drops them); Ctrl+D or the end of piped input exits after the running input. An error thrown later by a
+callback an input left behind ends `js`.
+Limits: input is not compiled by Babel (no `class`, `async`); `const` can be reassigned; a loop that never blocks
+cannot be interrupted (keys arrive only between events; the engine would need an interrupt checked at its safepoint).
+No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
 
 #### mount, monitor
 
@@ -170,12 +190,17 @@ Limits: input is not compiled by Babel; blocking calls only in expressions; glob
 
 Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows the program conventions above.
 
-#### M3 — services
+#### M3 — services (done, #68)
 
 - **`systemctl`** `start | stop | restart | reload | status | enable | disable | list | logs [-f] [name]`;
   `enable <program> [--restart=no|on-failure|always] [--after=unit] [-- args…]` creates `/etc/services/<name>.json`
   when the name is a program path instead of a unit. `status` shows state, pid, uptime, restarts and the last log
-  lines.
+  lines. Also `--name=<unit>` and `--now` (enable and start / disable and stop); `logs -n <lines>`.
+- **`ps`** shows PGID, STAT (`R` / `T` stopped, `s` session leader), `?` as the TTY of a service or detached program,
+  and the service's name; **`kill`** takes every signal (`-STOP`, `-CONT`, `-HUP`, …) and process groups
+  (`kill -- -<pgid>`).
+- **bash**: Ctrl+Z stops the foreground command (`[1]+  Stopped …`), `fg` continues it; programs ended by Ctrl+C are
+  not reported.
 
 #### M4 — configuration
 
@@ -184,27 +209,52 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
 
 #### M5 — networking
 
-- **`gps`** `locate` (prints `x y z`), `host [x y z]` (registers / runs the `gps-host` service; without coordinates
-  it locates itself first).
+- **`gps`** `locate [-t seconds]` (prints `x y z`), `host [x y z]` (stores `gps.position`, enables and starts the
+  `gps-host` service; without coordinates it locates itself first), `unhost`. Implemented.
 - **`wget`** `<url> [file]` (`-O file`, `-q`; the name from the URL otherwise), `wget run <url> [args…]`.
 - **`curl`** `<url>` with `-X method`, `-H header`, `-d data`, `-o file`, `-i` (headers), `-L`, `-s`; prints the body.
 - **`chat`** `host <name>` / `join <name> <nick>`: split screen (history above, input below), `/me /nick /users
   /help /quit`, keep-alive.
 - **`rednet-repeat`**: a service unit (no program in `bin`) relaying `dgram` / `rednet` traffic between modems.
-- `hostname [name]`, `ping <host|id>` (round trip over `dgram`).
+- `hostname [name]` (`/etc/hostname`), `ping [-c count] [-W seconds] <host|id>` (echo on port 7; exit 1 without a reply).
+  Implemented. `wget`, `curl`, `chat` implemented as specified above (`curl -f` exits 22 on an HTTP error; `chat` is
+  built on `rednet`: the host's `Room` relays, clients ping every 10 s and are dropped after 30 s; `/me /nick /users /help /quit`).
 
-#### M6 — devices
+#### M6 — devices (implemented)
 
-- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]`: one program each for turtles
-  (`left`/`right`, default: the free side, else asks for `left|right`) and pocket computers (`back`).
-- Turtle (`/rom/bin/turtle`): `go <dir> [n] …` (`forward back up down left right`, short `f b u d l r`),
-  `turn <left|right> [n]`, `refuel [count|all]` (prints the level; `--until <level>`), `tunnel <length>` (1 wide,
-  2 high, places torches with `-t`), `excavate <diameter>` (n×n down to bedrock, empties into the chest behind the
-  start, refuels from the inventory, returns home when done, low fuel or full), `craft [count]`, `dance`.
-  Common: they refuse with `<prog>: requires a turtle` elsewhere, print progress, stop cleanly on Ctrl+C.
-- **`eject`** `[drive]`, **`umount`** `<drive|path>` (unmount until the next disk change).
-- Command computers (`/rom/bin/command`): **`commands`** `[filter]`, **`exec`** `<command…>` (output, exit code 1
-  on failure).
+Programs of one kind of device live in `/rom/bin/<device>` and are on `PATH` only there (`rom/os/index.ts`: turtles
+`/rom/bin/turtle`, command computers `/rom/bin/command`); run by path elsewhere they refuse with
+`<prog>: requires a turtle` (or `a command computer`), exit code 1. `--help` / `-h` as the first argument prints the usage (M7 replaces
+that with `usage` metadata); a wrong command line is exit code 2. Shared code: `/rom/lib/internal/program.ts`
+(`fail`, `usageError`, `requireTurtle`, …), `internal/turtle_work.ts` (fuel from the inventory, `move` / `clear`
+that dig and fight, `Stop`), `internal/equip.ts`.
+
+- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]` (`/rom/bin`, turtles and pocket
+  computers): turtle: `equip` takes the item in `slot` (default: the selected one) and uses the free side, or asks
+  `left|right` when both are free or taken; `unequip` takes the upgrade off the side that has one (asks when both
+  do) into a free slot. Pocket computer: `equip` takes the first other upgrade from the player's inventory
+  (`equipBack`), `unequip` removes it; no slot, only `back`.
+- Turtle (`/rom/bin/turtle`):
+  - `go <dir> [n] …`: `forward back up down left right` (short `f b u d l r`); `left` / `right` turn on the spot.
+    A blocked move stops with `go: forward: Movement obstructed (0 of 5 done)`.
+  - `turn <left|right> [n]`.
+  - `refuel [count|all] [--until <level>]`: one item from the selected slot by default; `all` and `--until` use
+    every slot (`--until` burns only what the level needs). Prints the level; `Turtle does not need fuel` when the
+    config disables fuel.
+  - `tunnel <length> [-t|--torches]`: 1 wide, 2 high, burns fuel items when low; a torch every 6 blocks behind the
+    turtle with `-t`. Stops with `tunnel: reached bedrock | inventory full | out of fuel after N of L blocks`
+    (exit code 1); "inventory full" means no empty slot is left.
+  - `excavate <diameter> [--depth <layers>]`: a square pit (the turtle's column and the ones ahead and to the
+    right), layer by layer from the one below the turtle down to bedrock. Empties the inventory into the chest
+    behind the start when no slot is free and at the end, burns fuel items, keeps the fuel for the way home and goes
+    home when it is done, at bedrock (a normal end), on low fuel or when the chest is full (exit code 1).
+  - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
+- **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
+  with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
+- Command computers (`/rom/bin/command`): **`commands`** `[filter | path…]`, **`exec`** `<command…>` (prints the
+  output, exit code 1 when the command failed).
+- Energy helpers in `turtle` (and `turtle/promises`): `absorbUntil(side, amount)` (an integer 0 … 2³¹−1), `transferUntil`, `chargeToFull(side)`,
+  `drainEmpty(side)`: loop the one-shot transfers until the amount moved or a transfer moves nothing (never hangs).
 
 #### M7 — shell and help
 
@@ -213,38 +263,60 @@ Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows 
   `source`, `type`, `help`; completion from program metadata.
 - Job control (#59): `cmd &`, Ctrl+Z (stop), `jobs`, `fg [%n]`, `bg [%n]`, `wait`; `process.on('SIGTSTP' |
   'SIGCONT')`.
-- **`man`** `<name>` (paged; program metadata + `/rom/man/<name>.md`), **`help`** (topics, `help <name>` = `man`).
+- **`man`** `[-s 1|3] <name>` (paged; section 1: program metadata + `/rom/man/<name>.md`, section 3: modules,
+  `/rom/man/lib/<name>.md`; `man -k <word>` searches), **`help`** (the builtins; `help <builtin>`, else `man`).
+  Done (M7).
 - **`motd`**: `/etc/motd` (or a random tip from the ROM) shown when a console's shell starts (`motd.enabled`).
 - **`import`**: waits for files dropped onto the computer (`file_transfer`) and saves them in the working directory.
 
 #### M8 — Linux basics
 
-`touch`, `less` (and `more`), `head` / `tail` (`-n`, `-c`, `tail -f`), `wc` (`-l -w -c`), `grep` (JS regex,
-`-i -v -n -r -c -l -E`), `sort` (`-r -n -u`), `uniq` (`-c`), `tee` (`-a`), `df`, `du` (`-h -s`), `find`
-(`-name -type -maxdepth`), `which`, `sleep` (seconds, fractions), `date` (real time; `-g` for in-game), `env`.
+Done (#73). Filters read stdin without a file (or `-`) and pass it on as it arrives; errors are `prog: message`.
+
+- `touch [-c]` (an existing file is rewritten: there is no `utimes`).
+- `less [-N] [-F]` (the `man` pager: `/pattern`, `n`, `N`), `more` (`--More--` in the shell's screen).
+- `head` / `tail` (`-n`, `-c`, `-q`, `-v`, `-5`; `head -n -N`, `tail -n +N`; `tail -f` / `-F` / `-s` polls the files and
+  reports truncation).
+- `wc` (`-l -w -m -c -L`), `sort` (`-r -n -u -f -b -k -t -s -c -o`), `uniq` (`-c -d -u -i -f -s`), `tee` (`-a -i`).
+- `grep` (JS regex; `-e -i -v -w -x -F -E -n -H -h -o -c -l -L -m -q -s -r -R -A -B -C`).
+- `df [-h]` (the computer's drive, ROM and disks), `du` (`-a -s -d -c -h -b -x`; space as the drives count it).
+- `find` (`-name -iname -path -type -empty -size -newer -maxdepth -mindepth -print -delete -exec -prune`, `( ) ! -a -o`).
+- `which [-a]` (aliases, builtins, `PATH`), `sleep` (seconds, fractions, `s m h d`, `inf`).
+- `date [+format]` (real time; `-g` in-game; `-u -d -r -I -R`), `env [NAME=value…] [program args…]` (variables are
+  shared by a computer, so there is no `-i` / `-u`).
 
 #### M9 — audio
 
 - **`speaker`** `play <file|url> [--speaker id] [--volume v]`, `note <instrument> [pitch]`, `sound <name>`, `stop`;
-  DFPWM (and 8-bit mono 48 kHz WAV if decided); other formats are rejected by their magic bytes.
-- **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives.
+  DFPWM and PCM WAV (8/16-bit, mono, 48 kHz); other formats are rejected by their magic bytes with a hint to convert.
+  Implemented as `Audio` over all speakers (or `--speaker` ones), ended by Ctrl+C. `speaker list` lists the speakers.
+- **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives (no drive named: the only one with a disc / every drive).
 
 #### M10 — games (`/rom/games`)
 
 `hello`, `paint` (`.nfp`, mouse, palette, save), `worm` (snake), `falling` (falling-block puzzle). Original
 implementations in the spirit of CC's programs, colour terminals; they adapt to the terminal size.
+Implemented: rules are pure modules in `rom/lib/internal/games/` (`worm`, `falling`, `paint`; `canvas` = row-diffing blit
+buffer, `app` = argument check, alternate screen, quit/direction keys); the programs in `rom/games/` are event driven
+(stdin `'keydown'` / `'mouse'`, stdout `'resize'`, a 50 ms `setInterval`). Keys: `q` / Ctrl+C quit (`paint` warns about
+unsaved changes on `q`), `p` pauses, arrows / WASD / hjkl move. `paint [file.nfp]`: mouse left draws, right erases,
+palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / redo, `s` save, `o` open, `v` pen down.
 
 ---
 
-## Config keys (planned)
+## Config keys
+
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `motd.enabled` (`rom/lib/internal/shell/settings.ts`), `edit.tabSize`, `net.*`, `gps.*`.
 
 | Key | Type | Default | Used by |
 |---|---|---|---|
 | `bash.aliases` | `Record<string, string>` | `{ dir: 'ls', copy: 'cp', move: 'mv', delete: 'rm', rs: 'redstone' }` | bash |
 | `bash.autocompleteHidden` | boolean | false | bash completion |
 | `motd.enabled` | boolean | true | console login |
-| `net.modems` | `'all' \| string[]` | `'all'` | `dgram` |
+| `net.modems` | `'all' \| string[]` | `'all'` | `dgram` (device ids of the modems to use) |
+| `net.timeout` | number (s) | 1 | `dns` lookups, `rednet.lookup` |
 | `gps.timeout` | number (s) | 2 | `gps.locate` |
+| `gps.position` | `number[]` | `[]` | `gps-host`: the modem's `[x, y, z]` |
 | `edit.tabSize` | number | 4 | `edit` |
 
 ## Events used by the ROM
@@ -253,7 +325,7 @@ Native events are `@Event` records (`EventMap`); keys, mouse and paste are inter
 TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id), `tty_resize`, `console_show`,
 `tty_released`, `process_start` / `process_end`, `peripheral` / `peripheral_detach` (device ids), `disk` /
 `disk_eject`, `monitor_touch`, `modem_message`, `http_*` / `websocket_*`, `speaker_audio_empty`, `file_transfer`,
-`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. Planned: `config_change`,
+`redstone`, `turtle_inventory`, `task_complete`, `unhandled_rejection`. `config_change` (the `config` module, a custom event on the bus). Planned:
 `service_state`.
 
 ## Coordinates
@@ -265,7 +337,7 @@ Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, t
 
 | CC concept | CC: Rhino |
 |---|---|
-| `os.pullEvent()` | listeners (`events.on`, stream events); blocking calls wait for their own events |
+| `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
 | `parallel.waitForAny/All` | native `parallel` (green threads) or promises |
 | background daemons (`rednet.run`) | services (M3), listeners in the program |
 | `os.startTimer` / `sleep` | `setTimeout`, `system.sleep(ticks)`, `timers/promises` |

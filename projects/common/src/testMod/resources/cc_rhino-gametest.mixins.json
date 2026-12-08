@@ -1,0 +1,24 @@
+{
+    "required": true,
+    "package": "dev.averagewebdev.ccrhino.mixin.gametest",
+    "minVersion": "0.8",
+    "compatibilityLevel": "JAVA_21",
+    "injectors": {
+        "defaultRequire": 1
+    },
+    "mixins": [
+        "GameTestHelperAccessor",
+        "GameTestInfoAccessor",
+        "GameTestSequenceAccessor",
+        "GameTestSequenceMixin",
+        "GameTestServerMixin",
+        "NbtUtilsMixin",
+        "StructureTemplateAccessor",
+        "StructureTemplateManagerMixin",
+        "TestCommandAccessor"
+    ],
+    "client": [
+        "client.MinecraftMixin",
+        "client.WorldOpenFlowsMixin"
+    ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "cc_rhino:transform_shaped",
+  "category": "redstone",
+  "function": [{"type": "cc_rhino:copy_components", "from": {"item": "cc_rhino:pocket_computer_normal"}}],
+  "key": {"#": {"tag": "c:ingots/gold"}, "C": {"item": "cc_rhino:pocket_computer_normal"}},
+  "pattern": ["###", "#C#", "# #"],
+  "result": {"count": 1, "id": "cc_rhino:pocket_computer_advanced"}
+}

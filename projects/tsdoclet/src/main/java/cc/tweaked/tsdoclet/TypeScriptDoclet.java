@@ -21,6 +21,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import java.io.IOException;
@@ -225,6 +226,13 @@ public class TypeScriptDoclet implements Doclet {
         if (!supers.isEmpty()) out.append(" extends ").append(String.join(", ", supers));
         out.append(" {\n");
         if (isPeripheral) out.append("    type: '").append(module).append("';\n");
+        // `@cc-r.property <name> <type>` — a read-only data property of the script object (ObjectProperties).
+        var properties = new ArrayList<String>();
+        for (var tag : blockTags(docTrees.getDocCommentTree(type), "cc-r.property")) {
+            var sp = tag.indexOf(' ');
+            if (sp > 0) properties.add("readonly " + tag.substring(0, sp) + ": " + tag.substring(sp + 1).trim() + ";");
+        }
+        for (var line : properties) out.append("    ").append(line).append("\n");
         for (var line : body) out.append("    ").append(line).append("\n");
         out.append("}\n");
 
@@ -233,15 +241,20 @@ public class TypeScriptDoclet implements Doclet {
         // alongside the interface. Skip peripherals and GenericPeripheral method mixins (attached/
         // wrapped, not required), sub-handles like `fs.ReadHandle`, and `[kind=…]` event modules —
         // only a bare lowercase id (no dot, no bracket) on a standalone API names a require-able module.
-        var requireable = isObjectType(type) && module.matches("[a-z_]+");
+        // Native modules are `internal/<name>` (#62), wrapped by a ROM module of the same name that has its own,
+        // hand-written declarations.
+        var requireable = isObjectType(type) && module.matches("(internal/)?[a-z_]+");
         if (requireable) {
+            var binding = bindingName(module);
+            if (module.startsWith("internal/")) {
+                out.append("/** ROM library code only (`/rom/lib`): programs cannot require it (#78). */\n");
+            }
             out.append("declare function require(id: \"").append(module).append("\"): ").append(name).append(";\n");
-            // `module` matches [a-z_]+, so it is a valid JS identifier for the const binding.
-            out.append("declare module \"").append(module).append("\" { const ").append(module)
-                .append(": ").append(name).append("; export = ").append(module).append("; }\n");
+            out.append("declare module \"").append(module).append("\" { const ").append(binding)
+                .append(": ").append(name).append("; export = ").append(binding).append("; }\n");
         }
         // Modules and the objects their methods return (handles, …) also have a promise flavour.
-        if (isObjectType(type)) emitPromisesType(module, name, methods, supers, requireable);
+        if (isObjectType(type)) emitPromisesType(module, name, methods, supers, properties, requireable);
 
         Files.writeString(outputDir.resolve(name + ".d.ts"), out.toString());
     }
@@ -254,6 +267,11 @@ public class TypeScriptDoclet implements Doclet {
     private boolean isObjectType(TypeElement type) {
         return blockTagText(docTrees.getDocCommentTree(type), "cc.module") != null
             && !isAssignableTo(type, "IPeripheral") && !isAssignableTo(type, "GenericPeripheral");
+    }
+
+    /** A JS identifier for a module's const binding: its last path segment ({@code internal/fs} → {@code fs}). */
+    private static String bindingName(String module) {
+        return module.substring(module.lastIndexOf('/') + 1);
     }
 
     /** Replace every script-object type in a TS type with its {@code <Name>Promises} flavour. */
@@ -273,7 +291,8 @@ public class TypeScriptDoclet implements Doclet {
      * {@code fooSync}'s signature.
      */
     private void emitPromisesType(
-        String module, String name, List<ExecutableElement> methods, List<String> supers, boolean requireable
+        String module, String name, List<ExecutableElement> methods, List<String> supers, List<String> properties,
+        boolean requireable
     ) throws IOException {
         var names = new java.util.HashSet<String>();
         for (var method : methods) names.addAll(scriptFunctionNames(method));
@@ -290,13 +309,14 @@ public class TypeScriptDoclet implements Doclet {
         var promiseSupers = supers.stream().filter(objectTypes::contains).map(s -> s + "Promises").toList();
         if (!promiseSupers.isEmpty()) out.append(" extends ").append(String.join(", ", promiseSupers));
         out.append(" {\n");
+        for (var line : properties) out.append("    ").append(line).append("\n");
         for (var method : methods) {
             for (var line : renderMethod(method, names)) out.append("    ").append(line).append("\n");
         }
         out.append("}\n");
 
         if (requireable) {
-            var binding = module + "Promises";
+            var binding = bindingName(module) + "Promises";
             out.append("declare function require(id: \"").append(module).append("/promises\"): ").append(promiseName).append(";\n");
             out.append("declare module \"").append(module).append("/promises\" { const ").append(binding)
                 .append(": ").append(promiseName).append("; export = ").append(binding).append("; }\n");
@@ -592,6 +612,8 @@ public class TypeScriptDoclet implements Doclet {
                 } else {
                     type = tsType(pType);
                 }
+                // A ByteBuffer parameter (IArguments.getBytes) takes binary data or a string.
+                if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
                 // `Object` parameters are deliberately "any value" (e.g. a modem payload); anything else that maps
                 // to `unknown` is a gap the Java signature cannot express.
                 if (type.contains("unknown") && !simple.equals("Object")) {
@@ -696,7 +718,9 @@ public class TypeScriptDoclet implements Doclet {
             case BOOLEAN -> "boolean";
             case INT, LONG, SHORT, BYTE, DOUBLE, FLOAT, CHAR -> "number";
             case VOID, NONE -> "void";
-            case ARRAY -> tsType(((ArrayType) t).getComponentType()) + "[]";
+            case ARRAY -> ((ArrayType) t).getComponentType().getKind() == TypeKind.BYTE
+                ? "Uint8Array" // binary data, see JSValues.toJs
+                : tsType(((ArrayType) t).getComponentType()) + "[]";
             case DECLARED -> mapDeclared((DeclaredType) t);
             default -> "unknown";
         };
@@ -720,7 +744,7 @@ public class TypeScriptDoclet implements Doclet {
                 + (args.size() == 2 ? tsType(args.get(1)) : "unknown") + ">";
             case "Optional", "Coerced" -> args.isEmpty() ? "unknown" : tsType(args.get(0));
             case "Object", "MethodResult" -> "unknown"; // opaque/dynamic result; override with @cc-r.return
-            case "ByteBuffer" -> "string";              // CC represents binary data as strings
+            case "ByteBuffer" -> "Uint8Array";          // binary data, see JSValues.toJs
             case "ScriptTable" -> "Record<string, unknown>";
             default -> {
                 // A record used as a type becomes a JS object, an enum a string union — remember

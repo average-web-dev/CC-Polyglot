@@ -1,0 +1,255 @@
+// SPDX-FileCopyrightText: 2022 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.shared.computer.core;
+
+import com.google.common.annotations.VisibleForTesting;
+import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
+import dev.averagewebdev.ccrhino.api.filesystem.Mount;
+import dev.averagewebdev.ccrhino.api.network.PacketNetwork;
+import dev.averagewebdev.ccrhino.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
+import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.engine.JSMachine;
+import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
+import dev.averagewebdev.ccrhino.core.methods.PeripheralMethod;
+import dev.averagewebdev.ccrhino.impl.AbstractCCRhinoAPI;
+import dev.averagewebdev.ccrhino.impl.GenericSources;
+import dev.averagewebdev.ccrhino.shared.CommonHooks;
+import dev.averagewebdev.ccrhino.shared.computer.metrics.GlobalMetrics;
+import dev.averagewebdev.ccrhino.shared.config.ConfigSpec;
+import dev.averagewebdev.ccrhino.shared.peripheral.modem.wireless.WirelessNetwork;
+import dev.averagewebdev.ccrhino.shared.util.IDAssigner;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Stores CC: Rhino's server-side state for the lifetime of a {@link MinecraftServer}.
+ * <p>
+ * This is effectively a glorified singleton, holding references to most global state CC: Rhino stores
+ * (for instance, {@linkplain IDAssigner ID assignment} and {@linkplain  ServerComputerRegistry running computers}. Its
+ * main purpose is to offer a single point of resetting the state ({@link ServerContext#close()} and ensure disciplined
+ * access to the current state, by ensuring callers have a {@link MinecraftServer} to hand.
+ *
+ * @see CommonHooks for where the context is created and torn down.
+ */
+public final class ServerContext {
+    private static final Logger LOG = LoggerFactory.getLogger(ServerContext.class);
+
+    private static final LevelResource FOLDER = new LevelResource(CCRhinoAPI.MOD_ID);
+
+    @VisibleForTesting
+    public static IMachine.Factory machineFactory = JSMachine::new;
+
+    private static @Nullable ServerContext instance;
+
+    private final MinecraftServer server;
+
+    private final ServerComputerRegistry registry = new ServerComputerRegistry();
+    private final GlobalMetrics metrics = new GlobalMetrics();
+    private final ComputerContext context;
+    private final MainThread mainThread;
+    private final IDAssigner idAssigner;
+    private final DeviceIds deviceIds;
+    private final WirelessNetwork wirelessNetwork = new WirelessNetwork();
+    private final Path storageDir;
+
+    private ServerContext(MinecraftServer server) {
+        this.server = server;
+        storageDir = server.getWorldPath(FOLDER);
+        mainThread = new MainThread(mainThreadConfig);
+        context = ComputerContext.builder(new Environment(server))
+            .computerThreads(ConfigSpec.computerThreads.get())
+            .mainThreadScheduler(mainThread)
+            .machineFactory(machineFactory)
+            .genericMethods(GenericSources.getAllMethods())
+            .build();
+        idAssigner = new IDAssigner(storageDir.resolve("ids.json"));
+        deviceIds = new DeviceIds(this, storageDir.resolve("device_ids.json"));
+    }
+
+    /**
+     * Start a new server context from the currently running Minecraft server.
+     *
+     * @param server The currently running Minecraft server.
+     * @throws IllegalStateException If a context is already present.
+     */
+    public static void create(MinecraftServer server) {
+        if (ServerContext.instance != null) throw new IllegalStateException("ServerContext already exists!");
+        ServerContext.instance = new ServerContext(server);
+    }
+
+    /**
+     * Stops the current server context, resetting any state and terminating all computers.
+     */
+    public static void close() {
+        var instance = ServerContext.instance;
+        if (instance == null) return;
+
+        instance.registry.close();
+        try {
+            if (!instance.context.close(1, TimeUnit.SECONDS)) {
+                LOG.error("Failed to stop computers under deadline.");
+            }
+        } catch (InterruptedException e) {
+            LOG.error("Failed to stop computers.", e);
+            Thread.currentThread().interrupt();
+        }
+
+        ServerContext.instance = null;
+    }
+
+    /**
+     * Get the {@link ServerContext} instance for the currently running Minecraft server.
+     *
+     * @param server The current server.
+     * @return The current server context.
+     */
+    public static ServerContext get(MinecraftServer server) {
+        Objects.requireNonNull(server, "Server cannot be null");
+
+        var instance = ServerContext.instance;
+        if (instance == null) throw new IllegalStateException("ServerContext has not been started yet");
+        if (instance.server != server) {
+            throw new IllegalStateException("Incorrect server given. Did ServerContext shutdown correctly?");
+        }
+
+        return instance;
+    }
+
+    /**
+     * Get the current {@link ComputerContext} computers should run under.
+     *
+     * @return The current {@link ComputerContext}.
+     */
+    ComputerContext computerContext() {
+        return context;
+    }
+
+    /**
+     * Get the {@link MethodSupplier} used to find methods on peripherals.
+     *
+     * @return The {@link PeripheralMethod} method supplier.
+     * @see ComputerContext#peripheralMethods()
+     */
+    public MethodSupplier<PeripheralMethod> peripheralMethods() {
+        return context.peripheralMethods();
+    }
+
+    /**
+     * Tick all components of this server context. This should <em>NOT</em> be called outside of {@link CommonHooks}.
+     */
+    public void tick() {
+        registry.update();
+        mainThread.tick();
+    }
+
+    /**
+     * Get the current {@link ServerComputerRegistry}.
+     *
+     * @return The global computer registry.
+     */
+    public ServerComputerRegistry registry() {
+        return registry;
+    }
+
+    /**
+     * Return the next available ID for a particular kind (for instance, a computer or particular peripheral type).
+     * <p>
+     * IDs are assigned incrementally, with the last assigned ID being stored in {@code ids.json} in our root
+     * {@linkplain    #storageDir() storage folder}.
+     *
+     * @param kind The kind we're assigning an ID for, for instance {@code "computer"} or {@code "peripheral.monitor"}.
+     * @return The next available ID.
+     * @see CCRhinoAPI#createUniqueNumberedSaveDir(MinecraftServer, String)
+     */
+    public int getNextId(String kind) {
+        return idAssigner.getNextId(kind);
+    }
+
+    /**
+     * Get the ids of devices (peripherals), which stay the same wherever a device is attached.
+     *
+     * @return The device id store.
+     */
+    public DeviceIds deviceIds() {
+        return deviceIds;
+    }
+
+    /**
+     * Get the directory used for all CC: Rhino related information. This includes the computer/peripheral id store,
+     * and all computer data.
+     *
+     * @return The storge directory for CC: Rhino.
+     */
+    public Path storageDir() {
+        return storageDir;
+    }
+
+    /**
+     * Get the current global metrics store.
+     *
+     * @return The current metrics store.
+     */
+    public GlobalMetrics metrics() {
+        return metrics;
+    }
+
+    /**
+     * Get the global wireless network.
+     * <p>
+     * Use {@link CCRhinoAPI#getWirelessNetwork(MinecraftServer)} instead of this method.
+     *
+     * @return The wireless network.
+     */
+    public PacketNetwork wirelessNetwork() {
+        return wirelessNetwork;
+    }
+
+    private record Environment(MinecraftServer server) implements GlobalEnvironment {
+        @Override
+        public @Nullable Mount createResourceMount(String domain, String subPath) {
+            return CCRhinoAPI.createResourceMount(server, domain, subPath);
+        }
+
+        @Override
+        public @Nullable InputStream createResourceFile(String domain, String subPath) {
+            return AbstractCCRhinoAPI.getResourceFile(server, domain, subPath);
+        }
+
+        @Override
+        public String getHostString() {
+            var version = SharedConstants.getCurrentVersion().getName();
+            return String.format("CC: Rhino %s (Minecraft %s)", CCRhinoAPI.getInstalledVersion(), version);
+        }
+
+        @Override
+        public String getUserAgent() {
+            return CCRhinoAPI.MOD_ID + "/" + CCRhinoAPI.getInstalledVersion();
+        }
+    }
+
+    private static final MainThreadConfig mainThreadConfig = new MainThreadConfig() {
+        @Override
+        public long maxGlobalTime() {
+            return TimeUnit.MILLISECONDS.toNanos(ConfigSpec.maxMainGlobalTime.get());
+        }
+
+        @Override
+        public long maxComputerTime() {
+            return TimeUnit.MILLISECONDS.toNanos(ConfigSpec.maxMainComputerTime.get());
+        }
+    };
+}

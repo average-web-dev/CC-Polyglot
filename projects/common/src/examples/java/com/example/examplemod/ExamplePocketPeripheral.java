@@ -1,10 +1,10 @@
 package com.example.examplemod;
 
-import dan200.computercraft.api.detail.DetailRegistry;
-import dan200.computercraft.api.detail.VanillaDetailRegistries;
-import dan200.computercraft.api.scripting.ScriptFunction;
-import dan200.computercraft.api.peripheral.IPeripheral;
-import dan200.computercraft.api.pocket.IPocketAccess;
+import dev.averagewebdev.ccrhino.api.detail.DetailRegistry;
+import dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.api.pocket.IPocketAccess;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;

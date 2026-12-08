@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+// gps locate [-t seconds] | host [x y z] | unhost — positions through modems (see the `gps` module).
+//
+//   gps locate     print where this computer's modem is: `x y z`
+//   gps host       make this computer a GPS host: with coordinates they are stored in `gps.position` (the position of
+//                  its modem); without, it locates itself from other hosts first. Enables and starts the service
+//                  `gps-host` (it also starts at boot).
+//   gps unhost     stop the service and disable it
+//
+// Exit codes: 0 done, 1 failed (no position found, no service), 2 wrong usage.
+
+import service from 'service';
+import { cfg, locate } from '/rom/lib/internal/gps';
+import { defineCommand } from 'util';
+import { fail } from '/rom/lib/internal/program';
+import { unwrap } from 'async';
+
+export const command = defineCommand({
+    name: 'gps',
+    description: 'Positions through modems: find this computer\'s position from GPS hosts in range, or be a host.',
+    subcommands: {
+        locate: defineCommand({
+            description: 'Print where this computer\'s modem is: `x y z`',
+            options: { timeout: { short: 't', type: 'number', min: 0, placeholder: 'seconds', description: 'How long to wait for answers' } },
+        }),
+        host: defineCommand({
+            description: 'Be a GPS host (the service gps-host, also started at boot) at these coordinates of the modem '
+                + '(stored in gps.position); without them, locate them from other hosts first',
+            positionals: [{ name: 'x', type: 'number' }, { name: 'y', type: 'number' }, { name: 'z', type: 'number' }],
+        }),
+        unhost: defineCommand({ description: 'Stop and disable the service gps-host' }),
+    },
+    examples: ['gps locate', 'gps host 120 64 -30'],
+});
+
+const REASONS = {
+    'no-answer': 'no answer (the hosts must be in range of the modem)',
+    collinear: 'the hosts lie on one line',
+    ambiguous: 'ambiguous position (a fourth host out of the plane of the others is needed)',
+} as const;
+
+function find(timeout?: number): number[] | undefined {
+    let result = unwrap(locate(timeout)) as Awaited<ReturnType<typeof locate>>;
+    if (result.point === null) {
+        fail('gps', REASONS[result.reason ?? 'no-answer']);
+        return undefined;
+    }
+    return result.point.toArray();
+}
+
+export function main(argv: string[]): void {
+    let sub = command.parse(argv).subcommand;
+    if (sub === undefined) return command.fail('missing command (locate, host or unhost)');
+    switch (sub.name) {
+        case 'locate': {
+            let position = find(sub.args.get('timeout') as number | undefined);
+            if (position !== undefined) console.log(position.join(' '));
+            return;
+        }
+        case 'host': {
+            let { x, y, z } = sub.args.positionals as { x?: number; y?: number; z?: number };
+            let position: number[] | undefined;
+            if (x !== undefined && y !== undefined && z !== undefined) {
+                position = [x, y, z];
+            } else if (x === undefined) {
+                position = find();
+                if (position === undefined) return;
+            } else {
+                return command.fail('host: expected three coordinates');
+            }
+            try {
+                cfg.set('position', position);
+                service.enable('gps-host');
+                service.restart('gps-host');
+            } catch (error: any) {
+                return fail('gps', error?.message ?? String(error));
+            }
+            console.log(`hosting position ${position.join(' ')}`);
+            return;
+        }
+        case 'unhost':
+            try {
+                service.disable('gps-host');
+                service.stop('gps-host');
+            } catch (error: any) {
+                return fail('gps', error?.message ?? String(error));
+            }
+            return;
+    }
+}

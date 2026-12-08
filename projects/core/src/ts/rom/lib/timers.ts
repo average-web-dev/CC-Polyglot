@@ -9,17 +9,14 @@
 // Timers run on game ticks: a delay in milliseconds is rounded up to whole ticks (1 tick = 50 ms), with a minimum of
 // one tick, so `setTimeout(cb, 0)` runs on the next tick at the earliest. The queue itself is native (the engine's
 // `internal/loop` module, see JSTimers): every pending timer has one CC timer, timers due in the same tick run in
-// due-time / creation order, and — like events.on listeners — a callback runs in the thread that created the timer,
+// due-time / creation order, and — like system.on listeners — a callback runs in the thread that created the timer,
 // may block, and is discarded when that thread is stopped (Ctrl+C, parallel stop). A ref'd pending timer (the
 // default) keeps a shell job alive, as it keeps a Node process alive; unref() releases it.
 
 import loop from 'internal/loop';
-import events from 'events';
+import events from 'internal/events';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
-
-const MS_PER_TICK = 50;
-/** Node's maximum delay; longer (and invalid) delays become 1 ms, as in Node. */
-const TIMEOUT_MAX = 2147483647;
+import { MS_PER_TICK, TIMEOUT_MAX } from '/rom/lib/internal/constants';
 
 /** Pending timers by id, so clearTimeout() also takes the numeric id (`Number(timeout)`). */
 const pending = new Map<number, Timeout>();

@@ -20,7 +20,7 @@ jobs:
     - name: 📥 Setup Gradle
       uses: gradle/actions/setup-gradle@v3
       with:
-        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/mc-') }}
+        cache-read-only: ${{ !(startsWith(github.ref, 'refs/heads/mc-') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/phase17') }}
 
     - name: Disable Gradle daemon
       run: |
@@ -39,7 +39,7 @@ jobs:
     - name: 📤 Upload Jar
       uses: actions/upload-artifact@v4
       with:
-        name: CC-Tweaked
+        name: CC-Rhino
         path: ./jars
 
     - name: 🧪 Run tests
@@ -50,6 +50,9 @@ jobs:
 
     - name: 🧪 Run integration tests
       run: ./gradlew runGametest
+
+    - name: "🧪 Run integration tests next to CC: Tweaked"
+      run: ./gradlew runGametestWithCCTweaked
 
     - name: 🧪 Parse test reports
       run: ./tools/parse-reports.py
@@ -79,7 +82,7 @@ jobs:
     - name: 📥 Setup Gradle
       uses: gradle/actions/setup-gradle@v3
       with:
-        cache-read-only: ${{ !startsWith(github.ref, 'refs/heads/mc-') }}
+        cache-read-only: ${{ !(startsWith(github.ref, 'refs/heads/mc-') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/phase17') }}
 
     - name: ⚒️ Build
       run: |

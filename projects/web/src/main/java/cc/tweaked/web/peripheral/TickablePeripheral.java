@@ -4,7 +4,7 @@
 
 package cc.tweaked.web.peripheral;
 
-import dan200.computercraft.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 
 /**
  * A peripheral which will be updated every time the computer ticks.

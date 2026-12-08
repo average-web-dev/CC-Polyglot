@@ -5,8 +5,8 @@
 package cc.tweaked.web;
 
 import cc.tweaked.web.js.Callbacks;
-import dan200.computercraft.core.apis.handles.ArrayByteChannel;
-import dan200.computercraft.core.filesystem.AbstractInMemoryMount;
+import dev.averagewebdev.ccrhino.core.apis.handles.ArrayByteChannel;
+import dev.averagewebdev.ccrhino.core.filesystem.AbstractInMemoryMount;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.channels.SeekableByteChannel;

@@ -4,8 +4,8 @@
 
 package cc.tweaked.web.peripheral;
 
-import dan200.computercraft.api.scripting.ScriptException;
-import dan200.computercraft.api.scripting.ScriptTable;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptTable;
 import org.jspecify.annotations.Nullable;
 import org.teavm.jso.webaudio.AudioBuffer;
 import org.teavm.jso.webaudio.AudioContext;

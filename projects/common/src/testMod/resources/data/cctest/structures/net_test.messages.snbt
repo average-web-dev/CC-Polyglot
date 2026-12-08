@@ -1,0 +1,41 @@
+{
+    DataVersion: 3465,
+    size: [5, 5, 5],
+    data: [
+        {pos: [0, 0, 0], state: "minecraft:polished_andesite"},
+        {pos: [0, 0, 1], state: "minecraft:polished_andesite"},
+        {pos: [0, 0, 2], state: "minecraft:polished_andesite"},
+        {pos: [0, 0, 3], state: "minecraft:polished_andesite"},
+        {pos: [0, 0, 4], state: "minecraft:polished_andesite"},
+        {pos: [1, 0, 0], state: "minecraft:polished_andesite"},
+        {pos: [1, 0, 1], state: "minecraft:polished_andesite"},
+        {pos: [1, 0, 2], state: "minecraft:polished_andesite"},
+        {pos: [1, 0, 3], state: "minecraft:polished_andesite"},
+        {pos: [1, 0, 4], state: "minecraft:polished_andesite"},
+        {pos: [2, 0, 0], state: "minecraft:polished_andesite"},
+        {pos: [2, 0, 1], state: "minecraft:polished_andesite"},
+        {pos: [2, 0, 2], state: "minecraft:polished_andesite"},
+        {pos: [2, 0, 3], state: "minecraft:polished_andesite"},
+        {pos: [2, 0, 4], state: "minecraft:polished_andesite"},
+        {pos: [3, 0, 0], state: "minecraft:polished_andesite"},
+        {pos: [3, 0, 1], state: "minecraft:polished_andesite"},
+        {pos: [3, 0, 2], state: "minecraft:polished_andesite"},
+        {pos: [3, 0, 3], state: "minecraft:polished_andesite"},
+        {pos: [3, 0, 4], state: "minecraft:polished_andesite"},
+        {pos: [4, 0, 0], state: "minecraft:polished_andesite"},
+        {pos: [4, 0, 1], state: "minecraft:polished_andesite"},
+        {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
+        {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
+        {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
+        {pos: [1, 1, 2], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 2, Label: "net_test.messages.a", On: 1b, id: "cc_rhino:computer_advanced"}},
+        {pos: [3, 1, 2], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 3, Label: "net_test.messages.b", On: 1b, id: "cc_rhino:computer_advanced"}},
+        {pos: [1, 2, 2], state: "cc_rhino:wireless_modem_normal{facing:down,on:true,waterlogged:false}", nbt: {id: "cc_rhino:wireless_modem_normal"}},
+        {pos: [3, 2, 2], state: "cc_rhino:wireless_modem_normal{facing:down,on:true,waterlogged:false}", nbt: {id: "cc_rhino:wireless_modem_normal"}}
+    ],
+    entities: [],
+    palette: [
+        "minecraft:polished_andesite",
+        "cc_rhino:computer_advanced{facing:north,state:on}",
+        "cc_rhino:wireless_modem_normal{facing:down,on:true,waterlogged:false}"
+    ]
+}

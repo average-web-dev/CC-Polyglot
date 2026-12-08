@@ -18,11 +18,12 @@
 
 import native from 'internal/peripheral';
 import fs from 'fs';
-import events from 'events';
+import events from 'internal/events';
 import { infoOf as namedInfoOf } from '/rom/lib/internal/devices';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
+import { Dir } from '/rom/lib/internal/constants';
 
-const DEV = '/dev/';
+const DEV = Dir.DEV + '/';
 
 /** The id of a device given by id, /dev path or side (unchanged if it is no /dev path). */
 function idOf(idOrPath: string): string {

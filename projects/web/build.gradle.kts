@@ -94,7 +94,6 @@ val illuaminateDocs by tasks.registering(cc.tweaked.gradle.IlluaminateExecToDir:
     inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate config")
     // Sources
     inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
-    inputs.files(project(":core").fileTree("src/main/resources/data/computercraft/lua")).withPropertyName("lua rom")
     // TODO(rhino): luaJavadoc is disabled because the external cct-javadoc doclet still expects the upstream
     //  @LuaFunction / api.lua API, which this fork renamed to @ScriptFunction / api.scripting. Until a doclet
     //  that understands the new API is available, the Java-defined Lua API docs are omitted from the website.

@@ -35,8 +35,8 @@
         {pos: [1, 1, 0], state: "minecraft:barrier"},
         {pos: [1, 1, 4], state: "minecraft:barrier"},
         {pos: [2, 1, 0], state: "minecraft:barrier"},
-        {pos: [2, 1, 1], state: "computercraft:turtle_normal{facing:south,waterlogged:false}", nbt: {Fuel: 0, Items: [], On: 0b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "computercraft:turtle_normal"}},
-        {pos: [2, 1, 2], state: "computercraft:turtle_advanced{facing:south,waterlogged:false}", nbt: {Fuel: 0, Items: [], On: 0b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "computercraft:turtle_advanced"}},
+        {pos: [2, 1, 1], state: "cc_rhino:turtle_normal{facing:south,waterlogged:false}", nbt: {Fuel: 0, Items: [], On: 0b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_rhino:turtle_normal"}},
+        {pos: [2, 1, 2], state: "cc_rhino:turtle_advanced{facing:south,waterlogged:false}", nbt: {Fuel: 0, Items: [], On: 0b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_rhino:turtle_advanced"}},
         {pos: [2, 1, 4], state: "minecraft:barrier"},
         {pos: [3, 1, 0], state: "minecraft:barrier"},
         {pos: [3, 1, 4], state: "minecraft:barrier"},
@@ -66,7 +66,7 @@
     palette: [
         "minecraft:polished_andesite",
         "minecraft:barrier",
-        "computercraft:turtle_normal{facing:south,waterlogged:false}",
-        "computercraft:turtle_advanced{facing:south,waterlogged:false}"
+        "cc_rhino:turtle_normal{facing:south,waterlogged:false}",
+        "cc_rhino:turtle_advanced{facing:south,waterlogged:false}"
     ]
 }

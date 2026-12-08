@@ -3,18 +3,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // `parallel` — green threads with structured concurrency, modelled on CC's
-// parallel API. Native module implemented by the engine (JSParallel / EventLoop).
+// parallel API. ROM module /rom/lib/parallel around the native `internal/parallel`
+// (implemented by the engine: JSParallel / EventLoop).
 //
-// Every task runs as its own green thread. Anything a thread starts — events.on
+// Every task runs as its own green thread. Anything a thread starts — system.on
 // listeners, queueMicrotask/setImmediate callbacks, blocked calls, child threads —
 // belongs to it: when a thread is stopped (or fails) all of that is discarded and
 // never runs again. When a thread simply returns, whatever it leaves behind is
 // inherited by its parent thread.
 //
-// Ctrl+C (the `terminate` event) is delivered to the foreground: every thread that
-// is being waited for by a waitFor* call (directly or through its ancestors) and is
-// blocked in sleep/yield/an I/O call has that call throw `Error("Terminated")`.
-// Spawned background threads are not terminated.
+// Ctrl+C is a signal (SIGINT) for the TTY's foreground process group (see process.kill):
+// it ends the whole program, every thread included, unless the program listens for it.
+// (Without the ROM, e.g. in the gametests' bios, the engine still delivers `terminate`
+// to the threads being waited for by a waitFor* call: their blocked call throws
+// `Error("Terminated")`.)
 
 /** A unit of concurrent work, run as its own green thread. Its return value is ignored. */
 type ParallelTask = () => unknown;
@@ -40,7 +42,7 @@ interface ParallelModule {
      * Start a task as a background thread owned by the calling thread and return a
      * handle to it. The task starts once the caller blocks or returns. An uncaught
      * error ends the thread (see {@link ThreadHandle.getError}). Background threads
-     * are not terminated by Ctrl+C, but are stopped when their owner is stopped.
+     * are stopped when their owner is stopped.
      */
     spawn(task: ParallelTask): ThreadHandle;
     /**
@@ -73,3 +75,6 @@ interface ParallelPromisesModule {
     waitForAll(...tasks: ParallelTask[]): Promise<void>;
     waitForN(count: number, ...tasks: ParallelTask[]): Promise<number>;
 }
+
+declare module "internal/parallel" { const parallel: ParallelModule; export = parallel; }
+declare module "internal/parallel/promises" { const parallelPromises: ParallelPromisesModule; export = parallelPromises; }

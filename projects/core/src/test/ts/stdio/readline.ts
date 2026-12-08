@@ -7,7 +7,6 @@ import * as prelude from './prelude';
 const eq = prelude.eq, throws = prelude.throws, sink = prelude.sink, source = prelude.source;
 import readline from 'readline';
 import { Key } from 'tty';
-import events from 'events';
 import asyncMod from 'async';
 
 eq(require('node:readline'), readline);
@@ -125,7 +124,7 @@ eq(t.lines.length, 0);
 eq(t.rl.getPrompt(), '> ');
 
 // question without a callback blocks until the answer arrives
-events.setImmediate(function () { t.feed('Ann\r'); });
+setImmediate(function () { t.feed('Ann\r'); });
 eq(t.rl.question('Who? '), 'Ann');
 
 // Async iteration
@@ -195,7 +194,7 @@ eq(rl.closed, true);
 import readlinePromises from 'readline/promises';
 input = source();
 const rlp = readlinePromises.createInterface({ input: input, output: sink(80), terminal: true });
-events.setImmediate(function () { input.emit('data', 'yes\r'); });
+setImmediate(function () { input.emit('data', 'yes\r'); });
 eq(asyncMod.unwrap(rlp.question('Sure? ')), 'yes');
 const pending = rlp.question('Again? ');
 rlp.close();

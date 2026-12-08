@@ -126,6 +126,24 @@ export class ERR_UNKNOWN_SIGNAL extends TypeError {
     }
 }
 
+/** A write to a stream that was ended. */
+export class ERR_STREAM_WRITE_AFTER_END extends Error {
+    readonly code = 'ERR_STREAM_WRITE_AFTER_END';
+
+    constructor() {
+        super('write after end');
+    }
+}
+
+/** child_process: a child wrote more than `maxBuffer` to stdout or stderr. */
+export class ERR_CHILD_PROCESS_STDIO_MAXBUFFER extends RangeError {
+    readonly code = 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+
+    constructor(stream: string) {
+        super(`${stream} maxBuffer length exceeded`);
+    }
+}
+
 /** Required arguments that were not given. */
 export class ERR_MISSING_ARGS extends TypeError {
     readonly code = 'ERR_MISSING_ARGS';
@@ -170,8 +188,33 @@ export class ERR_UNHANDLED_ERROR extends Error {
 export class AbortError extends Error {
     readonly code = 'ABORT_ERR';
 
-    constructor(message = 'The operation was aborted') {
+    constructor(message = 'The operation was aborted', options?: { cause?: unknown }) {
         super(message);
         this.name = 'AbortError';
+        if (options !== undefined && 'cause' in options) {
+            Object.defineProperty(this, 'cause', { value: options.cause, writable: true, configurable: true });
+        }
+    }
+}
+
+/** A string that is not a URL (the URL constructor): a TypeError with the input, and the base if there was one. */
+export class ERR_INVALID_URL extends TypeError {
+    readonly code = 'ERR_INVALID_URL';
+    readonly input: string;
+    readonly base?: string;
+
+    constructor(input: string, base?: string) {
+        super('Invalid URL');
+        this.input = input;
+        if (base !== undefined) this.base = base;
+    }
+}
+
+/** A TextDecoder label for an encoding that is not supported. */
+export class ERR_ENCODING_NOT_SUPPORTED extends RangeError {
+    readonly code = 'ERR_ENCODING_NOT_SUPPORTED';
+
+    constructor(label: string) {
+        super(`The "${label}" encoding is not supported`);
     }
 }

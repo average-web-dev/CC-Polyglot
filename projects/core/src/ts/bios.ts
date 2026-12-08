@@ -26,7 +26,6 @@ require('/rom/lib/internal/globals');
   const term   = new Term();
   const Key    = (require('/rom/lib/tty') as typeof import('/rom/lib/tty')).Key;
   const fs     = require('fs');
-  const events = require('events');
   const system = require('system');
   const peripheral = require('peripheral');
 
@@ -46,7 +45,7 @@ require('/rom/lib/internal/globals');
 
   function readFirstLine(path: string): string | null {
       try {
-          const content = fs.readFileSync(path);
+          const content = fs.readFileSync(path, "utf8");
           return content.split("\n", 1)[0].trim() || null;
       } catch {
           return null;
@@ -149,7 +148,7 @@ require('/rom/lib/internal/globals');
 
       function cleanup(): void {
           process.stdin.off("keydown", onKey);
-          events.off("timer", onTimer);
+          system.off("timer", onTimer);
           // Hand the TTY on as it was: cooked, not flowing, nothing typed left over.
           process.stdin.setRawMode(false);
           (process.stdin as TtyStdin).setFlowing(null);
@@ -199,7 +198,7 @@ require('/rom/lib/internal/globals');
 
       process.stdin.setRawMode(true);
       process.stdin.on("keydown", onKey);
-      events.on("timer", onTimer);
+      system.on("timer", onTimer);
   }
 
   // ── Main boot sequence ─────────────────────────────────────────────────────

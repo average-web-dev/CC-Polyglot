@@ -4,11 +4,11 @@
 
 package cc.tweaked.standalone;
 
-import dan200.computercraft.api.filesystem.WritableMount;
-import dan200.computercraft.core.computer.ComputerEnvironment;
-import dan200.computercraft.core.filesystem.MemoryMount;
-import dan200.computercraft.core.filesystem.WritableFileMount;
-import dan200.computercraft.core.metrics.MetricsObserver;
+import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
+import dev.averagewebdev.ccrhino.core.computer.ComputerEnvironment;
+import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
+import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

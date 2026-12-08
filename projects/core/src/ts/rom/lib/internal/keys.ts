@@ -44,15 +44,15 @@ export const Key = Object.freeze({
 } as const);
 
 /** The kinds of input tty.decodeInput() returns (`input.type`). */
-export const InputType = { KEY_DOWN: 'keydown', KEY_UP: 'keyup', MOUSE: 'mouse', PASTE: 'paste' } as const;
+export const InputType = Object.freeze({ KEY_DOWN: 'keydown', KEY_UP: 'keyup', MOUSE: 'mouse', PASTE: 'paste' } as const);
 
 /** What a mouse report says happened (`input.action`). */
-export const MouseAction = {
+export const MouseAction = Object.freeze({
     PRESS: 'press', RELEASE: 'release', DRAG: 'drag', MOVE: 'move', SCROLL: 'scroll',
-} as const;
+} as const);
 
 /** The mouse buttons (`input.button`). */
-export const MouseButton = { LEFT: 'left', MIDDLE: 'middle', RIGHT: 'right' } as const;
+export const MouseButton = Object.freeze({ LEFT: 'left', MIDDLE: 'middle', RIGHT: 'right' } as const);
 
 // ── Tables ───────────────────────────────────────────────────────────────────────
 

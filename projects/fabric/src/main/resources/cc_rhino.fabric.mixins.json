@@ -1,0 +1,18 @@
+{
+    "required": true,
+    "package": "dev.averagewebdev.ccrhino.mixin",
+    "minVersion": "0.8",
+    "compatibilityLevel": "JAVA_21",
+    "injectors": {
+        "defaultRequire": 1
+    },
+    "mixins": [
+        "ArgumentTypeInfosAccessor",
+        "EntityMixin",
+        "ExplosionDamageCalculatorMixin",
+        "ItemEntityMixin",
+        "PlayerChunkSenderMixin",
+        "ServerLevelMixin",
+        "V3818_3Mixin"
+    ]
+}

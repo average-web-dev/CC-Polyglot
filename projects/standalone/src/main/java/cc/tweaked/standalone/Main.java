@@ -5,19 +5,19 @@
 package cc.tweaked.standalone;
 
 
-import dan200.computercraft.api.scripting.IComputerAPI;
-import dan200.computercraft.core.ComputerContext;
-import dan200.computercraft.core.CoreConfig;
-import dan200.computercraft.core.apis.IAPIEnvironment;
-import dan200.computercraft.core.apis.http.options.Action;
-import dan200.computercraft.core.apis.http.options.AddressRule;
-import dan200.computercraft.core.computer.Computer;
-import dan200.computercraft.core.filesystem.FileMount;
-import dan200.computercraft.core.filesystem.FileSystemException;
-import dan200.computercraft.core.filesystem.WritableFileMount;
-import dan200.computercraft.core.terminal.Terminal;
-import dan200.computercraft.core.terminal.TextBuffer;
-import dan200.computercraft.core.util.Colour;
+import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
+import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
+import dev.averagewebdev.ccrhino.core.apis.http.options.Action;
+import dev.averagewebdev.ccrhino.core.apis.http.options.AddressRule;
+import dev.averagewebdev.ccrhino.core.computer.Computer;
+import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
+import dev.averagewebdev.ccrhino.core.terminal.TextBuffer;
+import dev.averagewebdev.ccrhino.core.util.Colour;
 import org.apache.commons.cli.*;
 import org.apache.commons.cli.help.HelpFormatter;
 import org.jetbrains.annotations.Contract;
@@ -50,7 +50,7 @@ import static org.lwjgl.opengl.GL45C.*;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
- * A standalone UI for CC: Tweaked computers.
+ * A standalone UI for CC: Rhino computers.
  * <p>
  * This displays a computer terminal using OpenGL and GLFW, without having to load all of Minecraft.
  * <p>
@@ -283,7 +283,7 @@ public class Main {
         var window = glfwCreateWindow(
             SCALE * (MARGIN * 2 + PIXEL_WIDTH * terminal.getWidth()),
             SCALE * (MARGIN * 2 + PIXEL_HEIGHT * terminal.getHeight()),
-            "CC: Tweaked - Standalone", NULL, NULL
+            "CC: Rhino - Standalone", NULL, NULL
         );
         if (window == NULL) throw new RuntimeException("Failed to create the GLFW window");
         gl.add(() -> {
@@ -329,7 +329,7 @@ public class Main {
         }
 
         // Load the font texture and bind it.
-        var fontTexture = gl.loadTexture("assets/computercraft/textures/gui/term_font.png");
+        var fontTexture = gl.loadTexture("assets/cc_rhino/textures/gui/term_font.png");
         glBindTextureUnit(TEXTURE_FONT, fontTexture);
 
         // Create a texture and backing buffer for our TBO and bind it.

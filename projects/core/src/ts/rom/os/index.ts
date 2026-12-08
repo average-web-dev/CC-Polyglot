@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/os/index.ts — OS init layer ("kernel")
-// Responsibilities: boot log, device detection, PATH setup, shell handoff.
+// Responsibilities: boot log, device detection, PATH setup, services, shell handoff.
 // Everything after this (aliases, autorun, completion) is bash's or future layers' job.
 
 import system from 'system';
@@ -10,12 +10,16 @@ import fs     from 'fs';
 import * as env from '/rom/lib/env';
 import util   from 'util';
 import screen from 'screen';
-import events from 'events';
 import * as jobs from '/rom/lib/internal/tty';
 import { spawn } from '/rom/lib/child_process';
 import { CSI } from '/rom/lib/tty';
 import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
+import { pathFor } from '/rom/lib/internal/path';
+import * as services from '/rom/lib/internal/services';
+import { hostname } from '/rom/lib/internal/hostname';
+import * as netd from '/rom/lib/internal/netd';
+import { BASH } from '/rom/lib/internal/constants';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -49,9 +53,13 @@ klog('ok', `Computer ${system.getComputerID()} - ${device}`);
 const label = system.getComputerLabel();
 if (label) klog('info', `Label: ${label}`);
 
+// Ctrl+C / Ctrl+Z become signals for the foreground process group of a TTY.
+jobs.handleSignals();
+
 // Programs are found on PATH, modules on require.paths (like Node's NODE_PATH): separate, so a program may share a
 // module's name (the `redstone` program, the native `redstone` module).
-env.set('PATH', '/rom/os/bin:/rom/bin');
+// Programs of one kind of device live in /rom/bin/<device> and are on PATH only there (internal/path).
+env.set('PATH', pathFor(device));
 require.paths = ['/rom/lib'];
 klog('ok', 'PATH: ' + env.get('PATH'));
 klog('ok', 'Module paths: ' + require.paths.join(', '));
@@ -74,7 +82,7 @@ try {
 // The terminal bell: a BEL a program writes plays a note on the first speaker, at most once per tick (the emit's
 // listeners cannot call a device, so the note is played from a timer in the OS's thread).
 let bellPending = false;
-events.on('tty_bell', () => {
+system.on('tty_bell', () => {
     if (bellPending) return;
     bellPending = true;
     setTimeout(() => {
@@ -87,6 +95,23 @@ events.on('tty_bell', () => {
         }
     }, 0);
 });
+
+// The network: every computer answers echo requests and hostname queries (`ping`, `dns`).
+try {
+    netd.start();
+    klog('ok', 'Network: ' + hostname());
+} catch (error: any) {
+    klog('fail', 'Cannot start the network: ' + (error?.message ?? error));
+}
+
+// Services (units in /rom/services and /etc/services; `systemctl`) start before the first shell. A unit that fails
+// is reported and never holds up the boot.
+try {
+    let count = services.boot(klog);
+    klog('ok', `Services: ${count} started`);
+} catch (error: any) {
+    klog('fail', 'Cannot start the services: ' + (error?.message ?? error));
+}
 
 klog('ok', 'Kernel ready - handing off to shell');
 
@@ -108,10 +133,10 @@ function ensureShell(index: number): void {
     let tty = jobs.console(index);
     if (jobs.inUse(tty)) return;
     try {
-        spawn('/rom/bin/bash', [], { stdio: tty });
+        spawn(BASH, [], { stdio: tty });
         shells.add(tty.handle.getId());
     } catch (error: any) {
-        tty.stderr.write(jobs.formatError('/rom/bin/bash.js', error) + '\n');
+        tty.stderr.write(jobs.formatError(BASH + '.js', error) + '\n');
     }
 }
 
@@ -123,8 +148,8 @@ function consoleOf(id: number): number {
     return -1;
 }
 
-events.on('console_show', (index: number) => ensureShell(index));
-events.on('tty_released', (id: number) => {
+system.on('console_show', (index: number) => ensureShell(index));
+system.on('tty_released', (id: number) => {
     let index = consoleOf(id);
     if (index < 0) return;
     // The OS's shell holds its console as long as it runs, so the console is released when the shell ended (`exit`,
@@ -137,8 +162,5 @@ events.on('tty_released', (id: number) => {
     }
     if (index === FIRST_CONSOLE || screen.getVisible() === index) ensureShell(index);
 });
-
-// // Run the user startup script if one exists; silently skip if absent.
-// if (fs.existsSync('/startup.js') || fs.existsSync('/startup')) os.run('/startup');
 
 ensureShell(screen.getVisible());

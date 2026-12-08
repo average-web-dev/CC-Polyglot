@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: 2021 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.client.gui.widgets;
+
+import dev.averagewebdev.ccrhino.client.gui.ClientComputerActions;
+import dev.averagewebdev.ccrhino.client.gui.GuiSprites;
+import dev.averagewebdev.ccrhino.client.gui.widgets.DynamicImageButton.HintedMessage;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/**
+ * Registers buttons to interact with a computer.
+ */
+public final class ComputerSidebar {
+    private static final int ICON_WIDTH = 12;
+    private static final int ICON_HEIGHT = 12;
+    private static final int ICON_MARGIN = 2;
+
+    private static final int CORNERS_BORDER = 3;
+
+    private static final int BUTTONS = 2;
+    public static final int HEIGHT = (ICON_HEIGHT + ICON_MARGIN * 2) * BUTTONS + CORNERS_BORDER * 2;
+
+    private ComputerSidebar() {
+    }
+
+    public static void addButtons(BooleanSupplier isOn, ClientComputerActions actions, Consumer<AbstractWidget> add, int x, int y) {
+        x += CORNERS_BORDER + 1;
+        y += CORNERS_BORDER + ICON_MARGIN;
+
+        var turnOn = new HintedMessage(Component.translatable("gui.cc_rhino.tooltip.turn_on"), (Component) null);
+        var turnOff = new HintedMessage(
+            Component.translatable("gui.cc_rhino.tooltip.turn_off"),
+            Component.translatable("gui.cc_rhino.tooltip.turn_off.key")
+        );
+        add.accept(new DynamicImageButton(
+            x, y, ICON_WIDTH, ICON_HEIGHT,
+            h -> isOn.getAsBoolean() ? GuiSprites.TURNED_ON.get(h) : GuiSprites.TURNED_OFF.get(h),
+            b -> toggleComputer(isOn, actions),
+            () -> isOn.getAsBoolean() ? turnOff : turnOn
+        ));
+
+        y += ICON_HEIGHT + ICON_MARGIN * 2;
+
+        add.accept(new DynamicImageButton(
+            x, y, ICON_WIDTH, ICON_HEIGHT,
+            GuiSprites.TERMINATE::get,
+            b -> actions.terminate(),
+            new HintedMessage(Component.translatable("gui.cc_rhino.tooltip.terminate"), (Component) null)
+        ));
+    }
+
+    private static void toggleComputer(BooleanSupplier isOn, ClientComputerActions actions) {
+        if (isOn.getAsBoolean()) {
+            actions.shutdown();
+        } else {
+            actions.turnOn();
+        }
+    }
+}

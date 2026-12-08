@@ -863,6 +863,213 @@ function deepEqual(a: unknown, b: unknown, seen: [unknown, unknown][]): boolean 
     return true;
 }
 
+// ── Node's util, continued (17.27a) ──────────────────────────────────────────────
+
+/**
+ * The callback version of an async function (or one returning a promise): its last argument becomes a Node-style
+ * `(err, value) => …` callback. A rejection with a falsy reason becomes an Error with that `reason`.
+ */
+export function callbackify(original: (...args: any[]) => PromiseLike<unknown>): (...args: any[]) => void {
+    if (typeof original !== 'function') throw invalidArgType('original', 'function', original);
+    let fn = function (this: unknown, ...args: any[]) {
+        let callback = args.pop();
+        if (typeof callback !== 'function') throw invalidArgType('last argument', 'function', callback);
+        let onRejected = (reason: unknown) => {
+            if (!reason) {
+                let error = new Error('Promise was rejected with a falsy value');
+                Object.assign(error, { code: 'ERR_FALSY_VALUE_REJECTION', reason });
+                reason = error;
+            }
+            callback(reason);
+        };
+        Promise.resolve(original.apply(this, args)).then((value) => callback(null, value), onRejected);
+    };
+    Object.defineProperty(fn, 'name', { value: `${original.name}Callbackified`, configurable: true });
+    return fn;
+}
+
+const warnedCodes = new Set<string>();
+
+/**
+ * Wrap `fn` so that its first call prints a DeprecationWarning (`msg`) through process.emitWarning; with `code`, the
+ * warning is printed once for all functions sharing it.
+ */
+export function deprecate<T extends Function>(fn: T, msg: string, code?: string): T {
+    if (typeof fn !== 'function') throw invalidArgType('fn', 'function', fn);
+    let warned = false;
+    let wrapper = function (this: unknown, ...args: unknown[]) {
+        if (!warned && !(code !== undefined && warnedCodes.has(code))) {
+            warned = true;
+            if (code !== undefined) warnedCodes.add(code);
+            process.emitWarning(msg, 'DeprecationWarning', code);
+        }
+        return new.target ? Reflect.construct(fn, args, new.target) : fn.apply(this, args);
+    };
+    Object.setPrototypeOf(wrapper, fn);
+    if (fn.prototype !== undefined) wrapper.prototype = fn.prototype;
+    return wrapper as unknown as T;
+}
+
+interface DebugLogger {
+    (...args: unknown[]): void;
+    enabled: boolean;
+}
+
+/** Whether NODE_DEBUG (comma separated, `*` wildcards) names `section`. */
+function debugEnabled(section: string): boolean {
+    let setting = (process.env.NODE_DEBUG ?? '').trim();
+    if (setting === '') return false;
+    return setting.split(/[\s,]+/).some((pattern) => {
+        let re = new RegExp('^' + pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+        return re.test(section);
+    });
+}
+
+/**
+ * A logger for `section` that writes `SECTION <pid>: message` to stderr when the environment variable NODE_DEBUG
+ * names the section (e.g. `NODE_DEBUG=services,net*`), and does nothing otherwise.
+ */
+export function debuglog(section: string, callback?: (fn: DebugLogger) => void): DebugLogger {
+    let enabled: boolean | undefined;
+    let isEnabled = () => {
+        if (enabled === undefined) enabled = debugEnabled(section);
+        return enabled;
+    };
+    let logger = function (...args: unknown[]) {
+        if (!isEnabled()) return;
+        process.stderr.write(`${section.toUpperCase()} ${process.pid}: ${format(...args)}\n`);
+    } as DebugLogger;
+    Object.defineProperty(logger, 'enabled', { get: isEnabled, enumerable: true, configurable: true });
+    if (callback !== undefined) callback(logger);
+    return logger;
+}
+
+/** util.debug: debuglog's alias. */
+export const debug = debuglog;
+
+/**
+ * Parse the content of a `.env` file: `KEY=value` lines, `export KEY=…`, `#` comments, single / double / backtick
+ * quotes (double quotes expand `\n`), multi-line quoted values.
+ */
+export function parseEnv(content: string): Record<string, string> {
+    if (typeof content !== 'string') throw invalidArgType('content', 'string', content);
+    let result: Record<string, string> = {};
+    let text = content.replace(/\r\n?/g, '\n');
+    let line = /^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*=[ \t]*('(?:\\'|[^'])*'|"(?:\\"|[^"])*"|`(?:\\`|[^`])*`|[^#\n]*)?[ \t]*(?:#.*)?$/gm;
+    let match: RegExpExecArray | null;
+    while ((match = line.exec(text)) !== null) {
+        let key = match[1]!;
+        let value = (match[2] ?? '').trim();
+        let quote = value[0];
+        if ((quote === '"' || quote === "'" || quote === '`') && value.endsWith(quote) && value.length >= 2) {
+            value = value.slice(1, -1);
+            if (quote === '"') value = value.replace(/\\n/g, '\n');
+        }
+        result[key] = value;
+    }
+    return result;
+}
+
+/** A promise that resolves once `signal` aborts (at once if it has already). `resource` must be an object. */
+export function aborted(signal: AbortSignal, resource: object): Promise<void> {
+    if (signal === null || typeof signal !== 'object' || !('aborted' in signal)) {
+        throw invalidArgType('signal', 'AbortSignal', signal);
+    }
+    if (resource === null || (typeof resource !== 'object' && typeof resource !== 'function')) {
+        throw invalidArgType('resource', 'object', resource);
+    }
+    if (signal.aborted) return Promise.resolve();
+    return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+}
+
+/** The system error names and messages by (negative, as in Node) errno: what fs errors carry as `errno`. */
+const SYSTEM_ERRORS: [number, string, string][] = [
+    [-1, 'EPERM', 'operation not permitted'], [-2, 'ENOENT', 'no such file or directory'],
+    [-3, 'ESRCH', 'no such process'], [-4, 'EINTR', 'interrupted system call'], [-5, 'EIO', 'i/o error'],
+    [-9, 'EBADF', 'bad file descriptor'], [-11, 'EAGAIN', 'resource temporarily unavailable'],
+    [-12, 'ENOMEM', 'not enough memory'], [-13, 'EACCES', 'permission denied'],
+    [-16, 'EBUSY', 'resource busy or locked'], [-17, 'EEXIST', 'file already exists'],
+    [-18, 'EXDEV', 'cross-device link not permitted'], [-19, 'ENODEV', 'no such device'],
+    [-20, 'ENOTDIR', 'not a directory'], [-21, 'EISDIR', 'illegal operation on a directory'],
+    [-22, 'EINVAL', 'invalid argument'], [-24, 'EMFILE', 'too many open files'],
+    [-27, 'EFBIG', 'file too large'], [-28, 'ENOSPC', 'no space left on device'],
+    [-30, 'EROFS', 'read-only file system'], [-32, 'EPIPE', 'broken pipe'],
+    [-36, 'ENAMETOOLONG', 'name too long'], [-38, 'ENOSYS', 'function not implemented'],
+    [-39, 'ENOTEMPTY', 'directory not empty'], [-40, 'ELOOP', 'too many symbolic links encountered'],
+    [-95, 'ENOTSUP', 'operation not supported on socket'], [-98, 'EADDRINUSE', 'address already in use'],
+    [-103, 'ECONNABORTED', 'software caused connection abort'], [-104, 'ECONNRESET', 'connection reset by peer'],
+    [-105, 'ENOBUFS', 'no buffer space available'], [-110, 'ETIMEDOUT', 'connection timed out'],
+    [-111, 'ECONNREFUSED', 'connection refused'], [-113, 'EHOSTUNREACH', 'host is unreachable'],
+    [-125, 'ECANCELED', 'operation canceled'],
+];
+
+function checkErrno(err: unknown): number {
+    if (typeof err !== 'number') throw invalidArgType('err', 'number', err);
+    if (err >= 0 || !Number.isSafeInteger(err)) {
+        throw new RangeError(`The value of "err" is out of range. It must be a negative integer. Received ${err}`);
+    }
+    return err;
+}
+
+/** The name of a system error number (`-2` → `'ENOENT'`), or `Unknown system error <n>`. */
+export function getSystemErrorName(err: number): string {
+    let errno = checkErrno(err);
+    for (let [n, name] of SYSTEM_ERRORS) if (n === errno) return name;
+    return `Unknown system error ${errno}`;
+}
+
+/** The message of a system error number (`-2` → `'no such file or directory'`). */
+export function getSystemErrorMessage(err: number): string {
+    let errno = checkErrno(err);
+    for (let [n, , message] of SYSTEM_ERRORS) if (n === errno) return message;
+    return `Unknown system error ${errno}`;
+}
+
+/** Every known system error: errno → [name, message]. */
+export function getSystemErrorMap(): Map<number, [string, string]> {
+    let map = new Map<number, [string, string]>();
+    for (let [n, name, message] of SYSTEM_ERRORS) map.set(n, [name, message]);
+    return map;
+}
+
+/** `string` with lone surrogates replaced by U+FFFD. */
+export function toUSVString(string: string): string {
+    let text = String(string);
+    let out = '';
+    for (let i = 0; i < text.length; i++) {
+        let c = text.charCodeAt(i);
+        let next = text.charCodeAt(i + 1);
+        if (c >= 0xd800 && c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+            out += text.slice(i, i + 2);
+            i++;
+        } else {
+            out += c >= 0xd800 && c <= 0xdfff ? '�' : text[i];
+        }
+    }
+    return out;
+}
+
+// The bigger parts are loaded on first use (getters on the exports object), so that loading util stays cheap.
+export declare const types: UtilTypes;
+export declare const MIMEType: MIMETypeConstructor;
+export declare const MIMEParams: MIMEParamsConstructor;
+export declare const TextEncoder: typeof globalThis.TextEncoder;
+export declare const TextDecoder: typeof globalThis.TextDecoder;
+export declare const parseArgs: UtilModule['parseArgs'];
+export declare const defineCommand: UtilModule['defineCommand'];
+
+function lazy(name: string, load: () => unknown): void {
+    Object.defineProperty(exports, name, { get: load, enumerable: true, configurable: true });
+}
+
+lazy('types', () => require('/rom/lib/internal/util/types'));
+lazy('MIMEType', () => (require('/rom/lib/internal/util/mime') as typeof import('/rom/lib/internal/util/mime')).MIMEType);
+lazy('MIMEParams', () => (require('/rom/lib/internal/util/mime') as typeof import('/rom/lib/internal/util/mime')).MIMEParams);
+lazy('TextEncoder', () => globalThis.TextEncoder);
+lazy('TextDecoder', () => globalThis.TextDecoder);
+lazy('parseArgs', () => (require('/rom/lib/internal/util/parse_args') as typeof import('/rom/lib/internal/util/parse_args')).parseArgs);
+lazy('defineCommand', () => (require('/rom/lib/internal/util/command') as typeof import('/rom/lib/internal/util/command')).defineCommand);
+
 // The exports implement the module's public type (types/util.d.ts).
 type Exports<T extends UtilModule> = T;
 type _Exports = Exports<typeof import('/rom/lib/util')>;

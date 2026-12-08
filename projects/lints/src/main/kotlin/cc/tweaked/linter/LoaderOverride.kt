@@ -19,8 +19,8 @@ import java.util.*
 import javax.lang.model.element.Modifier
 
 internal object LoaderOverrides {
-    private const val FORGE_ANNOTATION: String = "dan200.computercraft.annotations.ForgeOverride"
-    private const val FABRIC_ANNOTATION: String = "dan200.computercraft.annotations.FabricOverride"
+    private const val FORGE_ANNOTATION: String = "dev.averagewebdev.ccrhino.annotations.ForgeOverride"
+    private const val FABRIC_ANNOTATION: String = "dev.averagewebdev.ccrhino.annotations.FabricOverride"
 
     fun hasOverrideAnnotation(symbol: Symbol.MethodSymbol, state: VisitorState) =
         ASTHelpers.hasAnnotation(symbol, "java.lang.Override", state)

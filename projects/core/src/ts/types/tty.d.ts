@@ -5,12 +5,14 @@
 // `tty` — Node's tty module for CC TTYs (ROM module /rom/lib/tty), and the engine-internal `internal/pty` module behind
 // it (its interfaces are generated from Java: PtyAPI, TtyHandle, PipeHandle).
 
-/** Options for a tty.ReadStream (used by process.stdin). */
+/** Options for a tty.ReadStream (used by process.stdin) and the ROM's pipe streams. */
 interface TtyReadStreamOptions {
     /** Who adds listeners now (the running job): removeAllListeners() only removes the current owner's. */
     owner?: () => number;
     /** Called when the stream starts (true) or stops (false) flowing. */
     onFlowing?: (flowing: boolean) => void;
+    /** Whether input may reach the listeners of `owner` now (job control: only the TTY's foreground process group). */
+    accept?: (owner: number) => boolean;
 }
 
 /** A tty.ReadStream: what programs read from a TTY. */
@@ -55,7 +57,7 @@ interface TTY {
     /** What programs write to `stderr` (a virtual TTY). */
     readErrorOutput(): string | undefined;
     /** Type into the TTY: the text passes its line discipline, as if typed. */
-    input(text: string): void;
+    input(text: string | ArrayBufferView): void;
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined;
 }
@@ -80,6 +82,8 @@ interface TtyEscapes {
     readonly home: string;
     /** Back to the default colours. */
     readonly reset: string;
+    /** Ring the bell (BEL; the OS plays it on a speaker). */
+    readonly bell: string;
     /** Select graphic rendition: SGR parameters such as `1` (bold), `31` (red text) or `39` (default text colour). */
     sgr(...params: number[]): string;
     /**
@@ -259,7 +263,7 @@ interface TtyModule {
     /** The physical keys: compare `event.code` against these. */
     Key: TtyKeyCodes;
     KeyboardFlag: TtyKeyboardFlags;
-    /** Whether `fd` is a TTY: process.stdin/stdout/stderr (0, 1, 2) always are. */
+    /** Whether `fd` (0, 1, 2: process.stdin / stdout / stderr) is a TTY, not a pipe or a file. */
     isatty(fd: number): boolean;
 }
 
@@ -268,8 +272,6 @@ declare function require(id: "node:tty"): TtyModule;
 declare module "tty" { const tty: TtyModule; export = tty; }
 declare module "node:tty" { const tty: TtyModule; export = tty; }
 
-declare module "internal/pty" { const pty: PtyAPI; export = pty; }
-declare module "internal/pty/promises" { const ptyPromises: PtyAPIPromises; export = ptyPromises; }
 
 interface CustomEventMap {
     /** The last program running on a TTY ended (emitted by the ROM's job control; `tty` is the native TTY id). */

@@ -1,0 +1,12 @@
+{
+  "type": "cc_rhino:transform_shaped",
+  "category": "redstone",
+  "function": [{"type": "cc_rhino:copy_components", "from": {"item": "cc_rhino:computer_normal"}}],
+  "key": {
+    "#": {"tag": "c:ingots/iron"},
+    "C": {"item": "cc_rhino:computer_normal"},
+    "I": {"tag": "c:chests/wooden"}
+  },
+  "pattern": ["###", "#C#", "#I#"],
+  "result": {"count": 1, "id": "cc_rhino:turtle_normal"}
+}

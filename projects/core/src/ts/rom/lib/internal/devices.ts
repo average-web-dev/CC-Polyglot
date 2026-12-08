@@ -11,7 +11,8 @@
 // (DeviceInfo) on the event bus, which peripheral.on('attach' | 'detach') listens to. The OS starts it at boot.
 
 import native from 'internal/peripheral';
-import events from 'events';
+import events from 'internal/events';
+import { Dir } from '/rom/lib/internal/constants';
 
 /** The name of each device, by id. */
 const names = new Map<string, string>();
@@ -37,7 +38,7 @@ function add(id: string, announce: boolean): void {
     let types = native.getType(id);
     if (types === null) return;
     let name = nameFor(types[0]);
-    let info: DeviceInfo = Object.freeze({ id, types: Object.freeze(types), path: '/dev/' + name });
+    let info: DeviceInfo = Object.freeze({ id, types: Object.freeze(types), path: `${Dir.DEV}/${name}` });
     names.set(id, name);
     infos.set(id, info);
     native.setDeviceFile(name, JSON.stringify({ id, types }));

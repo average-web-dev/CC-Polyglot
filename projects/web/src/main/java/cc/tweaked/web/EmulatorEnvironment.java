@@ -5,8 +5,8 @@
 package cc.tweaked.web;
 
 import cc.tweaked.web.js.Callbacks;
-import dan200.computercraft.api.filesystem.Mount;
-import dan200.computercraft.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccrhino.api.filesystem.Mount;
+import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
@@ -33,12 +33,12 @@ final class EmulatorEnvironment implements GlobalEnvironment {
 
     @Override
     public String getUserAgent() {
-        return "computercraft/" + version;
+        return "cc_rhino/" + version;
     }
 
     @Override
     public Mount createResourceMount(String domain, String subPath) {
-        if (domain.equals("computercraft") && subPath.equals("lua/rom")) {
+        if (domain.equals("cc_rhino") && subPath.equals("lua/rom")) {
             return romMount != null ? romMount : (romMount = new ResourceMount());
         } else {
             throw new IllegalArgumentException("Unknown domain or subpath");
@@ -47,7 +47,7 @@ final class EmulatorEnvironment implements GlobalEnvironment {
 
     @Override
     public InputStream createResourceFile(String domain, String subPath) {
-        if (domain.equals("computercraft") && subPath.equals("lua/bios.lua")) {
+        if (domain.equals("cc_rhino") && subPath.equals("lua/bios.lua")) {
             var biosContents = bios != null ? bios : (bios = Callbacks.getResource("bios.lua"));
             return new ByteArrayInputStream(biosContents);
         } else {

@@ -12,10 +12,10 @@ Users write JavaScript / TypeScript instead of Lua inside the mod.
 **API design** (details in [JS_API_REDESIGN.md](JS_API_REDESIGN.md)):
 
 - Standard first: ECMAScript / web-platform APIs where they exist, then Node's, then an own design
-- Events → listeners (`events.on('redstone', cb)`, stream events like `process.stdin.on('keydown', …)`)
+- Events → listeners (`system.on('redstone', cb)`, stream events like `process.stdin.on('keydown', …)`)
 - Blocking ops → synchronous `turtle.dig()` — Rhino continuations yield the script, let other events fire, then resume transparently; `require('<module>/promises')` and `async`/`await` as the alternative
-- Modules → `require()` / ES `import` for everything: Java-backed APIs (`turtle`, `fs`, `events`, …), ROM libraries and user files alike
-- The old CC `os` is split into **`system`** (computer control + in-game time), **`events`** (event bus) and the Node timer globals; Node's **`process`** is the calling program
+- Modules → `require()` / ES `import` for everything: ROM modules (`turtle`, `fs`, `system`, …, wrapping the native `internal/<name>` modules, #62), ROM libraries and user files alike
+- The old CC `os` is split into **`system`** (computer control + in-game time + the event bus) and the Node timer globals; Node's **`process`** is the calling program, Node's **`os`** and **`events`** are Node's modules
 - Globals as in Node: the engine injects `require`, the bios `process`, `console`, the timer functions and `queueMicrotask` (Phase 17 adds web-standard globals such as `fetch`)
 
 **Key constraints:**
@@ -436,7 +436,7 @@ Done in #2 on top of the TTY model (#50), differently from the Lua ROM:
 
 Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` modules.
 
-- [x] **11.8** textutils → what JS lacks, where it belongs: `system.formatTime` (#63: a `Date` instead), `Term.tabulate`,
+- [x] **11.8** textutils → what JS lacks, where it belongs: `system.gameDate()` (a `Date`, #63; was `formatTime`), `Term.tabulate`,
   `Term.page`; serialisation is `JSON`, URL encoding `encodeURIComponent`, debugging output `util.inspect`
 - [x] **11.9** cc.pretty → colours in `util.inspect` (`inspect.styles` / `inspect.colors`) and `console` (`colorMode`)
 - [x] ~~**11.10** `window`~~ — dropped: the virtual consoles (Alt+1…9) replace multishell, the alternate screen replaces
@@ -447,7 +447,7 @@ Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` m
 #### Tier 2 — OS layer + shell (depends on Tier 0–1)
 
 - [x] **11.13** `src/ts/bios.ts` — hardware init only: terminal reset, boot menu (disks with `boot.js`), `require.paths`, the Node globals (`process`, `console`, timers, #34/#45), boots `/rom/os`
-- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`/rom/os/bin:/rom/bin`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
+- [x] **11.14** `src/ts/rom/os/index.ts` — device detection, `/mnt`, `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`, apart from `require.paths`), a shell on every free console; aliases, completion and boot-time programs moved to Phase 17 (M3 services, M7 shell)
 - [x] ~~**11.15** `cc/shell/completion`~~ → Phase 17 M7: completion from program `usage` metadata and `complete()` exports
 - [x] **11.16** `src/ts/rom/bin/bash.ts` — `readline` loop (history, prefix search, Tab completion, Ctrl+C), PATH search, `$VAR`, builtins `cd exit export unset env`, programs as jobs; pipes, redirects, aliases, more builtins and job control → Phase 17 M7
 
@@ -826,8 +826,8 @@ function absorbUntil(side: string, amount: number): number { /* loop absorbEnerg
 function transferUntil(side: string, amount: number): number { /* loop transferEnergy + sleep, stop on 0 */ }
 ```
 
-- [ ] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
-- [ ] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
+- [x] **15.1** Add `absorbUntil`/`transferUntil` (and maybe `chargeToFull`/`drainEmpty`) helpers to a turtle ROM library (Phase 17 M6)
+- [x] **15.2** Stop on `=== 0` (no progress) so they never hang when the neighbour can't supply/accept
 
 ---
 
@@ -914,9 +914,29 @@ issue per milestone.
 5. **Linux-like:** services instead of startup scripts, config in `/etc`, logs in `/var/log`, `man`, `--help`.
 6. Dropped: `pastebin`, `apis`, `multishell`, startup scripts (#1), `io`, `disk`, `adventure`, `redirection`.
 
-**Workflow:** one branch per milestone (`feature/m<n>-<topic>`, stacked on the previous one while it is not merged),
-commits without asking, pushed for CI; the user merges into `mc-1.21.x-Rhino`. Open design questions go to the user
-with 1–3 proposals while independent work continues.
+**Workflow:** one branch per milestone (`feature/m<n>-<topic>`) off the integration branch `phase17`; commits
+without asking, pushed for CI; a finished milestone (tests green) is merged into `phase17` with `--no-ff` by the
+agent, and the user merges `phase17` into `master` after review. Open design questions go to the user with 1–3
+proposals while independent work continues.
+
+**Parallel work.** Milestones run in their own sessions / git worktrees where their dependencies allow it; the
+orchestrating session merges finished branches into `phase17` and starts the next wave:
+
+| Wave | Milestones | Needs |
+|---|---|---|
+| 1 | M1 (17.1 module layout; 17.2 binary data, 17.3 codecs, 17.4 HTTP ids in parallel worktrees, merged into `feature/m1-foundations`) | — |
+| 2 | M2 web globals · M3 process model + services · M4 config · M6 devices · M10 games | M1 |
+| 3 | M5 networking (M3 services, M4 config) · M7 shell + help (M3) · M9 audio (M2) | wave 2 |
+| 4 | M8 Linux basics (M7 pipes, metadata) | M7 |
+| 5 | M11 own namespace (everything else merged) | all |
+
+Programs written before M7 get their `usage` metadata in M7. Before a milestone is merged into `phase17` it gets a
+code review (correctness, the definition of done below) and its findings are fixed.
+
+**Gradle in parallel sessions:** only one Gradle build may run at a time on the machine (memory). Every session runs
+Gradle through the shared lock and stops its daemon inside it:
+`flock /tmp/cc-rhino-gradle.lock sh -c './gradlew <tasks>; ./gradlew --stop'`. Long builds (`runGametest`, full
+`test`) run in the background; while waiting, work on TS / docs continues.
 
 **Definition of done (every item)**
 
@@ -939,16 +959,19 @@ with 1–3 proposals while independent work continues.
 
 Things the later milestones would otherwise have to work around.
 
-- [ ] **17.1** Module layout (#62): every native module becomes `internal/<name>` with a ROM wrapper; Node names are
+- [x] **17.1** Module layout (#62): every native module becomes `internal/<name>` with a ROM wrapper; Node names are
   freed: `events` = Node's `EventEmitter` module (`internal/emitter`), the CC event bus moves to `system`
   (`system.on('redstone', …)`, `system.emit`), `os` = Node's `os` (`hostname`, `uptime`, `platform`, `EOL`, …) with
-  `os.run` moving to `child_process`, `http` becomes internal (programs use `fetch`, M2). Generated `.d.ts` follow the
-  internal names; ROM wrappers carry the public types.
-- [ ] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
+  `os.run` moving to `child_process` (`child_process.run`), `http` becomes internal (programs use `fetch`, M2).
+  Generated `.d.ts` follow the internal names; ROM wrappers carry the public types. Also: `path` (Node, POSIX) is
+  implemented; `turtle` / `pocket` / `commands` only resolve with their hardware (`JSRequire.HARDWARE_MODULES`);
+  native error messages name the public module
+- [x] **17.2** Binary data across the Java boundary: `byte[]` / `ByteBuffer` ↔ `Uint8Array` (today they become
   Latin-1 strings), for handles, websockets, modem payloads, `fs` without an encoding; speaker audio as `Int8Array`.
-- [ ] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
-  UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it.
-- [ ] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
+- [x] **17.3** Native codecs for hot paths (the interpreter is too slow for per-byte loops): `internal/codec` with
+  UTF-8, Latin-1, base64, hex and DFPWM encode / decode; the standard APIs (M2, M9) wrap it. (`CodecAPI`, pure codecs in
+  `core/codec/`, types `types/codec.d.ts`; DFPWM bit-compatible with the speaker.)
+- [x] **17.4** HTTP requests with an identity: a native request handle (id, `abort()`), events carrying the id —
   today `http_success` / `http_failure` only carry the URL, so two requests to one URL cannot be told apart.
 
 Accept: no behaviour visible to programs is lost (StdioLibraryTest, StdioShellTest, gametests green); `ls`/`cat`
@@ -957,13 +980,17 @@ codecs tested against known vectors; two concurrent `fetch`-level requests to th
 
 ### M2 — Web-standard globals
 
-- [ ] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026)
-- [ ] **17.6** `URL` / `URLSearchParams`
-- [ ] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
-  `signal` in `timers/promises`
-- [ ] **17.8** `structuredClone`
-- [ ] **17.9** `fetch`, `Request`, `Response`, `Headers`
-- [ ] **17.10** `WebSocket` (WHATWG)
+- [x] **17.5** `TextEncoder` / `TextDecoder`, `atob` / `btoa`, `Uint8Array` base64 / hex (ES2026) — `rom/lib/internal/encoding.ts`
+  over `internal/codec`; the ES2026 methods are installed lazily on `Uint8Array`
+- [x] **17.6** `URL` / `URLSearchParams` — `rom/lib/internal/url.ts`, the URL Standard's basic URL parser (hosts: IDNA is
+  NFKC + lower-case + Punycode, not the full UTS #46 tables)
+- [x] **17.7** `Event` / `EventTarget` / `DOMException`, `AbortController` / `AbortSignal` (`timeout`, `any`);
+  `signal` in `timers/promises` — `rom/lib/internal/dom.ts`
+- [x] **17.8** `structuredClone` — `rom/lib/internal/structured_clone.ts`
+- [x] **17.9** `fetch`, `Request`, `Response`, `Headers` — `rom/lib/internal/fetch.ts` over `internal/http` (no streams,
+  `Blob` or `FormData`; `redirected` is always false)
+- [x] **17.10** `WebSocket` (WHATWG) — `rom/lib/internal/websocket.ts` (plus `MessageEvent`, `CloseEvent`; binary messages
+  are `ArrayBuffer`s, `close()` sends no closing handshake)
 
 Globals are installed lazily (a getter that loads the module on first use), so boot time does not grow.
 Accept: spec-style unit tests per API (encoding round trips, URL parsing incl. relative / IPv6 / search params,
@@ -972,21 +999,43 @@ abort before and during a request, `fetch` and `WebSocket` against a local test 
 
 ### M3 — Process model and services
 
-- [ ] **17.11** Job stdio as streams instead of one TTY: a job has stdin / stdout / stderr, each a TTY, a pipe or a
+- [x] **17.11** Job stdio as streams instead of one TTY: a job has stdin / stdout / stderr, each a TTY, a pipe or a
   file stream, plus an optional controlling TTY; `process.stdout.isTTY` is false for pipes and files;
   `child_process` `stdio: 'pipe'` uses native pipes instead of a virtual TTY. Prerequisite of pipes (M7), service
-  logs and output capture.
-- [ ] **17.12** Signals, one mechanism: delivered to a process (job) with Node's default actions (terminate, stop,
+  logs and output capture. (`internal/stream`: `PipeReadStream` / `PipeWriteStream` / `FileWriteStream`, the
+  `tty` streams extend them; native `internal/pty.createPipe()`; `stdio` also as an array `[in, out, err]` of
+  `'pipe' | 'inherit' | 'ignore' | stream`, `detached`, `env` (per-job environment), `spawnSync` `input`; the
+  `columns` / `rows` options are gone. Pipes have a capacity (config `pipe_capacity`, 64 KiB): `write()` returns
+  false above it and `'drain'` follows, a blocking writer waits; `exec*` / `spawnSync` take Node's `maxBuffer`.
+  `process.stdin.destroy()` only drops the program's own listeners of the terminal. A program spawned onto a TTY
+  another session controls joins that session as a background group.)
+- [x] **17.12** Signals, one mechanism: delivered to a process (job) with Node's default actions (terminate, stop,
   continue, ignore) and catchable with `process.on('SIGTERM' | 'SIGHUP' | 'SIGINT' | 'SIGTSTP' | 'SIGCONT')`;
   process groups and a foreground group per TTY (the line discipline sends Ctrl+C → `SIGINT`, Ctrl+Z → `SIGTSTP`
   to it), replacing the "foreground = chain of `parallel.waitFor*`" rule; `process.kill` and `terminate` use it.
-- [ ] **17.13** Engine: stopping and continuing a thread tree (a `STOPPED` state: parked work stays parked, nothing
-  of it runs until `SIGCONT`), needed for Ctrl+Z.
-- [ ] **17.14** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs with
-  stdout / stderr appended to `/var/log/<name>.log`; restart policy with back-off and limit
-- [ ] **17.15** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
-  'reload')`, `ready()`)
-- [ ] **17.16** `systemctl` (`enable <program>` creates the unit)
+  (Signals `SIGHUP`, `SIGINT`, `SIGQUIT`, `SIGKILL`, `SIGUSR1/2`, `SIGTERM`, `SIGCONT`, `SIGSTOP`, `SIGTSTP` in
+  `system.Signal`; `process.kill(-pgid)`; Ctrl+Z is the new `tty_suspend` event; TTY input only reaches the
+  foreground group's listeners. The engine's own `terminate` handling stays for machines without the OS (gametest
+  bios) and is switched off by the OS init (`internal/tty.handleSignals()`). A program SIGINT ended is not reported
+  by the shell, as on Linux; bash got a minimal `fg` and "Stopped" (full job control: M7); closing the shell
+  (`exit`, Ctrl+D) sends its stopped jobs SIGHUP and SIGCONT. A stopped foreground job's alternate screen, mouse
+  reports and bracketed paste are switched off for the shell and back on with `fg`; a program that stops itself
+  stops at once.)
+- [x] **17.13** Engine: stopping and continuing a thread tree (a `STOPPED` state: parked work stays parked, nothing
+  of it runs until `SIGCONT`), needed for Ctrl+Z. (`JSThread.stopped`, `EventLoop.suspend` / `resumeThread`: work of
+  a stopped tree is held at the one place it would run (`EventLoop.run`, promise reactions, listeners), an interval
+  timer's missed ticks collapse into one, event deliveries are capped per thread (`HELD_EVENT_LIMIT`, the oldest are
+  dropped); another program started from a stopped one is not stopped with it; `internal/loop.stopContext` /
+  `continueContext` / `isStopped` / `post` / `postRoot`.)
+- [x] **17.14** Init starts units (`/rom/services`, `/etc/services`, JSON) in dependency order; services are jobs with
+  stdout / stderr appended to `/var/log/<name>.log`; restart policy with back-off and limit (`internal/services`: a
+  manager thread, a child of the root thread; units also have `type: 'simple' | 'notify'`, `startTimeout`, `stopTimeout`; an `/etc` unit overrides
+  a ROM unit field by field; logs carry `== <time> …` lifecycle lines and rotate at 32 KiB to `<name>.log.1`. No
+  system units are shipped yet: the build only copies `.ts` from the ROM sources.)
+- [x] **17.15** `service` module (`register`, `unregister`, `list`, `status`, `start`, `stop`, `on('start' | 'stop' |
+  'reload')`, `ready()`) (also `restart`, `reload`, `enable`, `disable`, `logs`, `current`, `off`; `service/promises`)
+- [x] **17.16** `systemctl` (`enable <program>` creates the unit) (`/rom/os/bin/systemctl`; `ps` shows PGID, STAT,
+  `?` for no TTY and the service; `kill` takes every signal and `-- -<pgid>`)
 
 Accept: an enabled service runs before the first shell; start / stop / restart / status / enable / disable / list /
 logs work; on-failure restarts with back-off and gives up; stop ends the process tree after `SIGTERM` handlers ran;
@@ -995,81 +1044,250 @@ a pipe sees `isTTY === false`.
 
 ### M4 — Configuration
 
-- [ ] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
-- [ ] **17.18** `config` program
+- [x] **17.17** `config` module (`define(name, schema)`, `get`, `set`, `unset`, `on('change')`, `/etc/<name>.json`)
+- [x] **17.18** `config` program
 
 Accept: typed, validated values with defaults; persisted; change event across programs; ROM config keys defined in
 their modules (JS_ROM_FEATURES.md → "Config keys").
 
 ### M5 — Networking
 
-- [ ] **17.19** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
+- [x] **17.19** `dgram` over modems (computer id = address, ports independent of modem channels), `dns`
   (`/etc/hostname`, `/etc/hosts`, network lookup), `hostname`, `ping`
-- [ ] **17.20** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
-- [ ] **17.21** `gps` library, program and service `gps-host`
-- [ ] **17.22** `wget`, `curl`
-- [ ] **17.23** `chat`; service `rednet-repeat`
+- [x] **17.20** `rednet` helper (`send`, `broadcast`, `receive`, `on('message')`, `host`, `lookup`)
+- [x] **17.21** `gps` library, program and service `gps-host`
+- [x] **17.22** `wget`, `curl`
+- [x] **17.23** `chat`; service `rednet-repeat`
 
 Accept: gametests with several computers: messages, broadcast, hostname lookup, timeout, relaying across range;
 `gps locate` with four hosts returns the right position; `wget` saves a file from the local test server.
 
 ### M6 — Devices
 
-- [ ] **17.24** `equip` / `unequip` for turtles and pocket computers
-- [ ] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
+- [x] **17.24** `equip` / `unequip` for turtles and pocket computers
+- [x] **17.25** Turtle programs: `go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`; energy helpers
   (15.1, 15.2)
-- [ ] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
+- [x] **17.26** `eject`, `umount`; command computers: `commands`, `exec`; device directories on `PATH`
 
 Accept: gametests per turtle program (tunnel, excavate n×n and return, refuel, stop on bedrock / full inventory /
 low fuel with a clear message); pocket equip / unequip; on the wrong device `prog: requires a turtle`.
 
 ### M7 — Shell and help
 
-- [ ] **17.27** `util.parseArgs`; `usage` metadata of `main` programs → `--help`, completion, man page (bash loads it
-  through a side-effect-free require and caches it; ROM programs through a manifest generated at build time);
-  retrofit every ROM program. Programs that only run top-level code get no metadata.
-- [ ] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
-- [ ] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
-- [ ] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait`
-- [ ] **17.31** `man`, `help`, man pages for every program and module
-- [ ] **17.32** `motd`, `import`
+- [x] **17.27** Argument parsing and program metadata (#79, JS_API_REDESIGN.md → "Program metadata and argument
+  parsing"): `util.parseArgs` (Node), `util.defineCommand` → `Command.parse(argv)` → typed `Args` (`has`, `get`,
+  positionals, nested subcommands, validation, completion handlers, generated `--help`); the exported `command` is
+  the metadata for `--help`, completion and the man page (bash loads it through a side-effect-free require and
+  caches it; ROM programs through a manifest generated at build time); retrofit every ROM program. Programs that only
+  run top-level code get no metadata.
+  Done: `internal/util/command.ts`, `internal/util/parse_args.ts`, `internal/completion.ts`; the manifest
+  `/rom/commands.json` is written by `compile-ts.mjs` (`ccRhino.commandManifest`: definitions evaluated statically,
+  entries with functions marked `dynamic`); `internal/shell/metadata.ts` reads it or loads `exports.command`. Every
+  ROM program exports `command`; `internal/program` lost `wantsHelp` / `usageError`. `min` / `max` for numbers.
+- [x] **17.27a** `util` aligned with Node's `util` (`types`, `callbackify`, `deprecate`, `debuglog`, `parseEnv`,
+  `aborted`, `TextEncoder` / `TextDecoder`, `MIMEType`, `getSystemErrorName`); ROM helpers with a Node equivalent
+  move there. Also `process.emitWarning`.
+- [x] **17.28** bash: POSIX quoting, globbing, `;` `&&` `||`, pipes and redirects (`|`, `>`, `>>`, `<`, `2>`, `2>&1`)
+  — `rom/lib/internal/shell/` (`syntax.ts` lexer/parser with aliases, `expand.ts` variables / field splitting /
+  globs, `shell.ts` lists, pipelines over native pipes in one process group, redirects, SIGPIPE when a reader
+  ends; `&>`, `2>>`, `$?` `$!` `$$` `$#` `$@`, `NAME=value cmd`). `bash -c` / scripts / `bash.run` use the same
+  `Shell`.
+- [x] **17.29** bash builtins `alias` / `unalias` (`bash.aliases`), `pwd`, `history`, `source`, `type`, `help`
+  (`internal/shell/builtins.ts`, each with `defineCommand` metadata; also `cd -`, `export`, `unset`, `env`, `kill`
+  with `%job`, `true`, `false`). The `type` program is gone: the builtin replaces it (bash semantics).
+- [x] **17.30** Job control (#59): `&`, Ctrl+Z, `jobs`, `fg`, `bg`, `wait` (job table in `Shell`, `%n` `%+` `%-`
+  `%prefix`; background jobs keep the terminal modes of the shell, `internal/tty` `continueForeground` /
+  `continueBackground` / `waitForeground(group)`; a non-simple background command runs in a `bash -c` subshell)
+- [x] **17.31** `man`, `help`, man pages for every program and module (`rom/os/bin/man.ts`: section 1 = the program's
+  `command` help + `/rom/man/<name>.md`, section 3 = `/rom/man/lib/<module>.md`, `-s`, `-k`; paged by
+  `internal/pager.ts` on a TTY, plain text in a pipe; assets copied by `ccRhino.assets`)
+- [x] **17.32** `motd`, `import` (`/etc/motd` or a tip from `/rom/motd.txt`, `motd.enabled`; `import [-f]` waits for
+  one `file_transfer`). Done early for the acceptance tests: `grep` and `sleep` (M8), `cat -n` / stdin, `ls -a -l -1`.
 
 Accept: Tab completes options and arguments of every ROM program; `ls | grep x > f` works; `sleep 10 &` + `jobs` +
 `fg`; Ctrl+Z stops and `bg` continues; `man ls` pages.
 
 ### M8 — Linux basics
 
-- [ ] **17.33** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
-- [ ] **17.34** `df`, `du`, `find`, `which`, `sleep`, `date`, `env`
+- [x] **17.33** `touch`, `less` / `more`, `head`, `tail` (`-f`), `wc`, `grep`, `sort`, `uniq`, `tee`
+  (`rom/os/bin/`; shared input helpers in `internal/program`; `less` uses the `man` pager, which gained a search and
+  takes its keys from the controlling TTY when stdin is a pipe; `more` is `internal/pager`'s `more()`)
+- [x] **17.34** `df`, `du`, `find`, `which`, `sleep`, `date`, `env` (`env` is a program, no longer a bash builtin;
+  the shell reads variables through `process.env`)
 
 Accept: TerminalHarness tests per program, reading stdin when no file is given, combined in pipes.
 
 ### M9 — Audio
 
-- [ ] **17.35** `audio/dfpwm` (streaming `Encoder` / `Decoder` over the native codec)
-- [ ] **17.36** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
-- [ ] **17.37** `speaker`, `dj`
+- [x] **17.35** `audio/dfpwm` (streaming `Encoder` / `Decoder` over the native codec)
+- [x] **17.36** `Audio` (HTML media element API) and `audio` (`playNote`, `playSound`); several speakers in sync
+- [x] **17.37** `speaker`, `dj`
 
 Accept: codec round-trip tests; gametest plays a DFPWM file and stops; streaming never blocks the caller.
 
 ### M10 — Games
 
-- [ ] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations)
+- [x] **17.38** `/rom/games`: `hello`, `paint`, `worm`, `falling` (own implementations; on `PATH`)
 
 Accept: they adapt to the terminal size, work with keyboard (and mouse where it makes sense), end cleanly.
 
 ### M11 — Own namespace, next to CC: Tweaked
 
-- [ ] **17.39** Mod id `cc_rhino`; Java packages `dan200.computercraft.*` → `dev.averagewebdev.ccrhino.*` (API:
+- [x] **17.39** Mod id `cc_rhino`; Java packages `dan200.computercraft.*` → `dev.averagewebdev.ccrhino.*` (API:
   `dev.averagewebdev.ccrhino.api`); Maven group, artifact names, mixin / access-transformer configs
-- [ ] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
+  (`ComputerCraft*` classes → `CCRhino*`; `cc_rhino*.mixins.json`, `cc_rhino.accesswidener`; the build tooling keeps
+  its `cc.tweaked.gradle` packages, which are not in the jar)
+- [x] **17.40** Nothing shared with CC: Tweaked: registry ids and resources (`cc_rhino:`), config files, the
   computer storage in the world save, network channels / payload ids, key mappings, creative tab, commands
-  (`/computercraft` → `/cc_rhino`), tags, data packs, the Modrinth project id and version scheme
-- [ ] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history)
+  (`/computercraft` → `/ccrhino`), tags, data packs, the Modrinth project id and version scheme
+  (also the turtle's fake player: own UUID, name `[CC-Rhino]`; `updateJSONURL` and the SquidDev Maven are gone;
+  release notes come from `CHANGELOG.md`). `runGametestWithCCTweaked` (Forge, Fabric) runs every gametest with
+  CC: Tweaked 1.119.0 in the `mods` folder, plus `Coexistence_Test` (both computers with id 0 in one world, files
+  kept apart) and fails on log warnings about duplicates or conflicts; the tasks set `cctest.with-cc-tweaked` and fail
+  when CC: Tweaked is not loaded. Known gap: coexistence is only tested on a dedicated server, not on a client (the
+  client gametest tasks cannot be configured since Rhino became a Git source dependency). Shared base recipes: with both mods installed, a recipe may give either mod's item, so every such item has
+  a pair of conversion recipes (`cc_rhino:conversion`, one item alone in the grid, CC: Tweaked ↔ CC: Rhino; generated
+  by `ConversionRecipeProvider` with NeoForge and Fabric load conditions on `computercraft`). Only items without state
+  convert (name and colour are kept; a computer/disk id, upgrades, fuel refuse); `Coexistence_Test` checks both
+  directions, `Recipe_Test` that they only load with CC: Tweaked. JS computers using CC: Tweaked's devices: #33
+- [x] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
+  removal, tag the last commit that still has it as `lua-rom-last` (ROM, `test-rom`, easy to restore later, e.g. as a
+  reference for #33). Also gone: `test-rom`, the Lua benchmark, `checkChangelog`, the Lua inputs of the docs tooling
+  (the `doc/` website stays for #17)
+
+Decided for M11 (2026-12-07):
+- **Lua leftovers in names go** while every file is touched anyway: `ServerContext.luaMachine` → `machineFactory`,
+  `MachineEnvironment.luaMethods` → `apiMethods`, `JSContext` (the main-thread context) → `MainThreadContext`, and
+  Lua wording in the javadoc (`MethodResult`, `ScriptFunction`, …).
+- **Treasure disks are removed** (item, media, loot entries, `loot_test`): they mount `computercraft:lua/treasure`,
+  which this repository does not have, so they are empty today. JS treasure disks may come back later as their own
+  issue.
+- **No world migration:** the new ids (`cc_rhino:computer`, …) drop computers and turtles from existing CC: Rhino
+  worlds; only development worlds exist so far. Noted in the changelog; an id remapping on load can follow once there
+  are player worlds.
+- **Names** (chosen with the user): mod id `cc_rhino`, display name "CC: Rhino"; Java root package
+  `dev.averagewebdev.ccrhino` (API `dev.averagewebdev.ccrhino.api`); Maven group `dev.averagewebdev.ccrhino`, jars
+  `cc-rhino-<mc>-<project>`; main classes `ComputerCraft` → `CCRhino`, `ComputerCraftAPI` → `CCRhinoAPI`; command
+  `/ccrhino`; config files `cc_rhino-server.toml` / `cc_rhino-client.toml`; world save folder `cc_rhino/`; own
+  version scheme starting at `0.1.0` (jar `cc-rhino-1.21.1-0.1.0.jar`). The Modrinth project id (`gu7yAYhd` is
+  CC: Tweaked's) is removed and publishing stays off until CC: Rhino has its own project.
+- Multiple runtimes per computer are out of scope (a feasibility study exists; nothing is prepared for it in M11).
 
 Accept: both mods in one Forge and one Fabric instance (dev run with CC: Tweaked as a runtime dependency): both kinds
 of computer work in one world, their files and ids are separate, no log warnings about duplicate registrations;
 all tests and gametests green.
+
+---
+
+## Phase 18 — One context per process on GraalJS (design b, #83, #40)
+
+Planned 2026-12-08 at the user's request, after the GraalJS evaluation (#83; branch `experiment/graaljs-eval`:
+`benchmarks/graaljs/ASSESSMENT.md`, `REPORT.md`, `MODLOADER.md`; mod prototype `experiment/graaljs-mod`). The user
+leans towards GraalJS for native modern JS (real `async` / `await`, classes, ES modules) and a maintained engine. Not
+started; the gates in 18.0 decide go / no-go.
+
+**Target model.** Every process (a program run, a service, the shell) is its own GraalJS `Context` from one shared
+`Engine` (code sharing), with its own globals, running a Node-style loop on its own **virtual thread**:
+- The loop takes a task (event, timer, I/O completion, signal), runs it, and microtasks drain automatically.
+- A blocking host call (`sleep`, turtle, peripherals on the main thread, `readSync`, `spawnSync`, …) parks that virtual
+  thread instead of capturing a continuation. Sync APIs keep working, also inside callbacks and `async` functions.
+- A Java "kernel" per computer owns the process table, groups, sessions, foreground TTY, signals and event routing.
+- Kill = `context.close(true)`, which is immediate, also while blocked in a host call.
+- Runaway code = `interrupt()` of only that process. Stop and continue hold the process's queue.
+- There are no green threads (`parallel`), no continuations and no `async.unwrap`.
+- Objects are not shared between processes: events, pipes and IPC are copied.
+
+**Measured (#83, Ryzen 9 5900X, 200 computers):**
+
+| | Rhino interpreter (today) | Rhino compiled | GraalJS, stock JDK | GraalJS + JIT, matching GraalVM |
+|---|---|---|---|---|
+| Tick | 48 ms | 17–20 ms | 27 ms | 1.2 ms |
+| ROM workloads (vs. today) | 1.00 | 0.33–0.41 | 0.3–0.8 (`json` 1.6) | 0.01–0.05 |
+| Heap per process context with prelude | 970 KiB | 415 KiB | 117 KiB | 117 KiB |
+| Cold start | 0.60 s | 0.74 s (AOT) | 1.38 s | 1.55 s |
+
+On top of that come +68 MiB of jars and JIT costs: compiler threads and a 44 MiB code cache.
+
+**Fallback.** 18.1–18.3 and 18.5 are engine-independent. If a gate in 18.0 fails, the same plan runs on Rhino in
+compiled mode (#40, ROM compiled ahead of time; see "Planned — engine" below).
+
+Effort (assessment, [assumed]): ≈ 60–105 days.
+
+### 18.0 — Gates (decide go / no-go)
+- [ ] **Sandbox test** (#83):
+  - `HostAccess.NONE` / proxies only; no `Java` / `Polyglot` / `Graal`; extra globals off; IO / thread / process / native access denied.
+  - The `JSSandboxTest` globals pinned.
+  - Runaway scripts (`interrupt`, `statementLimit`), the string / array / apply limits, recursion depth on virtual threads.
+  - Memory exhaustion by one process must not take the server down: there is no per-context heap limit, see #19.
+  - Escape attempts.
+- [ ] **NeoForge on GraalVM.** The bundled `truffle-compiler` clashes with the JDK's system module. Find a working
+  packaging (e.g. a GraalVM jar variant or a separate module layer), or document the limitation.
+- [ ] **Packaging decision:**
+  - Bundle GraalJS, or ship a separate "GraalJS library" mod that several mods can share.
+  - The version policy: the bundled polyglot version must equal the server's GraalVM release for the JIT.
+  - A startup diagnostic that logs the Truffle runtime, the version and any mismatch.
+  - Truffle clashes with other mods.
+- [ ] **Per-process cost in the real mod.** Context + ROM prelude per `ls`, start-up latency in bash, and heap with
+  50 / 200 computers × a few processes.
+
+### 18.1 — Kernel and machine interface
+- [ ] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
+  `cc-rhino.engine` while both exist.
+- [ ] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
+- [ ] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing.
+- [ ] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
+- [ ] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
+  blocking calls.
+- [ ] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only.
+
+### 18.2 — Per-process runtime on GraalJS
+- [ ] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
+  immediates, I/O completions and signals; Node's exit rules (`waitIdle` = the loop is empty).
+- [ ] The host bridge:
+  - `@ScriptFunction` as `ProxyExecutable`;
+  - `MethodResult` and main-thread tasks park the thread;
+  - errors via `Value.throwException` (no Java messages leaking; `JSCallShim` goes);
+  - binary data as `Uint8Array` views;
+  - records and objects.
+- [ ] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
+
+### 18.3 — Modules
+- [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.
+- [ ] Parsed ROM sources are shared through the `Engine`.
+- [ ] Keep the #78 rule (`internal/*` only for ROM library code) per process.
+
+### 18.4 — Build pipeline
+- [ ] `babel-preset-rhino` lowering goes. That covers async → generators, classes, fields, block scoping, spread,
+  destructuring and `new.target`.
+- [ ] The `babel-helpers` native module, the `tslib` and `async` modules and the `Symbol.asyncIterator` polyfill go.
+- [ ] Still needed: stripping TypeScript, plus the ESM → CJS step unless 18.3 chooses native ESM.
+- [ ] `JSRhinoFeatureTest` becomes a GraalJS feature check.
+
+### 18.5 — ROM process model
+- [ ] `internal/tty` (jobs, process table, signals), `child_process`, `services`, bash job control and `system`
+  events become kernel calls.
+- [ ] `parallel` and `async.unwrap` are removed.
+- [ ] The blocking errors inside async code / native callbacks are removed (#38, the "cannot be used inside async
+  code" checks).
+- [ ] Programs mostly unchanged (sync APIs stay).
+
+### 18.6 — Limits, tests, docs
+- [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.
+- [ ] Re-baseline the engine tests (≈ 180), `JSSandboxTest`, the TS stdio suites and the gametests. Run the
+  benchmarks against the real mod.
+- [ ] A performance guide (loader, JDK, GraalVM version matching); part of #51.
+- [ ] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model.
+
+### 18.7 — Rhino leaves
+- [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
+  continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
+- [ ] Close #38, #39, #40 and #14.
+
+Accept:
+- All ROM programs and gametests work on GraalJS on NeoForge and Fabric.
+- Killing / stopping a process is reliable, and a runaway process does not end the computer.
+- Heap and tick numbers are at least as good as today's on a stock JDK.
+- The JIT works on a matching GraalVM.
 
 ---
 
@@ -1105,4 +1323,15 @@ Work done after this plan was written, mostly from the code review in October 20
   `readline`, programs run as jobs (fresh stdin, argv, cwd restore, alive while reading stdin, `process.exit`).
 - **TTYs (#50):** native TTYs, terminal emulator and virtual consoles replace the native `term`; see Phase 16.
 - **Planned:** ROM completion (Phase 17, ending with the own namespace `cc_rhino`), then the compatibility layer for CC: Tweaked addons (#33).
+- **Planned — engine (decided 2026-12-07):** the GraalJS evaluation (#83, branch `experiment/graaljs-eval`,
+  `benchmarks/graaljs/REPORT.md`) ends in a go/no-go. **If GraalJS is not adopted, Rhino moves to compiled mode**
+  through design (b) of #40: one context per process on its own virtual thread, blocking host calls park the thread
+  instead of capturing a continuation (continuations only work in interpreted frames), no green threads. The ROM / OS /
+  libraries are compiled **ahead of time** at build time (Rhino's `ClassCompiler`, shipped as classes; ~1.2 s build,
+  ~10 MiB of uncompressed classes) and shared by every context; user programs (`require.uncached`) stay interpreted or
+  are cached by content. Measured against today's interpreter (Ryzen 9 5900X, 200 computers): tick 48.9 → 17–19 ms
+  (21–24 ms blocking on virtual threads), ROM code 2.4–4× faster on most workloads, context + prelude 6.4 → 1.9 ms,
+  heap per context 970 → 415 KiB; cold start 0.60 → 0.74 s. Open for that path: the stack limit (compiled code has
+  none: catch `StackOverflowError` on the virtual thread), the instruction observer in compiled code, the class
+  loader under NeoForge / Fabric, and the 64 KiB method limit for user code.
 

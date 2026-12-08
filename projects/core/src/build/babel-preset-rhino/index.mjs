@@ -5,7 +5,7 @@
 // babel-preset-rhino: exactly the transforms Mozilla Rhino needs to run modern JavaScript: Rhino 1.9.x with the
 // backports of average-web-dev/rhino (branch rhino_1_9_backports), interpreter mode, VERSION_ECMASCRIPT. Rhino's
 // support was determined empirically; the feature matrix test
-// (projects/core/src/test/java/dan200/computercraft/core/engine/JSRhinoFeatureTest.java) pins it, so a Rhino upgrade
+// (projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/JSRhinoFeatureTest.java) pins it, so a Rhino upgrade
 // that fixes one of these tells us which plugin can go.
 //
 // The preset takes ES modules (and plain CommonJS scripts) and emits CommonJS for the engine's `require`; TypeScript

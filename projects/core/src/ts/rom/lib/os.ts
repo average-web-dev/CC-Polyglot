@@ -2,27 +2,71 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/os.ts — operating-system helpers.
+// /rom/lib/os.ts — Node's `os` module, for a CC computer.
 //
-//   os.run('edit', ['notes.txt']);                          // run a program here and wait: its exit code
-//   os.run('top', [], { tty: TTY.from(monitor.getTty()) }); // … or on another TTY
+//   os.hostname()        the hostname: /etc/hostname, else the label, else "computer-<id>"
+//   os.uptime()          seconds since the computer started
+//   os.type() / os.release() / os.version()   "CC: Rhino", the mod version, the full host string
+//   os.platform()        "computercraft" (process.platform)
+//   os.EOL, os.homedir(), os.tmpdir(), os.constants.signals
+//
+// Running a program and waiting for it (formerly `os.run`) is `child_process.run`.
 
-import { spawnSync } from '/rom/lib/child_process';
-import type { TTY } from '/rom/lib/tty';
+import system from 'system';
+import * as env from '/rom/lib/env';
+import { hostname as hostnameOf } from '/rom/lib/internal/hostname';
 
-export interface RunOptions {
-    /** The TTY to run on (default: the caller's). */
-    tty?: TTY | TtyHandle;
-    /** The working directory (default: the caller's). */
-    cwd?: string;
+/** The end-of-line marker. */
+export const EOL = '\n';
+
+/** The operating system's constants: the signals by name (`os.constants.signals.SIGTERM` is 15). */
+export const constants = Object.freeze({ signals: system.Signal });
+
+/** The computer's hostname: /etc/hostname, else its label, else `computer-<id>`. */
+export function hostname(): string {
+    return hostnameOf();
 }
 
-/**
- * Run a program (a path, or a name on the PATH) and wait for it, as the shell does: on the caller's TTY unless
- * `options.tty` names another. Returns its exit code; throws ENOENT if there is no such program.
- */
-export function run(program: string, args: string[] = [], options: RunOptions = {}): number {
-    let result = spawnSync(program, args, { stdio: options.tty ?? 'inherit', cwd: options.cwd });
-    if (result.error !== undefined) throw result.error;
-    return result.status ?? 1;
+/** Seconds since the computer started. */
+export function uptime(): number {
+    return system.clock();
 }
+
+/** The platform, as `process.platform` reports it. */
+export function platform(): 'computercraft' {
+    return 'computercraft';
+}
+
+/** The operating system's name (as `uname -s`). */
+export function type(): string {
+    return 'CC: Rhino';
+}
+
+/** The operating system's release: the mod version (`''` if the host does not say). */
+export function release(): string {
+    return /^CC: Rhino (\S+)/.exec(system.getHost())?.[1] ?? '';
+}
+
+/** The full version string of the host (`system.getHost()`: mod and Minecraft version). */
+export function version(): string {
+    return system.getHost();
+}
+
+/** The CPU architecture: computers run JavaScript on Rhino. */
+export function arch(): string {
+    return 'rhino';
+}
+
+/** The home directory: `HOME` if set, otherwise `/`. */
+export function homedir(): string {
+    return env.get('HOME') ?? '/';
+}
+
+/** The directory for temporary files: `TMPDIR` if set, otherwise `/tmp`. */
+export function tmpdir(): string {
+    return env.get('TMPDIR') ?? '/tmp';
+}
+
+// The exports implement the module's public type (types/os.d.ts).
+type Exports<T extends OsModule> = T;
+type _Exports = Exports<typeof import('/rom/lib/os')>;

@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2023 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.mixin.client;
+
+import net.minecraft.client.renderer.block.model.BlockModel;
+import net.minecraft.resources.ResourceLocation;
+import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+
+@Mixin(BlockModel.class)
+public interface BlockModelAccessor {
+    @Accessor("parentLocation")
+    @Nullable
+    ResourceLocation cc_rhino$getParentLocation();
+
+    @Accessor("parent")
+    @Nullable
+    BlockModel cc_rhino$getParent();
+}

@@ -108,7 +108,7 @@ public class Builder {
             out.write("export const resources = {\n");
 
             Stream.of(input, classpath).flatMap(Collection::stream).forEach(root -> {
-                var start = root.resolve("data/computercraft/lua");
+                var start = root.resolve("data/cc_rhino/lua");
                 if (!Files.exists(start)) return;
 
                 try (var walker = Files.find(start, Integer.MAX_VALUE, (p, a) -> a.isRegularFile())) {

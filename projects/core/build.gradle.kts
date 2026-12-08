@@ -44,7 +44,7 @@ val generateBabelHelpers by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cl
     output = layout.buildDirectory.dir("generated/babelHelpers")
     args = listOf(
         "tsx", "src/build/babel-preset-rhino/build-helpers.mjs",
-        output.file("dan200/computercraft/core/engine/babel-helpers.js").get().asFile.absolutePath,
+        output.file("dev/averagewebdev/ccrhino/core/engine/babel-helpers.js").get().asFile.absolutePath,
     )
 }
 
@@ -52,8 +52,10 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     group = LifecycleBasePlugin.BUILD_GROUP
     description = "Transpile TypeScript sources under src/ts/ to JavaScript"
 
-    inputs.files(fileTree("src/ts") { include("**/*.ts") }).withPropertyName("sources")
+    inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
+    // Copied as they are (the tsconfig's ccRhino.assets): man pages, the motd tips.
+    inputs.files(fileTree("src/ts/rom") { include("man/**", "motd.txt") }).withPropertyName("assets")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
     dependsOn(":common:generateTsTypes")
@@ -107,6 +109,8 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
     testRuntimeOnly(libs.slf4j.simple)
+    // ScriptUtil reads @Nullable reflectively; Minecraft provides jspecify at run time, the tests need it too.
+    testRuntimeOnly(libs.jspecify)
 }
 
 kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
@@ -114,11 +118,8 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript) { into("data/computercraft/js") }
+    from(transpileTypeScript) { into("data/cc_rhino/js") }
     from(generateBabelHelpers)
-
-    var props = mapOf("gitContributors" to cct.gitContributors.get().joinToString("\n"))
-    filesMatching("data/computercraft/js/rom/help/credits.md") { expand(props) }
 }
 
 tasks.processTestResources {
@@ -129,18 +130,10 @@ tasks.test {
     systemProperty("cct.test-files", layout.buildDirectory.dir("tmp/testFiles").getAbsolutePath())
 }
 
-val checkChangelog by tasks.registering(cc.tweaked.gradle.CheckChangelog::class) {
-    version = modVersion
-    whatsNew = file("src/main/resources/data/computercraft/js/rom/help/whatsnew.md")
-    changelog = file("src/main/resources/data/computercraft/js/rom/help/changelog.md")
-}
-
-tasks.check { dependsOn(checkChangelog) }
-
 cct.linters(minecraft = false, loader = null)
 
 // We configure the shadow jar to ship netty-codec and all its dependencies, relocating them under the
-// dan200.computercraft.core package.
+// dev.averagewebdev.ccrhino.core package.
 // This is used as part of the Forge build, so that our version of netty-codec is loaded under the GAME layer, and so
 // has access to our jar-in-jar'ed jzlib.
 tasks.shadowJar {
@@ -154,6 +147,6 @@ tasks.shadowJar {
     }
 
     for (pkg in listOf("io.netty.handler.codec", "io.netty.handler.proxy")) {
-        relocate(pkg, "dan200.computercraft.core.vendor.$pkg")
+        relocate(pkg, "dev.averagewebdev.ccrhino.core.vendor.$pkg")
     }
 }

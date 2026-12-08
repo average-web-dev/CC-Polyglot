@@ -1,17 +1,31 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+// mkdir — create directories.
+
 import fs from 'fs';
+import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
 
-export function main(args: string[], cwd: string): void {
-    const flags = args.filter(a => a.startsWith('-'));
-    const paths = args.filter(a => !a.startsWith('-'));
-    const recursive = flags.some(f => /p/.test(f));
-    if (paths.length === 0) { console.error('mkdir: missing operand'); return; }
-    for (let arg of paths) {
-        let path = resolve(cwd, arg);
+export const command = defineCommand({
+    name: 'mkdir',
+    description: 'Create directories.',
+    options: {
+        parents: { short: 'p', description: 'Create missing parent directories too; no error if it exists' },
+    },
+    positionals: [{ name: 'directory', required: true, variadic: true, complete: 'directory' }],
+    examples: ['mkdir projects', 'mkdir -p /disk/a/b/c'],
+});
+
+export function main(argv: string[], cwd: string): void {
+    let args = command.parse(argv);
+    for (let dir of args.positionals.directory) {
         try {
-            fs.mkdirSync(path, { recursive });
-        } catch (e: unknown) {
-            console.error(`mkdir: ${arg}: ${(e as any)?.message ?? 'error'}`);
+            fs.mkdirSync(resolve(cwd, dir), { recursive: args.get('parents') });
+        } catch (e: any) {
+            console.error(`mkdir: ${dir}: ${e?.message ?? e}`);
+            process.exitCode = 1;
         }
     }
 }

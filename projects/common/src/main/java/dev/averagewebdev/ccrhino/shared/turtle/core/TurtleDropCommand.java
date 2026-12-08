@@ -1,0 +1,74 @@
+// Copyright Daniel Ratcliffe, 2011-2022. Do not distribute without permission.
+//
+// SPDX-License-Identifier: LicenseRef-CCPL
+
+package dev.averagewebdev.ccrhino.shared.turtle.core;
+
+import dev.averagewebdev.ccrhino.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleAnimation;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleCommand;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccrhino.shared.platform.ContainerTransfer;
+import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccrhino.shared.turtle.TurtleUtil;
+import dev.averagewebdev.ccrhino.shared.util.WorldUtil;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.LevelEvent;
+
+public class TurtleDropCommand implements TurtleCommand {
+    private final InteractDirection direction;
+    private final int quantity;
+
+    public TurtleDropCommand(InteractDirection direction, int quantity) {
+        this.direction = direction;
+        this.quantity = quantity;
+    }
+
+    @Override
+    public TurtleCommandResult execute(ITurtleAccess turtle) {
+        // Dropping nothing is easy
+        if (quantity == 0) {
+            turtle.playAnimation(TurtleAnimation.WAIT);
+            return TurtleCommandResult.success();
+        }
+
+        // Get world direction from direction
+        var direction = this.direction.toWorldDir(turtle);
+
+        var source = TurtleUtil.getSelectedSlot(turtle);
+
+        // Get inventory for thing in front
+        var world = turtle.getLevel();
+        var oldPosition = turtle.getPosition();
+        var newPosition = oldPosition.relative(direction);
+        var side = direction.getOpposite();
+
+        var inventory = PlatformHelper.get().getContainer((ServerLevel) world, newPosition, side);
+
+        int transferred;
+        if (inventory != null) {
+            transferred = source.moveTo(inventory, quantity);
+        } else {
+            var stack = turtle.getInventory().removeItem(turtle.getSelectedSlot(), quantity);
+            if (stack.isEmpty()) {
+                transferred = ContainerTransfer.NO_ITEMS;
+            } else {
+                // Drop the item into the world
+                turtle.getInventory().setChanged();
+                transferred = stack.getCount();
+
+                WorldUtil.dropItemStack(world, oldPosition, direction, stack);
+                world.globalLevelEvent(LevelEvent.SOUND_DISPENSER_DISPENSE, newPosition, 0);
+            }
+        }
+
+        return switch (transferred) {
+            case ContainerTransfer.NO_SPACE -> TurtleCommandResult.failure("No space for items");
+            case ContainerTransfer.NO_ITEMS -> TurtleCommandResult.failure("No items to drop");
+            default -> {
+                turtle.playAnimation(TurtleAnimation.WAIT);
+                yield TurtleCommandResult.success();
+            }
+        };
+    }
+}

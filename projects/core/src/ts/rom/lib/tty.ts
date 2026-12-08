@@ -21,14 +21,16 @@
 // discarded when that thread is stopped. Each listener holds a keep-alive handle while the stream flows, so a program
 // reading a TTY stays alive (as in Node).
 
-import events from 'events';
+import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import { Color } from '/rom/lib/color';
 import { CSI } from '/rom/lib/internal/csi';
-import { decodeInput, toLegacy } from '/rom/lib/internal/keys';
-import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
-import { validateFunction, validateInteger, validateOneOf } from '/rom/lib/internal/validators';
+import { toLegacy } from '/rom/lib/internal/keys';
+import { validateInteger, validateOneOf } from '/rom/lib/internal/validators';
+import { LocalListeners, PipeReadStream, later, validateChunk, type Listener, type ReadStreamOptions } from '/rom/lib/internal/stream';
+
+export type { ReadStreamOptions } from '/rom/lib/internal/stream';
 
 /**
  * The other direction of CSI: decodeInput(data) splits what a TTY delivers into keyboard events (`keydown` / `keyup`,
@@ -64,57 +66,6 @@ export const KeyboardFlag = Object.freeze({
 const KITTY_FLAGS = KeyboardFlag.DISAMBIGUATE | KeyboardFlag.REPORT_EVENT_TYPES | KeyboardFlag.REPORT_ALL_KEYS
     | KeyboardFlag.REPORT_TEXT;
 
-/** Decode a chunk (string or bytes) to a string; bytes are taken as Latin-1, the terminal's character set. */
-function chunkToString(chunk: unknown): string {
-    if (typeof chunk === 'string') return chunk;
-    if (chunk instanceof Uint8Array) {
-        let out = '';
-        for (let i = 0; i < chunk.length; i++) out += String.fromCharCode(chunk[i]);
-        return out;
-    }
-    throw new ERR_INVALID_ARG_TYPE('chunk', ['string', 'Uint8Array'], chunk);
-}
-
-/** Call a write/cursor callback asynchronously, as Node does. */
-function later(callback: unknown): void {
-    if (typeof callback === 'function') events.queueMicrotask(() => (callback as (err: Error | null) => void)(null));
-}
-
-type Listener = (...args: any[]) => void;
-
-/** Listeners of events other than the stream events (never emitted natively), so Node code adding e.g. 'error'
- * handlers keeps working. */
-class LocalListeners {
-    #table: { [event: string]: Listener[] | undefined } = {};
-
-    add(event: string, fn: Listener): void {
-        (this.#table[event] ?? (this.#table[event] = [])).push(fn);
-    }
-
-    remove(event: string, fn: Listener): void {
-        let list = this.#table[event];
-        if (list === undefined) return;
-        let index = list.lastIndexOf(fn);
-        if (index >= 0) list.splice(index, 1);
-    }
-
-    clear(event?: string): void {
-        if (event === undefined) this.#table = {}; else delete this.#table[event];
-    }
-
-    count(event: string): number {
-        return (this.#table[event] ?? []).length;
-    }
-
-    emit(self: unknown, event: string, args: unknown[]): boolean {
-        let list = this.#table[event];
-        if (list === undefined || list.length === 0) return false;
-        let snapshot = list.slice();
-        for (let i = 0; i < snapshot.length; i++) snapshot[i].apply(self, args);
-        return true;
-    }
-}
-
 /** The stream event fired when the TTY changes its size (native `tty_resize`). */
 const RESIZE = 'resize';
 
@@ -123,13 +74,29 @@ interface ResizeListener {
     native: (tty: number) => void;
 }
 
+const BEL_BYTE = CSI.bell.charCodeAt(0);
+/** Bytes decoded per String.fromCharCode.apply call (stays below the apply argument limit). */
+const DECODE_SLICE = 4096;
+
 /**
  * Whether written text rings the terminal bell: a BEL (`\x07`) outside an OSC sequence (`ESC ] … BEL` ends one). The
  * emulator ignores BEL; the OS plays it on a speaker (`tty_bell`).
  */
-function hasBell(data: string): boolean {
-    if (data.indexOf('\x07') < 0) return false;
-    return data.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').indexOf('\x07') >= 0;
+function hasBell(chunk: string | ArrayBufferView): boolean {
+    let data: string;
+    if (typeof chunk === 'string') {
+        data = chunk;
+    } else {
+        let bytes = new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+        if (bytes.indexOf(BEL_BYTE) < 0) return false;
+        // Rare (the output has a BEL): decode to look for OSC sequences.
+        data = '';
+        for (let i = 0; i < bytes.length; i += DECODE_SLICE) {
+            data += String.fromCharCode.apply(null, bytes.subarray(i, i + DECODE_SLICE) as unknown as number[]);
+        }
+    }
+    if (data.indexOf(CSI.bell) < 0) return false;
+    return data.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').indexOf(CSI.bell) >= 0;
 }
 
 /**
@@ -138,7 +105,7 @@ function hasBell(data: string): boolean {
  */
 export class WriteStream implements TtyWriteStream {
     readonly fd: number;
-    readonly isTTY = true as const;
+    readonly isTTY: true = true;
     readonly writable = true;
     #tty: TtyHandle;
     #pipe: PipeHandle;
@@ -156,7 +123,7 @@ export class WriteStream implements TtyWriteStream {
 
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') { callback = encoding; encoding = undefined; }
-        let data = chunkToString(chunk);
+        let data = validateChunk(chunk);
         this.#pipe.write(data);
         if (hasBell(data)) events.emit('tty_bell', this.#tty.getId());
         later(callback);
@@ -268,82 +235,50 @@ export class WriteStream implements TtyWriteStream {
     }
 }
 
-const STREAM_EVENTS: Record<string, true> = {
-    data: true, keydown: true, keyup: true, mouse: true, paste: true, end: true,
-};
-/** The decoded input events: delivered one by one, in order, across listeners (see ReadStream.#deliverKeys). */
-const KEY_EVENTS: Record<string, true> = { keydown: true, keyup: true, mouse: true, paste: true };
-
 /**
  * How a terminal reports keys in raw mode: 'kitty' (the default) reports every key with its presses, repeats and
  * releases; 'legacy' only sends what a key types (as terminals traditionally do).
  */
 export type KeyboardProtocol = 'kitty' | 'legacy';
 
-/** A listener added with stream.on(...) for a stream event. */
-interface Subscription {
-    event: string;
-    fn: Listener;
-    once: boolean;
-    active: boolean;
-    /** The owner tag when it was added (see ReadStreamOptions.owner). */
-    owner: number;
-    /** A custom event with a no-op listener, registered in the same thread: its listener count says whether the
-     * thread is still alive (listeners of a stopped thread are discarded). */
-    probe: string;
-    noop: Listener;
-    wrapper: (pipe: number, data: string | null | undefined) => void;
-    /** A keep-alive handle owned by the subscribing thread: ref'd while the stream flows. */
-    handle: number;
-}
+/**
+ * Node's tty.ReadStream: what programs read from a TTY (`stdin`). The stream machinery (listeners in the calling
+ * thread, flowing, readSync) is PipeReadStream's; a TTY adds raw mode and the keyboard protocol, and delivers keys
+ * to 'data' listeners as a terminal traditionally sends them.
+ */
+export class ReadStream extends PipeReadStream {
+    override readonly isTTY: true = true;
 
-let nextSubscription = 1;
+    // A terminal stays usable after Ctrl+D (end of input).
+    protected override get endsAtEof(): boolean {
+        return false;
+    }
 
-/** Options for a ReadStream (used by process.stdin). */
-export interface ReadStreamOptions {
-    /** Who adds listeners now (the running job): removeAllListeners() only removes the current owner's. */
-    owner?: () => number;
-    /** Called when the stream starts (true) or stops (false) flowing. */
-    onFlowing?: (flowing: boolean) => void;
-    /** The pipe to read (default: the TTY's stdin; a ChildProcess reads its child's stdout this way). */
-    pipe?: PipeHandle;
-}
-
-/** Node's tty.ReadStream: what programs read from a TTY (`stdin`). */
-export class ReadStream implements TtyReadStream {
-    readonly fd = 0;
-    readonly isTTY = true as const;
-    readonly readable = true;
     #tty: TtyHandle;
-    #pipe: PipeHandle;
-    #pipeId: number;
-    #options: ReadStreamOptions;
-    #flowing: boolean | null = null;
-    #refd = true;
-    #subscriptions: Subscription[] = [];
-    #local = new LocalListeners();
+    #ownPipe: boolean;
     #protocol: KeyboardProtocol = 'kitty';
     /** Whether this stream asked the terminal for the kitty keyboard protocol. */
     #keyboardPushed = false;
 
     constructor(tty: TtyHandle, options: ReadStreamOptions = {}) {
+        super(options.pipe ?? tty.getStdin(), options);
         this.#tty = tty;
-        this.#pipe = options.pipe ?? tty.getStdin();
-        this.#pipeId = this.#pipe.getId();
-        this.#options = options;
+        this.#ownPipe = options.pipe === undefined;
+    }
+
+    /**
+     * A terminal's input is shared by every program on it (and outlives them): destroy() only drops the calling
+     * program's listeners, it never ends the TTY's input pipe.
+     */
+    override destroy(): this {
+        this.closeForOwner();
+        return this;
     }
 
     get isRaw(): boolean { return this.#tty.isRaw(); }
-    /** Node's readableFlowing: null until someone reads, true while flowing, false once paused. */
-    get readableFlowing(): boolean | null { return this.#flowing; }
 
-    /** Set readableFlowing directly (used by job control to give a program a fresh stdin). */
-    setFlowing(value: boolean | null): void {
-        let was = this.#flowing === true;
-        this.#flowing = value;
-        this.#pipe.setFlowing(value === true);
-        if (was !== (value === true) && this.#options.onFlowing) this.#options.onFlowing(value === true);
-        this.#syncHandles();
+    protected override decodeData(data: string): string {
+        return toLegacy(data);
     }
 
     setRawMode(mode: boolean): this {
@@ -366,229 +301,17 @@ export class ReadStream implements TtyReadStream {
 
     getKeyboardProtocol(): KeyboardProtocol { return this.#protocol; }
 
-    pause(): this {
-        if (this.#flowing !== false) {
-            this.setFlowing(false);
-            this.#local.emit(this, 'pause', []);
-        }
-        return this;
-    }
-
-    resume(): this {
-        if (this.#flowing !== true) {
-            this.setFlowing(true);
-            this.#local.emit(this, 'resume', []);
-        }
-        return this;
-    }
-
-    isPaused(): boolean { return this.#flowing === false; }
-    setEncoding(_encoding?: string): this { return this; }
-    ref(): this { this.#refd = true; this.#syncHandles(); return this; }
-    unref(): this { this.#refd = false; this.#syncHandles(); return this; }
-
-    /**
-     * CC extension: wait until input is available and return it (in cooked mode a line, in raw mode what was typed, as
-     * with 'data'), or `undefined` at end of input. For programs that read input step by step rather than with
-     * listeners.
-     */
-    readSync(): string | undefined {
-        while (true) {
-            let data = this.#pipe.read();
-            if (data === undefined) return undefined;
-            data = toLegacy(data);
-            if (data !== '') return data;
-        }
-    }
-
-    /** Like readSync, but keys as the terminal reported them (kitty sequences included), for decoders like Term. */
-    readRawSync(): string | undefined {
-        return this.#pipe.read();
-    }
-
-    /** Drop what was typed but not read yet. */
-    discard(): void {
-        while (true) {
-            let data = this.#pipe.tryRead();
-            if (data === undefined || data === '') return;
-        }
-    }
-
-    #owner(): number {
-        return this.#options.owner ? this.#options.owner() : 0;
-    }
-
     /**
      * In raw mode with the 'kitty' protocol, ask the terminal for it, and undo that otherwise (the terminal keeps a
      * stack of these requests). Only for a TTY shown on a device (which may have a keyboard), not a virtual one or a
      * child's output.
      */
     #syncKeyboard(): void {
-        if (this.#options.pipe !== undefined || this.#tty.getCursorColumn() === undefined) return;
+        if (!this.#ownPipe || this.#tty.getCursorColumn() === undefined) return;
         let want = this.#tty.isRaw() && this.#protocol === 'kitty';
         if (want === this.#keyboardPushed) return;
         this.#keyboardPushed = want;
         this.#tty.getStdout().write(want ? CSI.pushKeyboardFlags(KITTY_FLAGS) : CSI.popKeyboardFlags());
-    }
-
-    /** A program reading a TTY stays alive while the stream flows (is not paused) and is ref'd. */
-    #syncHandles(): void {
-        let keep = this.#flowing !== false && this.#refd;
-        for (let sub of this.#subscriptions) loop.handleRef(sub.handle, keep);
-    }
-
-    #unsubscribe(sub: Subscription): void {
-        if (!sub.active) return;
-        sub.active = false;
-        events.off('pipe_data', sub.wrapper);
-        events.off(sub.probe, sub.noop);
-        loop.handleClose(sub.handle);
-        let index = this.#subscriptions.indexOf(sub);
-        if (index >= 0) this.#subscriptions.splice(index, 1);
-    }
-
-    /** Forget subscriptions whose thread has been stopped. */
-    #prune(): void {
-        let alive: Subscription[] = [];
-        for (let sub of this.#subscriptions) {
-            if (sub.active && events.listenerCount(sub.probe) > 0) { alive.push(sub); continue; }
-            sub.active = false;
-            loop.handleClose(sub.handle);
-        }
-        this.#subscriptions = alive;
-    }
-
-    /** Deliver what the TTY pushed to one subscription, as its stream event (`null`: end of input). */
-    #deliver(sub: Subscription, data: string | null | undefined): void {
-        if (sub.event === 'end') {
-            if (data != null) return;
-            if (sub.once) this.#unsubscribe(sub);
-            sub.fn.call(this);
-        } else if (sub.event === 'data') {
-            if (data == null) return;
-            let text = toLegacy(data);
-            if (text === '') return; // only key releases
-            if (sub.once) this.#unsubscribe(sub);
-            sub.fn.call(this, text);
-        } else if (data != null && this.#keyLead(sub.owner) === sub) {
-            this.#deliverKeys(sub.owner, data);
-        }
-    }
-
-    /** Whether the thread that added `sub` is still running (a stopped thread's listeners are discarded). */
-    #alive(sub: Subscription): boolean {
-        return sub.active && events.listenerCount(sub.probe) > 0;
-    }
-
-    /** The key subscription of `owner` that delivers the keys to all of them (the oldest one still alive). */
-    #keyLead(owner: number): Subscription | undefined {
-        for (let sub of this.#subscriptions) {
-            if (sub.owner === owner && KEY_EVENTS[sub.event] && this.#alive(sub)) return sub;
-        }
-        return undefined;
-    }
-
-    /**
-     * Deliver the input in `data` to the 'keydown' / 'keyup' / 'mouse' / 'paste' listeners of `owner`, one by one, so
-     * separate listeners see it in the order it came (each pipe_data listener would otherwise get the whole chunk in
-     * turn). It is delivered from the thread of the oldest such listener.
-     */
-    #deliverKeys(owner: number, data: string): void {
-        for (let input of decodeInput(data)) {
-            for (let sub of this.#subscriptions.slice()) {
-                if (sub.owner !== owner || sub.event !== input.type || !this.#alive(sub)) continue;
-                if (sub.once) this.#unsubscribe(sub);
-                sub.fn.call(this, input);
-            }
-        }
-    }
-
-    #subscribe(event: string, fn: Listener, once: boolean): void {
-        validateFunction(fn, 'listener');
-        this.#prune();
-        let sub: Subscription = {
-            event, fn, once, active: true, owner: this.#owner(),
-            probe: 'tty:stdin:' + nextSubscription++,
-            noop: () => { /* liveness probe */ },
-            wrapper: (pipe: number, data: string | null | undefined) => {
-                if (pipe !== this.#pipeId || !sub.active) return;
-                this.#deliver(sub, data);
-            },
-            handle: loop.handle(),
-        };
-        events.on('pipe_data', sub.wrapper);
-        events.on(sub.probe, sub.noop);
-        this.#subscriptions.push(sub);
-        // Like Node: adding a 'data' listener starts the flow, unless the stream was paused explicitly (so do the
-        // browser-like 'keydown' / 'keyup').
-        if ((event === 'data' || event === 'keydown' || event === 'keyup') && this.#flowing === null) this.resume();
-        this.#syncHandles();
-    }
-
-    /** Remove the stream listeners added by `owner` (job control: what a program left behind). */
-    removeListenersOf(owner: number): void {
-        for (let sub of this.#subscriptions.slice()) if (sub.owner === owner) this.#unsubscribe(sub);
-    }
-
-    on(event: string, listener: Listener): this {
-        if (STREAM_EVENTS[event]) this.#subscribe(event, listener, false); else this.#local.add(event, listener);
-        return this;
-    }
-
-    addListener(event: string, listener: Listener): this { return this.on(event, listener); }
-
-    once(event: string, listener: Listener): this {
-        if (STREAM_EVENTS[event]) { this.#subscribe(event, listener, true); return this; }
-        let local = this.#local;
-        let wrapper = function (this: unknown, ...args: unknown[]) {
-            local.remove(event, wrapper);
-            listener.apply(this, args);
-        };
-        local.add(event, wrapper);
-        return this;
-    }
-
-    off(event: string, listener: Listener): this {
-        if (!STREAM_EVENTS[event]) { this.#local.remove(event, listener); return this; }
-        for (let i = this.#subscriptions.length - 1; i >= 0; i--) {
-            let sub = this.#subscriptions[i];
-            if (sub.event === event && sub.fn === listener) { this.#unsubscribe(sub); break; }
-        }
-        return this;
-    }
-
-    removeListener(event: string, listener: Listener): this { return this.off(event, listener); }
-
-    /** Removes the listeners added by the current owner (a program cannot remove the shell's). */
-    removeAllListeners(event?: string): this {
-        let owner = this.#owner();
-        for (let sub of this.#subscriptions.slice()) {
-            if (sub.owner === owner && (event === undefined || sub.event === event)) this.#unsubscribe(sub);
-        }
-        this.#local.clear(event);
-        return this;
-    }
-
-    emit(event: string, ...args: unknown[]): boolean {
-        if (!STREAM_EVENTS[event]) return this.#local.emit(this, event, args);
-        // Deliver directly to the listeners (from the calling thread, so they cannot block here).
-        this.#prune();
-        let any = false;
-        for (let sub of this.#subscriptions.slice()) {
-            if (sub.event !== event || !sub.active) continue;
-            any = true;
-            if (sub.once) this.#unsubscribe(sub);
-            sub.fn.apply(this, args);
-        }
-        return any;
-    }
-
-    listenerCount(event: string): number {
-        if (!STREAM_EVENTS[event]) return this.#local.count(event);
-        this.#prune();
-        let count = 0;
-        for (let sub of this.#subscriptions) if (sub.event === event) count++;
-        return count;
     }
 }
 
@@ -655,13 +378,18 @@ export class TTY {
     readErrorOutput(): string | undefined { return this.handle.getStderr().read(); }
 
     /** Type into the TTY: the text passes its line discipline, as if typed. */
-    input(text: string): void { this.handle.getStdin().write(text); }
+    input(text: string | ArrayBufferView): void { this.handle.getStdin().write(text); }
 
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined { return this.handle.getCursorColumn(); }
 }
 
-/** Whether `fd` is a TTY: process.stdin/stdout/stderr (0, 1, 2) always are. */
+/**
+ * Whether `fd` is a TTY: process.stdin, process.stdout or process.stderr (0, 1, 2) of the calling program, when it is
+ * one (not a pipe or a file).
+ */
 export function isatty(fd: number): boolean {
-    return fd === 0 || fd === 1 || fd === 2;
+    if (fd !== 0 && fd !== 1 && fd !== 2) return false;
+    let job = (require('/rom/lib/internal/tty') as typeof import('/rom/lib/internal/tty')).current();
+    return (fd === 0 ? job.stdin : fd === 1 ? job.stdout : job.stderr).isTTY === true;
 }

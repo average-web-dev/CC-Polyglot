@@ -34,10 +34,12 @@ interface Immediate {
     hasRef(): boolean;
 }
 
-/** Options of the `timers/promises` functions. `signal` (AbortSignal) is not supported. */
+/** Options of the `timers/promises` functions. */
 interface TimerOptions {
     /** Whether the timer keeps the program alive (default `true`). */
     ref?: boolean;
+    /** Cancel the wait: the promise rejects with an `AbortError` (code `ABORT_ERR`, `cause` = the signal's reason). */
+    signal?: AbortSignal;
 }
 
 /**
@@ -108,8 +110,12 @@ interface InternalLoopModule {
     cancel(id: number): boolean;
     refresh(id: number): boolean;
     ref(id: number, ref: boolean): void;
-    /** A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. */
-    handle(): number;
+    /**
+     * A keep-alive handle owned by the calling thread: while ref'd, the thread is not idle. If the thread is killed
+     * (the program ended: exit, a signal, an error; not when it is merely stopped by SIGSTOP) before the handle was closed, `onOwnerDead` is called once, as the
+     * root thread, to release what the owner held outside the engine (an open connection).
+     */
+    handle(onOwnerDead?: () => void): number;
     handleRef(id: number, ref: boolean): void;
     handleClose(id: number): void;
     /** Block until the calling thread is idle (`true`) or `wakeIdle()` is called (`false`). */
@@ -132,7 +138,26 @@ interface InternalLoopModule {
      */
     failContext(context: unknown, error: unknown): boolean;
     setContext(value: unknown, tty?: number): void;
+    /**
+     * Stop the program whose context is `context` (SIGSTOP, SIGTSTP): nothing of its thread tree runs — what becomes due
+     * is held back — until continueContext. Returns whether it was running and not stopped yet.
+     */
+    stopContext(context: unknown): boolean;
+    /** Continue a program stopped with stopContext (SIGCONT). Returns whether it was stopped. */
+    continueContext(context: unknown): boolean;
+    /** Whether the program whose context is `context` is stopped. */
+    isStopped(context: unknown): boolean;
+    /**
+     * Run `fn` soon as a strand of the thread whose context is `context` (like a setImmediate callback of that program:
+     * it may block). Returns false if no running program has that context.
+     */
+    post(context: unknown, fn: () => void): boolean;
+    /** Run `fn` soon in the root thread: threads it spawns belong to the computer, not to the calling program. */
+    postRoot(fn: () => void): void;
+    /** The ROM delivers `terminate` (Ctrl+C) as SIGINT itself: the engine stops making blocked calls throw. */
+    handleSignals(): void;
 }
 
+/** ROM library code only (`/rom/lib`): programs cannot require it (#78). */
 declare function require(id: "internal/loop"): InternalLoopModule;
 declare module "internal/loop" { const loop: InternalLoopModule; export = loop; }

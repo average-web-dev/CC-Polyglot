@@ -39,8 +39,14 @@ interface ReadableInput {
  */
 interface TtyWriteStream extends Writable {
     readonly fd: number;
-    readonly isTTY: true;
+    /**
+     * False when the stream is a pipe or a file (a child started with stdio 'pipe', a service writing to its log): then
+     * only write / end and the 'finish' / 'close' / 'error' events work, as for a Node process whose stdout is no TTY.
+     */
+    readonly isTTY: boolean;
     readonly writable: boolean;
+    /** End the stream (a pipe: its reader sees the end; a TTY stays usable). */
+    end?(chunk?: string | Uint8Array | (() => void), encoding?: string | (() => void), callback?: () => void): this;
     /** Width of the terminal. */
     readonly columns: number;
     /** Height of the terminal. */
@@ -62,7 +68,7 @@ interface TtyWriteStream extends Writable {
     /**
      * `'resize'` fires when the TTY changes its size (the native `tty_resize` event: a monitor that grew or changed its
      * text scale, a virtual TTY given a new size; the consoles of the screen never change size). Its listeners belong
-     * to the calling thread, like `events.on` listeners. Other events are accepted but never fired.
+     * to the calling thread, like `system.on` listeners. Other events are accepted but never fired.
      */
     on(event: string, listener: (...args: any[]) => void): this;
     addListener(event: string, listener: (...args: any[]) => void): this;
@@ -98,7 +104,11 @@ interface TtyWriteStream extends Writable {
  */
 interface TtyReadStream extends ReadableInput {
     readonly fd: number;
-    readonly isTTY: true;
+    /**
+     * False when stdin is a pipe or empty (stdio 'pipe' / 'ignore', a service): 'data' / 'end' and pause / resume work,
+     * the terminal parts (setRawMode, isRaw, keys, mouse, paste) are missing, as for a Node process.
+     */
+    readonly isTTY: boolean;
     readonly readable: boolean;
     readonly isRaw: boolean;
     /** null until someone reads, true while flowing, false once paused. */
@@ -133,7 +143,10 @@ interface TtyReadStream extends ReadableInput {
  * process on the first console.
  */
 interface Process {
-    /** The program's TTY: its stdin, stdout and stderr. */
+    /**
+     * The program's stdin, stdout and stderr: its TTY (isTTY true), or pipes and files (a child with stdio 'pipe', a
+     * service: stdin empty, stdout / stderr appended to its log).
+     */
     readonly stdin: TtyReadStream;
     readonly stdout: TtyWriteStream;
     readonly stderr: TtyWriteStream;
@@ -142,8 +155,7 @@ interface Process {
     readonly argv0: string;
     execArgv: string[];
     /**
-     * Environment variables: a live view of the `env` module; shared by all programs. `PATH` lists the program
-     * directories (not `require.paths`, the module search path).
+     * Environment variables (`PATH` lists the program directories, not `require.paths`, the module search path).
      */
     env: Record<string, string | undefined>;
     readonly platform: "computercraft";
@@ -151,6 +163,10 @@ interface Process {
     readonly pid: number;
     /** The id of the program that started it (0: the OS). */
     readonly ppid: number;
+    /**
+     * Environment variables of this program: a child starts with a copy of its parent's (child_process `env`, a
+     * service's unit), its own changes stay its own.
+     */
     /** Exit code of the running program; set by `exit(code)`. */
     exitCode: number | undefined;
     /** The program's working directory (a child starts in its parent's; chdir() does not move the parent). */
@@ -163,25 +179,35 @@ interface Process {
      */
     exit(code?: number): never;
     /**
-     * Send a signal to the program `pid` (see system.processes()): Signal.SIGTERM (the default, exit code 143,
-     * "Terminated"), Signal.SIGINT (130, "Interrupted") or Signal.SIGKILL (137, "Killed"; its process.on('exit')
-     * listeners do not run), from `system`; as in Node, the names ('SIGTERM') work too. It ends at once, wherever it is
-     * blocked. Signal 0 only checks that `pid` runs. Throws ESRCH if there is no such program, EPERM for the root
-     * process (pid 0), ERR_UNKNOWN_SIGNAL for others.
+     * Send a signal (system.Signal, or its name as in Node) to the program `pid` (see system.processes()), or to every
+     * program of the process group `-pid`. Without listeners for it a signal has its default action: SIGTERM (the
+     * default; exit code 143, "Terminated"), SIGINT (130), SIGHUP, SIGQUIT, SIGUSR1/2 end the program wherever it is
+     * blocked; SIGKILL ends it and its process.on('exit') listeners do not run; SIGSTOP / SIGTSTP stop it until
+     * SIGCONT. A program listening with process.on('SIGTERM', …) gets the call instead. Signal 0 only checks that `pid`
+     * runs. Throws ESRCH if there is no such program, EPERM for the root process (pid 0), ERR_UNKNOWN_SIGNAL for others.
      */
     kill(pid: number, signal?: Signal | SignalName | 0): true;
     /**
      * Call `listener` with the exit code when the program has ended (its code returned and nothing keeps it alive,
      * process.exit(), a failure or Ctrl+C), as in Node. Listeners run synchronously, before the TTY is restored (raw
      * mode, mouse, bracketed paste, the alternate screen; that needs no listener); they may set `exitCode` or call
-     * `exit(code)` to change the code. 'exit' is the only event (signals end a program, see kill()).
+     * `exit(code)` to change the code.
+     *
+     * Signal events ('SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'SIGUSR1', 'SIGUSR2', 'SIGTSTP', 'SIGCONT'; Ctrl+C is
+     * SIGINT, Ctrl+Z SIGTSTP): a listener replaces the signal's default action (see kill()) and runs in the program's
+     * context, called with the signal's name. SIGKILL and SIGSTOP cannot be listened to (EINVAL).
      */
     on(event: "exit", listener: (code: number) => void): this;
+    on(event: ProcessSignalEvent, listener: (signal: SignalName) => void): this;
     addListener(event: "exit", listener: (code: number) => void): this;
+    addListener(event: ProcessSignalEvent, listener: (signal: SignalName) => void): this;
     once(event: "exit", listener: (code: number) => void): this;
+    once(event: ProcessSignalEvent, listener: (signal: SignalName) => void): this;
     off(event: "exit", listener: (code: number) => void): this;
+    off(event: ProcessSignalEvent, listener: (signal: SignalName) => void): this;
     removeListener(event: "exit", listener: (code: number) => void): this;
-    listenerCount(event: "exit"): number;
+    removeListener(event: ProcessSignalEvent, listener: (signal: SignalName) => void): this;
+    listenerCount(event: "exit" | ProcessSignalEvent): number;
     /** Run `callback` as a microtask. */
     nextTick<A extends unknown[]>(callback: (...args: A) => void, ...args: A): void;
     /** `[seconds, nanoseconds]` (millisecond resolution), optionally relative to an earlier value. */
@@ -192,8 +218,11 @@ interface Process {
     /** Seconds since the computer started. */
     uptime(): number;
     /** Print `"<type>: <message>"` to stderr. */
-    emitWarning(warning: string | Error, type?: string): void;
+    emitWarning(warning: string | Error, type?: string, code?: string): void;
 }
+
+/** The signals a program may listen to (process.on). */
+type ProcessSignalEvent = Exclude<SignalName, "SIGKILL" | "SIGSTOP">;
 
 declare var process: Process;
 

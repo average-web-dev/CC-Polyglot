@@ -21,7 +21,11 @@
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) still compile, unless the tsconfig opts out of them with a top-level
 // `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do; the option is not inherited through
-// `extends`).
+// `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
+//
+// Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
+// every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
+// (paths below `rootDir`) copies those files or directories unchanged to `outDir`.
 //
 // Usage: npx tsx src/build/compile-ts.mjs --project <tsconfig.json>
 
@@ -152,6 +156,7 @@ async function main() {
         && !program.isSourceFileFromExternalLibrary(file) && !program.isSourceFileDefaultLibrary(file));
     /** @type {Source[]} */
     const jobs = [];
+    const sourceFiles = new Map();
     for (const file of sources) {
         const commandLine = config.fileNames.includes(file.fileName) ? config
             : { ...config, fileNames: [...config.fileNames, file.fileName] };
@@ -159,6 +164,7 @@ async function main() {
             .find((name) => /\.[cm]?js$/.test(name));
         if (outFile !== undefined) {
             jobs.push({ fileName: file.fileName, text: file.text, outFile, module: ts.isExternalModule(file) });
+            sourceFiles.set(jobs[jobs.length - 1], file);
         }
     }
     worker.postMessage(/** @type {Job} */ ({
@@ -189,7 +195,31 @@ async function main() {
         }
     }
 
+    const ccRhino = config.raw?.ccRhino ?? {};
+    /** @type {[string, string | Buffer][]} */
+    const extraOutputs = [];
+    if (typeof ccRhino.commandManifest === "string") {
+        const outDir = options.outDir ?? path.dirname(process.argv[projectIndex + 1]);
+        const manifest = commandManifest(ts, program.getTypeChecker(),
+            jobs.map((job) => ({ ...job, sourceFile: sourceFiles.get(job) })), outDir, diagnostics, error);
+        extraOutputs.push([path.join(outDir, ccRhino.commandManifest), JSON.stringify(manifest, null, 1) + "\n"]);
+    }
+    if (Array.isArray(ccRhino.assets)) {
+        const rootDir = options.rootDir ?? path.dirname(process.argv[projectIndex + 1]);
+        const outDir = options.outDir ?? rootDir;
+        const copy = (from) => {
+            const stat = fs.statSync(from);
+            if (stat.isDirectory()) {
+                for (const name of fs.readdirSync(from)) copy(path.join(from, name));
+            } else {
+                extraOutputs.push([path.join(outDir, path.relative(rootDir, from)), fs.readFileSync(from)]);
+            }
+        };
+        for (const asset of ccRhino.assets) copy(path.join(rootDir, asset));
+    }
+
     const { outputs, errors } = await babelResult;
+    outputs.push(...extraOutputs);
     diagnostics.push(...errors.map((message) => error(undefined, undefined, message)));
 
     const failed = diagnostics.some((d) => d.category === ts.DiagnosticCategory.Error);
@@ -199,6 +229,148 @@ async function main() {
             fs.mkdirSync(path.dirname(fileName), { recursive: true });
             fs.writeFileSync(fileName, text);
         }
+        // Data files that belong to the program (the ROM's service units) are copied as they are.
+        if (config.raw?.ccRhino?.copyJson === true && options.outDir && options.rootDir) {
+            copyJson(options.rootDir, options.outDir);
+        }
     }
     process.exit(failed ? 1 : 0);
+}
+
+/** Copy the `.json` files under `from` (not tsconfigs) to the same relative paths under `to`. */
+function copyJson(from, to) {
+    for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+        const source = path.join(from, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name !== "node_modules") copyJson(source, path.join(to, entry.name));
+        } else if (entry.name.endsWith(".json") && !entry.name.startsWith("tsconfig")) {
+            fs.mkdirSync(to, { recursive: true });
+            fs.copyFileSync(source, path.join(to, entry.name));
+        }
+    }
+}
+
+/**
+ * The command metadata of the project's programs (#79), for the shell's Tab completion, `help` and `man` without
+ * loading every program: `{ "/rom/bin/ls": { definition: {…} }, … }`, keyed by the program's path below `outDir`
+ * without `.js`. A program is a module with `export const command = defineCommand({…})`; the definition is evaluated
+ * statically (literals, arrays, objects, string concatenation, `as const`, and identifiers of constants initialised
+ * that way). What cannot be evaluated (functions: custom completion or validation) is left out and the entry marked
+ * `"dynamic": true`, so the shell loads such a program's `command` itself.
+ */
+function commandManifest(ts, checker, jobs, outDir, diagnostics, error) {
+    const calleeName = (call) => ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text
+        : ts.isIdentifier(call.expression) ? call.expression.text : undefined;
+    const NOT_STATIC = Symbol("not static");
+    const INCOMPLETE = Symbol("incomplete");
+    const evaluate = (node, depth = 0) => {
+        if (depth > 20) return NOT_STATIC;
+        while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node)
+            || ts.isTypeAssertionExpression(node)) node = node.expression;
+        if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+        if (ts.isNumericLiteral(node)) return Number(node.text);
+        if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+        if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+        if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+        if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
+            const value = evaluate(node.operand, depth + 1);
+            return typeof value === "number" ? -value : NOT_STATIC;
+        }
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+            const left = evaluate(node.left, depth + 1), right = evaluate(node.right, depth + 1);
+            return left === NOT_STATIC || right === NOT_STATIC ? NOT_STATIC : left + right;
+        }
+        if (ts.isTemplateExpression(node)) {
+            let text = node.head.text;
+            for (const span of node.templateSpans) {
+                const value = evaluate(span.expression, depth + 1);
+                if (value === NOT_STATIC) return NOT_STATIC;
+                text += String(value) + span.literal.text;
+            }
+            return text;
+        }
+        // A subcommand: `defineCommand({…})` stands for its definition.
+        if (ts.isCallExpression(node) && node.arguments.length === 1 && calleeName(node) === "defineCommand") {
+            return evaluate(node.arguments[0], depth + 1);
+        }
+        if (ts.isArrayLiteralExpression(node)) {
+            const values = node.elements.map((element) => evaluate(element, depth + 1));
+            return values.includes(NOT_STATIC) ? NOT_STATIC : values;
+        }
+        if (ts.isObjectLiteralExpression(node)) {
+            const object = {};
+            let complete = true;
+            for (const property of node.properties) {
+                let name, value;
+                if (ts.isPropertyAssignment(property)) {
+                    name = ts.isComputedPropertyName(property.name) ? evaluate(property.name.expression, depth + 1)
+                        : property.name.text;
+                    value = evaluate(property.initializer, depth + 1);
+                } else if (ts.isShorthandPropertyAssignment(property)) {
+                    name = property.name.text;
+                    value = evaluate(property.name, depth + 1);
+                } else if (ts.isSpreadAssignment(property)) {
+                    const spread = evaluate(property.expression, depth + 1);
+                    if (spread === NOT_STATIC || spread === null || typeof spread !== "object") return NOT_STATIC;
+                    Object.assign(object, spread);
+                    if (spread[INCOMPLETE]) complete = false;
+                    continue;
+                } else {
+                    name = NOT_STATIC;
+                }
+                if (name === NOT_STATIC) return NOT_STATIC;
+                if (value === NOT_STATIC) complete = false;
+                else object[name] = value;
+            }
+            if (!complete) object[INCOMPLETE] = true;
+            return object;
+        }
+        if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
+            let symbol = checker.getSymbolAtLocation(node);
+            if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+            const declaration = symbol?.valueDeclaration;
+            if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer
+                && (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const)) {
+                return evaluate(declaration.initializer, depth + 1);
+            }
+            if (declaration && ts.isPropertyAssignment(declaration)) return evaluate(declaration.initializer, depth + 1);
+            return NOT_STATIC;
+        }
+        return NOT_STATIC;
+    };
+    // Strip the markers; report whether anything was left out.
+    const clean = (value) => {
+        if (Array.isArray(value)) return value.reduce((dynamic, item) => clean(item) || dynamic, false);
+        if (value === null || typeof value !== "object") return false;
+        let dynamic = value[INCOMPLETE] === true;
+        delete value[INCOMPLETE];
+        for (const key of Object.keys(value)) dynamic = clean(value[key]) || dynamic;
+        return dynamic;
+    };
+
+    const manifest = {};
+    for (const job of jobs) {
+        if (!job.module) continue;
+        const file = job.sourceFile;
+        for (const statement of file.statements) {
+            if (!ts.isVariableStatement(statement)
+                || !statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+            for (const declaration of statement.declarationList.declarations) {
+                if (!ts.isIdentifier(declaration.name) || declaration.name.text !== "command") continue;
+                const call = declaration.initializer;
+                if (!call || !ts.isCallExpression(call) || call.arguments.length !== 1) continue;
+                if (calleeName(call) !== "defineCommand") continue;
+                const definition = evaluate(call.arguments[0]);
+                if (definition === NOT_STATIC || typeof definition !== "object" || Array.isArray(definition)) {
+                    diagnostics.push(error(file, call.arguments[0],
+                        "The command definition must be an object literal (for the command manifest)."));
+                    continue;
+                }
+                const dynamic = clean(definition);
+                const key = "/" + path.relative(outDir, job.outFile).split(path.sep).join("/").replace(/\.js$/, "");
+                manifest[key] = dynamic ? { definition, dynamic } : { definition };
+            }
+        }
+    }
+    return Object.fromEntries(Object.keys(manifest).sort().map((key) => [key, manifest[key]]));
 }

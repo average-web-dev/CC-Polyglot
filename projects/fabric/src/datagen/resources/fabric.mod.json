@@ -4,13 +4,13 @@
     "version": "1.0.0",
     "entrypoints": {
         "fabric-datagen": [
-            "dan200.computercraft.data.FabricDataProviders"
+            "dev.averagewebdev.ccrhino.data.FabricDataProviders"
         ]
     },
     "depends": {
-        "computercraft": "*"
+        "cc_rhino": "*"
     },
     "mixins": [
-        "computercraft-datagen.fabric.mixins.json"
+        "cc_rhino-datagen.fabric.mixins.json"
     ]
 }

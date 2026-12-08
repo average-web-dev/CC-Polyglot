@@ -17,10 +17,13 @@ const eq = prelude.eq;
 // The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-const main = ['main'];
+// Every ROM program exports its command line (util.defineCommand) and main.
+const main = ['command', 'main'];
 const expected: Record<string, [string, string[]]> = {
-    'util': ['object', ['format', 'formatWithOptions', 'inherits', 'inspect', 'isDeepStrictEqual', 'promisify',
-        'stripVTControlCharacters', 'styleText']],
+    'util': ['object', ['MIMEParams', 'MIMEType', 'TextDecoder', 'TextEncoder', 'aborted', 'callbackify', 'debug',
+        'debuglog', 'defineCommand', 'deprecate', 'format', 'formatWithOptions', 'getSystemErrorMap',
+        'getSystemErrorMessage', 'getSystemErrorName', 'inherits', 'inspect', 'isDeepStrictEqual', 'parseArgs',
+        'parseEnv', 'promisify', 'stripVTControlCharacters', 'styleText', 'toUSVString', 'types']],
     'console': ['object', ['assert', 'clear', 'count', 'countReset', 'debug', 'dir', 'dirxml', 'error', 'group',
         'groupCollapsed', 'groupEnd', 'info', 'log', 'table', 'time', 'timeEnd', 'timeLog', 'trace', 'warn']],
     'process': ['object', ['addListener', 'argv', 'argv0', 'chdir', 'cwd', 'emitWarning', 'env', 'execArgv', 'exit',
@@ -35,63 +38,108 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/env': ['object', ['all', 'get', 'has', 'set', 'unset']],
     '/rom/lib/resolve': ['object', ['resolve']],
     '/rom/lib/internal/callable': ['object', ['callable']],
-    '/rom/lib/internal/emitter': ['object', ['EventEmitter']],
-    '/rom/lib/internal/tty': ['object', ['CSI', 'Job', 'console', 'createJob', 'createVirtual', 'current',
-        'cursorColumn', 'exitCodeOf', 'formatError', 'inUse', 'infoOf', 'kill', 'processOf', 'processes',
-        'requestExit', 'root', 'run', 'signalName', 'signalOf', 'terminal', 'ttyOf']],
+    '/rom/lib/internal/emitter': ['object', ['EventEmitter', 'errorMonitor']],
+    '/rom/lib/internal/tty': ['object', ['CATCHABLE', 'CSI', 'Job', 'console', 'continueBackground', 'continueForeground',
+        'createJob', 'createVirtual', 'current', 'cursorColumn', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals',
+        'inUse', 'infoOf', 'kill', 'killGroup', 'processOf', 'processes', 'requestExit', 'root', 'run', 'runForeground',
+        'setForeground', 'signalName', 'signalOf', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait', 'waitAll',
+        'waitForeground']],
+    '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'PipeReadStream', 'PipeWriteStream',
+        'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
+    '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'boot', 'brokenUnits',
+        'call', 'currentService', 'disable', 'enable', 'list', 'loadUnits', 'logPath', 'logs', 'normalize', 'ready',
+        'register', 'reload', 'request', 'restart', 'start', 'status', 'stop', 'unregister']],
+    'service': ['object', ['current', 'disable', 'enable', 'list', 'logs', 'off', 'on', 'ready', 'register', 'reload',
+        'restart', 'start', 'status', 'stop', 'unregister']],
+    'service/promises': ['object', ['current', 'disable', 'enable', 'list', 'logs', 'ready', 'register', 'reload',
+        'restart', 'start', 'status', 'stop', 'unregister']],
     '/rom/lib/internal/keys': ['object', ['InputType', 'Key', 'MouseAction', 'MouseButton', 'decodeFirst',
         'decodeInput', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],
+    '/rom/lib/internal/constants': ['object', ['BASH', 'Dir', 'ExitCode', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX',
+        'signalExitCode']],
     'tty': ['object', ['CSI', 'InputType', 'Key', 'KeyboardFlag', 'MouseAction', 'MouseButton', 'ReadStream', 'TTY',
         'WriteStream', 'decodeInput', 'isatty']],
     'term': ['object', ['ColorIndex', 'InputType', 'Key', 'MouseAction', 'MouseButton', 'Term']],
-    'child_process': ['object', ['ChildProcess', 'exec', 'execSync', 'spawn', 'spawnSync']],
-    'os': ['object', ['run']],
+    'child_process': ['object', ['ChildProcess', 'exec', 'execSync', 'run', 'spawn', 'spawnSync']],
+    'config': ['object', ['Config', 'ConfigError', 'ETC', 'define', 'get', 'getConfig', 'list', 'names', 'off', 'on',
+        'once', 'option', 'parse', 'rawGet', 'rawSet', 'rawUnset', 'set', 'unset']],
+    'os': ['object', ['EOL', 'arch', 'constants', 'homedir', 'hostname', 'platform', 'release', 'tmpdir', 'type',
+        'uptime', 'version']],
+    'events': ['function', ['EventEmitter', 'defaultMaxListeners', 'errorMonitor', 'getEventListeners',
+        'getMaxListeners', 'listenerCount', 'on', 'once', 'setMaxListeners']],
+    'path': ['object', ['basename', 'delimiter', 'dirname', 'extname', 'format', 'isAbsolute', 'join', 'normalize',
+        'parse', 'posix', 'relative', 'resolve', 'sep', 'toNamespacedPath']],
+    'dgram': ['object', ['BROADCAST', 'Socket', 'createSocket']],
+    'dns': ['object', ['lookup', 'promises', 'resolve']],
+    'dns/promises': ['object', ['lookup']],
+    'rednet': ['object', ['broadcast', 'host', 'lookup', 'off', 'on', 'receive', 'send', 'unhost']],
+    'rednet/promises': ['object', ['broadcast', 'host', 'lookup', 'receive', 'send', 'unhost']],
+    'gps': ['object', ['GPS_PORT', 'locate']],
+    'gps/promises': ['object', ['GPS_PORT', 'locate']],
     'geometry': ['object', ['Point', 'Vector']],
     'image': ['object', ['blitDigit', 'drawBox', 'drawFilledBox', 'drawImage', 'drawLine', 'drawPixel', 'loadNfp',
         'loadNft', 'parseNfp', 'parseNft']],
     'color': ['object', ['Color', 'Dye']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'epoch', 'formatTime', 'getComputerID', 'getComputerLabel', 'getHost', 'off', 'on', 'once', 'process', 'processes', 'reboot',
-        'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
+        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount', 'off', 'on',
+        'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer',
+        'time', 'yield']],
     'system/promises': ['object', ['cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot', 'setAlarm',
+        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot', 'setAlarm',
         'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
     'peripheral': ['object', ['call', 'find', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'hasType',
         'isPresent', 'list', 'off', 'on', 'once', 'wrap']],
     '/rom/lib/internal/devices': ['object', ['infoOf', 'start']],
     'peripheral/promises': ['object', ['call', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'hasType',
         'isPresent', 'list']],
+    'audio': ['object', ['Audio', 'MediaError', 'playNote', 'playSound', 'speakers', 'stop']],
+    'audio/promises': ['object', ['playNote', 'playSound', 'speakers', 'stop']],
+    'audio/dfpwm': ['object', ['Decoder', 'Encoder', 'SAMPLE_RATE', 'decode', 'encode']],
     '/rom/lib/internal/globals': ['object', []],
-    '/rom/bin/bash': ['object', ['getCwd', 'getExitCode', 'main', 'run', 'setCwd', 'start']],
+    '/rom/bin/bash': ['object', ['command', 'completer', 'getCwd', 'getExitCode', 'main', 'run', 'setCwd', 'start']],
     '/rom/bin/edit': ['object', main],
-    '/rom/bin/vi': ['object', main],
+    '/rom/bin/vi': ['object', ['VI_DEFINITION', 'command', 'main']],
     '/rom/bin/vim': ['object', main],
     '/rom/os/bin/about': ['object', main],
     '/rom/os/bin/cat': ['object', main],
     '/rom/os/bin/chvt': ['object', main],
+    '/rom/os/bin/chat': ['object', main],
     '/rom/os/bin/clear': ['object', main],
+    '/rom/os/bin/config': ['object', main],
     '/rom/os/bin/cp': ['object', main],
     '/rom/os/bin/drive': ['object', main],
     '/rom/os/bin/echo': ['object', main],
+    '/rom/os/bin/curl': ['object', main],
+    '/rom/os/bin/gps': ['object', main],
+    '/rom/os/bin/hostname': ['object', main],
+    '/rom/os/bin/grep': ['object', main],
     '/rom/os/bin/id': ['object', main],
+    '/rom/os/bin/import': ['object', main],
     '/rom/os/bin/js': ['object', main],
     '/rom/os/bin/kill': ['object', main],
     '/rom/os/bin/label': ['object', main],
     '/rom/os/bin/ls': ['object', main],
+    '/rom/os/bin/man': ['object', main],
     '/rom/os/bin/mkdir': ['object', main],
     '/rom/os/bin/monitor': ['object', main],
+    '/rom/os/bin/motd': ['object', main],
     '/rom/os/bin/mount': ['object', main],
     '/rom/os/bin/mv': ['object', main],
     '/rom/os/bin/peripherals': ['object', main],
     '/rom/os/bin/ps': ['object', main],
+    '/rom/os/bin/ping': ['object', main],
     '/rom/os/bin/programs': ['object', main],
     '/rom/os/bin/reboot': ['object', main],
     '/rom/os/bin/redstone': ['object', main],
     '/rom/os/bin/rm': ['object', main],
     '/rom/os/bin/shutdown': ['object', main],
+    '/rom/os/bin/sleep': ['object', main],
+    '/rom/os/bin/systemctl': ['object', main],
     '/rom/os/bin/time': ['object', main],
-    '/rom/os/bin/type': ['object', main],
+    '/rom/os/bin/wget': ['object', main],
+    '/rom/os/sbin/gps-host': ['object', main],
+    '/rom/os/sbin/rednet-repeat': ['object', main],
 };
 
 for (const [name, [type, keys]] of Object.entries(expected)) {
@@ -105,16 +153,35 @@ for (const [name, [type, keys]] of Object.entries(expected)) {
     }
 }
 
-// system and peripheral pass on every function of the native module behind them (#60, #61, #62).
-for (const [name, nativeName] of [['system', 'internal/system'], ['system/promises', 'internal/system/promises'],
-    ['peripheral', 'internal/peripheral'], ['peripheral/promises', 'internal/peripheral/promises']]) {
+// The ROM wrappers pass on every function of the native module behind them (#60, #61, #62); the pure pass-through
+// wrappers have exactly its keys.
+// [wrapper, native module, keys the wrapper adds (null: not a pure pass-through), native keys it leaves out]
+const wrappers: [string, string, string[] | null, string[]][] = [
+    ['system', 'internal/system', null, []], ['system/promises', 'internal/system/promises', null, []],
+    ['peripheral', 'internal/peripheral', null, ['setDeviceFile', 'removeDeviceFile']],
+    ['peripheral/promises', 'internal/peripheral/promises', null, ['setDeviceFile', 'removeDeviceFile']],
+    ['fs', 'internal/fs', [], []],
+    // Node's fs/promises has `constants` but not the access modes at the top level.
+    ['fs/promises', 'internal/fs/promises', [], ['F_OK', 'R_OK', 'W_OK', 'X_OK']],
+    ['redstone', 'internal/redstone', [], []], ['redstone/promises', 'internal/redstone/promises', [], []],
+    ['rs', 'internal/redstone', [], []], ['rs/promises', 'internal/redstone/promises', [], []],
+    ['screen', 'internal/screen', [], []], ['screen/promises', 'internal/screen/promises', [], []],
+    ['parallel', 'internal/parallel', [], []], ['parallel/promises', 'internal/parallel/promises', [], []],
+    ['async', 'internal/async', [], []],
+];
+for (const [name, nativeName, extras, omitted] of wrappers) {
     let wrapper = require(name) as Record<string, unknown>;
-    for (const key of Object.keys(require(nativeName) as object)) {
-        // /dev is filled by the OS (internal/devices), not by programs.
-        if (key === 'setDeviceFile' || key === 'removeDeviceFile') continue;
-        eq(typeof wrapper[key], 'function', name + ' passes on ' + nativeName + '.' + key);
+    let native = requireInternal(nativeName) as Record<string, unknown>;
+    eq(Object.prototype.hasOwnProperty.call(wrapper, '__esModule'), false, name + ': no __esModule flag');
+    // Some native keys stay internal (e.g. /dev is filled by the OS, internal/devices).
+    let passed = Object.keys(native).filter((key) => omitted.indexOf(key) < 0);
+    for (const key of passed) {
+        eq(typeof wrapper[key], typeof native[key], name + ' passes on ' + nativeName + '.' + key);
     }
+    if (extras !== null) eq(Object.keys(wrapper).sort().join(), passed.concat(extras).sort().join(), name + ': keys');
 }
+eq(require('rs').getInput, require('redstone').getInput,
+    'rs is redstone');
 
 // Modules whose value is an object of their own, as in Node.
 eq(require('console'), console);
