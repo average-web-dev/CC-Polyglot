@@ -110,12 +110,13 @@ public final class GraalJSMachine implements IMachine {
         this(environment, new String(bios.readAllBytes(), StandardCharsets.UTF_8));
     }
 
-    private GraalJSMachine(MachineEnvironment environment, String bios) {
+    GraalJSMachine(MachineEnvironment environment, String bios) {
         this.environment = environment;
         kernel = environment.kernel();
         this.bios = bios;
         name = Integer.toString(IDS.incrementAndGet());
         watchdog = new Watchdog(kernel);
+        kernel.setCaller(this::callerPid);
         rootOut = new LogSink(name);
         for (var api : environment.apis()) {
             var moduleName = api.getModuleName();
@@ -128,6 +129,7 @@ public final class GraalJSMachine implements IMachine {
 
     /** A machine that boots the GraalJS bios (the ROM's bios needs Rhino until Phase 18.5). */
     public static GraalJSMachine withOwnBios(MachineEnvironment environment) {
+        // The mod's own bios talks to the native modules itself; it is no file of the computer.
         return new GraalJSMachine(environment, GraalJSBinding.loadText(BIOS_RESOURCE));
     }
 
@@ -675,6 +677,15 @@ public final class GraalJSMachine implements IMachine {
 
     Kernel kernel() {
         return kernel;
+    }
+
+    /**
+     * The process calling a native function: the one whose thread this is. Other threads (the computer thread, the
+     * server's main thread) run the host's own code, which counts as the root.
+     */
+    private int callerPid() {
+        var process = GraalProcess.current();
+        return process != null && process.machine == this ? process.pid : Kernel.ROOT;
     }
 
     Watchdog watchdog() {

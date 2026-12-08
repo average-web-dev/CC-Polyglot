@@ -48,7 +48,7 @@ const expected: Record<string, [string, string[]]> = {
         'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
     '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'boot', 'brokenUnits',
         'call', 'currentService', 'disable', 'enable', 'list', 'loadUnits', 'logPath', 'logs', 'normalize', 'ready',
-        'register', 'reload', 'request', 'restart', 'start', 'status', 'stop', 'unregister']],
+        'register', 'reload', 'request', 'restart', 'start', 'startManager', 'status', 'stop', 'unregister']],
     'service': ['object', ['current', 'disable', 'enable', 'list', 'logs', 'off', 'on', 'ready', 'register', 'reload',
         'restart', 'start', 'status', 'stop', 'unregister']],
     'service/promises': ['object', ['current', 'disable', 'enable', 'list', 'logs', 'ready', 'register', 'reload',

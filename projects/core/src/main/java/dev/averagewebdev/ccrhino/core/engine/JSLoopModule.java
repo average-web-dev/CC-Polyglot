@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.core.engine;
 
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
 
@@ -70,7 +71,7 @@ final class JSLoopModule {
         }
     }
 
-    static Scriptable build(Context cx, Scriptable scope, JSCallShim shim, EventLoop eventLoop) {
+    static Scriptable build(Context cx, Scriptable scope, JSCallShim shim, EventLoop eventLoop, Kernel kernel) {
         var timers = eventLoop.timers();
         var module = cx.newObject(scope);
 
@@ -131,15 +132,17 @@ final class JSLoopModule {
         }));
         put(cx, scope, module, new NativeFunction("failContext", (c, s, args) -> {
             if (args.length < 1 || args[0] == null || args[0] == Undefined.instance) return false;
+            var thread = eventLoop.threadOf(args[0]);
+            if (thread != null) controlled(c, s, kernel, eventLoop, "failContext", thread);
             return eventLoop.failContext(args[0], args.length < 2 ? Undefined.instance : args[1]);
         }));
         put(cx, scope, module, new NativeFunction("stopContext", (c, s, args) -> {
             var thread = contextThread(eventLoop, args);
-            return thread != null && eventLoop.suspend(thread);
+            return thread != null && eventLoop.suspend(controlled(c, s, kernel, eventLoop, "stopContext", thread));
         }));
         put(cx, scope, module, new NativeFunction("continueContext", (c, s, args) -> {
             var thread = contextThread(eventLoop, args);
-            return thread != null && eventLoop.resumeThread(thread);
+            return thread != null && eventLoop.resumeThread(controlled(c, s, kernel, eventLoop, "continueContext", thread));
         }));
         put(cx, scope, module, new NativeFunction("isStopped", (c, s, args) -> {
             var thread = contextThread(eventLoop, args);
@@ -158,6 +161,10 @@ final class JSLoopModule {
             if (args.length < 1 || !(args[0] instanceof Callable fn)) {
                 throw ScriptRuntime.typeError("bad argument #1 (function expected, got " + typeOf(args, 0) + ")");
             }
+            // Code run as the root passes every rights check: only the root's own code may.
+            if (eventLoop.currentPid() != Kernel.ROOT) {
+                throw JSKernelModule.eperm(c, s, "internal/loop.postRoot: not permitted outside the root process");
+            }
             eventLoop.postRoot(fn);
             return Undefined.instance;
         }));
@@ -169,6 +176,15 @@ final class JSLoopModule {
             return Undefined.instance;
         }));
         return module;
+    }
+
+    /** {@code thread}, if the calling process may change its process ({@link Kernel#mayControl}); EPERM otherwise. */
+    private static JSThread controlled(Context cx, Scriptable scope, Kernel kernel, EventLoop eventLoop, String operation, JSThread thread) {
+        var caller = eventLoop.currentPid();
+        if (!kernel.mayControl(caller, thread.pid())) {
+            throw JSKernelModule.eperm(cx, scope, "internal/loop." + operation + ": not permitted on process " + thread.pid());
+        }
+        return thread;
     }
 
     private static @Nullable JSThread contextThread(EventLoop eventLoop, Object[] args) {

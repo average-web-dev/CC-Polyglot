@@ -362,4 +362,52 @@ class KernelTest {
         assertFalse(kernel.sharesObjects(1, 2));
         assertTrue(kernel.sharesObjects(1, 1));
     }
+
+    @Test
+    void a_process_controls_itself_and_its_descendants() {
+        var shell = run(Kernel.ROOT, spawn("bash"));
+        var child = run(shell, group("ls"));
+        var grandchild = run(child, spawn("cat"));
+        var other = run(Kernel.ROOT, spawn("other"));
+
+        assertTrue(kernel.mayControl(Kernel.ROOT, grandchild), "the root controls everybody");
+        assertTrue(kernel.mayControl(child, child), "a process controls itself");
+        assertTrue(kernel.mayControl(shell, grandchild), "and its descendants");
+        assertFalse(kernel.mayControl(child, shell), "not its parent");
+        assertFalse(kernel.mayControl(other, child), "nor unrelated processes");
+        assertTrue(kernel.mayControl(other, 999), "an unknown pid is nobody's");
+
+        // A parent that ended still reaps its child (its supervisor runs on).
+        kernel.exit(child);
+        assertTrue(kernel.mayControl(child, grandchild));
+        assertFalse(kernel.mayControl(shell, grandchild), "the chain ends at the ended parent");
+    }
+
+    @Test
+    void only_the_session_sets_its_terminals_foreground() {
+        var shell = run(Kernel.ROOT, session(3, "bash"));
+        var job = run(shell, group("vi"));
+        var stranger = run(Kernel.ROOT, session(4, "bash"));
+        var strangerJob = run(stranger, group("top"));
+
+        assertTrue(kernel.mayControlTty(shell, 3, job), "the shell hands its TTY to a job");
+        assertTrue(kernel.mayControlTty(job, 3, shell), "and a member gives it back");
+        assertFalse(kernel.mayControlTty(stranger, 3, strangerJob), "another session cannot take it");
+        assertFalse(kernel.mayControlTty(shell, 3, strangerJob), "nor hand it to a group of another session");
+        assertTrue(kernel.mayControlTty(Kernel.ROOT, 3, strangerJob));
+        assertTrue(kernel.mayControlTty(stranger, 9, 1), "a TTY no session controls has nothing to protect");
+
+        // Whoever started a session (an ancestor of its leader) sets it up.
+        var launcher = run(Kernel.ROOT, spawn("login"));
+        var leader = kernel.spawn(launcher, session(6, "bash"));
+        assertTrue(kernel.mayControlTty(launcher, 6, leader));
+        assertFalse(kernel.mayControlTty(stranger, 6, leader));
+    }
+
+    @Test
+    void the_caller_comes_from_the_engine() {
+        assertEquals(Kernel.ROOT, kernel.caller(), "without an engine the host is calling");
+        kernel.setCaller(() -> 42);
+        assertEquals(42, kernel.caller());
+    }
 }

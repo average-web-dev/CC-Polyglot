@@ -94,6 +94,11 @@ public final class Environment implements IAPIEnvironment, MachineTimers {
     }
 
     @Override
+    public int callingProcess() {
+        return computer.callingProcess();
+    }
+
+    @Override
     public void queueEvent(String event, @Nullable Object... args) {
         computer.queueEvent(event, args);
     }

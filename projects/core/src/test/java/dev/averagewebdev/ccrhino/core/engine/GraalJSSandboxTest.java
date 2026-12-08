@@ -7,11 +7,14 @@ package dev.averagewebdev.ccrhino.core.engine;
 import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +79,13 @@ class GraalJSSandboxTest {
     }
 
     private List<Object> run(String bios) throws Exception {
-        machine = new JSMachineBuilder()
+        return run(bios, null);
+    }
+
+    private List<Object> run(String bios, @Nullable FileSystem fileSystem) throws Exception {
+        var builder = new JSMachineBuilder();
+        if (fileSystem != null) builder.fileSystem(fileSystem);
+        machine = builder
             .api(rec, rec.methods())
             .api(handle, Map.of("read", (target, context, args) -> MethodResult.of("data")))
             .api("test", Map.<String, ApiMethod>of(
@@ -184,13 +193,54 @@ class GraalJSSandboxTest {
     }
 
     @Test
-    void no_module_loading_besides_require() throws Exception {
-        var values = run("""
-            const probe = require('probe');
-            import('fs').then(() => probe.record('import LOADED'), e => probe.record('import rejected'));
-            try { new Function('import x from "fs"'); probe.record('static import compiled'); } catch (e) { probe.record(e.name); }
-            """);
-        assertEquals(List.of("SyntaxError", "import rejected"), values);
+    void modules_come_from_the_computer_only() throws Exception {
+        // A file on the host, next to the computer's own directory: no specifier reaches it.
+        var host = Files.createTempDirectory("cc-rhino-sandbox");
+        try {
+            var secret = host.resolve("secret.mjs");
+            Files.writeString(secret, "export default 'HOST FILE';");
+            var computer = Files.createDirectories(host.resolve("computer"));
+            Files.writeString(computer.resolve("own.mjs"), "export default 'own';");
+            var fileSystem = new FileSystem("hdd", new WritableFileMount(computer.toFile(), 1_000_000));
+            var hostPath = secret.toAbsolutePath().toString().replace('\\', '/');
+            var hostUri = secret.toUri().toString();
+
+            var values = run("""
+                const probe = require('probe');
+                const attempts = [
+                    '/own.mjs', '/../secret.mjs', '/own.mjs/../../secret.mjs', '../secret.mjs', %s, %s,
+                    'http://127.0.0.1:1/x.mjs', 'jar:%s!/x.mjs', 'secret', 'file:///own.mjs',
+                ];
+                (async () => {
+                    for (const specifier of attempts) {
+                        try { probe.record(specifier.length + ' ' + (await import(specifier)).default); }
+                        catch (e) { probe.record(specifier.length + ' ' + e.name); }
+                    }
+                    try { require(%s); probe.record('require LOADED'); } catch (e) { probe.record('require ' + e.code); }
+                })();
+                """.formatted(js(hostPath), js(hostUri), hostUri, js(hostPath)), fileSystem);
+            var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+            while (values.size() < 11 && System.nanoTime() < deadline) {
+                java.util.Objects.requireNonNull(machine).handleEvent("cc:js-tick", new Object[0]);
+                Thread.sleep(5);
+            }
+            assertEquals(11, values.size(), values::toString);
+            assertEquals("8 own", values.getFirst());
+            assertEquals("15 own", values.get(9), "file: URIs name the computer's files");
+            for (var value : values.subList(1, 9)) {
+                assertFalse(value.toString().contains("HOST FILE"), value::toString);
+                assertTrue(value.toString().endsWith("Error"), value::toString);
+            }
+            assertEquals("require MODULE_NOT_FOUND", values.getLast());
+        } finally {
+            try (var files = Files.walk(host)) {
+                files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
+    }
+
+    private static String js(String value) {
+        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'";
     }
 
     @Test

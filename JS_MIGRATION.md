@@ -1515,7 +1515,7 @@ Watchdog and limits:
   usage fell below 75 % or 10 s passed. Allocation is not retention, so a process that churns garbage can be killed
   instead of the one that leaks; without JFR the guard is off (logged).
 
-Modules (the smallest loader; the CJS-or-ESM decision is 18.3): every process has a CommonJS `require` over the
+Modules (the smallest loader; 18.3 then chose native ES modules, see there): every process has a CommonJS `require` over the
 computer's file system (relative and absolute paths, `.js`, `index.js`, `require.paths` = `/rom/lib`, a module cache
 per process) and the native modules: the computer's APIs (`internal/*` and their `/promises`), `babel-helpers`
 (the same generated source as on Rhino, so the lowered ROM loads unchanged), and the GraalJS engine modules:
@@ -1563,16 +1563,13 @@ Defaults taken (no user decision needed):
   build on Rhino's job contexts and green threads); the ROM programs and the shell run on GraalJS from 18.5 on.
 - The FS callbacks (`fs.readFile(path, cb)`) build Rhino values directly (`FSAPI.withCallback`): on GraalJS they throw
   until 18.5 (the ROM's `fs` wrapper can implement them over `fs/promises`); the sync and promise flavours work.
-- The `internal/*` restriction of #78 is not enforced on GraalJS yet; it moves into the 18.3 loader.
+- The `internal/*` restriction of #78 is not enforced on GraalJS (18.3 dropped it on both engines).
 - `process_start` / `process_end` events are not emitted on GraalJS (the ROM emits them on Rhino); `waitpid` replaces
   them for the parent.
 - A process blocked in a sync call runs nothing else (Node's semantics): its listeners of other events run after the
   call returns, where on Rhino they run meanwhile in other green threads (`JSConcurrentEventTest` pins both orders).
 - Engine tests (`JSBlockingAPITest`, `JSConcurrentEventTest`, `JSEventBridgeTest`, `JSObjectPropertiesTest`,
-  `JSRequireTest`, `JSValuesTest`) run on both engines (`@ParameterizedClass`). Rhino only: the #78 tests of
-  `JSRequireTest` (`internal_modules_are_for_rom_library_code_only`, `rom_library_code_must_be_on_the_rom_mount`,
-  `hidden_internal_names_resolve_like_any_bare_name`; 18.3) and `programs_cannot_patch_the_helpers_rom_code_uses`
-  (`tslib`). Rhino only, as they test Rhino's machinery or the ROM's job model: `JSAbortTest`, `JSSafePointTest`,
+  `JSRequireTest`, `JSValuesTest`) run on both engines (`@ParameterizedClass`). Rhino only, as they test Rhino's machinery or the ROM's job model: `JSAbortTest`, `JSSafePointTest`,
   `JSResourceLimitTest`, `JSSandboxTest`, `JSRhinoFeatureTest`, `JSTypeScriptAsyncTest` (Rhino's continuations,
   limits, sandbox and lowering; their GraalJS counterparts are `GraalJSSandboxTest` and `GraalJSProcessTest`),
   `JSParallelTest`, `JSPromisesTest`, `JSTimersTest`, `JSEventEmitTest`, `JSEventLoopTimingTest`, `JSFsAPITest`
@@ -1631,15 +1628,114 @@ Defaults taken (no user decision needed):
     process that yields between tasks starts a new budget, but it also gives up the permit in between.
 
 ### 18.3 — Modules
-- [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.
-- [ ] Parsed ROM sources are shared through the `Engine`.
-- [ ] Keep the #78 rule (`internal/*` only for ROM library code) per process.
+- [x] A loader: **native ES modules** (decided by the user, 2026-12-08, option B, against the recommendation to keep
+  the CommonJS loader). Tests: `GraalJSModulesTest`, `ModuleFileSystemTest`, `GraalJSSandboxTest`
+  (`modules_come_from_the_computer_only`), `JSRequireTest` (both engines), gametest `GraalJS_Test` (an ES module
+  `/startup.js` with top-level await).
+- [x] Parsed ROM sources are shared through the `Engine`. Tests: `GraalJSModulesTest`
+  (`rom_sources_are_kept_and_others_are_not`, `processes_share_the_rom_sources`), `GraalJSStartBenchmark`.
+- [x] ~~Keep the #78 rule per process~~ → **#78 is dropped on both engines** (decided by the user, 2026-12-08:
+  "Dann die internal/* Regel abschaffen ist ja nicht schlimm wenn jemand darauf zugreifen kann"). Native functions
+  that could let one process tamper with another check the caller's rights in Java instead. Tests: `KernelTest`
+  (`a_process_controls_itself_and_its_descendants`, `only_the_session_sets_its_terminals_foreground`),
+  `JSKernelModuleTest` (`a_program_changes_only_its_own_processes`), `GraalJSModulesTest`
+  (`hooks_of_the_os_are_the_root_processes`), `stdio/kernel.ts`, `stdio/modules.ts`, `stdio/repl.ts`.
+
+**The loader (GraalJS).** `import` is GraalJS's own ES module loader (`DefaultESModuleLoader`), with no MLE hook and
+no stack inspection. Each process's context reads through `graal/ModuleFileSystem`, a polyglot `FileSystem` in the JS
+binding:
+- It is a read-only view of the computer's `FileSystem` (its mounts only, never the host). Writing, creating,
+  deleting, moving and linking throw, also where the mount is writable. Paths are `graal/ModulePath`s
+  (`/`-separated, `file:///rom/lib/fs.js` on every OS); `..` stops at the root.
+- Sockets stay off: a non-`file:` URI (`http:`, `jar:`) fails with "Socket IO is not allowed".
+- GraalJS hands a bare specifier to the file system as a relative path, so the binding resolves it there:
+  - a native module (`internal/*`, the APIs, `babel-helpers`, the engine modules) → a made-up ES module at
+    `/@native/<id>.js`. Its default export is the native object itself (the same null-prototype / frozen object
+    `require` returns); every member is also a named export.
+  - a ROM core module, also as `node:<name>` (GraalJS sees that one as a URI) → `/rom/lib/<name>.js`.
+  - a name on `require.paths` (default `/rom/lib`). Unlike `require`, there is no lookup at the root.
+- A path names the file, the file plus `.js`, or the directory's `index.js` (Node's CommonJS rules, used for `import`
+  too).
+- A query names a fresh instance of the same file (`import('./prog.js?v=2')`, as in Node).
+- Formats: `.mjs` is an ES module, `.cjs` CommonJS. A `.js` file is CommonJS unless it has `import` / `export`
+  declarations and does not compile as a CommonJS function body (Node's syntax detection; `graal/ModuleFormat`).
+
+CommonJS interop:
+- `import` of a CommonJS file reads its *face*, a made-up ES module that runs the file through `require` (cached).
+  - Its default export is `module.exports`, or `exports.default` when the module sets Babel's `__esModule` (#49).
+    That is how the ROM's TypeScript sources import each other, so the meaning stays when the ROM becomes ES modules
+    in 18.4.
+  - The named exports are the names its source assigns (`exports.x =`, `exports['x'] =`,
+    `Object.defineProperty(exports, 'x', …)`, as Node's cjs-module-lexer), read once the module ran.
+- `require` of an ES module links and runs it at once and returns its namespace (Node's `require(esm)`):
+  `GraalJSBinding.importSync` evaluates `import * as ns from '<path>'; export { ns }` with `js.esm-eval-returns-exports`.
+  `require.uncached` of an ES module gives a fresh instance (`?fresh=n`).
+- `require` itself is the CommonJS loader of `graal/runtime.js`, resolved in the binding (the same rules, plus the
+  root fallback of Rhino's `JSRequire`). The made-up modules reach the loaders through `globalThis[Symbol.for
+  ('cc-rhino.modules')]`, a non-writable, non-configurable property no script can redirect.
+
+Programs:
+- The runtime's `main(program)` imports the program (an ES module, or CommonJS through its face) and calls its
+  exported `main(args, cwd)` (or `default.main`).
+- Top-level await works: the process stays alive while the import or `main`'s promise is pending.
+- Every process is a new context, so a program is loaded afresh on every run. Within one process, `import()` caches
+  like Node; a query gives a fresh instance.
+- The ROM's dynamic callers (the job body, the shell's program metadata, the REPL) still run on Rhino. They move to
+  `import()` with 18.5 (below), when the ROM runs on GraalJS.
+
+Rhino keeps its CommonJS loader (`JSRequire`, Babel's ESM → CJS step) until 18.7; only #78 is gone there too.
+
+**#78 dropped, rights in Java instead.** Every module may require `internal/*` on both engines. The `.d.ts` still
+mark them as meant for ROM library code, and the ROM wrappers stay the public modules. Audit of what that opened, and
+how it is closed:
+- The kernel knows the calling process (`Kernel.setCaller`: on Rhino the pid of the running thread, on GraalJS the
+  process whose thread calls; host threads count as the root). `Kernel.mayControl(caller, pid)` allows the root, the
+  process itself and its ancestors (a parent that ended still reaps its child). `Kernel.mayControlTty(caller, tty,
+  pgid)` allows the root, members of the TTY's session and ancestors of its leader, for a group of that session.
+- `internal/kernel` on Rhino:
+  - `start`, `attach`, `exiting`, `exit`, `setCwd`, `setArgv`, `setService`, `setBackground` and `catchSignal` need
+    `mayControl`.
+  - `setForeground` needs `mayControlTty`.
+  - `handleSignals`, `onSignal`, `onStateChange` and `setCloner` are the root's (the OS installs them at boot).
+  - Anything else throws `EPERM`.
+- `internal/kernel` on GraalJS: `handleSignals` is the root's. `kill` / `killGroup` stay open on both engines, as on
+  POSIX for one user. `spawn` only creates children of the caller; `setOutput` only changes the caller.
+- `internal/loop` on Rhino: `postRoot` (run code as the root, which passes every check) is the root's. `failContext`,
+  `stopContext` and `continueContext` need `mayControl` on the context's process.
+  - So only the root starts the service manager (`internal/services.startManager`, which used `postRoot` for whoever
+    asked first). Init does that at boot. Without the OS, a test's root code calls it (gametest
+    `net_test.repeater.r`). Otherwise a program gets "The service manager is not running".
+- `internal/peripheral.setDeviceFile` / `removeDeviceFile` (spoofing `/dev`) are the root's, through
+  `IAPIEnvironment.callingProcess()`.
+- Nothing needed the polyglot file system as a fallback.
+- Not closed, and not a boundary on Rhino anyway (one shared realm, see AGENTS.md):
+  - `internal/loop.post` to the service manager's context runs a function in its (root) thread.
+    `internal/services.request` is built on it. 18.5 turns the manager's requests into messages.
+  - A program can patch built-ins that ROM code later calls.
+- On GraalJS, processes share no realm, so the checks are a real boundary there.
+
+**Measurements** (`GraalJSStartBenchmark`, `CC_RHINO_BENCHMARK=1`; stock JDK 25, interpreter only, a process that
+loads 16 ROM modules): median start 2.6 ms without modules and 7.0–8.4 ms with them (p95 9–12 ms; 31 ms when nothing is
+shared). Heap: 174 KiB per live process with those modules. GraalJS already shares parses through its source cache;
+the ROM's CommonJS sources are also kept JVM-wide (`graal/ModuleSources`, ROM mounts only), so the weak cache cannot
+drop them. With modules the start is above the 5 ms median: the time goes into running the module bodies in the
+interpreter, not into parsing. That is for 18.5 / 18.6 (fewer modules on the start path, lazy globals, the JIT on
+GraalVM). The heap is within the 300 KiB budget.
 
 ### 18.4 — Build pipeline
 - [ ] `babel-preset-rhino` lowering goes. That covers async → generators, classes, fields, block scoping, spread,
   destructuring and `new.target`.
 - [ ] The `babel-helpers` native module, the `tslib` and `async` modules and the `Symbol.asyncIterator` polyfill go.
-- [ ] Still needed: stripping TypeScript, plus the ESM → CJS step unless 18.3 chooses native ESM.
+- [ ] Still needed: stripping TypeScript. 18.3 chose native ES modules, so the GraalJS build emits ES modules: the
+  ESM → CJS step (`babel-preset-rhino/modules.mjs`) goes for it. Rhino's build keeps that step and `babel-helpers` until
+  18.7. CommonJS files still load on GraalJS through their faces (18.3), so user programs and code compiled elsewhere
+  keep working.
+- [ ] What stays of `babel-helpers` on GraalJS: nothing for the ROM, whose build needs no helpers without the lowering
+  and the ESM → CJS interop. It stays a native module only for CommonJS output of the Babel pipeline that user projects
+  compile for Rhino; it goes with Rhino in 18.7.
+- [ ] Imports of ROM modules: the default import of a module with a default export keeps its meaning (the face
+  honours `__esModule`, 18.3). Check every `import x from` of a module that has no default export: a native ES module
+  has no `default`, where the CommonJS face gave `module.exports`.
 - [ ] `JSRhinoFeatureTest` becomes a GraalJS feature check.
 
 ### 18.5 — ROM process model
@@ -1649,6 +1745,15 @@ Defaults taken (no user decision needed):
 - [ ] The blocking errors inside async code / native callbacks are removed (#38, the "cannot be used inside async
   code" checks).
 - [ ] Programs mostly unchanged (sync APIs stay).
+- [ ] **`import()` instead of `require.uncached`** (18.3 built the mechanism):
+  - The job body is the runtime's `main` (it imports the program).
+  - The shell's program metadata (`internal/shell/metadata`) and the REPL import with a query (`?v=n`), so an edited
+    program is loaded afresh within the shell's process.
+  - The REPL's `import` / top-level `await` inputs run as ES modules.
+- [ ] **Top-level await** in programs and in ROM modules: a program's process lives until its import settles (18.3).
+  ROM modules on the start path should not await, since every importer waits for them.
+- [ ] The service manager's requests (`internal/services.request`, `internal/loop.post` with a function) become
+  messages to its process; a function run in the manager's thread runs as the root (18.3 audit).
 - [ ] **ROM and OS code use the `/promises` modules and `async` / `await` more** (requested by the user, 2026-12-08).
   With native `async` on GraalJS, independent native calls should be started together and awaited with
   `Promise.all`, instead of one blocking call after another.

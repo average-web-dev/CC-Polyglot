@@ -357,7 +357,11 @@
     defineValue(globalThis, 'clearImmediate', immediate => { if (immediate != null) clearImmediateCallback(timerId(immediate)); });
     defineValue(globalThis, 'queueMicrotask', queueMicrotaskCallback);
 
-    // ── Modules (the smallest loader; Phase 18.3 decides between CommonJS and ES modules) ──────
+    // ── Modules (Phase 18.3) ────────────────────────────────────────────────────────────
+    // `import` is GraalJS's own ES module loader (the host's file system resolves the specifiers, GraalJSBinding);
+    // `require` is the CommonJS loader below. Each reaches the other: an ES module through host.importSync, a
+    // CommonJS module or a native one through the ES module face the host makes up, which calls back through the
+    // loader symbol.
 
     const cache = new Map();
     let paths = ['/rom/lib'];
@@ -366,6 +370,11 @@
         ['internal/events/promises', eventsPromises],
         ['internal/loop', loop],
     ]);
+
+    function nativeModule(id) {
+        const engine = engineModules.get(id);
+        return engine !== undefined ? engine : host.native(id);
+    }
 
     function execute(resolved, cached) {
         const module = { exports: {}, id: resolved.path, filename: resolved.path, loaded: false };
@@ -381,16 +390,16 @@
         return module.exports;
     }
 
+    // `dir` is the requiring module's directory; the global require has none.
     function load(id, dir, uncached) {
-        id = String(id);
-        const engine = engineModules.get(id);
-        if (engine !== undefined) return engine;
-        const resolved = host.resolve(id, dir, paths.map(String));
-        if (resolved.native !== undefined) return host.native(resolved.native);
+        const resolved = host.resolve(String(id), dir, paths.map(String));
+        if (resolved.native !== undefined) return nativeModule(resolved.native);
         if (!uncached) {
             const cached = cache.get(resolved.path);
             if (cached) return cached.exports;
         }
+        // An ES module: its namespace (Node's require(esm)); uncached, a fresh instance of it.
+        if (host.isEsm(resolved.path)) return host.importSync(resolved.path, uncached);
         return execute(resolved, !uncached);
     }
 
@@ -410,6 +419,15 @@
         Object.defineProperty(require, 'cache', { get: () => cache, enumerable: false, configurable: true });
         return require;
     }
+
+    // What the made-up ES modules call (ModuleFormat): fixed, so that no script can redirect them.
+    defineProperty(globalThis, Symbol.for('cc-rhino.modules'), {
+        value: freeze(nullProto({
+            commonjs: path => load(path, '', false),
+            native: id => nativeModule(id),
+        })),
+        writable: false, enumerable: false, configurable: false,
+    });
 
     defineValue(globalThis, 'require', makeRequire(''));
 
@@ -556,17 +574,33 @@
         rejected: error => promiseReject(error),
         /** Run a script (the bios) in the global scope. */
         script: fn => { fn(); },
+        /** The directories of require.paths, which bare specifiers of `import` are looked up on too. */
+        paths: () => paths.map(String),
 
-        /** Run a program: its module, then its exported main(args, cwd) (which may return a promise). */
+        /**
+         * Run a program: import its module (an ES module, or a CommonJS one through its face; the process is new, so
+         * it is loaded afresh), then call its exported main(args, cwd), which may return a promise. The process stays
+         * alive while either is pending (top-level await included).
+         */
         main(path) {
-            const exports = require.uncached(path);
-            const main = exports && typeof exports === 'object' || typeof exports === 'function' ? exports.main : undefined;
-            if (typeof main !== 'function') return;
-            const result = main(process.argv.slice(2), process.cwd());
-            if (result && typeof result.then === 'function') {
-                const handle = loop.handle();
-                apply(promiseThen, result, [() => loop.handleClose(handle), e => { loop.handleClose(handle); host.uncaught(e); }]);
-            }
+            const resolved = host.resolve(String(path), '', paths.map(String));
+            const handle = loop.handle();
+            const fail = e => { loop.handleClose(handle); host.uncaught(e); };
+            apply(promiseThen, import(resolved.path), [ns => {
+                const exports = ns.default;
+                const main = typeof ns.main === 'function' ? ns.main
+                    : exports !== null && (typeof exports === 'object' || typeof exports === 'function') ? exports.main : undefined;
+                if (typeof main !== 'function') {
+                    loop.handleClose(handle);
+                    return;
+                }
+                const result = main(process.argv.slice(2), process.cwd());
+                if (result && typeof result.then === 'function') {
+                    apply(promiseThen, result, [() => loop.handleClose(handle), fail]);
+                } else {
+                    loop.handleClose(handle);
+                }
+            }, fail]);
         },
         event(name, args) { callListeners(name, args); },
         timer(id) {

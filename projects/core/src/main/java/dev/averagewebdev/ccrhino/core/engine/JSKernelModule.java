@@ -18,8 +18,9 @@ import java.util.Map;
 
 /**
  * The native module {@code internal/kernel} on Rhino (Phase 18.1): the {@link Kernel}'s process model for ROM library
- * code (#78). It never blocks; the calling process is the pid of the calling thread ({@link EventLoop#currentPid}),
- * never an argument. The types are hand-written in {@code src/ts/types/kernel.d.ts}.
+ * code. It never blocks; the calling process is the pid of the calling thread ({@link EventLoop#currentPid}),
+ * never an argument. Every program can require it (Phase 18.3 dropped #78), so what changes a process checks the
+ * caller's rights in the kernel: its own process and its descendants, its session's TTY, and the root's hooks. The types are hand-written in {@code src/ts/types/kernel.d.ts}.
  */
 final class JSKernelModule {
     static final String MODULE = "internal/kernel";
@@ -109,10 +110,10 @@ final class JSKernelModule {
             );
             return info(c, Nullability.assertNonNull(kernel.lookup(kernel.spawn(loop.currentPid(), request))));
         });
-        put(cx, module, "start", (c, args) -> kernel.start(integer(args, 0)));
+        put(cx, module, "start", (c, args) -> kernel.start(controlled(c, "start", integer(args, 0))));
         put(cx, module, "self", (c, args) -> loop.currentPid());
         put(cx, module, "attach", (c, args) -> {
-            var pid = integer(args, 0);
+            var pid = controlled(c, "attach", integer(args, 0));
             var process = kernel.process(pid);
             if (process == null || pid == Kernel.ROOT) return Undefined.instance;
             loop.currentThread().pid = pid;
@@ -122,14 +123,14 @@ final class JSKernelModule {
             return Undefined.instance;
         });
         put(cx, module, "exiting", (c, args) -> {
-            var pid = integer(args, 0);
+            var pid = controlled(c, "exiting", integer(args, 0));
             if (kernel.process(pid) == null || pid == Kernel.ROOT) return Undefined.instance;
             kernel.exiting(pid);
             loop.currentThread().pid = pid;
             return Undefined.instance;
         });
         put(cx, module, "exit", (c, args) -> {
-            var pid = integer(args, 0);
+            var pid = controlled(c, "exit", integer(args, 0));
             runtimes.remove(pid);
             return kernel.exit(pid);
         });
@@ -160,24 +161,24 @@ final class JSKernelModule {
             return process != null && process.background();
         });
         put(cx, module, "setCwd", (c, args) -> {
-            kernel.setCwd(integer(args, 0), ScriptRuntime.toString(arg(args, 1)));
+            kernel.setCwd(controlled(c, "setCwd", integer(args, 0)), ScriptRuntime.toString(arg(args, 1)));
             return Undefined.instance;
         });
         put(cx, module, "setArgv", (c, args) -> {
-            kernel.setArgv(integer(args, 0), strings(c, arg(args, 1)));
+            kernel.setArgv(controlled(c, "setArgv", integer(args, 0)), strings(c, arg(args, 1)));
             return Undefined.instance;
         });
         put(cx, module, "setService", (c, args) -> {
             var name = arg(args, 1);
-            kernel.setService(integer(args, 0), name == Undefined.instance || name == null ? null : ScriptRuntime.toString(name));
+            kernel.setService(controlled(c, "setService", integer(args, 0)), name == Undefined.instance || name == null ? null : ScriptRuntime.toString(name));
             return Undefined.instance;
         });
         put(cx, module, "setBackground", (c, args) -> {
-            kernel.setBackground(integer(args, 0), ScriptRuntime.toBoolean(arg(args, 1)));
+            kernel.setBackground(controlled(c, "setBackground", integer(args, 0)), ScriptRuntime.toBoolean(arg(args, 1)));
             return Undefined.instance;
         });
         put(cx, module, "catchSignal", (c, args) -> {
-            kernel.catchSignal(integer(args, 0), signal(arg(args, 1)), ScriptRuntime.toBoolean(arg(args, 2)));
+            kernel.catchSignal(controlled(c, "catchSignal", integer(args, 0)), signal(arg(args, 1)), ScriptRuntime.toBoolean(arg(args, 2)));
             return Undefined.instance;
         });
         put(cx, module, "kill", (c, args) -> kernel.kill(integer(args, 0), signal(arg(args, 1))));
@@ -187,20 +188,26 @@ final class JSKernelModule {
             return pgid == null ? Undefined.instance : pgid;
         });
         put(cx, module, "setForeground", (c, args) -> {
-            kernel.setForeground(integer(args, 0), integer(args, 1));
+            var tty = integer(args, 0);
+            var pgid = integer(args, 1);
+            if (!kernel.mayControlTty(loop.currentPid(), tty, pgid)) throw denied(c, "setForeground", "TTY " + tty);
+            kernel.setForeground(tty, pgid);
             return Undefined.instance;
         });
         put(cx, module, "inUse", (c, args) -> kernel.inUse(integer(args, 0)));
         put(cx, module, "acceptsInput", (c, args) -> kernel.acceptsInput(integer(args, 0), integer(args, 1)));
         put(cx, module, "handleSignals", (c, args) -> {
+            rootOnly(c, "handleSignals");
             kernel.handleSignals();
             return Undefined.instance;
         });
         put(cx, module, "onSignal", (c, args) -> {
+            rootOnly(c, "onSignal");
             dispatcher = function(args, 0);
             return Undefined.instance;
         });
         put(cx, module, "onStateChange", (c, args) -> {
+            rootOnly(c, "onStateChange");
             var listener = function(args, 0);
             kernel.onStateChange(listener == null ? null : pid -> {
                 var current = Context.getCurrentContext();
@@ -209,6 +216,7 @@ final class JSKernelModule {
             return Undefined.instance;
         });
         put(cx, module, "setCloner", (c, args) -> {
+            rootOnly(c, "setCloner");
             loop.setCloner(function(args, 0));
             return Undefined.instance;
         });
@@ -230,6 +238,28 @@ final class JSKernelModule {
             return error.get(RhinoProcess.SIGNAL_PROPERTY, error);
         });
         return module;
+    }
+
+    /** {@code pid}, if the calling process may change it ({@link Kernel#mayControl}); EPERM otherwise. */
+    private int controlled(Context cx, String operation, int pid) {
+        if (!kernel.mayControl(loop.currentPid(), pid)) throw denied(cx, operation, "process " + pid);
+        return pid;
+    }
+
+    /** Hooks of the OS (the root process, at boot). */
+    private void rootOnly(Context cx, String operation) {
+        if (loop.currentPid() != Kernel.ROOT) throw denied(cx, operation, "the kernel");
+    }
+
+    private JavaScriptException denied(Context cx, String operation, String target) {
+        return eperm(cx, scope, "internal/kernel." + operation + ": not permitted on " + target);
+    }
+
+    /** A Node-style {@code EPERM} error. */
+    static JavaScriptException eperm(Context cx, Scriptable scope, String message) {
+        var error = cx.newObject(scope, "Error", new Object[]{ "EPERM: operation not permitted, " + message });
+        ScriptableObject.putProperty(error, "code", "EPERM");
+        return new JavaScriptException(error, null, 0);
     }
 
     /** A frozen {@code ProcessInfo} (types/system.d.ts): {@code service} only when the process is one. */

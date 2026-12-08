@@ -43,9 +43,8 @@ public class ComputerBootstrap {
      * {@code process} and {@code console} globals. Any error thrown by the test (including timeouts) is reported
      * through {@link AssertApi}, and the computer shuts down once the test finishes.
      *
-     * <p>Only ROM library code may require the native {@code internal/*} modules (#78), so tests of a native module
-     * use the global {@code requireInternal(id)}: a {@code require} of a module the test mounts into the ROM
-     * ({@link TestRomApi}).
+     * <p>Tests of a native module use the global {@code requireInternal(id)}: a {@code require} of a module the test
+     * mounts into the ROM ({@link TestRomApi}), as ROM library code requires the native {@code internal/*} modules.
      */
     private static final String TEST_BIOS = """
         require('/rom/lib/internal/globals');

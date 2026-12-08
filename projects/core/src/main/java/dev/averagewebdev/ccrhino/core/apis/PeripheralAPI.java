@@ -15,6 +15,7 @@ import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
 import dev.averagewebdev.ccrhino.core.computer.GuardedContext;
 import dev.averagewebdev.ccrhino.core.filesystem.DevMount;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.methods.PeripheralMethod;
 import dev.averagewebdev.ccrhino.core.metrics.Metrics;
@@ -369,6 +370,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
      */
     @ScriptFunction
     public final void setDeviceFile(String name, String contents) throws ScriptException {
+        checkOs("setDeviceFile");
         devMount.put(deviceFileName(name), contents);
     }
 
@@ -381,7 +383,15 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
      */
     @ScriptFunction
     public final boolean removeDeviceFile(String name) throws ScriptException {
+        checkOs("removeDeviceFile");
         return devMount.remove(deviceFileName(name));
+    }
+
+    /** {@code /dev} is the OS's (the root process): another program could spoof a device otherwise. */
+    private void checkOs(String operation) throws ScriptException {
+        if (environment.callingProcess() != Kernel.ROOT) {
+            throw new ScriptException("EPERM: operation not permitted, peripheral." + operation, Map.of("code", "EPERM"));
+        }
     }
 
     private static String deviceFileName(String name) throws ScriptException {
