@@ -56,7 +56,7 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/internal/keys': ['object', ['InputType', 'Key', 'MouseAction', 'MouseButton', 'decodeFirst',
         'decodeInput', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],
-    '/rom/lib/internal/constants': ['object', ['BASH', 'Dir']],
+    '/rom/lib/internal/constants': ['object', ['BASH', 'Dir', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX']],
     'tty': ['object', ['CSI', 'InputType', 'Key', 'KeyboardFlag', 'MouseAction', 'MouseButton', 'ReadStream', 'TTY',
         'WriteStream', 'decodeInput', 'isatty']],
     'term': ['object', ['ColorIndex', 'InputType', 'Key', 'MouseAction', 'MouseButton', 'Term']],

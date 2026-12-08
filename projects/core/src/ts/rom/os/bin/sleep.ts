@@ -5,6 +5,7 @@
 // sleep — wait for a while (fractions and the units s, m, h, d; several arguments are added up).
 
 import { defineCommand } from 'util';
+import { TIMEOUT_MAX } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'sleep',
@@ -12,9 +13,6 @@ export const command = defineCommand({
     positionals: [{ name: 'time', required: true, variadic: true }],
     examples: ['sleep 0.5', 'sleep 1m 30s', 'sleep 10 &'],
 });
-
-/** The longest delay of a timer. */
-const MAX_DELAY = 2147483647;
 
 const UNITS: Record<string, number> = { '': 1, s: 1, m: 60, h: 3600, d: 86400 };
 
@@ -31,7 +29,7 @@ export function main(argv: string[]): void {
         total += Number(match![1]) * UNITS[match![2]!]!;
     }
     let wait = (ms: number) => {
-        setTimeout(() => { if (ms > MAX_DELAY) wait(ms - MAX_DELAY); }, Math.min(ms, MAX_DELAY));
+        setTimeout(() => { if (ms > TIMEOUT_MAX) wait(ms - TIMEOUT_MAX); }, Math.min(ms, TIMEOUT_MAX));
     };
     wait(total * 1000);
 }

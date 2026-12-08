@@ -10,6 +10,7 @@
 import events from 'internal/events';
 import * as timers from '/rom/lib/timers';
 import { ERR_INVALID_ARG_TYPE, ERR_MISSING_ARGS, ERR_OUT_OF_RANGE } from '/rom/lib/internal/errors';
+import { TIMEOUT_MAX } from '/rom/lib/internal/constants';
 
 // ── DOMException ─────────────────────────────────────────────────────────────
 
@@ -342,8 +343,6 @@ interface SignalState {
 
 const signalStates = new WeakMap<AbortSignal, SignalState>();
 let constructing = false;
-/** The longest delay `timers` takes. */
-const MAX_TIMER_DELAY = 2147483647;
 
 function createSignal(): AbortSignal {
     constructing = true;
@@ -418,7 +417,7 @@ export class AbortSignal extends EventTarget {
         // Timers take at most 2^31-1 ms (a longer delay would become 1 ms), so a longer wait is made in steps.
         // Unref'd, like Node's: a pending timeout signal does not keep a program alive.
         const arm = (remaining: number): void => {
-            let step = Math.min(remaining, MAX_TIMER_DELAY);
+            let step = Math.min(remaining, TIMEOUT_MAX);
             timers.setTimeout(() => {
                 if (remaining > step) arm(remaining - step);
                 else signalAbort(signal, new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
