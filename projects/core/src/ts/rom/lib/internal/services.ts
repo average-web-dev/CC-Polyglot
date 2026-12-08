@@ -246,23 +246,29 @@ let started = false;
 /** How many immediates a request waits for a manager started just now. */
 const START_ATTEMPTS = 10;
 
-function ensureManager(): void {
+/** Start the manager's thread unless it runs (root only: init at boot; without the OS a test's root code). */
+export function startManager(): void {
     if (started) return;
-    started = true;
-    // A thread of the root thread, not of the program that happens to ask first (without the OS, e.g. in tests): it
-    // and the services outlive that program.
-    loop.postRoot(() => {
-        parallel.spawn(() => {
-            loop.setContext(MANAGER);
-            // The manager lives as long as the computer: its work comes through internal/loop.post.
-            unwrap(new Promise<void>(() => { /* never settles */ }));
+    // A thread of the root thread: it and the services outlive whoever asked first. Only the root process may start it
+    // (postRoot checks): init does at boot; without the OS (tests) the root's own code has to ask first.
+    try {
+        loop.postRoot(() => {
+            parallel.spawn(() => {
+                loop.setContext(MANAGER);
+                // The manager lives as long as the computer: its work comes through internal/loop.post.
+                unwrap(new Promise<void>(() => { /* never settles */ }));
+            });
         });
-    });
+    } catch (error: unknown) {
+        if ((error as { code?: unknown } | null)?.code !== 'EPERM') throw error;
+        throw new Error('The service manager is not running');
+    }
+    started = true;
 }
 
 /** Run `fn` in the manager's thread; the promise settles with its result. */
 export function request<T>(fn: () => T): Promise<T> {
-    ensureManager();
+    startManager();
     if (loop.context() === MANAGER) {
         try {
             return Promise.resolve(fn());

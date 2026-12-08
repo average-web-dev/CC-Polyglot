@@ -69,11 +69,11 @@ final class JSAPIBuilder {
         var found = methods.forEachMethod(java, (target, name, method, info) -> entries.put(name, new Entry(target, method, info)));
 
         // Messages name the public ROM module around a native `internal/<name>` module (#62). A module without a
-        // wrapper (`internal/http`, `internal/codec`, …) keeps its name: only ROM library code uses it (#78), and
+        // wrapper (`internal/http`, `internal/codec`, …) keeps its name: only ROM library code is meant to use it, and
         // requires it by that name.
-        var publicName = module != null && module.startsWith(JSRequire.INTERNAL_PREFIX)
-            && JSRequire.ROM_CORE_MODULES.contains(module.substring(JSRequire.INTERNAL_PREFIX.length()))
-            ? module.substring(JSRequire.INTERNAL_PREFIX.length()) : module;
+        var publicName = module != null && module.startsWith(JSModules.INTERNAL_PREFIX)
+            && JSModules.ROM_CORE_MODULES.contains(module.substring(JSModules.INTERNAL_PREFIX.length()))
+            ? module.substring(JSModules.INTERNAL_PREFIX.length()) : module;
         var hint = publicName != null
             ? "require('" + publicName + "/promises')"
             : "the /promises module the object came from";

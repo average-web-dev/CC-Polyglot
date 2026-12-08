@@ -48,6 +48,10 @@ final class GraalKernelModule {
         methods.put("list", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(KernelProcess::info).toList()));
         methods.put("pid", (target, context, args) -> MethodResult.of(process.pid));
         methods.put("handleSignals", (target, context, args) -> {
+            // A hook of the OS: every program can require internal/kernel (#78 was dropped in Phase 18.3).
+            if (!process.isRoot()) {
+                throw new ScriptException("EPERM: operation not permitted, internal/kernel.handleSignals", Map.of("code", "EPERM"));
+            }
             kernel.handleSignals();
             return MethodResult.of();
         });

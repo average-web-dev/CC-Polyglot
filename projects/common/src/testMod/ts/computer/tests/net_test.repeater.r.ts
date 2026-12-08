@@ -8,6 +8,10 @@ import fs from 'fs';
 import service from 'service';
 import { spawnSync } from 'child_process';
 
+// Without the OS (the gametest bios) nobody started the service manager yet: start it in the root process (this test
+// program), as init does at boot. A program like systemctl may not.
+(require('/rom/lib/internal/services') as { startManager(): void }).startManager();
+
 let started = spawnSync('/rom/os/bin/systemctl', ['start', 'rednet-repeat'], { stdio: 'pipe' });
 test.eq(0, started.status, started.stderr);
 test.eq('running', service.status('rednet-repeat').state, 'the service runs');

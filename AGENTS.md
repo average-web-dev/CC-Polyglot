@@ -138,7 +138,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 |---|---|
 | JS machine (Rhino context, safepoint, sandbox) | `projects/core/src/main/java/dev/averagewebdev/ccrhino/core/engine/JSMachine.java` |
 | Kernel (Phase 18.1): per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-rhino.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), Rhino side `core/engine/JSKernelModule.java` (`internal/kernel`), `RhinoProcess.java`, `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `engine/JSKernelModuleTest`, `src/test/ts/stdio/kernel.ts` |
-| GraalJS runtime (Phase 18.2, `-Dcc-rhino.engine=graaljs`): a context per process on a virtual thread from one shared `Engine`; a language-neutral host (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, watchdog, heap guard: no polyglot types) and the JS binding (`GraalJSBinding`, `GraalBridge`, `GraalValues`, `runtime.js`), see Phase 19; the computer thread lends its slot (gate + quiescence); host bridge, values, sandbox options, per-process loop, `internal/kernel` (`spawn` / `waitpid` / `setOutput`), watchdog, heap guard; the JS runtime (`require`, `process`, timers) and the in-game GraalJS bios; packaging (`GraalJSLoader`, option C) | `core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalEngine`, `GraalKernelModule`, `GraalWatchdog`, `HeapGuard`), resources `core/engine/graal/{runtime,bios}.js`, `core/engine/GraalJSLoader.java`; tests `engine/GraalJSProcessTest`, `GraalJSSandboxTest`, `graal/HeapGuardTest`, `graal/GraalJSMachineTest`, engine tests parameterised over both engines (`JSMachineBuilder.build(engine)`), gametest `GraalJS_Test` (`runGametestGraal`, also in CI); process limit `CoreConfig.maxProcesses` |
+| GraalJS runtime (Phase 18.2, `-Dcc-rhino.engine=graaljs`): a context per process on a virtual thread from one shared `Engine`; a language-neutral host (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, watchdog, heap guard: no polyglot types) and the JS binding (`GraalJSBinding`, `GraalBridge`, `GraalValues`, `runtime.js`), see Phase 19; the computer thread lends its slot (gate + quiescence); host bridge, values, sandbox options, per-process loop, `internal/kernel` (`spawn` / `waitpid` / `setOutput`), watchdog, heap guard; the JS runtime (`require`, `process`, timers) and the in-game GraalJS bios; packaging (`GraalJSLoader`, option C) | `core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalEngine`, `GraalKernelModule`, `GraalWatchdog`, `HeapGuard`; ES modules (18.3): `ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`), resources `core/engine/graal/{runtime,bios}.js`, `core/engine/GraalJSLoader.java`; tests `engine/GraalJSProcessTest`, `GraalJSSandboxTest`, `graal/HeapGuardTest`, `graal/GraalJSMachineTest`, `graal/ModuleFileSystemTest`, `graal/GraalJSModulesTest`, engine tests parameterised over both engines (`JSMachineBuilder.build(engine)`), gametest `GraalJS_Test` (`runGametestGraal`, also in CI); process limit `CoreConfig.maxProcesses` |
 | Event loop (timers / IO / microtasks / yields / setImmediate) | `core/engine/EventLoop.java` |
 | Node timers (`setTimeout` & co., #45): native queue + `internal/loop` module, ROM `timers` / `timers/promises` | `core/engine/JSTimers.java`, `JSLoopModule.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
 | Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process` (`run`) | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
@@ -212,28 +212,35 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   (`/rom/lib/events.ts`: the module *is* the class, from `internal/emitter`, with `once`, `on`, `errorMonitor`, …
   as statics), `os` is Node's `os` (`hostname`, `uptime`, `platform`, `type`, `release`, `version`, `arch`, `EOL`,
   `homedir`, `tmpdir`, `constants.signals`), `path` is Node's POSIX `path` (pure TS). `tslib` / `babel-helpers` keep
-  their names. Only ROM library code may import the native `internal/*` modules (e.g. `internal/events` for
-  `queueMicrotask`); **`JSRequire` enforces it** (#78): a module may when it lives in `/rom/lib` **on the ROM mount**
-  (`FileSystem.mountRom` / `isRom`: mount identity, not only the path; `FileSystem.mount` / `mountWritable` refuse any
-  location inside `/rom`, however spelled, so disks and addon peripherals cannot mount there). The OS (`/rom/os`) and
-  the programs (`/rom/bin`, `/rom/os/bin`, `/rom/os/sbin`, `/rom/games`) use the public modules. The caller is the
-  directory its `require` was made for (a closure programs cannot reach); the global `require` (bios, `eval`,
-  `new Function`, `globalThis.require`, the `js` REPL) belongs to no module and is refused too. For everybody else the
-  ids do not exist: they resolve as files on `require.paths` and fail with `MODULE_NOT_FOUND: internal/fs`, like
-  Node's own `internal/*`. `require.uncached` of a ROM library module from other code is served from the cache (it
-  would replay the module's requires in a realm the caller prepared). Native module objects have a null prototype;
-  `babel-helpers`, `tslib` and `internal/async` are frozen (`babel-preset-rhino/helpers.mjs` keeps the self-replacing
-  helpers off the frozen object). **Rule:** ROM library code never hands out its own `require`, and never calls it with
-  ids that come from the caller. Wrappers that resolve user ids (e.g. the REPL) use the global root `require`, which
-  has no ROM rights. The one exception is running and describing programs (`internal/tty`'s job body,
-  `internal/shell/metadata`): they only pass absolute paths they resolved themselves (`findProgram`, `resolveProgram`,
-  `commandAt`), never a bare id, since a bare `internal/loop` from ROM library code would be the native module. The ROM's JS
-  helpers in `/rom/lib/internal` (`internal/program`, `internal/tty`, …) are plain modules: anyone can require them by
-  path, or by the bare name (`internal/program`) when `/rom/lib` is on `require.paths` (ROM programs and ROM tests use
-  them). The `.d.ts` still declare `internal/<name>` (the ROM needs them; the doclet marks them ROM-only), so a
-  program type-checks against them but fails at run time. Engine tests without a ROM (`JSMachineBuilder`) are
-  unrestricted unless they call `restrictInternal()`; `ComputerBootstrap` tests of a native module use the test bios's
-  `requireInternal(id)` (a module it mounts into the ROM at `/rom/lib/test` with `mountRom`).
+  their names. **Every module may require the native `internal/*` modules** (Phase 18.3, decided by the user
+  2026-12-08; this ended #78's ROM-only rule, which `JSRequire` used to enforce): they come before files on
+  `require.paths`, also for programs, `eval` and the REPL. The ROM wrappers stay the public modules, and the `.d.ts`
+  still mark `internal/<name>` as meant for ROM library code. What a native function may do is checked where it
+  acts, for the **calling process** (`Kernel.caller()`: `EventLoop.currentPid` on Rhino, the running `GraalProcess` on
+  GraalJS; `IAPIEnvironment.callingProcess()` for core APIs), failing with an `EPERM` error: `internal/kernel`'s
+  setters, `start` / `attach` / `exit` / `catchSignal` only for the caller and its descendants
+  (`Kernel.mayControl`), `setForeground` only from the TTY's session and for a group of it (`mayControlTty`),
+  `handleSignals` / `onSignal` / `onStateChange` / `setCloner` and `internal/loop.postRoot` root only (so the
+  service manager is started by init, or without the OS by a test's root code: `internal/services.startManager()`),
+  `internal/loop.failContext` / `stopContext` / `continueContext` by `mayControl` on the thread's process,
+  `internal/peripheral.setDeviceFile` / `removeDeviceFile` root only (the OS). `FileSystem.mountRom` / `isRom` still
+  tell the ROM mount apart (`FileSystem.mount` / `mountWritable` refuse any location inside `/rom`). Native module
+  objects have a null prototype; `babel-helpers`, `tslib` and `internal/async` are frozen
+  (`babel-preset-rhino/helpers.mjs` keeps the self-replacing helpers off the frozen object). The ROM's JS helpers in
+  `/rom/lib/internal` (`internal/program`, `internal/tty`, …) are plain modules: anyone can require them by path, or
+  by the bare name (`internal/program`) when `/rom/lib` is on `require.paths` (ROM programs and ROM tests use them).
+  Running and describing programs (`internal/tty`'s job body, `internal/shell/metadata`) pass absolute paths they
+  resolved themselves (`findProgram`, `resolveProgram`, `commandAt`), never a bare id. `ComputerBootstrap` tests of a
+  native module use the test bios's `requireInternal(id)` or plain `require`.
+- GraalJS modules (Phase 18.3): **native ES modules** (`import` / `export`, top-level `await`, `import()`), loaded by
+  GraalJS through a read-only polyglot file system over the computer's mounts (`graal/ModuleFileSystem`,
+  `ModulePath`: `/`-separated computer paths, `?query` = a fresh instance; no host files, no sockets, no other URI
+  schemes). Bare specifiers resolve like `require` (ROM core modules, `node:`, natives as made-up modules
+  `/@native/<id>.js`, `require.paths`); `.mjs` is ESM, `.cjs` CommonJS, a `.js` file is ESM when it has
+  `import`/`export` declarations (`ModuleFormat`, confirmed by parsing). `import` of a CommonJS file goes through a
+  made-up module whose default export is `module.exports` (or its `default` with `__esModule`) and whose named exports
+  are lexed from the source; `require` of an ES module evaluates it synchronously and returns its namespace. The
+  runtime's `main` imports the program. Rhino keeps the CommonJS loader (`JSRequire`).
 - `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
   `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
   state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
@@ -439,11 +446,10 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `readFile` without an encoding returns a `Uint8Array`);
   CC-specific calls (`getDrive`, `getFreeSpace`, …) are extensions.
 - Sandbox: `initSafeStandardObjects` + deny-all `ClassShutter`; the allowed globals are pinned by `JSSandboxTest`.
-  `internal/*` for ROM library code only (#78) is a **hygiene boundary** against accidental use, **not a security
-  boundary** against hostile programs: programs and the ROM share one realm whose built-ins (and the ROM modules'
-  exports objects) are mutable. Example: `rom/lib/peripheral.js` calls `_peripheral.default.call.apply(…)`, so a program
-  that replaces `Function.prototype.apply` receives `internal/peripheral`, `setDeviceFile` included. Closing that needs
-  frozen built-ins (SES-style lockdown), which would break user polyfills: a design decision of its own.
+  On Rhino programs and the ROM share one realm whose built-ins (and the ROM modules' exports objects) are mutable,
+  so the realm is **no security boundary**: rights are checked in Java for the calling process (see above), not by
+  hiding modules. Closing the realm would need frozen built-ins (SES-style lockdown), which would break user
+  polyfills. On GraalJS every process has its own context.
 
 ## Conventions
 

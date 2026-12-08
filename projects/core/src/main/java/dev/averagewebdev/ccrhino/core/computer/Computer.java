@@ -129,6 +129,11 @@ public class Computer {
         executor.queueStop(false, true);
     }
 
+    /** The process calling a native function now (see {@link IAPIEnvironment#callingProcess}). */
+    int callingProcess() {
+        return executor.callingProcess();
+    }
+
     public void queueEvent(String event, @Nullable Object @Nullable [] args) {
         executor.queueEvent(event, args);
     }

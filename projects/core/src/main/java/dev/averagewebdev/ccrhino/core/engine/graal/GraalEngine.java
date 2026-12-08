@@ -71,8 +71,11 @@ public final class GraalEngine {
         }
     }
 
-    /** A new context for one process, with the sandbox's options. {@code out} receives what GraalJS itself prints. */
-    static Context newContext(OutputStream out) {
+    /**
+     * A new context for one process, with the sandbox's options. {@code out} receives what GraalJS itself prints;
+     * {@code modules} is the only file system it sees (the computer's mounts, read-only), for its module loader.
+     */
+    static Context newContext(OutputStream out, org.graalvm.polyglot.io.FileSystem modules) {
         return Context.newBuilder("js")
             .engine(engine())
             .sandbox(SandboxPolicy.TRUSTED)
@@ -82,7 +85,8 @@ public final class GraalEngine {
             .allowHostAccess(HostAccess.NONE)
             .allowHostClassLookup(className -> false)
             .allowHostClassLoading(false)
-            .allowIO(IOAccess.NONE)
+            // No host files and no sockets: modules come from the computer's own file system, read-only.
+            .allowIO(IOAccess.newBuilder().fileSystem(modules).allowHostSocketAccess(false).build())
             .allowCreateThread(false)
             .allowCreateProcess(false)
             .allowNativeAccess(false)
@@ -101,6 +105,8 @@ public final class GraalEngine {
             .option("js.polyglot-evalfile", "false")
             .option("js.java-package-globals", "false")
             .option("js.agent-can-block", "false")
+            // require() of an ES module evaluates a module that re-exports its namespace (GraalJSBinding.importSync).
+            .option("js.esm-eval-returns-exports", "true")
             // The runtime takes Graal.setUnhandledPromiseRejectionHandler and deletes Graal (runtime.js).
             .option("js.graal-builtin", "true")
             .option("js.unhandled-rejections", "handler")

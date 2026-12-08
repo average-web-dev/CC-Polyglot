@@ -265,4 +265,37 @@ class JSKernelModuleTest {
         gameTicks(3);
         assertEquals(List.of("root true process true@1", "native true 1@2", "1 returned@3"), rec.values);
     }
+
+    @Test
+    void a_program_changes_only_its_own_processes() throws Exception {
+        boot("""
+            function attempt(label, fn) {
+                try { fn(); at(label + ' ok'); } catch (e) { at(label + ' ' + e.code); }
+            }
+            var victim = process(['victim'], { session: { tty: 3 } });
+            run(victim, function () { system.sleep(1000); });
+            var intruder = process(['intruder'], { session: { tty: 4 } });
+            run(intruder, function () {
+                var child = process(['child'], { group: true });
+                attempt('own child', function () { kernel.setCwd(child, '/tmp'); kernel.exit(child); });
+                attempt('setCwd', function () { kernel.setCwd(victim, '/tmp'); });
+                attempt('setArgv', function () { kernel.setArgv(victim, ['spoofed']); });
+                attempt('setService', function () { kernel.setService(victim, 'fake'); });
+                attempt('catchSignal', function () { kernel.catchSignal(victim, 'SIGTERM', true); });
+                attempt('exiting', function () { kernel.exiting(victim); });
+                attempt('exit', function () { kernel.exit(victim); });
+                attempt('setForeground', function () { kernel.setForeground(3, kernel.pgid(kernel.self())); });
+                attempt('handleSignals', function () { kernel.handleSignals(); });
+                attempt('onSignal', function () { kernel.onSignal(function () {}); });
+                attempt('setCloner', function () { kernel.setCloner(function (v) { return v; }); });
+                attempt('postRoot', function () { loop.postRoot(function () {}); });
+                at('victim ' + kernel.info(victim).argv.join(' ') + ' ' + kernel.info(victim).cwd + ' fg ' + kernel.foreground(3));
+            });
+            """);
+        assertEquals(List.of(
+            "own child ok@0", "setCwd EPERM@0", "setArgv EPERM@0", "setService EPERM@0", "catchSignal EPERM@0",
+            "exiting EPERM@0", "exit EPERM@0", "setForeground EPERM@0", "handleSignals EPERM@0", "onSignal EPERM@0",
+            "setCloner EPERM@0", "postRoot EPERM@0", "victim victim / fg 1@0", "2 returned@0"
+        ), rec.values);
+    }
 }

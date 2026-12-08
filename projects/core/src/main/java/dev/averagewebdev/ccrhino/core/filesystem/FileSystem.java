@@ -78,8 +78,8 @@ public class FileSystem {
     }
 
     /**
-     * Mount (part of) the ROM: read-only, at {@code /rom} or inside it, where nothing else may be mounted. Code on these
-     * mounts is the ROM's, which the JS engine trusts more than other code (#78; {@link #isRom(String)}).
+     * Mount (part of) the ROM: read-only, at {@code /rom} or inside it, where nothing else may be mounted. Files on these
+     * mounts are the ROM's ({@link #isRom(String)}): GraalJS keeps their parsed sources for every process.
      */
     public synchronized void mountRom(String label, String location, Mount mount) throws FileSystemException {
         Objects.requireNonNull(mount, "mount cannot be null");

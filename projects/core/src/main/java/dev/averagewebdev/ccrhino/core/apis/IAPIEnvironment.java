@@ -52,6 +52,14 @@ public interface IAPIEnvironment {
         queueEvent(Events.name(event), Events.arguments(event));
     }
 
+    /**
+     * The process calling a native function now ({@link dev.averagewebdev.ccrhino.core.kernel.Kernel#caller}), for
+     * functions only the OS (the root process) may call. Without a kernel (tests) the root.
+     */
+    default int callingProcess() {
+        return dev.averagewebdev.ccrhino.core.kernel.Kernel.ROOT;
+    }
+
     void setPeripheralChangeListener(@Nullable IPeripheralChangeListener listener);
 
     @Nullable

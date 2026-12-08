@@ -110,6 +110,9 @@ final class GraalProcess implements ProcessRuntime {
         }
     }
 
+    /** The process whose thread is the current one (see {@link GraalJSMachine#callerPid}). */
+    private static final ThreadLocal<GraalProcess> CURRENT = new ThreadLocal<>();
+
     final GraalJSMachine machine;
     final int pid;
     final int ppid;
@@ -196,7 +199,13 @@ final class GraalProcess implements ProcessRuntime {
 
     // ── The loop ────────────────────────────────────────────────────────────────────
 
+    /** The process running on the current thread, or {@code null} (the computer thread, the server's main thread). */
+    static @Nullable GraalProcess current() {
+        return CURRENT.get();
+    }
+
     private void run() {
+        CURRENT.set(this);
         var code = 0;
         try {
             // Creating a context is work of the computer too: only in its slot, holding its permit.

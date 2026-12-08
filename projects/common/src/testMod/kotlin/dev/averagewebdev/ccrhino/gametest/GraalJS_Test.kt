@@ -50,8 +50,11 @@ class GraalJS_Test {
             computer = start(
                 helper,
                 """
-                const system = require('internal/system');
-                console.log('hello from startup.js on computer', system.getComputerID(), 'as process', process.pid);
+                // An ES module (Phase 18.3), read from the computer's own drive; the native module through its ES face.
+                import system, { getComputerID } from 'internal/system';
+                console.log('hello from startup.js on computer', getComputerID(), 'as process', process.pid);
+                await new Promise(resolve => setTimeout(resolve, 50));
+                console.log('top-level await done', getComputerID === system.getComputerID);
                 setTimeout(() => { process.exitCode = 7; }, 100);
                 """.trimIndent(),
             )
@@ -65,6 +68,7 @@ class GraalJS_Test {
             for (expected in listOf(
                 "CC: Rhino on GraalJS",
                 "hello from startup.js on computer ${computer.id} as process 1",
+                "top-level await done true",
                 "/startup.js finished (exit code 7)",
             )) {
                 if (!screen.contains(expected)) helper.fail("Expected '$expected' on the screen:\n$screen")

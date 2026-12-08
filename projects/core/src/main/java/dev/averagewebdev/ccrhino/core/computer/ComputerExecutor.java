@@ -304,6 +304,12 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         }
     }
 
+    /** The process calling a native function now ({@link Kernel#caller}), the root without a kernel. */
+    int callingProcess() {
+        var kernel = this.kernel;
+        return kernel == null ? Kernel.ROOT : kernel.caller();
+    }
+
     /**
      * Queue an event if the computer is on.
      *

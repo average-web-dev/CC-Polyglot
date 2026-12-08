@@ -156,6 +156,6 @@ interface InternalLoopModule {
     postRoot(fn: () => void): void;
 }
 
-/** ROM library code only (`/rom/lib`): programs cannot require it (#78). */
+/** Meant for ROM library code (`/rom/lib`); programs use the public modules. */
 declare function require(id: "internal/loop"): InternalLoopModule;
 declare module "internal/loop" { const loop: InternalLoopModule; export = loop; }

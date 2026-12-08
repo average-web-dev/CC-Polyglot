@@ -190,3 +190,29 @@ eq(kernel.foreground(id), unstarted.pgid, 'its new session controls the TTY');
 jobs.discardJob(unstarted);
 eq(kernel.foreground(id), undefined, 'discarded: the TTY is free again');
 eq(kernel.pids().includes(unstarted.id), false);
+
+// ── Every program may require internal/kernel (#78 is gone): the kernel checks the caller's rights ─────────────────
+
+fs.writeFileSync('/progs/intruder.js', `
+var kernel = require('internal/kernel');
+var peripheral = require('internal/peripheral');
+var fs = require('fs');
+var results = [];
+function attempt(label, fn) {
+    try { fn(); results.push(label + ' ok'); } catch (e) { results.push(label + ' ' + e.code); }
+}
+attempt('setCwd of the root', function () { kernel.setCwd(0, '/tmp'); });
+attempt('exit of the parent', function () { kernel.exit(process.ppid); });
+attempt('own cwd', function () { kernel.setCwd(process.pid, '/'); });
+attempt('handleSignals', function () { kernel.handleSignals(); });
+attempt('setDeviceFile', function () { peripheral.setDeviceFile('monitor9', '{}'); });
+attempt('removeDeviceFile', function () { peripheral.removeDeviceFile('monitor0'); });
+fs.writeFileSync('/progs/intruder.out', results.join(','));
+`);
+let intruder = spawn('/progs/intruder.js', [], { stdio: 'ignore' });
+eq(waitExit(intruder), 0);
+eq(fs.readFileSync('/progs/intruder.out', 'utf8'), [
+    'setCwd of the root EPERM', 'exit of the parent EPERM', 'own cwd ok', 'handleSignals EPERM', 'setDeviceFile EPERM',
+    'removeDeviceFile EPERM',
+].join(','));
+eq(kernel.info(0)?.cwd, '/', 'the root is untouched');

@@ -185,8 +185,8 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
     matches(throws(() => require(name)).message, new RegExp('MODULE_NOT_FOUND: ' + name), name);
 }
 
-// The native modules are for ROM library code only (#78): a program (this test is one) does not find them, whichever
-// require it uses, while the ROM's own libraries still do.
+// The native modules are meant for ROM library code, but every module may require them (Phase 18.3 dropped #78): the
+// native functions that change other processes or the OS check the caller's rights instead (stdio/kernel.ts).
 const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
     'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async', 'internal/kernel'];
 const globalRequires: [string, typeof require][] = [
@@ -195,17 +195,14 @@ const globalRequires: [string, typeof require][] = [
     ['globalThis', (globalThis as unknown as { require: typeof require }).require],
 ];
 for (const name of natives) {
-    matches(throws(() => require(name)).message, new RegExp('^MODULE_NOT_FOUND: ' + name + '$'), name);
-    matches(throws(() => require.resolve(name)).message, /^MODULE_NOT_FOUND/, 'resolve ' + name);
-    matches(throws(() => require.uncached(name)).message, /^MODULE_NOT_FOUND/, 'uncached ' + name);
-    for (const [how, globalRequire] of globalRequires) {
-        matches(throws(() => globalRequire(name)).message, /^MODULE_NOT_FOUND/, how + ' require ' + name);
-    }
-    eq(typeof requireInternal(name), 'object', name + ' from ROM library code');
+    // Compared with ===: eq would print the modules, and a null-prototype object has no string form.
+    eq(require(name) === requireInternal(name), true, name);
+    eq(require.resolve(name), name, 'resolve ' + name);
+    eq(require.uncached(name) === require(name), true, 'uncached ' + name);
+    for (const [how, globalRequire] of globalRequires) eq(globalRequire(name) === require(name), true, how + ' require ' + name);
 }
-// A program cannot run a ROM library module afresh (it would replay the module's requires): it gets the cached one.
-eq(require.uncached('/rom/lib/fs'), require('fs'), 'uncached ROM library module');
-eq(require.uncached('fs'), require('fs'), 'uncached ROM core module');
+// A ROM library module runs afresh for require.uncached like any other module.
+eq(require.uncached('/rom/lib/path') === require('path'), false, 'uncached ROM library module');
 // The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path or, with /rom/lib
 // on require.paths, by their bare name, as the ROM's programs do.
 const program = require('/rom/lib/internal/program') as { keepAlive: unknown };

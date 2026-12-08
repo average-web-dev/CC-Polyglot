@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.engine.graal;
 
 import dev.averagewebdev.ccrhino.api.scripting.Events;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.core.engine.JSModules;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.kernel.Signal;
@@ -24,6 +25,7 @@ import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +35,14 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * The JavaScript binding of a process: its GraalJS context, {@code runtime.js} (the globals and the loop's entry
- * points), the host functions {@code runtime.js} calls, the CommonJS loader, and the host bridge ({@link GraalBridge},
+ * points), the host functions {@code runtime.js} calls, the module loaders, and the host bridge ({@link GraalBridge},
  * {@link GraalValues}). Everything language-neutral (the thread, the loop, parking, the permit, signals, timers) is the
  * host's, {@link GraalProcess}; this class only translates.
+ * <p>
+ * Modules (Phase 18.3, decided by the user on 2026-12-08: native ES modules): {@code import} is GraalJS's own ES module
+ * loader, reading through the process's {@link ModuleFileSystem} (the computer's mounts, read-only), which resolves
+ * bare specifiers and hands out ES module faces for native modules and CommonJS files ({@link ModuleFormat}).
+ * {@code require} is the CommonJS loader of {@code runtime.js}; it loads an ES module through {@link #importSync}.
  */
 final class GraalJSBinding implements GuestRuntime {
     private static final Logger LOG = LoggerFactory.getLogger(GraalJSBinding.class);
@@ -46,8 +53,15 @@ final class GraalJSBinding implements GuestRuntime {
     private static volatile @Nullable Source runtimeSource;
     private static volatile @Nullable Source babelHelpersSource;
 
+    /** Where the ES module faces of the native modules live ({@code /@native/internal/fs.js}). */
+    private static final String NATIVE_DIR = "@native/";
+
     private final GraalProcess process;
     private final GraalJSMachine machine;
+    private final ModuleFileSystem modules;
+    private final Map<String, String> nativeFaces = new HashMap<>();
+    private final Map<String, ModuleFormat.Kind> kinds = new HashMap<>();
+    private int freshImports;
     private volatile @Nullable Context context;
     private @Nullable GraalBridge bridge;
     private @Nullable Value babelHelpers;
@@ -55,6 +69,22 @@ final class GraalJSBinding implements GuestRuntime {
     GraalJSBinding(GraalProcess process) {
         this.process = process;
         machine = process.machine;
+        modules = new ModuleFileSystem(machine.fileSystem(), new ModuleFileSystem.Resolver() {
+            @Override
+            public @Nullable String bare(String specifier) {
+                return resolveBare(specifier);
+            }
+
+            @Override
+            public @Nullable String generated(String path) {
+                return nativeFace(path);
+            }
+
+            @Override
+            public byte[] source(String path, byte[] bytes) {
+                return esmSource(path, bytes);
+            }
+        });
     }
 
     /** The host bridge, once the context exists. */
@@ -70,7 +100,7 @@ final class GraalJSBinding implements GuestRuntime {
 
     @Override
     public void create() {
-        var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + process.pid));
+        var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + process.pid), modules);
         var runtime = context.eval(runtimeSource()).execute(host());
         bridge = new GraalBridge(process, runtime);
     }
@@ -174,64 +204,152 @@ final class GraalJSBinding implements GuestRuntime {
 
     // ── Modules ─────────────────────────────────────────────────────────────────────
 
+    /** The modules runtime.js implements itself. */
+    private static final Set<String> ENGINE_MODULES = Set.of("internal/events", "internal/events/promises", "internal/loop");
+
+    private boolean isNative(String id) {
+        return machine.isNativeModule(id) || ENGINE_MODULES.contains(id);
+    }
+
+    /**
+     * {@code require}: resolve {@code id} for a module in {@code dir}: {@code {native}} for a native module, otherwise
+     * {@code {path, dir}}. Every module may require the native ones (Phase 18.3 dropped #78).
+     */
     private Value resolve(String id, String dir, Value paths) {
         var bridge = requireBridge();
         var result = new HashMap<String, Object>();
-        if (machine.isNativeModule(id)) {
+        if (isNative(id)) {
             result.put("native", id);
             return bridge.values.toJs(result, false);
         }
-        var resolved = resolvePath(id, dir, paths);
-        if (!exists(resolved)) throw moduleNotFound(id);
-        var directory = FileSystem.getDirectory(resolved);
-        result.put("path", "/" + resolved);
-        result.put("dir", "/" + directory);
+        if (JSModules.missingHardware(id, machine::isNativeModule)) throw moduleNotFound(id);
+        var resolved = resolveFile(id, dir, strings(paths), true);
+        if (resolved == null) throw moduleNotFound(id);
+        var file = resolved.computerPath();
+        result.put("path", "/" + file);
+        result.put("dir", "/" + FileSystem.getDirectory(file));
         return bridge.values.toJs(result, false);
     }
 
-    private String resolvePath(String id, String dir, Value paths) {
-        var core = romCoreModule(id);
-        if (core != null) return addJsExtension(normalize(core));
-        if (id.startsWith("./") || id.startsWith("../")) return addJsExtension(normalize(dir.isEmpty() ? id : dir + "/" + id));
-        if (id.startsWith("/")) return addJsExtension(normalize(id));
-        for (long i = 0; i < paths.getArraySize(); i++) {
-            var candidate = addJsExtension(normalize(paths.getArrayElement(i).asString() + "/" + id));
-            if (exists(candidate)) return candidate;
+    /**
+     * The module file {@code id} names for a module in {@code dir}: a ROM core module, a path relative to {@code dir}
+     * or absolute, or a name on {@code paths} ({@code require.paths}); with {@code rootFallback} (CommonJS, as on
+     * Rhino) a bare name nowhere on them is looked up at the root.
+     */
+    private @Nullable ModulePath resolveFile(String id, String dir, List<String> paths, boolean rootFallback) {
+        var core = JSModules.romCoreModule(id);
+        if (core != null) return locate(core);
+        if (id.equals(".") || id.equals("..") || id.startsWith("./") || id.startsWith("../")) return locate("/" + dir + "/" + id);
+        if (id.startsWith("/")) return locate(id);
+        for (var path : paths) {
+            var found = locate(path + "/" + id);
+            if (found != null) return found;
         }
-        return addJsExtension(normalize(id));
+        return rootFallback ? locate("/" + id) : null;
     }
 
-    private static final Set<String> ROM_CORE_MODULES = Set.of(
-        "console", "process", "util", "readline", "readline/promises", "timers", "timers/promises", "tty", "term",
-        "dgram", "dns", "dns/promises", "rednet", "rednet/promises", "gps", "gps/promises",
-        "child_process", "config", "os", "events", "path", "geometry", "color", "image",
-        "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
-        "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
-        "parallel", "parallel/promises", "async", "service", "service/promises",
-        "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises",
-        "audio", "audio/promises", "audio/dfpwm"
-    );
-
-    private static @Nullable String romCoreModule(String id) {
-        var name = id.startsWith("node:") ? id.substring("node:".length()) : id;
-        return ROM_CORE_MODULES.contains(name) ? "/rom/lib/" + name : null;
-    }
-
-    private static String addJsExtension(String path) {
-        return FileSystem.getName(path).contains(".") ? path : path + ".js";
-    }
-
-    private static String normalize(String path) {
-        return FileSystem.sanitizePath(path, false);
-    }
-
-    private boolean exists(String path) {
-        var fileSystem = machine.fileSystem();
-        if (fileSystem == null) return false;
+    private @Nullable ModulePath locate(String path) {
         try {
-            return fileSystem.exists(path);
+            return modules.locate((ModulePath) ModulePath.of(path).normalize());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** {@code import}: the absolute path of a bare specifier, or {@code null} (see {@link ModuleFileSystem.Resolver#bare}). */
+    private @Nullable String resolveBare(String specifier) {
+        if (isNative(specifier)) return "/" + NATIVE_DIR + specifier + ".js";
+        if (JSModules.missingHardware(specifier, machine::isNativeModule)) return null;
+        var resolved = resolveFile(specifier, "", modulePaths(), false);
+        return resolved == null ? null : resolved.toString();
+    }
+
+    /** {@code require.paths} as it is now. */
+    private List<String> modulePaths() {
+        var bridge = this.bridge;
+        return bridge == null ? List.of("/rom/lib") : strings(bridge.runtime.getMember("paths").execute());
+    }
+
+    private static List<String> strings(Value array) {
+        if (!array.hasArrayElements()) return List.of();
+        var out = new ArrayList<String>();
+        for (long i = 0; i < array.getArraySize(); i++) {
+            var element = array.getArrayElement(i);
+            out.add(element.isString() ? element.asString() : element.toString());
+        }
+        return out;
+    }
+
+    /** The ES module face of the native module at {@code path} ({@code @native/internal/fs.js}), or {@code null}. */
+    private @Nullable String nativeFace(String path) {
+        if (!path.startsWith(NATIVE_DIR) || !path.endsWith(".js")) return null;
+        var id = path.substring(NATIVE_DIR.length(), path.length() - ".js".length());
+        if (!isNative(id)) return null;
+        var face = nativeFaces.get(id);
+        if (face == null) {
+            var module = nativeModule(id);
+            face = ModuleFormat.nativeFace(id, module.getMemberKeys());
+            nativeFaces.put(id, face);
+        }
+        return face;
+    }
+
+    /** What the ES module loader reads from a file: an ES module as it is, a CommonJS module as its face. */
+    private byte[] esmSource(String path, byte[] bytes) {
+        if (path.endsWith(".json")) return bytes;
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        if (kindOf(path, text) == ModuleFormat.Kind.ESM) return bytes;
+        var face = ModuleFormat.commonJsFace("/" + path, ModuleFormat.exportNames(text));
+        return face.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** {@code require}: whether the file at {@code path} is an ES module. */
+    private boolean isEsm(String path) {
+        var normalized = JSModules.normalize(path);
+        return kindOf(normalized, readText(normalized)) == ModuleFormat.Kind.ESM;
+    }
+
+    /**
+     * Whether the file at {@code path} is an ES module or CommonJS: its extension, else its syntax. A source with
+     * {@code import} / {@code export} declarations that does not compile as a CommonJS module is an ES module.
+     */
+    private ModuleFormat.Kind kindOf(String path, String text) {
+        var kind = ModuleFormat.byExtension(path);
+        if (kind != null) return kind;
+        // The same file may be edited between two loads.
+        var key = path + '\0' + text.length() + '\0' + text.hashCode();
+        kind = kinds.get(key);
+        if (kind == null) {
+            kind = ModuleFormat.Kind.COMMONJS;
+            if (ModuleFormat.mayBeEsm(text)) {
+                try {
+                    Objects.requireNonNull(context).parse(ModuleSources.module("/" + path, text, isRom(path)));
+                } catch (PolyglotException e) {
+                    if (!e.isSyntaxError()) throw e;
+                    kind = ModuleFormat.Kind.ESM;
+                }
+            }
+        }
+        kinds.put(key, kind);
+        return kind;
+    }
+
+    private boolean isRom(String path) {
+        var fileSystem = machine.fileSystem();
+        try {
+            return fileSystem != null && fileSystem.isRom(path);
         } catch (FileSystemException e) {
             return false;
+        }
+    }
+
+    private String readText(String path) {
+        var fileSystem = machine.fileSystem();
+        if (fileSystem == null) throw moduleNotFound(path);
+        try (var wrapper = fileSystem.openForRead(path)) {
+            return new String(Channels.newInputStream(wrapper.get()).readAllBytes(), StandardCharsets.UTF_8);
+        } catch (FileSystemException | IOException e) {
+            throw moduleNotFound("/" + path);
         }
     }
 
@@ -239,18 +357,22 @@ final class GraalJSBinding implements GuestRuntime {
         return requireBridge().error("Error", "MODULE_NOT_FOUND: " + id, Map.of("code", "MODULE_NOT_FOUND"));
     }
 
+    /** A CommonJS module's function: {@code (module, exports, require, __filename, __dirname)}. */
     private Value compile(String path) {
-        var fileSystem = machine.fileSystem();
-        if (fileSystem == null) throw moduleNotFound(path);
-        String source;
-        try (var wrapper = fileSystem.openForRead(normalize(path))) {
-            source = new String(Channels.newInputStream(wrapper.get()).readAllBytes(), StandardCharsets.UTF_8);
-        } catch (FileSystemException | IOException e) {
-            throw moduleNotFound(path);
-        }
-        // The header is on the first source line, so line numbers in errors match the file.
-        var wrapped = "(function (module, exports, require, __filename, __dirname) {" + source + "\n})";
-        return Objects.requireNonNull(context).eval(Source.newBuilder("js", wrapped, path).buildLiteral());
+        var normalized = JSModules.normalize(path);
+        var text = readText(normalized);
+        return Objects.requireNonNull(context).eval(ModuleSources.module(path, text, isRom(normalized)));
+    }
+
+    /**
+     * {@code require} of an ES module: link and run it now (not in a later job), and return its namespace. With
+     * {@code fresh}, another instance of it ({@code ?fresh=n}, as Node's queries): {@code require.uncached}.
+     */
+    private Value importSync(String path, boolean fresh) {
+        var specifier = fresh ? path + ModulePath.QUERY + "fresh=" + ++freshImports : path;
+        var source = Source.newBuilder("js", "import * as ns from " + ModuleFormat.quote(specifier) + ";\nexport { ns };\n", "require.mjs")
+            .mimeType("application/javascript+module").buildLiteral();
+        return Objects.requireNonNull(context).eval(source).getMember("ns");
     }
 
     private Value nativeModule(String name) {
@@ -346,6 +468,8 @@ final class GraalJSBinding implements GuestRuntime {
         }));
         host.put("resolve", fn(args -> resolve(args[0].asString(), args[1].asString(), args[2])));
         host.put("compile", fn(args -> compile(args[0].asString())));
+        host.put("isEsm", fn(args -> isEsm(args[0].asString())));
+        host.put("importSync", fn(args -> importSync(args[0].asString(), args[1].asBoolean())));
         host.put("native", fn(args -> nativeModule(args[0].asString())));
         host.put("catchSignal", fn(args -> {
             process.catchSignal(args[0].asString(), args[1].asBoolean());

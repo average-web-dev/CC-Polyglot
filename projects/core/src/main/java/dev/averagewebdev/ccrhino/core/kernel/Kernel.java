@@ -86,6 +86,7 @@ public final class Kernel {
     private boolean signalsHandled;
     private @Nullable IntConsumer stateListener;
     private @Nullable IMachine machine;
+    private IntSupplier caller = () -> ROOT;
 
     /** A kernel without a screen (tests): TTY 0 means no TTY. */
     public Kernel() {
@@ -137,6 +138,55 @@ public final class Kernel {
 
     public CpuPermit permit() {
         return permit;
+    }
+
+    // ── Rights ─────────────────────────────────────────────────────────────────────
+
+    /**
+     * How the engine tells which process is calling (the pid of the running code). Native functions every program can
+     * reach check the caller's rights with it ({@link #mayControl}, {@link #mayControlTty}): the {@code internal/*}
+     * modules are no boundary (#78 was dropped in Phase 18.3).
+     */
+    public void setCaller(IntSupplier caller) {
+        this.caller = caller;
+    }
+
+    /** The process whose code is running now ({@link #ROOT} when the engine does not say). */
+    public int caller() {
+        return caller.getAsInt();
+    }
+
+    /**
+     * Whether {@code caller} may change the process {@code pid} (start, attach, end it, set its fields): it is the
+     * root, the process itself, or one of its ancestors (as a parent waits for and reaps its children). An unknown
+     * {@code pid} is no one's: changing it does nothing.
+     */
+    public synchronized boolean mayControl(int caller, int pid) {
+        if (caller == ROOT || caller == pid) return true;
+        var process = lookup(pid);
+        if (process == null) return true;
+        // The parent may have ended (its own pid is not in the table any more): its supervisor still reaps the child.
+        for (var depth = 0; process != null && process.pid() != ROOT && depth < table.size() + created.size(); depth++) {
+            if (process.ppid() == caller) return true;
+            process = lookup(process.ppid());
+        }
+        return false;
+    }
+
+    /**
+     * Whether {@code caller} may make {@code pgid} the foreground group of {@code tty} (tcsetpgrp): it is the root, a
+     * member of the session that controls the TTY, or an ancestor of that session's leader (which set the session up);
+     * and the group belongs to that session.
+     */
+    public synchronized boolean mayControlTty(int caller, int tty, int pgid) {
+        var state = control.get(tty);
+        if (state == null || caller == ROOT) return true;
+        var process = lookup(caller);
+        var member = process != null && process.sid() == state.session;
+        if (!member && !mayControl(caller, state.session)) return false;
+        for (var other : table.values()) if (other.pgid() == pgid && other.sid() != state.session) return false;
+        for (var other : created.values()) if (other.pgid() == pgid && other.sid() != state.session) return false;
+        return true;
     }
 
     // ── The process table ──────────────────────────────────────────────────────────
