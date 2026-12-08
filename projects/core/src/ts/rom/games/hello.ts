@@ -8,10 +8,12 @@
 
 import system from 'system';
 import { CSI } from '/rom/lib/tty';
+import { ColorIndex } from '/rom/lib/term';
 import { defineCommand } from 'util';
 
-/** Terminal colours 1-6 (red, brown, green, cyan, blue, purple). */
-const RAINBOW = [1, 3, 2, 6, 4, 5];
+const RAINBOW = [
+    ColorIndex.RED, ColorIndex.BROWN, ColorIndex.GREEN, ColorIndex.CYAN, ColorIndex.BLUE, ColorIndex.PURPLE,
+];
 
 export const command = defineCommand({
     name: 'hello',
