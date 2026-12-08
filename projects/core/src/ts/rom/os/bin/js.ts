@@ -13,13 +13,16 @@
 // The evaluation is internal/repl's: every input runs as a function, so it may call blocking APIs; a promise result is
 // waited for and its value shown. The input runs in a thread of its own, so Ctrl+C stops it where it blocks (a
 // `sleep`, a peripheral call, a pending promise) and returns to the prompt; code that never blocks (`while (true) {}`)
-// cannot be interrupted, as input only arrives between the computer's events. History is kept in ~/.js_history.
+// cannot be interrupted, as input only arrives between the computer's events. Programs the input started are ended
+// first (their supervisors run in its thread). Lines typed while an input runs wait for it (type-ahead); Ctrl+C drops
+// them. History is kept in ~/.js_history.
 
 import fs from 'fs';
 import os from 'os';
 import parallel from 'parallel';
 import asyncMod from 'async';
 import readline from 'readline';
+import system from 'system';
 import util from 'util';
 import { Key } from '/rom/lib/tty';
 import { resolve } from '/rom/lib/resolve';
@@ -43,6 +46,8 @@ const HELP = [
 ].join('\n');
 
 const HISTORY_SIZE = 100;
+/** How long the programs an interrupted input started get to end, per signal. */
+const CHILD_GRACE_TICKS = 20;
 
 type Outcome = { value: unknown } | { error: unknown } | { interrupted: true };
 
@@ -60,6 +65,31 @@ function loadHistory(file: string): string[] {
     }
 }
 
+/** The programs the REPL itself started (ppid = its pid). */
+function childPids(): number[] {
+    return system.processes().filter((p) => p.ppid === process.pid).map((p) => p.pid);
+}
+
+/**
+ * End the programs an input started (child_process.run, execSync, spawnSync, …), before its thread is stopped: their
+ * supervisors run in that thread and must see them end to clean up. SIGINT first, then SIGKILL; leaves `before` alone.
+ */
+function endChildren(before: Set<number>): void {
+    let started = () => childPids().filter((pid) => !before.has(pid));
+    for (let signal of ['SIGINT', 'SIGKILL'] as const) {
+        let left = started();
+        if (left.length === 0) return;
+        for (let pid of left) {
+            try {
+                process.kill(pid, signal);
+            } catch {
+                // Ended meanwhile.
+            }
+        }
+        for (let tick = 0; tick < CHILD_GRACE_TICKS && started().length > 0; tick++) system.sleep(1);
+    }
+}
+
 export function main(argv: string[]): void {
     command.parse(argv);
     let colors = process.stdout.isTTY && process.stdout.hasColors();
@@ -71,6 +101,10 @@ export function main(argv: string[]): void {
     let session: string[] = [];
     /** Stops the running input, while there is one. */
     let interrupt: (() => void) | undefined;
+    /** Lines typed (or piped) while an input runs, handled after it. */
+    let pending: string[] = [];
+    /** The input ended (Ctrl+D, end of a pipe) while an input ran: exit once it and the pending lines are done. */
+    let exitAfterRun = false;
     let historyFile = resolve(os.homedir(), '.js_history');
 
     let rl = readline.createInterface({
@@ -91,6 +125,7 @@ export function main(argv: string[]): void {
     });
 
     let prompt = () => {
+        if (exitAfterRun) return;
         rl.setPrompt(buffer === '' ? '> ' : '... ');
         rl.prompt();
     };
@@ -98,9 +133,14 @@ export function main(argv: string[]): void {
     /** Run an input in a thread of its own, so that Ctrl+C can stop it; a promise result is waited for. */
     let evaluate = (code: string): Outcome => {
         let outcome: Outcome = { interrupted: true };
+        let requested = false;
         let stop!: () => void;
         let stopped = new Promise<void>((done) => { stop = done; });
-        interrupt = stop;
+        let children = new Set(childPids());
+        interrupt = () => {
+            requested = true;
+            stop();
+        };
         try {
             parallel.waitForAny(() => {
                 try {
@@ -109,11 +149,16 @@ export function main(argv: string[]): void {
                 } catch (error) {
                     outcome = { error };
                 }
-            }, () => asyncMod.unwrap(stopped));
+            }, () => {
+                asyncMod.unwrap(stopped);
+                endChildren(children);
+            });
         } finally {
             interrupt = undefined;
+            // A stopped input never adopted the globals it created.
+            repl.settle();
         }
-        return outcome;
+        return requested ? { interrupted: true } : outcome;
     };
 
     let runInput = (code: string) => {
@@ -131,8 +176,9 @@ export function main(argv: string[]): void {
     };
 
     let dotCommand = (line: string) => {
-        let [name, ...rest] = line.split(/\s+/);
-        let file = rest.join(' ');
+        let match = /^(\S+)\s*(.*)$/.exec(line)!;
+        let name = match[1]!;
+        let file = match[2]!;
         switch (name) {
             case '.exit':
                 return rl.close();
@@ -179,7 +225,7 @@ export function main(argv: string[]): void {
         prompt();
     };
 
-    rl.on('line', (line: string) => {
+    let handleLine = (line: string) => {
         interrupted = false;
         if (buffer === '' && line.trim().startsWith('.')) return dotCommand(line.trim());
         if (line.trim() === '.break') {
@@ -197,10 +243,22 @@ export function main(argv: string[]): void {
         buffer = '';
         runInput(code);
         prompt();
+    };
+
+    rl.on('line', (line: string) => {
+        // The line listener runs again for a line typed while an input blocks: keep it for later (type-ahead).
+        if (interrupt !== undefined) {
+            pending.push(line);
+            return;
+        }
+        handleLine(line);
+        while (pending.length > 0) handleLine(pending.shift()!);
+        if (exitAfterRun) process.exit();
     });
 
     rl.on('SIGINT', () => {
         if (interrupt !== undefined) {
+            pending = [];
             process.stdout.write('^C\n');
             return interrupt();
         }
@@ -217,7 +275,10 @@ export function main(argv: string[]): void {
         prompt();
     });
 
-    rl.on('close', () => process.exit());
+    rl.on('close', () => {
+        if (interrupt === undefined) process.exit();
+        exitAfterRun = true;
+    });
 
     console.log(`Welcome to the JavaScript REPL (Rhino). Type ".help" for more information.`);
     prompt();

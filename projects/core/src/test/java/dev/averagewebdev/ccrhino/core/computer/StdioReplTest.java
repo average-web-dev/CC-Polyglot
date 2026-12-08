@@ -86,8 +86,7 @@ class StdioReplTest {
             h.enter("missing + 1");
             h.waitForText("Uncaught ReferenceError");
             waitForPrompt(h);
-            h.enter("answer");
-            waitForLine(h, "42");
+            eval(h, "answer", "42");
             h.enter("Promise.resolve('settled')");
             waitForLine(h, "'settled'");
             h.enter("Promise.reject(new Error('refused'))");
@@ -189,11 +188,57 @@ class StdioReplTest {
                 eval(h, "before + 1", "2");
             }
 
+            // A program the input runs is ended first, so nothing is left behind.
+            h.enter("require('child_process').execSync('sleep 100')");
+            h.ticks(10);
+            h.ctrl('C');
+            h.waitForText("Script execution was interrupted by Ctrl+C");
+            waitForPrompt(h);
+            eval(h, "require('system').processes().filter(p => p.ppid === process.pid"
+                + " || /sleep/.test(p.argv.join(' '))).length", "0");
+
             // On an empty line Ctrl+C asks, a second time it exits.
             h.ctrl('C');
             h.waitForText("(To exit, press Ctrl+C again");
             waitForPrompt(h);
             h.ctrl('C');
+            waitForShell(h, "/");
+        }
+    }
+
+    /** Lines typed while an input runs wait for it; Ctrl+C drops them; piped input ends only after the last input. */
+    @Test
+    void type_ahead_and_piped_input() {
+        try (var h = TerminalHarness.boot(files())) {
+            waitForShell(h, "/");
+            start(h);
+            h.enter("require('system').sleep(20); 'slow'");
+            h.enter("'typed ahead'");
+            waitForLine(h, "'slow'");
+            waitForLine(h, "'typed ahead'");
+            waitForPrompt(h);
+
+            h.enter("console.clear()");
+            h.waitFor("a cleared screen", x -> x.line(0).equals("undefined") && x.line(1).equals(">"));
+            h.enter("require('system').sleep(100000)");
+            h.ticks(3);
+            h.enter("'dropped'");
+            h.ctrl('C');
+            h.waitForText("Script execution was interrupted by Ctrl+C");
+            waitForPrompt(h);
+            eval(h, "'still interruptible'", "'still interruptible'");
+            h.enter("require('system').sleep(100000)");
+            h.ticks(3);
+            h.ctrl('C');
+            h.waitForText("Script execution was interrupted by Ctrl+C");
+            waitForPrompt(h);
+            for (var y = 0; y < 19; y++) assertNotEquals("'dropped'", h.line(y), "a dropped line ran");
+            h.enter(".exit");
+            waitForShell(h, "/");
+
+            h.enter("clear");
+            h.enter("echo \"require('system').sleep(5); 'piped' + 1\" | js");
+            h.waitForText("'piped1'");
             waitForShell(h, "/");
         }
     }

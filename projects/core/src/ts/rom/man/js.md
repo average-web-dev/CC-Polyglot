@@ -5,8 +5,13 @@ last statement is printed with `util.inspect` and kept in `_`, an error in `_err
 value printed. Blocking calls (`require('system').sleep(20)`, peripherals, `turtle.dig()`) work anywhere.
 
 Variables, functions and `let` / `const` declarations stay for the following lines, in the REPL's own scope: they are
-not globals, and other programs never see them. `const` can be assigned again there. `require('./x')` loads from the
-working directory. The input runs as it is, without Babel: `class` and `async` / `await` do not work.
+not globals, and other programs never see them; neither do new names assigned without a declaration (`x = 1`).
+Assigning a global that exists already (`console = 1`, `Math.PI = 3`) changes it, though, for every program of the
+computer. `const` can be assigned again in the REPL. `require('./x')` loads from the working directory. The input runs
+as it is, without Babel: `class` and `async` / `await` do not work.
+
+Lines typed while an input runs wait for it. An error thrown later by a callback an input left behind (a
+`setTimeout`, an event listener) ends `js`, as it would end any program.
 
 ## Commands
 
@@ -16,8 +21,9 @@ working directory. The input runs as it is, without Babel: `class` and `async` /
 ## Keys
 
 Tab completes names, properties after a `.` and module names in `require('`. Up and Down browse the history, which is
-kept in `~/.js_history`. Ctrl+C clears the line, or stops an input that blocks (a `sleep`, a pending promise); twice
-on an empty line it exits, as Ctrl+D does. A loop that never blocks (`while (true) {}`) cannot be stopped, as keys
+kept in `~/.js_history`. Ctrl+C clears the line, or stops an input that blocks (a `sleep`, a pending promise, a
+program it runs, which is ended first) and drops the lines typed meanwhile; twice on an empty line it exits, as
+Ctrl+D does. A loop that never blocks (`while (true) {}`) cannot be stopped, as keys
 only arrive between the computer's events: after a few seconds the computer stops with "Too long without yielding".
 
 There is no `node` command; an entry `"node": "js"` in the `aliases` of /etc/bash.json adds one.

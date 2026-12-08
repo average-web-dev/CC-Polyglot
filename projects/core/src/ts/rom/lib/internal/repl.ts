@@ -8,8 +8,8 @@
 // statement may call blocking APIs. The REPL's variables live in a scope object of their own, not on the global
 // object (which every program of the computer shares): the body runs inside `with (scope) { … }`, its top-level
 // declarations are rewritten so that they land in the scope (`let` / `const` → `var` with the name created in the
-// scope first, `function f() {}` → `;(f = function f() {}, void 0);`), and globals that an assignment to an
-// undeclared name created are moved into the scope after each input. The value of the last statement is returned when
+// scope first, `function f() {}` → `f = function f() {};` at the start, hoisted), and globals that an assignment to
+// an undeclared name created are moved into the scope after each input. The value of the last statement is returned when
 // it is an expression. The input is not compiled by Babel: only what Rhino supports natively works (no `class`, no
 // `async`). `const` becomes `var`, so it can be assigned again, and a redeclaration just assigns.
 
@@ -73,11 +73,24 @@ function skipRegex(code: string, i: number): number {
     return i;
 }
 
+interface Lexed {
+    readonly tokens: Token[];
+    /** The brackets left open at the end. */
+    readonly depth: number;
+    /** Whether a template literal or a block comment is left open. */
+    readonly open: boolean;
+}
+
 /** The tokens of `code`, without whitespace and comments: just enough of JavaScript to find its statements. */
 export function tokenize(code: string): Token[] {
+    return lex(code).tokens;
+}
+
+function lex(code: string): Lexed {
     let tokens: Token[] = [];
     let depth = 0;
     let newline = false;
+    let open = false;
     let i = 0;
     while (i < code.length) {
         let ch = code.charAt(i);
@@ -97,6 +110,7 @@ export function tokenize(code: string): Token[] {
         }
         if (ch === '/' && code.charAt(i + 1) === '*') {
             let end = code.indexOf('*/', i + 2);
+            if (end < 0) open = true;
             let stop = end < 0 ? code.length : end + 2;
             if (code.slice(i, stop).indexOf('\n') >= 0) newline = true;
             i = stop;
@@ -107,6 +121,7 @@ export function tokenize(code: string): Token[] {
         if (ch === '"' || ch === "'" || ch === '`') {
             type = 'string';
             i = skipString(code, i);
+            if (ch === '`' && i > code.length) open = true;
         } else if (/[A-Za-z_$\u0080-￿]/.test(ch)) {
             type = 'name';
             while (i < code.length && /[\w$\u0080-￿]/.test(code.charAt(i))) i++;
@@ -130,44 +145,13 @@ export function tokenize(code: string): Token[] {
         tokens.push({ type, value, start, end: Math.min(i, code.length), depth: at, newline });
         newline = false;
     }
-    return tokens;
+    return { tokens, depth, open };
 }
 
-/** How many brackets the input leaves open (strings, template literals and comments skipped; -1: an open template). */
-function openBrackets(code: string): number {
-    let depth = 0;
-    let i = 0;
-    while (i < code.length) {
-        let ch = code.charAt(i);
-        if (ch === '/' && code.charAt(i + 1) === '/') {
-            let end = code.indexOf('\n', i);
-            i = end < 0 ? code.length : end;
-        } else if (ch === '/' && code.charAt(i + 1) === '*') {
-            let end = code.indexOf('*/', i + 2);
-            if (end < 0) return -1;
-            i = end + 2;
-        } else if (ch === '"' || ch === "'" || ch === '`') {
-            i++;
-            while (i < code.length && code.charAt(i) !== ch) {
-                if (code.charAt(i) === '\\') i++;
-                else if (code.charAt(i) === '\n' && ch !== '`') break;
-                i++;
-            }
-            if (i >= code.length && ch === '`') return -1;
-            i++;
-        } else {
-            if (ch === '(' || ch === '[' || ch === '{') depth++;
-            else if (ch === ')' || ch === ']' || ch === '}') depth--;
-            i++;
-        }
-    }
-    return depth;
-}
-
-/** Whether `code` is unfinished: open brackets, an open template literal or comment. */
+/** Whether `code` is unfinished: open brackets, an open template literal or block comment. */
 export function isIncomplete(code: string): boolean {
-    let open = openBrackets(code);
-    return open > 0 || open === -1;
+    let lexed = lex(code);
+    return lexed.depth > 0 || lexed.open;
 }
 
 /** Whether a token ends an expression, so that a line break after it may end the statement. */
@@ -184,12 +168,15 @@ function continuesExpression(token: Token): boolean {
     return ['{', '}', ';', '!', '~', '++', '--'].indexOf(token.value) < 0;
 }
 
-/** Whether the top-level token `k` starts a statement. */
+/** Whether the top-level token `k` starts a statement (a line that goes on with the expression before it does not). */
 function startsStatement(tokens: Token[], k: number): boolean {
     let previous = tokens[k - 1];
     if (previous === undefined) return true;
-    if (previous.type === 'punct' && (previous.value === ';' || previous.value === '}')) return previous.depth === 0;
-    return tokens[k]!.newline && endsExpression(previous);
+    if (previous.type === 'punct' && previous.value === ';') return previous.depth === 0;
+    let token = tokens[k]!;
+    let continues = continuesExpression(token) || (token.type === 'string' && token.value.charAt(0) === '`');
+    if (previous.type === 'punct' && previous.value === '}' && previous.depth === 0) return !continues;
+    return token.newline && endsExpression(previous) && !continues;
 }
 
 /** The index after the bracket opened at `j` closes. */
@@ -302,6 +289,7 @@ export function compile(code: string): Compiled {
     let tokens = tokenize(code);
     let names: string[] = [];
     let edits: Edit[] = [];
+    let hoisted: string[] = [];
     for (let k = 0; k < tokens.length; k++) {
         let token = tokens[k]!;
         if (token.depth !== 0 || token.type !== 'name' || !startsStatement(tokens, k)) continue;
@@ -320,9 +308,10 @@ export function compile(code: string): Compiled {
             if (tokens[body]?.value !== '{') continue;
             let end = skipBracket(tokens, body);
             names.push(name.value);
-            // An expression of its own, worth undefined like the declaration (and not the call of a line before).
-            edits.push({ at: token.start, remove: 0, insert: `;(${name.value} = ` });
-            edits.push({ at: tokens[end - 1]!.end, remove: 0, insert: ', void 0);' });
+            // Hoisted like a declaration: assigned before the other statements, an empty statement in its place.
+            let stop = tokens[end - 1]!.end;
+            hoisted.push(`${name.value} = ${code.slice(token.start, stop)};`);
+            edits.push({ at: token.start, remove: stop - token.start, insert: ';' });
             k = end - 1;
         }
     }
@@ -339,10 +328,13 @@ export function compile(code: string): Compiled {
         if (isExpression(source.slice(rewritten[k]!.start, end))) split = rewritten[k]!.start;
         else if (split >= 0) break;
     }
-    let statements = `with (${SCOPE}) {\n${source}\n}`;
+    // No line breaks of its own before the input's text, so that errors name the lines as typed. The text before the
+    // split ends with the line break before the last statement, if there is one, so `return` may follow it directly.
+    let start = `with (${SCOPE}) {${hoisted.join(' ')}`;
+    let statements = `${start}${source}\n}`;
     let body = statements;
     if (split >= 0) {
-        body = `with (${SCOPE}) {\n${source.slice(0, split)}\nreturn (${source.slice(split, end)}\n);\n}`;
+        body = `${start}${source.slice(0, split)}return (${source.slice(split, end)}\n);\n}`;
         // The statements before the split may not stand on their own (a misjudged statement start): no result then.
         try {
             new Function(SCOPE, body);
@@ -371,16 +363,26 @@ function namesOf(value: unknown): string[] {
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
+/**
+ * The engine's root `require`, which belongs to no module: what the REPL loads gets no more rights than a program has
+ * (this module's own `require` is a ROM library's).
+ */
+const globalRequire = globalObject.require as typeof require;
+
 /** `require` for code typed into the REPL: relative ids resolve against the working directory. */
 function makeRequire(cwd: () => string): typeof require {
     let map = (id: string): string => (id === '.' || id === '..' || id.startsWith('./') || id.startsWith('../')
         ? resolve(cwd(), id) : id);
-    let replRequire = ((id: string) => require(map(id))) as typeof require;
+    let replRequire = ((id: string) => globalRequire(map(id))) as typeof require;
     Object.defineProperties(replRequire, {
-        resolve: { value: (id: string) => require.resolve(map(id)) },
-        uncached: { value: (id: string) => require.uncached(map(id)) },
-        paths: { get: () => require.paths, set: (paths: string[]) => { require.paths = paths; }, enumerable: true },
-        cache: { get: () => require.cache, enumerable: true },
+        resolve: { value: (id: string) => globalRequire.resolve(map(id)) },
+        uncached: { value: (id: string) => globalRequire.uncached(map(id)) },
+        paths: {
+            get: () => globalRequire.paths,
+            set: (paths: string[]) => { globalRequire.paths = paths; },
+            enumerable: true,
+        },
+        cache: { get: () => globalRequire.cache, enumerable: true },
     });
     return replRequire;
 }
@@ -394,8 +396,8 @@ export interface ReplOptions {
 export class Repl {
     #scope!: Record<string, unknown>;
     readonly #require: typeof require;
-    /** The global names that are not the REPL's. */
-    readonly #globals = new Set<string>(Object.getOwnPropertyNames(globalObject));
+    /** The global names before the running input, until its new globals have been adopted. */
+    #before: Set<string> | undefined;
 
     constructor(options: ReplOptions = {}) {
         this.#require = makeRequire(options.cwd ?? (() => process.cwd()));
@@ -415,26 +417,32 @@ export class Repl {
 
     /** Run one input; returns the value of its last statement if that is an expression. It may block. */
     run(code: string): unknown {
+        // An input that was stopped (Ctrl+C) never got to adopt its globals.
+        this.settle();
         let compiled = compile(code);
         let fn = new Function(SCOPE, compiled.body) as Runner;
         let scope = this.#scope;
         for (let name of compiled.names) if (!(name in scope)) scope[name] = undefined;
+        this.#before = new Set(Object.getOwnPropertyNames(globalObject));
         try {
             return fn(scope);
         } finally {
-            this.#adoptGlobals();
+            this.settle();
         }
     }
 
-    /** Move the globals an assignment to an undeclared name created into the scope, so they don't leak. */
-    #adoptGlobals(): void {
+    /**
+     * Move the globals that the last input created by assigning to an undeclared name into the scope, so they don't
+     * leak to other programs. Called by `run`; call it after stopping an input.
+     */
+    settle(): void {
+        let before = this.#before;
+        if (before === undefined) return;
+        this.#before = undefined;
         for (let name of Object.getOwnPropertyNames(globalObject)) {
-            if (this.#globals.has(name)) continue;
+            if (before.has(name)) continue;
             let descriptor = Object.getOwnPropertyDescriptor(globalObject, name);
-            if (descriptor === undefined || !descriptor.configurable || !('value' in descriptor)) {
-                this.#globals.add(name);
-                continue;
-            }
+            if (descriptor === undefined || !descriptor.configurable || !('value' in descriptor)) continue;
             this.#scope[name] = descriptor.value;
             delete globalObject[name];
         }
@@ -475,7 +483,7 @@ export class Repl {
     #modules(partial: string): string[] {
         if (partial.startsWith('.') || partial.startsWith('/')) return [];
         let found = new Set<string>();
-        for (let dir of require.paths) {
+        for (let dir of globalRequire.paths) {
             let entries: string[];
             try {
                 entries = fs.readdirSync(dir);

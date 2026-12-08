@@ -47,6 +47,15 @@ eq(JSON.stringify(repl.run('{ x: 1 }')), '{"x":1}', 'braces alone are an object'
 eq(repl.run('"a;b".length // a comment;'), 3, 'semicolons in strings and comments');
 eq(repl.run('/[;(]/.test("(")'), true, 'brackets in a regular expression');
 
+// A line that goes on with the expression before it is no statement of its own.
+repl.run('let p = 2, q = 3, tag = function (s) { return s[0] + "!"; }');
+eq(repl.run('let total = p\n  + q\ntotal'), 5, 'a binary operator on the next line');
+eq(repl.run('let twiceOf = function (n) { return n * 2; }\nlet x = twiceOf\n(5)\nx'), 10, 'a call on the next line');
+eq(repl.run('let arr = [1]\n[0]\narr'), 1, 'an index on the next line');
+eq(repl.run('let t = tag\n`hi`\nt'), 'hi!', 'a tagged template on the next line');
+eq(repl.run('let z = {a:1} + ""\nz'), '[object Object]', 'an object literal in an expression');
+eq(repl.run('p\n+ q'), 5, 'the result spans both lines');
+
 // ── declarations stay, in the REPL's scope ──────────────────────────────────────────────────────────────────────────
 
 repl.run('const c = 3, d = c + 1');
@@ -56,6 +65,8 @@ eq(repl.run('[e, g, rest.h].join()'), '1,2,3', 'destructuring');
 repl.run('function twice(x) {\n  return x * 2;\n}');
 eq(repl.run('twice(21)'), 42, 'a function declaration');
 eq(repl.run('function noop() {}'), undefined, 'a function declaration has no value');
+eq(repl.run('hoisted(); function hoisted() { return "early"; }'), 'early', 'a function is hoisted');
+eq(repl.run('1 + 1\nfunction late() {}'), 2, 'a declaration last leaves the value before it (as in JavaScript)');
 repl.run('let count = 0; function inc() { return ++count; }');
 repl.run('inc(); inc()');
 eq(repl.run('count'), 2, 'a function sees the variables of the scope, not copies');
@@ -91,6 +102,13 @@ eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on requir
 
 eq(Object.getOwnPropertyNames(globalObject).sort().join(), globalsBefore, 'the global object is untouched');
 
+// A global another program set before an input is none of the REPL's.
+globalObject.otherProgram = 1;
+repl.run('1');
+eq(globalObject.otherProgram, 1, 'a global set before the input stays');
+eq(repl.scope.otherProgram, undefined);
+delete globalObject.otherProgram;
+
 // ── .clear ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 repl.clear();
@@ -110,4 +128,6 @@ assert(repl.complete("require('rea")[0].indexOf('readline') >= 0, 'a module name
 eq(replModule.isIncomplete('function f() {'), true);
 eq(replModule.isIncomplete('`a\n'), true, 'an open template literal');
 eq(replModule.isIncomplete('"{"'), false, 'a bracket in a string');
+eq(replModule.isIncomplete('/[(]/.test("(")'), false, 'a bracket in a regular expression');
+eq(replModule.isIncomplete('/* open'), true, 'an open comment');
 eq(replModule.compile('let x = 1, y\nfunction z() {}').names.join(), 'x,y,z', 'the declared names');
