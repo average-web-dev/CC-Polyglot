@@ -26,9 +26,10 @@ import java.util.function.IntSupplier;
  * {@link dev.averagewebdev.ccrhino.core.engine.MachineEnvironment#kernel()}; ROM library code through the native module
  * {@code internal/kernel}.
  * <p>
- * On Rhino everything runs on the thread that runs the computer, inside the machine's execution, so a runtime can act
- * on the context at once. On GraalJS (Phase 18.2) the processes call the kernel from their own threads, the computer
- * thread routes input and the watchdog reads the table from a thread of its own: every method that reads or changes
+ * A machine may run every process on the thread that runs the computer, inside its execution, so a runtime can act at
+ * once; or give each process a thread of its own ({@link IMachine#ownsThreads()}). Then the processes call the kernel
+ * from their own threads, the computer thread routes input and the watchdog reads the table from a thread of its own:
+ * every method that reads or changes
  * the process model is {@code synchronized} (the kernel's lock). The lock is taken before any lock of the engine, and a
  * {@link ProcessRuntime} only records what to do and wakes threads, so it never waits under it.
  */
@@ -112,7 +113,7 @@ public final class Kernel {
     public MachineResult handleEvent(@Nullable String event, @Nullable Object @Nullable [] arguments) {
         var machine = this.machine;
         if (machine == null) return MachineResult.GENERIC_ERROR;
-        // A machine whose processes have threads of their own takes the permit per process (GraalJS).
+        // A machine whose processes have threads of their own takes the permit per process.
         if (machine.ownsThreads()) return machine.handleEvent(event, arguments);
         // On Rhino one thread runs the whole computer for each event, as the root process (see CpuPermit).
         if (!permit.tryAcquire(ROOT)) return MachineResult.error("The computer is already running");

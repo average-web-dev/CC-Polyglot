@@ -4,29 +4,16 @@
 
 package dev.averagewebdev.ccrhino.core.engine.graal;
 
-import dev.averagewebdev.ccrhino.api.scripting.Events;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
-import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
-import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccrhino.core.kernel.Signal;
-import org.graalvm.polyglot.Context;
-import org.graalvm.polyglot.PolyglotException;
-import org.graalvm.polyglot.Source;
-import org.graalvm.polyglot.Value;
-import org.graalvm.polyglot.proxy.ProxyExecutable;
-import org.graalvm.polyglot.proxy.ProxyObject;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.channels.Channels;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -38,10 +25,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
- * One GraalJS process: a context of its own on a virtual thread, running a Node-style loop (Phase 18.2). It is the
- * kernel's {@link ProcessRuntime} for its pid; the root process (pid 0) runs the bios.
+ * One process of a GraalJS machine: a virtual thread running a Node-style loop (Phase 18.2), and the kernel's
+ * {@link ProcessRuntime} for its pid; the root process (pid 0) runs the bios. This is the language-neutral host part:
+ * the thread, the loop, parking, the permit, signals, timers and handles. Its guest (the language: a context and the
+ * code in it) is a {@link GuestRuntime}, {@link GraalJSBinding} for JavaScript; the host never touches a guest value.
  * <p>
  * The loop takes a task (the program's main code, an event for its listeners, due timers, an immediate, a settled
  * {@code /promises} operation, a signal), holds the computer's {@link dev.averagewebdev.ccrhino.core.kernel.CpuPermit}
@@ -55,14 +45,9 @@ import java.util.concurrent.TimeoutException;
 final class GraalProcess implements ProcessRuntime {
     private static final Logger LOG = LoggerFactory.getLogger(GraalProcess.class);
 
-    private static final String RUNTIME_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/runtime.js";
-    private static final String BABEL_HELPERS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/babel-helpers.js";
     private static final Duration INTERRUPT_WAIT = Duration.ofSeconds(2);
     private static final Duration INTERRUPT_STEP = Duration.ofMillis(100);
     static final String OUT_OF_MEMORY_MESSAGE = "Out of memory";
-
-    private static volatile @Nullable Source runtimeSource;
-    private static volatile @Nullable Source babelHelpersSource;
 
     enum State { NEW, IDLE, WAITING, RUNNING, PARKED, ENDED }
 
@@ -157,9 +142,11 @@ final class GraalProcess implements ProcessRuntime {
     private int hostCalls;
     private final ArrayDeque<Object[]> missed = new ArrayDeque<>();
 
+    private final GuestRuntime guest;
+    /** The guest exists (set once on the process's thread, read by the helper that interrupts it). */
+    private volatile boolean created;
+
     // Confined to the process's thread.
-    private @Nullable Context context;
-    private @Nullable GraalBridge bridge;
     private boolean holdsPermit;
     private boolean listenersDone;
     private @Nullable String failure;
@@ -190,6 +177,7 @@ final class GraalProcess implements ProcessRuntime {
         this.environment = Map.copyOf(environment);
         this.out = out;
         this.err = err;
+        guest = machine.newGuest(this);
         thread = Thread.ofVirtual().name("cc-graal-" + machine.name() + "-" + pid).unstarted(this::run);
     }
 
@@ -221,9 +209,8 @@ final class GraalProcess implements ProcessRuntime {
                 return;
             }
             try {
-                var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + pid));
-                var runtime = context.eval(runtimeSource()).execute(host());
-                bridge = new GraalBridge(this, runtime);
+                guest.create();
+                created = true;
             } finally {
                 releasePermit();
             }
@@ -245,7 +232,7 @@ final class GraalProcess implements ProcessRuntime {
             code = Objects.requireNonNullElse(machine.withLock(() -> endCode), -1);
         } catch (RuntimeException | Error e) {
             LOG.error("GraalJS process {} failed", pid, e);
-            if (isRoot()) machine.fail(GraalBridge.INTERNAL_ERROR_MESSAGE);
+            if (isRoot()) machine.fail(NativeError.INTERNAL_MESSAGE);
             listenersDone = true;
             code = 1;
         } finally {
@@ -289,30 +276,25 @@ final class GraalProcess implements ProcessRuntime {
     private void runTask(Task task) {
         if (!acquirePermit()) return;
         try {
-            var bridge = Objects.requireNonNull(this.bridge);
-            var runtime = bridge.runtime;
             if (!enter()) return;
             try {
                 switch (task) {
-                    case Main main -> {
-                        if (program == null) {
-                            Objects.requireNonNull(context).eval(Source.newBuilder("js", machine.bios(), "bios.js").buildLiteral());
-                        } else {
-                            runtime.invokeMember("main", program);
-                        }
-                    }
-                    case Event event -> runtime.invokeMember("event", event.name(), bridge.values.toJs(event.arguments(), false));
+                    case Main main -> guest.runMain(program);
+                    case Event event -> guest.dispatchEvent(event.name(), event.arguments());
                     case Timer timer -> fireTimers(timer.ccId());
-                    case Immediate immediate -> runtime.invokeMember("immediate", immediate.id());
-                    case Settle settle -> settle(settle.operation());
-                    case SignalTask signal -> runtime.invokeMember("signal", signal.signal().name(), signal.signal().number());
+                    case Immediate immediate -> guest.runImmediate(immediate.id());
+                    case Settle settle -> {
+                        machine.locked(() -> pendingOperations--);
+                        guest.settle(settle.operation());
+                    }
+                    case SignalTask signal -> guest.signal(signal.signal());
                     case Resume resume -> machine.resumeIo(resume.operation());
                 }
             } finally {
                 leave();
             }
-        } catch (PolyglotException e) {
-            failed(e);
+        } catch (RuntimeException e) {
+            failed(guest.classify(e));
         } finally {
             releasePermit();
         }
@@ -341,56 +323,38 @@ final class GraalProcess implements ProcessRuntime {
         });
     }
 
-    /** A task ended with an exception from GraalJS. */
-    private void failed(PolyglotException e) {
-        if (e.isCancelled() || (e.isHostException() && e.asHostException() instanceof Ended)) {
-            // Closed: by process.exit, a signal it sent itself, or close().
-            listenersDone = true;
-            machine.locked(() -> {
-                if (endCode == null) endCode = Signal.SIGKILL.exitCode();
-            });
-            return;
-        }
-        if (e.isInterrupted()) {
-            var reason = machine.withLock(() -> {
-                var signal = terminating;
-                var watchdog = watchdogInterrupt;
-                watchdogInterrupt = false;
-                if (closing) return null;
-                if (signal != null) {
-                    endSignal = signal;
-                    endCode = signal.exitCode();
-                    return null;
-                }
-                return watchdog ? TimeoutState.ABORT_MESSAGE : null;
-            });
-            if (reason != null) fail(reason);
-            return;
-        }
-        if (e.isResourceExhausted()) {
-            listenersDone = true;
-            fail(OUT_OF_MEMORY_MESSAGE);
-            return;
-        }
-        if (e.isGuestException()) {
-            fail(describe(e));
-            return;
-        }
-        LOG.error("Unexpected exception in GraalJS process {}", pid, e);
-        fail(GraalBridge.INTERNAL_ERROR_MESSAGE);
-    }
-
-    private String describe(PolyglotException e) {
-        var guest = e.getGuestObject();
-        var bridge = this.bridge;
-        if (guest != null && bridge != null) {
-            try {
-                return bridge.runtime.invokeMember("describe", guest).asString();
-            } catch (PolyglotException ignored) {
-                // The context is unusable (an interrupt, a cancel): fall back to GraalJS's message.
+    /** A task ended with a failure of the guest. */
+    private void failed(GuestRuntime.Failure failure) {
+        switch (failure.kind()) {
+            case CANCELLED -> {
+                // Closed: by process.exit, a signal it sent itself, or close().
+                listenersDone = true;
+                machine.locked(() -> {
+                    if (endCode == null) endCode = Signal.SIGKILL.exitCode();
+                });
             }
+            case INTERRUPTED -> {
+                var reason = machine.withLock(() -> {
+                    var signal = terminating;
+                    var watchdog = watchdogInterrupt;
+                    watchdogInterrupt = false;
+                    if (closing) return null;
+                    if (signal != null) {
+                        endSignal = signal;
+                        endCode = signal.exitCode();
+                        return null;
+                    }
+                    return watchdog ? TimeoutState.ABORT_MESSAGE : null;
+                });
+                if (reason != null) fail(reason);
+            }
+            case EXHAUSTED -> {
+                listenersDone = true;
+                fail(OUT_OF_MEMORY_MESSAGE);
+            }
+            case GUEST -> fail(Objects.requireNonNullElse(failure.message(), "Error"));
+            case INTERNAL -> fail(NativeError.INTERNAL_MESSAGE);
         }
-        return Objects.requireNonNullElse(e.getMessage(), "Error");
     }
 
     /** The process failed (exit code 1), or, for the root, the computer. */
@@ -407,7 +371,6 @@ final class GraalProcess implements ProcessRuntime {
 
     private void finish(int code) {
         if (!isRoot()) machine.kernel().exiting(pid);
-        var context = this.context;
         // A kill (SIGKILL, the watchdog's hard step, the machine closing) runs nothing of the process any more.
         var before = machine.withLock(() -> terminating);
         var listeners = machine.withLock(() -> {
@@ -415,23 +378,21 @@ final class GraalProcess implements ProcessRuntime {
             inExitListeners = true;
             return true;
         });
-        if (context != null && !listenersDone && listeners) {
-            var bridge = this.bridge;
-            if (bridge != null && acquirePermit()) {
-                try {
-                    if (enter()) {
-                        try {
-                            code = bridge.runtime.invokeMember("exit", code).asInt();
-                        } finally {
-                            leave();
-                        }
+        if (created && !listenersDone && listeners && acquirePermit()) {
+            try {
+                if (enter()) {
+                    try {
+                        code = guest.runExitListeners(code);
+                    } finally {
+                        leave();
                     }
-                } catch (PolyglotException e) {
-                    if (!e.isCancelled() && !e.isInterrupted() && e.isGuestException()) err.write(describe(e) + "\n");
-                    if (code < 0) code = 1;
-                } finally {
-                    releasePermit();
                 }
+            } catch (RuntimeException e) {
+                var failure = guest.classify(e);
+                if (failure.kind() == GuestRuntime.FailureKind.GUEST) err.write(failure.message() + "\n");
+                if (code < 0) code = 1;
+            } finally {
+                releasePermit();
             }
         }
         // A signal during the 'exit' listeners ended them: the process ends as that signal does.
@@ -446,13 +407,7 @@ final class GraalProcess implements ProcessRuntime {
         if (code < 0) code = 0;
         for (var timer : timers.values()) cancelCcTimer(timer);
         timers.clear();
-        if (context != null) {
-            try {
-                context.close(true);
-            } catch (RuntimeException e) {
-                LOG.debug("Closing the context of GraalJS process {}", pid, e);
-            }
-        }
+        if (created) guest.close();
         machine.heapGuard().unregister(thread);
         machine.ended(this, code, endSignal);
     }
@@ -548,21 +503,6 @@ final class GraalProcess implements ProcessRuntime {
         return id;
     }
 
-    private void settle(GraalJSMachine.Operation operation) {
-        machine.locked(() -> pendingOperations--);
-        var bridge = Objects.requireNonNull(this.bridge);
-        Value value;
-        boolean ok;
-        if (operation.error != null) {
-            ok = false;
-            value = bridge.errorValue(operation.error);
-        } else {
-            ok = true;
-            value = bridge.values.toJsResult(operation.values, true);
-        }
-        bridge.runtime.invokeMember("settle", operation.id, ok, value);
-    }
-
     /** Queue a task (under the machine's lock). */
     void queueLocked(Task task) {
         tasks.add(task);
@@ -572,8 +512,12 @@ final class GraalProcess implements ProcessRuntime {
         return cwd;
     }
 
-    @Nullable GraalBridge bridge() {
-        return bridge;
+    GuestRuntime guest() {
+        return guest;
+    }
+
+    List<String> argv() {
+        return argv;
     }
 
     Map<String, String> environment() {
@@ -678,7 +622,7 @@ final class GraalProcess implements ProcessRuntime {
         if (!isRoot()) machine.kernel().exiting(pid);
         try {
             if (listeners) {
-                var code = Objects.requireNonNull(bridge).runtime.invokeMember("exit", signal.exitCode()).asInt();
+                var code = guest.runExitListeners(signal.exitCode());
                 machine.locked(() -> endCode = code);
             }
         } finally {
@@ -689,8 +633,8 @@ final class GraalProcess implements ProcessRuntime {
     /** End the process from inside a host call: nothing of it runs any more, {@code catch} cannot stop it. */
     private void exitFromInside() {
         listenersDone = true;
-        Objects.requireNonNull(context).close(true);
-        // close(true) returns when the context is being cancelled already (a close while a cancel unwinds): no guest
+        guest.cancelFromInside();
+        // Cancelling returns when the context is being cancelled already (a close while a cancel unwinds): no guest
         // code runs any more, so this only has to get back out of the host call.
         throw new Ended();
     }
@@ -782,32 +726,23 @@ final class GraalProcess implements ProcessRuntime {
         return true;
     }
 
-    private void closeContext(Context context) {
-        try {
-            context.close(true);
-        } catch (RuntimeException e) {
-            LOG.debug("Closing the context of GraalJS process {}", pid, e);
-        }
-    }
-
     /**
-     * Interrupt the running JS (from a helper thread: {@link Context#interrupt} waits for it). Repeated while the
+     * Interrupt the running guest code (from a helper thread: {@link GuestRuntime#interrupt} waits for it). Repeated while the
      * process is still in a task it should leave (an interrupt can land just before the task enters GraalJS); if it does
      * not stop in {@link #INTERRUPT_WAIT}, the context is closed.
      */
     private void interruptContext() {
-        var context = this.context;
-        if (context == null) return;
+        if (!created) return;
         Thread.ofVirtual().name("cc-graal-interrupt-" + pid).start(() -> {
             var deadline = System.nanoTime() + INTERRUPT_WAIT.toNanos();
             try {
                 while (machine.withLock(() -> inContext && state == State.RUNNING && (closing || terminating != null || watchdogInterrupt))) {
                     if (System.nanoTime() - deadline >= 0) throw new TimeoutException();
-                    context.interrupt(INTERRUPT_STEP);
+                    guest.interrupt(INTERRUPT_STEP);
                 }
             } catch (TimeoutException e) {
                 LOG.warn("GraalJS process {} did not stop when interrupted; closing it", pid);
-                closeContext(context);
+                guest.close();
             } catch (RuntimeException e) {
                 LOG.debug("Interrupting GraalJS process {}", pid, e);
             }
@@ -816,7 +751,7 @@ final class GraalProcess implements ProcessRuntime {
 
     // ── Timers ──────────────────────────────────────────────────────────────────────
 
-    private int timerStart(long ticks, boolean repeat, boolean ref, int reuse) {
+    int timerStart(long ticks, boolean repeat, boolean ref, int reuse) {
         var id = reuse > 0 ? reuse : ++nextTimer;
         var timer = new JsTimer(id, ticks, repeat, ref, timerSequence++);
         startCcTimer(timer);
@@ -840,7 +775,7 @@ final class GraalProcess implements ProcessRuntime {
         machine.timers().cancel(timer.ccId);
     }
 
-    private boolean timerCancel(int id) {
+    boolean timerCancel(int id) {
         var timer = timers.remove(id);
         if (timer == null) return false;
         cancelCcTimer(timer);
@@ -848,7 +783,7 @@ final class GraalProcess implements ProcessRuntime {
         return true;
     }
 
-    private boolean timerRefresh(int id) {
+    boolean timerRefresh(int id) {
         var timer = timers.get(id);
         if (timer == null) return false;
         cancelCcTimer(timer);
@@ -856,7 +791,7 @@ final class GraalProcess implements ProcessRuntime {
         return true;
     }
 
-    private void timerRef(int id, boolean ref) {
+    void timerRef(int id, boolean ref) {
         var timer = timers.get(id);
         if (timer == null || timer.ref == ref) return;
         timer.ref = ref;
@@ -876,7 +811,6 @@ final class GraalProcess implements ProcessRuntime {
         var due = new ArrayList<JsTimer>();
         for (var timer : timers.values()) if (timer.due <= fired.due) due.add(timer);
         due.sort(Comparator.<JsTimer>comparingLong(t -> t.due).thenComparingLong(t -> t.sequence));
-        var runtime = Objects.requireNonNull(bridge).runtime;
         for (var timer : due) {
             // Cancelled or refreshed by an earlier callback.
             if (timers.get(timer.id) != timer || timer.due > fired.due) continue;
@@ -887,316 +821,89 @@ final class GraalProcess implements ProcessRuntime {
                 timers.remove(timer.id);
                 if (timer.ref) refTimers--;
             }
-            runtime.invokeMember("timer", timer.id);
+            guest.runTimer(timer.id);
         }
     }
 
-    // ── Modules ─────────────────────────────────────────────────────────────────────
-
-    private Value resolve(String id, String dir, Value paths) {
-        var bridge = Objects.requireNonNull(this.bridge);
-        var result = new HashMap<String, Object>();
-        if (machine.isNativeModule(id)) {
-            result.put("native", id);
-            return bridge.values.toJs(result, false);
-        }
-        var resolved = resolvePath(id, dir, paths);
-        if (!exists(resolved)) throw moduleNotFound(id);
-        var directory = FileSystem.getDirectory(resolved);
-        result.put("path", "/" + resolved);
-        result.put("dir", "/" + directory);
-        return bridge.values.toJs(result, false);
+    boolean timerPending(int id) {
+        return timers.containsKey(id);
     }
 
-    private String resolvePath(String id, String dir, Value paths) {
-        var core = romCoreModule(id);
-        if (core != null) return addJsExtension(normalize(core));
-        if (id.startsWith("./") || id.startsWith("../")) return addJsExtension(normalize(dir.isEmpty() ? id : dir + "/" + id));
-        if (id.startsWith("/")) return addJsExtension(normalize(id));
-        for (long i = 0; i < paths.getArraySize(); i++) {
-            var candidate = addJsExtension(normalize(paths.getArrayElement(i).asString() + "/" + id));
-            if (exists(candidate)) return candidate;
-        }
-        return addJsExtension(normalize(id));
+    // ── Host operations (called by the guest's runtime) ─────────────────────────────
+
+    void listen(String event, boolean on) {
+        machine.locked(() -> {
+            if (on) listening.add(event); else listening.remove(event);
+        });
     }
 
-    private static final Set<String> ROM_CORE_MODULES = Set.of(
-        "console", "process", "util", "readline", "readline/promises", "timers", "timers/promises", "tty", "term",
-        "dgram", "dns", "dns/promises", "rednet", "rednet/promises", "gps", "gps/promises",
-        "child_process", "config", "os", "events", "path", "geometry", "color", "image",
-        "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
-        "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
-        "parallel", "parallel/promises", "async", "service", "service/promises",
-        "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises",
-        "audio", "audio/promises", "audio/dfpwm"
-    );
-
-    private static @Nullable String romCoreModule(String id) {
-        var name = id.startsWith("node:") ? id.substring("node:".length()) : id;
-        return ROM_CORE_MODULES.contains(name) ? "/rom/lib/" + name : null;
+    /** Hand an event to the listeners of the other processes (plain values, copied per process). */
+    boolean emitOthers(String event, @Nullable Object[] arguments) {
+        return machine.emitOthers(this, event, arguments);
     }
 
-    private static String addJsExtension(String path) {
-        return FileSystem.getName(path).contains(".") ? path : path + ".js";
+    int addImmediate() {
+        var id = ++nextImmediate;
+        machine.locked(() -> tasks.add(new Immediate(id)));
+        return id;
     }
 
-    private static String normalize(String path) {
-        return FileSystem.sanitizePath(path, false);
+    void clearImmediate(int id) {
+        machine.locked(() -> tasks.removeIf(task -> task instanceof Immediate immediate && immediate.id() == id));
     }
 
-    private boolean exists(String path) {
-        var fileSystem = machine.fileSystem();
-        if (fileSystem == null) return false;
-        try {
-            return fileSystem.exists(path);
-        } catch (FileSystemException e) {
-            return false;
+    /** An uncaught error or unhandled rejection during the current task: the first one ends the process. */
+    void reportFailure(Supplier<String> message) {
+        if (failure == null) failure = message.get();
+    }
+
+    int openHandle() {
+        var id = ++nextHandle;
+        handles.put(id, true);
+        refHandles++;
+        return id;
+    }
+
+    void refHandle(int id, boolean ref) {
+        var old = handles.get(id);
+        if (old != null && old != ref) {
+            handles.put(id, ref);
+            refHandles += ref ? 1 : -1;
         }
     }
 
-    private RuntimeException moduleNotFound(String id) {
-        return Objects.requireNonNull(bridge).error("Error", "MODULE_NOT_FOUND: " + id, Map.of("code", "MODULE_NOT_FOUND"));
+    void closeHandle(int id) {
+        var old = handles.remove(id);
+        if (old != null && old) refHandles--;
     }
 
-    private Value compile(String path) {
-        var fileSystem = machine.fileSystem();
-        if (fileSystem == null) throw moduleNotFound(path);
-        String source;
-        try (var wrapper = fileSystem.openForRead(normalize(path))) {
-            source = new String(Channels.newInputStream(wrapper.get()).readAllBytes(), StandardCharsets.UTF_8);
-        } catch (FileSystemException | IOException e) {
-            throw moduleNotFound(path);
-        }
-        // The header is on the first source line, so line numbers in errors match the file.
-        var wrapped = "(function (module, exports, require, __filename, __dirname) {" + source + "\n})";
-        return Objects.requireNonNull(context).eval(Source.newBuilder("js", wrapped, path).buildLiteral());
+    void catchSignal(String name, boolean caught) {
+        var signal = Signal.ofName(name);
+        if (signal != null && !isRoot()) machine.kernel().catchSignal(pid, signal, caught);
     }
 
-    private @Nullable Value babelHelpers;
-
-    private Value nativeModule(String name) {
-        var bridge = Objects.requireNonNull(this.bridge);
-        if (GraalJSMachine.BABEL_HELPERS.equals(name)) {
-            // One frozen object per process, as on Rhino (JSRequire), so programs cannot patch what the ROM uses.
-            var helpers = babelHelpers;
-            if (helpers == null) {
-                helpers = bridge.runtime.getMember("freeze").execute(Objects.requireNonNull(context).eval(babelHelpersSource()));
-                babelHelpers = helpers;
-            }
-            return helpers;
-        }
-        var module = bridge.module(name);
-        if (module == null) throw moduleNotFound(name);
-        return module;
+    /** Write to stdout (1) or stderr (2). */
+    void write(int fd, String text) {
+        (fd == 2 ? err : out).write(text);
     }
 
-    private static Source runtimeSource() {
-        var source = runtimeSource;
-        if (source == null) runtimeSource = source = loadSource(RUNTIME_RESOURCE, "cc-rhino-runtime.js");
-        return source;
+    /** Send {@code signal} to a process ({@code target} &gt; 0) or a group ({@code -target}). @return Whether it existed. */
+    boolean kill(int target, Signal signal) {
+        var found = target < 0 ? machine.kernel().killGroup(pid, -target, signal) : machine.kernel().kill(target, signal);
+        afterHostCall();
+        return found;
     }
 
-    private static Source babelHelpersSource() {
-        var source = babelHelpersSource;
-        if (source == null) babelHelpersSource = source = loadSource(BABEL_HELPERS_RESOURCE, GraalJSMachine.BABEL_HELPERS + ".js");
-        return source;
+    /** The exit listeners ran (from the guest's own {@code process.exit}). */
+    void exiting() {
+        listenersDone = true;
+        if (!isRoot()) machine.kernel().exiting(pid);
     }
 
-    static Source loadSource(String resource, String name) {
-        try (var stream = GraalProcess.class.getResourceAsStream(resource)) {
-            var text = new String(Objects.requireNonNull(stream, "Missing resource " + resource).readAllBytes(), StandardCharsets.UTF_8);
-            return Source.newBuilder("js", text, name).buildLiteral();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    // ── The host functions of runtime.js ────────────────────────────────────────────
-
-    private ProxyObject host() {
-        var host = new HashMap<String, Object>();
-        host.put("info", fn(args -> info()));
-        host.put("listen", fn(args -> {
-            var event = args[0].asString();
-            var on = args[1].asBoolean();
-            machine.locked(() -> {
-                if (on) listening.add(event); else listening.remove(event);
-            });
-            return null;
-        }));
-        host.put("isNativeEvent", fn(args -> Events.isNative(args[0].asString())));
-        host.put("emitOthers", fn(args -> {
-            var values = Objects.requireNonNull(bridge).values;
-            var list = args[1];
-            var converted = new Object[(int) list.getArraySize()];
-            try {
-                for (var i = 0; i < converted.length; i++) converted[i] = values.toJavaForClone(list.getArrayElement(i));
-            } catch (ScriptException e) {
-                throw Objects.requireNonNull(bridge).scriptError(e);
-            }
-            return machine.emitOthers(this, args[0].asString(), converted);
-        }));
-        host.put("immediate", fn(args -> {
-            var id = ++nextImmediate;
-            machine.locked(() -> tasks.add(new Immediate(id)));
-            return id;
-        }));
-        host.put("clearImmediate", fn(args -> {
-            var id = args[0].asInt();
-            machine.locked(() -> tasks.removeIf(task -> task instanceof Immediate immediate && immediate.id() == id));
-            return null;
-        }));
-        host.put("uncaught", fn(args -> {
-            if (failure == null) failure = Objects.requireNonNull(bridge).runtime.invokeMember("describe", args[0]).asString();
-            return null;
-        }));
-        host.put("unhandled", fn(args -> {
-            if (failure == null) {
-                failure = "Unhandled promise rejection: " + Objects.requireNonNull(bridge).runtime.invokeMember("describe", args[0]).asString();
-            }
-            return null;
-        }));
-        host.put("timerStart", fn(args -> timerStart(args[0].asLong(), args[1].asBoolean(), args[2].asBoolean(), args[3].asInt())));
-        host.put("timerCancel", fn(args -> timerCancel(args[0].asInt())));
-        host.put("timerRefresh", fn(args -> timerRefresh(args[0].asInt())));
-        host.put("timerRef", fn(args -> {
-            timerRef(args[0].asInt(), args[1].asBoolean());
-            return null;
-        }));
-        host.put("timerPending", fn(args -> timers.containsKey(args[0].asInt())));
-        host.put("handle", fn(args -> {
-            var id = ++nextHandle;
-            handles.put(id, true);
-            refHandles++;
-            return id;
-        }));
-        host.put("handleRef", fn(args -> {
-            var id = args[0].asInt();
-            var ref = args[1].asBoolean();
-            var old = handles.get(id);
-            if (old != null && old != ref) {
-                handles.put(id, ref);
-                refHandles += ref ? 1 : -1;
-            }
-            return null;
-        }));
-        host.put("handleClose", fn(args -> {
-            var old = handles.remove(args[0].asInt());
-            if (old != null && old) refHandles--;
-            return null;
-        }));
-        host.put("resolve", fn(args -> resolve(args[0].asString(), args[1].asString(), args[2])));
-        host.put("compile", fn(args -> compile(args[0].asString())));
-        host.put("native", fn(args -> nativeModule(args[0].asString())));
-        host.put("catchSignal", fn(args -> {
-            var signal = Signal.ofName(args[0].asString());
-            if (signal != null && !isRoot()) machine.kernel().catchSignal(pid, signal, args[1].asBoolean());
-            return null;
-        }));
-        host.put("write", fn(args -> {
-            (args[0].asInt() == 2 ? err : out).write(args[1].asString());
-            return null;
-        }));
-        host.put("kill", fn(args -> {
-            var signal = args[1].isNumber() ? Signal.ofNumber(args[1].asInt()) : Signal.ofName(args[1].asString());
-            if (signal == null) {
-                throw Objects.requireNonNull(bridge).error("TypeError", "Unknown signal: " + args[1], Map.of("code", "ERR_UNKNOWN_SIGNAL"));
-            }
-            var target = args[0].asInt();
-            var found = target < 0 ? machine.kernel().killGroup(pid, -target, signal) : machine.kernel().kill(target, signal);
-            afterHostCall();
-            if (!found) throw Objects.requireNonNull(bridge).error("Error", "kill ESRCH", Map.of("code", "ESRCH"));
-            return true;
-        }));
-        host.put("exiting", fn(args -> {
-            listenersDone = true;
-            if (!isRoot()) machine.kernel().exiting(pid);
-            return null;
-        }));
-        host.put("exitNow", fn(args -> {
-            var code = args[0].asInt();
-            machine.locked(() -> endCode = code);
-            if (isRoot()) {
-                machine.fail("The bios called process.exit(" + code + ")");
-            }
-            exitFromInside();
-            return null;
-        }));
-        return ProxyObject.fromMap(host);
-    }
-
-    private String info() {
-        var json = new StringBuilder("{");
-        json.append("\"pid\":").append(pid).append(",\"ppid\":").append(ppid);
-        json.append(",\"cwd\":");
-        Json.string(json, cwd);
-        json.append(",\"argv\":[");
-        for (var i = 0; i < argv.size(); i++) {
-            if (i > 0) json.append(',');
-            Json.string(json, argv.get(i));
-        }
-        json.append("],\"env\":{");
-        var first = true;
-        for (var entry : environment.entrySet()) {
-            if (!first) json.append(',');
-            first = false;
-            Json.string(json, entry.getKey());
-            json.append(':');
-            Json.string(json, entry.getValue());
-        }
-        return json.append("}}").toString();
-    }
-
-    @FunctionalInterface
-    private interface HostFunction {
-        @Nullable Object apply(Value[] arguments);
-    }
-
-    /** A host function of the runtime: a JS error it throws keeps its class; anything else is an internal error. */
-    private ProxyExecutable fn(HostFunction function) {
-        return arguments -> {
-            var bridge = this.bridge;
-            // Host functions count towards the nesting limit too (a getter or a proxy trap may call back in).
-            if (bridge != null) bridge.enterHost();
-            try {
-                return function.apply(arguments);
-            } catch (Throwable e) {
-                if (GraalBridge.passesThrough(e)) throw GraalBridge.sneaky(e);
-                if (bridge == null) throw GraalBridge.sneaky(e);
-                if (e instanceof StackOverflowError) throw bridge.error("RangeError", GraalBridge.STACK_OVERFLOW_MESSAGE, Map.of());
-                LOG.error("Unexpected exception in the GraalJS runtime of process {}", pid, e);
-                throw bridge.error("Error", GraalBridge.INTERNAL_ERROR_MESSAGE, Map.of());
-            } finally {
-                if (bridge != null) bridge.leaveHost();
-            }
-        };
-    }
-
-    /** Minimal JSON string encoding. */
-    static final class Json {
-        private Json() {
-        }
-
-        static void string(StringBuilder out, String value) {
-            out.append('"');
-            for (var i = 0; i < value.length(); i++) {
-                var c = value.charAt(i);
-                switch (c) {
-                    case '"' -> out.append("\\\"");
-                    case '\\' -> out.append("\\\\");
-                    case '\n' -> out.append("\\n");
-                    case '\r' -> out.append("\\r");
-                    case '\t' -> out.append("\\t");
-                    default -> {
-                        if (c < 0x20) {
-                            out.append(String.format("\\u%04x", (int) c));
-                        } else {
-                            out.append(c);
-                        }
-                    }
-                }
-            }
-            out.append('"');
-        }
+    /** End now with {@code code}, from inside a host call. */
+    void exitNow(int code) {
+        machine.locked(() -> endCode = code);
+        if (isRoot()) machine.fail("The bios called process.exit(" + code + ")");
+        exitFromInside();
     }
 }

@@ -72,8 +72,27 @@ final class GraalValues {
         undefined = runtime.getMember("undefined");
     }
 
-    /** An opaque JS function passed to Java (an {@link dev.averagewebdev.ccrhino.api.scripting.IArguments} value). */
-    record Function(Value value) {
+    /**
+     * An opaque JS function passed to Java (an {@link dev.averagewebdev.ccrhino.api.scripting.IArguments} value): a
+     * callable handle of its own process only. Deliberately no record, so no reflection (e.g. Rhino's conversion of
+     * records, when it reaches another computer in a modem message) can read the value; every other process gets
+     * {@code undefined} for it.
+     */
+    static final class Function {
+        private final Value value;
+
+        Function(Value value) {
+            this.value = value;
+        }
+
+        Value value() {
+            return value;
+        }
+
+        @Override
+        public String toString() {
+            return "function";
+        }
     }
 
     // ── JS → Java ───────────────────────────────────────────────────────────────────

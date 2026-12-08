@@ -11,13 +11,10 @@ import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import dev.averagewebdev.ccrhino.core.methods.NamedMethod;
 import dev.averagewebdev.ccrhino.core.methods.ObjectProperties;
-import org.graalvm.polyglot.PolyglotException;
 import org.graalvm.polyglot.Value;
 import org.graalvm.polyglot.proxy.ProxyArray;
 import org.graalvm.polyglot.proxy.ProxyExecutable;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -32,16 +29,12 @@ import java.util.Map;
  * <p>
  * A call runs the {@link ApiMethod} on the process's thread. A {@link MethodResult} with a destination parks the
  * thread until the machine routes the event ({@link GraalProcess#park}); in the {@code /promises} flavour it returns
- * a promise instead, settled by a task of the process's loop. A {@link ScriptException} becomes a JS {@code Error}
- * with its message and properties; any other exception is logged and becomes
- * {@value #INTERNAL_ERROR_MESSAGE}, without Java names or messages. GraalJS's own exceptions (an interrupt, a cancel,
- * a JS error from a callback) pass through unchanged.
+ * a promise instead, settled by a task of the process's loop. Failures are mapped once, by {@link NativeError#of}; the
+ * bridge only turns a {@link NativeError} into a JS error. GraalJS's own exceptions (an interrupt, a cancel, a JS error
+ * from a callback) pass through unchanged.
  */
 final class GraalBridge {
-    private static final Logger LOG = LoggerFactory.getLogger(GraalBridge.class);
-
-    static final String INTERNAL_ERROR_MESSAGE = "Internal error in native method";
-    static final String STACK_OVERFLOW_MESSAGE = "Maximum call stack size exceeded";
+    static final String INTERNAL_ERROR_MESSAGE = NativeError.INTERNAL_MESSAGE;
     /** How deeply host calls may nest in one process (JS → host → JS → …), before Truffle's frames overflow. */
     static final int MAX_HOST_DEPTH = 64;
     private static final String SYNC_SUFFIX = "Sync";
@@ -215,13 +208,8 @@ final class GraalBridge {
             var result = call.method().apply(call.target(), call.context(), new GraalArguments(values, arguments));
             if (result.getDestination() == null) return values.toJsResult(result.getResult(), false);
             return values.toJsResult(process.park(result, call.name()), false);
-        } catch (ScriptException e) {
-            throw scriptError(e);
         } catch (Throwable e) {
-            if (passesThrough(e)) throw sneaky(e);
-            if (e instanceof StackOverflowError) throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
-            LOG.error("Unexpected exception in native method {}", call.name(), e);
-            throw error("Error", INTERNAL_ERROR_MESSAGE, Map.of());
+            throw guestError(e, "native method " + call.name());
         }
     }
 
@@ -231,35 +219,23 @@ final class GraalBridge {
             if (result.getDestination() == null) return resolved.execute(values.toJsResult(result.getResult(), true));
             var id = process.parkPromise(result);
             return deferred.execute(id);
-        } catch (ScriptException e) {
-            return rejected.execute(errorValue(e));
         } catch (Throwable e) {
-            if (passesThrough(e)) throw sneaky(e);
-            if (e instanceof StackOverflowError) return rejected.execute(errorValue("RangeError", STACK_OVERFLOW_MESSAGE, Map.of()));
-            LOG.error("Unexpected exception in native method {}", call.name(), e);
-            return rejected.execute(errorValue("Error", INTERNAL_ERROR_MESSAGE, Map.of()));
+            var error = NativeError.of(e, "native method " + call.name());
+            if (error == null) throw NativeError.sneaky(e);
+            return rejected.execute(errorValue(error));
         }
     }
 
-    /**
-     * Whether a throwable from a host call is GraalJS's own (an interrupt, a cancel, a JS error from a callback) or a
-     * fatal VM error, which pass through unchanged; everything else becomes a JS error without Java names.
-     */
-    static boolean passesThrough(Throwable e) {
-        if (e instanceof PolyglotException || e instanceof GraalProcess.Ended) return true;
-        if (e instanceof VirtualMachineError && !(e instanceof StackOverflowError)) return true;
-        var name = e.getClass().getName();
-        return name.startsWith("org.graalvm.") || name.startsWith("com.oracle.");
-    }
-
-    @SuppressWarnings("unchecked")
-    static <T extends Throwable> RuntimeException sneaky(Throwable e) throws T {
-        throw (T) e;
+    /** Throw {@code e} into the guest: as its {@link NativeError}, or unchanged if it is the engine's own. */
+    RuntimeException guestError(Throwable e, String where) {
+        var error = NativeError.of(e, where);
+        if (error == null) throw NativeError.sneaky(e);
+        return errorValue(error).throwException();
     }
 
     /** Count a call into the host (a native method or a runtime host function): past the limit, a RangeError. */
     void enterHost() {
-        if (depth >= MAX_HOST_DEPTH) throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
+        if (depth >= MAX_HOST_DEPTH) throw error("RangeError", NativeError.STACK_OVERFLOW_MESSAGE, Map.of());
         depth++;
     }
 
@@ -271,29 +247,17 @@ final class GraalBridge {
 
     /** A JS error for a failed native call, to throw at the call site. */
     RuntimeException scriptError(ScriptException e) {
-        return errorValue(e).throwException();
+        return errorValue(NativeError.of(e)).throwException();
     }
 
-    Value errorValue(ScriptException e) {
-        var properties = e.getProperties();
-        var name = properties.get("name") instanceof String n ? n : "Error";
-        return errorValue(name, e.getMessage() != null ? e.getMessage() : "Unknown error", properties);
+    RuntimeException error(String name, String message, Map<String, ?> fields) {
+        return errorValue(new NativeError(name, message, fields)).throwException();
     }
 
-    RuntimeException error(String name, String message, Map<String, ?> properties) {
-        return errorValue(name, message, properties).throwException();
-    }
-
-    Value errorValue(String name, String message, Map<String, ?> properties) {
-        var props = properties.isEmpty() ? null : values.toJs(withoutName(properties), false);
-        return makeError.execute(message, props, name);
-    }
-
-    private static Map<String, ?> withoutName(Map<String, ?> properties) {
-        if (!properties.containsKey("name")) return properties;
-        var copy = new HashMap<String, Object>(properties);
-        copy.remove("name");
-        return copy;
+    /** The JS error for {@code error}: the binding's only error mapping. */
+    Value errorValue(NativeError error) {
+        var fields = error.fields().isEmpty() ? null : values.toJs(error.fields(), false);
+        return makeError.execute(error.message(), fields, error.name());
     }
 
     /**

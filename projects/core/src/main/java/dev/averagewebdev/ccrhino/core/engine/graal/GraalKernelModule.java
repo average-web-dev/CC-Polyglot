@@ -120,7 +120,7 @@ final class GraalKernelModule {
 
     /** A sink writing to a native stream (a Java object with a {@code write} script method), or {@code null}. */
     private static GraalProcess.@Nullable Sink sink(GraalJSMachine machine, GraalProcess process, @Nullable Value value, @Nullable String key) {
-        var bridge = process.bridge();
+        var bridge = process.guest() instanceof GraalJSBinding js ? js.bridge() : null;
         var target = bridge == null ? null : bridge.handleTarget(value);
         if (target == null) return null;
         var write = new ApiMethod[1];

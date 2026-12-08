@@ -1367,8 +1367,14 @@ event queue per process (instead of the shared bus), `waitpid` as a parking call
 **Design (2026-12-08).** `-Dcc-rhino.engine=graaljs` (`MachineEngines`) runs a computer on GraalJS: the machine is
 the host of the computer, every process is a GraalJS `Context` of its own on a virtual thread, and each process's
 runtime is a `ProcessRuntime` of the 18.1 kernel. Rhino stays the default and is unchanged. The code lives in
-`core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GraalBridge`, `GraalValues`, `GraalEngine`,
-`GraalWatchdog`, `HeapGuard`, the JS runtime `graal/runtime.js`) plus `core/engine/GraalJSLoader` (packaging).
+`core/engine/graal/` plus `core/engine/GraalJSLoader` (packaging), split for Phase 19 into a language-neutral host and
+the JS binding:
+- host (no polyglot or JS type): `GraalJSMachine` (gate, routing, operations), `GraalProcess` (thread, loop, parking,
+  permit, signals, timers, handles), `GuestRuntime` (what the host needs from a language), `NativeError` (the one
+  mapping of a Java failure to a neutral error), `GraalWatchdog`, `HeapGuard`;
+- JS binding: `GraalJSBinding` (the context, the loop's entry points, the host functions of `runtime.js`, the
+  CommonJS loader), `GraalBridge`, `GraalValues`, `GraalKernelModule`, `graal/runtime.js`; `GraalEngine` (the shared
+  `Engine` and the context options).
 
 ```
 ComputerThread ──▶ Kernel.handleEvent ──▶ GraalJSMachine (host of one computer)
@@ -1446,8 +1452,10 @@ The host bridge (`GraalBridge`, `GraalValues`; the conditions of GATES gate 1):
   another thread; functions among them are dropped.
 - Each `x` also exists as `x/promises`: the same functions returning promises, settled by a task of the process's
   loop when the operation completes; objects returned through it get promise methods.
-- Errors: a `ScriptException` becomes a JS `Error` with its message and extra properties (`code`, …), thrown at the
-  call site with `Value.throwException`; any other `Throwable` is logged and becomes `Error("Internal error in native
+- Errors: one mapping point, `NativeError.of(Throwable)` → name, message and extra fields; the binding only turns
+  that into a JS error (`GraalBridge.errorValue`), for native methods and the runtime's host functions alike. A
+  `ScriptException` becomes a JS `Error` with its message and extra properties (`code`, …), thrown at the call site
+  with `Value.throwException`; any other `Throwable` is logged and becomes `Error("Internal error in native
   method")`: no Java class name or message (also for `Error`s other than `StackOverflowError`, which becomes a
   `RangeError`). GraalJS's own exceptions passing through (an interrupt, a cancel, a JS error from a callback) and
   `VirtualMachineError`s are rethrown unchanged. A failed parked call throws at its call site (no `JSCallShim`).
@@ -1463,7 +1471,8 @@ The host bridge (`GraalBridge`, `GraalValues`; the conditions of GATES gate 1):
   collections / arrays / `ArrayTable` → arrays, enums (`name()`), `void` → `undefined`, `null` → `null`
   (`undefinedIfNull` honoured), objects with script methods → plain objects of wrapped functions (remembered in a
   `WeakMap`, so such a handle passed back, e.g. a TTY stream as a child's stdout, finds its Java object again). A
-  GraalJS value of another context is never handed back (it becomes `undefined`).
+  GraalJS value of another context is never handed back (it becomes `undefined`). The function handle is no record,
+  so Rhino's record conversion cannot read it either when it reaches a Rhino computer (a modem message).
 - Scripts cannot steer the conversion: `runtime.js` captures the intrinsics it uses (`Reflect.apply`, `Array.isArray`,
   `Object.keys`, `Object.defineProperty`, `Promise`, `Map`, `WeakMap`, `Uint8Array`, …) before any script runs,
   binary data is recognised and sized by the engine, not by a script-visible `byteLength` or `instanceof` (an
@@ -1591,6 +1600,20 @@ Defaults taken (no user decision needed):
 - [x] The best-effort heap guard (#19).
 - [x] Packaging (option C) and the startup diagnostic; GraalJS 25.6.5.1.
 - [x] A GraalJS test harness running programs as kernel processes; the engine tests on both engines where they apply.
+- [x] The 18.2 fixes add no language dependency (Phase 19, "Already in Phase 18"): `core.kernel` talks to a process
+  only through `ProcessRuntime` and has no polyglot or JS type or hook; the host (`GraalJSMachine`, `GraalProcess`,
+  `GuestRuntime`, `NativeError`, `GraalWatchdog`, `HeapGuard`) imports no `org.graalvm.polyglot` and touches no guest
+  value, the binding is `GraalJSBinding` + `GraalBridge` + `GraalValues` + `runtime.js` (19.2 moves the host, it
+  does not rewrite it); main-thread arguments are plain Java values converted on the process's thread; errors have
+  one mapping point (`NativeError`); values between processes are plain copies (`system.emit` refuses functions with
+  `DataCloneError`, data drops them, a function handle never reaches another process); no new flag on
+  `@ScriptFunction`. The machine still names its binding in two places (`newGuest`, the bios), which 19.1's registry
+  replaces.
+  - `runtime.js`: everything at the host boundary (value conversion, handles, errors, the promises of host
+    operations) uses intrinsics captured before any program ran. The interim Node globals it defines until 18.5
+    (listener lists, timers, the `require` cache, `console` formatting) still call ordinary built-ins: a program that
+    patches them only breaks itself. They go with 18.5, when the ROM's `internal/globals` takes over; what stays in
+    the binding then must keep to captured intrinsics.
 - [x] The review of `cd59dc780` (2026-12-08), each fix with a test (`GraalJSProcessTest`, `GraalJSSandboxTest`,
   `graal/GraalJSMachineTest`, `graal/HeapGuardTest`, gametest `graaljs_test.interrupt`; CI runs `runGametestGraal`):
   - main-thread methods read GraalJS values on the server thread → `escapes()` converts eagerly;

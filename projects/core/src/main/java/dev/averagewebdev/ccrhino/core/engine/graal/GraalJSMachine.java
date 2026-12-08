@@ -128,7 +128,7 @@ public final class GraalJSMachine implements IMachine {
 
     /** A machine that boots the GraalJS bios (the ROM's bios needs Rhino until Phase 18.5). */
     public static GraalJSMachine withOwnBios(MachineEnvironment environment) {
-        return new GraalJSMachine(environment, GraalProcess.loadSource(BIOS_RESOURCE, "bios.js").getCharacters().toString());
+        return new GraalJSMachine(environment, GraalJSBinding.loadText(BIOS_RESOURCE));
     }
 
     // ── IMachine ────────────────────────────────────────────────────────────────────
@@ -238,7 +238,7 @@ public final class GraalJSMachine implements IMachine {
             locked(() -> fail(operation, e));
         } catch (RuntimeException e) {
             LOG.error("Unexpected exception in native callback", e);
-            locked(() -> fail(operation, new ScriptException(GraalBridge.INTERNAL_ERROR_MESSAGE)));
+            locked(() -> fail(operation, new ScriptException(NativeError.INTERNAL_MESSAGE)));
         }
     }
 
@@ -662,6 +662,11 @@ public final class GraalJSMachine implements IMachine {
 
     String name() {
         return name;
+    }
+
+    /** The guest (the language binding) of a new process. */
+    GuestRuntime newGuest(GraalProcess process) {
+        return new GraalJSBinding(process);
     }
 
     String bios() {
