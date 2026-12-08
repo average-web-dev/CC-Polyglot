@@ -113,12 +113,12 @@ public final class LanguageProvider implements DataProvider {
         add(CCRhinoTags.Items.TURTLE_CAN_PLACE, "Turtle-placeable items");
 
         // Turtle/pocket upgrades
-        add("upgrade.minecraft.diamond_sword.adjective", "Melee");
-        add("upgrade.minecraft.diamond_shovel.adjective", "Digging");
-        add("upgrade.minecraft.diamond_pickaxe.adjective", "Mining");
-        add("upgrade.minecraft.diamond_axe.adjective", "Felling");
-        add("upgrade.minecraft.diamond_hoe.adjective", "Farming");
-        add("upgrade.minecraft.crafting_table.adjective", "Crafty");
+        add("upgrade.cc_rhino.diamond_sword.adjective", "Melee");
+        add("upgrade.cc_rhino.diamond_shovel.adjective", "Digging");
+        add("upgrade.cc_rhino.diamond_pickaxe.adjective", "Mining");
+        add("upgrade.cc_rhino.diamond_axe.adjective", "Felling");
+        add("upgrade.cc_rhino.diamond_hoe.adjective", "Farming");
+        add("upgrade.cc_rhino.crafting_table.adjective", "Crafty");
         add("upgrade.cc_rhino.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_rhino.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_rhino.speaker.adjective", "Noisy");

@@ -12,6 +12,7 @@ import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleSpeaker;
 import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -26,15 +27,20 @@ class TurtleUpgradeProvider {
         upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
 
-        tool(vanilla("diamond_axe").location(), Items.DIAMOND_AXE).damageMultiplier(6.0f).register(upgrades);
-        tool(vanilla("diamond_pickaxe"), Items.DIAMOND_PICKAXE).register(upgrades);
-        tool(vanilla("diamond_hoe"), Items.DIAMOND_HOE).breakable(CCRhinoTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
-        tool(vanilla("diamond_shovel"), Items.DIAMOND_SHOVEL).breakable(CCRhinoTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
-        tool(vanilla("diamond_sword"), Items.DIAMOND_SWORD).breakable(CCRhinoTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
+        tool(vanilla("diamond_axe").location(), Items.DIAMOND_AXE).adjective(adjective("diamond_axe")).damageMultiplier(6.0f).register(upgrades);
+        tool(vanilla("diamond_pickaxe"), Items.DIAMOND_PICKAXE).adjective(adjective("diamond_pickaxe")).register(upgrades);
+        tool(vanilla("diamond_hoe"), Items.DIAMOND_HOE).adjective(adjective("diamond_hoe")).breakable(CCRhinoTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
+        tool(vanilla("diamond_shovel"), Items.DIAMOND_SHOVEL).adjective(adjective("diamond_shovel")).breakable(CCRhinoTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
+        tool(vanilla("diamond_sword"), Items.DIAMOND_SWORD).adjective(adjective("diamond_sword")).breakable(CCRhinoTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
     }
 
     private static ResourceKey<ITurtleUpgrade> id(String id) {
         return ITurtleUpgrade.createKey(ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, id));
+    }
+
+    // The default adjective of a "minecraft:" upgrade would be CC: Tweaked's translation key too.
+    private static Component adjective(String upgrade) {
+        return Component.translatable("upgrade." + CCRhinoAPI.MOD_ID + "." + upgrade + ".adjective");
     }
 
     private static ResourceKey<ITurtleUpgrade> vanilla(String id) {

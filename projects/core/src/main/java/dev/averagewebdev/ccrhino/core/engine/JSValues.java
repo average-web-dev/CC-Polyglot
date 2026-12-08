@@ -328,15 +328,15 @@ public final class JSValues {
         return (getter != null && getter != Undefined.instance) || (setter != null && setter != Undefined.instance);
     }
 
-    /** Return the script type name of a Rhino value (for error messages). */
+    /** Return the type name of a Rhino value for error messages: {@code typeof}, but {@code null} is "null". */
     static String getType(@Nullable Object v) {
-        if (v == null || v instanceof Undefined) return "nil";
+        if (v == null) return "null";
+        if (v instanceof Undefined) return "undefined";
         if (v instanceof Boolean) return "boolean";
         if (v instanceof Number) return "number";
         if (v instanceof String) return "string";
-        if (v instanceof NativeArray) return "table";
         if (v instanceof NativeArrayBufferView || v instanceof NativeArrayBuffer) return ((ScriptableObject) v).getClassName();
-        if (v instanceof Scriptable) return "table";
-        return "userdata";
+        if (v instanceof Callable) return "function";
+        return "object";
     }
 }

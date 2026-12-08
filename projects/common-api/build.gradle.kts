@@ -43,7 +43,7 @@ tasks.javadoc {
         groups = mapOf(
             "Common" to listOf(
                 "dev.averagewebdev.ccrhino.api",
-                "dev.averagewebdev.ccrhino.api.lua",
+                "dev.averagewebdev.ccrhino.api.scripting",
                 "dev.averagewebdev.ccrhino.api.peripheral",
             ),
             "Upgrades" to listOf(

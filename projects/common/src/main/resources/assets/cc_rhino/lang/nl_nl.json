@@ -95,13 +95,13 @@
     "tracking_field.cc_rhino.peripheral.name": "Randapparatuur aanroepen",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket inkomend",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket uitgaand",
+    "upgrade.cc_rhino.crafting_table.adjective": "Craftende",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Kappende",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Landbouw",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Mijnbouw",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Gravende",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Vechtende",
     "upgrade.cc_rhino.speaker.adjective": "Lawaaierige",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Draadloos",
-    "upgrade.minecraft.crafting_table.adjective": "Craftende",
-    "upgrade.minecraft.diamond_axe.adjective": "Kappende",
-    "upgrade.minecraft.diamond_hoe.adjective": "Landbouw",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Mijnbouw",
-    "upgrade.minecraft.diamond_shovel.adjective": "Gravende",
-    "upgrade.minecraft.diamond_sword.adjective": "Vechtende"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Draadloos"
 }

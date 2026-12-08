@@ -28,8 +28,7 @@ final class TaskCallback implements ICallback, ScriptTask {
             result = task.execute();
             return null;
         } catch (ScriptException e) {
-            // We only care about storing LuaExceptions as we want also want to preserve custom error levels: other
-            // exceptions won't have this extra data!
+            // Only ScriptExceptions are stored, so their extra properties (e.g. an fs error code) reach the caller.
             failure = e;
             throw e;
         }

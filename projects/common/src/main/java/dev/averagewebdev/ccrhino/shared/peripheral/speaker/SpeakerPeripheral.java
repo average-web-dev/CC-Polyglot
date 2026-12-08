@@ -315,22 +315,24 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * given to {@link #playAudio}.
      * @cc-r.param audio {@code Int8Array | number[]}
      * @cc.since 1.100
-     * @cc.usage Read an audio file, decode it using [`cc.audio.dfpwm`], and play it using the speaker.
+     * @cc.usage Read an audio file, decode it using {@code audio/dfpwm}, and play it using the speaker.
      *
      * <pre data-peripheral="speaker">{@code
-     * local dfpwm = require("cc.audio.dfpwm")
-     * local speaker = peripheral.find("speaker")
+     * import fs from 'fs';
+     * import peripheral from 'peripheral';
+     * import system from 'system';
+     * import { Decoder } from 'audio/dfpwm';
      *
-     * local decoder = dfpwm.make_decoder()
-     * for chunk in io.lines("data/example.dfpwm", 16 * 1024) do
-     *     local buffer = decoder(chunk)
-     *
-     *     while not speaker.playAudio(buffer) do
-     *         os.pullEvent("speaker_audio_empty")
-     *     end
-     * end
+     * const [speaker] = peripheral.find('speaker');
+     * const decoder = new Decoder();
+     * const data = fs.readFileSync('data/example.dfpwm');
+     * for (let i = 0; i < data.length; i += 16 * 1024) {
+     *     const buffer = decoder.decode(data.subarray(i, i + 16 * 1024));
+     *     // Wait until the speaker has room for more audio.
+     *     while (!speaker.playAudio(buffer).success) system.sleep(1);
+     * }
      * }</pre>
-     * @cc.see cc.audio.dfpwm Provides utilities for decoding DFPWM audio files into a format which can be played by
+     * @cc.see audio/dfpwm Provides utilities for decoding DFPWM audio files into a format which can be played by
      * the speaker.
      * @cc.see speaker_audio For a more complete introduction to the {@link #playAudio} function.
      */
@@ -350,7 +352,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
             length = table.length();
             samples = table::getInt;
         } else {
-            throw ScriptValues.badArgument(0, "Int8Array or table", ScriptValues.getType(audio));
+            throw ScriptValues.badArgument(0, "Int8Array or array", ScriptValues.getType(audio));
         }
         if (length <= 0) throw new ScriptException("Cannot play empty audio");
         if (length > 128 * 1024) throw new ScriptException("Audio data is too large");

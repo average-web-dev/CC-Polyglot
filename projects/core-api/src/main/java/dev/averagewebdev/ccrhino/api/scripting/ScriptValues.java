@@ -52,16 +52,17 @@ public final class ScriptValues {
      * Get a string representation of the given value's type.
      *
      * @param value The value whose type we are trying to compute.
-     * @return A short name of the given value's type, such as {@code "string"} or {@code "table"}.
+     * @return A short name of the given value's type, such as {@code "string"} or {@code "object"}. This
+     * follows JS's {@code typeof}, except that {@code null} is {@code "null"}.
      */
     public static String getType(@Nullable Object value) {
-        if (value == null) return "nil";
+        if (value == null) return "null";
         if (value instanceof String) return "string";
         if (value instanceof Boolean) return "boolean";
         if (value instanceof Number) return "number";
-        if (value instanceof Map) return "table";
+        if (value instanceof Map) return "object";
         if (value instanceof ByteBuffer || value instanceof byte[]) return "Uint8Array";
-        return "userdata";
+        return "object";
     }
 
     /**

@@ -33,21 +33,21 @@ import java.util.List;
  * @cc.usage Toggle the redstone signal above the computer every 0.5 seconds.
  *
  * <pre>{@code
- * while true do
- *   redstone.setOutput("top", not redstone.getOutput("top"))
- *   sleep(0.5)
- * end
+ * import redstone from 'redstone';
+ *
+ * setInterval(() => redstone.setOutput('top', !redstone.getOutput('top')), 500);
  * }</pre>
  * @cc.usage Mimic a redstone comparator in [subtraction mode][comparator].
  *
  * <pre>{@code
- * while true do
- *   local rear = rs.getAnalogueInput("back")
- *   local sides = math.max(rs.getAnalogueInput("left"), rs.getAnalogueInput("right"))
- *   rs.setAnalogueOutput("front", math.max(rear - sides, 0))
+ * import rs from 'rs';
  *
- *   os.pullEvent("redstone") -- Wait for a change to inputs.
- * end
+ * // Check the inputs every tick.
+ * setInterval(() => {
+ *     const rear = rs.getAnalogInput('back');
+ *     const sides = Math.max(rs.getAnalogInput('left'), rs.getAnalogInput('right'));
+ *     rs.setAnalogOutput('front', Math.max(rear - sides, 0));
+ * }, 50);
  * }</pre>
  * <p>
  * [comparator]: https://minecraft.wiki/w/Redstone_Comparator#Subtract_signal_strength "Redstone Comparator on

@@ -83,7 +83,7 @@ public class RenderTypes {
         );
 
         static final RenderType MONITOR_TBO = RenderType.create(
-            "monitor_tbo", DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.TRIANGLE_STRIP, 128,
+            "cc_rhino_monitor_tbo", DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.TRIANGLE_STRIP, 128,
             false, false, // useDelegate, needsSorting
             RenderType.CompositeState.builder()
                 .setTextureState(TERM_FONT_TEXTURE)

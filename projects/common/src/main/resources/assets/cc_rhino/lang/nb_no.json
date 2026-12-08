@@ -111,12 +111,12 @@
     "tracking_field.cc_rhino.server_tasks.name": "Server oppgaver",
     "tracking_field.cc_rhino.websocket_incoming.name": "Innkommende Websocket",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Utgående Websocket",
+    "upgrade.cc_rhino.crafting_table.adjective": "Håndverks",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Hoggende",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Dyrkende",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Brytende",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Gravende",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Kjempende",
     "upgrade.cc_rhino.speaker.adjective": "Høylydt",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådløs",
-    "upgrade.minecraft.crafting_table.adjective": "Håndverks",
-    "upgrade.minecraft.diamond_axe.adjective": "Hoggende",
-    "upgrade.minecraft.diamond_hoe.adjective": "Dyrkende",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Brytende",
-    "upgrade.minecraft.diamond_shovel.adjective": "Gravende",
-    "upgrade.minecraft.diamond_sword.adjective": "Kjempende"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådløs"
 }

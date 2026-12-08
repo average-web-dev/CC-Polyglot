@@ -132,6 +132,7 @@ neoForge {
                 "cctest.gametest-report",
                 layout.buildDirectory.dir("test-results/runGametestWithCCTweaked.xml").getAbsolutePath(),
             )
+            systemProperty("cctest.with-cc-tweaked", "true")
             gameDirectory = file("run/gametestWithCCTweaked")
         }
 

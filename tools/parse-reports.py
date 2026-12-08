@@ -26,7 +26,6 @@ SPACES = re.compile(r"\s+")
 
 SOURCE_LOCATIONS = [
     "src/main/java",
-    "src/main/resources/data/cc_rhino/lua",
     "src/test/java",
     "src/test/resources",
 ]

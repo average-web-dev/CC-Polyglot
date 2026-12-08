@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "コンピューターの限容制限(バイト)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "コンピューターとタートルのディスク容量制限、バイト単位。",
     "gui.cc_rhino.config.default_computer_settings": "デフォルトのコンピューター設定",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "新しいコンピューターに設定するデフォルトのシステム設定のコンマ区切りのリスト。\n例: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\nは全ての自動補完を無効にします。",
     "gui.cc_rhino.config.disabled_generic_methods": "無効化するジェネリックメソッド",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "無効にするジェネリックメソッドまたはメソッドソースのリスト。\nジェネリックメソッドは、明示的な周辺プロバイダがない場合にブロック/ブロックエンティティに追加されるメソッドです。\nこれには、インベントリメソッド (inventory.getItemDetail や inventory.pushItems) や、(Forgeであれば)fluid_storage や energy_storage メソッドが含まれます。\nこのリストに含まれるメソッドは、メソッド群全体 (cc_rhino:inventory) か、単一のメソッド (cc_rhino:inventory#pushItems) のどちらかになります。",
     "gui.cc_rhino.config.execution": "実行",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "タートル操作",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket 受信",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket 送信",
+    "upgrade.cc_rhino.crafting_table.adjective": "クラフト",
+    "upgrade.cc_rhino.diamond_axe.adjective": "伐採",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "農耕",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "採掘",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "掘削",
+    "upgrade.cc_rhino.diamond_sword.adjective": "攻撃",
     "upgrade.cc_rhino.speaker.adjective": "騒音",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "エンダー",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "無線",
-    "upgrade.minecraft.crafting_table.adjective": "クラフト",
-    "upgrade.minecraft.diamond_axe.adjective": "伐採",
-    "upgrade.minecraft.diamond_hoe.adjective": "農耕",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "採掘",
-    "upgrade.minecraft.diamond_shovel.adjective": "掘削",
-    "upgrade.minecraft.diamond_sword.adjective": "攻撃"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "無線"
 }

@@ -48,7 +48,7 @@ final class JSArguments implements IArguments {
 
     @Override
     public String getType(int index) {
-        if (index < 0 || index >= count()) return "nil";
+        if (index < 0 || index >= count()) return "undefined";
         return JSValues.getType(args[offset + index]);
     }
 

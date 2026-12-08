@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Bilgisayar alan sınırı (bayt)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "Bilgisayar ve Turtle için bayt cinsinden disk alanı sınırı.",
     "gui.cc_rhino.config.default_computer_settings": "Varsayılan Bilgisayar ayarları",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "Yeni bilgisayarlarda kullanılacak varsayılan sistem ayarlarının virgülle ayrılmış listesi.\nÖrnek: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\ntüm otomatik tamamlamayı devre dışı bırakacaktır.",
     "gui.cc_rhino.config.disabled_generic_methods": "Devre dışı bırakılmış genelleyici fonksiyonlar",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Devre dışı bırakılacak genelleyici fonksiyonların veya fonksiyon kaynaklarının\nbir listesi. Genelleyici fonksiyonlar (generic methods), bir bloğa/blok varlığına\nbariz bir çevre birimi sağlayıcı yok ise eklenen fonksiyonlardır. Bu,\nenvanter fonksiyonlarını (yani inventory.getItemDetail, inventory.pushItems)\nve (Forge'da ise) fluid_storage ve energy_storage fonksiyonlarını içerir.\nBu listedeki fonksiyonlar ya tüm bir fonksiyon grubu (cc_rhino:inventory)\nya da tek bir fonksiyon (cc_rhino:inventory#pushItems) olabilir.\n",
     "gui.cc_rhino.config.execution": "Yürütme",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Turtle işlemleri",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket gelen",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket giden",
+    "upgrade.cc_rhino.crafting_table.adjective": "Üretken",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Ağaç Kesen",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Çiftçi",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Madenci",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Kazıcı",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Dövüşçü",
     "upgrade.cc_rhino.speaker.adjective": "Sesli",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Enderli",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Kablosuz",
-    "upgrade.minecraft.crafting_table.adjective": "Üretken",
-    "upgrade.minecraft.diamond_axe.adjective": "Ağaç Kesen",
-    "upgrade.minecraft.diamond_hoe.adjective": "Çiftçi",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Madenci",
-    "upgrade.minecraft.diamond_shovel.adjective": "Kazıcı",
-    "upgrade.minecraft.diamond_sword.adjective": "Dövüşçü"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Kablosuz"
 }

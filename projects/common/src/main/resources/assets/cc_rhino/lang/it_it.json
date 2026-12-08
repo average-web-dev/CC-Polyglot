@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Limite spazio Computer (bytes)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "Limite di spazio di archiviazione per i computer e le tartarughe, in byte.",
     "gui.cc_rhino.config.default_computer_settings": "Impostazioni Computer predefinite",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "Una lista di impostazioni predefinite per i nuovi computer, separate da virgola.\nEsempio: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\ndisattiverà tutti gli autocompletamenti.",
     "gui.cc_rhino.config.disabled_generic_methods": "Metodi generici disattivati",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Una lista di metodi generici o sorgenti di metodi da disattivare. I metodi generici sono\nmetodi aggiunti a blocchi/entità blocchi quando non c'è un provider della periferica esplicito.\nQuesto include metodi dell'inventario (ad es. inventory.getItemDetail, inventory.pushItems) e,\nse su Forge, i metodi fluid_storage e energy_storage.\nI metodi in questa lista possono essere sia un gruppo intero di metodi (computer:inventory)\no un singolo metodo (computer:inventory#pushItems).\n",
     "gui.cc_rhino.config.execution": "Esecuzione",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Operazioni tartarughe",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket in arrivo",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket in uscita",
+    "upgrade.cc_rhino.crafting_table.adjective": "Artigiana",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Taglialegna",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Contadina",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Minatrice",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Scavatrice",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Da Combattimento",
     "upgrade.cc_rhino.speaker.adjective": "Rumoroso",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Senza fili",
-    "upgrade.minecraft.crafting_table.adjective": "Artigiana",
-    "upgrade.minecraft.diamond_axe.adjective": "Taglialegna",
-    "upgrade.minecraft.diamond_hoe.adjective": "Contadina",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Minatrice",
-    "upgrade.minecraft.diamond_shovel.adjective": "Scavatrice",
-    "upgrade.minecraft.diamond_sword.adjective": "Da Combattimento"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Senza fili"
 }

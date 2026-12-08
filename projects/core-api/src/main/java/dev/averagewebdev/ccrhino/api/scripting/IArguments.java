@@ -40,7 +40,7 @@ public interface IArguments {
      * @throws ScriptException          If the argument cannot be converted to Java. This should be thrown in extraneous
      *                               circumstances (if the conversion would allocate too much memory) and should
      *                               <em>not</em> be thrown if the original argument is not present or is an unsupported
-     *                               data type (such as a function or userdata).
+     *                               data type (such as a function).
      * @throws IllegalStateException If accessing these arguments outside the scope of the original function. See
      *                               {@link #escapes()}.
      */
@@ -159,22 +159,23 @@ public interface IArguments {
     /**
      * Get the argument, converting it to a string by following script conventions.
      * <p>
-     * Unlike {@code Objects.toString(arguments.get(i))}, this may follow the script's string formatting, so {@code null} will be
-     * converted to {@code "null"} and tables/functions will use their original hash.
+     * Unlike {@code Objects.toString(arguments.get(i))}, this follows JS's {@code String(v)} for primitives, so
+     * {@code undefined} (or a missing argument) is converted to {@code "undefined"} and {@code null} to {@code "null"}.
+     * Objects and functions use their type and hash.
      *
      * @param index The argument number.
      * @return The argument's representation as a string.
      * @throws ScriptException          If the argument cannot be converted to Java. This should be thrown in extraneous
      *                               circumstances (if the conversion would allocate too much memory) and should
      *                               <em>not</em> be thrown if the original argument is not present or is an unsupported
-     *                               data type (such as a function or userdata).
+     *                               data type (such as a function).
      * @throws IllegalStateException If accessing these arguments outside the scope of the original function. See
      *                               {@link #escapes()}.
      * @see Coerced
      */
     default String getStringCoerced(int index) throws ScriptException {
         var value = get(index);
-        if (value == null) return "nil";
+        if (value == null) return "undefined".equals(getType(index)) ? "undefined" : "null";
         if (value instanceof Boolean || value instanceof String) return value.toString();
         if (value instanceof Number number) {
             var asDouble = number.doubleValue();
@@ -239,7 +240,7 @@ public interface IArguments {
      */
     default Map<?, ?> getTable(int index) throws ScriptException {
         var value = get(index);
-        if (!(value instanceof Map)) throw ScriptValues.badArgumentOf(this, index, "table");
+        if (!(value instanceof Map)) throw ScriptValues.badArgumentOf(this, index, "object");
         return (Map<?, ?>) value;
     }
 

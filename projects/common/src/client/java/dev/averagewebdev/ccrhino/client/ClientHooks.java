@@ -142,7 +142,7 @@ public final class ClientHooks {
      */
     public static void addGameDebugInfo(Consumer<String> addText) {
         if (MonitorBlockEntityRenderer.hasRenderedThisFrame() && Minecraft.getInstance().getDebugOverlay().showDebugScreen()) {
-            addText.accept("[CC:T] Monitor renderer: " + MonitorBlockEntityRenderer.currentRenderer());
+            addText.accept("[CC: Rhino] Monitor renderer: " + MonitorBlockEntityRenderer.currentRenderer());
         }
     }
 

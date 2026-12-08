@@ -92,13 +92,13 @@
     "item.cc_rhino.printed_pages": "Wydrukowane Strony",
     "itemGroup.cc_rhino": "CC: Rhino",
     "tag.item.cc_rhino.turtle_can_place": "Przedmioty stawialne przez Żółwia",
+    "upgrade.cc_rhino.crafting_table.adjective": "Rzemieślniczy",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Rąbiący",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Rolny",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Górniczy",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Kopiący",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Bojowy",
     "upgrade.cc_rhino.speaker.adjective": "Hałaśliwy",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Enderowy",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Bezprzewodowy",
-    "upgrade.minecraft.crafting_table.adjective": "Rzemieślniczy",
-    "upgrade.minecraft.diamond_axe.adjective": "Rąbiący",
-    "upgrade.minecraft.diamond_hoe.adjective": "Rolny",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Górniczy",
-    "upgrade.minecraft.diamond_shovel.adjective": "Kopiący",
-    "upgrade.minecraft.diamond_sword.adjective": "Bojowy"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Bezprzewodowy"
 }

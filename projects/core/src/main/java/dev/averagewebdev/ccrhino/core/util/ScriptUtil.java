@@ -99,7 +99,7 @@ public class ScriptUtil {
         if (Number.class.isAssignableFrom(type)) return "number";
         if (type == String.class) return "string";
         if (type == Boolean.class) return "boolean";
-        if (Map.class.isAssignableFrom(type) || type.isRecord()) return "table";
+        if (Map.class.isAssignableFrom(type) || type.isRecord()) return "object";
         return type.getSimpleName();
     }
 }

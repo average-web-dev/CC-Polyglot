@@ -39,7 +39,7 @@ import java.util.Set;
  * - Receiving messages is done by listening to the [`modem_message`] event.
  * <p>
  * ## Types of modem
- * CC: Tweaked comes with three kinds of modem, with different capabilities.
+ * CC: Rhino comes with three kinds of modem, with different capabilities.
  *
  * <ul>
  * <li><strong>Wireless modems:</strong> Wireless modems can send messages to any other wireless modem. They can be placed next to a
@@ -68,19 +68,26 @@ import java.util.Set;
  * arrive on channel 43 and print it.
  *
  * <pre>{@code
- * local modem = peripheral.find("modem") or error("No modem attached", 0)
- * modem.open(43) -- Open 43 so we can receive replies
+ * import peripheral from 'peripheral';
+ * import system from 'system';
  *
- * -- Send our message
- * modem.transmit(15, 43, "Hello, world!")
+ * const [modem] = peripheral.find('modem');
+ * if (!modem) throw new Error('No modem attached');
+ * modem.open(43); // Open 43 so we can receive replies
  *
- * -- And wait for a reply
- * local event, side, channel, replyChannel, message, distance
- * repeat
- *   event, side, channel, replyChannel, message, distance = os.pullEvent("modem_message")
- * until channel == 43
+ * // Wait for a reply, giving up after 5 seconds.
+ * const timeout = setTimeout(() => {
+ *     console.error('No reply');
+ *     process.exit(1);
+ * }, 5000);
+ * system.on('modem_message', (device, channel, replyChannel, message) => {
+ *     if (channel !== 43) return;
+ *     clearTimeout(timeout);
+ *     console.log(`Received a reply: ${message}`);
+ * });
  *
- * print("Received a reply: " .. tostring(message))
+ * // Send our message
+ * modem.transmit(15, 43, 'Hello, world!');
  * }</pre>
  * <p>
  */

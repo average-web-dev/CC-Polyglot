@@ -44,7 +44,7 @@ public final class NBTUtil {
             .ifPresent(x -> destination.put(key, x));
     }
 
-    public static @Nullable Object toLua(@Nullable Tag tag) {
+    public static @Nullable Object toScript(@Nullable Tag tag) {
         if (tag == null) return null;
 
         return switch (tag.getId()) {
@@ -55,12 +55,12 @@ public final class NBTUtil {
                 var compound = (CompoundTag) tag;
                 Map<String, Object> map = new HashMap<>(compound.size());
                 for (var key : compound.getAllKeys()) {
-                    var value = toLua(compound.get(key));
+                    var value = toScript(compound.get(key));
                     if (value != null) map.put(key, value);
                 }
                 yield map;
             }
-            case Tag.TAG_LIST -> ((ListTag) tag).stream().map(NBTUtil::toLua).toList();
+            case Tag.TAG_LIST -> ((ListTag) tag).stream().map(NBTUtil::toScript).toList();
             case Tag.TAG_BYTE_ARRAY -> {
                 var array = ((ByteArrayTag) tag).getAsByteArray();
                 List<Byte> map = new ArrayList<>(array.length);

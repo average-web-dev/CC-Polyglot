@@ -87,7 +87,7 @@ public final class MethodResult {
      * JS {@code Uint8Array}. {@link IFunction} will be treated as a function.
      * <p>
      * In order to provide a custom object with methods, one may return a {@link IDynamicObject}, or an arbitrary
-     * class with {@link ScriptFunction} annotations. Anything else will be converted to {@code nil}.
+     * class with {@link ScriptFunction} annotations. Anything else will be converted to {@code null}.
      * <p>
      * A method returns exactly one value. To return several things, return an array, {@link Collection} or {@link Map}
      * — they are converted to a single JS array/object.

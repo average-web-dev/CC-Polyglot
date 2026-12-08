@@ -148,7 +148,12 @@ object TestHooks {
      */
     @JvmStatic
     fun loadTests(fallbackRegister: Consumer<Method>) {
-        val classes = if (Coexistence_Test.isCCTweakedInstalled()) testClasses + Coexistence_Test::class.java else testClasses
+        // Set by the runGametestWithCCTweaked tasks: fail rather than pass without CC: Tweaked.
+        val withCCTweaked = System.getProperty("cctest.with-cc-tweaked").toBoolean()
+        if (withCCTweaked && !Coexistence_Test.isCCTweakedInstalled()) {
+            throw IllegalStateException("cctest.with-cc-tweaked is set, but CC: Tweaked (computercraft) is not loaded")
+        }
+        val classes = if (withCCTweaked) testClasses + Coexistence_Test::class.java else testClasses
         for (testClass in classes) {
             for (method in testClass.declaredMethods) {
                 registerTest(testClass, method, fallbackRegister)

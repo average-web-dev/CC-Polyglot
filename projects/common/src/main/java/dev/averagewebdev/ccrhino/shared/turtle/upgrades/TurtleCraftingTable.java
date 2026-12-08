@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class TurtleCraftingTable extends AbstractTurtleUpgrade {
     public TurtleCraftingTable(ItemStack stack) {
-        super(TurtleUpgradeType.PERIPHERAL, "upgrade.minecraft.crafting_table.adjective", stack);
+        super(TurtleUpgradeType.PERIPHERAL, "upgrade.cc_rhino.crafting_table.adjective", stack);
     }
 
     @Override

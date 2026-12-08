@@ -47,13 +47,6 @@ repos:
     entry: ./gradlew checkstyle
     pass_filenames: false
     require_serial: true
-  - id: illuaminate
-    name: Check Lua code
-    files: ".*\\.(lua|java|md)"
-    language: system
-    entry: ./gradlew lintLua
-    pass_filenames: false
-    require_serial: true
 
 exclude: |
   (?x)^(

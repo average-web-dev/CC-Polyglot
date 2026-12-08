@@ -150,13 +150,13 @@
     "tracking_field.cc_rhino.peripheral.name": "Samtal till kringutrustning",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket ingående",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket utgående",
+    "upgrade.cc_rhino.crafting_table.adjective": "Händig",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Fällande",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Odlande",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Brytande",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Grävande",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Närstridande",
     "upgrade.cc_rhino.speaker.adjective": "Högljudd",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådlös",
-    "upgrade.minecraft.crafting_table.adjective": "Händig",
-    "upgrade.minecraft.diamond_axe.adjective": "Fällande",
-    "upgrade.minecraft.diamond_hoe.adjective": "Odlande",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Brytande",
-    "upgrade.minecraft.diamond_shovel.adjective": "Grävande",
-    "upgrade.minecraft.diamond_sword.adjective": "Närstridande"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådlös"
 }

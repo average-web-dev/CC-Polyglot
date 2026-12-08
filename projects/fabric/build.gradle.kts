@@ -245,6 +245,7 @@ loom {
                 "fabric-api.gametest.report-file",
                 layout.buildDirectory.dir("test-results/runGametestWithCCTweaked.xml").getAbsolutePath(),
             )
+            property("cctest.with-cc-tweaked", "true")
             runDir("run/gametestWithCCTweaked")
         }
 

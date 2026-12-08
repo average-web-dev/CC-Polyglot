@@ -218,7 +218,7 @@ public interface ScriptTable<K, V> extends Map<K, V> {
      */
     default Map<?, ?> getTable(int index) throws ScriptException {
         var value = get(index);
-        if (!(value instanceof Map<?, ?> table)) throw badTableItem(index, "table", getType(value));
+        if (!(value instanceof Map<?, ?> table)) throw badTableItem(index, "object", getType(value));
         return table;
     }
 
@@ -235,7 +235,7 @@ public interface ScriptTable<K, V> extends Map<K, V> {
      */
     default Map<?, ?> getTable(String key) throws ScriptException {
         Object value = get(key);
-        if (!(value instanceof Map<?, ?> table)) throw badField(key, "table", getType(value));
+        if (!(value instanceof Map<?, ?> table)) throw badField(key, "object", getType(value));
         return table;
     }
 
@@ -429,7 +429,7 @@ public interface ScriptTable<K, V> extends Map<K, V> {
     default Optional<Map<?, ?>> optTable(int index) throws ScriptException {
         var value = get(index);
         if (value == null) return Optional.empty();
-        if (!(value instanceof Map<?, ?> table)) throw badTableItem(index, "table", getType(value));
+        if (!(value instanceof Map<?, ?> table)) throw badTableItem(index, "object", getType(value));
         return Optional.of(table);
     }
 
@@ -447,7 +447,7 @@ public interface ScriptTable<K, V> extends Map<K, V> {
     default Optional<Map<?, ?>> optTable(String key) throws ScriptException {
         Object value = get(key);
         if (value == null) return Optional.empty();
-        if (!(value instanceof Map<?, ?> table)) throw badField(key, "table", getType(value));
+        if (!(value instanceof Map<?, ?> table)) throw badField(key, "object", getType(value));
         return Optional.of(table);
     }
 

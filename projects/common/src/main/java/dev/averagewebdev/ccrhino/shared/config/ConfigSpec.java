@@ -126,9 +126,8 @@ public final class ConfigSpec {
 
             defaultComputerSettings = builder
                 .comment("""
-                    A comma separated list of default system settings to set on new computers.
-                    Example: "shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false"
-                    will disable all autocompletion.""")
+                    A comma separated list of default settings (name=value) for new computers.
+                    Not used yet: the ROM keeps its settings in /etc/<name>.json (the config module).""")
                 .define("default_computer_settings", CoreConfig.defaultComputerSettings);
 
             logComputerErrors = builder

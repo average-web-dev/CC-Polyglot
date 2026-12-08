@@ -1,5 +1,5 @@
 {
   "type": "cc_rhino:tool",
-  "adjective": {"translate": "upgrade.minecraft.diamond_pickaxe.adjective"},
+  "adjective": {"translate": "upgrade.cc_rhino.diamond_pickaxe.adjective"},
   "item": "minecraft:diamond_pickaxe"
 }

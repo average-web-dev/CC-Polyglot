@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Обмеження комп'ютерного простору (в байтах)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "Обмеження на займаєме місце на диску комп'ютерами та черепахами, в байтах.",
     "gui.cc_rhino.config.default_computer_settings": "Налаштування комп'ютера за замовчуванням",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "Список налашатувань за замовчуванням, розділених комою, що будуть нашалтовані на нових комп'ютерахНаприклад: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\nвідключить усі автодоповнення.",
     "gui.cc_rhino.config.disabled_generic_methods": "Вимкнути узагальнені методи",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Список узагальнених методів або джерел методів, які слід вимкнути. Узагальнені методи - це методи, додані до блоку/сутності-блоку, коли немає явного постачальника периферії. До них належать методи інвентаризації (наприклад, inventory.getItemDetail, inventory.pushItems), а також (якщо на Forge), методи fluid_storage та energy_storage.\nМетоди у цьому списку можуть бути як цілою групою методів (cc_rhino:inventory), так і одним методом (cc_rhino:inventory#pushItems).",
     "gui.cc_rhino.config.execution": "Виконання",
@@ -219,13 +218,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Операцій черепашок",
     "tracking_field.cc_rhino.websocket_incoming.name": "Вхідний Websocket",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Вихідний Websocket",
+    "upgrade.cc_rhino.crafting_table.adjective": "Вміла",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Рубляча",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Обробна",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Добувна",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Копаюча",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Бойова",
     "upgrade.cc_rhino.speaker.adjective": "Шумлива",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ендер",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Бездротова",
-    "upgrade.minecraft.crafting_table.adjective": "Вміла",
-    "upgrade.minecraft.diamond_axe.adjective": "Рубляча",
-    "upgrade.minecraft.diamond_hoe.adjective": "Обробна",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Добувна",
-    "upgrade.minecraft.diamond_shovel.adjective": "Копаюча",
-    "upgrade.minecraft.diamond_sword.adjective": "Бойова"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Бездротова"
 }

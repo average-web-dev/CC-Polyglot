@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Limite de espaço dos Computadores (bytes)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "O limite de espaço em disco para computadores e tartarugas, em bytes.",
     "gui.cc_rhino.config.default_computer_settings": "Configurações padrão para Computadores",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "Uma lista separada por vírgulas das configurações padrão do sistema a serem definidas em novos computadores. \nExemplo: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\" desativará todas as funcionalidades de autocompletar.",
     "gui.cc_rhino.config.disabled_generic_methods": "Métodos genéricos desativados",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Uma lista de métodos genéricos ou fontes de métodos a serem desativados. Métodos genéricos são aqueles adicionados a um bloco ou entidade de bloco quando não há um provedor de periféricos explícito. Isso inclui métodos de inventário (ou seja, inventory.getItemDetail, inventory.pushItems) e, se estiver usando Forge, os métodos fluid_storage e energy_storage. \nOs métodos nesta lista podem ser um grupo inteiro de métodos (cc_rhino:inventory) ou um único método (cc_rhino:inventory#pushItems).\n",
     "gui.cc_rhino.config.execution": "Execução",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Operações de tartaruga",
     "tracking_field.cc_rhino.websocket_incoming.name": "Entrada do Websocket",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Saída do Websocket",
+    "upgrade.cc_rhino.crafting_table.adjective": "Artesã",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Lenhadora",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Fazendeira",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Mineiradora",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Escavadora",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Lutadora",
     "upgrade.cc_rhino.speaker.adjective": "(Alto-Falante)",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "sem Fio",
-    "upgrade.minecraft.crafting_table.adjective": "Artesã",
-    "upgrade.minecraft.diamond_axe.adjective": "Lenhadora",
-    "upgrade.minecraft.diamond_hoe.adjective": "Fazendeira",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Mineiradora",
-    "upgrade.minecraft.diamond_shovel.adjective": "Escavadora",
-    "upgrade.minecraft.diamond_sword.adjective": "Lutadora"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "sem Fio"
 }

@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "计算机空间限制（字节）",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "计算机和海龟的软盘空间限制，以字节为单位。",
     "gui.cc_rhino.config.default_computer_settings": "默认计算机设置",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "以逗号分隔的默认系统设置列表，用于在新计算机上设置。\n示例：“shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false”\n将禁用所有自动补全功能。",
     "gui.cc_rhino.config.disabled_generic_methods": "禁用的通用方法",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "要禁用的通用方法或方法源列表。通用方法是在没有明确外设提供程序时添加到方块/方块实体的方​​法。这包括物品栏方法（即inventory.getItemDetail、inventory.pushItems）和（如果在Forge上）fluid_storage和energy_storage方法。此列表中的方法可以是一整组方法（cc_rhino:inventory）或单个方法（cc_rhino:inventory#pushItems）。\n",
     "gui.cc_rhino.config.execution": "执行",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "海龟操作",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket传入",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket传出",
+    "upgrade.cc_rhino.crafting_table.adjective": "合成",
+    "upgrade.cc_rhino.diamond_axe.adjective": "伐木",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "耕种",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "采掘（镐）",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "挖掘（锹）",
+    "upgrade.cc_rhino.diamond_sword.adjective": "近战",
     "upgrade.cc_rhino.speaker.adjective": "嘈杂",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "末影",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "无线",
-    "upgrade.minecraft.crafting_table.adjective": "合成",
-    "upgrade.minecraft.diamond_axe.adjective": "伐木",
-    "upgrade.minecraft.diamond_hoe.adjective": "耕种",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "采掘（镐）",
-    "upgrade.minecraft.diamond_shovel.adjective": "挖掘（锹）",
-    "upgrade.minecraft.diamond_sword.adjective": "近战"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "无线"
 }

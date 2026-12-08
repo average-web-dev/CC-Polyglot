@@ -105,13 +105,13 @@
     "tracking_field.cc_rhino.count": "%s (mute)",
     "tracking_field.cc_rhino.max": "%s (sewi)",
     "tracking_field.cc_rhino.turtle_ops.name": "pali pi ilo sona pali",
+    "upgrade.cc_rhino.crafting_table.adjective": "pali",
+    "upgrade.cc_rhino.diamond_axe.adjective": "ilo kipisi",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "ilo kasi",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "ilo pakala",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "ilo ma",
+    "upgrade.cc_rhino.diamond_sword.adjective": "utala",
     "upgrade.cc_rhino.speaker.adjective": "kalama",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "toki pi ma End",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "toki linja ala",
-    "upgrade.minecraft.crafting_table.adjective": "pali",
-    "upgrade.minecraft.diamond_axe.adjective": "ilo kipisi",
-    "upgrade.minecraft.diamond_hoe.adjective": "ilo kasi",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "ilo pakala",
-    "upgrade.minecraft.diamond_shovel.adjective": "ilo ma",
-    "upgrade.minecraft.diamond_sword.adjective": "utala"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "toki linja ala"
 }

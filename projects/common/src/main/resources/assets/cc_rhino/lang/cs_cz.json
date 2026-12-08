@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Limit počítačového místa (v bytech)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "Limit diskového místa pro počítače a roboty, v bytech.",
     "gui.cc_rhino.config.default_computer_settings": "Vychozí nastavení počítače",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "Čárkami oddělený seznam základních systémových nastavení pro nastavení na nových počítačích.\nPříklad: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\nvypne všechno automatické vyplňování.",
     "gui.cc_rhino.config.disabled_generic_methods": "Vypnuté obecné metody",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Seznam obecných metod nebo zdrojů metod, které se mají zakázat. Generické metody jsou metody přidané do bloku/blokové entity, pokud neexistuje explicitní zprostředkovatel periferie. Patří sem metody inventáře (tj. inventory.getItemDetail,\ninventory.pushItems) a (pokud v systému Forge) metody fluid_storage a energy_storage.\nMetody v tomto seznamu mohou být buď celá skupina metod (cc_rhino:inventory) nebo jediná metoda (cc_rhino:inventory#pushItems).\n",
     "gui.cc_rhino.config.execution": "Spuštení",
@@ -223,13 +222,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Operace robotů",
     "tracking_field.cc_rhino.websocket_incoming.name": "Přichozí websocket",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Odchozí websocket",
+    "upgrade.cc_rhino.crafting_table.adjective": "Tvořivý",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Kácející",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Farmářský",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Těžební",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Kopací",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Bojový",
     "upgrade.cc_rhino.speaker.adjective": "Hlučný",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Endový",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Bezdrátový",
-    "upgrade.minecraft.crafting_table.adjective": "Tvořivý",
-    "upgrade.minecraft.diamond_axe.adjective": "Kácející",
-    "upgrade.minecraft.diamond_hoe.adjective": "Farmářský",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Těžební",
-    "upgrade.minecraft.diamond_shovel.adjective": "Kopací",
-    "upgrade.minecraft.diamond_sword.adjective": "Bojový"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Bezdrátový"
 }

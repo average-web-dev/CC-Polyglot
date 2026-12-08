@@ -106,7 +106,7 @@ public class CommandAPI implements IComputerAPI {
         var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block);
 
         var tile = block.blockEntity();
-        if (tile != null) table.put("nbt", NBTUtil.toLua(tile.saveWithFullMetadata(world.registryAccess())));
+        if (tile != null) table.put("nbt", NBTUtil.toScript(tile.saveWithFullMetadata(world.registryAccess())));
 
         return table;
     }

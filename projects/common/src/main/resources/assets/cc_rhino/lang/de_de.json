@@ -78,7 +78,6 @@
     "gui.cc_rhino.config.computer_space_limit": "Speicherplatz von Computern (Bytes)",
     "gui.cc_rhino.config.computer_space_limit.tooltip": "Das Speicherplatzlimit für Computer und Turtles in Bytes.",
     "gui.cc_rhino.config.default_computer_settings": "Computer-Standardeinstellungen",
-    "gui.cc_rhino.config.default_computer_settings.tooltip": "eine mit Komma separierte Liste an standardmäßige Systemeinstellungen für neuen Computern.\nBeispiel: \"shell.autocomplete=false,lua.autocomplete=false,edit.autocomplete=false\"\nwürde jegliche Autovervollständigung deaktivieren.",
     "gui.cc_rhino.config.disabled_generic_methods": "Generische Methoden deaktiviert.",
     "gui.cc_rhino.config.disabled_generic_methods.tooltip": "Eine Liste an generischen Methoden oder Methodenquellen zum deaktivieren.\nGenerische Methoden sind Methoden die zu einem block/block entity hinzugefügt werden, insofern kein expliziter Peripheral Provider\ngefunden wurde. Mitbetroffen sind Inventarmethoden (d.h. inventory.getItemDetail,\ninventory.pushItems) und, wenn in Forge gespielt wird, die fluid_storage und energy_storage\nMethoden.\nMethoden in dieser Liste können entweder Gruppen von Methoden (wie cc_rhino:inventory)\noder einzelne Methoden (wie cc_rhino:inventory#pushItems) sein.\n",
     "gui.cc_rhino.config.execution": "Ausführung",
@@ -192,13 +191,13 @@
     "tracking_field.cc_rhino.turtle_ops.name": "Turtle Operationen",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket eingehend",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket ausgehend",
+    "upgrade.cc_rhino.crafting_table.adjective": "Handwerk",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Holzfällen",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Ackerbau",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Bergbau",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Graben",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Nahkampf",
     "upgrade.cc_rhino.speaker.adjective": "Laut",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Kabellos",
-    "upgrade.minecraft.crafting_table.adjective": "Handwerk",
-    "upgrade.minecraft.diamond_axe.adjective": "Holzfällen",
-    "upgrade.minecraft.diamond_hoe.adjective": "Ackerbau",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Bergbau",
-    "upgrade.minecraft.diamond_shovel.adjective": "Graben",
-    "upgrade.minecraft.diamond_sword.adjective": "Nahkampf"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Kabellos"
 }

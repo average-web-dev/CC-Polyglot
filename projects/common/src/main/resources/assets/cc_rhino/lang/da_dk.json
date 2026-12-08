@@ -41,13 +41,13 @@
     "item.cc_rhino.printed_page": "Printet Side",
     "item.cc_rhino.printed_pages": "Printede Sider",
     "itemGroup.cc_rhino": "CC: Rhino",
+    "upgrade.cc_rhino.crafting_table.adjective": "Fremstillende",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Fældende",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Dyrkende",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Brydende",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Gravende",
+    "upgrade.cc_rhino.diamond_sword.adjective": "Kæmpende",
     "upgrade.cc_rhino.speaker.adjective": "Larmende",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Endertrådløs",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådløs",
-    "upgrade.minecraft.crafting_table.adjective": "Fremstillende",
-    "upgrade.minecraft.diamond_axe.adjective": "Fældende",
-    "upgrade.minecraft.diamond_hoe.adjective": "Dyrkende",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Brydende",
-    "upgrade.minecraft.diamond_shovel.adjective": "Gravende",
-    "upgrade.minecraft.diamond_sword.adjective": "Kæmpende"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Trådløs"
 }

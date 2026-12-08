@@ -26,8 +26,9 @@ private val SHARED_STATE = Regex(
  * clash.
  *
  * Before the task runs, the [mods] jars replace the `mods` folder of [gameDir] (both loaders load production mod
- * jars from there, also in a development environment). After a successful run, the server log is searched for
- * warnings about duplicate registrations or conflicts, which fail the task.
+ * jars from there, also in a development environment). After a successful run, the game log is searched for
+ * warnings about duplicate registrations or conflicts, which fail the task. [gameDir] must be the
+ * game directory of the run.
  *
  * [provided] names the artifacts of jar-in-jar libraries which the development runtime already has on its class path
  * (NeoForge: `jzlib`). They are taken out of the installed jars, as two modules of the same name cannot be loaded; in
@@ -46,7 +47,7 @@ fun Task.withInstalledMods(mods: FileCollection, gameDir: File, provided: Set<St
     }
 
     doLast {
-        if (!log.exists()) throw GradleException("No server log at $log")
+        if (!log.exists()) throw GradleException("No game log at $log")
         val problems = log.readLines().filter { SHARED_STATE.containsMatchIn(it) && (it.contains("WARN") || it.contains("ERROR")) }
         if (problems.isNotEmpty()) {
             throw GradleException("Warnings about shared state in $log:\n" + problems.joinToString("\n"))

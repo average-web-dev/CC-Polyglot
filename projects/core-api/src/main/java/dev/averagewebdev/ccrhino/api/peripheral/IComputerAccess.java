@@ -112,7 +112,7 @@ public interface IComputerAccess {
     /**
      * Returns the numerical ID of this computer.
      * <p>
-     * This is the same number obtained by calling {@code os.getComputerID()} or running the "id" program,
+     * This is the same number obtained by calling {@code require("system").getComputerID()} or running the "id" program,
      * and is guaranteed unique. This number will be positive.
      *
      * @return The identifier.
@@ -120,17 +120,17 @@ public interface IComputerAccess {
     int getID();
 
     /**
-     * Causes an event to be raised on this computer, which the computer can respond to by calling
-     * {@code os.pullEvent()}. This can be used to notify the computer when things happen in the world or to
-     * this peripheral.
+     * Causes an event to be raised on this computer, which scripts receive with {@code system.on(event, listener)}.
+     * This can be used to notify the computer when things happen in the world or to this peripheral. Prefer
+     * {@link #queueEvent(Record)}, which keeps the event in step with its declaration.
      *
      * @param event     A string identifying the type of event that has occurred, this will be
-     *                  returned as the first value from {@code os.pullEvent()}. It is recommended that you
-     *                  you choose a name that is unique, and recognisable as originating from your
+     *                  the event name scripts listen for. It is recommended that you
+     *                  choose a name that is unique, and recognisable as originating from your
      *                  peripheral. eg: If your peripheral type is "button", a suitable event would be
      *                  "button_pressed".
      * @param arguments In addition to a name, you may pass an array of extra arguments to the event, that will
-     *                  be supplied as extra return values to os.pullEvent(). Objects in the array will be converted
+     *                  be passed to the listeners as their arguments. Objects in the array will be converted
      *                  to script values in the same fashion as the return values of IPeripheral.callMethod().
      *                  <p>
      *                  You may supply {@code null} to indicate that no arguments are to be supplied.

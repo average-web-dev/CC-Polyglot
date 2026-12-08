@@ -33,12 +33,12 @@
     "tracking_field.cc_rhino.http_upload.name": "HTTP tải lên",
     "tracking_field.cc_rhino.websocket_incoming.name": "Websocket đến",
     "tracking_field.cc_rhino.websocket_outgoing.name": "Websocket đi",
+    "upgrade.cc_rhino.crafting_table.adjective": "Chế tạo",
+    "upgrade.cc_rhino.diamond_axe.adjective": "Đốn",
+    "upgrade.cc_rhino.diamond_hoe.adjective": "Trồng trọt",
+    "upgrade.cc_rhino.diamond_pickaxe.adjective": "Khai thác",
+    "upgrade.cc_rhino.diamond_shovel.adjective": "Đào",
     "upgrade.cc_rhino.speaker.adjective": "Ồn ào",
     "upgrade.cc_rhino.wireless_modem_advanced.adjective": "Ender",
-    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Không dây",
-    "upgrade.minecraft.crafting_table.adjective": "Chế tạo",
-    "upgrade.minecraft.diamond_axe.adjective": "Đốn",
-    "upgrade.minecraft.diamond_hoe.adjective": "Trồng trọt",
-    "upgrade.minecraft.diamond_pickaxe.adjective": "Khai thác",
-    "upgrade.minecraft.diamond_shovel.adjective": "Đào"
+    "upgrade.cc_rhino.wireless_modem_normal.adjective": "Không dây"
 }
