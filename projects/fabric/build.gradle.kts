@@ -296,6 +296,15 @@ tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient"
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
 
+// GraalJS prototype (#83): -PgraalvmHome=<JDK> runs the GraalJS game test on that JDK, e.g. an Oracle GraalVM whose
+// compiler matches -PgraaljsVersion, to check Truffle's JIT.
+providers.gradleProperty("graalvmHome").orNull?.let { home ->
+    tasks.named<JavaExec>("runGametestGraal") {
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
+}
+
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"
     copyFrom("runTestClient")

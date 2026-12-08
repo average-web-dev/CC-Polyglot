@@ -14,6 +14,23 @@ plugins {
 val modVersion: String by extra
 
 val allProjects = listOf(":core-api", ":core", ":forge-api").map { evaluationDependsOn(it) }
+
+// GraalJS prototype (#83): -PgraaljsForGraalVM=true builds for a GraalVM JDK. Its system modules org.graalvm.collections,
+// .word, .nativeimage and .truffle.compiler clash with the bundled jars of the same name in NeoForge's module layers
+// ("Module … reads more than one module named org.graalvm.word"), so they are left out of the jar and the dev runs.
+val graaljsForGraalVM = providers.gradleProperty("graaljsForGraalVM").map { it.toBoolean() }.getOrElse(false)
+val graalvmProvided = setOf(
+    "org.graalvm.sdk:collections",
+    "org.graalvm.sdk:word",
+    "org.graalvm.sdk:nativeimage",
+    "org.graalvm.truffle:truffle-compiler",
+)
+if (graaljsForGraalVM) {
+    configurations.configureEach {
+        for (module in graalvmProvided) exclude(group = module.substringBefore(':'), module = module.substringAfter(':'))
+    }
+}
+
 cct {
     inlineProject(":common")
     allProjects.forEach { externalSources(it) }
@@ -199,8 +216,12 @@ dependencies {
     // Rhino is the JS engine the computer runs on; jar-in-jar it (and so put it on the runtime classpath) as it
     // is not provided by Minecraft. Without this `org.mozilla.javascript.*` is missing at runtime.
     jarJar(libs.rhino)
-    // The GraalJS prototype (#83): every GraalJS jar, jar-in-jar-ed one by one.
-    for (lib in libs.bundles.graaljs.get()) jarJar("${lib.module}:${lib.version}") { isTransitive = false }
+    // The GraalJS prototype (#83): every GraalJS jar, jar-in-jar-ed one by one (without the GraalVM JDK's own modules
+    // when building for a GraalVM JDK, see graalvmProvided above).
+    for (lib in libs.bundles.graaljs.get()) {
+        if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue
+        jarJar("${lib.module}:${lib.version}") { isTransitive = false }
+    }
     // We don't jar-in-jar our additional netty dependencies (see the tasks.jarJar configuration), but still want them
     // on the legacy classpath.
     additionalRuntimeClasspath(libs.netty.http) { isTransitive = false }
@@ -274,6 +295,15 @@ tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient"
 }
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
+
+// GraalJS prototype (#83): -PgraalvmHome=<JDK> runs the GraalJS game test on that JDK, e.g. an Oracle GraalVM whose
+// compiler matches -PgraaljsVersion, to check Truffle's JIT.
+providers.gradleProperty("graalvmHome").orNull?.let { home ->
+    tasks.named<JavaExec>("runGametestGraal") {
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
+}
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"
