@@ -1345,14 +1345,18 @@ Defaults taken (no user decision needed):
 Left for 18.2: the GraalJS host and runtime, a loop per process, the watchdog and permit on virtual threads, a kernel
 event queue per process (instead of the shared bus), `waitpid` as a parking call.
 
-- [ ] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
-  `cc-rhino.engine` while both exist.
-- [ ] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
-- [ ] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing.
-- [ ] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
-- [ ] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
-  blocking calls.
-- [ ] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only.
+- [x] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
+  `cc-rhino.engine` while both exist. (`Kernel`, `ProcessRuntime`, `RhinoProcess`, `MachineEngines`.)
+- [x] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
+  (`KernelProcess`, native `internal/kernel`; `KernelTest`, `stdio/kernel.ts`.)
+- [x] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing. (`Signal`,
+  `Kernel.kill` / `killGroup` / `routeInput`; `KernelTest`, `JSKernelModuleTest`, the stdio and shell suites.)
+- [x] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
+  (Copies already on Rhino; `JSKernelModuleTest`, `stdio/kernel.ts`.)
+- [x] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
+  blocking calls. (`CpuPermit`; on Rhino held by the root around each event; `WatchdogTest`.)
+- [x] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only. (`Watchdog`;
+  scheduled from 18.2 on, on Rhino `TimeoutState` stays the watchdog.)
 
 ### 18.2 — Per-process runtime on GraalJS
 - [ ] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
