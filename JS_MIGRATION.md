@@ -1179,6 +1179,118 @@ all tests and gametests green.
 
 ---
 
+## Phase 18 — One context per process on GraalJS (design b, #83, #40)
+
+Planned 2026-12-08 at the user's request, after the GraalJS evaluation (#83; branch `experiment/graaljs-eval`:
+`benchmarks/graaljs/ASSESSMENT.md`, `REPORT.md`, `MODLOADER.md`; mod prototype `experiment/graaljs-mod`). The user
+leans towards GraalJS for native modern JS (real `async` / `await`, classes, ES modules) and a maintained engine. Not
+started; the gates in 18.0 decide go / no-go.
+
+**Target model.** Every process (a program run, a service, the shell) is its own GraalJS `Context` from one shared
+`Engine` (code sharing), with its own globals, running a Node-style loop on its own **virtual thread**:
+- The loop takes a task (event, timer, I/O completion, signal), runs it, and microtasks drain automatically.
+- A blocking host call (`sleep`, turtle, peripherals on the main thread, `readSync`, `spawnSync`, …) parks that virtual
+  thread instead of capturing a continuation. Sync APIs keep working, also inside callbacks and `async` functions.
+- A Java "kernel" per computer owns the process table, groups, sessions, foreground TTY, signals and event routing.
+- Kill = `context.close(true)`, which is immediate, also while blocked in a host call.
+- Runaway code = `interrupt()` of only that process. Stop and continue hold the process's queue.
+- There are no green threads (`parallel`), no continuations and no `async.unwrap`.
+- Objects are not shared between processes: events, pipes and IPC are copied.
+
+**Measured (#83, Ryzen 9 5900X, 200 computers):**
+
+| | Rhino interpreter (today) | Rhino compiled | GraalJS, stock JDK | GraalJS + JIT, matching GraalVM |
+|---|---|---|---|---|
+| Tick | 48 ms | 17–20 ms | 27 ms | 1.2 ms |
+| ROM workloads (vs. today) | 1.00 | 0.33–0.41 | 0.3–0.8 (`json` 1.6) | 0.01–0.05 |
+| Heap per process context with prelude | 970 KiB | 415 KiB | 117 KiB | 117 KiB |
+| Cold start | 0.60 s | 0.74 s (AOT) | 1.38 s | 1.55 s |
+
+On top of that come +68 MiB of jars and JIT costs: compiler threads and a 44 MiB code cache.
+
+**Fallback.** 18.1–18.3 and 18.5 are engine-independent. If a gate in 18.0 fails, the same plan runs on Rhino in
+compiled mode (#40, ROM compiled ahead of time; see "Planned — engine" below).
+
+Effort (assessment, [assumed]): ≈ 60–105 days.
+
+### 18.0 — Gates (decide go / no-go)
+- [ ] **Sandbox test** (#83):
+  - `HostAccess.NONE` / proxies only; no `Java` / `Polyglot` / `Graal`; extra globals off; IO / thread / process / native access denied.
+  - The `JSSandboxTest` globals pinned.
+  - Runaway scripts (`interrupt`, `statementLimit`), the string / array / apply limits, recursion depth on virtual threads.
+  - Memory exhaustion by one process must not take the server down: there is no per-context heap limit, see #19.
+  - Escape attempts.
+- [ ] **NeoForge on GraalVM.** The bundled `truffle-compiler` clashes with the JDK's system module. Find a working
+  packaging (e.g. a GraalVM jar variant or a separate module layer), or document the limitation.
+- [ ] **Packaging decision:**
+  - Bundle GraalJS, or ship a separate "GraalJS library" mod that several mods can share.
+  - The version policy: the bundled polyglot version must equal the server's GraalVM release for the JIT.
+  - A startup diagnostic that logs the Truffle runtime, the version and any mismatch.
+  - Truffle clashes with other mods.
+- [ ] **Per-process cost in the real mod.** Context + ROM prelude per `ls`, start-up latency in bash, and heap with
+  50 / 200 computers × a few processes.
+
+### 18.1 — Kernel and machine interface
+- [ ] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
+  `cc-rhino.engine` while both exist.
+- [ ] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
+- [ ] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing.
+- [ ] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
+- [ ] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
+  blocking calls.
+- [ ] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only.
+
+### 18.2 — Per-process runtime on GraalJS
+- [ ] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
+  immediates, I/O completions and signals; Node's exit rules (`waitIdle` = the loop is empty).
+- [ ] The host bridge:
+  - `@ScriptFunction` as `ProxyExecutable`;
+  - `MethodResult` and main-thread tasks park the thread;
+  - errors via `Value.throwException` (no Java messages leaking; `JSCallShim` goes);
+  - binary data as `Uint8Array` views;
+  - records and objects.
+- [ ] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
+
+### 18.3 — Modules
+- [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.
+- [ ] Parsed ROM sources are shared through the `Engine`.
+- [ ] Keep the #78 rule (`internal/*` only for ROM library code) per process.
+
+### 18.4 — Build pipeline
+- [ ] `babel-preset-rhino` lowering goes. That covers async → generators, classes, fields, block scoping, spread,
+  destructuring and `new.target`.
+- [ ] The `babel-helpers` native module, the `tslib` and `async` modules and the `Symbol.asyncIterator` polyfill go.
+- [ ] Still needed: stripping TypeScript, plus the ESM → CJS step unless 18.3 chooses native ESM.
+- [ ] `JSRhinoFeatureTest` becomes a GraalJS feature check.
+
+### 18.5 — ROM process model
+- [ ] `internal/tty` (jobs, process table, signals), `child_process`, `services`, bash job control and `system`
+  events become kernel calls.
+- [ ] `parallel` and `async.unwrap` are removed.
+- [ ] The blocking errors inside async code / native callbacks are removed (#38, the "cannot be used inside async
+  code" checks).
+- [ ] Programs mostly unchanged (sync APIs stay).
+
+### 18.6 — Limits, tests, docs
+- [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.
+- [ ] Re-baseline the engine tests (≈ 180), `JSSandboxTest`, the TS stdio suites and the gametests. Run the
+  benchmarks against the real mod.
+- [ ] A performance guide (loader, JDK, GraalVM version matching); part of #51.
+- [ ] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model.
+
+### 18.7 — Rhino leaves
+- [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
+  continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
+- [ ] Close #38, #39, #40 and #14.
+
+Accept:
+- All ROM programs and gametests work on GraalJS on NeoForge and Fabric.
+- Killing / stopping a process is reliable, and a runaway process does not end the computer.
+- Heap and tick numbers are at least as good as today's on a stock JDK.
+- The JIT works on a matching GraalVM.
+
+---
+
 ## Since the original plan (tracked as GitHub issues)
 
 Work done after this plan was written, mostly from the code review in October 2026 (see the issues for details):
