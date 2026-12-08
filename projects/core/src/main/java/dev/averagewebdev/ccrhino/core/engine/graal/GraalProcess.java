@@ -58,6 +58,7 @@ final class GraalProcess implements ProcessRuntime {
     private static final String RUNTIME_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/runtime.js";
     private static final String BABEL_HELPERS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/babel-helpers.js";
     private static final Duration INTERRUPT_WAIT = Duration.ofSeconds(2);
+    private static final Duration INTERRUPT_STEP = Duration.ofMillis(100);
     static final String OUT_OF_MEMORY_MESSAGE = "Out of memory";
 
     private static volatile @Nullable Source runtimeSource;
@@ -94,6 +95,16 @@ final class GraalProcess implements ProcessRuntime {
 
     record SignalTask(Signal signal) implements Task {
     }
+
+    /** An event for a {@code /promises} operation's callback. */
+    record Resume(GraalJSMachine.Operation operation) implements Task {
+    }
+
+    /** Why a parked host call stopped waiting. */
+    private enum Wake { DONE, EVENT, CLOSE, SIGNAL }
+
+    /** How many events a process inside a host call remembers for the operation it is about to park. */
+    private static final int MAX_MISSED = 64;
 
     /** A timer of {@code setTimeout} &amp; co. */
     private static final class JsTimer {
@@ -140,6 +151,11 @@ final class GraalProcess implements ProcessRuntime {
     /** The exit code once the process is ending. */
     private @Nullable Integer endCode;
     private @Nullable Signal endSignal;
+    /** Running its 'exit' listeners: a signal now interrupts them. */
+    private boolean inExitListeners;
+    /** Inside a host call (nesting depth); the events routed meanwhile, while it is not parked. */
+    private int hostCalls;
+    private final ArrayDeque<Object[]> missed = new ArrayDeque<>();
 
     // Confined to the process's thread.
     private @Nullable Context context;
@@ -195,9 +211,22 @@ final class GraalProcess implements ProcessRuntime {
     private void run() {
         var code = 0;
         try {
-            var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + pid));
-            var runtime = context.eval(runtimeSource()).execute(host());
-            bridge = new GraalBridge(this, runtime);
+            // Creating a context is work of the computer too: only in its slot, holding its permit.
+            var open = machine.awaitLocked(() -> machine.isClosed() || closing ? GraalJSMachine.Await.done(false)
+                : machine.gateOpen() ? GraalJSMachine.Await.done(true) : GraalJSMachine.Await.waiting());
+            if (!Boolean.TRUE.equals(open) || !acquirePermit()) {
+                listenersDone = true;
+                code = Signal.SIGKILL.exitCode();
+                endSignal = Signal.SIGKILL;
+                return;
+            }
+            try {
+                var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + pid));
+                var runtime = context.eval(runtimeSource()).execute(host());
+                bridge = new GraalBridge(this, runtime);
+            } finally {
+                releasePermit();
+            }
 
             if (!isRoot()) {
                 var signal = machine.kernel().attach(pid, this);
@@ -229,13 +258,13 @@ final class GraalProcess implements ProcessRuntime {
         return machine.awaitLocked(() -> {
             if (machine.isClosed() || closing) {
                 if (endCode == null) endCode = Signal.SIGKILL.exitCode();
-                return GraalJSMachine.Await.done(null);
+                return ending();
             }
-            if (endCode != null) return GraalJSMachine.Await.done(null);
+            if (endCode != null) return ending();
             if (terminating != null) {
                 endSignal = terminating;
                 endCode = terminating.exitCode();
-                return GraalJSMachine.Await.done(null);
+                return ending();
             }
             if (!stopped && machine.gateOpen() && !tasks.isEmpty()) {
                 state = State.WAITING;
@@ -244,20 +273,25 @@ final class GraalProcess implements ProcessRuntime {
             if (!isRoot() && !stopped && tasks.isEmpty() && pendingOperations == 0 && refTimers == 0 && refHandles == 0) {
                 // Node's rule: nothing ref'd is left.
                 endCode = -1;
-                return GraalJSMachine.Await.done(null);
+                return ending();
             }
             state = State.IDLE;
             return GraalJSMachine.Await.waiting();
         });
     }
 
+    /** The loop ends: the process is busy (not quiescent) until {@link GraalJSMachine#ended} (under the lock). */
+    private GraalJSMachine.Await<Task> ending() {
+        state = State.WAITING;
+        return GraalJSMachine.Await.done(null);
+    }
+
     private void runTask(Task task) {
         if (!acquirePermit()) return;
         try {
-            if (machine.withLock(() -> terminating != null || closing)) return;
             var bridge = Objects.requireNonNull(this.bridge);
             var runtime = bridge.runtime;
-            enter();
+            if (!enter()) return;
             try {
                 switch (task) {
                     case Main main -> {
@@ -272,6 +306,7 @@ final class GraalProcess implements ProcessRuntime {
                     case Immediate immediate -> runtime.invokeMember("immediate", immediate.id());
                     case Settle settle -> settle(settle.operation());
                     case SignalTask signal -> runtime.invokeMember("signal", signal.signal().name(), signal.signal().number());
+                    case Resume resume -> machine.resumeIo(resume.operation());
                 }
             } finally {
                 leave();
@@ -289,10 +324,13 @@ final class GraalProcess implements ProcessRuntime {
         }
     }
 
-    private void enter() {
-        machine.locked(() -> {
+    /** Enter the context for a task: refused once the process is ending (a signal or a kill came first). */
+    private boolean enter() {
+        return machine.withLock(() -> {
+            if (closing || machine.isClosed() || (terminating != null && !inExitListeners)) return false;
             inContext = true;
             state = State.RUNNING;
+            return true;
         });
     }
 
@@ -305,7 +343,7 @@ final class GraalProcess implements ProcessRuntime {
 
     /** A task ended with an exception from GraalJS. */
     private void failed(PolyglotException e) {
-        if (e.isCancelled()) {
+        if (e.isCancelled() || (e.isHostException() && e.asHostException() instanceof Ended)) {
             // Closed: by process.exit, a signal it sent itself, or close().
             listenersDone = true;
             machine.locked(() -> {
@@ -318,6 +356,7 @@ final class GraalProcess implements ProcessRuntime {
                 var signal = terminating;
                 var watchdog = watchdogInterrupt;
                 watchdogInterrupt = false;
+                if (closing) return null;
                 if (signal != null) {
                     endSignal = signal;
                     endCode = signal.exitCode();
@@ -369,15 +408,23 @@ final class GraalProcess implements ProcessRuntime {
     private void finish(int code) {
         if (!isRoot()) machine.kernel().exiting(pid);
         var context = this.context;
-        if (context != null && !listenersDone && !machine.isClosed()) {
+        // A kill (SIGKILL, the watchdog's hard step, the machine closing) runs nothing of the process any more.
+        var before = machine.withLock(() -> terminating);
+        var listeners = machine.withLock(() -> {
+            if (closing || machine.isClosed() || endSignal == Signal.SIGKILL) return false;
+            inExitListeners = true;
+            return true;
+        });
+        if (context != null && !listenersDone && listeners) {
             var bridge = this.bridge;
             if (bridge != null && acquirePermit()) {
                 try {
-                    enter();
-                    try {
-                        code = bridge.runtime.invokeMember("exit", code).asInt();
-                    } finally {
-                        leave();
+                    if (enter()) {
+                        try {
+                            code = bridge.runtime.invokeMember("exit", code).asInt();
+                        } finally {
+                            leave();
+                        }
                     }
                 } catch (PolyglotException e) {
                     if (!e.isCancelled() && !e.isInterrupted() && e.isGuestException()) err.write(describe(e) + "\n");
@@ -387,6 +434,15 @@ final class GraalProcess implements ProcessRuntime {
                 }
             }
         }
+        // A signal during the 'exit' listeners ended them: the process ends as that signal does.
+        var signalled = machine.withLock(() -> {
+            inExitListeners = false;
+            if (!listeners) return null;
+            var signal = closing ? Signal.SIGKILL : terminating != before ? terminating : null;
+            if (signal != null) endSignal = signal;
+            return signal;
+        });
+        if (signalled != null) code = signalled.exitCode();
         if (code < 0) code = 0;
         for (var timer : timers.values()) cancelCcTimer(timer);
         timers.clear();
@@ -433,33 +489,54 @@ final class GraalProcess implements ProcessRuntime {
         var operation = new GraalJSMachine.Operation(this, result, -1);
         machine.register(operation);
         releasePermit();
-        var interrupted = false;
-        try {
-            interrupted = !machine.awaitInterruptibly(() -> {
-                if (machine.isClosed() || closing) return GraalJSMachine.Await.done(null);
-                if (operation.done && machine.gateOpen() && !stopped) {
-                    state = State.WAITING;
-                    parked = null;
-                    return GraalJSMachine.Await.done(null);
+        while (true) {
+            var wake = Objects.requireNonNull(machine.awaitLocked(() -> {
+                if (machine.isClosed() || closing) return GraalJSMachine.Await.done(Wake.CLOSE);
+                if (!stopped && machine.gateOpen()) {
+                    Wake ready = terminating != null ? Wake.SIGNAL
+                        : operation.done ? Wake.DONE
+                        : operation.event != null ? Wake.EVENT : null;
+                    if (ready != null) {
+                        state = State.WAITING;
+                        parked = null;
+                        return GraalJSMachine.Await.done(ready);
+                    }
                 }
                 state = State.PARKED;
                 parked = operation;
                 return GraalJSMachine.Await.waiting();
-            });
-        } finally {
-            machine.locked(() -> {
-                parked = null;
-                if (state == State.PARKED) state = State.WAITING;
-            });
-            if (!operation.done) machine.unregister(operation);
+            }));
+            // A late interrupt of the context must not cut the next wait short; GraalJS still delivers it.
+            Thread.interrupted();
+            switch (wake) {
+                case EVENT -> {
+                    // The operation's callback, on this thread while it holds the permit.
+                    if (!acquirePermit()) continue;
+                    try {
+                        machine.resumeIo(operation);
+                    } finally {
+                        releasePermit();
+                    }
+                }
+                case DONE -> {
+                    if (!acquirePermit()) continue;
+                    machine.locked(() -> state = State.RUNNING);
+                    if (operation.error != null) throw operation.error;
+                    return operation.values;
+                }
+                case CLOSE -> {
+                    machine.unregister(operation);
+                    exitFromInside();
+                }
+                case SIGNAL -> {
+                    machine.unregister(operation);
+                    var signal = Objects.requireNonNull(machine.withLock(() -> terminating));
+                    acquirePermit();
+                    machine.locked(() -> state = State.RUNNING);
+                    endFromInside(signal);
+                }
+            }
         }
-        if (interrupted || !operation.done || !acquirePermit()) {
-            // An interrupt or a cancel of the context: GraalJS throws it as soon as we return.
-            throw new ScriptException("Interrupted");
-        }
-        machine.locked(() -> state = State.RUNNING);
-        if (operation.error != null) throw operation.error;
-        return operation.values;
     }
 
     /** Park a {@code /promises} operation: its promise is settled by a task of the loop. */
@@ -519,14 +596,57 @@ final class GraalProcess implements ProcessRuntime {
         return switch (state) {
             case ENDED -> true;
             case IDLE -> stopped || tasks.isEmpty() || !gateOpen;
-            case PARKED -> stopped || parked == null || !parked.done;
+            case PARKED -> !closing && (stopped || !gateOpen || !parkedReady());
             default -> false;
         };
     }
 
+    private boolean parkedReady() {
+        var parked = this.parked;
+        return terminating != null || (parked != null && (parked.done || parked.event != null));
+    }
+
+    /** Whether the process runs a task now, or is about to (under the machine's lock). */
+    boolean running() {
+        return state == State.RUNNING || state == State.WAITING;
+    }
+
     /** Whether the process has work it would run once the gate opens (under the machine's lock). */
     boolean hasWork() {
-        return state != State.ENDED && !stopped && (!tasks.isEmpty() || (parked != null && parked.done));
+        if (state == State.ENDED || stopped) return false;
+        return !tasks.isEmpty() || (state == State.PARKED && parkedReady());
+    }
+
+    // ── Host calls ──────────────────────────────────────────────────────────────────
+
+    /** A host call starts: events routed until its operation is parked are kept for it ({@link #takeMissed}). */
+    void enterHostCall() {
+        machine.locked(() -> hostCalls++);
+    }
+
+    void leaveHostCall() {
+        machine.locked(() -> {
+            if (--hostCalls == 0) missed.clear();
+        });
+    }
+
+    /** Keep an event the process might be about to wait for (under the machine's lock). */
+    void recordMissed(Object[] event) {
+        if (hostCalls == 0 || state == State.PARKED || state == State.ENDED) return;
+        if (missed.size() >= MAX_MISSED) missed.poll();
+        missed.add(event);
+    }
+
+    /** Take the first kept event matching {@code match} (under the machine's lock). */
+    Object @Nullable [] takeMissed(java.util.function.Predicate<Object[]> match) {
+        for (var it = missed.iterator(); it.hasNext(); ) {
+            var event = it.next();
+            if (match.test(event)) {
+                it.remove();
+                return event;
+            }
+        }
+        return null;
     }
 
     String describeState() {
@@ -540,14 +660,27 @@ final class GraalProcess implements ProcessRuntime {
         var signal = selfSignal;
         if (signal == null || Thread.currentThread() != thread) return;
         selfSignal = null;
-        machine.locked(() -> {
+        endFromInside(signal);
+    }
+
+    /**
+     * End the process by {@code signal} from inside a host call: its 'exit' listeners run (not for SIGKILL, nor when
+     * they are what is running), then nothing of it runs any more.
+     */
+    private void endFromInside(Signal signal) {
+        var listeners = machine.withLock(() -> {
             endSignal = signal;
             endCode = signal.exitCode();
+            if (signal == Signal.SIGKILL || inExitListeners || listenersDone) return false;
+            inExitListeners = true;
+            return true;
         });
-        machine.kernel().exiting(pid);
+        if (!isRoot()) machine.kernel().exiting(pid);
         try {
-            var code = Objects.requireNonNull(bridge).runtime.invokeMember("exit", signal.exitCode()).asInt();
-            machine.locked(() -> endCode = code);
+            if (listeners) {
+                var code = Objects.requireNonNull(bridge).runtime.invokeMember("exit", signal.exitCode()).asInt();
+                machine.locked(() -> endCode = code);
+            }
         } finally {
             exitFromInside();
         }
@@ -557,7 +690,18 @@ final class GraalProcess implements ProcessRuntime {
     private void exitFromInside() {
         listenersDone = true;
         Objects.requireNonNull(context).close(true);
-        throw new IllegalStateException("The context of process " + pid + " was not cancelled");
+        // close(true) returns when the context is being cancelled already (a close while a cancel unwinds): no guest
+        // code runs any more, so this only has to get back out of the host call.
+        throw new Ended();
+    }
+
+    /** Thrown out of a host call of a process whose context is cancelled already; passes every catch of the bridge. */
+    static final class Ended extends Error {
+        private static final long serialVersionUID = 1L;
+
+        Ended() {
+            super(null, null, false, false);
+        }
     }
 
     // ── ProcessRuntime ──────────────────────────────────────────────────────────────
@@ -568,12 +712,17 @@ final class GraalProcess implements ProcessRuntime {
             selfSignal = signal;
             return true;
         }
-        var interrupt = machine.withLock(() -> {
-            if (state == State.ENDED || endCode != null) return false;
+        if (signal == Signal.SIGKILL) return close();
+        // 0: nothing to end; 1: woken (idle or parked); 2: running JS, interrupted.
+        var action = machine.withLock(() -> {
+            if (state == State.ENDED) return 0;
+            // Ending already: only its 'exit' listeners can still be stopped.
+            if (endCode != null && !inExitListeners) return 0;
             terminating = signal;
-            return inContext;
+            return inContext && state == State.RUNNING ? 2 : 1;
         });
-        if (interrupt) interruptContext();
+        if (action == 0) return false;
+        if (action == 2) interruptContext();
         machine.signalAll();
         return true;
     }
@@ -597,37 +746,40 @@ final class GraalProcess implements ProcessRuntime {
     @Override
     public void interrupt() {
         var interrupt = machine.withLock(() -> {
-            if (!inContext || state == State.ENDED) return false;
+            if (!inContext || state != State.RUNNING) return false;
             watchdogInterrupt = true;
             return true;
         });
         if (interrupt) interruptContext();
     }
 
+    /**
+     * Kill the process (SIGKILL, the watchdog's hard step, the heap guard, the machine closing): none of its code runs
+     * any more, no 'exit' listener either. Running JS is interrupted; a parked host call closes the context from
+     * inside; an idle loop ends. The context is only ever closed by the process's own thread (or, if an interrupt does
+     * not land, by {@link #interruptContext}'s fallback).
+     */
     @Override
     public boolean close() {
-        var context = machine.withLock(() -> {
-            if (state == State.ENDED) return null;
+        if (Thread.currentThread() == thread) {
+            selfSignal = Signal.SIGKILL;
+            machine.locked(() -> closing = true);
+            return true;
+        }
+        // 0: ended already; 1: woken; 2: running JS, interrupted.
+        var action = machine.withLock(() -> {
+            if (state == State.ENDED) return 0;
             closing = true;
-            if (endCode == null) {
+            if (endCode == null || inExitListeners) {
                 endCode = Signal.SIGKILL.exitCode();
                 endSignal = Signal.SIGKILL;
             }
-            return this.context;
+            return inContext && state == State.RUNNING ? 2 : 1;
         });
+        if (action == 0) return false;
+        if (action == 2) interruptContext();
         machine.signalAll();
-        if (context == null) return false;
-        Thread.ofVirtual().name("cc-graal-close-" + pid).start(() -> closeContext(context));
         return true;
-    }
-
-    /** Close the context at once (the machine is closing; any thread but the process's own). */
-    void closeNow() {
-        var context = machine.withLock(() -> {
-            closing = true;
-            return this.context;
-        });
-        if (context != null) closeContext(context);
     }
 
     private void closeContext(Context context) {
@@ -638,12 +790,21 @@ final class GraalProcess implements ProcessRuntime {
         }
     }
 
+    /**
+     * Interrupt the running JS (from a helper thread: {@link Context#interrupt} waits for it). Repeated while the
+     * process is still in a task it should leave (an interrupt can land just before the task enters GraalJS); if it does
+     * not stop in {@link #INTERRUPT_WAIT}, the context is closed.
+     */
     private void interruptContext() {
         var context = this.context;
         if (context == null) return;
         Thread.ofVirtual().name("cc-graal-interrupt-" + pid).start(() -> {
+            var deadline = System.nanoTime() + INTERRUPT_WAIT.toNanos();
             try {
-                context.interrupt(INTERRUPT_WAIT);
+                while (machine.withLock(() -> inContext && state == State.RUNNING && (closing || terminating != null || watchdogInterrupt))) {
+                    if (System.nanoTime() - deadline >= 0) throw new TimeoutException();
+                    context.interrupt(INTERRUPT_STEP);
+                }
             } catch (TimeoutException e) {
                 LOG.warn("GraalJS process {} did not stop when interrupted; closing it", pid);
                 closeContext(context);
@@ -665,10 +826,13 @@ final class GraalProcess implements ProcessRuntime {
     }
 
     private void startCcTimer(JsTimer timer) {
-        var started = machine.timers().start(timer.ticks);
-        timer.ccId = started.id();
-        timer.due = started.due();
-        machine.ownTimer(started.id(), this);
+        // Started and owned in one step: the timer event cannot be routed before the machine knows its owner.
+        machine.locked(() -> {
+            var started = machine.timers().start(timer.ticks);
+            timer.ccId = started.id();
+            timer.due = started.due();
+            machine.ownTimer(started.id(), this);
+        });
     }
 
     private void cancelCcTimer(JsTimer timer) {
@@ -991,14 +1155,19 @@ final class GraalProcess implements ProcessRuntime {
     /** A host function of the runtime: a JS error it throws keeps its class; anything else is an internal error. */
     private ProxyExecutable fn(HostFunction function) {
         return arguments -> {
+            var bridge = this.bridge;
+            // Host functions count towards the nesting limit too (a getter or a proxy trap may call back in).
+            if (bridge != null) bridge.enterHost();
             try {
                 return function.apply(arguments);
-            } catch (PolyglotException e) {
-                throw e;
-            } catch (RuntimeException e) {
-                if (e.getClass().getName().startsWith("org.graalvm.") || e.getClass().getName().startsWith("com.oracle.")) throw e;
+            } catch (Throwable e) {
+                if (GraalBridge.passesThrough(e)) throw GraalBridge.sneaky(e);
+                if (bridge == null) throw GraalBridge.sneaky(e);
+                if (e instanceof StackOverflowError) throw bridge.error("RangeError", GraalBridge.STACK_OVERFLOW_MESSAGE, Map.of());
                 LOG.error("Unexpected exception in the GraalJS runtime of process {}", pid, e);
-                throw Objects.requireNonNull(bridge).error("Error", GraalBridge.INTERNAL_ERROR_MESSAGE, Map.of());
+                throw bridge.error("Error", GraalBridge.INTERNAL_ERROR_MESSAGE, Map.of());
+            } finally {
+                if (bridge != null) bridge.leaveHost();
             }
         };
     }

@@ -16,54 +16,108 @@
         delete globalThis[name];
     }
 
+    // The intrinsics the runtime relies on, taken before any script runs: scripts may replace the globals and patch
+    // the prototypes, and none of that may run during a conversion or forge a handle.
+    const { apply } = Reflect;
+    const { isArray } = Array;
+    const { create, defineProperty, freeze, getOwnPropertyDescriptor, keys: objectKeys } = Object;
+    const PromiseIntrinsic = Promise;
+    const promiseThen = Promise.prototype.then;
+    const promiseResolve = value => apply(Promise.resolve, PromiseIntrinsic, [value]);
+    const promiseReject = value => apply(Promise.reject, PromiseIntrinsic, [value]);
+    const MapIntrinsic = Map;
+    const mapGet = Map.prototype.get, mapSet = Map.prototype.set, mapDelete = Map.prototype.delete;
+    const WeakMapIntrinsic = WeakMap;
+    const weakMapGet = WeakMap.prototype.get, weakMapSet = WeakMap.prototype.set, weakMapHas = WeakMap.prototype.has;
+    const Uint8ArrayIntrinsic = Uint8Array;
+    const fromBase64 = typeof Uint8Array.fromBase64 === 'function' ? Uint8Array.fromBase64 : null;
+    const stringCharCodeAt = String.prototype.charCodeAt;
+    // Views are read through the engine's own getters (they check the internal slots), never through properties.
+    const { isView } = ArrayBuffer;
+    const typedArrayProto = Object.getPrototypeOf(Uint8Array.prototype);
+    const getter = (proto, name) => getOwnPropertyDescriptor(proto, name).get;
+    const typedArrayTag = getter(typedArrayProto, Symbol.toStringTag);
+    const typedArrayBuffer = getter(typedArrayProto, 'buffer');
+    const typedArrayOffset = getter(typedArrayProto, 'byteOffset');
+    const typedArrayLength = getter(typedArrayProto, 'byteLength');
+    const dataViewBuffer = getter(DataView.prototype, 'buffer');
+    const dataViewOffset = getter(DataView.prototype, 'byteOffset');
+    const dataViewLength = getter(DataView.prototype, 'byteLength');
+
     const defineValue = (target, name, value) =>
-        Object.defineProperty(target, name, { value, writable: true, configurable: true, enumerable: false });
+        defineProperty(target, name, { value, writable: true, configurable: true, enumerable: false });
+    const defineData = (target, name, value) =>
+        defineProperty(target, name, { value, writable: true, configurable: true, enumerable: true });
 
     // ── Host values ─────────────────────────────────────────────────────────────────────
 
     // The Java objects behind objects made by makeObject (their ids), so a handle passed back to Java (e.g. a TTY's
     // stream as a child's stdout) can be found again.
-    const handles = new WeakMap();
+    const handles = new WeakMapIntrinsic();
 
     /** A plain object of JS functions around host functions (natives, returned objects), plus read-only properties. */
     function makeObject(names, fns, props, handle) {
         // Native modules have no prototype, as on Rhino (a getter on Object.prototype never sees one).
-        const object = handle >= 0 ? {} : Object.create(null);
-        if (handle >= 0) handles.set(object, handle);
+        const object = handle >= 0 ? {} : create(null);
+        if (handle >= 0) apply(weakMapSet, handles, [object, handle]);
         for (let i = 0; i < names.length; i++) {
             const fn = fns[i];
             const wrapper = (...args) => fn(...args);
-            Object.defineProperty(wrapper, 'name', { value: names[i] });
-            object[names[i]] = wrapper;
+            defineProperty(wrapper, 'name', { value: names[i] });
+            defineData(object, names[i], wrapper);
         }
         if (props) {
-            for (const key of Object.keys(props)) {
-                Object.defineProperty(object, key, { value: props[key], enumerable: true, writable: false, configurable: false });
+            const names = objectKeys(props);
+            for (let i = 0; i < names.length; i++) {
+                defineProperty(object, names[i], { value: props[names[i]], enumerable: true, writable: false, configurable: false });
             }
         }
         return object;
     }
 
     function nullProto(members) {
-        return Object.assign(Object.create(null), members);
+        return Object.assign(create(null), members);
+    }
+
+    /** Own data properties, defined rather than set: no setter on Object.prototype runs, `__proto__` is a key. */
+    function defineAll(object, names, values) {
+        for (let i = 0; i < names.length; i++) defineData(object, names[i], values[i]);
+        return object;
+    }
+
+    function fillArray(array, values, length) {
+        for (let i = 0; i < values.length; i++) {
+            if (values[i] !== undefined) defineData(array, i, values[i]);
+        }
+        array.length = length;
+        return array;
     }
 
     /** A JS function around one host function (an IFunction). */
     function makeFunction(name, fn) {
         const wrapper = (...args) => fn(...args);
-        Object.defineProperty(wrapper, 'name', { value: name });
+        defineProperty(wrapper, 'name', { value: name });
         return wrapper;
     }
 
-    function bytesFromLatin1(text) {
+    /** Binary data from Java: base64 (decoded by a builtin), or Latin-1 where the builtin is missing. */
+    function bytesFrom(text, base64) {
+        if (base64) return apply(fromBase64, Uint8ArrayIntrinsic, [text]);
         const length = text.length;
-        const bytes = new Uint8Array(length);
-        for (let i = 0; i < length; i++) bytes[i] = text.charCodeAt(i);
+        const bytes = new Uint8ArrayIntrinsic(length);
+        for (let i = 0; i < length; i++) bytes[i] = apply(stringCharCodeAt, text, [i]);
         return bytes;
     }
 
-    // The kinds GraalValues converts: 0 nothing, 1 boolean, 2 number, 3 string, 4 array, 5 binary, 6 function, 7 object,
-    // 8 a value that cannot be converted (symbol, bigint).
+    // The kinds GraalValues converts: 0 nothing, 1 boolean, 2 number, 3 string, 4 array, 6 function, 7 object, 8 a
+    // value that cannot be converted (symbol, bigint). Binary data is recognised in Java (its interop buffer).
+    /** [buffer, byteOffset, byteLength] of a typed array or DataView. */
+    function viewOf(value) {
+        return apply(typedArrayTag, value, []) !== undefined
+            ? [apply(typedArrayBuffer, value, []), apply(typedArrayOffset, value, []), apply(typedArrayLength, value, [])]
+            : [apply(dataViewBuffer, value, []), apply(dataViewOffset, value, []), apply(dataViewLength, value, [])];
+    }
+
     function kindOf(value) {
         if (value === null || value === undefined) return 0;
         switch (typeof value) {
@@ -71,19 +125,9 @@
             case 'number': return 2;
             case 'string': return 3;
             case 'function': return 6;
-            case 'object':
-                if (Array.isArray(value)) return 4;
-                if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return 5;
-                if (typeof SharedArrayBuffer === 'function' && value instanceof SharedArrayBuffer) return 5;
-                return 7;
+            case 'object': return isArray(value) ? 4 : isView(value) ? 5 : 7;
             default: return 8;
         }
-    }
-
-    /** [buffer, offset, length] of binary data (an ArrayBuffer, a typed array or a DataView). */
-    function binaryOf(value) {
-        if (ArrayBuffer.isView(value)) return [value.buffer, value.byteOffset, value.byteLength];
-        return [value, 0, value.byteLength];
     }
 
     /**
@@ -91,13 +135,17 @@
      * so no user code runs while a value is converted. Array indices are numbers, the length comes first for arrays.
      */
     function entriesOf(value) {
-        const array = Array.isArray(value);
-        const out = array ? [value.length] : [];
-        for (const key of Object.keys(value)) {
-            if (array && !(String(key >>> 0) === key && (key >>> 0) < value.length)) continue;
-            const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        const array = isArray(value);
+        const length = array ? getOwnPropertyDescriptor(value, 'length').value : 0;
+        const out = array ? [length] : [];
+        const names = objectKeys(value);
+        for (let i = 0; i < names.length; i++) {
+            const key = names[i];
+            if (array && !(String(key >>> 0) === key && (key >>> 0) < length)) continue;
+            const descriptor = getOwnPropertyDescriptor(value, key);
             if (!descriptor || !('value' in descriptor)) continue;
-            out.push(key, descriptor.value);
+            defineData(out, out.length, key);
+            defineData(out, out.length, descriptor.value);
         }
         return out;
     }
@@ -108,7 +156,10 @@
         if (name && name !== 'RangeError' && name !== 'TypeError' && name !== 'Error') {
             Object.defineProperty(error, 'name', { value: name, writable: true, configurable: true, enumerable: false });
         }
-        if (props) Object.assign(error, props);
+        if (props) {
+            const names = objectKeys(props);
+            for (let i = 0; i < names.length; i++) defineValue(error, names[i], props[names[i]]);
+        }
         return error;
     }
 
@@ -126,16 +177,16 @@
 
     // ── Promises of /promises calls ───────────────────────────────────────────────────
 
-    const pending = new Map();
+    const pending = new MapIntrinsic();
 
     function deferred(id) {
-        return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+        return new PromiseIntrinsic((resolve, reject) => apply(mapSet, pending, [id, { resolve, reject }]));
     }
 
     function settle(id, ok, value) {
-        const entry = pending.get(id);
+        const entry = apply(mapGet, pending, [id]);
         if (!entry) return;
-        pending.delete(id);
+        apply(mapDelete, pending, [id]);
         if (ok) entry.resolve(value); else entry.reject(value);
     }
 
@@ -202,13 +253,13 @@
     function queueMicrotaskCallback(fn) {
         if (typeof fn !== 'function') throw makeError(`The "callback" argument must be of type function`, { code: 'ERR_INVALID_ARG_TYPE' }, 'TypeError');
         // A throw in a microtask is an uncaught exception, not a rejection.
-        Promise.resolve().then(() => {
+        apply(promiseThen, promiseResolve(undefined), [() => {
             try {
                 fn();
             } catch (e) {
                 host.uncaught(e);
             }
-        });
+        }]);
     }
 
     const events = nullProto({
@@ -223,9 +274,9 @@
     });
     const eventsPromises = Object.assign(Object.create(null), events, { emit: (event, ...args) => {
         try {
-            return Promise.resolve(emit(event, ...args));
+            return promiseResolve(emit(event, ...args));
         } catch (e) {
-            return Promise.reject(e);
+            return promiseReject(e);
         }
     } });
 
@@ -493,15 +544,16 @@
     // ── Entry points of the loop ──────────────────────────────────────────────────────
 
     return {
-        makeObject, makeFunction, bytesFromLatin1, kindOf, binaryOf, entriesOf, makeError, describe, deferred,
-        // Taken before any script runs: scripts may replace the global one.
-        freeze: Object.freeze,
+        makeObject, makeFunction, bytesFrom, kindOf, viewOf, entriesOf, defineAll, fillArray, makeError, describe, deferred,
+        freeze,
         newObject: () => ({}),
-        newArray: length => new Array(length),
+        newArray: () => [],
+        base64: fromBase64 !== null,
         undefined: undefined,
-        handleOf: value => (value !== null && typeof value === 'object' && handles.has(value)) ? handles.get(value) : -1,
-        resolved: value => Promise.resolve(value),
-        rejected: error => Promise.reject(error),
+        handleOf: value => (value !== null && typeof value === 'object' && apply(weakMapHas, handles, [value]))
+            ? apply(weakMapGet, handles, [value]) : -1,
+        resolved: value => promiseResolve(value),
+        rejected: error => promiseReject(error),
         /** Run a script (the bios) in the global scope. */
         script: fn => { fn(); },
 
@@ -513,7 +565,7 @@
             const result = main(process.argv.slice(2), process.cwd());
             if (result && typeof result.then === 'function') {
                 const handle = loop.handle();
-                result.then(() => loop.handleClose(handle), e => { loop.handleClose(handle); host.uncaught(e); });
+                apply(promiseThen, result, [() => loop.handleClose(handle), e => { loop.handleClose(handle); host.uncaught(e); }]);
             }
         },
         event(name, args) { callListeners(name, args); },

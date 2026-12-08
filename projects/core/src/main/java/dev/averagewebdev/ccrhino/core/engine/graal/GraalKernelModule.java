@@ -37,7 +37,7 @@ final class GraalKernelModule {
         var kernel = machine.kernel();
         var methods = new LinkedHashMap<String, ApiMethod>();
         methods.put("spawn", (target, context, args) -> MethodResult.of(spawn(machine, process, args)));
-        methods.put("waitpid", (target, context, args) -> machine.waitpid(args.getInt(0)));
+        methods.put("waitpid", (target, context, args) -> machine.waitpid(process, args.getInt(0)));
         methods.put("kill", (target, context, args) -> MethodResult.of(kernel.kill(args.getInt(0), signal(args, 1))));
         methods.put("killGroup", (target, context, args) -> MethodResult.of(kernel.killGroup(process.pid, args.getInt(0), signal(args, 1))));
         methods.put("info", (target, context, args) -> {

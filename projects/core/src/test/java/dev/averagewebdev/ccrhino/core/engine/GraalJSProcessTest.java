@@ -5,6 +5,11 @@
 package dev.averagewebdev.ccrhino.core.engine;
 
 import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.api.scripting.IContext;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptTask;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
+import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.TaskCompletion;
@@ -18,12 +23,14 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayDeque;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,12 +44,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GraalJSProcessTest {
     private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
-    private final ArrayDeque<Object[]> queue = new ArrayDeque<>();
+    private final java.util.concurrent.ConcurrentLinkedDeque<Object[]> queue = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private final Map<Integer, Long> timers = new HashMap<>();
     private final MemoryMount mount = new MemoryMount();
     private final List<String> output = Collections.synchronizedList(new ArrayList<>());
     private final Kernel kernel = new Kernel();
     private int nextTimer = 1;
+    private volatile @Nullable Object kept;
     private long now = 0;
     private @Nullable IMachine machine;
 
@@ -99,6 +107,19 @@ class GraalJSProcessTest {
                 "bug", (target, context, args) -> {
                     throw new IllegalStateException("secret java detail");
                 },
+                "linkage", (target, context, args) -> {
+                    throw new LinkageError("secret linkage detail");
+                },
+                "keep", (target, context, args) -> {
+                    kept = args.get(0);
+                    return MethodResult.of();
+                },
+                "give", (target, context, args) -> {
+                    var value = java.util.Objects.requireNonNull(kept);
+                    return MethodResult.of(List.of(value, Map.of("f", value)));
+                },
+                "proto", (target, context, args) -> MethodResult.of(Map.of("__proto__", Map.of("polluted", true), "x", 1)),
+                "where", (target, context, args) -> MethodResult.pullEvent("go", event -> MethodResult.of(Thread.currentThread().getName())),
                 "call", (target, context, args) -> {
                     // Call a JS function back from Java (JS → host → JS → …).
                     var fn = java.util.Objects.requireNonNull(args.get(0));
@@ -563,5 +584,238 @@ class GraalJSProcessTest {
             try { probe.record(String(test.echo.constructor('return this')() === globalThis)); } catch (e) { probe.record(e.name); }
             """);
         assertEquals(List.of("", "function", true, "true"), rec.values);
+    }
+
+    // ── Review fixes (18.2) ─────────────────────────────────────────────────────────
+
+    /** A real API with a main-thread method (the generated method converts its arguments when the task runs). */
+    public static final class MainThreadAPI implements IComputerAPI {
+        @Override
+        public String[] getNames() {
+            return new String[]{ "main" };
+        }
+
+        @ScriptFunction(mainThread = true)
+        public final String describe(Map<?, ?> table, ByteBuffer bytes, String text) {
+            return table.get("a") + " " + bytes.remaining() + " " + text + " " + Thread.currentThread().getName();
+        }
+    }
+
+    @Test
+    void main_thread_methods_get_their_arguments_converted_before_the_task_leaves_the_process() throws Exception {
+        var server = Executors.newSingleThreadExecutor(r -> new Thread(r, "server-thread"));
+        var tasks = Collections.synchronizedList(new ArrayList<Future<Object[]>>());
+        IContext context = new IContext() {
+            private long nextId;
+
+            @Override
+            public synchronized long issueMainThreadTask(ScriptTask task) {
+                var id = ++nextId;
+                tasks.add(server.submit(() -> {
+                    try {
+                        task.execute();
+                        return event("task_complete", id, true);
+                    } catch (Exception e) {
+                        return event("task_complete", id, false, "Java Exception Thrown: " + e);
+                    }
+                }));
+                return id;
+            }
+        };
+        try {
+            boot(builder("""
+                const probe = require('probe');
+                try { probe.record(require('main').describe({ a: 1 }, new Uint8Array(3), 'hi')); } catch (e) { probe.record(e.message); }
+                """).context(context).api(new MainThreadAPI()));
+            until(() -> !tasks.isEmpty(), "the main-thread task");
+            deliver(tasks.get(0).get(10, TimeUnit.SECONDS));
+            assertEquals(List.of("1 3 hi server-thread"), rec.values);
+        } finally {
+            server.shutdownNow();
+        }
+    }
+
+    @Test
+    void sigkill_runs_no_exit_listener_catch_or_finally() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            process.on('exit', () => probe.record('listener'));
+            try { require('t').wait(99); } catch (e) { probe.record('caught'); } finally { probe.record('finally'); }
+            """);
+        boot(SPAWN + "const pid = run('/child.js'); require('internal/events').on('go', () => kernel.kill(pid, 'SIGKILL'));");
+        run(1);
+        deliver(event("go"));
+        until(() -> rec.values.contains("exit 137 SIGKILL"), "the child to end");
+        assertEquals(List.of("exit 137 SIGKILL"), rec.values);
+    }
+
+    @Test
+    void a_process_stuck_in_its_exit_listeners_can_be_killed() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            const t = require('t');
+            process.on('exit', () => { probe.record('listener'); for (;;) t.wait(99); });
+            """);
+        mount.addFile("child2.js", """
+            const probe = require('probe');
+            process.on('exit', () => { probe.record('listener 2'); for (;;) {} });
+            """);
+        boot(SPAWN + """
+            const a = run('/child.js');
+            const events = require('internal/events');
+            events.on('kill', () => kernel.kill(a, 'SIGKILL'));
+            events.on('spawn', () => { const b = run('/child2.js'); events.on('term', () => kernel.kill(b, 'SIGTERM')); });
+            """);
+        until(() -> rec.values.contains("listener"), "the exit listener");
+        deliver(event("kill"));
+        until(() -> rec.values.contains("exit 137 SIGKILL"), "the child to be killed");
+
+        deliver(event("spawn"));
+        until(() -> rec.values.contains("listener 2"), "the second exit listener");
+        // The spinning listener holds the permit: the signal comes from outside, as Ctrl+C would.
+        kernel.kill(2, Signal.SIGTERM);
+        until(() -> rec.values.contains("exit 143 SIGTERM"), "the second child to end");
+        assertEquals(List.of("listener", "exit 137 SIGKILL", "listener 2", "exit 143 SIGTERM"), rec.values);
+    }
+
+    @Test
+    void nested_functions_are_dropped_and_values_of_other_processes_never_cross() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            const got = require('test').give();
+            probe.record('child ' + typeof got[0] + ' ' + typeof got[1].f);
+            """);
+        boot(SPAWN + """
+            const test = require('test');
+            probe.record(JSON.stringify(Object.keys(test.echo({ f: () => 1, a: 1 }))));
+            probe.record(typeof test.echo(() => 1));
+            test.keep(() => 42);
+            const own = test.give();
+            probe.record('own ' + typeof own[0] + ' ' + typeof own[1].f);
+            run('/child.js');
+            """);
+        run(1);
+        assertEquals(List.of("[\"a\"]", "function", "own function function", "child undefined undefined", "exit 0"), rec.values);
+    }
+
+    @Test
+    void objects_from_java_define_their_keys() throws Exception {
+        boot("""
+            const probe = require('probe');
+            Object.defineProperty(Object.prototype, 'x', { set(v) { probe.record('setter ran'); }, configurable: true });
+            const o = require('test').proto();
+            delete Object.prototype.x;
+            probe.record(Object.getPrototypeOf(o) === Object.prototype);
+            probe.record(Object.prototype.hasOwnProperty.call(o, '__proto__') && o.polluted === undefined);
+            probe.record(o.x);
+            probe.record(({}).polluted === undefined);
+            """);
+        assertEquals(List.of(true, true, 1L, true), rec.values);
+    }
+
+    @Test
+    void any_java_throwable_becomes_an_internal_error() throws Exception {
+        boot("""
+            const probe = require('probe');
+            try { require('test').linkage(); } catch (e) { probe.record(e.message + ' ' + /secret|java|Linkage/.test(String(e.stack))); }
+            """);
+        assertEquals(List.of("Internal error in native method false"), rec.values);
+    }
+
+    @Test
+    void callbacks_of_operations_run_on_the_process_s_thread() throws Exception {
+        boot("""
+            const probe = require('probe');
+            const test = require('test');
+            require('test/promises').where().then(name => probe.record('promise ' + name.startsWith('cc-graal-')));
+            probe.record('blocking ' + test.where().startsWith('cc-graal-'));
+            """);
+        deliver(event("go"));
+        // The blocking call returns first; the promise settles in a task after the main code.
+        assertEquals(List.of("blocking true", "promise true"), rec.values);
+    }
+
+    @Test
+    void spawn_is_limited() throws Exception {
+        var old = CoreConfig.maxProcesses;
+        CoreConfig.maxProcesses = 3;
+        try {
+            mount.addFile("child.js", "setInterval(() => {}, 1000);");
+            boot("""
+                const probe = require('probe');
+                const kernel = require('internal/kernel');
+                for (let i = 0; i < 3; i++) {
+                    try { kernel.spawn({ program: '/child.js' }); probe.record('spawned'); } catch (e) { probe.record(e.code); }
+                }
+                """);
+            assertEquals(List.of("spawned", "spawned", "EAGAIN"), rec.values);
+        } finally {
+            CoreConfig.maxProcesses = old;
+        }
+    }
+
+    @Test
+    void waitpid_is_for_the_parent_only() throws Exception {
+        mount.addFile("sleeper.js", "setTimeout(() => {}, 1000);");
+        mount.addFile("thief.js", """
+            try { require('internal/kernel').waitpid(Number(process.argv[1])); } catch (e) { require('probe').record(e.code); }
+            """);
+        boot(SPAWN + "const a = run('/sleeper.js'); run('/thief.js', { argv: ['thief', String(a)] });");
+        run(1);
+        assertEquals(List.of("ECHILD", "exit 0"), rec.values);
+    }
+
+    @Test
+    void the_event_of_a_call_is_not_lost_when_the_slice_ends_while_the_call_starts() throws Exception {
+        // The computer's slice is always used up: the gate closes as soon as it opened.
+        var paused = new TimeoutState() {
+            {
+                paused = true;
+            }
+
+            @Override
+            public void refresh() {
+            }
+        };
+        var issued = Collections.synchronizedList(new ArrayList<Long>());
+        IContext context = task -> {
+            task.execute();
+            var id = 100L + issued.size();
+            issued.add(id);
+            return id;
+        };
+        boot(builder("""
+            const probe = require('probe');
+            probe.record(require('main').describe({ a: 1 }, new Uint8Array(0), 'x').split(' ')[0]);
+            """).context(context).timeout(paused).api(new MainThreadAPI()));
+        // Every slice asks for another tick here, so the ticks are delivered one by one.
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (issued.isEmpty()) {
+            if (System.nanoTime() > deadline) throw new AssertionError("The task was never issued");
+            deliver(event("cc:js-tick"));
+        }
+        deliver(event("task_complete", issued.get(0), true));
+        while (!rec.values.contains("1")) {
+            if (System.nanoTime() > deadline) throw new AssertionError("The call never woke; recorded " + rec.values);
+            deliver(event("cc:js-tick"));
+        }
+        queue.clear();
+    }
+    @Test
+    void a_child_ending_outside_the_slice_asks_for_a_tick_for_its_waiter() throws Exception {
+        mount.addFile("child.js", "setInterval(() => {}, 1000);");
+        boot(SPAWN + "run('/child.js');");
+        run(1);
+        queue.clear();
+        // From outside handleEvent, as the watchdog or the heap guard would: the gate is closed.
+        kernel.kill(1, Signal.SIGINT);
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (kernel.process(1) != null) {
+            if (System.nanoTime() > deadline) throw new AssertionError("The child did not end");
+            Thread.sleep(10);
+        }
+        assertTrue(queue.stream().anyMatch(e -> "cc:js-tick".equals(e[0])), "no tick was asked for");
+        run(0);
+        assertEquals(List.of("exit 130 SIGINT"), rec.values);
     }
 }

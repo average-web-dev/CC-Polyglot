@@ -9,6 +9,7 @@ import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.api.scripting.ICallback;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
@@ -65,6 +66,15 @@ public final class GraalJSMachine implements IMachine {
     static final String EXIT_EVENT = "cc:graal_exit";
     private static final String BIOS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/bios.js";
     private static final long SLICE_NANOS = TimeoutState.TIMEOUT / 2;
+    /**
+     * How long the computer thread waits for a running task after the gate closed. A task that runs longer goes on
+     * outside the computer's slot, bounded by the watchdog: waiting for it would hold the computer thread, so the next
+     * event (Ctrl+C) could not reach the kernel before the watchdog ends the process.
+     */
+    private static final long RUNNING_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
+    private static final long QUIET_POLL_MS = 20;
+    /** How many exit statuses wait for a {@code waitpid} at most; the oldest is dropped. */
+    private static final int MAX_EXITED = 256;
     private static final AtomicInteger IDS = new AtomicInteger();
 
     private final MachineEnvironment environment;
@@ -75,7 +85,10 @@ public final class GraalJSMachine implements IMachine {
     private final Watchdog watchdog;
 
     private final ReentrantLock lock = new ReentrantLock();
+    /** What process threads wait on: work, the gate, an operation's completion. */
     private final Condition changed = lock.newCondition();
+    /** What the computer thread waits on in {@link #runSlice}: a process became quiescent, or the machine failed. */
+    private final Condition quiet = lock.newCondition();
 
     // Guarded by the lock.
     private final Map<Integer, GraalProcess> processes = new TreeMap<>();
@@ -83,11 +96,14 @@ public final class GraalJSMachine implements IMachine {
     private final List<Operation> ioOperations = new ArrayList<>();
     private final List<Operation> yieldOperations = new ArrayList<>();
     private final Map<Integer, GraalProcess> timerOwners = new HashMap<>();
-    private final Map<Integer, ExitStatus> exited = new HashMap<>();
+    /** Ended processes whose parent did not {@code waitpid} yet (oldest first, bounded). */
+    private final Map<Integer, Exited> exited = new java.util.LinkedHashMap<>();
     private boolean gateOpen;
     private volatile boolean closed;
     private @Nullable String failure;
     private boolean started;
+    /** How often a process thread woke from a wait (tests: an idle computer must not spin). */
+    private long wakeups;
     private GraalProcess.Sink rootOut;
 
     public GraalJSMachine(MachineEnvironment environment, InputStream bios) throws IOException {
@@ -124,7 +140,11 @@ public final class GraalJSMachine implements IMachine {
 
     @Override
     public MachineResult handleEvent(@Nullable String eventName, @Nullable Object @Nullable [] arguments) {
-        if (closed) return MachineResult.OK;
+        if (closed) {
+            // Closed by the watchdog or the heap guard: the computer learns why.
+            var failure = withLock(() -> this.failure);
+            return failure == null ? MachineResult.OK : MachineResult.error(failure);
+        }
         if (!started) {
             started = true;
             GraalWatchdog.register(this);
@@ -155,16 +175,18 @@ public final class GraalJSMachine implements IMachine {
                 if (owner != null) owner.queueLocked(new GraalProcess.Timer(number.intValue()));
             }
             takeIo(event, io);
-            if (!TICK_EVENT.equals(event)) {
-                for (var process : processes.values()) {
-                    if (process.listensTo(event)) process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
+            for (var operation : io) deliver(operation, full);
+            for (var process : processes.values()) {
+                // A process between starting an operation and parking it would miss the event that completes it.
+                process.recordMissed(full);
+                if (!TICK_EVENT.equals(event) && process.listensTo(event)) {
+                    process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
                 }
             }
             changed.signalAll();
         } finally {
             lock.unlock();
         }
-        for (var operation : io) resumeIo(operation, full);
     }
 
     /** Take the IO operations waiting for {@code event} (under the lock). */
@@ -184,8 +206,25 @@ public final class GraalJSMachine implements IMachine {
         return values != null && values.length > 0 && values[0] instanceof String filter ? filter : null;
     }
 
-    /** Run an IO operation's callback with the event (without the lock), then park or complete it. */
-    private void resumeIo(Operation operation, Object[] event) {
+    /**
+     * Hand an IO operation its event (under the lock). The operation's callback runs on its process's thread, holding
+     * the permit, so it never runs next to the process's own calls into the same API object: a parked call runs it in
+     * {@link GraalProcess#park}, a {@code /promises} call in a task of the loop.
+     */
+    private void deliver(Operation operation, Object[] event) {
+        operation.event = event;
+        if (operation.id >= 0) operation.process.queueLocked(new GraalProcess.Resume(operation));
+        changed.signalAll();
+    }
+
+    /** Run an IO operation's callback with its event (on the process's thread, without the lock): park it again or complete it. */
+    void resumeIo(Operation operation) {
+        var event = withLock(() -> {
+            var taken = operation.event;
+            operation.event = null;
+            return taken;
+        });
+        if (event == null) return;
         var callback = operation.result.getCallback();
         try {
             var next = callback == null ? MethodResult.of() : callback.resume(event);
@@ -203,7 +242,11 @@ public final class GraalJSMachine implements IMachine {
         }
     }
 
-    /** Run processes until every one is quiescent or the slice is used up. */
+    /**
+     * Run processes until every one is quiescent or the slice is used up. Then the gate closes, and the computer thread
+     * still waits briefly for a task that is running, so that a task overrunning the slice a little is still accounted
+     * to it.
+     */
     private MachineResult runSlice() {
         boolean tick;
         lock.lock();
@@ -212,19 +255,21 @@ public final class GraalJSMachine implements IMachine {
             changed.signalAll();
             var deadline = System.nanoTime() + SLICE_NANOS;
             var busy = false;
+            // Wait before looking at the clock, so that every slice lets the processes run a little (a computer that
+            // is paused from the start still makes progress).
             while (failure == null && !closed && !quiescent()) {
+                if (!awaitQuiet()) break;
+                if (quiescent()) break;
                 if (environment.timeout().isPaused() || System.nanoTime() - deadline >= 0) {
                     busy = true;
                     break;
                 }
-                try {
-                    changed.await(5, TimeUnit.MILLISECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
             }
             gateOpen = false;
+            var limit = System.nanoTime() + RUNNING_WAIT_NANOS;
+            while (failure == null && !closed && anyRunning() && System.nanoTime() - limit < 0) {
+                if (!awaitQuiet()) break;
+            }
             tick = busy || !yieldOperations.isEmpty() || processes.values().stream().anyMatch(GraalProcess::hasWork);
         } finally {
             lock.unlock();
@@ -246,6 +291,25 @@ public final class GraalJSMachine implements IMachine {
         return true;
     }
 
+    private boolean anyRunning() {
+        for (var process : processes.values()) {
+            if (process.running()) return true;
+        }
+        return false;
+    }
+
+    /** Wait (under the lock) for a process to become quiescent; polls, as a task ending is not always signalled. */
+    @SuppressWarnings("WaitNotInLoop") // the callers loop
+    private boolean awaitQuiet() {
+        try {
+            quiet.await(QUIET_POLL_MS, TimeUnit.MILLISECONDS);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     @Override
     public void printExecutionState(StringBuilder out) {
         lock.lock();
@@ -257,6 +321,10 @@ public final class GraalJSMachine implements IMachine {
         }
     }
 
+    /**
+     * Close the machine: every process ends without running more of its code. Does not wait for them (the watchdog and
+     * the heap guard call this for every computer from one thread).
+     */
     @Override
     public void close() {
         List<GraalProcess> all;
@@ -266,11 +334,12 @@ public final class GraalJSMachine implements IMachine {
             closed = true;
             all = new ArrayList<>(processes.values());
             changed.signalAll();
+            quiet.signalAll();
         } finally {
             lock.unlock();
         }
         GraalWatchdog.unregister(this);
-        for (var process : all) process.closeNow();
+        for (var process : all) process.close();
     }
 
     // ── Operations ──────────────────────────────────────────────────────────────────
@@ -281,6 +350,8 @@ public final class GraalJSMachine implements IMachine {
         final int id;
         MethodResult result;
         boolean done;
+        /** The event for its callback, waiting to be run on the process's thread ({@link #resumeIo}). */
+        @Nullable Object @Nullable [] event;
         @Nullable Object @Nullable [] values;
         @Nullable ScriptException error;
 
@@ -291,7 +362,10 @@ public final class GraalJSMachine implements IMachine {
         }
     }
 
-    /** Park an operation in the bucket its result names: the timer, the event filter, or the next tick. */
+    /**
+     * Park an operation in the bucket its result names: the timer, the event filter, or the next tick. An event that
+     * arrived since its process started the operation completes it at once.
+     */
     void register(Operation operation) {
         lock.lock();
         try {
@@ -301,15 +375,24 @@ public final class GraalJSMachine implements IMachine {
                 case TIMER -> {
                     var values = result.getResult();
                     var id = values != null && values.length > 0 && values[0] instanceof Number n ? n.intValue() : -1;
-                    timerOperations.put(id, operation);
+                    if (operation.process.takeMissed(event -> "timer".equals(event[0]) && event.length >= 2
+                        && event[1] instanceof Number n && n.intValue() == id) != null) {
+                        complete(operation, null);
+                    } else {
+                        timerOperations.put(id, operation);
+                    }
                 }
                 case YIELD -> {
                     yieldOperations.add(operation);
                 }
                 case IO -> {
-                    // A waitpid for a process that ended already.
+                    var filter = filterOf(result);
+                    Object[] missed;
                     if (result.getCallback() instanceof WaitCallback wait && exited.containsKey(wait.pid)) {
-                        complete(operation, new Object[]{ exited.remove(wait.pid) });
+                        // A waitpid for a process that ended already.
+                        complete(operation, new Object[]{ Objects.requireNonNull(exited.remove(wait.pid)).status() });
+                    } else if ((missed = operation.process.takeMissed(event -> filter == null || filter.equals(event[0]))) != null) {
+                        deliver(operation, missed);
                     } else {
                         ioOperations.add(operation);
                     }
@@ -352,20 +435,34 @@ public final class GraalJSMachine implements IMachine {
     public record ExitStatus(int code, @Nullable String signal) {
     }
 
+    /** A status waiting for the parent's {@code waitpid}. */
+    private record Exited(int ppid, ExitStatus status) {
+    }
+
     /**
      * A process ended: its {@code waitpid} callers are woken, then it leaves the kernel and the table. It counts as
      * running until the end, so {@link #handleEvent} does not return before its parent got the news.
      */
     void ended(GraalProcess process, int code, dev.averagewebdev.ccrhino.core.kernel.@Nullable Signal signal) {
         var status = new ExitStatus(code, signal == null ? null : signal.name());
-        var waiting = new ArrayList<Operation>();
         if (!process.isRoot()) {
-            locked(() -> {
-                exited.put(process.pid, status);
+            var woken = withLock(() -> {
+                // Nobody waits for the children of an ended process any more; and the table stays bounded.
+                exited.values().removeIf(entry -> entry.ppid() == process.pid);
+                exited.put(process.pid, new Exited(process.ppid, status));
+                for (var it = exited.keySet().iterator(); exited.size() > MAX_EXITED && it.hasNext(); ) {
+                    it.next();
+                    it.remove();
+                }
+                var waiting = new ArrayList<Operation>();
                 takeIo(EXIT_EVENT, waiting);
+                for (var operation : waiting) deliver(operation, new Object[]{ EXIT_EVENT, process.pid });
+                return !waiting.isEmpty() && !gateOpen && !closed;
             });
+            // A process may end outside the computer's slot (killed from outside, or its slice ended): its waiter
+            // runs on the next tick.
+            if (woken) environment.scheduleTick().run();
             kernel.exit(process.pid);
-            for (var operation : waiting) resumeIo(operation, new Object[]{ EXIT_EVENT, process.pid });
         }
         locked(() -> {
             processes.remove(process.pid);
@@ -375,6 +472,7 @@ public final class GraalJSMachine implements IMachine {
             timerOwners.values().removeIf(owner -> owner == process);
             process.state = GraalProcess.State.ENDED;
             changed.signalAll();
+            quiet.signalAll();
         });
         if (process.isRoot() && !closed) fail("The bios ended");
     }
@@ -391,7 +489,7 @@ public final class GraalJSMachine implements IMachine {
         public MethodResult resume(@Nullable Object[] args) {
             if (args.length >= 2 && args[1] instanceof Integer ended && ended == pid) {
                 var status = withLock(() -> exited.remove(pid));
-                return MethodResult.of(status);
+                return MethodResult.of(status == null ? null : status.status());
             }
             return MethodResult.pullEventRaw(EXIT_EVENT, this);
         }
@@ -400,7 +498,10 @@ public final class GraalJSMachine implements IMachine {
     /** Start {@code program} as a new process, a child of {@code parent}. */
     int spawn(GraalProcess parent, String program, List<String> argv, String cwd, Map<String, String> environment,
               boolean newSession, boolean group, @Nullable Integer pgid,
-              GraalProcess.Sink out, GraalProcess.Sink err) {
+              GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
+        if (withLock(() -> processes.size()) >= CoreConfig.maxProcesses) {
+            throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
+        }
         var pid = kernel.spawn(parent.pid, new Kernel.Spawn(argv, cwd, newSession, null, group, pgid, null));
         kernel.start(pid);
         var process = new GraalProcess(this, pid, parent.pid, program, argv, cwd, environment, out, err);
@@ -431,12 +532,19 @@ public final class GraalJSMachine implements IMachine {
         locked(() -> timerOwners.remove(ccId));
     }
 
-    /** The computer cannot go on (the root failed): {@link #handleEvent} reports {@code message} and closes. */
+    /**
+     * The computer cannot go on (the root failed): {@link #handleEvent} reports {@code message} and closes. A tick is
+     * asked for, so that happens also when it failed between events.
+     */
     void fail(String message) {
-        locked(() -> {
-            if (failure == null) failure = message;
+        var first = withLock(() -> {
+            var isFirst = failure == null;
+            if (isFirst) failure = message;
             changed.signalAll();
+            quiet.signalAll();
+            return isFirst;
         });
+        if (first) environment.scheduleTick().run();
     }
 
     // ── The kernel module (internal/kernel) ─────────────────────────────────────────
@@ -452,10 +560,17 @@ public final class GraalJSMachine implements IMachine {
         return apis.containsKey(base) || KERNEL_MODULE.equals(base) || BABEL_HELPERS.equals(id);
     }
 
-    MethodResult waitpid(int pid) throws ScriptException {
-        var status = withLock(() -> exited.remove(pid));
+    /** {@code waitpid(pid)} of {@code caller}: only its own children ({@code ECHILD} otherwise). */
+    MethodResult waitpid(GraalProcess caller, int pid) throws ScriptException {
+        var status = withLock(() -> {
+            var entry = exited.get(pid);
+            if (entry == null || entry.ppid() != caller.pid) return null;
+            exited.remove(pid);
+            return entry.status();
+        });
         if (status != null) return MethodResult.of(status);
-        if (kernel.lookup(pid) == null) throw new ScriptException("waitpid ECHILD", Map.of("code", "ECHILD"));
+        var child = kernel.lookup(pid);
+        if (child == null || child.ppid() != caller.pid) throw new ScriptException("waitpid ECHILD", Map.of("code", "ECHILD"));
         return MethodResult.pullEventRaw(EXIT_EVENT, new WaitCallback(pid));
     }
 
@@ -488,8 +603,11 @@ public final class GraalJSMachine implements IMachine {
             while (true) {
                 var result = step.get();
                 if (result.done()) return result.value();
-                changed.signalAll();
+                // The process may have become quiescent: that wakes the computer thread only, never other processes
+                // (which would wake each other for ever).
+                quiet.signalAll();
                 changed.awaitUninterruptibly();
+                wakeups++;
             }
         } finally {
             lock.unlock();
@@ -502,9 +620,10 @@ public final class GraalJSMachine implements IMachine {
         try {
             while (true) {
                 if (step.get().done()) return true;
-                changed.signalAll();
+                quiet.signalAll();
                 try {
                     changed.await();
+                    wakeups++;
                 } catch (InterruptedException e) {
                     return false;
                 }
@@ -533,7 +652,10 @@ public final class GraalJSMachine implements IMachine {
     }
 
     void signalAll() {
-        locked(changed::signalAll);
+        locked(() -> {
+            changed.signalAll();
+            quiet.signalAll();
+        });
     }
 
     // ── Accessors ───────────────────────────────────────────────────────────────────
@@ -580,6 +702,10 @@ public final class GraalJSMachine implements IMachine {
 
     boolean isClosed() {
         return closed;
+    }
+
+    long wakeups() {
+        return withLock(() -> wakeups);
     }
 
     /** Whether the gate is open (under the lock). */

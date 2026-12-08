@@ -11,48 +11,59 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.management.NotificationEmitter;
 import java.lang.management.ManagementFactory;
-import java.lang.management.MemoryNotificationInfo;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
 import java.time.Duration;
-import java.util.Collection;
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.LongAdder;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A best-effort guard against GraalJS processes filling the heap (#19; decided by the user instead of a hard heap
  * limit, which GraalJS only has in its enterprise isolates). One per JVM, started with the first GraalJS process.
  * <p>
- * JFR's throttled {@code jdk.ObjectAllocationSample} events are summed per process thread. When the old generation is
- * still above {@value #THRESHOLD_PERCENT}% of its maximum after a collection (the pool's collection-usage threshold),
- * the guard checks, at most every {@link #MIN_INTERVAL}: the process with the most sampled allocation since the last
- * check (at least {@value #MIN_VICTIM_MIB} MiB) is killed like {@code SIGKILL}; without one, the process that has held
- * its computer's permit longest. Killing the root process stops its computer.
+ * JFR's throttled {@code jdk.ObjectAllocationSample} events are kept for the last {@link #WINDOW}, per process thread
+ * and in total. Every {@link #PERIOD} the guard reads the old generation's usage after the last collection (it changes
+ * no threshold of the JVM, which other tools may own): when that stayed above {@value #PRESSURE_PERCENT}% of its maximum
+ * for {@value #PRESSURE_CHECKS} checks in a row, the process with the most sampled allocation in the window is killed
+ * like {@code SIGKILL} — if it allocated at least {@value #MIN_VICTIM_MIB} MiB and the GraalJS processes together made
+ * at least {@value #MIN_JS_SHARE_PERCENT}% of all sampled allocation (otherwise the pressure is not theirs, and nobody
+ * is killed). After a kill the guard waits until the usage fell below {@value #RELIEF_PERCENT}% or {@link #COOLDOWN}
+ * passed. Killing the root process stops its computer.
  * <p>
  * Allocation is not retention: a process that churns through garbage can be picked instead of the one that leaks.
- * Without JFR (or a pool with a collection-usage threshold) the guard is off; that is logged.
+ * Without JFR (or an old-generation pool that reports its usage after a collection) the guard is off; that is logged.
  */
 final class HeapGuard {
     private static final Logger LOG = LoggerFactory.getLogger(HeapGuard.class);
 
-    static final int THRESHOLD_PERCENT = 60;
-    static final Duration MIN_INTERVAL = Duration.ofSeconds(2);
+    static final int PRESSURE_PERCENT = 85;
+    static final int RELIEF_PERCENT = 75;
+    static final int PRESSURE_CHECKS = 3;
+    static final int MIN_JS_SHARE_PERCENT = 25;
     static final long MIN_VICTIM_MIB = 16;
+    static final Duration PERIOD = Duration.ofSeconds(2);
+    static final Duration WINDOW = Duration.ofSeconds(10);
+    static final Duration COOLDOWN = Duration.ofSeconds(10);
     private static final long MIN_VICTIM_BYTES = MIN_VICTIM_MIB * 1024 * 1024;
 
     private static final HeapGuard INSTANCE = new HeapGuard();
 
-    /** The live process threads (by thread id) and what they allocated since the last check. */
+    /** The live process threads, by thread id. */
     private final Map<Long, GraalProcess> threads = new ConcurrentHashMap<>();
-    private final Map<Long, LongAdder> allocated = new ConcurrentHashMap<>();
+    /** Sampled allocation in the window, by thread id (only process threads) and in total. */
+    private final Map<Long, Samples> allocated = new ConcurrentHashMap<>();
+    private final Samples total = new Samples();
+    private final Pressure pressure = new Pressure();
     private volatile boolean started;
     private volatile boolean enabled;
-    private volatile long lastCheck;
+    private @Nullable MemoryPoolMXBean oldGen;
 
     private HeapGuard() {
     }
@@ -77,10 +88,12 @@ final class HeapGuard {
         allocated.remove(thread.threadId());
     }
 
-    /** Count {@code bytes} of sampled allocation for a thread (JFR, or a test). */
+    /** Count {@code bytes} of sampled allocation by a thread (JFR, or a test). */
     void sampled(long threadId, long bytes) {
+        var now = System.nanoTime();
+        total.add(now, bytes);
         if (!threads.containsKey(threadId)) return;
-        allocated.computeIfAbsent(threadId, id -> new LongAdder()).add(bytes);
+        allocated.computeIfAbsent(threadId, id -> new Samples()).add(now, bytes);
     }
 
     private void start() {
@@ -88,11 +101,14 @@ final class HeapGuard {
         synchronized (this) {
             if (started) return;
             started = true;
-            enabled = startThreshold() && startRecording();
+            oldGen = findOldGen();
+            enabled = oldGen != null && startRecording();
             if (enabled) {
-                LOG.info("GraalJS heap guard on: old generation above {}% after a collection kills the biggest allocator", THRESHOLD_PERCENT);
+                var executor = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("CC: Rhino GraalJS heap guard").factory());
+                executor.scheduleWithFixedDelay(this::poll, PERIOD.toMillis(), PERIOD.toMillis(), TimeUnit.MILLISECONDS);
+                LOG.info("GraalJS heap guard on: the old generation above {}% after collections kills the biggest GraalJS allocator", PRESSURE_PERCENT);
             } else {
-                LOG.warn("GraalJS heap guard off: no JFR allocation sampling or no memory pool with a collection-usage threshold");
+                LOG.warn("GraalJS heap guard off: no JFR allocation sampling or no old-generation pool reporting its usage after a collection");
             }
         }
     }
@@ -117,77 +133,64 @@ final class HeapGuard {
         sampled(thread.getJavaThreadId(), event.getLong("weight"));
     }
 
-    private boolean startThreshold() {
+    private static @Nullable MemoryPoolMXBean findOldGen() {
         MemoryPoolMXBean old = null;
         for (var pool : ManagementFactory.getMemoryPoolMXBeans()) {
-            if (pool.getType() != MemoryType.HEAP || !pool.isCollectionUsageThresholdSupported()) continue;
+            if (pool.getType() != MemoryType.HEAP || pool.getCollectionUsage() == null) continue;
             var max = pool.getUsage().getMax();
             if (max <= 0) continue;
-            var name = pool.getName().toLowerCase(java.util.Locale.ROOT);
-            if (name.contains("old") || name.contains("tenured")) {
-                old = pool;
-                break;
-            }
+            var name = pool.getName().toLowerCase(Locale.ROOT);
+            if (name.contains("old") || name.contains("tenured")) return pool;
             if (old == null || max > old.getUsage().getMax()) old = pool;
         }
-        if (old == null) return false;
-        old.setCollectionUsageThreshold(old.getUsage().getMax() * THRESHOLD_PERCENT / 100);
-        if (!(ManagementFactory.getMemoryMXBean() instanceof NotificationEmitter emitter)) return false;
-        emitter.addNotificationListener((notification, handback) -> {
-            if (MemoryNotificationInfo.MEMORY_COLLECTION_THRESHOLD_EXCEEDED.equals(notification.getType())) check();
-        }, null, null);
-        return true;
+        return old;
     }
 
-    /** The heap is short: kill one process (at most every {@link #MIN_INTERVAL}). */
-    void check() {
-        var now = System.nanoTime();
-        synchronized (this) {
-            if (lastCheck != 0 && now - lastCheck < MIN_INTERVAL.toNanos()) return;
-            lastCheck = now;
+    private void poll() {
+        try {
+            var pool = oldGen;
+            if (pool == null) return;
+            var usage = pool.getCollectionUsage();
+            var max = pool.getUsage().getMax();
+            if (usage == null || max <= 0) return;
+            if (pressure.update(usage.getUsed() * 100 / max, System.nanoTime())) checkNow();
+        } catch (RuntimeException e) {
+            LOG.error("The GraalJS heap guard failed", e);
         }
-        checkNow();
     }
 
-    /** Kill one process now. @return The process killed, or {@code null}. */
+    /** Kill the biggest allocator now, if there is one. @return The process killed, or {@code null}. */
     @Nullable GraalProcess checkNow() {
+        var now = System.nanoTime();
         var sampled = new HashMap<GraalProcess, Long>();
         for (var entry : allocated.entrySet()) {
             var process = threads.get(entry.getKey());
-            if (process != null) sampled.merge(process, entry.getValue().sumThenReset(), Long::sum);
+            if (process != null) sampled.merge(process, entry.getValue().sum(now), Long::sum);
         }
-        var holders = new java.util.ArrayList<Holder<GraalProcess>>();
-        for (var process : threads.values()) {
-            var hold = process.machine.kernel().permit().hold();
-            if (hold.pid() == process.pid) holders.add(new Holder<>(process, hold.since()));
-        }
-        var victim = chooseVictim(sampled, holders);
+        var victim = chooseVictim(sampled, total.sum(now));
         if (victim == null) return null;
         LOG.warn("The heap is short: ending GraalJS process {} of computer {}", victim.pid, victim.machine.name());
         kill(victim);
         return victim;
     }
 
-    /** A process holding its computer's permit since {@code since} ({@link System#nanoTime()}). */
-    record Holder<P>(P process, long since) {
-    }
-
-    /** The process to kill: the biggest sampled allocator (at least {@value #MIN_VICTIM_MIB} MiB), else the longest holder. */
-    static <P> @Nullable P chooseVictim(Map<P, Long> sampled, Collection<Holder<P>> holders) {
+    /**
+     * The process to kill: the biggest allocator in the window, if it allocated at least {@value #MIN_VICTIM_MIB} MiB
+     * and the processes together at least {@value #MIN_JS_SHARE_PERCENT}% of {@code total}.
+     */
+    static <P> @Nullable P chooseVictim(Map<P, Long> sampled, long total) {
         P biggest = null;
         var most = MIN_VICTIM_BYTES - 1;
+        var js = 0L;
         for (var entry : sampled.entrySet()) {
+            js += entry.getValue();
             if (entry.getValue() > most) {
                 most = entry.getValue();
                 biggest = entry.getKey();
             }
         }
-        if (biggest != null) return biggest;
-        Holder<P> longest = null;
-        for (var holder : holders) {
-            if (longest == null || holder.since() - longest.since() < 0) longest = holder;
-        }
-        return longest == null ? null : longest.process();
+        if (biggest == null || js * 100 < total * MIN_JS_SHARE_PERCENT) return null;
+        return biggest;
     }
 
     private static void kill(GraalProcess victim) {
@@ -202,5 +205,52 @@ final class HeapGuard {
     /** The processes known to the guard (tests). */
     List<GraalProcess> processes() {
         return List.copyOf(threads.values());
+    }
+
+    /** Sampled bytes over the last {@link #WINDOW}. */
+    static final class Samples {
+        private final ArrayDeque<long[]> samples = new ArrayDeque<>();
+        private long sum;
+
+        synchronized void add(long now, long bytes) {
+            prune(now);
+            samples.add(new long[]{ now, bytes });
+            sum += bytes;
+        }
+
+        synchronized long sum(long now) {
+            prune(now);
+            return sum;
+        }
+
+        private void prune(long now) {
+            var oldest = now - WINDOW.toNanos();
+            while (!samples.isEmpty() && samples.peekFirst()[0] - oldest < 0) sum -= samples.removeFirst()[1];
+        }
+    }
+
+    /** When the old generation is short for long enough to kill (with hysteresis after a kill). */
+    static final class Pressure {
+        private int high;
+        private boolean cooling;
+        private long lastKill;
+
+        /** Note the usage (percent of the maximum) after the last collection. @return Whether to kill now. */
+        synchronized boolean update(long percent, long now) {
+            if (cooling) {
+                if (percent < RELIEF_PERCENT || now - lastKill >= COOLDOWN.toNanos()) {
+                    cooling = false;
+                    high = 0;
+                } else {
+                    return false;
+                }
+            }
+            high = percent >= PRESSURE_PERCENT ? high + 1 : 0;
+            if (high < PRESSURE_CHECKS) return false;
+            cooling = true;
+            lastKill = now;
+            high = 0;
+            return true;
+        }
     }
 }

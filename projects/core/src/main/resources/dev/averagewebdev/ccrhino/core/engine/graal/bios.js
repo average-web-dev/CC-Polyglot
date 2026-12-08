@@ -4,7 +4,7 @@
 
 // The bios of a GraalJS computer in the game (Phase 18.2; the ROM's bios needs Rhino until 18.5). It runs as the
 // root process: it shows the first console, prints some facts, and runs /startup.js from the computer's drive as a
-// process of its own.
+// process of its own, which Ctrl+C interrupts.
 'use strict';
 (function () {
     const kernel = require('internal/kernel');
@@ -12,6 +12,7 @@
     const system = require('internal/system');
     const fs = require('internal/fs');
     const screen = require('internal/screen');
+    const events = require('internal/events');
 
     screen.activate();
     kernel.setOutput(screen.getConsole(0).getStdout());
@@ -30,7 +31,11 @@
     }
     log('Running /startup.js');
     const pid = kernel.spawn({ program: '/startup.js', argv: ['/startup.js'], cwd: '/' });
+    // Ctrl+C on the console and the terminate button: SIGINT for /startup.js (there is no shell or TTY session yet).
+    const interrupt = () => kernel.kill(pid, 'SIGINT');
+    events.on('terminate', interrupt);
     kernelPromises.waitpid(pid).then(status => {
+        events.off('terminate', interrupt);
         log(`/startup.js finished (exit code ${status.code}${status.signal ? ', ' + status.signal : ''})`);
     });
 })();

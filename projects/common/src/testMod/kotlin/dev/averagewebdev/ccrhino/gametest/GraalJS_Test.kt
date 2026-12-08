@@ -26,27 +26,35 @@ class GraalJS_Test {
     @GameTestGenerator
     fun Boots(): List<TestFunction> {
         if (!TestTags.isEnabled(TAG)) return listOf()
-        val name = "graaljs_test.boots"
-        return listOf(TestFunction(name, name, "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) })
+        return listOf(
+            TestFunction("graaljs_test.boots", "graaljs_test.boots", "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) },
+            TestFunction("graaljs_test.interrupt", "graaljs_test.interrupt", "default", Timeouts.DEFAULT * 6, 0, true) { interrupt(it) },
+        )
+    }
+
+    /** Place a computer with `startup` as its `/startup.js` and turn it on. */
+    private fun start(helper: GameTestHelper, startup: String): ServerComputer {
+        val pos = BlockPos(2, 2, 2)
+        helper.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
+        val computer = (helper.getBlockEntity<ComputerBlockEntity>(pos)).createServerComputer()
+        val dir = helper.level.server.getWorldPath(LevelResource(CCRhinoAPI.MOD_ID)).resolve("computer/${computer.id}")
+        Files.createDirectories(dir)
+        Files.writeString(dir.resolve("startup.js"), startup)
+        computer.turnOn()
+        return computer
     }
 
     private fun boots(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
         lateinit var computer: ServerComputer
         thenExecute {
-            helper.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
-            computer = (helper.getBlockEntity<ComputerBlockEntity>(pos)).createServerComputer()
-            val dir = helper.level.server.getWorldPath(LevelResource(CCRhinoAPI.MOD_ID)).resolve("computer/${computer.id}")
-            Files.createDirectories(dir)
-            Files.writeString(
-                dir.resolve("startup.js"),
+            computer = start(
+                helper,
                 """
                 const system = require('internal/system');
                 console.log('hello from startup.js on computer', system.getComputerID(), 'as process', process.pid);
                 setTimeout(() => { process.exitCode = 7; }, 100);
                 """.trimIndent(),
             )
-            computer.turnOn()
         }
         thenWaitUntil {
             val screen = screen(computer)
@@ -61,6 +69,23 @@ class GraalJS_Test {
             )) {
                 if (!screen.contains(expected)) helper.fail("Expected '$expected' on the screen:\n$screen")
             }
+        }
+    }
+
+    /** The terminate button (Ctrl+C) interrupts `/startup.js`: SIGINT, exit code 130. */
+    private fun interrupt(helper: GameTestHelper) = helper.sequence {
+        lateinit var computer: ServerComputer
+        thenExecute {
+            computer = start(helper, "console.log('running'); setInterval(() => {}, 1000);")
+        }
+        thenWaitUntil {
+            val screen = screen(computer)
+            if (!screen.contains("running")) helper.fail("Still booting:\n$screen")
+        }
+        thenExecute { computer.terminate() }
+        thenWaitUntil {
+            val screen = screen(computer)
+            if (!screen.contains("/startup.js finished (exit code 130, SIGINT)")) helper.fail("Not interrupted:\n$screen")
         }
     }
 

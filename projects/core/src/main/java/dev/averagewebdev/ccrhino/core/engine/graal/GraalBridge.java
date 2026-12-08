@@ -196,13 +196,14 @@ final class GraalBridge {
     }
 
     private Object call(HostCall call, Value[] arguments) {
-        if (depth >= MAX_HOST_DEPTH) throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
-        depth++;
+        enterHost();
+        process.enterHostCall();
         Object result;
         try {
             result = call.promises() ? callPromise(call, arguments) : callBlocking(call, arguments);
         } finally {
-            depth--;
+            process.leaveHostCall();
+            leaveHost();
         }
         // A process that ended itself (process.exit, a signal it sent itself) does not return to its code.
         process.afterHostCall();
@@ -214,13 +215,11 @@ final class GraalBridge {
             var result = call.method().apply(call.target(), call.context(), new GraalArguments(values, arguments));
             if (result.getDestination() == null) return values.toJsResult(result.getResult(), false);
             return values.toJsResult(process.park(result, call.name()), false);
-        } catch (PolyglotException e) {
-            throw e;
         } catch (ScriptException e) {
             throw scriptError(e);
-        } catch (StackOverflowError e) {
-            throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            if (passesThrough(e)) throw sneaky(e);
+            if (e instanceof StackOverflowError) throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
             LOG.error("Unexpected exception in native method {}", call.name(), e);
             throw error("Error", INTERNAL_ERROR_MESSAGE, Map.of());
         }
@@ -232,16 +231,40 @@ final class GraalBridge {
             if (result.getDestination() == null) return resolved.execute(values.toJsResult(result.getResult(), true));
             var id = process.parkPromise(result);
             return deferred.execute(id);
-        } catch (PolyglotException e) {
-            throw e;
         } catch (ScriptException e) {
             return rejected.execute(errorValue(e));
-        } catch (StackOverflowError e) {
-            return rejected.execute(errorValue("RangeError", STACK_OVERFLOW_MESSAGE, Map.of()));
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            if (passesThrough(e)) throw sneaky(e);
+            if (e instanceof StackOverflowError) return rejected.execute(errorValue("RangeError", STACK_OVERFLOW_MESSAGE, Map.of()));
             LOG.error("Unexpected exception in native method {}", call.name(), e);
             return rejected.execute(errorValue("Error", INTERNAL_ERROR_MESSAGE, Map.of()));
         }
+    }
+
+    /**
+     * Whether a throwable from a host call is GraalJS's own (an interrupt, a cancel, a JS error from a callback) or a
+     * fatal VM error, which pass through unchanged; everything else becomes a JS error without Java names.
+     */
+    static boolean passesThrough(Throwable e) {
+        if (e instanceof PolyglotException || e instanceof GraalProcess.Ended) return true;
+        if (e instanceof VirtualMachineError && !(e instanceof StackOverflowError)) return true;
+        var name = e.getClass().getName();
+        return name.startsWith("org.graalvm.") || name.startsWith("com.oracle.");
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T extends Throwable> RuntimeException sneaky(Throwable e) throws T {
+        throw (T) e;
+    }
+
+    /** Count a call into the host (a native method or a runtime host function): past the limit, a RangeError. */
+    void enterHost() {
+        if (depth >= MAX_HOST_DEPTH) throw error("RangeError", STACK_OVERFLOW_MESSAGE, Map.of());
+        depth++;
+    }
+
+    void leaveHost() {
+        depth--;
     }
 
     // ── Errors ──────────────────────────────────────────────────────────────────────
@@ -273,20 +296,27 @@ final class GraalBridge {
         return copy;
     }
 
-    /** The arguments of a host call. */
+    /**
+     * The arguments of a host call. They are JS values of the process's context, which only its own thread may touch:
+     * {@link #escapes()} (called before a main-thread task is issued) converts them all to Java at once.
+     */
     static final class GraalArguments implements IArguments {
         private final GraalValues values;
         private final Value[] arguments;
         private final int offset;
+        private @Nullable Object @Nullable [] escaped;
+        private String @Nullable [] types;
 
         GraalArguments(GraalValues values, Value[] arguments) {
-            this(values, arguments, 0);
+            this(values, arguments, 0, null, null);
         }
 
-        private GraalArguments(GraalValues values, Value[] arguments, int offset) {
+        private GraalArguments(GraalValues values, Value[] arguments, int offset, @Nullable Object @Nullable [] escaped, String @Nullable [] types) {
             this.values = values;
             this.arguments = arguments;
             this.offset = offset;
+            this.escaped = escaped;
+            this.types = types;
         }
 
         @Override
@@ -297,23 +327,42 @@ final class GraalBridge {
         @Override
         public @Nullable Object get(int index) throws ScriptException {
             if (index < 0 || index >= count()) return null;
-            return values.toJava(arguments[offset + index]);
+            var escaped = this.escaped;
+            return escaped != null ? escaped[offset + index] : values.toJava(arguments[offset + index]);
         }
 
         /** The unconverted JS value of an argument ({@code null} if missing). */
         @Nullable Value raw(int index) {
+            if (escaped != null) throw new IllegalStateException("Arguments escaped: their JS values are gone");
             return index < 0 || index >= count() ? null : arguments[offset + index];
         }
 
         @Override
         public String getType(int index) {
-            return index < 0 || index >= count() ? "undefined" : values.typeOf(arguments[offset + index]);
+            if (index < 0 || index >= count()) return "undefined";
+            var types = this.types;
+            return types != null ? types[offset + index] : values.typeOf(arguments[offset + index]);
         }
 
         @Override
         public IArguments drop(int count) {
             if (count < 0) throw new IllegalArgumentException("count cannot be negative");
-            return count == 0 ? this : new GraalArguments(values, arguments, offset + count);
+            return count == 0 ? this : new GraalArguments(values, arguments, offset + count, escaped, types);
+        }
+
+        @Override
+        public void escapes() throws ScriptException {
+            if (escaped != null) return;
+            var converted = new Object[arguments.length];
+            var names = new String[arguments.length];
+            for (var i = 0; i < arguments.length; i++) {
+                var value = values.toJava(arguments[i]);
+                // A function cannot be called from another thread: it is dropped, as an unsupported value.
+                converted[i] = value instanceof GraalValues.Function ? null : value;
+                names[i] = values.typeOf(arguments[i]);
+            }
+            escaped = converted;
+            types = names;
         }
     }
 }

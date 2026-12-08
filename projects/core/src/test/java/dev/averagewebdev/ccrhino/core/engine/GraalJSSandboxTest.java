@@ -232,4 +232,28 @@ class GraalJSSandboxTest {
             """);
         assertEquals(List.of("RangeError Maximum call stack size exceeded"), values);
     }
+    @Test
+    void conversion_ignores_what_scripts_patch() throws Exception {
+        var values = run("""
+            const probe = require('probe');
+            const test = require('test');
+            const bytes = new Uint8Array(3);
+            Object.defineProperty(bytes, 'byteLength', { value: 2e9 });
+            Object.defineProperty(Uint8Array.prototype, 'byteLength', { get() { return 2e9; } });
+            probe.record('bytes ' + test.echo(bytes).length);
+            Object.defineProperty(ArrayBuffer, Symbol.hasInstance, { value: () => true });
+            const fake = test.echo({ byteLength: 2e9 });
+            probe.record('fake ' + (fake instanceof Uint8Array) + ' ' + fake.byteLength);
+            let ran = 0;
+            Array.isArray = () => { ran++; return false; };
+            Object.keys = () => { ran++; return []; };
+            Object.prototype.__defineSetter__('a', function () { ran++; });
+            const copy = test.echo({ a: [1, 2], b: 'x' });
+            probe.record('copy ' + JSON.stringify(copy) + ' ' + ran);
+            WeakMap.prototype.has = () => true;
+            WeakMap.prototype.get = () => 0;
+            try { require('internal/kernel').setOutput({ write() {} }); probe.record('forged'); } catch (e) { probe.record('refused'); }
+            """);
+        assertEquals(List.of("bytes 3", "fake false 2000000000", "copy {\"a\":[1,2],\"b\":\"x\"} 0", "refused"), values);
+    }
 }
