@@ -203,8 +203,17 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   (`/rom/lib/events.ts`: the module *is* the class, from `internal/emitter`, with `once`, `on`, `errorMonitor`, …
   as statics), `os` is Node's `os` (`hostname`, `uptime`, `platform`, `type`, `release`, `version`, `arch`, `EOL`,
   `homedir`, `tmpdir`, `constants.signals`), `path` is Node's POSIX `path` (pure TS). `tslib` / `babel-helpers` keep
-  their names. ROM library code may import `internal/*` (e.g. `internal/events` for `queueMicrotask`); programs and
-  tests with a ROM never do; engine tests without a ROM (`JSMachineBuilder`) use `internal/<name>`.
+  their names. Only ROM library code may import the native `internal/*` modules (e.g. `internal/events` for
+  `queueMicrotask`); **`JSRequire` enforces it** (#78): a module may when its resolved path is under `/rom/lib` or
+  `/rom/os` (the OS), but not in `/rom/os/bin` / `/rom/os/sbin` — programs, like those in `/rom/bin` and
+  `/rom/games`, use the public modules. The caller is the directory its `require` was made for (a closure programs
+  cannot reach); the global `require` (bios, `eval`, `new Function`, the `js` REPL) belongs to no module and is
+  refused too. For everybody else the ids do not exist: they resolve as files on `require.paths` and fail with
+  `MODULE_NOT_FOUND: internal/fs`, like Node's own `internal/*`. The ROM's JS helpers in `/rom/lib/internal`
+  (`internal/program`, `internal/tty`, …) are plain modules and stay requirable by path from anywhere (ROM programs
+  and ROM tests use them). Engine tests without a ROM (`JSMachineBuilder`) are unrestricted unless they call
+  `restrictInternal()`; `ComputerBootstrap` tests of a native module use the test bios's `requireInternal(id)` (a
+  module it mounts at `/rom/lib/test`).
 - `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
   `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
   state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
@@ -391,6 +400,9 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `readFile` without an encoding returns a `Uint8Array`);
   CC-specific calls (`getDrive`, `getFreeSpace`, …) are extensions.
 - Sandbox: `initSafeStandardObjects` + deny-all `ClassShutter`; the allowed globals are pinned by `JSSandboxTest`.
+  `internal/*` for ROM library code only (#78) keeps programs off the native modules, but it is no wall between a
+  program and the ROM: both share one realm, so a program that patches the built-ins (`Object.keys`, a getter on
+  `Object.prototype`) can see objects that ROM code handles.
 
 ## Conventions
 

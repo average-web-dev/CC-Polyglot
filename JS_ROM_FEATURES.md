@@ -21,7 +21,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
 | `rom/games/` | games, on `PATH` |
-| `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`) |
+| `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here and in `rom/os` (not its `bin` / `sbin`) can require the native `internal/*` modules (#78) |
 | `rom/services/` | system service units (read by init; none shipped yet) |
 | `rom/man/` | man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3); `rom/motd.txt` the tips |
 | `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccRhino.commandManifest`) |

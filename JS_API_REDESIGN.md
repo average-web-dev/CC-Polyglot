@@ -156,6 +156,11 @@ the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsMod
 for conversions and Node-style validation. Each has a `<name>/promises` flavour that wraps the engine-generated
 `internal/<name>/promises`. The generated `.d.ts` (`:common:generateTsTypes`) declare the `internal/<name>` modules.
 
+Only ROM library code (a module under `/rom/lib` or `/rom/os`, not the programs in `/rom/os/bin` / `/rom/os/sbin`)
+can require the native `internal/*` modules (#78). For programs and user modules, and for the global `require`
+(`eval`, the `js` REPL), they do not exist: `require('internal/fs')` fails with `MODULE_NOT_FOUND`, as Node's own
+`internal/*` modules do. The ROM's JS helpers under `/rom/lib/internal` stay plain modules, requirable by path.
+
 | Public module | What it is |
 |---|---|
 | `fs`, `redstone` (also `rs`), `screen`, `parallel`, `async`, `turtle`, `pocket`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise) |
