@@ -92,6 +92,10 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 dependencies {
     api(project(":core-api"))
     implementation(libs.rhino)
+    // The GraalJS prototype machine (#83), selected with -Dcc-rhino.engine=graaljs.
+    implementation(libs.graal.polyglot)
+    // The jars one by one: the js-community POM itself would end up on the classpath, which Fabric's Knot rejects.
+    runtimeOnly(libs.bundles.graaljs)
     implementation(libs.fastutil)
     implementation(libs.guava)
     implementation(libs.jzlib)

@@ -122,6 +122,21 @@ neoForge {
             gameDirectory = file("run/gametest")
         }
 
+        // The GraalJS prototype (#83): only GraalJS_Test, with every computer on GraalJS.
+        register("gametestGraal") {
+            type = "gameTestServer"
+            configureForGameTest()
+
+            systemProperty("forge.logging.console.level", "info")
+            systemProperty("cctest.tags", "graaljs")
+            systemProperty("cc-rhino.engine", "graaljs")
+            systemProperty(
+                "cctest.gametest-report",
+                layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),
+            )
+            gameDirectory = file("run/gametestGraal")
+        }
+
         register("exampleClient") {
             client()
             loadedMods.add(exampleMod.get())
@@ -147,7 +162,7 @@ configurations {
         shouldResolveConsistentlyWith(additionalRuntimeClasspath.get())
     }
 
-    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath")) {
+    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath", "gametestGraalAdditionalRuntimeClasspath")) {
         named(testConfig) { extendsFrom(testAdditionalRuntimeClasspath.get()) }
     }
 
@@ -184,6 +199,8 @@ dependencies {
     // Rhino is the JS engine the computer runs on; jar-in-jar it (and so put it on the runtime classpath) as it
     // is not provided by Minecraft. Without this `org.mozilla.javascript.*` is missing at runtime.
     jarJar(libs.rhino)
+    // The GraalJS prototype (#83): every GraalJS jar, jar-in-jar-ed one by one.
+    for (lib in libs.bundles.graaljs.get()) jarJar("${lib.module}:${lib.version}") { isTransitive = false }
     // We don't jar-in-jar our additional netty dependencies (see the tasks.jarJar configuration), but still want them
     // on the legacy classpath.
     additionalRuntimeClasspath(libs.netty.http) { isTransitive = false }

@@ -91,6 +91,8 @@ dependencies {
     // Rhino is the JS engine the computer runs on; bundle it (it is not provided by Minecraft) so
     // `org.mozilla.javascript.*` is present at runtime.
     "includeRuntimeOnly"(libs.rhino)
+    // The GraalJS prototype (#83): every GraalJS jar, bundled one by one.
+    for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
     "includeRuntimeOnly"(libs.jzlib)
     "includeRuntimeOnly"(libs.netty.http)
     "includeRuntimeOnly"(libs.netty.socks)
@@ -224,6 +226,22 @@ loom {
                 layout.buildDirectory.dir("test-results/runGametest.xml").getAbsolutePath(),
             )
             runDir("run/gametest")
+        }
+
+        // The GraalJS prototype (#83): only GraalJS_Test, with every computer on GraalJS.
+        register("gametestGraal") {
+            configName = "Game Test (GraalJS)"
+            server()
+            configureForGameTest()
+
+            property("fabric-api.gametest")
+            property("cctest.tags", "graaljs")
+            property("cc-rhino.engine", "graaljs")
+            property(
+                "fabric-api.gametest.report-file",
+                layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),
+            )
+            runDir("run/gametestGraal")
         }
 
         register("exampleClient") {
