@@ -79,9 +79,11 @@ public final class GraalJSMachine implements IMachine {
                 long start = System.nanoTime();
                 sharedEngine = Engine.newBuilder("js")
                     // Truffle has no JIT on a stock JDK; the interpreter is what we measured (benchmarks/graaljs).
+                    // On a GraalVM JDK the JIT needs a compiler of the same version as these jars.
                     .option("engine.WarnInterpreterOnly", "false")
                     .build();
-                LOG.info("GraalJS engine {} started in {} ms", sharedEngine.getVersion(), (System.nanoTime() - start) / 1_000_000);
+                LOG.info("GraalJS engine {} started in {} ms (Truffle runtime: {})", sharedEngine.getVersion(),
+                    (System.nanoTime() - start) / 1_000_000, sharedEngine.getImplementationName());
             }
             return sharedEngine;
         }

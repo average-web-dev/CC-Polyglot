@@ -76,6 +76,16 @@ dependencies {
     errorprone(libs.findLibrary("nullAway").get())
 }
 
+// GraalJS prototype (#83): -PgraaljsVersion=<version> builds against another GraalJS release than the catalog's, e.g. the
+// one matching a GraalVM JDK (Truffle only uses the JDK's JIT compiler if it has the same version as the bundled jars).
+providers.gradleProperty("graaljsVersion").orNull?.let { graaljsVersion ->
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group.startsWith("org.graalvm.")) useVersion(graaljsVersion)
+        }
+    }
+}
+
 // Configure default JavaCompile tasks with our arguments.
 sourceSets.all {
     tasks.named(compileJavaTaskName, JavaCompile::class.java) {
