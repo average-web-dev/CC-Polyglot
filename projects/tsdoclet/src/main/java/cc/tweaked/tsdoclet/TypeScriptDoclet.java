@@ -246,6 +246,9 @@ public class TypeScriptDoclet implements Doclet {
         var requireable = isObjectType(type) && module.matches("(internal/)?[a-z_]+");
         if (requireable) {
             var binding = bindingName(module);
+            if (module.startsWith("internal/")) {
+                out.append("/** ROM library code only (`/rom/lib`): programs cannot require it (#78). */\n");
+            }
             out.append("declare function require(id: \"").append(module).append("\"): ").append(name).append(";\n");
             out.append("declare module \"").append(module).append("\" { const ").append(binding)
                 .append(": ").append(name).append("; export = ").append(binding).append("; }\n");

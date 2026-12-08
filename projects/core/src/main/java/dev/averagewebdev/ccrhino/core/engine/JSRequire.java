@@ -15,7 +15,6 @@ import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -30,17 +29,27 @@ import java.util.Set;
  * through {@code require()}'d module code.
  *
  * <p>The native modules named {@code internal/<name>} are for ROM library code only (#78): a module may require them
- * when it lives in a {@linkplain #isRomLibrary(String) ROM library directory}. The caller is known by the directory
- * its {@code require} function was made for (a closure of the require setup, which programs cannot reach); the global
- * {@code require} of the bios, also reachable from programs through {@code globalThis} and {@code eval}, belongs to no
- * module. For everybody else these modules do not exist: the id resolves as a file on {@code require.paths} like any
- * other bare name, and fails with {@code MODULE_NOT_FOUND}, as Node's own {@code internal/*} modules do.
+ * when it lives in {@code /rom/lib} on the ROM mount ({@link #isRomLibrary(String)}). The caller is known by the
+ * directory its {@code require} function was made for (a closure of the require setup, which programs cannot reach);
+ * the global {@code require} of the bios, also reachable from programs through {@code globalThis} and {@code eval},
+ * belongs to no module. For everybody else these modules do not exist: the id resolves as a file on
+ * {@code require.paths} like any other bare name, and fails with {@code MODULE_NOT_FOUND}, as Node's own
+ * {@code internal/*} modules do. Other code cannot run a ROM library module afresh either ({@code require.uncached}
+ * serves it from the cache), so that it cannot replay the module's requires in a realm it has prepared.
+ *
+ * <p>This keeps programs off the native modules; it is no wall against a hostile program. Programs and the ROM share
+ * one realm whose built-ins are mutable, so a program that patches, say, {@code Function.prototype.apply} sees the
+ * objects ROM code passes through it. Native module objects have a null prototype (a getter on
+ * {@code Object.prototype} sees none of them), and the helper modules compiled ROM code calls on every load
+ * ({@code babel-helpers}, {@code tslib}, {@code internal/async}) are frozen, which closes the cheapest ways.
  */
 @SuppressWarnings("serial")
 final class JSRequire extends ScriptableObject {
 
     private final @Nullable FileSystem fileSystem;
     private final boolean restrictInternal;
+    // Object.freeze as it was before any script ran: scripts may replace the global one.
+    private final Callable freeze;
     private final Map<String, Object> nativeModules = new HashMap<>();
     // Resolved path -> module object ({ exports, id, filename }). The JS side calls setCache() *before* a module
     // executes, so circular requires find the partially-initialised module, and deleteCache() if it throws.
@@ -53,6 +62,7 @@ final class JSRequire extends ScriptableObject {
     JSRequire(Scriptable scope, @Nullable FileSystem fileSystem, boolean restrictInternal) {
         this.fileSystem = fileSystem;
         this.restrictInternal = restrictInternal;
+        freeze = (Callable) ScriptableObject.getProperty((Scriptable) ScriptableObject.getProperty(scope, "Object"), "freeze");
         setParentScope(scope);
         setPrototype(ScriptableObject.getClassPrototype(scope, "Object"));
         ScriptableObject.putProperty(this, "lookup", new LookupFn());
@@ -61,8 +71,18 @@ final class JSRequire extends ScriptableObject {
         ScriptableObject.putProperty(this, "deleteCache", new DeleteCacheFn());
     }
 
+    /**
+     * Register a native module. A plain object loses its prototype: ROM code reads members of native modules (Babel's
+     * {@code interopRequireDefault} reads {@code __esModule}), and a getter a program put on {@code Object.prototype}
+     * must not see them.
+     */
     void registerNative(String id, Object exports) {
-        nativeModules.put(id, exports);
+        nativeModules.put(id, withoutPrototype(exports));
+    }
+
+    /** Register a native module that cannot be changed either: a helper module programs share with the ROM. */
+    void registerFrozenNative(Context cx, String id, Object exports) {
+        nativeModules.put(id, freeze(cx, withoutPrototype(exports)));
     }
 
     /** A native module whose exports are created on its first {@code require}. */
@@ -71,8 +91,20 @@ final class JSRequire extends ScriptableObject {
         Object create(Context cx, Scriptable scope);
     }
 
+    /** Register a native module that is created on its first {@code require}, and frozen as by {@link #registerFrozenNative}. */
     void registerLazyNative(String id, LazyModule factory) {
         nativeModules.put(id, factory);
+    }
+
+    private static Object withoutPrototype(Object exports) {
+        if (exports instanceof ScriptableObject object && !(exports instanceof Function)) object.setPrototype(null);
+        return exports;
+    }
+
+    private Object freeze(Context cx, Object exports) {
+        var scope = getParentScope();
+        freeze.call(cx, scope, scope, new Object[]{ exports });
+        return exports;
     }
 
     @Override
@@ -123,30 +155,44 @@ final class JSRequire extends ScriptableObject {
     }
 
     private static final String ROM_LIB = "rom/lib";
-    private static final String ROM_OS = "rom/os";
-    /** Programs of the OS: ROM code, but programs, which use the ROM libraries like any other program. */
-    private static final List<String> ROM_OS_PROGRAMS = List.of("rom/os/bin", "rom/os/sbin");
 
     /**
-     * Whether a module in {@code dir} is ROM library code, which may require the native {@code internal/*} modules:
-     * {@code /rom/lib} and {@code /rom/os} (the OS itself) with their subdirectories, but not the programs in
-     * {@code /rom/os/bin} and {@code /rom/os/sbin} (nor those in {@code /rom/bin} or {@code /rom/games}). The ROM is
-     * read-only, so nothing else can put a module there.
+     * Whether {@code dir} is {@code /rom/lib} or below it, where the ROM's libraries are. Not the OS ({@code /rom/os})
+     * or the programs ({@code /rom/bin}, {@code /rom/os/bin}, …): they use the public modules. Only the path: whether
+     * the directory is on the ROM mount is {@link #isRomLibraryCode(String)}'s question.
      */
     static boolean isRomLibrary(String dir) {
         // Mounts are matched case-insensitively, so /ROM/LIB is the ROM too.
         var path = normalize(dir).toLowerCase(Locale.ROOT);
-        if (within(path, ROM_LIB)) return true;
-        return within(path, ROM_OS) && ROM_OS_PROGRAMS.stream().noneMatch(programs -> within(path, programs));
+        return path.equals(ROM_LIB) || path.startsWith(ROM_LIB + "/");
     }
 
-    private static boolean within(String path, String dir) {
-        return path.equals(dir) || path.startsWith(dir + "/");
+    /**
+     * Whether a module in {@code dir} is ROM library code: in {@code /rom/lib}, and there on the read-only ROM mount
+     * itself ({@link FileSystem#isRom(String)}), not on something mounted below it. {@link FileSystem#mount} refuses
+     * such mounts anyway.
+     */
+    private boolean isRomLibraryCode(String dir) {
+        if (fileSystem == null || !isRomLibrary(dir)) return false;
+        try {
+            return fileSystem.isRom(normalize(dir));
+        } catch (FileSystemException e) {
+            return false;
+        }
     }
 
     /** Whether {@code id} names a native module that a module in {@code dir} must not see. */
     private boolean hidden(String id, String dir) {
-        return restrictInternal && id.startsWith(INTERNAL_PREFIX) && !isRomLibrary(dir);
+        return restrictInternal && id.startsWith(INTERNAL_PREFIX) && !isRomLibraryCode(dir);
+    }
+
+    /**
+     * Whether a module in {@code dir} may run the module at {@code resolved} afresh ({@code require.uncached}). Not a
+     * ROM library module from elsewhere: it would require the native modules again, in a realm its caller may have
+     * prepared (a patched helper, a getter on a prototype). Such a caller gets the cached module.
+     */
+    private boolean mayRunAgain(String resolved, String dir) {
+        return !restrictInternal || !isRomLibraryCode(FileSystem.getDirectory(resolved)) || isRomLibraryCode(dir);
     }
 
     private String resolvePath(String id, String currentDir, @Nullable Object jsPaths) {
@@ -234,8 +280,9 @@ final class JSRequire extends ScriptableObject {
      * Returns:
      * <ul>
      *   <li>The exports object directly if the module is native, or cached and {@code uncached} is false.</li>
-     *   <li>A load-spec object {@code {__CC_LOAD__:true, resolved, fn, dir}} if the module
-     *       source was found on the filesystem and needs to be executed by the JS side.</li>
+     *   <li>A load-spec object {@code {__CC_LOAD__:true, cache, resolved, fn, dir}} if the module
+     *       source was found on the filesystem and needs to be executed by the JS side ({@code cache}: whether to
+     *       cache it; false for an {@code uncached} lookup the caller may make).</li>
      * </ul>
      * Throws a JS error if the module cannot be found.
      */
@@ -246,7 +293,7 @@ final class JSRequire extends ScriptableObject {
 
             var nat = hidden(id, currentDir(args)) ? null : nativeModules.get(id);
             if (nat instanceof LazyModule lazy) {
-                nat = lazy.create(cx, ScriptableObject.getTopLevelScope(JSRequire.this));
+                nat = freeze(cx, withoutPrototype(lazy.create(cx, ScriptableObject.getTopLevelScope(JSRequire.this))));
                 nativeModules.put(id, nat);
             }
             if (nat != null) return nat;
@@ -254,7 +301,7 @@ final class JSRequire extends ScriptableObject {
 
             var resolved = resolvePath(id, currentDir(args), jsPaths(args));
 
-            var uncached = args.length > 3 && Context.toBoolean(args[3]);
+            var uncached = args.length > 3 && Context.toBoolean(args[3]) && mayRunAgain(resolved, currentDir(args));
             if (!uncached) {
                 var cached = cache.get(resolved);
                 if (cached != null) return ScriptableObject.getProperty(cached, "exports");
@@ -265,6 +312,7 @@ final class JSRequire extends ScriptableObject {
 
             var spec = cx.newObject(scope);
             ScriptableObject.putProperty(spec, "__CC_LOAD__", Boolean.TRUE);
+            ScriptableObject.putProperty(spec, "cache", !uncached);
             ScriptableObject.putProperty(spec, "resolved", resolved);
             ScriptableObject.putProperty(spec, "fn", compileModule(cx, source, resolved));
             ScriptableObject.putProperty(spec, "dir", dir.isEmpty() ? "/" : dir);

@@ -189,16 +189,44 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
 // require it uses, while the ROM's own libraries still do.
 const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
     'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async'];
-const globalRequire = (0, eval)('require') as typeof require;
+const globalRequires: [string, typeof require][] = [
+    ['eval', (0, eval)('require') as typeof require],
+    ['new Function', new Function('return require')() as typeof require],
+    ['globalThis', (globalThis as unknown as { require: typeof require }).require],
+];
 for (const name of natives) {
     matches(throws(() => require(name)).message, new RegExp('^MODULE_NOT_FOUND: ' + name + '$'), name);
     matches(throws(() => require.resolve(name)).message, /^MODULE_NOT_FOUND/, 'resolve ' + name);
-    matches(throws(() => globalRequire(name)).message, /^MODULE_NOT_FOUND/, 'global require ' + name);
+    matches(throws(() => require.uncached(name)).message, /^MODULE_NOT_FOUND/, 'uncached ' + name);
+    for (const [how, globalRequire] of globalRequires) {
+        matches(throws(() => globalRequire(name)).message, /^MODULE_NOT_FOUND/, how + ' require ' + name);
+    }
     eq(typeof requireInternal(name), 'object', name + ' from ROM library code');
 }
-// The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path, as the ROM's
-// programs do.
-eq(typeof (require('/rom/lib/internal/program') as { keepAlive: unknown }).keepAlive, 'function', 'internal/program');
+// A program cannot run a ROM library module afresh (it would replay the module's requires): it gets the cached one.
+eq(require.uncached('/rom/lib/fs'), require('fs'), 'uncached ROM library module');
+eq(require.uncached('fs'), require('fs'), 'uncached ROM core module');
+// The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path or, with /rom/lib
+// on require.paths, by their bare name, as the ROM's programs do.
+const program = require('/rom/lib/internal/program') as { keepAlive: unknown };
+eq(typeof program.keepAlive, 'function', 'internal/program');
+require.paths.push('/rom/lib');
+eq(require('internal/program'), program, 'internal/program by its bare name');
+require.paths.pop();
+// ROM code finds programs by absolute path, also on a relative PATH: a bare `internal/loop` would be the native module.
+fs.mkdirSync('/tmp/m1/internal', { recursive: true });
+fs.writeFileSync('/tmp/m1/internal/loop.js', 'exports.command = 1;');
+const paths = require('/rom/lib/internal/path') as {
+    findProgram(name: string, path?: string, cwd?: string): string | undefined;
+    resolveProgram(program: string, cwd: string, path?: string): string;
+};
+eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'relative PATH entry');
+matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
+fs.rmSync('/tmp/m1', { recursive: true });
+
+// The helper modules compiled code shares with the ROM are frozen.
+eq(Object.isFrozen(require('babel-helpers')), true, 'babel-helpers frozen');
+eq(Object.isFrozen(require('tslib')), true, 'tslib frozen');
 
 // Errors name the public module, not internal/<name>.
 const blocking = asyncMod.unwrap((async () => {

@@ -97,4 +97,5 @@ interface CodecAPI {
     createDfpwmDecoder(): CodecDfpwmDecoder;
 }
 
+/** ROM library code only (`/rom/lib`): programs cannot require it (#78); they use `TextEncoder` & co. */
 declare module "internal/codec" { const codec: CodecAPI; export = codec; }

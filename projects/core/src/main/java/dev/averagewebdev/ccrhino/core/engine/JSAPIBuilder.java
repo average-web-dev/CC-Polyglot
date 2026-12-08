@@ -68,8 +68,9 @@ final class JSAPIBuilder {
         var entries = new LinkedHashMap<String, Entry>();
         var found = methods.forEachMethod(java, (target, name, method, info) -> entries.put(name, new Entry(target, method, info)));
 
-        // Messages name the public ROM module around a native `internal/<name>` module (#62); a module without a
-        // wrapper (`internal/http`, `internal/codec`, …) keeps its name, as that is the one a script can require.
+        // Messages name the public ROM module around a native `internal/<name>` module (#62). A module without a
+        // wrapper (`internal/http`, `internal/codec`, …) keeps its name: only ROM library code uses it (#78), and
+        // requires it by that name.
         var publicName = module != null && module.startsWith(JSRequire.INTERNAL_PREFIX)
             && JSRequire.ROM_CORE_MODULES.contains(module.substring(JSRequire.INTERNAL_PREFIX.length()))
             ? module.substring(JSRequire.INTERNAL_PREFIX.length()) : module;

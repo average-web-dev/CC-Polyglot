@@ -12,6 +12,7 @@
 // changes. Programs that only run top-level code have no metadata.
 
 import fs from 'fs';
+import { resolve } from 'path';
 import { defineCommand, isCommand } from '/rom/lib/internal/util/command';
 import { findProgram } from '/rom/lib/internal/path';
 
@@ -55,7 +56,8 @@ function base(path: string): string {
 
 /** The command metadata of the program at `path` (resolved, with or without `.js`), if it has any. */
 export function commandAt(path: string): Command | undefined {
-    let key = base(path);
+    // Absolute, so that the require below never sees a bare id (`internal/loop` would be a native module).
+    let key = base(resolve(path));
     let entry = manifestEntries()[key];
     if (entry !== undefined && !entry.dynamic) {
         let command = fromManifest.get(key);
