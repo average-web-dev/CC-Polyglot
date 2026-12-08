@@ -63,10 +63,14 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   not the Maven artifact: `rhinoGit`/`rhinoBranch` in `gradle.properties` (Gradle source dependency, cloned into
   `.gradle/vcs-1`; fetch new commits with `--refresh-dependencies`). `-PrhinoDir=<path>` uses a local checkout instead.
   The engine's workarounds (`babel-preset-rhino`, `JSRhinoFeatureTest`) are tuned to that branch.
-- Gradle builds and especially `runGametest` are memory-hungry. Don't run several in parallel (e.g. from multiple
-  agents/worktrees at once). Agents run builds with `--no-daemon` (a single-use daemon that exits with the build) and
-  **never** `./gradlew --stop`: it stops every Gradle daemon of the user, including a running `runClient` /
-  `runServer` of theirs.
+- Gradle builds and especially `runGametest` are memory-hungry. Agents build through **`tools/gradle-agent.sh`**
+  (from another worktree: the main checkout's copy by absolute path) instead of `./gradlew`:
+  - It allows 2 builds at a time (`CC_RHINO_GRADLE_SLOTS`) and waits for 6 GiB of free memory
+    (`CC_RHINO_GRADLE_MIN_FREE_MIB`); earlyoom on the dev machine kills java processes first, the user's client
+    included.
+  - `--exclusive` for `runGametest*`, `runClient` / `runServer` and `check` / `build`.
+  - It always passes `--no-daemon`. **Never** run `./gradlew --stop`: it stops every Gradle daemon of the user,
+    including a running `runClient` / `runServer` of theirs.
 - New `@cc.*` / `@cc-r.*` javadoc tags used by the TypeScript doclet must be added to the hidden-tag list in
   `buildSrc/src/main/kotlin/cc-tweaked.java-convention.gradle.kts`, otherwise `:common-api:javadoc` fails in CI.
 - The tsdoclet **fails** `generateTsTypes` when a script method's TS type would be `unknown` (an `Object`/
