@@ -25,3 +25,7 @@ The first version of CC: Rhino under its own name (#76).
 - **The Lua ROM is gone:** the legacy Lua ROM is no longer shipped. The last commit that has it is tagged
   `lua-rom-last`.
 - **Treasure disks are removed:** they had no content without the Lua ROM.
+- **Native modules are the ROM's (#78):** only the ROM's libraries can `require('internal/…')`; for programs these
+  modules do not exist (`MODULE_NOT_FOUND`). Programs use the public modules and the web-standard globals instead,
+  e.g. `TextEncoder` / `atob` / `Uint8Array.fromBase64` and `audio/dfpwm` rather than `internal/codec`, and `fetch` /
+  `WebSocket` rather than `internal/http`. Nothing but the ROM can be mounted inside `/rom`.
