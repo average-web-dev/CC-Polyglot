@@ -9,7 +9,7 @@
 
 import config from 'config';
 import { Point } from '/rom/lib/geometry';
-import { createSocket } from '/rom/lib/dgram';
+import { BROADCAST, createSocket } from '/rom/lib/dgram';
 import type { RemoteInfo } from '/rom/lib/dgram';
 
 export const GPS_PORT = 65534;
@@ -139,7 +139,7 @@ export function locate(timeout?: number): Promise<LocateResult> {
         socket.setTTL(0);
         socket.setBroadcast(true);
         socket.bind(0, () => {
-            socket.send({ gps: 'locate' }, GPS_PORT, 'broadcast', (error: Error | null) => {
+            socket.send({ gps: 'locate' }, GPS_PORT, BROADCAST, (error: Error | null) => {
                 if (error !== null) finish();
             });
         });

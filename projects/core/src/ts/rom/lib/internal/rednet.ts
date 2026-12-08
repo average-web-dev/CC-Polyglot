@@ -16,7 +16,7 @@
 
 import loop from 'internal/loop';
 import { EventEmitter } from '/rom/lib/internal/emitter';
-import { createSocket, Socket } from '/rom/lib/dgram';
+import { BROADCAST, createSocket, Socket } from '/rom/lib/dgram';
 import type { RemoteInfo } from '/rom/lib/dgram';
 import { cfg, computerId } from '/rom/lib/internal/net';
 import { resolve } from '/rom/lib/internal/lookup';
@@ -172,7 +172,7 @@ export function broadcast(message: unknown, protocol?: string): Promise<boolean>
     let data = wire(protocol, message);
     let socket = state().socket;
     socket.setBroadcast(true);
-    return sendTo('broadcast', data);
+    return sendTo(BROADCAST, data);
 }
 
 /** The next message that matches, from the queue or as it arrives; null after `timeout` seconds. */
@@ -257,7 +257,7 @@ function lookupOnce(protocol: string, name: string | undefined, all: boolean, ti
         st.socket.setBroadcast(true);
         let query: { rednet: 'lookup'; protocol: string; name?: string } = { rednet: 'lookup', protocol };
         if (name !== undefined) query.name = name;
-        st.socket.send(query, REDNET_PORT, 'broadcast', () => { /* nobody to ask without a modem */ });
+        st.socket.send(query, REDNET_PORT, BROADCAST, () => { /* nobody to ask without a modem */ });
     });
 }
 

@@ -4,7 +4,7 @@
 
 // /rom/lib/internal/lookup.ts — the hostname lookup behind `dns` and `dns/promises` (see /rom/lib/dns.ts).
 
-import { createSocket } from '/rom/lib/dgram';
+import { BROADCAST, createSocket } from '/rom/lib/dgram';
 import * as net from '/rom/lib/internal/net';
 import { hostname, hosts } from '/rom/lib/internal/hostname';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
@@ -60,14 +60,14 @@ function ask(name: string, all: boolean, seconds: number): Promise<number[]> {
             reject(error);
         });
         socket.on('message', (msg: any, rinfo: { address: string }) => {
-            if (msg === null || typeof msg !== 'object' || msg.dns !== 'a' || msg.name !== key) return;
+            if (msg === null || typeof msg !== 'object' || msg.dns !== net.DnsMessage.ANSWER || msg.name !== key) return;
             let id = Number(rinfo.address);
             if (!found.includes(id)) found.push(id);
             if (!all) finish();
         });
         socket.bind(0, () => {
             socket.setBroadcast(true);
-            socket.send({ dns: 'q', name: key }, net.DNS_PORT, 'broadcast', (error: Error | null) => {
+            socket.send({ dns: net.DnsMessage.QUERY, name: key }, net.DNS_PORT, BROADCAST, (error: Error | null) => {
                 if (error !== null) {
                     // Without a modem nobody can answer.
                     clearTimeout(timer);
