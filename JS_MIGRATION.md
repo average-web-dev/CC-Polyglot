@@ -1442,7 +1442,7 @@ the 18.2 fixes and to 18.3 / 18.5 (see "Already in Phase 18").
 **Scope (decided by the user, 2026-12-08): only one language is implemented, JavaScript on GraalJS.** Phase 19 cuts
 the architecture so that more languages can follow, but builds no second runtime, binding or type backend. The
 acceptance criterion below is a design rule that the architecture test (19.1) and the structure of the conformance
-suite (19.8) check. It is not proven with a second language.
+suite (19.8) check. Phase 20 then adds the second language (Lua on Cobalt).
 
 Linked with **#82** (declared, auto-validated arguments for `@ScriptFunction`): #82 becomes part of layer 4. Its
 declared signatures, overloads, constraints and error structure are written against the neutral value model, not
@@ -1612,7 +1612,147 @@ stay unchanged:
 ### 19.8 — Conformance suite
 - [ ] The suite, parametrised over runtimes (values, errors, blocking / async, signals, escapes). JS on GraalJS is
   the only runtime and passes it.
-- [ ] Not in this phase: a second language. Which one, and when, is for the user to decide later.
+- [ ] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
+
+---
+
+## Phase 20 — CraftOS compatibility on Cobalt
+
+Requested by the user on 2026-12-08. Builds on Phase 19 and starts after it. This is the second language. It is
+also the first check of the Phase 19 acceptance criterion, with one deviation: a Lua type backend is not needed.
+
+**Goal.** Scripts and programs from CC: Tweaked run unchanged in a CraftOS environment. That environment starts as a
+normal program in our OS. It works like DOSBox: the whole CraftOS world runs in one process.
+
+This does not change the rule in AGENTS.md that the *core runtime* is not compatible with the Lua API. CraftOS is a
+guest environment beside it.
+
+**Usage.**
+- `craftos` starts an interactive CraftOS shell on the current TTY.
+- `craftos -s <script> [args…]` runs the script in the CraftOS environment.
+  - When the script ends, `craftos` ends too and passes the exit code on.
+  - Further options (e.g. a working directory) are decided during the work.
+  - The command line is described with `defineCommand` (#79).
+
+**Place in the architecture (Phase 19).**
+- **A runtime of its own.** Cobalt is another runtime. It implements the kernel's runtime contract. It has its own
+  host, because Cobalt does not run on Truffle.
+- **Namespace.** It lives in `lang.lua` (Java) and `lang/lua/` (resources).
+- **Nothing else changes.** The kernel, the shell and the native APIs stay unchanged. For them `craftos` is a process
+  like any other: signals, job control, `ps`, pipes.
+- **No single `.lua` processes.** Separate `.lua` files as processes of their own, through the registry, are not
+  part of this phase. They may be added later.
+
+**Out of reach, or not a goal:**
+- exact error messages;
+- exact timing;
+- the quirks of `multishell`.
+
+Lua methods of addon peripherals belong to #33. That issue is related, but it is a layer of its own.
+
+### 20.1 — Runtime
+- [ ] Cobalt as a dependency again. It was removed from this fork with the Lua ROM in #76.
+- [ ] A host for the runtime:
+  - watchdog and interrupt;
+  - limits;
+  - a sandbox with no access to host classes.
+- [ ] The runtime contract: start, signals, stop / continue, interrupt, hard end, exit code.
+
+### 20.2 — CraftOS environment in the process
+- [ ] A Lua BIOS.
+- [ ] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
+  `textutils`, `parallel`, `window`, `paintutils`, `colors`, `keys`, `cc.*`, the shell and the programs.
+- [ ] Check the licences and the REUSE data first. Most of these files carry `LicenseRef-CCPL` (Daniel Ratcliffe):
+  check that it allows shipping them here and how they are annotated. `help/**` and parts of
+  `programs/fun/advanced/levels` were bulk-licensed in the old `REUSE.toml`.
+
+### 20.3 — Translating the APIs onto our native APIs
+- [ ] `fs` with CC handles.
+- [ ] `os`: id, label, timers, `epoch` / `time` / `day`.
+- [ ] `redstone` / `rs`.
+- [ ] `peripheral`, also with side names.
+- [ ] `turtle`, `pocket`, `commands`, `http`.
+- [ ] Return values in CC style:
+  - multiple return values;
+  - `nil, msg` instead of thrown errors;
+  - `Result` becomes `true`, or `false, reason`;
+  - tables start at 1.
+
+### 20.4 — Event loop
+- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler.
+- [ ] Blocking calls yield the coroutine, as in CC.
+
+### 20.5 — Terminal
+- [ ] `term` as a character grid with a cursor, `blit` and a palette. It is drawn into the TTY with ANSI, and the
+  state is kept on our side.
+- [ ] `term.redirect`.
+- [ ] Monitors through `monitor.getTty()` and `setTextScale`.
+
+### 20.6 — Input events from the TTY
+- [ ] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` / `mouse_*` / `term_resize` /
+  `monitor_touch` from the TTY's input.
+- [ ] Ctrl+C (SIGINT) becomes `terminate`.
+
+### 20.7 — Network
+- [ ] `rednet` / `gps` in CC's format, over modems.
+- [ ] Optional, decided later: interop with our `dgram`-based `rednet`.
+
+### 20.8 — CraftOS as a boot target
+Besides the program `craftos`, a computer can boot straight into CraftOS. Then no JS OS and no JS runtime start;
+CraftOS takes over the whole computer.
+
+**Where the setting comes from** (the first one that applies wins):
+1. **Per computer.**
+   - It is stored in the computer's state on the server, not in a file on the computer. If the chosen OS does not
+     boot, you can still switch back.
+   - Ways to set it:
+     - a server command, e.g. `/ccrhino os <computer> craftos|default`;
+     - a program in the running OS, e.g. `bootos craftos`, which takes effect at the next reboot;
+     - its counterpart in CraftOS, to switch back.
+2. **Server-wide.** A default in `cc_rhino-server.toml`, e.g. `defaultOs = "rhino" | "craftos"`. A second option says
+   whether computers may switch at all.
+3. **Fallback.** The JS OS.
+
+**Boot chain.**
+- The firmware reads the setting and starts the chosen OS's init through the registry.
+- In CraftOS mode that init is the Lua BIOS itself, as the root process, with no JS context.
+- The kernel stays the same language-free kernel in CraftOS mode. CraftOS runs as a process under it. Signals,
+  watchdog, CPU budget and limits apply unchanged.
+
+**What is different in CraftOS mode:**
+- `/rom` is the CraftOS ROM.
+- CraftOS owns the screen console directly, and the monitors through their TTYs.
+- Ctrl+C becomes `terminate`.
+- Reboot and shutdown work as in CC: Ctrl+R / Ctrl+S.
+- The computer's file system (its drive, floppy disks) is the same, so data is kept when switching.
+
+**To decide during the work:**
+- Who may switch: the computer's owner, or only an operator?
+- Where does the program `craftos` in the JS OS see the CraftOS ROM: through its own view of `/rom` per process, or
+  under a path of its own?
+- How can you tell from outside which OS a computer boots: the tooltip, a command?
+- Can JS programs be started in CraftOS mode? Optional; otherwise later.
+
+- [ ] The per-computer setting in the server state, the server command, `bootos` and its CraftOS counterpart.
+- [ ] `defaultOs` and the switch permission in `cc_rhino-server.toml` (`ConfigSpec`, `CoreConfig`).
+- [ ] The firmware picks the init by the setting, through the registry.
+- [ ] CraftOS mode: the CraftOS ROM on `/rom`, the consoles and monitors to CraftOS, Ctrl+C / Ctrl+R / Ctrl+S.
+
+### 20.9 — Tests
+- [ ] The Phase 19 conformance suite gets the Lua runtime as a second parameter.
+- [ ] Gametests with typical CC scripts:
+  - turtle, monitor, redstone, `parallel`;
+  - `craftos -s` with an exit code.
+- [ ] Gametests for both boot targets and for switching between them.
+
+Accept:
+- Typical CC scripts run unchanged under `craftos` and `craftos -s`: turtle, monitor and redstone scripts, and the
+  programs of the CC ROM.
+- Ctrl+C and job control work.
+- The kernel, the shell and the native APIs are unchanged.
+- A computer set to CraftOS boots straight into the CraftOS shell after a reboot, without starting JS.
+- Switching back works by command and by program, also when the chosen OS does not boot.
+- The server default and the per-computer setting apply in the right order.
 
 ---
 
