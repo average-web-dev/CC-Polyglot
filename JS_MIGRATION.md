@@ -1726,20 +1726,74 @@ interpreter, not into parsing. That is for 18.5 / 18.6 (fewer modules on the sta
 GraalVM). The heap is within the 300 KiB budget.
 
 ### 18.4 — Build pipeline
-- [ ] `babel-preset-rhino` lowering goes. That covers async → generators, classes, fields, block scoping, spread,
-  destructuring and `new.target`.
-- [ ] The `babel-helpers` native module, the `tslib` and `async` modules and the `Symbol.asyncIterator` polyfill go.
-- [ ] Still needed: stripping TypeScript. 18.3 chose native ES modules, so the GraalJS build emits ES modules: the
-  ESM → CJS step (`babel-preset-rhino/modules.mjs`) goes for it. Rhino's build keeps that step and `babel-helpers` until
-  18.7. CommonJS files still load on GraalJS through their faces (18.3), so user programs and code compiled elsewhere
-  keep working.
-- [ ] What stays of `babel-helpers` on GraalJS: nothing for the ROM, whose build needs no helpers without the lowering
-  and the ESM → CJS interop. It stays a native module only for CommonJS output of the Babel pipeline that user projects
-  compile for Rhino; it goes with Rhino in 18.7.
-- [ ] Imports of ROM modules: the default import of a module with a default export keeps its meaning (the face
-  honours `__esModule`, 18.3). Check every `import x from` of a module that has no default export: a native ES module
-  has no `default`, where the CommonJS face gave `module.exports`.
-- [ ] `JSRhinoFeatureTest` becomes a GraalJS feature check.
+Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS gets a second build next to it.
+
+- [x] **Two builds** (`compile-ts.mjs`, one Babel worker per engine): Rhino's (`babel-preset-rhino`: lowering, ESM →
+  CommonJS, the `babel-helpers` module), and GraalJS's (`babel-preset-graaljs`): `@babel/preset-typescript` strips the
+  types and nothing else happens. The output is native ES modules with modern syntax (`async` / `await`, classes with
+  fields, `#private`, static blocks, block scoping, spread, destructuring); no helper is used (the preset fails the
+  build if one is asked for) and no `require("babel-helpers")` is emitted. Source maps (`sourceMap` / `inlineSourceMap`)
+  map both outputs to the `.ts` files. Both presets drop import specifiers used only as types (tsc's elision,
+  `elideTypeOnlyImports` in `compile-ts.mjs`): Babel 8 removes only those marked `type`, and a type name left in a
+  native ES module's import is a link error (`… does not provide an export named 'Token'`). The import itself stays,
+  as `import "m"`, so module loading is unchanged on Rhino.
+- [x] **Layout** (decided; simple for 18.7 to delete): a tsconfig's `ccRhino.graaljsOutDir` names the second output
+  directory. The ROM: `build/generated/js` (Rhino) and `js-graal` (GraalJS), in the jar `data/cc_rhino/js/` and
+  `data/cc_rhino/js-graal/` (bios + `rom/` each, with its own `/rom/commands.json` and copied assets). Engine tests:
+  `testJs` / `testJs-graal` on the test classpath as `ts-fixtures/` / `ts-fixtures-graal/`. Gametests: `testModJs` /
+  `testModJs-graal` (`runGametestGraal` copies the latter). The second ROM costs about 2 MB uncompressed (~0.5 MB in
+  the jar), and the workers run in parallel, so build time barely changes.
+  - The engine picks its ROM: `IMachine.Factory.romDirectory()` (`MachineEngines.RHINO_ROM` = `js`, `GRAALJS_ROM` =
+    `js-graal`); `ComputerExecutor` loads `<dir>/bios.js` and mounts `<dir>/rom`. GraalJS still boots its own bios
+    (`graal/bios.js`, 18.2) until 18.5 / 18.6, over the GraalJS ROM.
+  - `-Dcc-rhino.rom-dir` now names the directory holding both builds (`projects/core/build/generated`, like
+    `data/cc_rhino/`), so the run configurations work with either engine.
+- [x] **Not needed on GraalJS**: `tslib`, `async` (as a lowering helper; `async.unwrap` / `parallel` go in 18.5), the
+  `Symbol.asyncIterator` polyfill: GraalJS never registered them. `babel-helpers` stays a native module there only for
+  CommonJS output that user projects compiled for Rhino (`ccRhino.engine` defaults to `rhino`); it goes with Rhino in
+  18.7. The ROM needs none of them on GraalJS.
+- [x] **Imports of ROM modules mean the same on both engines.** On Rhino a default import of a ROM module (named
+  exports only) is its `module.exports`; a native ES module has no `default`. Decisions:
+  - Imported *by name* (`import fs from 'fs'`, `'node:path'`, a module on `require.paths`), a ROM ES module is reached
+    through a **builtin face** (`/@builtin/rom/lib/x.js`, `ModuleFormat.builtinFace`): its exports, plus a default
+    export that is the module's namespace, as Node's built-in modules' default is their `module.exports`. Imports by
+    path read the module itself (no `default`).
+  - A module whose value is one object exports it as `"module.exports"` (Node's convention for `require(esm)`):
+    `export { proc as 'module.exports' }` (`console`, `process`, `events`, which is the `EventEmitter` class).
+    `babel-preset-rhino/modules.mjs` turns that into `module.exports = proc`; on GraalJS `require` and the builtin
+    face's default return it. `babel-preset-graaljs` refuses `module` / `exports` / `__filename` / `__dirname` in an ES
+    module.
+  - Modules that returned `module.exports` from their own functions (`system.on`, `peripheral.on`, `service.on`,
+    `rednet.on` return the module) import themselves by name (`import self from 'system'`).
+  - Lazy members became re-exports: `timers.promises`, `dns.promises`, `readline.promises` (`import promises from
+    'timers/promises'; export { promises }`), `path.posix` (`import posix from 'path'`), and `util`'s `types`,
+    `MIMEType`, `MIMEParams`, `TextEncoder`, `TextDecoder`, `parseArgs`, `defineCommand`. On Rhino they stay lazy:
+    `modules.mjs` compiles an import whose bindings are only re-exported with Babel's `lazy` option (the target is
+    required on first read, so load order and cycles are as before). On GraalJS they are loaded with the module.
+  - `readline` ↔ `readline/promises` was a cycle (a temporal-dead-zone error as native modules): the implementation
+    moved to `internal/readline`, which both import.
+  - The 18.3 ES faces of the engine's own modules (`internal/events`, `internal/loop`) failed with
+    `MODULE_NOT_FOUND`; they read the runtime's module now.
+  - Pinned by `GraalJSRomTest`: every ROM module and every program with a `main` is loaded on both engines (on GraalJS
+    with `import()`); all of them link on GraalJS, and the 113 that also evaluate there have the same type, keys and
+    value types as on Rhino, the same object by bare name and by path, and a default import equal to `require`. The
+    others fail while evaluating, not linking: `internal/tty` calls `internal/kernel.signals()`, which the GraalJS kernel
+    module does not have yet (18.5 / 18.6). The test stands in for `internal/async` / `internal/parallel`, which GraalJS
+    lacks. `GraalJSModulesTest.rom_es_modules_imported_by_name_are_like_node_builtins` pins the faces;
+    `StdioLibraryTest.exports` still pins Rhino.
+  - Open (found here, for the engine work after 18.4): `require` of an ES module that throws while evaluating does not
+    throw. GraalJS's nested `Context.eval` of a module returns the namespace and throws the error later in a promise
+    job, which ends the process as an uncaught error (`GraalJSModulesTest.a_module_that_throws_fails_each_require_of_it`,
+    disabled). `import()` reports it correctly.
+- [x] **`GraalJSFeatureTest`** pins what GraalJS runs natively (async functions and generators, `for await` closing
+  iterators, `Symbol.asyncIterator`, class fields, `#private`, static blocks, `#x in o`, extending built-ins,
+  per-iteration bindings, spread / rest, destructuring, `new.target`, ES2022+ built-ins, dynamic `import()`, ES modules
+  with top-level `await` and a `"module.exports"` export) and runs the compiled fixtures of `src/test/ts/features/` from
+  `ts-fixtures-graal/` (checking that nothing was lowered). `JSRhinoFeatureTest` stays for Rhino until 18.7.
+- [x] **User projects** (`compile-ts.mjs --project`): `"ccRhino": { "engine": "graaljs" }` compiles for GraalJS (ES
+  modules, no lowering); the default `rhino` compiles as before. `graaljsOutDir` adds the GraalJS build next to the
+  Rhino one. A file using TypeScript's CommonJS forms (`import x = require()`, `export =`) is compiled to CommonJS for
+  GraalJS too (Babel's helpers inlined), which GraalJS loads through its CommonJS face.
 
 ### 18.5 — ROM process model
 - [ ] `internal/tty` (jobs, process table, signals), `child_process`, `services`, bash job control and `system`
@@ -1786,6 +1840,9 @@ GraalVM). The heap is within the 300 KiB budget.
 ### 18.7 — Rhino leaves
 - [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
   continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
+- [ ] Remove Rhino's build (18.4): `babel-preset-rhino`, `:core:generateBabelHelpers` and the `babel-helpers` native
+  module, the `js` / `testJs` / `testModJs` outputs and `ccRhino.graaljsOutDir` (GraalJS's build moves to `outDir`;
+  `ccRhino.engine` defaults to `graaljs`, then goes), `JSRhinoFeatureTest`, and the Rhino side of `GraalJSRomTest`.
 - [ ] Close #38, #39, #40 and #14.
 
 Accept:

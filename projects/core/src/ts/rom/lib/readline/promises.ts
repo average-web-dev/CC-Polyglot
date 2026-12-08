@@ -6,7 +6,7 @@
 // a Promise instead of blocking. Hand-written like Node's module: the engine's generated `<module>/promises` flavours
 // only exist for native (Java) modules.
 
-import * as readline from '/rom/lib/readline';
+import * as readline from '/rom/lib/internal/readline';
 import { callable } from '/rom/lib/internal/callable';
 import { AbortError, ERR_USE_AFTER_CLOSE } from '/rom/lib/internal/errors';
 

@@ -1049,27 +1049,17 @@ export function toUSVString(string: string): string {
     return out;
 }
 
-// The bigger parts are loaded on first use (getters on the exports object), so that loading util stays cheap.
-export declare const types: UtilTypes;
-export declare const MIMEType: MIMETypeConstructor;
-export declare const MIMEParams: MIMEParamsConstructor;
-export declare const TextEncoder: typeof globalThis.TextEncoder;
-export declare const TextDecoder: typeof globalThis.TextDecoder;
-export declare const parseArgs: UtilModule['parseArgs'];
-export declare const defineCommand: UtilModule['defineCommand'];
+// The bigger parts are only re-exported, which Rhino's build loads on first use (getters on the exports object, see
+// babel-preset-rhino/modules.mjs), so that loading util stays cheap there. GraalJS imports them with util.
+import * as types from '/rom/lib/internal/util/types';
+import { MIMEParams, MIMEType } from '/rom/lib/internal/util/mime';
+import { TextDecoder, TextEncoder } from '/rom/lib/internal/encoding';
+import { parseArgs } from '/rom/lib/internal/util/parse_args';
+import { defineCommand } from '/rom/lib/internal/util/command';
+export { types, MIMEType, MIMEParams, TextEncoder, TextDecoder, parseArgs, defineCommand };
 
-function lazy(name: string, load: () => unknown): void {
-    Object.defineProperty(exports, name, { get: load, enumerable: true, configurable: true });
-}
-
-lazy('types', () => require('/rom/lib/internal/util/types'));
-lazy('MIMEType', () => (require('/rom/lib/internal/util/mime') as typeof import('/rom/lib/internal/util/mime')).MIMEType);
-lazy('MIMEParams', () => (require('/rom/lib/internal/util/mime') as typeof import('/rom/lib/internal/util/mime')).MIMEParams);
-lazy('TextEncoder', () => globalThis.TextEncoder);
-lazy('TextDecoder', () => globalThis.TextDecoder);
-lazy('parseArgs', () => (require('/rom/lib/internal/util/parse_args') as typeof import('/rom/lib/internal/util/parse_args')).parseArgs);
-lazy('defineCommand', () => (require('/rom/lib/internal/util/command') as typeof import('/rom/lib/internal/util/command')).defineCommand);
-
-// The exports implement the module's public type (types/util.d.ts).
+// The exports implement the module's public type (types/util.d.ts). The re-exported parts are typed by the modules
+// that implement them, more loosely than the public declarations (which typed them here before Phase 18.4).
+type Reexported = 'types' | 'MIMEType' | 'MIMEParams' | 'TextEncoder' | 'TextDecoder' | 'parseArgs' | 'defineCommand';
 type Exports<T extends UtilModule> = T;
-type _Exports = Exports<typeof import('/rom/lib/util')>;
+type _Exports = Exports<Omit<typeof import('/rom/lib/util'), Reexported> & Pick<UtilModule, Reexported>>;

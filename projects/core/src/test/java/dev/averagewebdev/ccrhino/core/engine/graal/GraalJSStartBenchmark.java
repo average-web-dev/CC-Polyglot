@@ -35,11 +35,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * Phase 18.3: the start time and heap of a GraalJS process that loads ROM modules, with and without the kept ROM
  * sources ({@link ModuleSources}). Thresholds of 18.0: median start ≤ 5 ms, p95 ≤ 10 ms, ≤ 300 KiB per live process.
  * Not part of the normal run: {@code CC_RHINO_BENCHMARK=1 tools/gradle-agent.sh :core:test --tests '*GraalJSStartBenchmark*'};
- * the numbers are in the test's standard output. Needs the transpiled ROM ({@code :core:transpileTypeScript}).
+ * the numbers are in the test's standard output. Needs the transpiled ROM ({@code :core:transpileTypeScript}): GraalJS's
+ * build (native ES modules) since Phase 18.4.
  */
 @EnabledIfEnvironmentVariable(named = "CC_RHINO_BENCHMARK", matches = "1")
 class GraalJSStartBenchmark {
-    private static final Path ROM = Path.of("build/generated/js/rom");
+    private static final Path ROM = Path.of("build/generated/js-graal/rom");
     /** ROM modules that load on GraalJS before the ROM's process model moves (18.5). */
     private static final String MODULES = "['path', 'events', 'geometry', 'color', 'util', 'os', 'config', 'term']";
 
@@ -141,7 +142,7 @@ class GraalJSStartBenchmark {
             try { require(id); } catch (e) { probe.mark('failed ' + id + ': ' + e.message); }
         }
         probe.mark('ready');
-        if (process.pid === 1) probe.mark('modules loaded: ' + require.cache.size);
+        if (process.pid === 1) probe.mark('modules required: ' + require.cache.size);
         """;
 
     private static String startTimes(String label, boolean keep, boolean gc, String modules, int runs) throws Exception {

@@ -24,6 +24,8 @@ import bus from 'internal/events';
 import kernel from 'internal/kernel';
 import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
 import { busName } from '/rom/lib/internal/event_names';
+// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+import self from 'system';
 
 export const startTimer = native.startTimer;
 export const cancelTimer = native.cancelTimer;
@@ -78,21 +80,21 @@ export function on(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.on(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function once(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.once(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function off(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.off(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function listenerCount(event: string): number {

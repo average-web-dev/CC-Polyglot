@@ -166,8 +166,9 @@ loom {
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game.
-        val romDir = project(":core").layout.buildDirectory.dir("generated/js").getAbsolutePath()
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds a build
+        // per engine (js/, js-graal/), as data/cc_rhino/ in the jar does.
+        val romDir = project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         named("client") {
             configName = "Client"
@@ -245,6 +246,10 @@ loom {
             property("fabric-api.gametest")
             property("cctest.tags", "graaljs")
             property("cc-rhino.engine", "graaljs")
+            property(
+                "cctest.computer-sources",
+                project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
+            )
             property(
                 "fabric-api.gametest.report-file",
                 layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),

@@ -12,6 +12,11 @@ import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.ComputerContext;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccrhino.core.engine.GraalJSLoader;
+import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
+import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
+import dev.averagewebdev.ccrhino.core.engine.MachineException;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
@@ -23,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -70,17 +76,69 @@ public class ComputerBootstrap {
         }, maxTimes);
     }
 
+    /**
+     * The bios of {@link #runGraal}: as the root process of a GraalJS computer it imports {@code /test.mjs} (an ES
+     * module, with GraalJS's build of the ROM mounted at {@code /rom}) and reports whether that failed.
+     */
+    private static final String GRAAL_TEST_BIOS = """
+        'use strict';
+        const assertion = require('assertion');
+        const system = require('internal/system');
+        import('/test.mjs').then(() => {
+            assertion.assert(true);
+            system.shutdown();
+        }, e => {
+            try {
+                assertion.assert(false, e != null && e.stack !== undefined ? String(e.stack) : String(e));
+            } catch (ignored) {
+                // The failure is recorded.
+            }
+            system.shutdown();
+        });
+        """;
+
+    /** GraalJS's machine running the bios it is given (not its own), over GraalJS's build of the ROM. */
+    private static final IMachine.Factory GRAALJS = new IMachine.Factory() {
+        @Override
+        public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
+            return GraalJSLoader.create(environment, bios);
+        }
+
+        @Override
+        public String romDirectory() {
+            return MachineEngines.GRAALJS_ROM;
+        }
+    };
+
+    /** Run the ES module {@code program} as {@code /test.mjs} on a GraalJS computer, over GraalJS's ROM (Phase 18.4). */
+    public static void runGraal(@Language("js") String program, int maxTicks) {
+        runGraal(new MemoryMount().addFile("test.mjs", program), maxTicks);
+    }
+
+    /** Run {@code /test.mjs} of {@code mount} on a GraalJS computer, over GraalJS's ROM (Phase 18.4). */
+    public static void runGraal(WritableMount mount, int maxTicks) {
+        run(mount, x -> {
+        }, maxTicks, GRAALJS, GRAAL_TEST_BIOS);
+    }
+
     public static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks) {
+        run(mount, setup, maxTicks, null, TEST_BIOS);
+    }
+
+    private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.@Nullable Factory factory, String bios) {
         var term = new Terminal(51, 19, true);
         var mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        var biosPath = (factory == null ? MachineEngines.RHINO_ROM : factory.romDirectory()) + "/bios.js";
         var environment = new BasicEnvironment(mount) {
             @Override
             public InputStream createResourceFile(String domain, String subPath) {
-                if (subPath.equals("js/bios.js")) return new ByteArrayInputStream(TEST_BIOS.getBytes(StandardCharsets.UTF_8));
+                if (subPath.equals(biosPath)) return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
                 return super.createResourceFile(domain, subPath);
             }
         };
-        var context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).build();
+        var contextBuilder = ComputerContext.builder(environment).mainThreadScheduler(mainThread);
+        if (factory != null) contextBuilder.machineFactory(factory);
+        var context = contextBuilder.build();
         final var computer = new Computer(context, environment, term, 0);
 
         var api = new AssertApi();

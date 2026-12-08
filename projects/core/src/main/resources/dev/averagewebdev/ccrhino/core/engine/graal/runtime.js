@@ -398,8 +398,12 @@
             const cached = cache.get(resolved.path);
             if (cached) return cached.exports;
         }
-        // An ES module: its namespace (Node's require(esm)); uncached, a fresh instance of it.
-        if (host.isEsm(resolved.path)) return host.importSync(resolved.path, uncached);
+        // An ES module: its namespace (Node's require(esm)), or its "module.exports" export (Node's convention for a
+        // module whose value is one object, such as the ROM's console); uncached, a fresh instance of it.
+        if (host.isEsm(resolved.path)) {
+            const ns = host.importSync(resolved.path, uncached);
+            return 'module.exports' in ns ? ns['module.exports'] : ns;
+        }
         return execute(resolved, !uncached);
     }
 
@@ -576,6 +580,8 @@
         script: fn => { fn(); },
         /** The directories of require.paths, which bare specifiers of `import` are looked up on too. */
         paths: () => paths.map(String),
+        /** A native module, also one this runtime implements itself (`internal/events`, `internal/loop`). */
+        nativeModule: id => nativeModule(id),
 
         /**
          * Run a program: import its module (an ES module, or a CommonJS one through its face; the process is new, so

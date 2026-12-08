@@ -67,5 +67,16 @@ public interface IMachine {
          * @throws MachineException An error occurred while creating the machine.
          */
         IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException;
+
+        /**
+         * The directory of the bios and ROM the machines of this factory run: {@code data/cc_rhino/<dir>/} in the mod,
+         * {@code <dir>/} below {@code -Dcc-rhino.rom-dir}. Each engine has a build of the ROM of its own (Phase 18.4)
+         * until Rhino leaves (18.7).
+         *
+         * @return The directory's name, {@link MachineEngines#RHINO_ROM} unless the factory says otherwise.
+         */
+        default String romDirectory() {
+            return MachineEngines.RHINO_ROM;
+        }
     }
 }

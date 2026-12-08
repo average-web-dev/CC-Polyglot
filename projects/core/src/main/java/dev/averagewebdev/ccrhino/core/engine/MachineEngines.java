@@ -8,6 +8,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Locale;
 
 /**
@@ -27,6 +29,25 @@ public final class MachineEngines {
     /** GraalJS, a context and a virtual thread per process. */
     public static final String GRAALJS = "graaljs";
 
+    /** The directory of Rhino's build of the bios and ROM (CommonJS, lowered by babel-preset-rhino). */
+    public static final String RHINO_ROM = "js";
+
+    /** The directory of GraalJS's build of the bios and ROM (native ES modules, types stripped only; Phase 18.4). */
+    public static final String GRAALJS_ROM = "js-graal";
+
+    /** The GraalJS machine with its own bios (until the ROM runs on GraalJS, Phase 18.5), over GraalJS's ROM. */
+    private static final IMachine.Factory GRAALJS_FACTORY = new IMachine.Factory() {
+        @Override
+        public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
+            return GraalJSLoader.createWithOwnBios(environment, bios);
+        }
+
+        @Override
+        public String romDirectory() {
+            return GRAALJS_ROM;
+        }
+    };
+
     private MachineEngines() {
     }
 
@@ -44,7 +65,7 @@ public final class MachineEngines {
             }
             // Until the ROM runs on GraalJS (Phase 18.5), a computer boots the GraalJS bios instead of the ROM's.
             case GRAALJS -> {
-                return GraalJSLoader::createWithOwnBios;
+                return GRAALJS_FACTORY;
             }
             default -> {
                 LOG.error("Unknown JS engine '{}' ({}); using {}", name, PROPERTY, RHINO);

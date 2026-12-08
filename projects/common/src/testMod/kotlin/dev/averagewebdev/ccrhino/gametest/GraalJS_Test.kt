@@ -20,7 +20,7 @@ import java.nio.file.Files
 
 /**
  * GraalJS in the real mod (Phase 18.2): a computer boots the GraalJS bios, which runs `/startup.js` as a process of its
- * own. Only registered with the tag `graaljs` (the `gametestGraal` run, which also sets `-Dcc-rhino.engine=graaljs`).
+ * own, over GraalJS's build of the ROM (Phase 18.4). Only registered with the tag `graaljs` (the `gametestGraal` run, which also sets `-Dcc-rhino.engine=graaljs`).
  */
 class GraalJS_Test {
     @GameTestGenerator
@@ -52,7 +52,12 @@ class GraalJS_Test {
                 """
                 // An ES module (Phase 18.3), read from the computer's own drive; the native module through its ES face.
                 import system, { getComputerID } from 'internal/system';
+                import fs from 'internal/fs';
+                // GraalJS's build of the ROM (Phase 18.4): native ES modules; a ROM module's default import is its value.
+                import EventEmitter, { once } from 'events';
                 console.log('hello from startup.js on computer', getComputerID(), 'as process', process.pid);
+                const romIsEsm = /^export /m.test(fs.readFileSync('/rom/lib/timers.js', 'utf8'));
+                console.log('rom is esm', romIsEsm, EventEmitter.once === once);
                 await new Promise(resolve => setTimeout(resolve, 50));
                 console.log('top-level await done', getComputerID === system.getComputerID);
                 setTimeout(() => { process.exitCode = 7; }, 100);
@@ -68,6 +73,7 @@ class GraalJS_Test {
             for (expected in listOf(
                 "CC: Rhino on GraalJS",
                 "hello from startup.js on computer ${computer.id} as process 1",
+                "rom is esm true true",
                 "top-level await done true",
                 "/startup.js finished (exit code 7)",
             )) {

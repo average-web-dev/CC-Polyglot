@@ -185,12 +185,10 @@ export {
     publicClearImmediate as clearImmediate,
 };
 
-// timers.promises, loaded on first use (timers/promises imports this module): a getter on the exports object.
-export declare const promises: TimersPromisesModule;
-Object.defineProperty(exports, 'promises', {
-    get: function () { return require('/rom/lib/timers/promises'); },
-    enumerable: true, configurable: true,
-});
+// timers.promises: only re-exported, which Rhino's build loads on first use (a getter on the exports object, see
+// babel-preset-rhino/modules.mjs). timers/promises imports this module, but uses it only when called.
+import promises from 'timers/promises';
+export { promises };
 
 // The exports implement the module's public type (types/timers.d.ts).
 type Exports<T extends TimersModule> = T;

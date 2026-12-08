@@ -16,6 +16,7 @@ import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -147,6 +148,31 @@ class GraalJSModulesTest {
     }
 
     @Test
+    void rom_es_modules_imported_by_name_are_like_node_builtins() throws Exception {
+        // Phase 18.4: GraalJS's ROM build is native ES modules with named exports. Imported by name, a ROM module's
+        // default export is its value, as Babel's interop gives on Rhino: its "module.exports" export, or else its
+        // namespace; require() returns the same.
+        var rom = new MemoryMount()
+            .addFile("lib/value.js", "const value = { name: 'value' };\nexport const extra = 1;\nexport { value as 'module.exports' };")
+            .addFile("lib/named.js", "export const a = 1; export function b() { return 2; }");
+        var values = run("prog.mjs", """
+            import { record } from 'probe';
+            import value, { extra } from 'value';
+            import named, { a } from 'named';
+            import * as namedFace from 'named';
+            import * as direct from '/rom/lib/named.js';
+            import events from 'internal/events';
+            import loop from 'internal/loop';
+            record(value === require('value') && value.name === 'value' && extra === 1);
+            record(named === require('named') && named === direct && a === 1 && namedFace.b() === 2 && namedFace.default === named);
+            record(!('default' in direct));
+            // The engine's own native modules have ES module faces too.
+            record(events === require('internal/events') && typeof events.on === 'function' && loop === require('internal/loop'));
+            """, 4, new MemoryMount(), rom);
+        assertEquals(List.of(true, true, true, true), values);
+    }
+
+    @Test
     void import_resolves_files_like_node() throws Exception {
         var root = new MemoryMount()
             .addFile("home/dep.js", "export const dep = 'dep.js';")
@@ -221,6 +247,25 @@ class GraalJSModulesTest {
             try { require('/home/broken.mjs'); } catch (e) { record(String(e.message).includes('missing')); }
             """, 2, root, new MemoryMount());
         assertEquals(List.of(true, true), values);
+    }
+
+    @Test
+    @Disabled("""
+        require(esm) does not throw a module's evaluation error: GraalJS's nested Context.eval of a module returns the
+        namespace and throws the error later, in a promise job (GraalJSEvaluator's TopLevelAwaitRejectedRootNode), where
+        it ends the process as an uncaught error. A fix belongs to the engine work after Phase 18.4.""")
+    void a_module_that_throws_fails_each_require_of_it() throws Exception {
+        var root = new MemoryMount()
+            .addFile("home/throws.mjs", "export const x = 1; throw new TypeError('boom');")
+            .addFile("home/uses.mjs", "import { x } from './throws.mjs'; export const y = x;");
+        var values = run("prog.mjs", """
+            import { record } from 'probe';
+            for (const path of ['/home/throws.mjs', '/home/throws.mjs', '/home/uses.mjs']) {
+                try { require(path); record('loaded'); } catch (e) { record(e.name + ': ' + e.message); }
+            }
+            record('after');
+            """, 4, root, new MemoryMount());
+        assertEquals(List.of("TypeError: boom", "TypeError: boom", "TypeError: boom", "after"), values);
     }
 
     @Test

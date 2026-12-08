@@ -264,5 +264,5 @@ const proc: Process = {
 };
 
 // The module is the process object itself (`require('process') === process`), as in Node: not a namespace of named
-// exports, so it replaces module.exports.
-module.exports = proc;
+// exports, so it is the module's value (Node's "module.exports" export).
+export { proc as 'module.exports' };
