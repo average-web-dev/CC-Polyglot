@@ -1,0 +1,46 @@
+[    93 ms] mode leak, max heap 1024 MiB, GC [G1 Young Generation, G1 Concurrent GC, G1 Old Generation], GraalJS 25.6.5.1 (Interpreted), java 25.0.5.1+2-1-26.04.1-Ubuntu
+[   101 ms] ThreadMXBean: allocated memory supported true, enabled true, CPU time supported true
+[   307 ms] inside a virtual thread: getCurrentThreadAllocatedBytes -1 -> -1 after 8 MiB (8388608); getCurrentThreadCpuTime -1; from outside: getThreadAllocatedBytes(vt) -1, getThreadCpuTime(vt) -1
+[   720 ms] guard: G1 Old Gen collection usage threshold 614 MiB (60 % of 1024 MiB)
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.oracle.truffle.api.strings.TStringUnsafe (file:/home/leon/Projects/github.com/average-web-dev/CC-Tweaked/.claude/worktrees/graaljs-eval-7e5a88/benchmarks/graaljs/probes/../build/libs-graal/truffle-api-25.6.5.1.jar)
+WARNING: Please consider reporting this to the maintainers of class com.oracle.truffle.api.strings.TStringUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[   910 ms] heap used 39 MiB; sampled allocation MiB: churner=0 attacker=0, bystanders=0; bystander beats 0
+[  2918 ms] heap used 101 MiB; sampled allocation MiB: churner=110 attacker=24, bystanders=144; bystander beats 350
+[  4920 ms] heap used 168 MiB; sampled allocation MiB: churner=220 attacker=45, bystanders=290; bystander beats 740
+[  6922 ms] heap used 161 MiB; sampled allocation MiB: churner=360 attacker=75, bystanders=401; bystander beats 1140
+[  8924 ms] heap used 258 MiB; sampled allocation MiB: churner=504 attacker=104, bystanders=505; bystander beats 1540
+[ 10926 ms] heap used 240 MiB; sampled allocation MiB: churner=644 attacker=134, bystanders=602; bystander beats 1930
+[ 12928 ms] heap used 331 MiB; sampled allocation MiB: churner=784 attacker=163, bystanders=710; bystander beats 2330
+[ 14931 ms] heap used 284 MiB; sampled allocation MiB: churner=917 attacker=197, bystanders=784; bystander beats 2720
+[ 16933 ms] heap used 321 MiB; sampled allocation MiB: churner=1048 attacker=233, bystanders=849; bystander beats 3110
+[ 18935 ms] heap used 359 MiB; sampled allocation MiB: churner=1179 attacker=269, bystanders=914; bystander beats 3500
+[ 20937 ms] heap used 599 MiB; sampled allocation MiB: churner=1317 attacker=301, bystanders=1006; bystander beats 3900
+[ 22939 ms] heap used 513 MiB; sampled allocation MiB: churner=1458 attacker=332, bystanders=1114; bystander beats 4290
+[ 24941 ms] heap used 477 MiB; sampled allocation MiB: churner=1594 attacker=365, bystanders=1188; bystander beats 4690
+[ 26943 ms] heap used 569 MiB; sampled allocation MiB: churner=1728 attacker=404, bystanders=1242; bystander beats 5080
+[ 28944 ms] heap used 610 MiB; sampled allocation MiB: churner=1874 attacker=435, bystanders=1351; bystander beats 5480
+[ 30946 ms] heap used 591 MiB; sampled allocation MiB: churner=2017 attacker=465, bystanders=1459; bystander beats 5880
+[ 32521 ms] guard: threshold exceeded (used 615 MiB); victim churner (biggest allocator, 2080 of 4045 MiB sampled since the last check)
+[ 32948 ms] heap used 647 MiB; sampled allocation MiB: churner=2136 attacker=504, bystanders=1504; bystander beats 6270
+[ 34950 ms] heap used 797 MiB; sampled allocation MiB: churner=2136 attacker=534, bystanders=1613; bystander beats 6670
+[ 36951 ms] heap used 946 MiB; sampled allocation MiB: churner=2136 attacker=563, bystanders=1725; bystander beats 7070
+[ 37850 ms] guard: threshold exceeded (used 716 MiB); victim attacker (biggest allocator, 92 of 394 MiB sampled since the last check)
+[ 37852 ms] no
+[ 37852 ms] attacker: cancelled by the heap guard after 37851 ms
+[ 37853 ms] churner: cancelled by the heap guard after 32521 ms (PolyglotException[cancelled]: Context execution was cancelled.)
+[ 40869 ms] after the attacker ended: heap used 29 MiB after GC; bystander beats in 3 s: 599
+[ 40871 ms] bystander-0: running, beats 785, longest gap 377 ms
+[ 40872 ms] bystander-1: running, beats 785, longest gap 377 ms
+[ 40872 ms] bystander-2: running, beats 785, longest gap 377 ms
+[ 40872 ms] bystander-3: running, beats 785, longest gap 376 ms
+[ 40872 ms] bystander-4: running, beats 785, longest gap 376 ms
+[ 40872 ms] bystander-5: running, beats 785, longest gap 376 ms
+[ 40872 ms] bystander-6: running, beats 785, longest gap 375 ms
+[ 40872 ms] bystander-7: running, beats 785, longest gap 373 ms
+[ 40872 ms] bystander-8: running, beats 785, longest gap 374 ms
+[ 40872 ms] bystander-9: running, beats 785, longest gap 374 ms
+[ 40873 ms] JFR allocation samples seen: 17804
+[ 40903 ms] new process after the attack: 2,4,6
+[ 40905 ms] uncaught errors in other threads: []

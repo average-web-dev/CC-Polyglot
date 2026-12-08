@@ -1,0 +1,33 @@
+[    94 ms] mode leak, max heap 256 MiB, GC [G1 Young Generation, G1 Concurrent GC, G1 Old Generation], GraalJS 25.6.5.1 (Interpreted), java 25.0.5.1+2-1-26.04.1-Ubuntu
+[   102 ms] ThreadMXBean: allocated memory supported true, enabled true, CPU time supported true
+[   308 ms] inside a virtual thread: getCurrentThreadAllocatedBytes -1 -> -1 after 8 MiB (8388608); getCurrentThreadCpuTime -1; from outside: getThreadAllocatedBytes(vt) -1, getThreadCpuTime(vt) -1
+[   717 ms] guard: G1 Old Gen collection usage threshold 153 MiB (60 % of 256 MiB)
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.oracle.truffle.api.strings.TStringUnsafe (file:/home/leon/Projects/github.com/average-web-dev/CC-Tweaked/.claude/worktrees/graaljs-eval-7e5a88/benchmarks/graaljs/probes/../build/libs-graal/truffle-api-25.6.5.1.jar)
+WARNING: Please consider reporting this to the maintainers of class com.oracle.truffle.api.strings.TStringUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[   915 ms] heap used 38 MiB; sampled allocation MiB: churner=0 attacker=0, bystanders=0; bystander beats 0
+[  2917 ms] heap used 76 MiB; sampled allocation MiB: churner=94 attacker=23, bystanders=155; bystander beats 340
+[  4921 ms] heap used 99 MiB; sampled allocation MiB: churner=223 attacker=49, bystanders=254; bystander beats 730
+[  6923 ms] heap used 133 MiB; sampled allocation MiB: churner=359 attacker=80, bystanders=353; bystander beats 1110
+[  8052 ms] guard: threshold exceeded, but 153 MiB after a full GC: no victim
+[  8108 ms] guard: threshold exceeded (used 154 MiB); victim churner (biggest allocator, 426 of 919 MiB sampled since the last check)
+[  8926 ms] heap used 216 MiB; sampled allocation MiB: churner=454 attacker=110, bystanders=445; bystander beats 1500
+[ 10779 ms] guard: threshold exceeded (used 205 MiB); victim attacker (biggest allocator, 45 of 202 MiB sampled since the last check)
+[ 10827 ms] no
+[ 10827 ms] attacker: cancelled by the heap guard after 10779 ms (PolyglotException[cancelled]: Context execution was cancelled.)
+[ 10828 ms] churner: cancelled by the heap guard after 8108 ms (PolyglotException[cancelled]: Context execution was cancelled.)
+[ 13853 ms] after the attacker ended: heap used 25 MiB after GC; bystander beats in 3 s: 590
+[ 13854 ms] bystander-0: running, beats 248, longest gap 398 ms
+[ 13854 ms] bystander-1: running, beats 248, longest gap 397 ms
+[ 13855 ms] bystander-2: running, beats 248, longest gap 396 ms
+[ 13855 ms] bystander-3: running, beats 248, longest gap 395 ms
+[ 13855 ms] bystander-4: running, beats 248, longest gap 389 ms
+[ 13855 ms] bystander-5: running, beats 248, longest gap 387 ms
+[ 13855 ms] bystander-6: running, beats 248, longest gap 387 ms
+[ 13855 ms] bystander-7: running, beats 248, longest gap 388 ms
+[ 13855 ms] bystander-8: running, beats 248, longest gap 388 ms
+[ 13855 ms] bystander-9: running, beats 248, longest gap 388 ms
+[ 13855 ms] JFR allocation samples seen: 9972
+[ 13872 ms] new process after the attack: 2,4,6
+[ 13873 ms] uncaught errors in other threads: []
