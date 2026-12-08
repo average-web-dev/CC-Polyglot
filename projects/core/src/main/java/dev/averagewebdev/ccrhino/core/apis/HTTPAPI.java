@@ -161,10 +161,7 @@ public class HTTPAPI implements IComputerAPI {
         if (requestMethod == null) {
             httpMethod = postBody == null ? HttpMethod.GET : HttpMethod.POST;
         } else {
-            httpMethod = HttpMethod.valueOf(requestMethod.toUpperCase(Locale.ROOT));
-            if (httpMethod == null || requestMethod.equalsIgnoreCase("CONNECT")) {
-                throw new ScriptException("Unsupported HTTP method");
-            }
+            httpMethod = getMethod(requestMethod.toUpperCase(Locale.ROOT));
         }
 
         try {
@@ -284,6 +281,19 @@ public class HTTPAPI implements IComputerAPI {
             headers.set(HttpHeaderNames.USER_AGENT, apiEnvironment.getGlobalEnvironment().getUserAgent());
         }
         return headers;
+    }
+
+    private static HttpMethod getMethod(String method) throws ScriptException {
+        // CONNECT would need a connection we can read from indefinitely.
+        if (method.equals("CONNECT")) throw new ScriptException("Unsupported HTTP method");
+
+        // HTTP allows any token as a method; like NGINX we only accept a reasonable subset.
+        if (method.isEmpty() || method.length() > 32 ||
+            !method.chars().allMatch(c -> (c >= 'A' && c <= 'Z') || c == '_' || c == '-')) {
+            throw new ScriptException("Invalid HTTP method");
+        }
+
+        return HttpMethod.valueOf(method);
     }
 
     private static Optional<Double> optFinite(@Nullable Double value) throws ScriptException {

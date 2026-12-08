@@ -20,12 +20,10 @@ import dev.averagewebdev.ccrhino.shared.ModRegistry;
 import dev.averagewebdev.ccrhino.shared.media.items.PrintoutItem;
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableBlock;
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableModemVariant;
-import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableShapes;
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorBlockEntity;
 import dev.averagewebdev.ccrhino.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccrhino.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccrhino.shared.util.PauseAwareTimer;
-import dev.averagewebdev.ccrhino.shared.util.WorldUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -161,8 +159,11 @@ public final class ClientHooks {
 
         if (!hitPos.equals(pos)) return null;
 
-        return WorldUtil.isVecInside(CableShapes.getModemShape(state), hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()))
-            ? state.getBlock().defaultBlockState().setValue(CableBlock.MODEM, state.getValue(CableBlock.MODEM))
-            : state.setValue(CableBlock.MODEM, CableModemVariant.None);
+        return switch (CableBlock.getCablePart(state, pos, hit)) {
+            case MODEM ->
+                state.getBlock().defaultBlockState().setValue(CableBlock.MODEM, state.getValue(CableBlock.MODEM));
+            case CABLE -> state.setValue(CableBlock.MODEM, CableModemVariant.None);
+            case UNKNOWN -> null;
+        };
     }
 }
