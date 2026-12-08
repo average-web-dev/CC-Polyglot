@@ -6,8 +6,9 @@
 // /rom/motd.txt (one per line).
 
 import fs from 'fs';
+import { Dir } from '/rom/lib/internal/constants';
 
-export const MOTD_FILE = '/etc/motd';
+export const MOTD_FILE = `${Dir.ETC}/motd`;
 export const TIPS_FILE = '/rom/motd.txt';
 
 /** The message (without a trailing newline), or undefined if there is none. */

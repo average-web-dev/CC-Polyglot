@@ -19,6 +19,7 @@ import { pathFor } from '/rom/lib/internal/path';
 import * as services from '/rom/lib/internal/services';
 import { hostname } from '/rom/lib/internal/hostname';
 import * as netd from '/rom/lib/internal/netd';
+import { BASH } from '/rom/lib/internal/constants';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -132,10 +133,10 @@ function ensureShell(index: number): void {
     let tty = jobs.console(index);
     if (jobs.inUse(tty)) return;
     try {
-        spawn('/rom/bin/bash', [], { stdio: tty });
+        spawn(BASH, [], { stdio: tty });
         shells.add(tty.handle.getId());
     } catch (error: any) {
-        tty.stderr.write(jobs.formatError('/rom/bin/bash.js', error) + '\n');
+        tty.stderr.write(jobs.formatError(BASH + '.js', error) + '\n');
     }
 }
 

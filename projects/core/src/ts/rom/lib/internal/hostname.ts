@@ -8,9 +8,10 @@
 
 import fs from 'fs';
 import system from 'system';
+import { Dir } from '/rom/lib/internal/constants';
 
-export const HOSTNAME_FILE = '/etc/hostname';
-export const HOSTS_FILE = '/etc/hosts';
+export const HOSTNAME_FILE = `${Dir.ETC}/hostname`;
+export const HOSTS_FILE = `${Dir.ETC}/hosts`;
 
 const VALID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
@@ -52,7 +53,7 @@ export function hostname(): string {
 /** Store a hostname in /etc/hostname. */
 export function setHostname(name: string): void {
     if (!isValidHostname(name)) throw new TypeError(`${name}: invalid hostname`);
-    fs.mkdirSync('/etc', { recursive: true });
+    fs.mkdirSync(Dir.ETC, { recursive: true });
     fs.writeFileSync(HOSTNAME_FILE, name + '\n');
 }
 

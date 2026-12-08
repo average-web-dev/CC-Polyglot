@@ -21,6 +21,7 @@ import { unwrap } from 'async';
 import { commandLines, parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
 import { expandAssignment, expandWord } from '/rom/lib/internal/shell/expand';
 import { builtins, type Io } from '/rom/lib/internal/shell/builtins';
+import { BASH } from '/rom/lib/internal/constants';
 
 const owner = { owner: () => tty.current().id };
 
@@ -228,7 +229,7 @@ export class Shell {
                     continue;
                 }
                 // A subshell shows as `bash -c <line>`.
-                let argv = name === SUBSHELL ? ['bash', '/rom/bin/bash', '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
+                let argv = name === SUBSHELL ? ['bash', BASH, '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
                 let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),

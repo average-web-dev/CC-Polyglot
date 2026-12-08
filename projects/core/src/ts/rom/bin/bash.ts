@@ -28,6 +28,7 @@ import { completeKind } from '/rom/lib/internal/completion';
 import { setting, motdConfig } from '/rom/lib/internal/shell/settings';
 import { motdText } from '/rom/lib/internal/shell/motd';
 import { styleText } from 'util';
+import { BASH } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'bash',
@@ -185,7 +186,7 @@ export function start(): void {
         try {
             sh.run(input);
         } catch (e) {
-            console.error(tty.formatError('/rom/bin/bash.js', e));
+            console.error(tty.formatError(BASH + '.js', e));
         }
         if (sh.exitRequested) {
             rl.close();
