@@ -1143,7 +1143,13 @@ Accept: they adapt to the terminal size, work with keyboard (and mouse where it 
   (also the turtle's fake player: own UUID, name `[CC-Rhino]`; `updateJSONURL` and the SquidDev Maven are gone;
   release notes come from `CHANGELOG.md`). `runGametestWithCCTweaked` (Forge, Fabric) runs every gametest with
   CC: Tweaked 1.119.0 in the `mods` folder, plus `Coexistence_Test` (both computers with id 0 in one world, files
-  kept apart) and fails on log warnings about duplicates or conflicts
+  kept apart) and fails on log warnings about duplicates or conflicts; the tasks set `cctest.with-cc-tweaked` and fail
+  when CC: Tweaked is not loaded. Known gap: coexistence is only tested on a dedicated server, not on a client (the
+  client gametest tasks cannot be configured since Rhino became a Git source dependency). Shared base recipes: with both mods installed, a recipe may give either mod's item, so every such item has
+  a pair of conversion recipes (`cc_rhino:conversion`, one item alone in the grid, CC: Tweaked ↔ CC: Rhino; generated
+  by `ConversionRecipeProvider` with NeoForge and Fabric load conditions on `computercraft`). Only items without state
+  convert (name and colour are kept; a computer/disk id, upgrades, fuel refuse); `Coexistence_Test` checks both
+  directions, `Recipe_Test` that they only load with CC: Tweaked. JS computers using CC: Tweaked's devices: #33
 - [x] **17.41** The legacy Lua ROM (`data/computercraft/lua`) leaves the jar (it stays in Git history). Before the
   removal, tag the last commit that still has it as `lua-rom-last` (ROM, `test-rom`, easy to restore later, e.g. as a
   reference for #33). Also gone: `test-rom`, the Lua benchmark, `checkChangelog`, the Lua inputs of the docs tooling

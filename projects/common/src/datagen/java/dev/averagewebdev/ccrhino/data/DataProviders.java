@@ -58,6 +58,7 @@ public final class DataProviders {
 
         generator.registries(fullRegistryPatch);
         generator.add(out -> new RecipeProvider(out, fullRegistries));
+        generator.add(ConversionRecipeProvider::new);
 
         var blockTags = generator.blockTags(TagProvider::blockTags);
         generator.itemTags(TagProvider::itemTags, blockTags);
