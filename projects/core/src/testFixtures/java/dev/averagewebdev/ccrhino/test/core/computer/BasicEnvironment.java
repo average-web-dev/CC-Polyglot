@@ -30,6 +30,8 @@ import java.nio.file.Path;
  */
 public class BasicEnvironment implements ComputerEnvironment, GlobalEnvironment {
     private final WritableMount mount;
+    private int day;
+    private double timeOfDay;
 
     public BasicEnvironment() {
         this(new MemoryMount());
@@ -44,14 +46,20 @@ public class BasicEnvironment implements ComputerEnvironment, GlobalEnvironment 
         return mount;
     }
 
+    /** Set the world's day and time of day (hours) the computer sees; both start at 0. */
+    public void setWorldTime(int day, double timeOfDay) {
+        this.day = day;
+        this.timeOfDay = timeOfDay;
+    }
+
     @Override
     public int getDay() {
-        return 0;
+        return day;
     }
 
     @Override
     public double getTimeOfDay() {
-        return 0;
+        return timeOfDay;
     }
 
     @Override

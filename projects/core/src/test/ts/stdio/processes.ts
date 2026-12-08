@@ -110,14 +110,7 @@ eq(spawnSync('/rom/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (1
 eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
     + '10) SIGUSR1  12) SIGUSR2  13) SIGPIPE  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
 
-// ── system.formatTime: a time of day, 12- or 24-hour ───────────────────────────────────────────────────────────────
+// ── system.gameDate (#63; the rest in game-date.ts): day 0 at midnight is the day before 1970-01-01 ────────────────
 
-eq(system.formatTime(0), '12:00 AM');
-eq(system.formatTime(6.5), '6:30 AM');
-eq(system.formatTime(18.5), '6:30 PM');
-eq(system.formatTime(12.25), '12:15 PM');
-eq(system.formatTime(24), '12:00 AM', 'wraps at 24');
-eq(system.formatTime(18.5, false), '18:30');
-eq(system.formatTime(0.05, false), '0:03');
-eq(typeof system.formatTime(), 'string', 'now by default');
-prelude.throws(() => system.formatTime('6' as any), 'ERR_INVALID_ARG_TYPE');
+eq(system.gameDate().toISOString(), '1969-12-31T00:00:00.000Z');
+eq(spawnSync('/rom/os/bin/time', [], { stdio: 'pipe' }).stdout, 'The time is 12:00 AM on Day 0\n');

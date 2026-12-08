@@ -7,7 +7,7 @@
 //
 //   system.on('redstone', () => …)            the computer's event bus (#62): every native event (EventMap) …
 //   system.emit('my_event', …)                … and events of your own (CustomEventMap), delivered synchronously
-//   system.formatTime(system.time())          the time of day as "6:30 PM" (or "18:30")
+//   system.gameDate()                         the world's day and time as a Date in UTC (day 1 = 1970-01-01)
 //   system.processes()                        every running program (ProcessInfo: pid, ppid, argv, cwd, tty, …)
 //   system.process(pid)                       one of them, or undefined
 //   system.on('processStart', (p) => …)       a program started
@@ -23,7 +23,6 @@ import native from 'internal/system';
 import bus from 'internal/events';
 import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
 import { busName } from '/rom/lib/internal/event_names';
-import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 import type * as Jobs from '/rom/lib/internal/tty';
 
 export const startTimer = native.startTimer;
@@ -47,16 +46,14 @@ const yield_ = native.yield;
 export { yield_ as yield };
 
 /**
- * A time of day (hours 0–24, as system.time() returns it; default: now) as "6:30 PM", or with `hour12` false as
- * "18:30" (CraftOS's textutils.formatTime).
+ * The world's day and time of day as a Date in UTC: day 1 (system.day()) is 1970-01-01, its time of day
+ * (system.time()) the UTC time, so `getUTCHours()` / `getUTCMinutes()` read the game clock. The local getters and
+ * `toLocale…String` use the server's time zone (Rhino has no Intl and ignores their options).
  */
-export function formatTime(time: number = native.time(), hour12 = true): string {
-    if (typeof time !== 'number' || !isFinite(time)) throw new ERR_INVALID_ARG_TYPE('time', 'number', time);
-    let minutes = Math.floor(((time % 24) + 24) % 24 * 60);
-    let h = Math.floor(minutes / 60);
-    let m = String(minutes % 60).padStart(2, '0');
-    if (!hour12) return `${h}:${m}`;
-    return `${h % 12 === 0 ? 12 : h % 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+export function gameDate(): Date {
+    // One read of day and time together (two calls could straddle the tick that moves them). epoch('ingame') counts
+    // day 1 from 1970-01-02.
+    return new Date(native.epoch('ingame') - 86400000);
 }
 
 function jobs(): typeof Jobs {

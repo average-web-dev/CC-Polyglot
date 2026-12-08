@@ -71,8 +71,13 @@ interface SystemEventMap {
 interface SystemModule extends SystemAPI {
     /** The signals: Signal.SIGTERM (15), Signal.SIGINT (2), Signal.SIGKILL (9), …. */
     readonly Signal: SignalMap;
-    /** A time of day (hours 0–24, default: system.time()) as "6:30 PM", or with `hour12` false as "18:30". */
-    formatTime(time?: number, hour12?: boolean): string;
+    /**
+     * The world's day and time of day (system.day(), system.time()) as a Date in UTC: day 1 is 1970-01-01, so
+     * `getUTCHours()` / `getUTCMinutes()` read the game clock and `toISOString().slice(11, 16)` is "18:30". The local
+     * getters and `toLocaleTimeString()` use the server's time zone (Rhino has no Intl; their options are ignored).
+     * Its time is `system.epoch('ingame')` less one day, as that epoch counts day 1 from 1970-01-02.
+     */
+    gameDate(): Date;
     /** The running programs, by pid (the root process, pid 0, first). */
     processes(): ProcessInfo[];
     /** The running program with `pid`, or undefined. */

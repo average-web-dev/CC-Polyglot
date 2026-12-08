@@ -2,178 +2,232 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// js — a JavaScript REPL, like `node` without arguments (#3):
+// js — a JavaScript REPL, like `node` without arguments (#3, #42):
 //
 //   > 1 + 1                     2  (the result, util.inspect'ed, coloured on a colour terminal; also in `_`)
-//   > let fs = require('fs')    declarations stay for the next lines (they are globals)
-//   > Math.fl<Tab>              completes globals and properties
+//   > let fs = require('fs')    declarations stay for the next lines (in the REPL's own scope, not as globals)
+//   > Math.fl<Tab>              completes names, properties and module names in require('…
 //   > function f() {            an unfinished line goes on at `... `
-//   .help / .break / .exit      commands; Ctrl+C clears the line (twice on an empty line exits), Ctrl+D exits
+//   .help / .break / .clear / .load / .save / .exit
 //
-// An expression runs as a function (`new Function('return (…)')`), so it may call blocking APIs (`sleep`, peripherals,
-// …); statements run through an indirect eval, so their declarations stay — blocking calls are not possible there
-// (Rhino cannot pause inside eval). The input is run as it is, not compiled by Babel: what Rhino does not support
-// natively (`class`, `async` / `await`) does not work here.
+// The evaluation is internal/repl's: every input runs as a function, so it may call blocking APIs; a promise result is
+// waited for and its value shown. The input runs in a thread of its own, so Ctrl+C stops it where it blocks (a
+// `sleep`, a peripheral call, a pending promise) and returns to the prompt; code that never blocks (`while (true) {}`)
+// cannot be interrupted, as input only arrives between the computer's events. Programs the input started are ended
+// first (their supervisors run in its thread). Lines typed while an input runs wait for it (type-ahead); Ctrl+C drops
+// them. History is kept in ~/.js_history.
 
+import fs from 'fs';
+import os from 'os';
+import parallel from 'parallel';
+import asyncMod from 'async';
 import readline from 'readline';
+import system from 'system';
 import util from 'util';
+import { Key } from '/rom/lib/tty';
+import { resolve } from '/rom/lib/resolve';
+import { Repl, isIncomplete } from '/rom/lib/internal/repl';
 
 export const command = util.defineCommand({
     name: 'js',
     description: 'A JavaScript REPL, like `node` without arguments: results are shown (and kept in `_`), Tab '
-        + 'completes, `.help` lists the commands, Ctrl+D exits.',
+        + 'completes, `.help` lists the commands, Ctrl+C interrupts, Ctrl+D exits.',
 });
-import { Key } from '/rom/lib/tty';
-
-const evaluate = eval;
-/** The global object: where the REPL's variables live. */
-const globalObject = evaluate('this') as Record<string, unknown>;
 
 const HELP = [
     '.break    Leave an unfinished input',
+    '.clear    Forget every variable',
     '.exit     Exit the REPL',
     '.help     Print this help',
+    '.load     Run a file in the REPL: .load <file>',
+    '.save     Save the inputs of this session to a file: .save <file>',
     '',
-    'Press Ctrl+C to abort the current input, Ctrl+D to exit.',
+    'Press Ctrl+C to abort the current input or a running one, Ctrl+D to exit.',
 ].join('\n');
 
-/** How many brackets the input leaves open (strings, template literals and comments skipped; -1: an open template). */
-function openBrackets(code: string): number {
-    let depth = 0;
-    let i = 0;
-    while (i < code.length) {
-        let ch = code.charAt(i);
-        if (ch === '/' && code.charAt(i + 1) === '/') {
-            let end = code.indexOf('\n', i);
-            i = end < 0 ? code.length : end;
-        } else if (ch === '/' && code.charAt(i + 1) === '*') {
-            let end = code.indexOf('*/', i + 2);
-            if (end < 0) return -1;
-            i = end + 2;
-        } else if (ch === '"' || ch === "'" || ch === '`') {
-            i++;
-            while (i < code.length && code.charAt(i) !== ch) {
-                if (code.charAt(i) === '\\') i++;
-                else if (code.charAt(i) === '\n' && ch !== '`') break;
-                i++;
-            }
-            if (i >= code.length && ch === '`') return -1;
-            i++;
-        } else {
-            if (ch === '(' || ch === '[' || ch === '{') depth++;
-            else if (ch === ')' || ch === ']' || ch === '}') depth--;
-            i++;
-        }
-    }
-    return depth;
+const HISTORY_SIZE = 100;
+/** How long the programs an interrupted input started get to end, per signal. */
+const CHILD_GRACE_TICKS = 20;
+
+type Outcome = { value: unknown } | { error: unknown } | { interrupted: true };
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+    return value !== null && (typeof value === 'object' || typeof value === 'function')
+        && typeof (value as { then?: unknown }).then === 'function';
 }
 
-/** Whether `code` is unfinished: open brackets, an open template literal or comment. */
-function isIncomplete(code: string): boolean {
-    let open = openBrackets(code);
-    return open > 0 || open === -1;
-}
-
-/** `return (…)` as a function, or undefined if `code` is no expression. */
-function asExpression(code: string): (() => unknown) | undefined {
+/** The history file's lines, newest first (as readline keeps them). */
+function loadHistory(file: string): string[] {
     try {
-        return new Function(`return (${code}\n);`) as () => unknown;
+        return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').reverse().slice(0, HISTORY_SIZE);
     } catch {
-        return undefined;
+        return [];
     }
 }
 
-const DECLARATION = /^\s*(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*([\s\S]+?)\s*;?\s*$/;
+/** The programs the REPL itself started (ppid = its pid). */
+function childPids(): number[] {
+    return system.processes().filter((p) => p.ppid === process.pid).map((p) => p.pid);
+}
 
-/** Run one input: the value of an expression, or of the statements (eval). */
-function run(code: string): unknown {
-    let source = code.replace(/;\s*$/, '');
-    // A function declaration is a statement, though it would parse as an expression.
-    if (!/^\s*function\b/.test(source)) {
-        let expression = asExpression(source);
-        if (expression !== undefined) return expression();
-        // `let x = <expression>`: the expression as a function too (it may block), the name a global.
-        let declaration = DECLARATION.exec(code);
-        let value = declaration === null ? undefined : asExpression(declaration[2]);
-        if (declaration !== null && value !== undefined) {
-            globalObject[declaration[1]] = value();
-            return undefined;
+/**
+ * End the programs an input started (child_process.run, execSync, spawnSync, …), before its thread is stopped: their
+ * supervisors run in that thread and must see them end to clean up. SIGINT first, then SIGKILL; leaves `before` alone.
+ */
+function endChildren(before: Set<number>): void {
+    let started = () => childPids().filter((pid) => !before.has(pid));
+    for (let signal of ['SIGINT', 'SIGKILL'] as const) {
+        let left = started();
+        if (left.length === 0) return;
+        for (let pid of left) {
+            try {
+                process.kill(pid, signal);
+            } catch {
+                // Ended meanwhile.
+            }
         }
+        for (let tick = 0; tick < CHILD_GRACE_TICKS && started().length > 0; tick++) system.sleep(1);
     }
-    return evaluate(code);
-}
-
-/** The names a value offers: its properties and those of its prototypes. */
-function namesOf(value: unknown): string[] {
-    let names = new Set<string>();
-    let object: unknown = value;
-    if (object === null || object === undefined) return [];
-    if (typeof object !== 'object' && typeof object !== 'function') object = Object(object);
-    while (object !== null && object !== undefined) {
-        for (let name of Object.getOwnPropertyNames(object)) names.add(name);
-        object = Object.getPrototypeOf(object);
-    }
-    return Array.from(names);
-}
-
-/** readline completer: globals, or the properties of the value before the last `.`. */
-function completer(line: string): [string[], string] {
-    let match = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)?(\.)?([A-Za-z_$][\w$]*)?$/.exec(line);
-    let path = match?.[1] ?? '';
-    let dot = match?.[2] === '.';
-    let partial = match?.[3] ?? '';
-    if (!dot && path !== '') {
-        // `Math` without a dot: complete the last name of the path itself.
-        let last = path.lastIndexOf('.');
-        partial = path.slice(last + 1);
-        path = last < 0 ? '' : path.slice(0, last);
-        dot = last >= 0;
-    }
-    let names: string[];
-    if (!dot) {
-        names = namesOf(globalObject);
-    } else {
-        let target: unknown;
-        try {
-            target = evaluate(path);
-        } catch {
-            return [[], partial];
-        }
-        names = namesOf(target);
-    }
-    let hits = names.filter((name) => name.startsWith(partial) && /^[A-Za-z_$][\w$]*$/.test(name)).sort();
-    return [hits, partial];
 }
 
 export function main(argv: string[]): void {
     command.parse(argv);
     let colors = process.stdout.isTTY && process.stdout.hasColors();
     let show = (value: unknown) => util.inspect(value, { colors, breakLength: process.stdout.columns });
+    let repl = new Repl();
     let buffer = '';
     let interrupted = false;
+    /** The inputs run in this session, for .save. */
+    let session: string[] = [];
+    /** Stops the running input, while there is one. */
+    let interrupt: (() => void) | undefined;
+    /** Lines typed (or piped) while an input runs, handled after it. */
+    let pending: string[] = [];
+    /** The input ended (Ctrl+D, end of a pipe) while an input ran: exit once it and the pending lines are done. */
+    let exitAfterRun = false;
+    let historyFile = resolve(os.homedir(), '.js_history');
 
     let rl = readline.createInterface({
         input: process.stdin,
         output: process.stdout,
-        completer,
-        historySize: 100,
+        completer: (line: string) => repl.complete(line),
+        history: loadHistory(historyFile),
+        historySize: HISTORY_SIZE,
         prompt: '> ',
     });
 
+    rl.on('history', (history: string[]) => {
+        try {
+            fs.writeFileSync(historyFile, history.slice().reverse().join('\n') + '\n');
+        } catch {
+            // A read-only home: the history stays in memory.
+        }
+    });
+
     let prompt = () => {
+        if (exitAfterRun) return;
         rl.setPrompt(buffer === '' ? '> ' : '... ');
         rl.prompt();
     };
 
-    rl.on('line', (line: string) => {
-        interrupted = false;
-        if (buffer === '' && line.trim().startsWith('.')) {
-            let command = line.trim();
-            if (command === '.exit') return rl.close();
-            if (command === '.help') console.log(HELP);
-            else if (command !== '.break') console.error(`Invalid REPL keyword: ${command}`);
-            return prompt();
+    /** Run an input in a thread of its own, so that Ctrl+C can stop it; a promise result is waited for. */
+    let evaluate = (code: string): Outcome => {
+        let outcome: Outcome = { interrupted: true };
+        let requested = false;
+        let stop!: () => void;
+        let stopped = new Promise<void>((done) => { stop = done; });
+        let children = new Set(childPids());
+        interrupt = () => {
+            requested = true;
+            stop();
+        };
+        try {
+            parallel.waitForAny(() => {
+                try {
+                    let value = repl.run(code);
+                    outcome = { value: isThenable(value) ? asyncMod.unwrap(value) : value };
+                } catch (error) {
+                    outcome = { error };
+                }
+            }, () => {
+                asyncMod.unwrap(stopped);
+                endChildren(children);
+            });
+        } finally {
+            interrupt = undefined;
+            // A stopped input never adopted the globals it created.
+            repl.settle();
         }
+        return requested ? { interrupted: true } : outcome;
+    };
+
+    let runInput = (code: string) => {
+        session.push(code);
+        let outcome = evaluate(code);
+        if ('value' in outcome) {
+            repl.scope._ = outcome.value;
+            console.log(show(outcome.value));
+        } else if ('error' in outcome) {
+            repl.scope._error = outcome.error;
+            console.error('Uncaught ' + show(outcome.error));
+        } else {
+            console.error('Script execution was interrupted by Ctrl+C');
+        }
+    };
+
+    let dotCommand = (line: string) => {
+        let match = /^(\S+)\s*(.*)$/.exec(line)!;
+        let name = match[1]!;
+        let file = match[2]!;
+        switch (name) {
+            case '.exit':
+                return rl.close();
+            case '.help':
+                console.log(HELP);
+                break;
+            case '.break':
+                break;
+            case '.clear':
+                console.log('Clearing context...');
+                repl.clear();
+                session = [];
+                break;
+            case '.load': {
+                if (file === '') {
+                    console.error('Usage: .load <file>');
+                    break;
+                }
+                let code: string;
+                try {
+                    code = fs.readFileSync(resolve(process.cwd(), file), 'utf8');
+                } catch (error: any) {
+                    console.error(`Failed to load: ${file}: ${error?.message ?? error}`);
+                    break;
+                }
+                runInput(code.replace(/\n+$/, ''));
+                break;
+            }
+            case '.save':
+                if (file === '') {
+                    console.error('Usage: .save <file>');
+                    break;
+                }
+                try {
+                    fs.writeFileSync(resolve(process.cwd(), file), session.join('\n') + '\n');
+                    console.log(`Session saved to: ${file}`);
+                } catch (error: any) {
+                    console.error(`Failed to save: ${file}: ${error?.message ?? error}`);
+                }
+                break;
+            default:
+                console.error(`Invalid REPL keyword: ${name}`);
+        }
+        prompt();
+    };
+
+    let handleLine = (line: string) => {
+        interrupted = false;
+        if (buffer === '' && line.trim().startsWith('.')) return dotCommand(line.trim());
         if (line.trim() === '.break') {
             buffer = '';
             return prompt();
@@ -187,18 +241,27 @@ export function main(argv: string[]): void {
 
         let code = buffer;
         buffer = '';
-        try {
-            let value = run(code);
-            globalObject._ = value;
-            console.log(show(value));
-        } catch (error) {
-            globalObject._error = error;
-            console.error('Uncaught ' + show(error));
-        }
+        runInput(code);
         prompt();
+    };
+
+    rl.on('line', (line: string) => {
+        // The line listener runs again for a line typed while an input blocks: keep it for later (type-ahead).
+        if (interrupt !== undefined) {
+            pending.push(line);
+            return;
+        }
+        handleLine(line);
+        while (pending.length > 0) handleLine(pending.shift()!);
+        if (exitAfterRun) process.exit();
     });
 
     rl.on('SIGINT', () => {
+        if (interrupt !== undefined) {
+            pending = [];
+            process.stdout.write('^C\n');
+            return interrupt();
+        }
         let empty = rl.line === '' && buffer === '';
         rl.write(null, { ctrlKey: true, code: Key.KEY_E });
         process.stdout.write('^C\n');
@@ -212,7 +275,10 @@ export function main(argv: string[]): void {
         prompt();
     });
 
-    rl.on('close', () => process.exit());
+    rl.on('close', () => {
+        if (interrupt === undefined) process.exit();
+        exitAfterRun = true;
+    });
 
     console.log(`Welcome to the JavaScript REPL (Rhino). Type ".help" for more information.`);
     prompt();

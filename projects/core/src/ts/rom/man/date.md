@@ -8,4 +8,4 @@
 The time zone is the server's. The date cannot be set.
 
 With `-g` the time is the world's (`Day 3 18:30`, the same clock as `time`): `%H`, `%M`, `%S` are its time and `%j` its
-day number; the calendar fields mean nothing there.
+day number; the calendar fields are those of `system.gameDate()`, where day 1 is 1970-01-01.
