@@ -31,6 +31,23 @@ if (graaljsForGraalVM) {
     }
 }
 
+// -PgraaljsIsolated=true: one jar for both kinds of JDK. The GraalJS jars are not jar-in-jar-ed (no module layer) but
+// stored as plain resources under META-INF/cc-rhino/graaljs, and GraalJSLoader loads them in a class loader of its own
+// below the mod's, parent first, so that a GraalVM JDK's own org.graalvm modules win. Dev runs get the jars through
+// -Dcc-rhino.graaljs.classpath instead.
+val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(false)
+val graaljsGroups = listOf("polyglot", "js", "regex", "sdk", "shadowed", "truffle").map { "org.graalvm.$it" }
+val graaljsIsolatedJars by configurations.registering {
+    isCanBeResolved = true
+    isCanBeConsumed = false
+    isTransitive = false
+}
+if (graaljsIsolated) {
+    configurations.matching { it.name != graaljsIsolatedJars.name }.configureEach {
+        for (group in graaljsGroups) exclude(group = group)
+    }
+}
+
 cct {
     inlineProject(":common")
     allProjects.forEach { externalSources(it) }
@@ -219,6 +236,10 @@ dependencies {
     // The GraalJS prototype (#83): every GraalJS jar, jar-in-jar-ed one by one (without the GraalVM JDK's own modules
     // when building for a GraalVM JDK, see graalvmProvided above).
     for (lib in libs.bundles.graaljs.get()) {
+        if (graaljsIsolated) {
+            graaljsIsolatedJars.name("${lib.module}:${lib.version}")
+            continue
+        }
         if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue
         jarJar("${lib.module}:${lib.version}") { isTransitive = false }
     }
@@ -272,6 +293,28 @@ tasks.jar {
     // Include core separately, along with the relocated netty classes.
     from(zipTree(project(":core").tasks.named("shadowJar", AbstractArchiveTask::class).map { it.archiveFile })) {
         exclude("META-INF/**")
+    }
+}
+
+if (graaljsIsolated) {
+    val graaljsIndex by tasks.registering {
+        val jars = graaljsIsolatedJars
+        val output = layout.buildDirectory.file("graaljs/index.txt")
+        inputs.files(jars)
+        outputs.file(output)
+        doLast { output.get().asFile.writeText(jars.get().files.joinToString("\n", postfix = "\n") { it.name }) }
+    }
+
+    tasks.jar {
+        into("META-INF/cc-rhino/graaljs") {
+            from(graaljsIsolatedJars)
+            from(graaljsIndex)
+        }
+    }
+
+    tasks.matching { it.name.startsWith("run") }.withType<JavaExec>().configureEach {
+        val jars = graaljsIsolatedJars.get()
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dcc-rhino.graaljs.classpath=${jars.asPath}") })
     }
 }
 

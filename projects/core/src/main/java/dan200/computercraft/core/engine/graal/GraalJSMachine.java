@@ -19,8 +19,11 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 
 /**
  * Prototype (#83): a computer running on GraalJS instead of Rhino, selected with {@code -Dcc-rhino.engine=graaljs}.
@@ -82,11 +85,53 @@ public final class GraalJSMachine implements IMachine {
                     // On a GraalVM JDK the JIT needs a compiler of the same version as these jars.
                     .option("engine.WarnInterpreterOnly", "false")
                     .build();
-                LOG.info("GraalJS engine {} started in {} ms (Truffle runtime: {})", sharedEngine.getVersion(),
-                    (System.nanoTime() - start) / 1_000_000, sharedEngine.getImplementationName());
+                diagnose(sharedEngine, (System.nanoTime() - start) / 1_000_000);
             }
             return sharedEngine;
         }
+    }
+
+    /**
+     * Startup diagnostic: the Truffle runtime, the versions, and why there is no JIT. Truffle uses a GraalVM JDK's
+     * compiler only if it has the same version as the bundled GraalJS; otherwise it falls back to its interpreter
+     * without an error.
+     */
+    private static void diagnose(Engine engine, long ms) {
+        var runtime = engine.getImplementationName();
+        var graalvm = graalvmVersion();
+        var loader = GraalJSMachine.class.getClassLoader();
+        LOG.info("GraalJS engine {} started in {} ms (Truffle runtime: {}) on Java {} ({}), class loader {}", engine.getVersion(),
+            ms, runtime, Runtime.version(), System.getProperty("java.vendor.version", System.getProperty("java.vendor")),
+            loader == null ? "boot" : loader.getName() == null ? loader.getClass().getName() : loader.getName());
+        if (!"Interpreted".equals(runtime)) return;
+        if (graalvm != null) {
+            // Truffle's rule (HotSpotTruffleRuntimeAccess, with libgraal): its minimum compiler version <= the JDK's
+            // compiler <= the polyglot version, compared as major.minor. The minimum is 25.1 from polyglot 25.1 on.
+            LOG.warn("GraalJS runs without its JIT: this JDK is GraalVM {}, but the mod bundles GraalJS {}. Truffle needs a "
+                + "GraalVM that is not newer than the bundled GraalJS (and at least 25.1 for GraalJS 25.1 and later); "
+                + "use a matching GraalVM, or a build of the mod with GraalJS {} (-PgraaljsVersion={}).",
+                graalvm, engine.getVersion(), graalvm, graalvm);
+        } else {
+            LOG.info("GraalJS runs without a JIT: this JDK is not a GraalVM (see doc/guides/performance.md)");
+        }
+    }
+
+    private static final Pattern GRAALVM_VENDOR = Pattern.compile("GraalVM (?:CE )?(\\d+(?:\\.\\d+)*)");
+
+    /** The GraalVM release of this JDK (e.g. 25.0.4), or null on another JDK. */
+    static @Nullable String graalvmVersion() {
+        var javaHome = System.getProperty("java.home");
+        if (javaHome != null) {
+            try {
+                for (var line : Files.readAllLines(Path.of(javaHome, "release"))) {
+                    if (line.startsWith("GRAALVM_VERSION=")) return line.substring("GRAALVM_VERSION=".length()).replace("\"", "");
+                }
+            } catch (IOException | RuntimeException e) {
+                // No release file: fall back to the vendor version below.
+            }
+        }
+        var matcher = GRAALVM_VENDOR.matcher(System.getProperty("java.vendor.version", ""));
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     static Context newContext() {

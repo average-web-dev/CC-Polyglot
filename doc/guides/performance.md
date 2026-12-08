@@ -22,28 +22,39 @@ measurements and logs are in `benchmarks/graaljs/REPORT.md` and `MODLOADER.md` o
 
 ## Short version
 
-GraalJS has a JIT compiler (Truffle), but it only works on a **GraalVM JDK whose compiler has exactly the same version
-as the GraalJS jars inside the mod**. On every other JDK GraalJS runs in its interpreter.
+GraalJS has a JIT compiler (Truffle), but it only works on a **GraalVM JDK whose version fits the GraalJS jars inside the
+mod** (not newer, and not below the minimum the GraalJS release supports). On every other JDK GraalJS runs in its interpreter.
 
 | Setup | JavaScript speed | Status |
 |---|---|---|
 | **Fabric + Oracle GraalVM for JDK 25 (25.0.4) + mod built with GraalJS 25.0.4** | fastest by far: 1–5 % of the Rhino interpreter's time on ROM code | verified (production server) |
 | NeoForge + Oracle GraalVM 25.0.4 + the NeoForge **GraalVM build** of the mod | the same | verified in dev runs and on a production server with ASM swapped (see [NeoForge](#neoforge)) |
 | Any loader, stock JDK (Temurin, OpenJDK, …) | interpreter only: 32–91 % of the Rhino interpreter's time, less heap per computer | verified |
-| Any loader, GraalVM with a **different** version than the mod's GraalJS | interpreter only, silently | verified |
+| Any loader, GraalVM **newer** than the mod's GraalJS, or below its minimum (25.1 for GraalJS ≥ 25.1) | interpreter only, silently | verified (GraalVM 25.0.4 + GraalJS 25.6.5.1) |
 
 Recommendation: **Fabric on Oracle GraalVM for JDK 25, version 25.0.4, with the mod jar built for GraalJS 25.0.4.**
-NeoForge works too, but needs a separate mod jar and a NeoForge version that runs on Java 25.
+NeoForge works too, with the isolated build (one jar for both JDKs) or a separate GraalVM jar, and a NeoForge version
+that runs on Java 25.
 
-## Versions must match
+## Which versions fit together
 
 Truffle checks the version of the JDK's Graal compiler against the bundled polyglot / Truffle jars when the engine
-starts:
+starts. With libgraal (Oracle GraalVM, GraalVM Community) the rule is, comparing major.minor (read from Truffle's code,
+see `benchmarks/graaljs/GATES.md`, gate 3):
 
-- **Same version** (GraalVM 25.0.4 + GraalJS 25.0.4): the JIT is used. Verified.
-- **Different version** (GraalVM 25.0.4 + GraalJS 25.6.5.1, the prototype's default): Truffle falls back to its
-  interpreter without an error. Verified. The mod switches Truffle's own warning ("Version check failed … is
-  incompatible with polyglot version …") off, so the [log line](#check-it-in-the-log) is the way to tell.
+- the GraalVM must **not be newer** than the bundled GraalJS, and
+- it must be at least the minimum the GraalJS release supports: **25.1** for GraalJS 25.1 and later (GraalJS 25.0.x
+  accepts compilers from 23.1.2 on).
+
+Examples:
+
+- GraalVM 25.0.4 + GraalJS 25.0.4: the JIT is used. Verified.
+- GraalVM 25.0.4 + GraalJS 25.6.5.1 (the prototype's default): 25.0 is below 25.1, so Truffle falls back to its
+  interpreter without an error. Verified. The mod switches Truffle's own warning ("Version check failed …") off, so
+  the [log line](#check-it-in-the-log) is the way to tell.
+- GraalVM 25.6.5.1 + GraalJS 25.6.5.1, or GraalVM 25.0.5 + GraalJS 25.0.4: the JIT should be used [A: from Truffle's
+  code, not tested].
+- Since GraalVM 25.1, plain OpenJDK / Oracle JDK never get the JIT (Truffle changelog, 25.1).
 - **Do not** set `-Dpolyglotimpl.DisableVersionChecks=true`: with mismatched versions the engine then fails to start
   (`UnsatisfiedLinkError` in libgraal) or every compilation fails. Verified in the benchmark.
 
@@ -51,19 +62,24 @@ The mod build pins the GraalJS version with a Gradle property:
 
 ```sh
 ./gradlew :fabric:assemble -PgraaljsVersion=25.0.4                               # Fabric
-./gradlew :forge:assemble  -PgraaljsVersion=25.0.4 -PgraaljsForGraalVM=true      # NeoForge, GraalVM build
+./gradlew :forge:assemble  -PgraaljsVersion=25.0.4 -PgraaljsIsolated=true        # NeoForge, one jar for both JDKs
+./gradlew :forge:assemble  -PgraaljsVersion=25.0.4 -PgraaljsForGraalVM=true      # NeoForge, GraalVM-only build
 ```
 
-When the GraalVM JDK is updated (e.g. to 25.0.5), the mod has to be rebuilt with that version [A: polyglot releases with
-the same numbers as the GraalVM JDK releases exist on Maven Central for 25.0.4; checked only for that one].
+When the GraalVM JDK moves to a newer feature release than the bundled GraalJS (e.g. GraalVM 25.7 with GraalJS 25.6),
+the mod has to be rebuilt with a GraalJS at least that new; updates within a release (25.0.4 → 25.0.5) need no rebuild
+[A: from Truffle's code].
 
 ## Check it in the log
 
 The engine logs one line when the first GraalJS computer starts:
 
 ```
-GraalJS engine 25.0.4 started in 24 ms (Truffle runtime: Oracle GraalVM)
+GraalJS engine 25.0.4 started in 30 ms (Truffle runtime: Oracle GraalVM) on Java 25.0.4+7-LTS-jvmci-b01 (Oracle GraalVM 25.0.4+7.1), class loader cc-rhino-graaljs
 ```
+
+Without a JIT a second line says why: an INFO on a stock JDK ("this JDK is not a GraalVM"), or a WARN naming both
+versions when the JDK is a GraalVM of another version than the bundled GraalJS.
 
 | `Truffle runtime:` | Meaning |
 |---|---|
@@ -99,6 +115,12 @@ needs **two different mod jars** (verified):
 |---|---|---|
 | default | runs (interpreter) | does not start: `ResolutionException: Module … reads more than one module named org.graalvm.word` (or `…truffle.compiler`) |
 | GraalVM build (`-PgraaljsForGraalVM=true`, leaves the four modules out) | does not start: `FindException: Module org.graalvm.word not found, required by org.graalvm.truffle.runtime` | runs, with the JIT if the versions match |
+| isolated build (`-PgraaljsIsolated=true`) | runs (interpreter) | runs, with the JIT if the versions match |
+
+The **isolated build** works on both: the GraalJS jars are plain resources in the mod jar, copied at the first start
+to a private temporary directory (about 62 MiB, 0.2 s; removed when the server stops) and loaded by a class loader of
+the mod's own, so the JDK's Graal modules win where they exist (verified on a production NeoForge 21.1.9 server with
+ASM swapped, on OpenJDK 25.0.5 and Oracle GraalVM 25.0.4). The log then says `class loader cc-rhino-graaljs`.
 
 ### NeoForge and Java 25
 

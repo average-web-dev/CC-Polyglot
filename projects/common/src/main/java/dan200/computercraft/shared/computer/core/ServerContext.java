@@ -12,9 +12,9 @@ import dan200.computercraft.core.ComputerContext;
 import dan200.computercraft.core.computer.GlobalEnvironment;
 import dan200.computercraft.core.computer.mainthread.MainThread;
 import dan200.computercraft.core.computer.mainthread.MainThreadConfig;
+import dan200.computercraft.core.engine.GraalJSLoader;
 import dan200.computercraft.core.engine.IMachine;
 import dan200.computercraft.core.engine.JSMachine;
-import dan200.computercraft.core.engine.graal.GraalJSMachine;
 import dan200.computercraft.core.methods.MethodSupplier;
 import dan200.computercraft.core.methods.PeripheralMethod;
 import dan200.computercraft.impl.AbstractComputerCraftAPI;
@@ -53,7 +53,7 @@ public final class ServerContext {
 
     @VisibleForTesting
     public static IMachine.Factory luaMachine = "graaljs".equals(System.getProperty("cc-rhino.engine"))
-        ? GraalJSMachine::new : JSMachine::new;
+        ? GraalJSLoader::create : JSMachine::new;
 
     private static @Nullable ServerContext instance;
 
