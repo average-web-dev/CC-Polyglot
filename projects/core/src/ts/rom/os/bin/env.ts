@@ -8,6 +8,7 @@ import { spawnSync } from 'child_process';
 import system from 'system';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
+import { ExitCode, signalExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'env',
@@ -35,8 +36,8 @@ export function main(argv: string[]): void {
     let result = spawnSync(program, words, { env: assignments });
     if (result.error !== undefined) {
         fail('env', `'${program}': No such file or directory`);
-        process.exitCode = 127;
+        process.exitCode = ExitCode.NOT_FOUND;
         return;
     }
-    process.exitCode = result.status ?? 128 + (system.Signal[result.signal as SignalName] ?? 0);
+    process.exitCode = result.status ?? signalExitCode(system.Signal[result.signal as SignalName] ?? 0);
 }

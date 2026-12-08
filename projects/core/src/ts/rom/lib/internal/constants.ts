@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/constants.ts — values the ROM shares between modules: the tick, native limits and the system's
-// directories. No imports, so any ROM module (also the earliest ones the bios loads) can use it.
+// /rom/lib/internal/constants.ts — values the ROM shares between modules: the tick, native limits, exit codes and
+// the system's directories. No imports, so any ROM module (also the earliest ones the bios loads) can use it.
 
 /** Milliseconds per game tick: timers, system.sleep and the event loop count in ticks. */
 export const MS_PER_TICK = 50;
@@ -13,6 +13,21 @@ export const TIMEOUT_MAX = 2147483647;
 
 /** The largest Java int: the upper bound of native integer arguments. */
 export const JAVA_INT_MAX = 2147483647;
+
+/** The exit codes the ROM's programs and the shell share (as bash and GNU tools use them). */
+export const ExitCode = Object.freeze({
+    SUCCESS: 0,
+    FAILURE: 1,
+    /** A wrong command line. */
+    USAGE: 2,
+    /** The command (or job) was not found. */
+    NOT_FOUND: 127,
+} as const);
+
+/** The exit code of a program ended by the signal with number `signal`: 128 + n, as in a POSIX shell. */
+export function signalExitCode(signal: number): number {
+    return 128 + signal;
+}
 
 /** The system's directories. */
 export const Dir = Object.freeze({

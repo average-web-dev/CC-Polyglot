@@ -10,6 +10,7 @@ import fs from 'fs';
 import loop from 'internal/loop';
 import { current } from '/rom/lib/internal/tty';
 import { resolve } from '/rom/lib/resolve';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 /**
  * Keep the program alive until the returned function is called: an event listener (`system.on`) alone does not, so a
@@ -31,7 +32,9 @@ export function shortAliases(argv: string[], aliases: Record<string, string>): s
 }
 
 /** Print `prog: message` on stderr and set the exit code (1: the work failed, 2: the command line is wrong). */
-export function fail(program: string, message: string, code: 1 | 2 = 1): void {
+export function fail(
+    program: string, message: string, code: typeof ExitCode.FAILURE | typeof ExitCode.USAGE = ExitCode.FAILURE,
+): void {
     console.error(`${program}: ${message}`);
     process.exitCode = code;
 }

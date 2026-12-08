@@ -11,6 +11,8 @@
 import { Term, ColorIndex } from '/rom/lib/term';
 import { CSI, Key, type ReadStream } from '/rom/lib/tty';
 import { current, foreground, killGroup } from '/rom/lib/internal/tty';
+import { signalExitCode } from '/rom/lib/internal/constants';
+import { Signal } from '/rom/lib/system';
 
 /** A piece of text in one colour. */
 export interface Span {
@@ -355,7 +357,7 @@ export function more(text: string): void {
                 || key.key === 'j' || key.code === Key.ENTER || key.code === Key.ARROW_DOWN || key.ctrlKey && key.code === Key.KEY_C));
             keys.setRawMode(raw);
             process.stdout.write('\r' + ' '.repeat(prompt.length) + '\r');
-            if (key !== undefined && key.ctrlKey) process.exitCode = 130;
+            if (key !== undefined && key.ctrlKey) process.exitCode = signalExitCode(Signal.SIGINT);
             if (key === undefined || key.key === 'q' || key.key === 'Q' || key.ctrlKey) return;
             left = key.key === ' ' || key.key === 'f' ? Math.max(1, height - 1) : 1;
         }

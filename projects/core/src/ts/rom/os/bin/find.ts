@@ -10,6 +10,7 @@ import { spawnSync } from 'child_process';
 import { defineCommand } from 'util';
 import { resolve } from '/rom/lib/resolve';
 import { fail, fileError } from '/rom/lib/internal/program';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'find',
@@ -210,7 +211,7 @@ export function main(argv: string[], cwd: string): void {
         }
     } catch (error: unknown) {
         if (!(error instanceof UsageError)) throw error;
-        return fail('find', error.message, 2);
+        return fail('find', error.message, ExitCode.USAGE);
     }
 
     let walk = (name: string, path: string, depth: number) => {

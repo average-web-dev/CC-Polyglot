@@ -13,6 +13,7 @@
 import audio from 'audio';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 const speaker = { short: 's', type: 'string', multiple: true, placeholder: 'id', complete: 'device',
     description: 'A speaker (id, /dev path or side); default: all' } as const;
@@ -47,7 +48,7 @@ export const command = defineCommand({
 });
 
 function play(source: string, speakers: string[], volume: number): void {
-    if (volume < 0 || volume > 1) return fail('speaker', `${volume}: The volume is 0 to 1`, 2);
+    if (volume < 0 || volume > 1) return fail('speaker', `${volume}: The volume is 0 to 1`, ExitCode.USAGE);
     audio.speakers(speakers.length > 0 ? speakers : undefined);
     let sound = new Audio(source, { speakers });
     sound.volume = volume;

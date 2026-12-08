@@ -28,7 +28,7 @@ import { completeKind } from '/rom/lib/internal/completion';
 import { setting, motdConfig } from '/rom/lib/internal/shell/settings';
 import { motdText } from '/rom/lib/internal/shell/motd';
 import { styleText } from 'util';
-import { BASH } from '/rom/lib/internal/constants';
+import { BASH, ExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'bash',
@@ -68,7 +68,7 @@ export function main(argv: string[]): void {
         let path = script.startsWith('/') ? script : process.cwd().replace(/\/$/, '') + '/' + script;
         if (!fs.existsSync(path) || fs.statSync(path).isDirectory()) {
             console.error(`bash: ${script}: No such file or directory`);
-            process.exitCode = 127;
+            process.exitCode = ExitCode.NOT_FOUND;
             return;
         }
         shell = new Shell({ interactive: false, name: script, positional: args.positionals.args });
@@ -87,7 +87,7 @@ export function run(program: string, ...args: string[]): boolean {
     let status = runner.run([program, ...args].map(quote).join(' '));
     lastExitCode = status;
     shell = runner;
-    return status !== 127;
+    return status !== ExitCode.NOT_FOUND;
 }
 
 // ── Tab completion ───────────────────────────────────────────────────────────────
