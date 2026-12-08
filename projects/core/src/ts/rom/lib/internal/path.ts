@@ -10,15 +10,18 @@
 import fs from 'fs';
 import { resolve } from 'path';
 
+/** The ROM's program directories, in PATH order. */
+const ROM_PROGRAM_DIRS = ['/rom/os/bin', '/rom/bin', '/rom/games'];
+
 /** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
-export const DEFAULT_PATH = '/rom/os/bin:/rom/bin:/rom/games';
+export const DEFAULT_PATH = ROM_PROGRAM_DIRS.join(':');
 
 /** The device kinds with their own program directory (`/rom/bin/<device>`), on PATH only on that device. */
 const DEVICE_DIRS: Record<string, string | undefined> = { turtle: '/rom/bin/turtle', command: '/rom/bin/command' };
 
 /** The PATH of a computer of kind `device` ('turtle', 'pocket', 'command', 'standard'). */
 export function pathFor(device: string): string {
-    return [DEVICE_DIRS[device], '/rom/os/bin', '/rom/bin', '/rom/games'].filter((dir) => dir !== undefined).join(':');
+    return [DEVICE_DIRS[device], ...ROM_PROGRAM_DIRS].filter((dir) => dir !== undefined).join(':');
 }
 
 /** The directories on `path` (default: the calling program's PATH). */

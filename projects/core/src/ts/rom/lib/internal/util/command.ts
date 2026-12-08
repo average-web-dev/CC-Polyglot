@@ -26,15 +26,13 @@
 
 import { tokenize, Token, OptionTypes } from '/rom/lib/internal/util/parse_args';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 type Definition = CommandDefinition;
 type OptionDef = CommandOption;
 type PositionalDef = CommandPositional;
 
 const own = (object: object, key: string): boolean => Object.prototype.hasOwnProperty.call(object, key);
-
-/** Exit codes of a command line: 0 help, 2 usage error (as GNU tools and bash do). */
-const USAGE_EXIT = 2;
 
 /** A wrong command line: the message without the program name. */
 export class UsageError extends Error {
@@ -416,13 +414,13 @@ class CommandImpl {
             process.exit(0);
         }
         this.#report(outcome.error);
-        process.exit(USAGE_EXIT);
+        process.exit(ExitCode.USAGE);
     }
 
     /** Report a wrong command line found by the program itself (`prog: message`, the usage) and exit with code 2. */
     fail(message: string): never {
         this.#report(new UsageError(message, this.name, this.usage()));
-        process.exit(USAGE_EXIT);
+        process.exit(ExitCode.USAGE);
     }
 
     #report(error: UsageError): void {

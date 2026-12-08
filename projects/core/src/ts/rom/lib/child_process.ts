@@ -35,6 +35,7 @@ import { ERR_CHILD_PROCESS_STDIO_MAXBUFFER, ERR_INVALID_ARG_VALUE, ERR_UNKNOWN_S
 import { unwrap } from 'async';
 import { validateArray, validateString } from '/rom/lib/internal/validators';
 import { Signal } from '/rom/lib/system';
+import { BASH, signalExitCode } from '/rom/lib/internal/constants';
 
 /** Where one of a child's streams goes. */
 export type StdioEntry = 'pipe' | 'inherit' | 'ignore' | null | undefined | PipeReadStream | jobs.OutputStream;
@@ -330,7 +331,7 @@ function commandFailed(command: string, status: number, stdout: string, stderr: 
 export function exec(command: string, options?: SpawnSyncOptions | ((error: Error | null, stdout: string, stderr: string) => void),
     callback?: (error: Error | null, stdout: string, stderr: string) => void): ChildProcess {
     if (typeof options === 'function') { callback = options; options = undefined; }
-    let child = spawn('/rom/bin/bash', ['-c', command], { ...(options ?? {}), stdio: 'pipe' });
+    let child = spawn(BASH, ['-c', command], { ...(options ?? {}), stdio: 'pipe' });
     let maxBuffer = (options as SpawnSyncOptions | undefined)?.maxBuffer ?? DEFAULT_MAX_BUFFER;
     let error: Error | undefined;
     let overflow = (e: Error) => {
@@ -351,9 +352,9 @@ export function exec(command: string, options?: SpawnSyncOptions | ((error: Erro
 
 /** Run a command line through `bash -c`, wait for it and return what it wrote; throws if it fails. */
 export function execSync(command: string, options: SpawnSyncOptions = {}): string {
-    let result = spawnSync('/rom/bin/bash', ['-c', command], { stdio: 'pipe', ...options });
+    let result = spawnSync(BASH, ['-c', command], { stdio: 'pipe', ...options });
     if (result.error !== undefined) throw result.error;
-    let status = result.status ?? 128 + (Signal[result.signal as SignalName] ?? 0);
+    let status = result.status ?? signalExitCode(Signal[result.signal as SignalName] ?? 0);
     if (status !== 0) throw commandFailed(command, status, result.stdout, result.stderr);
     return result.stdout;
 }
@@ -373,5 +374,5 @@ export interface RunOptions {
 export function run(program: string, args: string[] = [], options: RunOptions = {}): number {
     let result = spawnSync(program, args, { stdio: options.tty ?? 'inherit', cwd: options.cwd });
     if (result.error !== undefined) throw result.error;
-    return result.status ?? 128 + (Signal[result.signal as SignalName] ?? 0);
+    return result.status ?? signalExitCode(Signal[result.signal as SignalName] ?? 0);
 }

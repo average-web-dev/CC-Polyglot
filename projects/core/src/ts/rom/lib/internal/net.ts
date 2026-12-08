@@ -39,6 +39,8 @@ export const MAX_PORT = 65535;
 /** Well-known ports: echo (`ping`) and name queries (`dns`). */
 export const ECHO_PORT = 7;
 export const DNS_PORT = 53;
+/** The kinds of hostname messages on DNS_PORT (`{ dns: kind, name }`). */
+export const DnsMessage = Object.freeze({ QUERY: 'q', ANSWER: 'a' } as const);
 
 const SIDES = ['top', 'bottom', 'left', 'right', 'front', 'back'] as const;
 /** How many datagram ids a receiver remembers to drop copies. */

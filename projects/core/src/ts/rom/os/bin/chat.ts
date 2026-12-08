@@ -19,6 +19,7 @@ import { NICK_RE, PROTOCOL, Room } from '/rom/lib/internal/chat';
 import type { HostMessage, Outgoing } from '/rom/lib/internal/chat';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
     name: 'chat',
@@ -91,7 +92,7 @@ export function main(argv: string[]): void {
     let mode = sub.name;
     let { name, nick: nickArg } = sub.args.positionals as { name: string; nick?: string };
     let nick = nickArg ?? hostname().slice(0, 16);
-    if (!NICK_RE.test(nick)) return fail('chat', `${nick}: invalid nick (letters, digits, . _ -, at most 16)`, 2);
+    if (!NICK_RE.test(nick)) return fail('chat', `${nick}: invalid nick (letters, digits, . _ -, at most 16)`, ExitCode.USAGE);
     if (!process.stdout.isTTY) return fail('chat', 'needs a terminal');
 
     let own = computerId();

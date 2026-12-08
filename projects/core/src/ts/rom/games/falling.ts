@@ -12,6 +12,7 @@ import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { FallingGame, type PieceKind } from '/rom/lib/internal/games/falling';
 import { Key } from '/rom/lib/tty';
+import { MS_PER_TICK } from '/rom/lib/internal/constants';
 
 const WELL_WIDTH = 10;
 const PANEL_WIDTH = 14;
@@ -47,7 +48,7 @@ export function main(argv: string[]): void {
     /** The timer only runs while the game does. */
     function sync(): void {
         let running = !paused && !game.over && fits();
-        if (running && timer === undefined) timer = setInterval(tick, 50);
+        if (running && timer === undefined) timer = setInterval(tick, MS_PER_TICK);
         else if (!running && timer !== undefined) { clearInterval(timer); timer = undefined; }
     }
 

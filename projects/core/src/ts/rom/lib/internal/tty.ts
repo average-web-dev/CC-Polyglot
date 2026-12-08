@@ -40,6 +40,7 @@ import { unwrap } from 'async';
 import { TTY, CSI as TTY_CSI } from '/rom/lib/tty';
 import { PipeReadStream } from '/rom/lib/internal/stream';
 import { Signal } from '/rom/lib/system';
+import { signalExitCode } from '/rom/lib/internal/constants';
 
 export const CSI = TTY_CSI;
 
@@ -602,7 +603,7 @@ function resetModes(tty: TTY): void {
 /** How a job ended, from the error its thread ended with (undefined: none). */
 function resultOf(job: Job, error: unknown): JobResult {
     let signal = signalOf(error);
-    if (signal !== undefined) return { code: 128 + Signal[signal], error, signal };
+    if (signal !== undefined) return { code: signalExitCode(Signal[signal]), error, signal };
     let code = exitCodeOf(error);
     if (error === undefined || code === null) return { code: job.exitCode ?? 0 };
     if (code !== undefined) return { code };
@@ -792,7 +793,7 @@ export function waitForeground(group: Job[]): ForegroundResult {
         resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
     }
-    return { code: 128 + Signal.SIGTSTP, stopped: true };
+    return { code: signalExitCode(Signal.SIGTSTP), stopped: true };
 }
 
 /**

@@ -23,9 +23,9 @@ export function start(): void {
     let dns = createSocket('udp4');
     dns.on('error', quiet);
     dns.on('message', (msg: any, rinfo: { address: string; port: number }) => {
-        if (msg === null || typeof msg !== 'object' || msg.dns !== 'q' || typeof msg.name !== 'string') return;
+        if (msg === null || typeof msg !== 'object' || msg.dns !== net.DnsMessage.QUERY || typeof msg.name !== 'string') return;
         if (msg.name.toLowerCase() !== hostname().toLowerCase()) return;
-        dns.send({ dns: 'a', name: msg.name }, rinfo.port, rinfo.address, quiet);
+        dns.send({ dns: net.DnsMessage.ANSWER, name: msg.name }, rinfo.port, rinfo.address, quiet);
     });
     dns.bind(net.DNS_PORT);
     dns.unref();

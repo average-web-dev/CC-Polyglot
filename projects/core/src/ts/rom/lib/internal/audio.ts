@@ -38,13 +38,13 @@ import { SAMPLE_RATE } from '/rom/lib/audio/dfpwm';
 import { DOMException, Event, EventTarget, defineEventHandlers } from '/rom/lib/internal/dom';
 import { Track, UnsupportedFormatError, createTrack } from '/rom/lib/internal/audio_track';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
+import { MS_PER_TICK } from '/rom/lib/internal/constants';
 
 const TIME_UPDATE_MS = 250;
 /** How long to wait for `speaker_audio_empty` before asking again (the event could be lost when a speaker is detached). */
 const EMPTY_TIMEOUT_MS = 2000;
 /** The speaker applies a stop on its next server tick: audio sent sooner would be thrown away with the old. */
 const STOP_SETTLE_TICKS = 2;
-const TICK_MS = 50;
 const BUFFER_FULL = 'Audio buffer is full';
 
 export class MediaError {
@@ -489,7 +489,7 @@ export class Audio extends EventTarget {
             if (stopping !== null) {
                 await stopping;
                 // By ticks, not by the clock: a lagging server applies the stop late too.
-                await session.sleep(STOP_SETTLE_TICKS * TICK_MS);
+                await session.sleep(STOP_SETTLE_TICKS * MS_PER_TICK);
                 if (this.#stopping === stopping) this.#stopping = null;
             }
             track.seek(session.startAt);

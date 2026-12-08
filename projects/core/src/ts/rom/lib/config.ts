@@ -12,8 +12,9 @@
 import fs from 'fs';
 import system from 'system';
 import { validateFunction, validateObject, validateString } from '/rom/lib/internal/validators';
+import { Dir } from '/rom/lib/internal/constants';
 
-export const ETC = '/etc';
+export const ETC = Dir.ETC;
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;

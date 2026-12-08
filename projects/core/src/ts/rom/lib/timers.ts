@@ -16,10 +16,7 @@
 import loop from 'internal/loop';
 import events from 'internal/events';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
-
-const MS_PER_TICK = 50;
-/** Node's maximum delay; longer (and invalid) delays become 1 ms, as in Node. */
-const TIMEOUT_MAX = 2147483647;
+import { MS_PER_TICK, TIMEOUT_MAX } from '/rom/lib/internal/constants';
 
 /** Pending timers by id, so clearTimeout() also takes the numeric id (`Number(timeout)`). */
 const pending = new Map<number, Timeout>();

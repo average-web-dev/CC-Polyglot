@@ -8,6 +8,7 @@ import system from 'system';
 import { defineCommand } from 'util';
 import { requireTurtle } from '/rom/lib/internal/program';
 import { canAfford } from '/rom/lib/internal/turtle_work';
+import { CSI } from '/rom/lib/tty';
 
 export const command = defineCommand({
     name: 'dance',
@@ -18,7 +19,7 @@ export function main(argv: string[]): void {
     command.parse(argv);
     let turtle = requireTurtle('dance');
     if (turtle === undefined) return;
-    process.stdout.write('\u0007');
+    process.stdout.write(CSI.bell);
     for (let round = 0; round < 2; round++) {
         for (let i = 0; i < 4; i++) turtle.turnLeft();
         for (let i = 0; i < 4; i++) turtle.turnRight();

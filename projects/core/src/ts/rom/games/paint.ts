@@ -15,8 +15,8 @@
 import fs from 'fs';
 import { defineCommand } from 'util';
 import { ColorIndex } from '/rom/lib/term';
-import { Key } from '/rom/lib/tty';
-import { parseNfp } from '/rom/lib/image';
+import { Key, MouseAction, MouseButton } from '/rom/lib/tty';
+import { blitDigit, parseNfp } from '/rom/lib/image';
 import { resolve } from '/rom/lib/resolve';
 import { takeScreen } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
@@ -42,6 +42,9 @@ const HELP = [
     'q           quit (twice with unsaved changes)',
     'any key closes this help',
 ];
+const COLOR_COUNT = 16;
+/** The color index of blit digit `digit` (the other direction of image.blitDigit). */
+const colorOfDigit = (digit: number): ColorIndex => (COLOR_COUNT - 1 - digit) as ColorIndex;
 const TOOL_KEYS: Record<string, Tool> = { p: 'pencil', l: 'line', b: 'box', r: 'filled', g: 'fill', e: 'eraser' };
 /** Colours the cursor mark is dark on. */
 const LIGHT = new Set<number>([ColorIndex.WHITE, ColorIndex.YELLOW, ColorIndex.LIME, ColorIndex.PINK, ColorIndex.LIGHT_BLUE, ColorIndex.LIGHT_GRAY, ColorIndex.ORANGE]);
@@ -80,8 +83,7 @@ export function main(argv: string[], cwd: string): void {
     const viewW = (): number => canvas.width;
     const viewH = (): number => Math.max(0, canvas.height - 3);
     const paletteRow = (): number => canvas.height - 2;
-    const swatch = (): number => Math.max(1, Math.min(3, Math.floor(canvas.width / 16)));
-    const digitOf = (c: ColorIndex): string => (15 - c).toString(16);
+    const swatch = (): number => Math.max(1, Math.min(3, Math.floor(canvas.width / COLOR_COUNT)));
 
     function follow(): void {
         if (cursor.x < left) left = cursor.x;
@@ -133,10 +135,10 @@ export function main(argv: string[], cwd: string): void {
             canvas.put(cursor.x - left, cursor.y - top + 1, penDown ? '#' : '+', dark ? ColorIndex.BLACK : ColorIndex.WHITE);
         }
         canvas.fill(0, 0, w, 1, ColorIndex.GRAY);
-        canvas.put(0, 0, ` colour ${digitOf(color)}  ${name ?? '(unnamed)'}${picture.modified ? '*' : ''}  ${tool}  ${cursor.x},${cursor.y}${penDown ? '  pen down' : ''}`, ColorIndex.WHITE);
+        canvas.put(0, 0, ` colour ${blitDigit(color)}  ${name ?? '(unnamed)'}${picture.modified ? '*' : ''}  ${tool}  ${cursor.x},${cursor.y}${penDown ? '  pen down' : ''}`, ColorIndex.WHITE);
         let sw = swatch();
-        for (let digit = 0; digit < 16; digit++) {
-            let c = 15 - digit as ColorIndex;
+        for (let digit = 0; digit < COLOR_COUNT; digit++) {
+            let c = colorOfDigit(digit);
             let selected = c === color;
             let label = sw >= 3 ? (selected ? '[' + digit.toString(16) + ']' : ' ' + digit.toString(16) + ' ')
                 : sw === 2 ? (selected ? '>' : ' ') + digit.toString(16)
@@ -303,9 +305,9 @@ export function main(argv: string[], cwd: string): void {
             anchor = undefined;
             message = `Tool: ${tool}`;
         } else if (/^[0-9]$/.test(k)) {
-            color = 15 - Number(k) as ColorIndex;
+            color = colorOfDigit(Number(k));
         } else if (k === '[' || k === ']') {
-            color = ((color + (k === ']' ? 15 : 1)) % 16) as ColorIndex;
+            color = ((color + (k === ']' ? COLOR_COUNT - 1 : 1)) % COLOR_COUNT) as ColorIndex;
         } else if (k === 'u') {
             message = picture.undo() ? 'Undone' : 'Nothing to undo';
         } else if (k === 's') {
@@ -336,19 +338,20 @@ export function main(argv: string[], cwd: string): void {
         draw();
     });
     process.stdin.on('mouse', (mouse) => {
-        if (prompt !== undefined || mouse.action === 'move' || mouse.action === 'scroll') return;
-        let paint: Pixel = mouse.button === 'right' ? null : color;
-        if (mouse.action === 'press' && mouse.y === paletteRow() && mouse.button === 'left') {
+        if (prompt !== undefined || mouse.action === MouseAction.MOVE || mouse.action === MouseAction.SCROLL) return;
+        let paint: Pixel = mouse.button === MouseButton.RIGHT ? null : color;
+        if (mouse.action === MouseAction.PRESS && mouse.y === paletteRow() && mouse.button === MouseButton.LEFT) {
             let digit = Math.floor(mouse.x / swatch());
-            if (digit < 16) color = 15 - digit as ColorIndex;
-        } else if (mouse.action === 'press' && inCanvas(mouse.x, mouse.y) && (mouse.button === 'left' || mouse.button === 'right')) {
+            if (digit < COLOR_COUNT) color = colorOfDigit(digit);
+        } else if (mouse.action === MouseAction.PRESS && inCanvas(mouse.x, mouse.y)
+            && (mouse.button === MouseButton.LEFT || mouse.button === MouseButton.RIGHT)) {
             cursor = toPicture(mouse.x, mouse.y);
             press(cursor, paint);
-        } else if (mouse.action === 'drag') {
+        } else if (mouse.action === MouseAction.DRAG) {
             let at = toPicture(Math.max(0, Math.min(viewW() - 1, mouse.x)), Math.max(1, Math.min(viewH(), mouse.y)));
             drag(at);
             cursor = at;
-        } else if (mouse.action === 'release') {
+        } else if (mouse.action === MouseAction.RELEASE) {
             release();
         }
         draw();

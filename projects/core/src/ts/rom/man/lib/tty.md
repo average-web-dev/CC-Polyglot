@@ -7,7 +7,7 @@ Terminals: Node's `ReadStream` / `WriteStream` over the computer's TTYs, plus te
   `ctrlKey`, `altKey`, `shiftKey`, `repeat`; `'keyup'`, `'paste'`, `'mouse'` (after `CSI.mouse(true)`).
 - `stdout.on('resize', …)`, `stdout.columns`, `stdout.rows`.
 - `CSI`: escape sequences, e.g. `CSI.alternateScreen(true)`, `CSI.mouse(true)`, `CSI.bracketedPaste(true)`,
-  `CSI.cursorTo(x, y)`, `CSI.color(i)`, `CSI.reset`.
+  `CSI.cursorTo(x, y)`, `CSI.color(i)`, `CSI.reset`, `CSI.bell`.
 - `TTY`: a terminal of its own (`new TTY(width, height)`).
 
 ## See also

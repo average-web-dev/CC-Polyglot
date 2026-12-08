@@ -15,6 +15,7 @@ import { findProgram } from '/rom/lib/internal/path';
 import { quote } from '/rom/lib/internal/shell/syntax';
 import type { Shell, ShellJob } from '/rom/lib/internal/shell/shell';
 import type { OutputStream } from '/rom/lib/internal/tty';
+import { ExitCode } from '/rom/lib/internal/constants';
 
 /** Where a builtin writes. */
 export interface Io {
@@ -254,7 +255,7 @@ export const builtins: Record<string, Builtin> = {
         let names: string[] = args.positionals.name;
         if (names.length === 0) {
             io.err('bash: unalias: usage: unalias [-a] name...\n');
-            return 2;
+            return ExitCode.USAGE;
         }
         let status = 0;
         for (let name of names) {
@@ -380,7 +381,7 @@ export const builtins: Record<string, Builtin> = {
             let entry = shell.find(spec.startsWith('%') || /^\d+$/.test(spec) ? spec : `%${spec}`);
             if (entry === undefined) {
                 io.err(`bash: wait: ${spec}: no such job\n`);
-                return 127;
+                return ExitCode.NOT_FOUND;
             }
             entries.push(entry);
         }

@@ -13,6 +13,7 @@
 
 import fs from 'fs';
 import { programNames } from '/rom/lib/internal/path';
+import { Dir } from '/rom/lib/internal/constants';
 
 export interface CompletionContext {
     cwd: string;
@@ -52,7 +53,7 @@ function completeDevice(partial: string): string[] {
     let peripheral = require('peripheral') as PeripheralModule;
     for (let id of peripheral.getNames()) out.push(id);
     try {
-        for (let name of fs.readdirSync('/dev')) out.push('/dev/' + name);
+        for (let name of fs.readdirSync(Dir.DEV)) out.push(`${Dir.DEV}/${name}`);
     } catch {
         // No /dev without the OS.
     }

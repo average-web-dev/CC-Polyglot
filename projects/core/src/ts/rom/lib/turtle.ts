@@ -9,6 +9,7 @@
 import { validateInteger } from '/rom/lib/internal/validators';
 import native from 'internal/turtle';
 import system from 'system';
+import { JAVA_INT_MAX } from '/rom/lib/internal/constants';
 
 export const absorbEnergy = native.absorbEnergy;
 export const attack = native.attack;
@@ -67,7 +68,7 @@ export const turnRight = native.turnRight;
 export const up = native.up;
 
 /** The natives take an int. */
-const MAX_AMOUNT = 2147483647;
+const MAX_AMOUNT = JAVA_INT_MAX;
 
 /** Ticks between two transfers (every one is limited by the server's charge / discharge rate). */
 const ENERGY_PERIOD = 1;

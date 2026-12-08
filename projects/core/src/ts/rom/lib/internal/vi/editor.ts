@@ -10,7 +10,7 @@
 // '<BS>', '<Del>', '<Tab>', '<Up>' …, with Ctrl '<C-r>' / '<C-Left>', with Shift '<S-Left>'.
 
 import { TextBuffer, type Position } from '/rom/lib/internal/vi/buffer';
-import { Key } from '/rom/lib/internal/keys';
+import { Key, MouseAction, MouseButton } from '/rom/lib/internal/keys';
 import { execute } from '/rom/lib/internal/vi/ex';
 import { firstNonBlank, runMotion, textObject } from '/rom/lib/internal/vi/motions';
 import { NormalMode } from '/rom/lib/internal/vi/normal';
@@ -624,12 +624,12 @@ export class Editor {
      * selects a word and a triple click a line; the wheel scrolls three lines.
      */
     handleMouse(mouse: TtyMouseInput): void {
-        if (mouse.action === 'scroll') {
+        if (mouse.action === MouseAction.SCROLL) {
             this.#scrollBy(3 * mouse.direction);
             return;
         }
-        if (mouse.button !== 'left' && mouse.action !== 'release') return;
-        if (mouse.action === 'release') {
+        if (mouse.button !== MouseButton.LEFT && mouse.action !== MouseAction.RELEASE) return;
+        if (mouse.action === MouseAction.RELEASE) {
             this.#drag = undefined;
             return;
         }
@@ -637,9 +637,9 @@ export class Editor {
         if (pos === undefined) return;
         this.message = '';
         this.error = false;
-        if (mouse.action === 'press') {
+        if (mouse.action === MouseAction.PRESS) {
             this.#pressed(pos);
-        } else if (mouse.action === 'drag' && this.#drag !== undefined) {
+        } else if (mouse.action === MouseAction.DRAG && this.#drag !== undefined) {
             if (this.mode === 'insert' || this.mode === 'replace') this.feed('<Esc>');
             if (this.mode === 'command') return;
             if (this.mode !== 'visual') this.startVisual('char', this.#drag);

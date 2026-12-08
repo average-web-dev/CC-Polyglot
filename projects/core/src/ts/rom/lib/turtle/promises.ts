@@ -8,6 +8,7 @@
 import { validateInteger } from '/rom/lib/internal/validators';
 import native from 'internal/turtle/promises';
 import { setTimeout as delay } from 'timers/promises';
+import { JAVA_INT_MAX, MS_PER_TICK } from '/rom/lib/internal/constants';
 
 export const absorbEnergy = native.absorbEnergy;
 export const attack = native.attack;
@@ -73,7 +74,7 @@ export async function absorbUntil(side: ComputerSide, amount: number): Promise<n
         let moved = await native.absorbEnergy(side, amount - total);
         if (moved === 0) break;
         total += moved;
-        await delay(50);
+        await delay(MS_PER_TICK);
     }
     return total;
 }
@@ -86,7 +87,7 @@ export async function transferUntil(side: ComputerSide, amount: number): Promise
         let moved = await native.transferEnergy(side, amount - total);
         if (moved === 0) break;
         total += moved;
-        await delay(50);
+        await delay(MS_PER_TICK);
     }
     return total;
 }
@@ -102,7 +103,7 @@ export async function drainEmpty(side: ComputerSide): Promise<number> {
 }
 
 /** The natives take an int. */
-const MAX_AMOUNT = 2147483647;
+const MAX_AMOUNT = JAVA_INT_MAX;
 
 // The exports implement the module's public type (types/turtle.d.ts).
 type Exports<T extends TurtleModulePromises> = T;

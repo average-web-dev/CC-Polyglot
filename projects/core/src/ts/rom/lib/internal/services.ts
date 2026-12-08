@@ -31,9 +31,10 @@ import { unwrap } from 'async';
 import * as jobs from '/rom/lib/internal/tty';
 import { emptyInput, FileWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
+import { Dir } from '/rom/lib/internal/constants';
 
 export const ROM_UNITS = '/rom/services';
-export const ETC_UNITS = '/etc/services';
+export const ETC_UNITS = `${Dir.ETC}/services`;
 export const LOG_DIR = '/var/log';
 /** A log is rotated (to <name>.log.1) when it grows beyond this many bytes. */
 export const LOG_LIMIT = 32 * 1024;

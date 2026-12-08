@@ -12,6 +12,7 @@ import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { WormGame } from '/rom/lib/internal/games/worm';
 import { Key } from '/rom/lib/tty';
+import { MS_PER_TICK } from '/rom/lib/internal/constants';
 
 type Phase = 'ready' | 'playing' | 'paused' | 'over';
 
@@ -51,7 +52,7 @@ export function main(argv: string[]): void {
     /** The timer only runs while the game does. */
     function sync(): void {
         let running = phase === 'playing' && !tooSmall();
-        if (running && timer === undefined) timer = setInterval(tick, 50);
+        if (running && timer === undefined) timer = setInterval(tick, MS_PER_TICK);
         else if (!running && timer !== undefined) { clearInterval(timer); timer = undefined; }
     }
 

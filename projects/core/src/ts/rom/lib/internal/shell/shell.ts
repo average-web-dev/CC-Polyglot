@@ -21,6 +21,7 @@ import { unwrap } from 'async';
 import { commandLines, parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
 import { expandAssignment, expandWord } from '/rom/lib/internal/shell/expand';
 import { builtins, type Io } from '/rom/lib/internal/shell/builtins';
+import { BASH, ExitCode, signalExitCode } from '/rom/lib/internal/constants';
 
 const owner = { owner: () => tty.current().id };
 
@@ -224,11 +225,11 @@ export class Shell {
                 } catch {
                     streams.stderr.write(name.includes('/')
                         ? `bash: ${name}: No such file or directory\n` : `bash: ${name}: command not found\n`);
-                    stages.push({ kind: 'failed', status: 127, opened, input });
+                    stages.push({ kind: 'failed', status: ExitCode.NOT_FOUND, opened, input });
                     continue;
                 }
                 // A subshell shows as `bash -c <line>`.
-                let argv = name === SUBSHELL ? ['bash', '/rom/bin/bash', '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
+                let argv = name === SUBSHELL ? ['bash', BASH, '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
                 let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),
@@ -358,7 +359,7 @@ export class Shell {
                 return 0;
             }
             io.err(`bash: ${outcome.command}: ${outcome.error.message}\n${outcome.error.usage}\n`);
-            return 2;
+            return ExitCode.USAGE;
         }
         try {
             return builtin.run(outcome.args as never, io, this, inPipeline);
@@ -483,7 +484,7 @@ export class Shell {
         let status = 0;
         for (let entry of entries) {
             if (this.stateOf(entry) === 'stopped') {
-                status = 128 + system.Signal.SIGTSTP;
+                status = signalExitCode(system.Signal.SIGTSTP);
                 continue;
             }
             while (!interrupted && this.stateOf(entry) === 'running') {
@@ -494,9 +495,9 @@ export class Shell {
                 }));
                 this.interruptWait = null;
             }
-            if (interrupted) return 128 + system.Signal.SIGINT;
+            if (interrupted) return signalExitCode(system.Signal.SIGINT);
             if (this.stateOf(entry) === 'stopped') {
-                status = 128 + system.Signal.SIGTSTP;
+                status = signalExitCode(system.Signal.SIGTSTP);
                 continue;
             }
             status = statusOf(entry.jobs[entry.jobs.length - 1]!.result!);
