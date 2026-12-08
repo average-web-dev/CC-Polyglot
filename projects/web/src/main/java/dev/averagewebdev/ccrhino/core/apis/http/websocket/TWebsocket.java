@@ -60,7 +60,7 @@ public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient 
                 environment.queueEvent(CoreEvents.WebsocketMessage.text(id, address, e.getDataAsString()));
             }
         });
-        client.onClose(e -> close(e.getCode(), e.getReason()));
+        client.onClose(e -> serverClose(e.getCode(), e.getReason()));
     }
 
     @Override
@@ -98,7 +98,19 @@ public class TWebsocket extends Resource<TWebsocket> implements WebsocketClient 
         if (tryClose()) environment.queueEvent(new CoreEvents.WebsocketFailure(id, address, message));
     }
 
-    void close(int status, String reason) {
+    @Override
+    public void close(int status, String reason) {
+        var websocket = this.websocket;
+        if (websocket == null || isClosed()) return;
+        // The browser runs the closing handshake; its close event ends up in serverClose.
+        if (status < 0) {
+            websocket.close();
+        } else {
+            websocket.close(status, reason);
+        }
+    }
+
+    void serverClose(int status, String reason) {
         if (!tryClose()) return;
 
         environment.queueEvent(new CoreEvents.WebsocketClosed(id, address, Strings.isNullOrEmpty(reason) ? null : reason, status < 0 ? null : status));

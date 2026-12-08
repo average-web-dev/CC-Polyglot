@@ -16,6 +16,7 @@ import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame
 import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame
 import io.netty.handler.codec.http.websocketx.WebSocketFrame
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolConfig
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler.HandshakeComplete
 import io.netty.handler.codec.http.websocketx.extensions.compression.WebSocketServerCompressionHandler
@@ -59,8 +60,11 @@ class HttpServer(
     }
 
     companion object {
-        /** Runs a small HTTP server to run alongside [TestHttpApi] */
-        fun runServer(run: (server: HttpServer) -> Unit) {
+        /**
+         * Runs a small HTTP server to run alongside [TestHttpApi]. With [closeWebsocket] false, the server never
+         * answers a websocket close frame.
+         */
+        fun runServer(closeWebsocket: Boolean = true, run: (server: HttpServer) -> Unit) {
             val workerGroup: EventLoopGroup = NioEventLoopGroup(2)
             val activeConnections = mutableSetOf<Channel>()
             val stats = ServerStats()
@@ -77,7 +81,15 @@ class HttpServer(
                                 p.addLast(HttpObjectAggregator(8192))
                                 p.addLast(HttpServerHandler(stats))
                                 p.addLast(WebSocketServerCompressionHandler())
-                                p.addLast(WebSocketServerProtocolHandler("/ws", null, true))
+                                p.addLast(
+                                    WebSocketServerProtocolHandler(
+                                        WebSocketServerProtocolConfig.newBuilder()
+                                            .websocketPath("/ws")
+                                            .allowExtensions(true)
+                                            .handleCloseFrames(closeWebsocket)
+                                            .build(),
+                                    ),
+                                )
                                 p.addLast(WebSocketFrameHandler(activeConnections, stats))
                             }
                         },
@@ -236,6 +248,8 @@ private class WebSocketFrameHandler(private val activeConnections: MutableSet<Ch
             }
         } else if (frame is BinaryWebSocketFrame) {
             ctx.channel().writeAndFlush(BinaryWebSocketFrame(frame.content().retain()))
+        } else if (frame is CloseWebSocketFrame) {
+            // Only reached when the protocol handler does not answer close frames: ignore them.
         } else {
             throw UnsupportedOperationException("unsupported frame type: ${frame.javaClass.name}")
         }
