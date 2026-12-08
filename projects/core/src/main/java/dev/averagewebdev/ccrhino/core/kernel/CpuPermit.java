@@ -1,0 +1,60 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.core.kernel;
+
+import java.util.concurrent.Semaphore;
+
+/**
+ * The right to run JS on a computer: its slot of the {@code ComputerThread} budget. One process holds it at a time; a
+ * process takes it before it runs JS and gives it up while it is blocked (a sleep, a peripheral call, waiting for
+ * input), so another process of the computer can run meanwhile. Waiters get it in order (fair).
+ * <p>
+ * The {@link Watchdog} reads who holds it since when. On Rhino the whole computer runs on one thread per event, so the
+ * {@link Kernel} holds it as the root process around each event; with a thread per process (Phase 18.2) each process
+ * takes it itself.
+ */
+public final class CpuPermit {
+    /** {@link #holder()} when nobody holds the permit. */
+    public static final int NONE = -1;
+
+    private final Semaphore semaphore = new Semaphore(1, true);
+    private volatile int holder = NONE;
+    private volatile long since;
+
+    /** Wait for the permit, then hold it for {@code pid}. */
+    public void acquire(int pid) throws InterruptedException {
+        semaphore.acquire();
+        taken(pid);
+    }
+
+    /** Take the permit for {@code pid} if it is free. */
+    public boolean tryAcquire(int pid) {
+        if (!semaphore.tryAcquire()) return false;
+        taken(pid);
+        return true;
+    }
+
+    private void taken(int pid) {
+        since = System.nanoTime();
+        holder = pid;
+    }
+
+    /** Give the permit up; {@code pid} must hold it. */
+    public void release(int pid) {
+        if (holder != pid) throw new IllegalStateException("Process " + pid + " does not hold the CPU permit (" + holder + " does)");
+        holder = NONE;
+        semaphore.release();
+    }
+
+    /** The process holding the permit, or {@link #NONE}. */
+    public int holder() {
+        return holder;
+    }
+
+    /** When the current holder took the permit ({@link System#nanoTime()}). */
+    public long heldSince() {
+        return since;
+    }
+}

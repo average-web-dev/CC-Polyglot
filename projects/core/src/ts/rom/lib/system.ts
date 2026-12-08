@@ -16,14 +16,14 @@
 //
 // The bus is the native `internal/events`: a listener belongs to the thread that added it and goes away with its program;
 // `emit` calls the listeners at once (Node semantics), and those of the calling thread may block. `processStart` /
-// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table itself is internal/tty's; it is loaded on first use, so the bios
-// can use `system` before the ROM's job control exists.
+// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table is the
+// kernel's (`internal/kernel`, Phase 18.1).
 
 import native from 'internal/system';
 import bus from 'internal/events';
+import kernel from 'internal/kernel';
 import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
 import { busName } from '/rom/lib/internal/event_names';
-import type * as Jobs from '/rom/lib/internal/tty';
 
 export const startTimer = native.startTimer;
 export const cancelTimer = native.cancelTimer;
@@ -56,20 +56,13 @@ export function gameDate(): Date {
     return new Date(native.epoch('ingame') - 86400000);
 }
 
-function jobs(): typeof Jobs {
-    return require('/rom/lib/internal/tty') as typeof Jobs;
-}
-
 export function processes(): ProcessInfo[] {
-    let table = jobs();
-    return table.processes().map(table.infoOf);
+    return kernel.list();
 }
 
 export function process(pid: number): ProcessInfo | undefined {
     validateInteger(pid, 'pid');
-    let table = jobs();
-    let job = table.processOf(pid);
-    return job === undefined ? undefined : table.infoOf(job);
+    return kernel.info(pid);
 }
 
 /** The signals, by name, with their numbers on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */

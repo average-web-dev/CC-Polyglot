@@ -13,7 +13,7 @@ import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
-import dev.averagewebdev.ccrhino.core.engine.JSMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.methods.PeripheralMethod;
 import dev.averagewebdev.ccrhino.impl.AbstractCCRhinoAPI;
@@ -51,7 +51,7 @@ public final class ServerContext {
     private static final LevelResource FOLDER = new LevelResource(CCRhinoAPI.MOD_ID);
 
     @VisibleForTesting
-    public static IMachine.Factory machineFactory = JSMachine::new;
+    public static IMachine.Factory machineFactory = MachineEngines.selected();
 
     private static @Nullable ServerContext instance;
 

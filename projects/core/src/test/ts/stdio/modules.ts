@@ -188,7 +188,7 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
 // The native modules are for ROM library code only (#78): a program (this test is one) does not find them, whichever
 // require it uses, while the ROM's own libraries still do.
 const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
-    'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async'];
+    'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async', 'internal/kernel'];
 const globalRequires: [string, typeof require][] = [
     ['eval', (0, eval)('require') as typeof require],
     ['new Function', new Function('return require')() as typeof require],

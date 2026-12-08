@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.function.Supplier;
 
 /**
  * Node.js-inspired event loop for the JS runtime, with green threads.
@@ -162,8 +163,8 @@ public final class EventLoop {
     // Work of stopped threads (job control), in the order it became due (see suspend)
     private final ArrayDeque<Held> held = new ArrayDeque<>();
 
-    // Set once the ROM delivers terminate (Ctrl+C) itself, as a signal (see handleSignals)
-    private boolean signalsHandled = false;
+    // The ROM's structured clone (internal/kernel.setCloner): how event arguments reach another process
+    private @Nullable Callable cloner;
 
     // Nesting depth of generator resumptions and promise jobs: JS running there is entered from Java and cannot block.
     private int generatorDepth = 0;
@@ -316,16 +317,55 @@ public final class EventLoop {
         post(root, fn);
     }
 
-    /**
-     * The ROM delivers {@code terminate} (Ctrl+C) itself, as {@code SIGINT} to a TTY's foreground process group: from
-     * now on {@link #terminate} is not applied to the event any more (it only reaches its listeners).
-     */
-    void handleSignals() {
-        signalsHandled = true;
+    /** The kernel process the currently running JS belongs to (0: the root process). */
+    int currentPid() {
+        return currentThread().pid();
     }
 
-    boolean signalsHandled() {
-        return signalsHandled;
+    /**
+     * The running thread where the kernel process {@code pid} starts: the outermost one that carries the pid itself
+     * (see {@link JSThread#pid}), or {@code null}.
+     */
+    @Nullable JSThread threadOfPid(int pid) {
+        return pid <= 0 ? null : findPid(root, pid);
+    }
+
+    private static @Nullable JSThread findPid(JSThread thread, int pid) {
+        if (thread.pid == pid && thread.state == JSThread.State.RUNNING) return thread;
+        for (var child : thread.children) {
+            var found = findPid(child, pid);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Fail the running (non-root) thread {@code thread} with {@code error}, as if its main code had thrown it. */
+    void failThread(JSThread thread, Object error) {
+        if (thread.isRoot() || thread.state != JSThread.State.RUNNING) return;
+        threadFailed(thread, error);
+    }
+
+    /** The structured clone event arguments take to another process ({@code internal/kernel.setCloner}). */
+    void setCloner(@Nullable Callable cloner) {
+        this.cloner = cloner;
+    }
+
+    /**
+     * {@code args} as the process {@code to} gets them from the process {@code from}: the same values within a process,
+     * a structured clone (of the whole argument list, so values shared between arguments stay shared) across processes.
+     * Without a cloner (an engine without the ROM) the values are shared.
+     */
+    Object[] argsFor(Context cx, Scriptable scope, int from, int to, Object[] args) {
+        var cloner = this.cloner;
+        if (cloner == null || from == to || args.length == 0) return args;
+        var copy = cloner.call(cx, scope, scope, new Object[]{ cx.newArray(scope, args) });
+        return copy instanceof Scriptable array ? cx.getElements(array) : args;
+    }
+
+    /** The structured clone of the argument array {@code args} (one JS array), for {@code system.emit}'s JS. */
+    Object cloneArgs(Context cx, Scriptable scope, Object args) {
+        var cloner = this.cloner;
+        return cloner == null ? args : cloner.call(cx, scope, scope, new Object[]{ args });
     }
 
     /**
@@ -757,7 +797,7 @@ public final class EventLoop {
                 if (!owner.isRoot() && owner.state == JSThread.State.RUNNING) {
                     threadFailed(owner, error);
                 } else {
-                    var r = emit(cx, scope, UNHANDLED_REJECTION_EVENT, new Object[]{ error });
+                    var r = emit(cx, scope, UNHANDLED_REJECTION_EVENT, () -> new Object[]{ error });
                     if (r.isError()) return r;
                 }
             }
@@ -835,11 +875,15 @@ public final class EventLoop {
 
     /**
      * Invoke the {@code system.on} listeners for a queued {@code event}, each as a strand of the thread that registered
-     * it. Each is entered from the event loop, so it may block. See {@link #dispatchNow} for synchronous delivery.
+     * it. Each is entered from the event loop, so it may block. {@code convert} makes the JS arguments: once for each
+     * process that listens. See {@link #dispatchNow} for synchronous delivery.
      */
-    MachineResult emit(Context cx, Scriptable scope, String event, Object[] jsArgs) {
+    MachineResult emit(Context cx, Scriptable scope, String event, Supplier<Object[]> convert) {
+        // Each process gets its own JS values of the event's arguments: processes share no objects (Phase 18).
+        var perProcess = new HashMap<Integer, Object[]>();
         for (var entry : emitter.take(event)) {
             if (entry.owner().isDead()) continue;
+            var jsArgs = perProcess.computeIfAbsent(entry.owner().effective().pid(), pid -> convert.get());
             var r = run(cx, scope, new Strand(entry.owner(), false),
                 () -> cx.callFunctionWithContinuations(entry.fn(), scope, jsArgs), null, null, true);
             if (r.isError()) return r;
@@ -860,15 +904,20 @@ public final class EventLoop {
      * listener of an unrelated thread fails that thread, exactly as in normal dispatch, and the remaining listeners
      * still run.
      *
+     * <p>Listeners of another process than the caller's get a structured clone of the arguments (see {@link #argsFor}).
+     *
      * @return Whether there were listeners (of running threads) for the event.
      */
-    boolean dispatchNow(Context cx, Scriptable scope, String event, Object[] jsArgs) {
+    boolean dispatchNow(Context cx, Scriptable scope, String event, Object[] callerArgs) {
         var any = false;
+        var from = currentPid();
+        var perProcess = new HashMap<Integer, Object[]>();
         for (var entry : emitter.take(event)) {
             if (entry.owner().isDead()) continue;
             any = true;
             var owner = entry.owner().effective();
             var caller = currentThread();
+            var jsArgs = perProcess.computeIfAbsent(owner.pid(), to -> argsFor(cx, scope, from, to, callerArgs));
             if (owner.isSuspended() && !isSelfOrAncestor(owner, caller)) {
                 holdCall(cx, scope, owner, entry.fn(), jsArgs);
                 continue;
@@ -899,13 +948,22 @@ public final class EventLoop {
      *   owner, from Java: like normal dispatch, it cannot block (it gets the usual "cannot be used inside callbacks
      *   run by native code" error) and an error fails its owner instead of reaching the caller.</li>
      * </ul>
+     * <p>When listeners of other processes than the caller's are among them, the array has a property {@code copy}: per
+     * listener the pid whose structured clone of the arguments it gets, or -1 for the caller's own values.
      */
     Scriptable emitPlan(Context cx, Scriptable scope, String event) {
         var caller = currentThread();
+        var callerPid = caller.pid();
         var listeners = new ArrayList<Object>();
+        var copies = new ArrayList<Object>();
+        var copying = false;
         for (var entry : emitter.take(event)) {
             if (entry.owner().isDead()) continue;
             var owner = entry.owner().effective();
+            var ownerPid = owner.pid();
+            var copy = cloner != null && ownerPid != callerPid;
+            copying |= copy;
+            copies.add(copy ? ownerPid : -1);
             if (isSelfOrAncestor(owner, caller)) {
                 listeners.add(entry.fn());
             } else {
@@ -914,7 +972,9 @@ public final class EventLoop {
                 listeners.add(foreign);
             }
         }
-        return cx.newArray(scope, listeners.toArray());
+        var plan = cx.newArray(scope, listeners.toArray());
+        if (copying) ScriptableObject.putProperty(plan, "copy", cx.newArray(scope, copies.toArray()));
+        return plan;
     }
 
     /** A listener of a thread unrelated to the caller of {@code system.emit}: see {@link #emitPlan}. */

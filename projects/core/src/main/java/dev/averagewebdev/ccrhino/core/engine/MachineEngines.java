@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.core.engine;
+
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Locale;
+
+/**
+ * The JS engines a computer can run on, chosen by the system property {@value #PROPERTY} while there is more than one
+ * (Phase 18): {@code rhino} (the default). GraalJS joins in Phase 18.2.
+ */
+public final class MachineEngines {
+    private static final Logger LOG = LoggerFactory.getLogger(MachineEngines.class);
+
+    /** The system property naming the engine. */
+    public static final String PROPERTY = "cc-rhino.engine";
+
+    /** Mozilla Rhino, one context for every process of a computer. */
+    public static final String RHINO = "rhino";
+
+    private MachineEngines() {
+    }
+
+    /** The factory of the engine {@value #PROPERTY} names. */
+    public static IMachine.Factory selected() {
+        return byName(System.getProperty(PROPERTY));
+    }
+
+    /** The factory of the engine {@code name} ({@code null}: the default). An unknown name is logged and Rhino used. */
+    public static IMachine.Factory byName(@Nullable String name) {
+        var engine = name == null || name.isBlank() ? RHINO : name.trim().toLowerCase(Locale.ROOT);
+        if (!engine.equals(RHINO)) {
+            LOG.error("Unknown JS engine '{}' ({}); using {}", name, PROPERTY, RHINO);
+        }
+        return JSMachine::new;
+    }
+}

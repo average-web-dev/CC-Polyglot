@@ -42,7 +42,7 @@ const expected: Record<string, [string, string[]]> = {
     '/rom/lib/internal/tty': ['object', ['CATCHABLE', 'CSI', 'Job', 'console', 'continueBackground', 'continueForeground',
         'createJob', 'createVirtual', 'current', 'cursorColumn', 'exitCodeOf', 'foreground', 'formatError', 'handleSignals',
         'inUse', 'infoOf', 'kill', 'killGroup', 'processOf', 'processes', 'requestExit', 'root', 'run', 'runForeground',
-        'setForeground', 'signalName', 'signalOf', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait', 'waitAll',
+        'setForeground', 'signalName', 'signalOf', 'signalsChanged', 'start', 'terminal', 'ttyOf', 'ttyStdio', 'wait', 'waitAll',
         'waitForeground']],
     '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'PipeReadStream', 'PipeWriteStream',
         'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],

@@ -34,8 +34,8 @@ import org.mozilla.javascript.*;
  *   program's thread tree ({@link EventLoop#suspend}, {@code SIGSTOP} / {@code SIGCONT}), {@code isStopped(context)};
  *   {@code post(context, fn) → boolean} runs {@code fn} soon as a strand of the program's thread (it may block; signal
  *   handlers, service work); {@code postRoot(fn)} does so in the root thread (threads it spawns outlive the caller,
- *   e.g. the service manager); {@code handleSignals()} tells the engine that the ROM delivers {@code terminate} (Ctrl+C)
- *   itself ({@link EventLoop#handleSignals}).</li>
+ *   e.g. the service manager). The ROM's job control reaches these through the kernel ({@code internal/kernel},
+ *   {@code RhinoProcess}); Ctrl+C / Ctrl+Z as signals are the kernel's ({@code internal/kernel.handleSignals()}).</li>
  * </ul>
  */
 final class JSLoopModule {
@@ -159,10 +159,6 @@ final class JSLoopModule {
                 throw ScriptRuntime.typeError("bad argument #1 (function expected, got " + typeOf(args, 0) + ")");
             }
             eventLoop.postRoot(fn);
-            return Undefined.instance;
-        }));
-        put(cx, scope, module, new NativeFunction("handleSignals", (c, s, args) -> {
-            eventLoop.handleSignals();
             return Undefined.instance;
         }));
         put(cx, scope, module, new NativeFunction("setContext", (c, s, args) -> {

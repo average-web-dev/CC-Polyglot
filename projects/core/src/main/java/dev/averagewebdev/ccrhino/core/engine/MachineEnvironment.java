@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
@@ -29,6 +30,8 @@ import org.jspecify.annotations.Nullable;
  *                     run even if no CC event arrives. The implementation should enqueue a synthetic tick event so
  *                     the machine's {@code handleEvent} is called again soon. No-op for non-JS runtimes.
  * @param timers       The computer's game-tick timers, used by the JS timers ({@code setTimeout} &amp; co.).
+ * @param kernel       The computer's kernel, which owns the process model (Phase 18.1): the machine hosts its processes
+ *                     and routes input through it.
  * @see IMachine.Factory
  */
 public record MachineEnvironment(
@@ -40,6 +43,7 @@ public record MachineEnvironment(
     String hostString,
     @Nullable FileSystem fileSystem,
     Runnable scheduleTick,
-    MachineTimers timers
+    MachineTimers timers,
+    Kernel kernel
 ) {
 }
