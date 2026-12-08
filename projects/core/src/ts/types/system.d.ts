@@ -107,7 +107,10 @@ interface SystemModule extends SystemAPI {
      * Call every listener of an event of your own synchronously, in registration order (Node's
      * `EventEmitter.emit`); returns whether it had listeners. Native events (EventMap) are fired by the computer
      * alone (`ERR_RESERVED_EVENT`). Listeners of the calling thread run as part of the caller and may block; an error
-     * they throw is thrown from `emit`.
+     * they throw is thrown from `emit`. Listeners of the calling program get the arguments themselves; listeners of
+     * other programs get a structured clone (as `postMessage` does: changing it does not reach the emitter, frozen
+     * objects arrive unfrozen), and a value that cannot be cloned (a function) throws a `DataCloneError` before any
+     * listener runs.
      */
     emit: EventsAPI['emit'];
 }

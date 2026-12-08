@@ -154,8 +154,6 @@ interface InternalLoopModule {
     post(context: unknown, fn: () => void): boolean;
     /** Run `fn` soon in the root thread: threads it spawns belong to the computer, not to the calling program. */
     postRoot(fn: () => void): void;
-    /** The ROM delivers `terminate` (Ctrl+C) as SIGINT itself: the engine stops making blocked calls throw. */
-    handleSignals(): void;
 }
 
 /** ROM library code only (`/rom/lib`): programs cannot require it (#78). */

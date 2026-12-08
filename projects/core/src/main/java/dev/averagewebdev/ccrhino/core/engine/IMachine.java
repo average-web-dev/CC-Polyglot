@@ -4,13 +4,20 @@
 
 package dev.averagewebdev.ccrhino.core.engine;
 
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
+import dev.averagewebdev.ccrhino.core.kernel.ProcessRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Represents a machine which executes computer programs. The only current implementation is {@link JSMachine}.
+ * The engine's host of one computer: it boots the bios as the root process and delivers events to the computer's
+ * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
+ * {@link ProcessRuntime} per process (Phase 18.1).
+ * <p>
+ * Implementations: {@link JSMachine} (Rhino: one context for every process). The engine is chosen by
+ * {@link MachineEngines#selected()}.
  */
 public interface IMachine {
     /**

@@ -13,7 +13,7 @@ import dev.averagewebdev.ccrhino.core.computer.computerthread.ComputerScheduler;
 import dev.averagewebdev.ccrhino.core.computer.computerthread.ComputerThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadScheduler;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.NoWorkMainThreadScheduler;
-import dev.averagewebdev.ccrhino.core.engine.JSMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -239,7 +239,7 @@ public final class ComputerContext {
                 environment,
                 computerScheduler == null ? new ComputerThread(1) : computerScheduler,
                 mainThreadScheduler == null ? new NoWorkMainThreadScheduler() : mainThreadScheduler,
-                machineFactory == null ? JSMachine::new : machineFactory,
+                machineFactory == null ? MachineEngines.selected() : machineFactory,
                 ApiMethodSupplier.create(genericMethods == null ? List.of() : genericMethods),
                 PeripheralMethodSupplier.create(genericMethods == null ? List.of() : genericMethods)
             );

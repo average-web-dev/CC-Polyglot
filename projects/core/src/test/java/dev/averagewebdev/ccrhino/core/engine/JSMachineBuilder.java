@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
@@ -52,6 +53,7 @@ final class JSMachineBuilder {
     };
     private MachineTimers timers = MachineTimers.NONE;
     private boolean restrictInternal = false;
+    private Kernel kernel = new Kernel();
     private final List<IComputerAPI> apis = new ArrayList<>();
     private final Map<Object, Map<String, ApiMethod>> methods = new HashMap<>();
 
@@ -77,6 +79,11 @@ final class JSMachineBuilder {
     }
 
     /** The game-tick timers behind {@code setTimeout} &amp; co. (see {@link MachineEnvironment#timers()}). */
+    JSMachineBuilder kernel(Kernel kernel) {
+        this.kernel = kernel;
+        return this;
+    }
+
     JSMachineBuilder timers(MachineTimers timers) {
         this.timers = timers;
         return this;
@@ -143,7 +150,7 @@ final class JSMachineBuilder {
         };
 
         var env = new MachineEnvironment(
-            context, MetricsObserver.discard(), timeout, apis, supplier, "test", fileSystem, scheduleTick, timers);
+            context, MetricsObserver.discard(), timeout, apis, supplier, "test", fileSystem, scheduleTick, timers, kernel);
         var stream = new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
         return new JSMachine(env, stream, restrictInternal);
     }

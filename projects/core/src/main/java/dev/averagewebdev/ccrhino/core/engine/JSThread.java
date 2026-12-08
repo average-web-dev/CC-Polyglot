@@ -58,6 +58,11 @@ final class JSThread {
     @Nullable Object context;
     /** The TTY the program in this thread runs on (set with the context; 0 = none), for routing Ctrl+C. */
     int terminal;
+    /**
+     * The kernel process this thread runs ({@code internal/kernel.attach}), inherited like the {@link #context}; -1:
+     * none of its own (see {@link #pid()}).
+     */
+    int pid = -1;
     /** The STOPPED state of job control: set while the thread is stopped (see {@link #isSuspended()}). */
     boolean stopped;
     /** How many event deliveries the event loop holds back for this thread while it is stopped. */
@@ -138,6 +143,14 @@ final class JSThread {
         return 0;
     }
 
+    /** The kernel process of this thread: its own, or the nearest ancestor's (0, the root process, if none). */
+    int pid() {
+        for (var thread = this; thread != null; thread = thread.parent) {
+            if (thread.pid >= 0) return thread.pid;
+        }
+        return 0;
+    }
+
     /** The context of this thread: its own, or the nearest ancestor's. */
     @Nullable Object context() {
         for (var thread = this; thread != null; thread = thread.parent) {
@@ -154,9 +167,11 @@ final class JSThread {
         newParent.children.remove(this);
         var inherited = context();
         var inheritedTerminal = terminal();
+        var inheritedPid = pid();
         for (var child : children) {
             if (child.context == null) child.context = inherited;
             if (child.terminal == 0) child.terminal = inheritedTerminal;
+            if (child.pid < 0) child.pid = inheritedPid;
             child.parent = newParent;
             newParent.children.add(child);
         }

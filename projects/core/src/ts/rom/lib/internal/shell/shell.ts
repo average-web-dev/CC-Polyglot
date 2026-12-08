@@ -239,7 +239,10 @@ export class Shell {
                 stages.push({ kind: 'job', job, resolved, args, opened });
             }
         } catch (error: unknown) {
-            for (let stage of stages) closeAll(stage.opened);
+            for (let stage of stages) {
+                closeAll(stage.opened);
+                if (stage.kind === 'job') tty.discardJob(stage.job);
+            }
             throw error;
         }
 
@@ -247,9 +250,17 @@ export class Shell {
         for (let stage of stages) if (stage.kind === 'job') jobs.push(stage.job);
         let terminal = self.tty;
         if (!background && this.interactive && pgid !== undefined && terminal !== null) tty.setForeground(terminal, pgid);
-        for (let stage of stages) {
+        for (let [index, stage] of stages.entries()) {
             if (stage.kind !== 'job') continue;
-            tty.start(stage.job, stage.resolved, stage.args);
+            try {
+                tty.start(stage.job, stage.resolved, stage.args);
+            } catch (error: unknown) {
+                for (let rest of stages.slice(index)) {
+                    closeAll(rest.opened);
+                    if (rest.kind === 'job') tty.discardJob(rest.job);
+                }
+                throw error;
+            }
             let { job, opened } = stage;
             for (let output of opened) {
                 if (output instanceof PipeWriteStream) output.onBrokenPipe = () => tty.kill(job, 'SIGPIPE');

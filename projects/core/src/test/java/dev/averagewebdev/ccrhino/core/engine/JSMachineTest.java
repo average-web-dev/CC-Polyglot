@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.engine;
 
 import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.methods.NamedMethod;
@@ -44,7 +45,7 @@ class JSMachineTest {
 
     private static JSMachine machineWith(String js) throws Exception {
         InputStream bios = new ByteArrayInputStream(js.getBytes(StandardCharsets.UTF_8));
-        var env = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), NO_TIMEOUT, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE);
+        var env = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), NO_TIMEOUT, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE, new Kernel());
         return new JSMachine(env, bios);
     }
 
@@ -91,7 +92,7 @@ class JSMachineTest {
         };
 
         InputStream bios = new ByteArrayInputStream("while(true){}".getBytes(StandardCharsets.UTF_8));
-        var env = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), timeout, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE);
+        var env = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), timeout, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE, new Kernel());
         var machine = new JSMachine(env, bios);
         try {
             var result = machine.handleEvent(null, null);
@@ -110,7 +111,7 @@ class JSMachineTest {
         };
 
         var bios2 = new ByteArrayInputStream("while(true){}".getBytes(StandardCharsets.UTF_8));
-        var env2 = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), timeout, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE);
+        var env2 = new MachineEnvironment(NO_CONTEXT, MetricsObserver.discard(), timeout, List.of(), NO_METHODS, "test", null, () -> {}, MachineTimers.NONE, new Kernel());
         var machine2 = new JSMachine(env2, bios2);
         try {
             var result = machine2.handleEvent(null, null);

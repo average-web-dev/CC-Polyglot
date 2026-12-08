@@ -1240,14 +1240,127 @@ prototype is on `experiment/graaljs-mod` (f6c024598). All four gates are **go**;
     They are re-checked in 18.6.
 
 ### 18.1 — Kernel and machine interface
-- [ ] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
-  `cc-rhino.engine` while both exist.
-- [ ] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
-- [ ] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing.
-- [ ] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
-- [ ] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
-  blocking calls.
-- [ ] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only.
+
+**Design (2026-12-08).** 18.1 is engine-neutral: the kernel and the runtime interface are built and tested on today's
+Rhino engine, where every process still lives in the computer's single context as a job (a thread tree). The kernel
+becomes the owner of the process model; the Rhino machine is its first runtime.
+
+Layers:
+
+```
+ComputerExecutor ──▶ Kernel (core.kernel, one per computer, engine-neutral)
+                       ├─ process table: KernelProcess by pid, sessions, process groups, TTY control
+                       ├─ signals: Signal (numbers, names, messages, default actions), kill / killGroup, Ctrl+C / Ctrl+Z
+                       ├─ CpuPermit (the computer's ComputerThread slot) and Watchdog (soft / hard per process)
+                       └─ IMachine (the engine's host of this computer) ──▶ ProcessRuntime (one per process)
+```
+
+- `IMachine` keeps its role towards the executor's event loop (`handleEvent`, `close`), but it is now *the engine's
+  host* for one computer: it boots the bios as the root process (pid 0) and delivers events, and hands the kernel one
+  `ProcessRuntime` per process. The executor talks to the `Kernel` (`handleEvent`, `close`, `printExecutionState`),
+  which wraps the machine. The machine gets the kernel through `MachineEnvironment.kernel()`.
+  - Rhino (now): `JSMachine` is the host, with one context for every process. A process's runtime is a `RhinoProcess`:
+    the job's thread tree in that context, found by the pid its thread carries (`JSThread.pid`, set by
+    `internal/kernel.attach(pid)`, inherited like the thread context).
+  - GraalJS (18.2): the host owns the shared `Engine`; each process's runtime is a context on its own virtual thread.
+- The engine is chosen by the system property `cc-rhino.engine` (`MachineEngines.selected()`; `rhino`, the default,
+  is the only value until 18.2 adds `graaljs`; an unknown value is logged as an error and Rhino is used).
+  `ServerContext.machineFactory` and `ComputerContext.Builder` default to it; the gametests' `ManagedComputers` keeps
+  its own factory.
+
+`ProcessRuntime` (per process; every method is called by the kernel, inside the engine — on Rhino while the
+computer's context is entered):
+
+| Method | Meaning | Rhino (18.1) | GraalJS (18.2) |
+|---|---|---|---|
+| `terminate(signal)` → `boolean` | Default action of a terminating signal: end the process at once, exit code 128 + n. `false`: nothing runs yet (the kernel keeps the signal pending until `attach`). | `EventLoop.failContext` on the job's thread, with an `Error(signal.message)` carrying `__ccSignal`; when the caller is that process, the error is also thrown to unwind it. | Post an end task; `interrupt` if busy. |
+| `stop()` / `resume()` | `SIGSTOP` / `SIGTSTP` / `SIGCONT` | `EventLoop.suspend` / `resumeThread` (a self-stopping program holds in the ROM, as today) | The loop holds its queue. |
+| `signal(signal)` | Run the process's own listeners (`process.on('SIGTERM')`) | `EventLoop.post` of the ROM's signal dispatcher into the job's thread | A loop task. |
+| `interrupt()` | Watchdog soft: abort the running JS of this process only | Ends the job with `Error("Too long without yielding")`; not scheduled on Rhino, where the computer-wide `TimeoutState` + safepoint stay the watchdog | `Context.interrupt` |
+| `close()` | Watchdog hard: end at once, no listeners | `terminate(SIGKILL)`; not scheduled on Rhino (a hard abort closes the machine, as today) | `Context.close(true)` |
+
+What moves from TypeScript (`internal/tty`) into Java (`core.kernel`):
+- The process table: `KernelProcess` (pid, ppid, pgid, sid, argv, cwd, tty, state `running` / `stopped`, service,
+  startTime, plus `background` and the signals the process catches); pid allocation; the rules of `createJob`
+  (session, own group, join a group, joining the session that already controls a TTY); TTY control (session and
+  foreground process group per TTY, how many processes use a TTY → `inUse`, released when the last one ends).
+- Signals: `Signal` (numbers, Node's names, the messages a shell prints, catchable or not, the default action:
+  terminate / stop / continue), `kill` / `killGroup` (the caller last), the pending signal of a process that has not
+  attached yet, and the Ctrl+C / Ctrl+Z routing: once the OS called `handleSignals()`, the kernel turns `terminate`
+  (the TTY id; 0 = the visible console) and `tty_suspend` into `SIGINT` / `SIGTSTP` for the TTY's foreground group.
+  The machine calls `Kernel.routeInput(event, args)` before it dispatches an event.
+
+What stays in TypeScript until 18.5 (each process's own JS state, which in 18.2 lives inside its own context
+anyway): the `Job` object with the streams, `process.on('exit' | signal)` listeners, TTY modes, waiters; `start` /
+`supervise` / `emitExit` / `waitForeground`; the `process_start` / `process_end` / `tty_released` events (emitted by
+the ROM from the kernel's answers). `Job`'s table fields (`pgid`, `sid`, `ppid`, `cwd`, `argv`, `service`, `stopped`,
+`background`) read and write the kernel.
+
+The native module **`internal/kernel`** (ROM library code only, #78; types hand-written in
+`src/ts/types/kernel.d.ts`; non-blocking; the calling process is the caller's pid, never an argument):
+
+| Function | |
+|---|---|
+| `spawn({ argv, cwd, session?: { tty }, group?, pgid?, background? })` → `ProcessInfo` | A child of the calling process (see `createJob`), created but not started (not listed, cannot be signalled). A start that fails discards it with `exit(pid)` (the ROM's `discardJob`), which also gives up the TTY its new session took. |
+| `start(pid)` | It starts: in the table from now on, a user of its TTY. |
+| `self()` → pid | The calling process (0 = the root: bios, OS). |
+| `attach(pid)` | Bind the calling thread to the process (Rhino: `JSThread.pid`); throws the signal it was killed with before it ran. |
+| `exiting(pid)` | Its code has ended: bind the calling thread to run its `'exit'` listeners. It is no longer stopped, a pending signal is dropped; from now on only signals it does not catch that end a process reach it (they end the listeners) and none is kept pending. |
+| `exit(pid)` → tty id or −1 | The process has ended: out of the table; the TTY id when that released it. |
+| `info(pid)` / `list()` | `ProcessInfo` snapshots (pid order); `undefined` for an unknown pid. |
+| `pids()` / `pgid(pid)` / `isStopped(pid)` / `isBackground(pid)` | Cheap reads for the ROM's hot paths. |
+| `setCwd` / `setArgv` / `setService` / `setBackground` (pid, value) | Table updates. |
+| `catchSignal(pid, signal, flag)` | Whether the process listens to `signal` (decides the default action). |
+| `kill(pid, signal)` / `killGroup(pgid, signal)` → boolean | Send a signal (number or name). |
+| `foreground(tty)` / `setForeground(tty, pgid)` / `inUse(tty)` / `acceptsInput(tty, pid)` | TTY control (tcgetpgrp / tcsetpgrp; only the foreground group reads the TTY). |
+| `handleSignals()` | Ctrl+C / Ctrl+Z become signals (the OS's init). |
+| `onSignal(fn(pid, name, number))`, `onStateChange(fn(pid))`, `setCloner(fn)` | ROM hooks, set once: the dispatcher of signal listeners, the waiters of stop / continue / end, the structured clone of cross-process events. |
+| `signals()` / `signalOf(error)` | The signal table (`{ name, number, message, catchable }`); the signal an error ended a process with. |
+
+Event routing per process (decided: **18.1 already copies on Rhino**). A process never sees another process's
+objects, as in 18.2 (where it cannot):
+- A queued native event is converted to JS once per receiving process, not once for the computer.
+- `system.emit` passes its arguments by reference to listeners of the calling process (Node semantics) and as
+  structured clones (the ROM's `structuredClone`, registered with `setCloner`) to listeners of every other process. A
+  value that cannot be cloned (a function, a native object) throws `DataCloneError` from `emit`, as `postMessage`
+  does: the clones for every listening process are made before any listener is taken (`once` listeners stay) or
+  runs. Same for `system/promises.emit` and Java's `fireNow` (one conversion per process). `dgram.send` clones its
+  message up front on every path (loopback and modems), so an uncloneable message fails the send with
+  `DataCloneError` whether or not another program listens. Without a cloner
+  (engine tests without the ROM) references are passed as before.
+- Behaviour change, documented in `system.d.ts`: a listener in another program gets a copy, so mutating it does not
+  reach the emitter, and frozen objects arrive unfrozen.
+
+CPU permit and watchdog. `CpuPermit` is a fair one-holder lock per computer (the computer's `ComputerThread` slot):
+a process `acquire`s it before running JS and `release`s it while blocked, and the kernel knows who holds it since
+when. `Watchdog.check(now)` gives the holder `interrupt()` after the soft budget (`TimeoutState.TIMEOUT`) and
+`close()` after the hard one (+ `ABORT_TIMEOUT`), and the kernel ends only that process (`SIGKILL`). On Rhino one
+thread runs the whole computer per event: the machine holds the permit for each `handleEvent` as the root process,
+and the watchdog's job is done by `TimeoutState` + the safepoint (`JSAbort`), computer-wide as today. Both classes are
+unit-tested against fake runtimes; 18.2 runs the watchdog per virtual thread.
+
+Defaults taken (no user decision needed):
+- Copy now (above), so the behaviour change lands on the engine we know, before the engine switch.
+- The kernel emits no events itself in 18.1; the ROM still emits `process_start` / `process_end` / `tty_released`.
+- `process.argv` assigned anew is mirrored into the kernel; changed in place (`push`) it is not (`ps` shows the
+  argv the process was started with).
+- pid 0 is the root process (bios + OS) and cannot be signalled; pids grow and are not reused.
+
+Left for 18.2: the GraalJS host and runtime, a loop per process, the watchdog and permit on virtual threads, a kernel
+event queue per process (instead of the shared bus), `waitpid` as a parking call.
+
+- [x] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
+  `cc-rhino.engine` while both exist. (`Kernel`, `ProcessRuntime`, `RhinoProcess`, `MachineEngines`.)
+- [x] A Java process table (pid, ppid, pgid, sid, argv, cwd, tty, state, service), moved from `internal/tty`.
+  (`KernelProcess`, native `internal/kernel`; `KernelTest`, `stdio/kernel.ts`.)
+- [x] Signals and their default actions, foreground group per TTY, Ctrl+C / Ctrl+Z routing. (`Signal`,
+  `Kernel.kill` / `killGroup` / `routeInput`; `KernelTest`, `JSKernelModuleTest`, the stdio and shell suites.)
+- [x] Event routing per process: native events, and custom `system.emit` across processes as structured clones.
+  (Copies already on Rhino; `JSKernelModuleTest`, `stdio/kernel.ts`.)
+- [x] A CPU permit per computer: the `ComputerThread` budget. A process holds it while running JS and releases it in
+  blocking calls. (`CpuPermit`; on Rhino held by the root around each event; `WatchdogTest`.)
+- [x] A watchdog for runaway processes: soft = `interrupt`, hard = `close(true)` of that process only. (`Watchdog`;
+  scheduled from 18.2 on, on Rhino `TimeoutState` stays the watchdog.)
 
 ### 18.2 — Per-process runtime on GraalJS
 - [ ] A context per process from the shared `Engine`, each on its own virtual thread. The loop owns timers,
@@ -1259,6 +1372,12 @@ prototype is on `experiment/graaljs-mod` (f6c024598). All four gates are **go**;
   - binary data as `Uint8Array` views;
   - records and objects.
 - [ ] `process.exit`, `'exit'` listeners, unhandled rejections (`js.unhandled-rejections`), stop / continue.
+- [ ] The watchdog on its own thread (found in the 18.1 review; harmless on Rhino, where nothing schedules it):
+  - `Watchdog.check` reads `Kernel.process()` (a plain `TreeMap`) from another thread: make the table safe to read
+    there (a concurrent map, or the kernel's own lock), as `CpuPermit.hold()` already is;
+  - `RhinoProcess.interrupt` / `close` need the computer's context (`Context.getCurrentContext()`): the GraalJS
+    runtime must do both from any thread (`Context.close(true)`, an interrupt), and a Rhino watchdog would have to
+    post them onto the computer thread.
 
 ### 18.3 — Modules
 - [ ] A loader: keep the CJS loader on a polyglot `FileSystem` over the computer's mounts, or native ESM. Decide which.

@@ -226,8 +226,14 @@ export class ChildProcess extends EventEmitter {
  */
 export function spawn(program: string, args: string[] = [], options: SpawnOptions = {}): ChildProcess {
     let { job, resolved, ends } = prepare(program, args, options, 'pipe');
-    let child = new ChildProcess(job, ends);
-    jobs.start(job, resolved, args);
+    let child: ChildProcess;
+    try {
+        child = new ChildProcess(job, ends);
+        jobs.start(job, resolved, args);
+    } catch (error: unknown) {
+        jobs.discardJob(job);
+        throw error;
+    }
     parallel.spawn(() => child._exited(jobs.wait(job)!));
     return child;
 }
@@ -303,9 +309,16 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         error = e;
         jobs.kill(job, 'SIGTERM');
     };
-    let stdout = collect(ends.stdout, 'stdout', maxBuffer, overflow);
-    let stderr = collect(ends.stderr, 'stderr', maxBuffer, overflow);
-    jobs.start(job, resolved, args);
+    let stdout: ReturnType<typeof collect>;
+    let stderr: ReturnType<typeof collect>;
+    try {
+        stdout = collect(ends.stdout, 'stdout', maxBuffer, overflow);
+        stderr = collect(ends.stderr, 'stderr', maxBuffer, overflow);
+        jobs.start(job, resolved, args);
+    } catch (error: unknown) {
+        jobs.discardJob(job);
+        throw error;
+    }
     if (ends.stdin !== null) {
         // The child reads its input while it runs: a big input waits for room in the pipe.
         if (options.input !== undefined) ends.stdin.write(options.input);

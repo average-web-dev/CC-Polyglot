@@ -160,10 +160,16 @@ function listenersOf(event: ProcessEvent, create: boolean): AnyListener[] {
     return listeners;
 }
 
+/** After the listeners of `event` changed: tell the kernel whether the program catches the signal. */
+function listenersChanged(event: ProcessEvent): void {
+    if (event !== 'exit') jobs.signalsChanged(jobs.current(), event);
+}
+
 function addListener(event: ProcessEvent, listener: (...args: any[]) => void): Process {
     let listeners = listenersOf(event, true);
     validateFunction(listener, 'listener');
     listeners.push(listener);
+    listenersChanged(event);
     return proc;
 }
 
@@ -172,6 +178,7 @@ function removeListener(event: ProcessEvent, listener: (...args: any[]) => void)
     for (let i = listeners.length - 1; i >= 0; i--) {
         if (listeners[i] === listener || listeners[i].listener === listener) {
             listeners.splice(i, 1);
+            listenersChanged(event);
             break;
         }
     }

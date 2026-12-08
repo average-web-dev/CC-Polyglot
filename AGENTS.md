@@ -137,11 +137,12 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Area | Path |
 |---|---|
 | JS machine (Rhino context, safepoint, sandbox) | `projects/core/src/main/java/dev/averagewebdev/ccrhino/core/engine/JSMachine.java` |
+| Kernel (Phase 18.1): per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-rhino.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), Rhino side `core/engine/JSKernelModule.java` (`internal/kernel`), `RhinoProcess.java`, `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `engine/JSKernelModuleTest`, `src/test/ts/stdio/kernel.ts` |
 | Event loop (timers / IO / microtasks / yields / setImmediate) | `core/engine/EventLoop.java` |
 | Node timers (`setTimeout` & co., #45): native queue + `internal/loop` module, ROM `timers` / `timers/promises` | `core/engine/JSTimers.java`, `JSLoopModule.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
 | Job lifetime / keep-alive (#46): `EventLoop.isIdle`, `waitIdle`, keep-alive handles; jobs, thread context, `child_process` (`run`) | `core/engine/EventLoop.java`, `JSLoopModule.java`, `JSThread.java` (context, terminal), `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
 | Green threads (`parallel` module), thread ownership/cancellation, stopping/continuing a thread tree (`JSThread.stopped`, `EventLoop.suspend`/`resumeThread`, held work) | `core/engine/JSParallel.java`, `JSThread.java`, `JSTaskGroup.java`, `EventLoop.java` |
-| Process model (#68): job streams (TTY / pipe / file), signals, process groups, sessions, foreground per TTY, Ctrl+Z | `src/ts/rom/lib/internal/tty.ts` (`Job`, `kill`, `killGroup`, `runForeground`), `internal/stream.ts`, `process.ts`, `child_process.ts`, `rom/bin/bash.ts`; native pipes `PtyAPI.createPipe` (capacity `CoreConfig.pipeCapacity`; `write()` false + `'drain'` via `pipe_drain`), Ctrl+Z `LineDiscipline` → `tty_suspend` |
+| Process model (#68): job streams (TTY / pipe / file), signals, process groups, sessions, foreground per TTY, Ctrl+Z (decided by the kernel since 18.1; the jobs' JS state stays in the ROM) | `src/ts/rom/lib/internal/tty.ts` (`Job`, `kill`, `killGroup`, `runForeground`), `internal/stream.ts`, `process.ts`, `child_process.ts`, `rom/bin/bash.ts`; native pipes `PtyAPI.createPipe` (capacity `CoreConfig.pipeCapacity`; `write()` false + `'drain'` via `pipe_drain`), Ctrl+Z `LineDiscipline` → `tty_suspend` |
 | Services (#68): units, manager, `service` module, `systemctl`, boot | `src/ts/rom/lib/internal/services.ts`, `rom/lib/service.ts` (+ `service/promises.ts`), `rom/os/bin/systemctl.ts`, `rom/os/index.ts`; types `src/ts/types/service.d.ts`; tests `src/test/ts/stdio/{jobs,services}.ts` |
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`) | `core/engine/JSRequire.java` (+ `REQUIRE_SETUP_JS` in `JSMachine`) |
 | Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable`, binary data ⇄ `Uint8Array`) | `core/engine/JSValues.java`, `JSArguments.java` |
@@ -236,12 +237,31 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
   state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
   `SIGUSR2` 12, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) for `process.kill(pid | -pgid, signal)` /
-  `child.kill(signal)` (Node's names work too); the table lives in `internal/tty`. Signals (#68) have Node's default
+  `child.kill(signal)` (Node's names work too). Signals (#68) have Node's default
   actions — end with 128 + number (no `'exit'` listeners after SIGKILL), stop (`SIGSTOP`/`SIGTSTP`: the job's thread
-  tree is suspended, `internal/loop.stopContext`), continue — unless the program listens (`process.on('SIGTERM', …)`,
-  delivered by `internal/loop.post` into the program's thread; not SIGKILL/SIGSTOP). It is also the computer's **event
+  tree is suspended, `EventLoop.suspend`), continue — unless the program listens (`process.on('SIGTERM', …)`,
+  delivered by `EventLoop.post` into the program's thread; not SIGKILL/SIGSTOP). It is also the computer's **event
   bus** (`internal/events`): `system.on/once/off(event, listener)` (return the module), `system.emit`,
   `system.listenerCount`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
+- Kernel (Phase 18.1, `core/kernel`): every computer has a Java `Kernel` that owns the process model — the process
+  table (`KernelProcess`: pid, ppid, pgid, sid, argv, cwd, tty, state, service, background, caught signals; pid 0 is
+  the root = bios + OS), the rules for new sessions / groups, each TTY's session and foreground group, `Signal` (numbers,
+  messages, default actions), `kill` / `killGroup` and Ctrl+C / Ctrl+Z (`routeInput`, once the OS called
+  `handleSignals()`). It decides; the engine delivers through a `ProcessRuntime` per process (`terminate`, `stop`,
+  `resume`, `signal`, `interrupt`, `close`). The executor drives the kernel, which wraps the engine's `IMachine` (the
+  host of the computer's processes, `MachineEnvironment.kernel()`); the engine is chosen by `-Dcc-rhino.engine`
+  (`MachineEngines`, only `rhino` until 18.2). On Rhino every process is a job's thread tree in the one context:
+  `internal/kernel.attach(pid)` tags the job's thread (`JSThread.pid`, inherited like the context) and `RhinoProcess`
+  maps the runtime calls onto `EventLoop.failThread` / `suspend` / `resumeThread` / `post`. ROM library code reaches the
+  kernel through the native `internal/kernel` (`spawn`, `start`, `attach`, `exit`, `info`, `list`, `kill`,
+  `killGroup`, `foreground`, …; types `kernel.d.ts`); `internal/tty`'s `Job` keeps the program's own JS state
+  (streams, listeners, TTY modes, waiters) and reads / writes its table fields through it. `CpuPermit` (one holder per
+  computer, fair) and `Watchdog` (soft `interrupt`, hard `close` of only the holder) are tested but, on Rhino, held
+  around each event by the root and replaced by `TimeoutState`; they run per process from 18.2 on. **Processes share no
+  objects:** a queued native event is converted once per listening process, and `system.emit` / `system/promises.emit`
+  / `fireNow` hand listeners of another process a structured clone of the arguments (`internal/kernel.setCloner`, the
+  ROM's `structuredClone`, registered by `internal/globals`; one clone per process, made before any listener runs;
+  uncloneable values throw `DataCloneError` at the emitter). Listeners of the emitting process get references.
 - TTYs (#50): a TTY is native (`core/tty`): a pair of pipes (`Pipe`) plus a line discipline (cooked:
   echo, editing, Ctrl+U/D/C; raw: passed through), created virtually (`internal/pty`) or owned by a device. A
   `TerminalEmulator` renders a TTY's output onto a `Terminal` grid (VT-style: pending wrap, scrolling, SGR colours →
@@ -390,7 +410,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   the machine (a script method) can use `JSEventEmitter.current().fireNow(record)`. `emit` is a JS function
   (`JSEventEmitter.installEmit`) so that listeners of the calling thread and its ancestors may block (blocking the
   caller); listeners of unrelated threads, and every listener called by `fireNow` / `system/promises.emit` or by an
-  `emit` inside `forEach` & co. (#38), cannot block. `@Event` holders outside core must be registered with `Events.register` (e.g. `PeripheralEvents` in
+  `emit` inside `forEach` & co. (#38), cannot block. Listeners in another process get structured clones (see Kernel). `@Event` holders outside core must be registered with `Events.register` (e.g. `PeripheralEvents` in
   `ModRegistry.register`), or scripts could emit them.
 - Async model (#35): blocking stays the default. Every native module `x` also exists as `require('x/promises')` with
   the same functions returning real `Promise`s (`fooSync` + callback `foo` pairs collapse to a promise `foo`, as in

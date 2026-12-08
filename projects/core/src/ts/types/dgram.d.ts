@@ -58,6 +58,8 @@ declare module "dgram" {
         /**
          * Send a message — any plain value: string, number, array, object, `Uint8Array` — to `port` of a computer
          * (default: this one). An unbound socket binds a free port first. `callback(error, bytes)` runs once it is out.
+         * The message must be structured-cloneable (as for `structuredClone`; no functions): otherwise nothing is sent
+         * and the error is a `DataCloneError`.
          */
         send(message: unknown, port: number, address?: Address, callback?: (error: Error | null, bytes?: number) => void): void;
         send(message: unknown, port: number, callback?: (error: Error | null, bytes?: number) => void): void;

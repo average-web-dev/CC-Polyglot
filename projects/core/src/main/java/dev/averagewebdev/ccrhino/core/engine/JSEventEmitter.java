@@ -177,15 +177,21 @@ public final class JSEventEmitter {
      * {@code system.emit(event, ...args)}, in JS so that the listeners it calls may block. Rhino can only capture a
      * continuation across interpreted frames: this function calls the listeners itself ({@code apply} of an
      * interpreted function stays in the interpreter), so a blocking call in a listener parks the caller of
-     * {@code emit}, and {@code emit} returns once the listeners have finished. {@code plan(event)} is {@link EmitPlan}.
+     * {@code emit}, and {@code emit} returns once the listeners have finished. {@code plan(event, args)} is
+     * {@link EmitPlan}: listeners of another process get the structured clone of the arguments it made for their
+     * process ({@code args[i]}), before any listener was taken or ran.
      */
     private static final String EMIT_JS = """
         (function (plan) {
             return function emit(event) {
                 var args = [];
                 for (var j = 1; j < arguments.length; j++) args[j - 1] = arguments[j];
-                var listeners = plan(event);
-                for (var i = 0; i < listeners.length; i++) listeners[i].apply(undefined, args);
+                var listeners = plan(event, args);
+                var copies = listeners.args;
+                for (var i = 0; i < listeners.length; i++) {
+                    var own = copies === undefined || copies[i] === undefined;
+                    listeners[i].apply(undefined, own ? args : copies[i]);
+                }
                 return listeners.length > 0;
             };
         })
@@ -204,8 +210,9 @@ public final class JSEventEmitter {
     }
 
     /**
-     * {@code plan(event)} for {@link #EMIT_JS}: checks that the event may be emitted, and returns the functions to
-     * call, in registration order (see {@link EventLoop#emitPlan}). Never blocks.
+     * {@code plan(event, args)} for {@link #EMIT_JS}: checks that the event may be emitted, and returns the functions
+     * to call, in registration order, with the arguments of other processes (see {@link EventLoop#emitPlan}). Never
+     * blocks.
      */
     @SuppressWarnings("serial") // never serialized
     private final class EmitPlan extends BaseFunction {
@@ -219,7 +226,8 @@ public final class JSEventEmitter {
             } catch (ScriptException e) {
                 throw new JavaScriptException(JSErrors.newError(cx, scope, e), "events-emit.js", 0);
             }
-            return eventLoop.emitPlan(cx, scope, event);
+            var emitted = args.length > 1 && args[1] instanceof Scriptable array ? cx.getElements(array) : new Object[0];
+            return eventLoop.emitPlan(cx, scope, event, emitted);
         }
     }
 
@@ -250,6 +258,12 @@ public final class JSEventEmitter {
         var snapshot = List.copyOf(list);
         list.removeIf(ListenerEntry::once);
         return snapshot;
+    }
+
+    /** The listeners {@link #take} would return for {@code event}, without removing any. */
+    List<ListenerEntry> peek(String event) {
+        var list = listeners.get(event);
+        return list == null || list.isEmpty() ? List.of() : List.copyOf(list);
     }
 
     /** Remove every listener whose owning thread has been killed. */

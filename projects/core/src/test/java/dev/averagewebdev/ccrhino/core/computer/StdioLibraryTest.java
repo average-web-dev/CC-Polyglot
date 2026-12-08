@@ -124,6 +124,12 @@ class StdioLibraryTest {
         run("jobs.js");
     }
 
+    /** The kernel (Phase 18.1): internal/kernel, and events between processes as structured clones. */
+    @Test
+    void kernel() {
+        run("kernel.js");
+    }
+
     /** Services: units, the service module, restart policies, logs, systemctl (#68). */
     @Test
     void services() {

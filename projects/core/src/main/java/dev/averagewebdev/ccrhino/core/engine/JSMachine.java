@@ -7,6 +7,7 @@ package dev.averagewebdev.ccrhino.core.engine;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.apis.EventsAPI;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import org.jspecify.annotations.Nullable;
 import org.mozilla.javascript.*;
 import org.slf4j.Logger;
@@ -17,6 +18,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 public class JSMachine implements IMachine {
     private static final Logger LOG = LoggerFactory.getLogger(JSMachine.class);
@@ -30,7 +32,7 @@ public class JSMachine implements IMachine {
     // Synthetic CC event name used to keep the JS event loop running when there is pending internal
     // work (microtasks, setImmediate) but no real CC event is incoming.
     private static final String SELF_TICK_EVENT = JSEventEmitter.SELF_TICK_EVENT;
-    private static final String TERMINATE_EVENT = "terminate";
+    private static final String TERMINATE_EVENT = Kernel.TERMINATE_EVENT;
 
     /**
      * The most arguments {@code apply}, {@code Reflect.apply} and {@code Reflect.construct} read from an array-like
@@ -118,6 +120,7 @@ public class JSMachine implements IMachine {
     private final Runnable scheduleTick;
 
     private final EventLoop eventLoop;
+    private final Kernel kernel;
 
     private boolean started = false;
     private volatile boolean isDisposed = false;
@@ -138,6 +141,7 @@ public class JSMachine implements IMachine {
         var biosSource = new String(bios.readAllBytes(), StandardCharsets.UTF_8);
         timeout = environment.timeout();
         scheduleTick = environment.scheduleTick();
+        kernel = environment.kernel();
 
         factory = new CCContextFactory();
         // The context is thread-affine, so we bind it only for the duration of each execution (see handleEvent).
@@ -205,6 +209,8 @@ public class JSMachine implements IMachine {
             loader.registerLazyNative(JSBabelHelpers.MODULE, JSBabelHelpers::create);
             // Engine-internal primitives of the ROM's timers module and the shell's job control (keep-alive).
             loader.registerNative("internal/loop", JSLoopModule.build(cx, scope, shim, eventLoop));
+            // The kernel's process model (Phase 18.1): the process table, signals, TTY control, for the ROM's job control.
+            loader.registerNative(JSKernelModule.MODULE, JSKernelModule.build(cx, scope, eventLoop, kernel));
 
             // Expose loader, run the JS require() setup, then remove the loader from global scope.
             // The setup script captures a reference via closure so require() still works after deletion.
@@ -262,7 +268,7 @@ public class JSMachine implements IMachine {
                 var readyResult = eventLoop.drainMicrotasks(cx, scope);
                 if (readyResult.isError()) { close(); return readyResult; }
                 // Fire __start__ so any system.on("__start__", cb) listeners run.
-                var startResult = emitSafe(JSEventEmitter.START_EVENT, new Object[0]);
+                var startResult = emitSafe(JSEventEmitter.START_EVENT, () -> new Object[0]);
                 if (startResult.isError()) return startResult;
                 var r = eventLoop.drainMicrotasks(cx, scope);
                 if (r.isError()) { close(); return r; }
@@ -289,9 +295,11 @@ public class JSMachine implements IMachine {
             var rawArgs = arguments != null ? arguments : new Object[0];
             var fullArgs = buildFullArgs(eventName, rawArgs);
 
-            // Ctrl+C: make the foreground program's blocked calls throw "Terminated" (see EventLoop.terminate), unless the
-            // ROM delivers it as a signal (EventLoop.handleSignals).
-            if (TERMINATE_EVENT.equals(eventName) && !eventLoop.signalsHandled()) {
+            // Ctrl+C / Ctrl+Z: the kernel signals the TTY's foreground process group once the OS handles signals.
+            // Before that (a bios without the OS), Ctrl+C makes the foreground program's blocked calls throw
+            // "Terminated" (see EventLoop.terminate).
+            kernel.routeInput(eventName, rawArgs);
+            if (TERMINATE_EVENT.equals(eventName) && !kernel.signalsHandled()) {
                 var tty = rawArgs.length >= 1 && rawArgs[0] instanceof Number n ? n.intValue() : 0;
                 eventLoop.terminate(cx, scope, tty);
                 var r = eventLoop.drainMicrotasks(cx, scope);
@@ -310,8 +318,8 @@ public class JSMachine implements IMachine {
             var r2 = eventLoop.drainIO(cx, scope, eventName, fullArgs);
             if (r2.isError()) { close(); return r2; }
 
-            // Dispatch os.on() listeners for this event (also I/O phase).
-            var emitResult = emitSafe(eventName, toJsArgs(arguments));
+            // Dispatch os.on() listeners for this event (also I/O phase); each process gets its own JS values.
+            var emitResult = emitSafe(eventName, () -> toJsArgs(arguments));
             if (emitResult.isError()) return emitResult; // emitSafe already called close()
 
             // Phase 3 — drain microtasks queued by os.on() listeners.
@@ -372,7 +380,7 @@ public class JSMachine implements IMachine {
      * Invoke the {@code system.on} listeners for {@code event}. Each runs as a strand of the thread that registered
      * it, so blocking calls park and errors in a thread's listener fail that thread (see {@link EventLoop#emit}).
      */
-    private MachineResult emitSafe(String event, Object[] jsArgs) {
+    private MachineResult emitSafe(String event, Supplier<Object[]> jsArgs) {
         var result = eventLoop.emit(cx, scope, event, jsArgs);
         if (result.isError()) close();
         return result;

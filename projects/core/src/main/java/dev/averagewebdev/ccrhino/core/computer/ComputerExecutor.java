@@ -20,6 +20,7 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
 import dev.averagewebdev.ccrhino.core.engine.MachineException;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -80,7 +81,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     private @Nullable FileSystem fileSystem;
 
-    private @Nullable IMachine machine;
+    /** The computer's kernel, which hosts the machine (the engine) while the computer is on. */
+    private @Nullable Kernel kernel;
 
     /**
      * Whether the computer is currently on. This is set to false when a shutdown starts, or when turning on completes
@@ -292,8 +294,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     private void immediateFail(StateCommand command) {
-        var machine = this.machine;
-        if (machine != null) machine.close();
+        var kernel = this.kernel;
+        if (kernel != null) kernel.close();
 
         synchronized (queueLock) {
             if (closed) return;
@@ -412,7 +414,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     @Nullable
-    private IMachine createJSMachine() {
+    private Kernel createJSMachine() {
         // Load the bios resource
         InputStream biosStream = null;
         try {
@@ -428,17 +430,21 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             return null;
         }
 
-        // Create the JS machine
+        // Create the kernel and the JS machine hosting its processes
+        var screen = computer.getScreen();
+        var kernel = new Kernel(() -> screen.visible().tty().id());
         try (var bios = biosStream) {
-            return machineFactory.create(new MachineEnvironment(
+            kernel.boot(machineFactory.create(new MachineEnvironment(
                 new MainThreadContext(computer), metrics, executor.timeoutState(),
                 () -> apis.stream().map(ApiWrapper::api).iterator(),
                 scriptMethods,
                 computer.getGlobalEnvironment().getHostString(),
                 computer.getFileSystem(),
                 () -> queueEvent("cc:js-tick", null),
-                computer.getEnvironment()
-            ), bios);
+                computer.getEnvironment(),
+                kernel
+            ), bios));
+            return kernel;
         } catch (IOException e) {
             LOG.error("Failed to read bios.js", e);
             displayFailure("Error loading bios.js", null);
@@ -471,7 +477,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             for (var api : apis) api.startup();
 
             // Init JavaScript
-            if ((machine = createJSMachine()) == null) {
+            if ((kernel = createJSMachine()) == null) {
                 shutdown();
                 return;
             }
@@ -496,9 +502,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             }
 
             // Shutdown machine
-            if (machine != null) {
-                machine.close();
-                machine = null;
+            if (kernel != null) {
+                kernel.close();
+                kernel = null;
             }
 
             // Shutdown our APIs
@@ -599,8 +605,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         out.append("Enqueued command: ").append(command).append('\n');
         out.append("Enqueued events: ").append(eventQueue.size()).append('\n');
 
-        var machine = this.machine;
-        if (machine != null) machine.printExecutionState(out);
+        var kernel = this.kernel;
+        if (kernel != null) kernel.printExecutionState(out);
     }
 
     private void displayFailure(String message, @Nullable String extra) {
@@ -620,7 +626,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     private void resumeMachine(@Nullable String event, @Nullable Object @Nullable [] args) throws InterruptedException {
-        var result = Nullability.assertNonNull(machine).handleEvent(event, args);
+        var result = Nullability.assertNonNull(kernel).handleEvent(event, args);
         if (result.isError()) {
             System.err.println("Error running computer: " + result.getMessage());
             displayFailure("Error running computer", result.getMessage());

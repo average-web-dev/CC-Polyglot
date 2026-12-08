@@ -67,7 +67,8 @@ class JSResourceLimitTest {
         CoreConfig.jsMaxArrayBufferSize = 1024;
         try {
             var result = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
-                var machine = new JSMachineBuilder().bios("var x = 1;").build();
+                // The payload is converted for each process that listens (Phase 18.1), so there must be a listener.
+                var machine = new JSMachineBuilder().bios("require('internal/events').on('big', function () {});").build();
                 try {
                     assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
                     return machine.handleEvent("big", new Object[]{ new byte[2048] });
