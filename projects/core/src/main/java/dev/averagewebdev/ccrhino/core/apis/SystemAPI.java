@@ -273,10 +273,10 @@ public class SystemAPI implements IComputerAPI {
      * @return The hour of the selected locale.
      * @throws ScriptException If an invalid locale is passed.
      * @cc.tparam [opt] string locale The locale of the time. Defaults to {@code ingame} if not specified.
-     * @cc.see textutils.formatTime To convert times into a user-readable string.
+     * @cc.see system.gameDate The in-game day and time as a {@code Date}, to format with its UTC methods.
      * @cc.usage Print the current in-game time.
      * <pre>{@code
-     * textutils.formatTime(os.time())
+     * console.log(system.gameDate().toISOString().slice(11, 16));
      * }</pre>
      * @cc.since 1.2
      * @cc.changed 1.80pr1 Add support for getting the local and UTC time.

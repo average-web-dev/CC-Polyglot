@@ -122,8 +122,8 @@ export function main(argv: string[], cwd: string): void {
         // The world has days, not a calendar.
         if (args.get('iso-8601') || args.get('rfc-email')) command.fail('-g takes neither -I nor -R');
         if (given === undefined) pattern = 'Day %j %H:%M';
-        let now = system.epoch('ingame');
-        console.log(format(now, pattern, true, Math.floor(now / 86400000)));
+        let now = system.gameDate().getTime();
+        console.log(format(now, pattern, true, Math.floor(now / 86400000) + 1));
         return;
     }
     if (text !== undefined) {

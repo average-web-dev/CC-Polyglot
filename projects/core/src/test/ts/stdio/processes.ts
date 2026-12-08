@@ -110,14 +110,16 @@ eq(spawnSync('/rom/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (1
 eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
     + '10) SIGUSR1  12) SIGUSR2  13) SIGPIPE  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
 
-// ── system.formatTime: a time of day, 12- or 24-hour ───────────────────────────────────────────────────────────────
+// ── system.gameDate: the world's day and time as a Date in UTC (#63) ───────────────────────────────────────────────
 
-eq(system.formatTime(0), '12:00 AM');
-eq(system.formatTime(6.5), '6:30 AM');
-eq(system.formatTime(18.5), '6:30 PM');
-eq(system.formatTime(12.25), '12:15 PM');
-eq(system.formatTime(24), '12:00 AM', 'wraps at 24');
-eq(system.formatTime(18.5, false), '18:30');
-eq(system.formatTime(0.05, false), '0:03');
-eq(typeof system.formatTime(), 'string', 'now by default');
-prelude.throws(() => system.formatTime('6' as any), 'ERR_INVALID_ARG_TYPE');
+let gameDate = system.gameDate();
+assert(gameDate instanceof Date, 'a Date');
+eq(gameDate.getTime(), Date.UTC(1970, 0, system.day()) + Math.round(system.time() * 3600000));
+// Day 1 is 1970-01-01; the test computer is on day 0 at midnight.
+eq(gameDate.toISOString(), '1969-12-31T00:00:00.000Z');
+eq(gameDate.getUTCHours(), Math.floor(system.time()), 'the UTC hours are the game clock');
+assert(system.gameDate() !== gameDate, 'a new Date on every call');
+let gameTime = spawnSync('/rom/os/bin/time', [], { stdio: 'pipe' });
+eq(gameTime.stdout, 'The time is 12:00 AM on Day 0\n', gameTime.stderr);
+let gameDateRun = spawnSync('/rom/os/bin/date', ['-g', '+%F %H:%M day %j'], { stdio: 'pipe' });
+eq(gameDateRun.stdout, '1969-12-31 00:00 day 0\n', gameDateRun.stderr);

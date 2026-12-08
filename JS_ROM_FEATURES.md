@@ -51,7 +51,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `colors`/`colours` | `color` (`Color`, `Dye`), colour indices `ColorIndex` | done (#2, #54) |
 | `keys` | `Key` (`term`, `tty`), `'keydown'` / `'keyup'` | done (#2) |
 | `vector` | `geometry` (`Point`, `Vector`) | done (#2) |
-| `textutils` | `JSON`, `util.inspect`, `Term.tabulate` / `page`, `system.formatTime`, `encodeURIComponent` | done (#3) |
+| `textutils` | `JSON`, `util.inspect`, `Term.tabulate` / `page`, `system.gameDate()` (#63), `encodeURIComponent` | done (#3) |
 | `paintutils`, `cc.image.nft` | `image` | done (#3) |
 | `cc.pretty` | `util.inspect` | done |
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
@@ -94,7 +94,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
 | `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
 | `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
-| `system` (+`/promises`) | computer, in-game time, timers, `formatTime`, process table, `Signal` (#60) |
+| `system` (+`/promises`) | computer, in-game time (`gameDate()`), timers, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |

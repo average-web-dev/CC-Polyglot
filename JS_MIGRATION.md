@@ -436,7 +436,7 @@ Done in #2 on top of the TTY model (#50), differently from the Lua ROM:
 
 Done the Node way (#3): no `textutils` / `cc.pretty` / `paintutils` / `window` modules.
 
-- [x] **11.8** textutils → what JS lacks, where it belongs: `system.formatTime` (#63: a `Date` instead), `Term.tabulate`,
+- [x] **11.8** textutils → what JS lacks, where it belongs: `system.gameDate()` (a `Date`, #63; was `formatTime`), `Term.tabulate`,
   `Term.page`; serialisation is `JSON`, URL encoding `encodeURIComponent`, debugging output `util.inspect`
 - [x] **11.9** cc.pretty → colours in `util.inspect` (`inspect.styles` / `inspect.colors`) and `console` (`colorMode`)
 - [x] ~~**11.10** `window`~~ — dropped: the virtual consoles (Alt+1…9) replace multishell, the alternate screen replaces

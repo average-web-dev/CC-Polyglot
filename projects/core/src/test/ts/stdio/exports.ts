@@ -80,7 +80,7 @@ const expected: Record<string, [string, string[]]> = {
         'loadNft', 'parseNfp', 'parseNft']],
     'color': ['object', ['Color', 'Dye']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'emit', 'epoch', 'formatTime', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount', 'off', 'on',
+        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount', 'off', 'on',
         'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer',
         'time', 'yield']],
     'system/promises': ['object', ['cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',

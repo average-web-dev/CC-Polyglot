@@ -189,7 +189,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `sleep` | `ticks` | `void` | **blocking**; `system/promises` for a promise |
 | `yield` | – | `void` | let other threads and events run |
 | `getHost` | – | `string` | e.g. `CC: Rhino 0.1.0 (Minecraft 1.21.1)` |
-| `formatTime` | `time, twentyFourHour?` | `string` | in-game time as `"6:30 PM"` / `"18:30"` |
+| `gameDate` | – | `Date` | in-game day and time in UTC, day 1 = 1970-01-01 (#63); read with `getUTCHours()` & co. |
 | `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
 | `on` / `once` / `off` | `event, listener` | the module | the event bus (see below); `'processStart'` / `'processEnd'` are `process_start` / `process_end` |
 | `emit` / `listenerCount` | `event, ...args` / `event` | `boolean` / `number` | the event bus (see below) |

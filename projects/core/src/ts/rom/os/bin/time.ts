@@ -14,5 +14,10 @@ export const command = defineCommand({
 
 export function main(argv: string[]): void {
     command.parse(argv);
-    console.log(`The time is ${system.formatTime()} on Day ${system.day()}`);
+    // The game clock is the UTC time of system.gameDate() (day 1 = 1970-01-01).
+    let date = system.gameDate();
+    let hours = date.getUTCHours();
+    let minutes = String(date.getUTCMinutes()).padStart(2, '0');
+    let clock = `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
+    console.log(`The time is ${clock} on Day ${Math.floor(date.getTime() / 86400000) + 1}`);
 }
