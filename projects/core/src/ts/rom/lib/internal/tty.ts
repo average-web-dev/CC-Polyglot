@@ -793,7 +793,7 @@ export function waitForeground(group: Job[]): ForegroundResult {
         resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
     }
-    return { code: 128 + Signal.SIGTSTP, stopped: true };
+    return { code: signalExitCode(Signal.SIGTSTP), stopped: true };
 }
 
 /**
