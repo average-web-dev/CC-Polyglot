@@ -20,7 +20,8 @@ declare namespace require {
     let paths: string[];
     /**
      * Load a module without consulting or populating the module cache: its top-level code runs again on every
-     * call and always sees the current file contents. Used to run programs; libraries should use `require`.
+     * call and always sees the current file contents. Used to run programs; libraries should use `require`. A ROM
+     * library module (`/rom/lib`) required so from outside the ROM's libraries comes from the cache.
      */
     function uncached(id: string): unknown;
     /**

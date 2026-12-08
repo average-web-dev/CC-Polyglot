@@ -24,7 +24,7 @@ class CodecAPITest {
     @Test
     void functionsRun() {
         run("""
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             var names = ['utf8Encode', 'utf8Decode', 'createUtf8Decoder', 'latin1Decode', 'latin1Encode',
                 'windows1252Decode', 'windows1252Encode', 'base64Encode', 'base64Decode', 'base64DecodePartial',
                 'base64DecodeForgiving', 'hexEncode', 'hexDecode', 'createDfpwmEncoder', 'createDfpwmDecoder'];
@@ -57,7 +57,7 @@ class CodecAPITest {
     @Test
     void errorsCarryACode() {
         run("""
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             function codeOf(fn) { try { fn(); } catch (e) { return e.code; } return 'no error'; }
             assert(codeOf(function () { codec.hexDecode('abc'); }) === 'ERR_INVALID_HEX', 'hex');
             assert(codeOf(function () { codec.base64DecodeForgiving('a'); }) === 'ERR_INVALID_BASE64', 'base64');
@@ -71,7 +71,7 @@ class CodecAPITest {
     @Test
     void dfpwmKeepsItsStateBetweenCalls() {
         run("""
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             var silence = codec.hexDecode('00'.repeat(64));
             var encoder = codec.createDfpwmEncoder();
             var data = encoder.encode(silence);
@@ -87,7 +87,7 @@ class CodecAPITest {
     void workInsideAsyncCode() {
         run("""
             var async = require('async');
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             async.run(function* () {
                 yield Promise.resolve();
                 var bytes = codec.utf8Encode('async');
@@ -116,7 +116,7 @@ class CodecAPITest {
     @Test
     void textResultsRespectTheStringLimit() {
         runWithLimits(2048, 8192, """
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             function codeOf(fn) { try { fn(); } catch (e) { return e.code; } return 'no error'; }
             var big = new Uint8Array(3000);
             assert(codeOf(function () { codec.hexEncode(big); }) === 'ERR_STRING_TOO_LONG', 'hex');
@@ -133,7 +133,7 @@ class CodecAPITest {
     @Test
     void byteResultsRespectTheArrayBufferLimit() {
         runWithLimits(8192, 1024, """
-            var codec = require('internal/codec');
+            var codec = requireInternal('internal/codec');
             function codeOf(fn) { try { fn(); } catch (e) { return e.code; } return 'no error'; }
             assert(codeOf(function () { codec.hexDecode('00'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'hex');
             assert(codeOf(function () { codec.base64Decode('A'.repeat(2000)); }) === 'ERR_BUFFER_TOO_LARGE', 'base64');

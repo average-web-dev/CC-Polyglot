@@ -12,6 +12,7 @@ import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.ComputerContext;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
@@ -41,11 +42,16 @@ public class ComputerBootstrap {
      * A minimal bios which runs {@code /test.js} instead of booting the ROM. Like the real bios it first installs the
      * {@code process} and {@code console} globals. Any error thrown by the test (including timeouts) is reported
      * through {@link AssertApi}, and the computer shuts down once the test finishes.
+     *
+     * <p>Only ROM library code may require the native {@code internal/*} modules (#78), so tests of a native module
+     * use the global {@code requireInternal(id)}: a {@code require} of a module the test mounts into the ROM
+     * ({@link TestRomApi}).
      */
     private static final String TEST_BIOS = """
         require('/rom/lib/internal/globals');
         var assertion = require('assertion');
         globalThis.assert = function (value, message) { return assertion.assert(value, message); };
+        globalThis.requireInternal = require('/rom/lib/test/internal');
         try {
             require('/test.js');
             assertion.assert(true);
@@ -80,6 +86,7 @@ public class ComputerBootstrap {
 
         var api = new AssertApi();
         computer.addApi(api);
+        computer.addApi(new TestRomApi(computer));
 
         setup.accept(computer);
 
@@ -137,6 +144,30 @@ public class ComputerBootstrap {
                 context.ensureClosed(1, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /** Mounts {@code /rom/lib/test/internal.js}, a ROM library module that passes its {@code require} on. */
+    private static final class TestRomApi implements IComputerAPI {
+        private final Computer computer;
+
+        TestRomApi(Computer computer) {
+            this.computer = computer;
+        }
+
+        @Override
+        public String[] getNames() {
+            return new String[0];
+        }
+
+        @Override
+        public void startup() {
+            var mount = new MemoryMount().addFile("internal.js", "module.exports = function (id) { return require(id); };");
+            try {
+                computer.getAPIEnvironment().getFileSystem().mountRom("test", "rom/lib/test", mount);
+            } catch (FileSystemException e) {
+                throw new IllegalStateException(e);
             }
         }
     }

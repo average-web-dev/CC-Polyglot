@@ -40,7 +40,7 @@ class JSFsAPITest {
 
     private JSMachine machine(String bios) throws Exception {
         var fileSystem = new FileSystem("hdd", new MemoryMount());
-        fileSystem.mount("rom", "rom", new MemoryMount().addFile("readme.txt", "hello"));
+        fileSystem.mountRom("rom", "rom", new MemoryMount().addFile("readme.txt", "hello"));
         var fsApi = new FSAPI(new BasicApiEnvironment(new BasicEnvironment()) {
             @Override
             public FileSystem getFileSystem() {

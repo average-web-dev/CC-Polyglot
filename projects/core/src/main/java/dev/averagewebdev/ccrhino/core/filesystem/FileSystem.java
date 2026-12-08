@@ -35,6 +35,8 @@ public class FileSystem {
     private static final int MAX_COPY_DEPTH = 128;
 
     private final Map<String, MountWrapper> mounts = new HashMap<>();
+    /** The mounts {@link #mountRom} made: the only ones inside {@code /rom}. */
+    private final Set<MountWrapper> romMounts = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private final HashMap<WeakReference<FileSystemWrapper<?>>, SeekableByteChannel> openFiles = new HashMap<>();
     private final ReferenceQueue<FileSystemWrapper<?>> openFileQueue = new ReferenceQueue<>();
@@ -60,6 +62,7 @@ public class FileSystem {
         Objects.requireNonNull(mount, "mount cannot be null");
         location = sanitizePath(location);
         if (location.contains("..")) throw new FileSystemException("Cannot mount below the root");
+        if (isRomLocation(location)) throw new FileSystemException("Cannot mount inside /rom");
         mount(new MountWrapper(label, location, mount));
     }
 
@@ -70,18 +73,48 @@ public class FileSystem {
         if (location.contains("..")) {
             throw new FileSystemException("Cannot mount below the root");
         }
+        if (isRomLocation(location)) throw new FileSystemException("Cannot mount inside /rom");
         mount(new MountWrapper(label, location, mount));
+    }
+
+    /**
+     * Mount (part of) the ROM: read-only, at {@code /rom} or inside it, where nothing else may be mounted. Code on these
+     * mounts is the ROM's, which the JS engine trusts more than other code (#78; {@link #isRom(String)}).
+     */
+    public synchronized void mountRom(String label, String location, Mount mount) throws FileSystemException {
+        Objects.requireNonNull(mount, "mount cannot be null");
+        location = sanitizePath(location);
+        if (!isRomLocation(location)) throw new FileSystemException("The ROM belongs in /rom");
+        var wrapper = new MountWrapper(label, location, mount);
+        mount(wrapper);
+        romMounts.add(wrapper);
+    }
+
+    /**
+     * Whether {@code path} (sanitised) is {@code /rom} or inside it. Mounts are found case-insensitively, so this is
+     * too.
+     */
+    public static boolean isRomLocation(String path) {
+        var location = sanitizePath(path).toLowerCase(Locale.ROOT);
+        return location.equals("rom") || location.startsWith("rom/");
+    }
+
+    /** Whether {@code path} lies on a mount made by {@link #mountRom}. */
+    public synchronized boolean isRom(String path) throws FileSystemException {
+        return romMounts.contains(getMount(sanitizePath(path)));
     }
 
     private synchronized void mount(MountWrapper wrapper) {
         var location = wrapper.getLocation();
-        mounts.remove(location);
+        var old = mounts.remove(location);
+        if (old != null) romMounts.remove(old);
         mounts.put(location, wrapper);
     }
 
     public synchronized void unmount(String path) {
         var mount = mounts.remove(sanitizePath(path));
         if (mount == null) return;
+        romMounts.remove(mount);
 
         cleanup();
 

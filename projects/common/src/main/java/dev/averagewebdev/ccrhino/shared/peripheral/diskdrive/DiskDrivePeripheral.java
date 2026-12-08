@@ -8,6 +8,7 @@ import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.util.StringUtil;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
 import org.jspecify.annotations.Nullable;
@@ -116,17 +117,21 @@ public class DiskDrivePeripheral implements IPeripheral {
      * @param computer The computer object
      * @param path     Where to mount the disks, relative to the root ({@code "/floppy"} works too).
      * @return The disk's new mount path, or {@code null} if no data disk is inserted.
-     * @throws ScriptException If something else is already at that path, or the path is the root or {@code rom}.
+     * @throws ScriptException If something else is already at that path, or the path is the root or inside {@code rom}.
      */
     @ScriptFunction
     @Nullable
     public final String setMountPath(IComputerAccess computer, Optional<String> path) throws ScriptException {
         var normalised = path.map(p -> p.replaceAll("^/+|/+$", "").replaceAll("/+", "/")).orElse(null);
         if (normalised != null) {
-            if (normalised.isEmpty() || normalised.equals("rom") || normalised.startsWith("rom/")) {
+            if (("/" + normalised + "/").matches(".*/\\.\\.?/.*")) throw new ScriptException("Invalid mount path /" + normalised);
+            // Check where the file system would mount it: it cleans paths up (spaces, special characters, "...") and
+            // finds mounts case-insensitively.
+            var location = FileSystem.sanitizePath(normalised, false);
+            if (location.isEmpty() || FileSystem.isRomLocation(location)) {
                 throw new ScriptException("Cannot mount a disk at /" + normalised);
             }
-            if (("/" + normalised + "/").matches(".*/\\.\\.?/.*")) throw new ScriptException("Invalid mount path /" + normalised);
+            normalised = location;
         }
         return diskDrive.setDiskMountPath(computer, normalised);
     }

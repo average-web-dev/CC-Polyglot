@@ -21,7 +21,7 @@ public class PeripheralAPITest {
     void devicesById() {
         ComputerBootstrap.run(
             """
-                var peripheral = require('internal/peripheral');
+                var peripheral = requireInternal('internal/peripheral');
                 var events = require('system');
                 var system = require('system');
                 function same(a, b, message) { assert(JSON.stringify(a) === JSON.stringify(b), message + ': ' + JSON.stringify(a)); }

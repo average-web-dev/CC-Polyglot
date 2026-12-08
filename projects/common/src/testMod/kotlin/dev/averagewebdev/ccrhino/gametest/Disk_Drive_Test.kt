@@ -129,6 +129,13 @@ class Disk_Drive_Test {
             assertEquals("floppy", callPeripheral("right", "setMountPath", "/floppy/")?.get(0))
             assertEquals(getApi<PeripheralAPI>().getDeviceOn("right"), getApi<FSAPI>().getDrive("floppy"))
             assertEquals(null, getApi<FSAPI>().getDrive("mnt/disk"))
+
+            // Nothing but the ROM is mounted inside /rom (#78), however the path is spelled.
+            for (path in listOf("rom", "rom/lib/x", "ROM/lib/x", " rom/lib/x", ".../rom/lib/x", "ro:m/lib/x", "/Rom/Lib")) {
+                val error = runCatching { callPeripheral("right", "setMountPath", path) }.exceptionOrNull()
+                assertEquals(true, error?.message?.startsWith("Cannot mount a disk at /"), "$path: ${error?.message}")
+            }
+            assertEquals("floppy", callPeripheral("right", "getMountPath")?.get(0), "the disk stayed where it was")
             callPeripheral("right", "ejectDisk")
         }
         thenIdle(2)

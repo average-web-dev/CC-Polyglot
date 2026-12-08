@@ -106,5 +106,11 @@ export function buildHelpersModule() {
             }),
         ],
     });
-    return result.code;
+    // The engine freezes the module (#78), so a helper that replaces itself on its first call
+    // (`return babelHelpers.extends = _extends = …`) may only replace its local binding.
+    const code = result.code.replace(/\bbabelHelpers\.\w+ = (_\w+ = )/g, "$1");
+    if (/^\s+.*\bbabelHelpers\.\w+ = /m.test(code.replace(/^ {2}babelHelpers\.\w+ = .*$/gm, ""))) {
+        throw new Error("A babel helper assigns to the frozen babel-helpers module");
+    }
+    return code;
 }

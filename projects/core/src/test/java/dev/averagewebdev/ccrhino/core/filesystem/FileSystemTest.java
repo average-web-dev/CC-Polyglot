@@ -14,13 +14,16 @@ import dev.averagewebdev.ccrhino.core.apis.handles.WriteHandle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class FileSystemTest {
     private static final File ROOT = TestFiles.get("filesystem").toFile();
@@ -75,6 +78,33 @@ public class FileSystemTest {
 
         var err = assertThrows(ScriptException.class, () -> handle.write(new ObjectArguments("Tiny line")));
         assertEquals("attempt to use a closed file", err.getMessage());
+    }
+
+    /** Only the ROM is mounted inside /rom (#78), however the location is spelled. */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "rom", "rom/lib/x", "ROM/lib/x", " rom/lib/x", ".../rom/lib/x", "ro:m/lib/x", "/Rom/" })
+    public void testNoMountsInsideRom(String location) throws FileSystemException {
+        var fs = new FileSystem("hdd", new MemoryMount());
+        assertThrows(FileSystemException.class, () -> fs.mount("disk", location, new MemoryMount()));
+        assertThrows(FileSystemException.class, () -> fs.mountWritable("disk", location, new MemoryMount()));
+        assertTrue(FileSystem.isRomLocation(location));
+    }
+
+    @Test
+    public void testRomMounts() throws FileSystemException {
+        var fs = new FileSystem("hdd", new MemoryMount().addFile("rom-not/x.js", "").addFile("home/x.js", ""));
+        fs.mountRom("rom", "rom", new MemoryMount().addFile("lib/x.js", ""));
+        fs.mount("disk", "romx", new MemoryMount());
+        assertThrows(FileSystemException.class, () -> fs.mountRom("rom", "home/rom", new MemoryMount()));
+
+        assertTrue(fs.isRom("rom/lib/x.js"));
+        assertTrue(fs.isRom("ROM/Lib"));
+        assertFalse(fs.isRom("home/x.js"));
+        assertFalse(fs.isRom("romx"));
+        assertFalse(FileSystem.isRomLocation("romx"));
+
+        fs.unmount("rom");
+        assertFalse(fs.isRom("rom/lib/x.js"));
     }
 
     @ParameterizedTest(name = "{0}")

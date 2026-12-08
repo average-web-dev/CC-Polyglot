@@ -8,6 +8,7 @@ import dev.averagewebdev.ccrhino.api.filesystem.Mount;
 import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
 import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.WorkMonitor;
+import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -118,6 +119,8 @@ public abstract class ComputerAccess implements IComputerAccess {
 
     @Nullable
     private String findFreeLocation(String desiredLoc) {
+        // Only the ROM is mounted inside /rom (#78): its code is trusted more than other code.
+        if (FileSystem.isRomLocation(desiredLoc)) return null;
         try {
             var fileSystem = environment.getFileSystem();
             if (!fileSystem.exists(desiredLoc)) return desiredLoc;

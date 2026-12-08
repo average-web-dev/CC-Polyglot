@@ -81,14 +81,15 @@ public class JSMachine implements IMachine {
                 var fn = function (id) {
                     var r = L.lookup(id, currentDir, paths, false);
                     if (!r || typeof r !== 'object' || !r.__CC_LOAD__) return r;
-                    return execute(r, true);
+                    return execute(r, r.cache);
                 };
                 // Load a module without consulting or populating the cache: its top-level code runs again on
-                // every call and always sees the current file contents. Used to run programs.
+                // every call and always sees the current file contents. Used to run programs. (A ROM library module
+                // required so from other code comes from the cache: JSRequire.mayRunAgain.)
                 fn.uncached = function (id) {
                     var r = L.lookup(id, currentDir, paths, true);
                     if (!r || typeof r !== 'object' || !r.__CC_LOAD__) return r;
-                    return execute(r, false);
+                    return execute(r, r.cache);
                 };
                 // Resolve a module id to its absolute path (or the id itself for native modules) without
                 // executing it. Throws MODULE_NOT_FOUND if there is no such module.
@@ -126,6 +127,14 @@ public class JSMachine implements IMachine {
     // Read the bios eagerly: ComputerExecutor closes the stream in a try-with-resources
     // immediately after construction, before handleEvent() is ever called.
     public JSMachine(MachineEnvironment environment, InputStream bios) throws IOException {
+        this(environment, bios, true);
+    }
+
+    /**
+     * @param restrictInternal Whether only ROM library code may require the native {@code internal/*} modules (#78).
+     *                         Engine tests without a ROM turn it off, as their scripts are no ROM code.
+     */
+    JSMachine(MachineEnvironment environment, InputStream bios, boolean restrictInternal) throws IOException {
         var biosSource = new String(bios.readAllBytes(), StandardCharsets.UTF_8);
         timeout = environment.timeout();
         scheduleTick = environment.scheduleTick();
@@ -159,8 +168,9 @@ public class JSMachine implements IMachine {
 
             // Build the module loader and register all CC APIs as native modules. Every native module `x` also gets
             // an `x/promises` flavour whose functions return promises instead of blocking. Native modules are named
-            // `internal/<name>`; programs use the ROM modules around them (/rom/lib/<name>, #62).
-            var loader = new JSRequire(scope, environment.fileSystem());
+            // `internal/<name>`; programs use the ROM modules around them (/rom/lib/<name>, #62), and only ROM library
+            // code may require them (#78).
+            var loader = new JSRequire(scope, environment.fileSystem(), restrictInternal);
             var context = environment.context();
             var methods = environment.apiMethods();
             // Lets JSValues convert returned Java objects with script methods (handles, dynamic objects, …).
@@ -189,8 +199,8 @@ public class JSMachine implements IMachine {
             // Promise helpers: async.run / async.unwrap, and tslib for tsc's importHelpers output. These are about
             // promises already, so they have no /promises flavour. tslib keeps its public name: code compiled by tsc
             // elsewhere requires it.
-            loader.registerNative("internal/async", promises.asyncModule());
-            loader.registerNative("tslib", promises.tslibModule());
+            loader.registerFrozenNative(cx, "internal/async", promises.asyncModule());
+            loader.registerFrozenNative(cx, "tslib", promises.tslibModule());
             // Babel's runtime helpers for code compiled with babel-preset-rhino (classes, spread, …), created on demand.
             loader.registerLazyNative(JSBabelHelpers.MODULE, JSBabelHelpers::create);
             // Engine-internal primitives of the ROM's timers module and the shell's job control (keep-alive).

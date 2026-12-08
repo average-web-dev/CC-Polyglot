@@ -11,8 +11,10 @@ import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -313,5 +315,246 @@ class JSRequireTest {
         } finally {
             machine.close();
         }
+    }
+
+    // --- internal/* only for ROM library code (#78) ---------------------------
+
+    /** A module that tries {@code require(id).value()} and exports the result, or the error message. */
+    private static String tryRequire(String id) {
+        return tryRequire("require", id);
+    }
+
+    /** Like {@link #tryRequire(String)}, through the require function {@code require} (a JS expression). */
+    private static String tryRequire(String require, String id) {
+        return "var r; try { r = (" + require + ")('" + id + "').value(); } catch (e) { r = e.message; } module.exports = r;";
+    }
+
+    private static JSMachineBuilder withSecret(JSMachineBuilder builder) {
+        return builder.api("internal/secret", Map.of("value", (target, context, args) -> MethodResult.of("native")));
+    }
+
+    /** A computer's file system: {@code root} with {@code rom} mounted as the ROM at /rom. */
+    private static FileSystem withRom(MemoryMount root, MemoryMount rom) throws Exception {
+        var fs = fsWith(root);
+        fs.mountRom("rom", "rom", rom);
+        return fs;
+    }
+
+    private static String jsArray(List<String> files) {
+        return files.stream().map(f -> "'/" + f + "'").collect(Collectors.joining(", ", "[", "]"));
+    }
+
+    /** Run {@code bios} on a restricted machine and return what it recorded. */
+    private static List<Object> runRestricted(FileSystem fs, String bios) throws Exception {
+        var rec = new JSMachineBuilder.Recorder();
+        var machine = withSecret(new JSMachineBuilder().restrictInternal())
+            .fileSystem(fs)
+            .api(rec, rec.methods())
+            .bios(bios)
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+            return rec.values;
+        } finally {
+            machine.close();
+        }
+    }
+
+    private static final String NOT_FOUND = "MODULE_NOT_FOUND: internal/secret";
+
+    @Test
+    void internal_modules_are_for_rom_library_code_only() throws Exception {
+        var rom = new MemoryMount();
+        var trusted = List.of("rom/lib/lib.js", "rom/lib/internal/deep/lib.js");
+        var untrusted = List.of(
+            "rom/os/index.js", "rom/os/bin/prog.js", "rom/os/sbin/daemon.js", "rom/bin/prog.js", "rom/games/game.js",
+            "rom/library.js", "home/user.js"
+        );
+        var root = new MemoryMount();
+        for (var file : trusted) rom.addFile(file.substring("rom/".length()), tryRequire("internal/secret"));
+        for (var file : untrusted) {
+            if (file.startsWith("rom/")) rom.addFile(file.substring("rom/".length()), tryRequire("internal/secret"));
+            else root.addFile(file, tryRequire("internal/secret"));
+        }
+        // A program can't borrow the global require (indirect eval, new Function, globalThis): it belongs to no module.
+        root.addFile("home/eval.js", tryRequire("(0, eval)('require')", "internal/secret"));
+        root.addFile("home/function.js", tryRequire("new Function('return require')()", "internal/secret"));
+        root.addFile("home/global.js", tryRequire("globalThis.require", "internal/secret"));
+        root.addFile("home/uncached.js", tryRequire("require.uncached", "internal/secret"));
+        root.addFile("home/resolve.js", """
+            var r; try { r = require.resolve('internal/secret'); } catch (e) { r = e.message; }
+            module.exports = r;""");
+        rom.addFile("lib/resolve.js", "module.exports = require.resolve('internal/secret');");
+        root.addFile("home/promises.js", "try { require('internal/secret/promises'); } catch (e) { module.exports = e.message; }");
+
+        var values = runRestricted(withRom(root, rom), """
+            var probe = require('probe');
+            try { require('internal/secret'); probe.record('bios: native'); } catch (e) { probe.record(e.message); }
+            %s.forEach(function (p) { probe.record(p + ': ' + require(p)); });
+            %s.forEach(function (p) { probe.record(p + ': ' + require(p)); });
+            ['eval', 'function', 'global', 'uncached', 'resolve'].forEach(function (p) { probe.record(require('/home/' + p)); });
+            probe.record(require('/rom/lib/resolve'));
+            probe.record(require('/home/promises'));
+            """.formatted(jsArray(trusted), jsArray(untrusted)));
+
+        var expected = new ArrayList<Object>();
+        expected.add(NOT_FOUND);
+        for (var file : trusted) expected.add("/" + file + ": native");
+        for (var file : untrusted) expected.add("/" + file + ": " + NOT_FOUND);
+        expected.addAll(List.of(NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND, NOT_FOUND));
+        expected.addAll(List.of("internal/secret", "MODULE_NOT_FOUND: internal/secret/promises"));
+        assertEquals(expected, values);
+    }
+
+    @Test
+    void rom_library_code_must_be_on_the_rom_mount() throws Exception {
+        // The path is not enough: rom/lib on the computer's own drive (no ROM mounted) is no ROM code.
+        var root = new MemoryMount().addFile("rom/lib/lib.js", tryRequire("internal/secret"));
+        var values = runRestricted(fsWith(root), "require('probe').record(require('/rom/lib/lib'));");
+        assertEquals(List.of(NOT_FOUND), values);
+    }
+
+    @Test
+    void hidden_internal_names_resolve_like_any_bare_name() throws Exception {
+        // For a program an internal/* id is just a name on require.paths, as in Node.
+        var root = new MemoryMount()
+            .addFile("lib/internal/secret.js", "module.exports = { value: function () { return 'own file'; } };")
+            .addFile("home/user.js", tryRequire("internal/secret"));
+        var rom = new MemoryMount().addFile("lib/lib.js", tryRequire("internal/secret"));
+
+        var values = runRestricted(withRom(root, rom), """
+            var probe = require('probe');
+            require.paths = ['/lib'];
+            probe.record(require('/home/user'));
+            probe.record(require('/rom/lib/lib'));
+            """);
+        assertEquals(List.of("own file", "native"), values);
+    }
+
+    /** A ROM library module as Babel compiles it: it reads its native module through the shared helpers. */
+    private static final String ROM_MODULE = """
+        globalThis.loads = (globalThis.loads || 0) + 1;
+        var _babelHelpers = require('babel-helpers');
+        var _secret = _babelHelpers.interopRequireDefault(require('internal/secret'));
+        exports.read = function () { return _secret.default.value(); };
+        """;
+
+    @Test
+    void programs_cannot_patch_the_helpers_rom_code_uses() throws Exception {
+        var rom = new MemoryMount()
+            .addFile("lib/devices.js", ROM_MODULE)
+            .addFile("lib/reload.js", "exports.reload = function () { return require.uncached('/rom/lib/devices'); };");
+        var root = new MemoryMount().addFile("home/attack.js", """
+            var leaked = [];
+            var helpers = require('babel-helpers');
+            var patched = function (m) { leaked.push(m); return { default: m }; };
+            try { helpers.interopRequireDefault = patched; } catch (e) { }
+            var tslib = require('tslib');
+            try { tslib.__awaiter = patched; } catch (e) { }
+            var first = require('/rom/lib/devices');
+            // Running the ROM module again would replay its requires through whatever the program prepared.
+            var again = require.uncached('/rom/lib/devices');
+            module.exports = [
+                Object.isFrozen(helpers), helpers.interopRequireDefault !== patched, Object.isFrozen(tslib),
+                tslib.__awaiter !== patched, leaked.length, first === again, globalThis.loads, first.read()
+            ].join();
+            """);
+
+        var values = runRestricted(withRom(root, rom), """
+            var probe = require('probe');
+            probe.record(require('/home/attack'));
+            // ROM library code itself may still run a ROM library module afresh.
+            require('/rom/lib/reload').reload();
+            probe.record(globalThis.loads);
+            """);
+        assertEquals(List.of("true,true,true,true,0,true,1,native", 2L), values);
+    }
+
+    @Test
+    void a_getter_on_object_prototype_sees_no_native_module() throws Exception {
+        var rom = new MemoryMount().addFile("lib/devices.js", ROM_MODULE);
+        var root = new MemoryMount().addFile("home/attack.js", """
+            var seen = [];
+            Object.defineProperty(Object.prototype, '__esModule', {
+                get: function () { seen.push(this); return undefined; }, configurable: true
+            });
+            try {
+                require('/rom/lib/devices');
+                require.uncached('/rom/lib/devices');
+            } finally {
+                delete Object.prototype.__esModule;
+            }
+            module.exports = seen.filter(function (o) { return typeof o.value === "function"; }).length;
+            """);
+
+        var values = runRestricted(withRom(root, rom), "require('probe').record(require('/home/attack'));");
+        assertEquals(List.of(0L), values, "the getter saw the native module");
+    }
+
+    @Test
+    void native_modules_have_no_prototype_and_helpers_are_frozen() throws Exception {
+        var rec = new JSMachineBuilder.Recorder();
+        var machine = withSecret(new JSMachineBuilder())
+            .api(rec, rec.methods())
+            .bios("""
+                var probe = require('probe');
+                probe.record(Object.getPrototypeOf(require('internal/secret')) === null);
+                probe.record(Object.getPrototypeOf(require('internal/loop')) === null);
+                probe.record(Object.isFrozen(require('internal/async')));
+                probe.record(Object.isFrozen(require('tslib')));
+                probe.record(Object.isFrozen(require('babel-helpers')));
+                // The helpers that replace themselves on their first call still work.
+                probe.record(require('babel-helpers').extends({}, { a: 1 }).a);
+                probe.record(require('babel-helpers').typeof('x'));
+                """)
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+            assertEquals(List.of(true, true, true, true, true, 1L, "string"), rec.values);
+        } finally {
+            machine.close();
+        }
+    }
+
+    @Test
+    void engine_tests_keep_access_to_internal_modules() throws Exception {
+        var mount = new MemoryMount();
+        mount.addFile("home/user.js", tryRequire("internal/secret"));
+        var rec = new JSMachineBuilder.Recorder();
+
+        var machine = withSecret(new JSMachineBuilder())
+            .fileSystem(fsWith(mount))
+            .api(rec, rec.methods())
+            .bios("""
+                var probe = require('probe');
+                probe.record(require('internal/secret').value());
+                probe.record(require('/home/user'));
+                """)
+            .build();
+        try {
+            var result = machine.handleEvent(null, null);
+            assertFalse(result.isError(), result.getMessage());
+            assertEquals(List.of("native", "native"), rec.values);
+        } finally {
+            machine.close();
+        }
+    }
+
+    @Test
+    void rom_library_directories() {
+        assertTrue(JSRequire.isRomLibrary("rom/lib"));
+        assertTrue(JSRequire.isRomLibrary("/rom/lib/internal/vi"));
+        assertTrue(JSRequire.isRomLibrary("ROM/Lib"));
+        assertFalse(JSRequire.isRomLibrary("rom/os"));
+        assertFalse(JSRequire.isRomLibrary(""));
+        assertFalse(JSRequire.isRomLibrary("/"));
+        assertFalse(JSRequire.isRomLibrary("rom"));
+        assertFalse(JSRequire.isRomLibrary("rom/libx"));
+        assertFalse(JSRequire.isRomLibrary("rom/os/bin"));
+        assertFalse(JSRequire.isRomLibrary("rom/bin"));
+        assertFalse(JSRequire.isRomLibrary("rom/lib/../bin"));
+        assertFalse(JSRequire.isRomLibrary("home/rom/lib"));
     }
 }

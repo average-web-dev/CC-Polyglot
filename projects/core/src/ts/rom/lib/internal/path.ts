@@ -8,6 +8,7 @@
 // program found here is never a native or ROM core module of the same name.
 
 import fs from 'fs';
+import { resolve } from 'path';
 
 /** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
 export const DEFAULT_PATH = '/rom/os/bin:/rom/bin:/rom/games';
@@ -25,10 +26,14 @@ export function programDirs(path: string | undefined = process.env.PATH): string
     return (path ?? DEFAULT_PATH).split(':').filter((dir) => dir.length > 0);
 }
 
-/** The path of program `name` (`<dir>/<name>.js` or `<dir>/<name>`) in the first directory of PATH that has it. */
-export function findProgram(name: string, path?: string): string | undefined {
+/**
+ * The absolute path of program `name` (`<dir>/<name>.js` or `<dir>/<name>`) in the first directory of PATH that has
+ * it. A relative directory on PATH counts from `cwd`.
+ */
+export function findProgram(name: string, path?: string, cwd: string = process.cwd()): string | undefined {
     for (let dir of programDirs(path ?? process.env.PATH)) {
-        let base = dir.replace(/\/+$/, '') + '/' + name;
+        // Always absolute: ROM code requires the result, and a bare id like `internal/loop` would be a native module.
+        let base = resolve(cwd, dir, name);
         for (let file of [base + '.js', base]) {
             if (fs.existsSync(file) && !fs.statSync(file).isDirectory()) return base;
         }
@@ -68,7 +73,7 @@ export function resolveProgram(program: string, cwd: string, path?: string): str
     let isPath = program.includes('/');
     let target = program;
     if (!isPath) {
-        let found = findProgram(program, path);
+        let found = findProgram(program, path, cwd);
         if (found === undefined) throw notFound(program);
         target = found;
     } else {

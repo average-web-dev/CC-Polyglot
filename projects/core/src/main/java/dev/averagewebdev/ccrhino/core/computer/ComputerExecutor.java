@@ -360,7 +360,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
                 return null;
             }
 
-            filesystem.mount("rom", "rom", romMount);
+            filesystem.mountRom("rom", "rom", romMount);
             return filesystem;
         } catch (FileSystemException e) {
             if (filesystem != null) filesystem.close();
