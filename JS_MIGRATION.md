@@ -1214,21 +1214,29 @@ compiled mode (#40, ROM compiled ahead of time; see "Planned — engine" below).
 Effort (assessment, [assumed]): ≈ 60–105 days.
 
 ### 18.0 — Gates (decide go / no-go)
-- [ ] **Sandbox test** (#83):
-  - `HostAccess.NONE` / proxies only; no `Java` / `Polyglot` / `Graal`; extra globals off; IO / thread / process / native access denied.
-  - The `JSSandboxTest` globals pinned.
-  - Runaway scripts (`interrupt`, `statementLimit`), the string / array / apply limits, recursion depth on virtual threads.
-  - Memory exhaustion by one process must not take the server down: there is no per-context heap limit, see #19.
-  - Escape attempts.
-- [ ] **NeoForge on GraalVM.** The bundled `truffle-compiler` clashes with the JDK's system module. Find a working
-  packaging (e.g. a GraalVM jar variant or a separate module layer), or document the limitation.
-- [ ] **Packaging decision:**
-  - Bundle GraalJS, or ship a separate "GraalJS library" mod that several mods can share.
-  - The version policy: the bundled polyglot version must equal the server's GraalVM release for the JIT.
-  - A startup diagnostic that logs the Truffle runtime, the version and any mismatch.
-  - Truffle clashes with other mods.
-- [ ] **Per-process cost in the real mod.** Context + ROM prelude per `ls`, start-up latency in bash, and heap with
-  50 / 200 computers × a few processes.
+Results (2026-12-08): `benchmarks/graaljs/GATES.md` on `experiment/graaljs-eval` (39bb0b0fb). The isolating loader
+prototype is on `experiment/graaljs-mod` (f6c024598). All four gates are **go**; what is left moves into the later steps.
+
+- [x] **Sandbox test**: go, with conditions.
+  - The escape suite reached no host class, object or file.
+  - There is no per-context heap limit. A best-effort heap guard (JFR allocation samples + an Old Gen threshold)
+    kills the biggest allocator (#19).
+  - The conditions for 18.2 are listed in GATES.md: wrapped host functions, `Throwable` mapping, nesting limit,
+    `SandboxPolicy.CONSTRAINED`, the limit options, watchdog, heap guard.
+- [x] **NeoForge on GraalVM**: go. An isolating class loader for GraalJS gives one NeoForge jar for both JDKs, with
+  the JIT on GraalVM (verified on a production server).
+  - Open: NeoForge ≥ 21.1.185 on Java 25 without the ASM swap.
+- [x] **Packaging decision**: GraalJS is bundled; the isolating loader is used on NeoForge and the class path on Fabric.
+  - The startup diagnostic is done.
+  - The JIT rule (Truffle's bytecode): `MIN_COMPILER_VERSION ≤ GraalVM compiler ≤ bundled polyglot` (major.minor).
+  - **Version policy, decided by the user:** ship the newest GraalJS (now 25.6.x) and rebuild when GraalVM moves
+    ahead. The JIT then works on GraalVM 25.1 … the bundled version; everywhere else GraalJS runs in the interpreter.
+  - Open: confirm the JIT on Oracle GraalVM 25.6.5.1, and test against a real second GraalJS mod (graalmc, Integrated
+    Scripting). Both need downloads.
+- [x] **Per-process cost**: go in the harness. A new context with a prelude costs 2–3 ms per start (today 0.7 ms) and
+  about 175 KiB per process (a quarter of today's).
+  - Thresholds for the real mod: median start ≤ 5 ms, p95 ≤ 10 ms, ≤ 300 KiB per live process at 200 computers.
+    They are re-checked in 18.6.
 
 ### 18.1 — Kernel and machine interface
 - [ ] Split `IMachine` into a per-computer kernel plus a per-process runtime interface. The engine is selected by
