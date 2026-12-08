@@ -99,6 +99,8 @@ dependencies {
     // Rhino is the JS engine the computer runs on; bundle it (it is not provided by Minecraft) so
     // `org.mozilla.javascript.*` is present at runtime.
     "includeRuntimeOnly"(libs.rhino)
+    // GraalJS (Phase 18.2): every jar, bundled one by one; Fabric puts them on the class path (option C of GATES.md).
+    for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
     "includeRuntimeOnly"(libs.jzlib)
     "includeRuntimeOnly"(libs.netty.http)
     "includeRuntimeOnly"(libs.netty.socks)
@@ -234,6 +236,22 @@ loom {
             runDir("run/gametest")
         }
 
+        // Only GraalJS_Test, with every computer on GraalJS (Phase 18.2).
+        register("gametestGraal") {
+            configName = "Game Test (GraalJS)"
+            server()
+            configureForGameTest()
+
+            property("fabric-api.gametest")
+            property("cctest.tags", "graaljs")
+            property("cc-rhino.engine", "graaljs")
+            property(
+                "fabric-api.gametest.report-file",
+                layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),
+            )
+            runDir("run/gametestGraal")
+        }
+
         // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
             configName = "Game Test with CC: Tweaked"
@@ -306,6 +324,16 @@ tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient"
 }
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
+
+val runGametestGraal = tasks.named<JavaExec>("runGametestGraal") {
+    description = "Runs the GraalJS gametest, with every computer on GraalJS (Phase 18.2)."
+    usesService(MinecraftRunnerService.get(gradle))
+    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
+    providers.gradleProperty("graalvmHome").orNull?.let { home ->
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
+}
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"

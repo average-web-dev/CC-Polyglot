@@ -16,8 +16,8 @@ import java.io.InputStream;
  * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
  * {@link ProcessRuntime} per process (Phase 18.1).
  * <p>
- * Implementations: {@link JSMachine} (Rhino: one context for every process). The engine is chosen by
- * {@link MachineEngines#selected()}.
+ * Implementations: {@link JSMachine} (Rhino: one context for every process) and {@code GraalJSMachine} (GraalJS, Phase
+ * 18.2: a context and a virtual thread per process). The engine is chosen by {@link MachineEngines#selected()}.
  */
 public interface IMachine {
     /**
@@ -45,6 +45,15 @@ public interface IMachine {
      * Close the machine, aborting any running functions and deleting the internal state.
      */
     void close();
+
+    /**
+     * Whether the machine runs its processes on threads of its own, each taking the computer's
+     * {@link dev.averagewebdev.ccrhino.core.kernel.CpuPermit} itself (GraalJS). Otherwise the whole computer runs on the
+     * caller's thread in {@link #handleEvent}, and the kernel holds the permit for it as the root process (Rhino).
+     */
+    default boolean ownsThreads() {
+        return false;
+    }
 
     interface Factory {
         /**

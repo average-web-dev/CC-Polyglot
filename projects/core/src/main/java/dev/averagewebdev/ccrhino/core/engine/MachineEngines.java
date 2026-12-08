@@ -12,7 +12,8 @@ import java.util.Locale;
 
 /**
  * The JS engines a computer can run on, chosen by the system property {@value #PROPERTY} while there is more than one
- * (Phase 18): {@code rhino} (the default). GraalJS joins in Phase 18.2.
+ * (Phase 18): {@code rhino} (the default) and {@code graaljs} (Phase 18.2: a GraalJS context per process, see
+ * {@code GraalJSMachine}).
  */
 public final class MachineEngines {
     private static final Logger LOG = LoggerFactory.getLogger(MachineEngines.class);
@@ -22,6 +23,9 @@ public final class MachineEngines {
 
     /** Mozilla Rhino, one context for every process of a computer. */
     public static final String RHINO = "rhino";
+
+    /** GraalJS, a context and a virtual thread per process. */
+    public static final String GRAALJS = "graaljs";
 
     private MachineEngines() {
     }
@@ -34,9 +38,18 @@ public final class MachineEngines {
     /** The factory of the engine {@code name} ({@code null}: the default). An unknown name is logged and Rhino used. */
     public static IMachine.Factory byName(@Nullable String name) {
         var engine = name == null || name.isBlank() ? RHINO : name.trim().toLowerCase(Locale.ROOT);
-        if (!engine.equals(RHINO)) {
-            LOG.error("Unknown JS engine '{}' ({}); using {}", name, PROPERTY, RHINO);
+        switch (engine) {
+            case RHINO -> {
+                return JSMachine::new;
+            }
+            // Until the ROM runs on GraalJS (Phase 18.5), a computer boots the GraalJS bios instead of the ROM's.
+            case GRAALJS -> {
+                return GraalJSLoader::createWithOwnBios;
+            }
+            default -> {
+                LOG.error("Unknown JS engine '{}' ({}); using {}", name, PROPERTY, RHINO);
+                return JSMachine::new;
+            }
         }
-        return JSMachine::new;
     }
 }

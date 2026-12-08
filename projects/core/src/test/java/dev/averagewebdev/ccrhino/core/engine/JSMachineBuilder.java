@@ -9,6 +9,7 @@ import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
+import dev.averagewebdev.ccrhino.core.engine.graal.GraalJSMachine;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -127,6 +128,26 @@ final class JSMachineBuilder {
     }
 
     JSMachine build() throws IOException {
+        return new JSMachine(environment(), biosStream(), restrictInternal);
+    }
+
+    /** The same machine on GraalJS (Phase 18.2): every process a context of its own; the kernel boots it. */
+    GraalJSMachine buildGraal() throws IOException {
+        var machine = new GraalJSMachine(environment(), biosStream());
+        kernel.boot(machine);
+        return machine;
+    }
+
+    /** A machine on {@code engine} ({@link MachineEngines#RHINO} or {@link MachineEngines#GRAALJS}). */
+    IMachine build(String engine) throws IOException {
+        return MachineEngines.GRAALJS.equals(engine) ? buildGraal() : build();
+    }
+
+    private ByteArrayInputStream biosStream() {
+        return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private MachineEnvironment environment() {
         // Objects without registered methods (e.g. the engine's own `events` module) use the real generator.
         var generated = ApiMethodSupplier.create(List.of());
         MethodSupplier<ApiMethod> supplier = new MethodSupplier<>() {
@@ -149,10 +170,8 @@ final class JSMachineBuilder {
             }
         };
 
-        var env = new MachineEnvironment(
+        return new MachineEnvironment(
             context, MetricsObserver.discard(), timeout, apis, supplier, "test", fileSystem, scheduleTick, timers, kernel);
-        var stream = new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
-        return new JSMachine(env, stream, restrictInternal);
     }
 
     /**
