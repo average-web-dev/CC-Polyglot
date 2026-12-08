@@ -165,7 +165,7 @@ public class ComputerBootstrap {
         public void startup() {
             var mount = new MemoryMount().addFile("internal.js", "module.exports = function (id) { return require(id); };");
             try {
-                computer.getAPIEnvironment().getFileSystem().mount("test", "rom/lib/test", mount);
+                computer.getAPIEnvironment().getFileSystem().mountRom("test", "rom/lib/test", mount);
             } catch (FileSystemException e) {
                 throw new IllegalStateException(e);
             }
