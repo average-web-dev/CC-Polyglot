@@ -20,7 +20,7 @@ export const GPS_PORT = 65534;
 export const cfg = config.define('gps', {
     timeout: {
         type: 'number', default: 2, min: 0,
-        description: 'Seconds `gps.locate` waits for hosts to answer.',
+        description: 'Seconds `locate` (gps/promises) waits for hosts to answer.',
     },
     position: {
         type: 'array', items: 'number', default: [],
@@ -119,7 +119,7 @@ export function solve(fixes: Fix[]): V[] | 'inconsistent' | undefined {
     return fitting.length > 0 ? fitting : 'inconsistent';
 }
 
-/** Ask the hosts around for a position (see `gps.locate`). */
+/** Ask the hosts around for a position (see `locate` of gps/promises). */
 export function locate(timeout?: number): Promise<LocateResult> {
     let seconds = timeout ?? (cfg.get('timeout') as number);
     return new Promise((resolve) => {

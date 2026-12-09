@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `async` — bridges blocking and promise-based code. ROM module /rom/lib/async around the native `internal/async`
-// (implemented by the engine: JSPromises).
+// `async` — a generator function as an async function. ROM module /rom/lib/async around the native `internal/async`
+// (implemented by the engine's runtime).
 //
 // Every native module `x` has a promise flavour `require("x/promises")` with the same functions, each returning a
 // Promise instead of blocking (Node-style `fooSync` + callback `foo` pairs become one promise-returning `foo`, as in
-// Node's fs/promises). Blocking functions cannot be called inside async code (TypeScript `async` functions, generator
-// functions, promise callbacks): they throw an Error pointing to the `/promises` module instead.
+// Node's fs/promises). A blocking function blocks the whole process while it waits (no timer, listener or promise
+// callback of it runs meanwhile), so async code uses the `/promises` forms.
 
 interface AsyncModule {
     /**
@@ -25,12 +25,6 @@ interface AsyncModule {
      * ```
      */
     run<T, A extends unknown[]>(fn: (...args: A) => Generator<unknown, T, any>, ...args: A): Promise<T>;
-    /**
-     * Block the calling thread until `value` settles, then return its value, or throw its rejection reason. Values
-     * that are not promises (or thenables) are returned unchanged. Other threads, listeners and promise callbacks keep
-     * running meanwhile. Like every blocking call, it cannot be used inside async code — use `await` / `yield` there.
-     */
-    unwrap<T>(value: T | PromiseLike<T>): T;
 }
 
 declare module "internal/async" { const async: AsyncModule; export = async; }

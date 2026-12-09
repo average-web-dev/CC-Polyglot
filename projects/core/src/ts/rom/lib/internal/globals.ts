@@ -17,7 +17,6 @@
 import proc from 'process';
 import * as timers from '/rom/lib/timers';
 import events from 'internal/events';
-import kernel from 'internal/kernel';
 import { validateFunction } from '/rom/lib/internal/validators';
 
 function define(name: string, value: unknown): void {
@@ -64,11 +63,6 @@ lazyGlobals(() => require('/rom/lib/internal/url') as typeof import('/rom/lib/in
     ['URL', 'URLSearchParams']);
 lazyGlobals(() => require('/rom/lib/internal/structured_clone') as typeof import('/rom/lib/internal/structured_clone'),
     ['structuredClone']);
-// Processes share no objects (Phase 18): system.emit hands listeners of another program a structured clone of the
-// arguments (the kernel decides who gets a copy; the module is loaded on the first such event).
-// On GraalJS every process has a context of its own: the host clones them (Phase 18.5).
-if (kernel.engine() === 'rhino') kernel.setCloner((args) => (require('/rom/lib/internal/structured_clone') as
-    typeof import('/rom/lib/internal/structured_clone')).structuredClone(args));
 lazyGlobals(() => require('/rom/lib/internal/fetch') as typeof import('/rom/lib/internal/fetch'),
     ['fetch', 'Request', 'Response', 'Headers']);
 lazyGlobals(() => require('/rom/lib/internal/websocket') as typeof import('/rom/lib/internal/websocket'),

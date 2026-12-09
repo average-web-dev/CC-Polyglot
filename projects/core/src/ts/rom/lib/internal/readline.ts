@@ -6,7 +6,7 @@
 // history and tab completion on top of a terminal stream (process.stdin / process.stdout).
 //
 //   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-//   const name = rl.question('Name? ');          // blocks the calling thread (CC: Rhino's default)
+//   const name = rl.question('Name? ');          // blocks the process (CC: Rhino's default)
 //   rl.question('Name? ', (name) => { … });      // Node's callback form
 //   rl.on('line', (line) => { … }); rl.prompt(); // event form; the program keeps running until rl.close()
 //
@@ -20,8 +20,6 @@ import * as tty from '/rom/lib/tty';
 import { decodeInput, InputType, isModifierKey, Key } from '/rom/lib/internal/keys';
 import * as util from '/rom/lib/internal/util/inspect';
 import { callable } from '/rom/lib/internal/callable';
-import asyncMod from 'async';
-import { GRAAL } from '/rom/lib/internal/engine';
 import events from 'internal/events';
 import { AbortError, ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE, ERR_USE_AFTER_CLOSE } from '/rom/lib/internal/errors';
 
@@ -555,12 +553,12 @@ function ttyWrite(self: InterfaceImpl, s: string | undefined, key: Partial<TtyKe
 }
 
 /**
- * GraalJS: question() without a callback. The process cannot wait in a nested event loop for the keys that edit a line,
+ * question() without a callback. The process cannot wait in a nested event loop for the keys that edit a line,
  * so it reads one line from its input directly, as the TTY's line discipline edits it (cooked mode).
  */
 function questionSync(self: InterfaceImpl, query: string): string {
     let input = self.input as { readSync?: () => string | undefined; setRawMode?: (raw: boolean) => void; isRaw?: boolean };
-    if (typeof input.readSync !== 'function') throw new Error('readline: question() needs a callback on GraalJS for this input');
+    if (typeof input.readSync !== 'function') throw new Error('readline: question() needs a callback for this input');
     let paused = self.paused;
     self.pause();
     let raw = input.isRaw === true;
@@ -739,11 +737,8 @@ class Interface extends EventEmitter {
             askQuestion(this, query, callback, null);
             return;
         }
-        // No callback: block the calling thread until the answer arrives (CC: Rhino's blocking default).
-        if (GRAAL) return questionSync(this, query);
-        let self = this;
-        let answer = new Promise<string>((resolve, reject) => askQuestion(self, query, resolve, reject));
-        return asyncMod.unwrap(answer);
+        // No callback: block until the answer arrives (CC: Rhino's blocking default), reading the input synchronously.
+        return questionSync(this, query);
     }
 
     pause(): this {

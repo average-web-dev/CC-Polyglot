@@ -22,7 +22,6 @@
 // reading a TTY stays alive (as in Node).
 
 import events from 'internal/events';
-import loop from 'internal/loop';
 import pty from 'internal/pty';
 import { Color } from '/rom/lib/color';
 import { CSI } from '/rom/lib/internal/csi';

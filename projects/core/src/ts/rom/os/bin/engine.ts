@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// engine — the JavaScript engine this computer runs on, and the one it boots with next:
+// engine — the JavaScript engine this computer runs on, and the one it boots with next. GraalJS is the only one left
+// (Rhino was removed in Phase 18.7); Phase 19 replaces the choice with the operating system's.
 //
 //   engine                     engine graaljs [-r]          engine default
 
@@ -21,8 +22,8 @@ export const command = defineCommand({
     },
     positionals: [{
         name: 'engine',
-        description: 'rhino, graaljs, or default for the server\'s default',
-        choices: ['rhino', 'graaljs', DEFAULT_ENGINE],
+        description: 'graaljs, or default for the server\'s default',
+        choices: ['graaljs', DEFAULT_ENGINE],
     }],
     examples: ['engine', 'engine graaljs -r', 'engine default'],
 });

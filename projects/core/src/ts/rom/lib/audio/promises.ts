@@ -6,48 +6,27 @@
 // speakers are called together, so all of them play in the same tick.
 
 import peripheralPromises from 'peripheral/promises';
-import { resolveSpeakers } from '/rom/lib/internal/audio';
-import { validateNumber, validateObject, validateString } from '/rom/lib/internal/validators';
+import { firstFailure, noteCall, resolveSpeakers, soundCall, speakersOf } from '/rom/lib/internal/audio';
 
 /** Ids of the speakers `spec` names (default: every speaker of the computer); throws if there is none. */
 export function speakers(spec?: string | readonly string[]): string[] {
     return resolveSpeakers(spec);
 }
 
-const DEFAULT_PITCH = 12;
-const DEFAULT_VOLUME = 1;
-
-/** The first failure of the speakers, or success. */
-async function playOn(ids: string[], method: string, ...args: unknown[]): Promise<Result> {
-    let results = await Promise.all(ids.map((id) => peripheralPromises.call(id, method, ...args) as Promise<Result>));
-    return results.find((result) => !result.success) ?? { success: true };
-}
-
-function optionsOf<T extends object>(options: T | undefined): T {
-    if (options === undefined) return {} as T;
-    validateObject(options, 'options');
-    return options;
+async function playOn({ ids, method, args }: ReturnType<typeof noteCall>): Promise<Result> {
+    return firstFailure(await Promise.all(ids.map((id) => peripheralPromises.call(id, method, ...args) as Promise<Result>)));
 }
 
 export async function playNote(instrument: string, options?: PlayNoteOptions): Promise<Result> {
-    validateString(instrument, 'instrument');
-    let { pitch = DEFAULT_PITCH, volume = DEFAULT_VOLUME, speakers } = optionsOf(options);
-    validateNumber(pitch, 'options.pitch');
-    validateNumber(volume, 'options.volume');
-    return playOn(resolveSpeakers(speakers), 'playNote', instrument, volume, pitch);
+    return playOn(noteCall(instrument, options));
 }
 
 export async function playSound(name: string, options?: PlaySoundOptions): Promise<Result> {
-    validateString(name, 'name');
-    let { pitch = 1, volume = DEFAULT_VOLUME, speakers } = optionsOf(options);
-    validateNumber(pitch, 'options.pitch');
-    validateNumber(volume, 'options.volume');
-    return playOn(resolveSpeakers(speakers), 'playSound', name, volume, pitch);
+    return playOn(soundCall(name, options));
 }
 
 export async function stop(options?: AudioTargetOptions): Promise<void> {
-    let { speakers } = optionsOf(options);
-    await Promise.all(resolveSpeakers(speakers).map((id) => peripheralPromises.call(id, 'stop')));
+    await Promise.all(speakersOf(options).map((id) => peripheralPromises.call(id, 'stop')));
 }
 
 // The exports implement the module's public type (types/audio.d.ts).

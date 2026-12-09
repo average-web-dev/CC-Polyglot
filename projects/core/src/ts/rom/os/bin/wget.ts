@@ -69,7 +69,7 @@ export async function main(argv: string[], cwd: string): Promise<void> {
         try {
             fs.mkdirSync(os.tmpdir(), { recursive: true });
             fs.writeFileSync(file, bytes);
-            // Not spawnSync: this code runs after an await, where Rhino cannot block.
+            // Not spawnSync: this code runs after an await, so it waits without blocking the process.
             let child = spawn(file, rest, { cwd, stdio: 'inherit' });
             process.exitCode = await new Promise<number>((done) => {
                 child.on('exit', (code: number | null, signal: string | null) => {

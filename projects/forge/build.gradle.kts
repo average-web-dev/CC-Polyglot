@@ -114,7 +114,7 @@ neoForge {
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
             systemProperty(
                 "cctest.computer-sources",
-                project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
+                project.project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
             )
 
             programArgument("--mixin.config=cc_rhino-gametest.mixins.json")
@@ -141,25 +141,6 @@ neoForge {
                 layout.buildDirectory.dir("test-results/runGametest.xml").getAbsolutePath(),
             )
             gameDirectory = file("run/gametest")
-        }
-
-        // Every gametest with every computer on GraalJS (Phase 18.7a), plus GraalJS_Test (tag graaljs).
-        register("gametestGraal") {
-            type = "gameTestServer"
-            configureForGameTest()
-
-            systemProperty("forge.logging.console.level", "info")
-            systemProperty("cctest.tags", "common,graaljs")
-            systemProperty("cc-rhino.engine", "graaljs")
-            systemProperty(
-                "cctest.computer-sources",
-                project.project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
-            )
-            systemProperty(
-                "cctest.gametest-report",
-                layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),
-            )
-            gameDirectory = file("run/gametestGraal")
         }
 
         // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
@@ -201,7 +182,7 @@ configurations {
         shouldResolveConsistentlyWith(additionalRuntimeClasspath.get())
     }
 
-    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath", "gametestWithCCTweakedAdditionalRuntimeClasspath", "gametestGraalAdditionalRuntimeClasspath")) {
+    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath", "gametestWithCCTweakedAdditionalRuntimeClasspath")) {
         named(testConfig) { extendsFrom(testAdditionalRuntimeClasspath.get()) }
     }
 
@@ -319,6 +300,11 @@ tasks.test {
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
+    providers.gradleProperty("graalvmHome").orNull?.let { home ->
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
@@ -339,15 +325,6 @@ tasks.matching { it.name.startsWith("runGametest") }.configureEach {
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
 
-val runGametestGraal = tasks.named<JavaExec>("runGametestGraal") {
-    description = "Runs the gametests with every computer on GraalJS (Phase 18.7a)."
-    usesService(MinecraftRunnerService.get(gradle))
-    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
-    providers.gradleProperty("graalvmHome").orNull?.let { home ->
-        javaLauncher.unset()
-        setExecutable(file(home).resolve("bin/java").absolutePath)
-    }
-}
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"

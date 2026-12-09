@@ -129,7 +129,12 @@ public class ComputerBootstrap {
     }
 
     public static void runRhino(WritableMount mount, Consumer<Computer> setup, int maxTicks) {
-        run(mount, setup, maxTicks, null, TEST_BIOS);
+        run(mount, setup, maxTicks, MachineEngines.rhinoForTests(), TEST_BIOS);
+    }
+
+    /** The machine factory of {@link #ENGINE}. */
+    public static IMachine.Factory factory() {
+        return MachineEngines.RHINO.equals(ENGINE) ? MachineEngines.rhinoForTests() : MachineEngines.byName(MachineEngines.GRAALJS);
     }
 
     /**
@@ -194,10 +199,10 @@ public class ComputerBootstrap {
         }
     }
 
-    private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.@Nullable Factory factory, String bios) {
+    private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.Factory factory, String bios) {
         var term = new Terminal(51, 19, true);
         var mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        var biosPath = (factory == null ? MachineEngines.RHINO_ROM : factory.romDirectory()) + "/bios.js";
+        var biosPath = factory.romDirectory() + "/bios.js";
         var environment = new BasicEnvironment(mount) {
             @Override
             public InputStream createResourceFile(String domain, String subPath) {
@@ -205,9 +210,7 @@ public class ComputerBootstrap {
                 return super.createResourceFile(domain, subPath);
             }
         };
-        var contextBuilder = ComputerContext.builder(environment).mainThreadScheduler(mainThread);
-        if (factory != null) contextBuilder.machineFactory(factory);
-        var context = contextBuilder.build();
+        var context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(factory).build();
         final var computer = new Computer(context, environment, term, 0);
 
         var api = new AssertApi();

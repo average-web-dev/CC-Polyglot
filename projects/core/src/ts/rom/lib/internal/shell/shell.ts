@@ -375,7 +375,7 @@ export class Shell {
         try {
             return builtin.run(outcome.args as never, io, this, inPipeline);
         } catch (error: unknown) {
-            if (tty.exitCodeOf(error) !== undefined || tty.signalOf(error) !== undefined) throw error;
+            if (tty.exitCodeOf(error) !== undefined) throw error;
             io.err(`bash: ${name}: ${(error as Error)?.message ?? error}\n`);
             return 1;
         }
@@ -499,11 +499,9 @@ export class Shell {
                 continue;
             }
             while (!interrupted && this.stateOf(entry) === 'running') {
-                let live = entry.jobs.filter((job) => job.result === undefined);
-                let wake: (() => void) | null = null;
-                // Ctrl+C (the shell's SIGINT listener) ends the wait.
-                this.interruptWait = () => { interrupted = true; wake?.(); };
-                tty.waitOnce(live, (fn) => { wake = fn; });
+                // Ctrl+C (the shell's SIGINT listener, which runs while the shell waits) ends the wait.
+                this.interruptWait = () => { interrupted = true; };
+                tty.waitOnce();
                 this.interruptWait = null;
             }
             if (interrupted) return signalExitCode(system.Signal.SIGINT);

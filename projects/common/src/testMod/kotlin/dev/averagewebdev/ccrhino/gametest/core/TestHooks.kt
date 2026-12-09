@@ -56,7 +56,7 @@ object TestHooks {
 
     @JvmStatic
     fun init() {
-        // ManagedComputers runs the test programs on the engine of the run (Rhino, or GraalJS in gametestGraal).
+        // ManagedComputers runs the test programs on GraalJS.
         ServerContext.machineFactory = ManagedComputers
         CCRhinoAPI.registerAPIFactory(::TestAPI)
         StructureUtils.testStructuresDir = sourceDir.resolve("structures").toString()

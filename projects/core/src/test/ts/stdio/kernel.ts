@@ -16,7 +16,6 @@ const { eq, throws } = prelude;
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 const kernel = requireInternal('internal/kernel') as KernelModule;
-const GRAAL = kernel.engine() === 'graaljs';
 
 async function waitExit(child: ChildProcess): Promise<number | null> {
     return new Promise<number | null>((resolve) => {
@@ -32,17 +31,12 @@ eq(signals.map((s) => s.name + '=' + s.number).join(),
     Object.entries(Signal).map(([name, number]) => name + '=' + number).join(), 'system.Signal is the kernel\'s table');
 eq(signals.filter((s) => !s.catchable).map((s) => s.name).join(), 'SIGKILL,SIGSTOP');
 eq(signals.find((s) => s.name === 'SIGTERM')?.message, 'Terminated');
-// Rhino's end signals are errors thrown in a job's thread; a GraalJS process ends instead.
-if (!GRAAL) eq(kernel.signalOf(new Error('x')), undefined);
 eq(throws(() => kernel.kill(1, 'SIGWINCH' as SignalName)).message, 'Unknown signal: SIGWINCH');
 
 // ── The process table ─────────────────────────────────────────────────────────────────────────────────────────
 
 eq(kernel.self(), 0, 'the test runs as the root process');
 let root = kernel.info(0)!;
-// A frozen snapshot on Rhino; GraalJS hands out a plain copy (decided in 18.7a).
-if (!GRAAL) eq(Object.isFrozen(root), true, 'a frozen snapshot');
-if (!GRAAL) eq(Object.isFrozen(root.argv), true);
 eq(root.tty, null);
 eq('service' in root, false, 'service only for services');
 eq(kernel.kill(0, 'SIGKILL'), false, 'the root cannot be signalled');
@@ -132,12 +126,6 @@ eq(copy.list.length, 3);
 eq(copy.list[2], null, 'null stays null in a clone');
 eq(copy.none, null, 'a property holding null stays');
 eq(copy.bytes instanceof Uint8Array && copy.bytes.join(), '7,8');
-// Between GraalJS processes a clone goes through Java tables: a Date or Map arrives as a plain object (Phase 19's
-// value model; decided in 18.7a).
-if (!GRAAL) {
-    eq(copy.when instanceof Date && copy.when.getTime(), 5);
-    eq(copy.map instanceof Map && copy.map.get('k'), 'v');
-}
 eq(copy.self, copy, 'cycles survive the clone');
 
 let down = { value: 'hello' };

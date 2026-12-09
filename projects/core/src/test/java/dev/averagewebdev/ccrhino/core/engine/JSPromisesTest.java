@@ -168,7 +168,8 @@ class JSPromisesTest {
                 var wp = require('w/promises');
                 var async = require('internal/async');
                 var events = require('internal/events');
-                var parallel = require('internal/parallel');
+                // Rhino's green threads, used by the Rhino-only cases; gone on GraalJS since 18.7b.
+                var parallel = (function () { try { return require('internal/parallel'); } catch (e) { return null; } })();
                 var probe = require('probe');
                 function record(v) { probe.record(v); }
                 """ + bios)

@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
- * Creates the GraalJS machine ({@code -Dcc-rhino.engine=graaljs}, Phase 18.2), with GraalJS in a class loader of its
+ * Creates the GraalJS machine (Phase 18.2; the computers' engine), with GraalJS in a class loader of its
  * own when the mod ships the GraalJS jars as plain resources (the default build on NeoForge and, since Phase 18.6, on
  * Fabric: option C of {@code benchmarks/graaljs/GATES.md}, {@code cc-tweaked.graaljs-bundle}).
  * <p>

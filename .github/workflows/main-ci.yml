@@ -54,9 +54,6 @@ jobs:
     - name: "🧪 Run integration tests next to CC: Tweaked"
       run: ./gradlew runGametestWithCCTweaked
 
-    - name: 🧪 Run integration tests on GraalJS
-      run: ./gradlew runGametestGraal
-
     - name: 🧪 Parse test reports
       run: ./tools/parse-reports.py
       if: ${{ failure() }}

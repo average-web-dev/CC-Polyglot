@@ -15,6 +15,6 @@ export const command = util.defineCommand({
 export function main(argv: string[]): void {
     command.parse(argv);
     console.log(util.styleText('yellow', system.getHost()));
-    console.log('A JavaScript runtime for ComputerCraft, based on CC: Tweaked and Mozilla Rhino.');
+    console.log('A JavaScript runtime for ComputerCraft, based on CC: Tweaked, running on GraalJS.');
     console.log('https://github.com/average-web-dev/CC-Rhino');
 }

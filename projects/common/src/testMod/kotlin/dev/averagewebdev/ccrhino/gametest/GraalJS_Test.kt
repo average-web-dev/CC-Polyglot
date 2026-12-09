@@ -20,13 +20,12 @@ import java.nio.file.Files
 
 /**
  * GraalJS in the real mod: a computer boots GraalJS's build of the bios and ROM (Phase 18.4) into bash, where every
- * command is a process with a context of its own (Phase 18.5). Only registered with the tag `graaljs` (the
- * `gametestGraal` run, which also sets `-Dcc-rhino.engine=graaljs`).
+ * command is a process with a context of its own (Phase 18.5).
  */
 class GraalJS_Test {
     @GameTestGenerator
     fun Boots(): List<TestFunction> {
-        if (!TestTags.isEnabled(TAG)) return listOf()
+        if (!TestTags.isEnabled(TestTags.COMMON)) return listOf()
         return listOf(
             TestFunction("graaljs_test.boots", "graaljs_test.boots", "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) },
             TestFunction("graaljs_test.interrupt", "graaljs_test.interrupt", "default", Timeouts.DEFAULT * 6, 0, true) { interrupt(it) },
@@ -114,7 +113,6 @@ class GraalJS_Test {
     }
 
     companion object {
-        const val TAG = "graaljs"
         private const val KEY_ENTER = 257
     }
 }

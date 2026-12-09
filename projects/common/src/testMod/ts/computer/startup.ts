@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Run by the gametest bios (see ManagedComputers.TEST_BIOS) on every JS computer in the test world. Runs the test
-// program for this computer's label, and reports the result through the global `test` API. On GraalJS the program is
-// imported, so it may await at its top level (Phase 18.7a); Rhino's build of it blocks there instead (async.unwrap).
+// program for this computer's label, and reports the result through the global `test` API. The program is imported
+// as an ES module, so it may await at its top level (Phase 18.7a).
 (function () {
     let system = require('system');
     let fs = require('fs');
@@ -23,17 +23,7 @@
         test.ok();
     };
 
-    // GraalJS imports the program as an ES module (top-level await); the Rhino build is CommonJS.
-    if ((require('internal/kernel') as { engine(): string }).engine() === 'graaljs') {
-        (require('internal/process') as { importModule(path: string): Promise<unknown> }).importModule(path).then(passed, failed);
-        return;
-    }
-    try {
-        require(path);
-    } catch (e) {
-        return failed(e);
-    }
-    passed();
+    (require('internal/process') as { importModule(path: string): Promise<unknown> }).importModule(path).then(passed, failed);
 })();
 
 export {};

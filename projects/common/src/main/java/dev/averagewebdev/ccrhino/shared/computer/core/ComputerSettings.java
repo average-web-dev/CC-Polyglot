@@ -114,7 +114,11 @@ public final class ComputerSettings {
                 }
                 var settings = entry.getValue().getAsJsonObject();
                 if (settings.get(ENGINE) instanceof JsonElement engine && (!engine.isJsonPrimitive() || MachineEngines.canonical(engine.getAsString()) == null)) {
-                    LOG.warn("Computer {} chose an unknown engine {} ({}); it uses the default", id, engine, file);
+                    if (engine.isJsonPrimitive() && MachineEngines.RHINO.equalsIgnoreCase(engine.getAsString().trim())) {
+                        LOG.warn("Computer {} chose Rhino, which was removed ({}); it boots with GraalJS", id, file);
+                    } else {
+                        LOG.warn("Computer {} chose an unknown engine {} ({}); it uses the default", id, engine, file);
+                    }
                 }
                 result.put(id, settings);
             }
