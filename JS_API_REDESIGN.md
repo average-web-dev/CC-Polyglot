@@ -149,7 +149,7 @@ A ROM module (`/rom/lib/path`, pure TypeScript), Node's POSIX flavour: CC paths 
 ## Module layout (#62)
 
 Every native (Java) module is **internal**: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/turtle`,
-`internal/pocket`, `internal/commands`, `internal/http`, `internal/events`, `internal/parallel`, `internal/async`,
+`internal/pocket`, `internal/commands`, `internal/http`, `internal/events`, `internal/async`,
 `internal/system`, `internal/peripheral`, `internal/pty` (plus the engine's `internal/loop`). Programs use the
 **ROM module** of the same name (`/rom/lib/<name>`, a ROM core module in `JSRequire.ROM_CORE_MODULES`), which passes
 the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsModule extends FSAPI`) and is the place
@@ -165,7 +165,7 @@ security boundary while programs and the ROM share mutable built-ins.
 
 | Public module | What it is |
 |---|---|
-| `fs`, `redstone` (also `rs`), `screen`, `parallel`, `async`, `turtle`, `pocket`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise) |
+| `fs`, `redstone` (also `rs`), `screen`, `async`, `turtle`, `pocket`, `commands` | wrappers over `internal/<name>`; `turtle` / `pocket` / `commands` only exist with their hardware (`MODULE_NOT_FOUND` otherwise) |
 | `system`, `peripheral` | wrappers that add the process table / device naming, and the event bus (`system.on`) |
 | `events` | Node's `events`: the `EventEmitter` class (the module itself) with `once`, `on`, `errorMonitor`, `getEventListeners`, `setMaxListeners`, `defaultMaxListeners` |
 | `os` | Node's `os` (see below) |
@@ -200,7 +200,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getComputerLabel` | – | `string \| null` | returns `null` directly instead of a `nil` array |
 | `setComputerLabel` | `label?` | `void` | kept |
 | `getEngine` | – | `{ running, selected, serverDefault }` | the engine it runs on, its choice (`null`: the server's default), the default |
-| `setEngine` | `engine` | `void` | `'rhino' \| 'graaljs' \| 'default' \| null`, from the next boot on |
+| `setEngine` | `engine` | `void` | `'graaljs' \| 'default' \| null`, from the next boot on (Rhino was removed in 18.7b) |
 | `clock` | – | `number` (seconds uptime) | like Node `process.uptime()` |
 | `time` | – | `number` (in-game 0–24) | **ingame** only; `utc`/`local` dropped |
 | `day` | – | `number` (in-game day) | **ingame** only |
@@ -240,7 +240,7 @@ unchanged, and `emit` returns whether there were any. Details:
   (`declare global { interface CustomEventMap { my_event: [count: number]; } }`), which types `emit`, `on`, `once`
   and `off`; emitting a native name is also a compile error.
 - **Own listeners may block.** Listeners of the emitting thread or of a thread it belongs to (e.g. the program that
-  started it with `parallel`) run as part of the caller and may block (`turtle.dig()`, `sleep`, …), which blocks the
+  started it) run as part of the caller and may block (`turtle.dig()`, `sleep`, …), which blocks the
   caller; `emit` returns once they have all finished. An error they throw is thrown from `emit` (remaining listeners
   are skipped, as in Node), and Ctrl+C reaches them like any blocking call of the caller. (`emit` is implemented in
   JS for this, so that a continuation can be captured through it.)
@@ -300,7 +300,7 @@ native timer queue (`JSTimers` in the event loop, reached through the engine-int
 - **Order**: timers run in due-time order, timers due in the same tick in creation (re-arm) order; each callback is
   followed by its microtasks. Every pending timer has one CC timer; an interval re-arms after each run.
 - **Threads**: like `system.on` listeners, a callback runs in the thread that created the timer, may block, and is
-  discarded when that thread is stopped (Ctrl+C, `parallel` stop, the end of a shell job).
+  discarded when that thread is stopped (Ctrl+C, the end of a shell job).
 - **`Timeout`**: `ref()`/`unref()`/`hasRef()` (a ref'd pending timer keeps a shell job alive, see
   [job lifetime](#job-lifetime-46)), `refresh()` (restarts the countdown; re-arms a fired timeout), `close()`,
   `[Symbol.toPrimitive]()` → numeric id. `Immediate`: `ref`/`unref`/`hasRef` (a pending immediate always runs).
@@ -650,24 +650,22 @@ promises keeps working if Rhino ever gains `async`/`await`.
 
 | Style | How | Use when |
 |---|---|---|
-| **Blocking** (default) | `require('turtle').dig()` returns the result; the calling thread waits, listeners and other threads keep running | Straight-line programs; concurrency through `parallel` green threads |
+| **Blocking** (default) | `require('turtle').dig()` returns the result; the calling process waits | Straight-line programs; concurrency through child processes |
 | **Promises** | `require('turtle/promises').dig()` returns `Promise<Result>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
 | **Async functions** | TypeScript `async`/`await` (compiled by Babel to generators driven by the engine's `babel-helpers`), or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
 
 - **`<module>/promises`** is generated by the engine for every native module (`internal/turtle/promises`, …) and
-  passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, `parallel/promises`, …): same
+  passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, …): same
   function names, each returning a `Promise` of what the blocking form returns.
   Functions that never block return an already-settled promise; failures reject with the same `Error` the blocking
   form would throw (including properties like fs `code`). Node-style pairs collapse as in Node's `fs/promises`:
   `fooSync` + callback `foo` → promise-returning `foo` (`fsP.readFile(path)`). Objects returned through a
   `/promises` module get promise-returning methods too. Each has its own generated `.d.ts` (`TurtleAPIPromises`, …),
   and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`, …), which the promise
-  modules' return types use. `parallel/promises`' `waitFor*` return a promise settled with the group.
-- **`require('async')`** bridges both styles:
-  - `run(genFn, ...args)` runs a generator function as an async function — `yield promise` awaits it (rejections are
-    thrown at the `yield`). Returns a `Promise` of the return value. It is the same helper as tslib's `__awaiter`.
-  - `unwrap(p)` blocks the calling thread until `p` settles, then returns its value or throws its reason (non-promise
-    values are returned unchanged). The blocking-code counterpart of `await`.
+  modules' return types use.
+- **`require('async')`**: `run(genFn, ...args)` runs a generator function as an async function — `yield promise`
+  awaits it (rejections are thrown at the `yield`). Returns a `Promise` of the return value. It is the same helper as
+  tslib's `__awaiter`. (`unwrap`, which blocked until a promise settled, was Rhino's and left in 18.7b.)
 - **Blocking inside async code is an error**, never silently a promise: inside generators (and so `async`
   functions) and promise callbacks no continuation can be captured, so `turtle.dig()` throws
   `turtle.dig blocks and cannot be used inside async code — use require('turtle/promises') instead`. The same applies
@@ -676,14 +674,12 @@ promises keeps working if Rhino ever gains `async`/`await`.
   continuation before calling them (and drops it if they return immediately). "May block" is known for
   `@ScriptFunction`s (a `MethodResult` return or `mainThread = true`); functions returned as `IFunction` and methods
   of `IDynamicObject`s count as blocking unless they declare otherwise (`IFunction.nonYielding(fn)`,
-  `IDynamicObject.isNonYielding(method)`), since the engine cannot know before calling them. `async.unwrap` and
-  `parallel.waitFor*` always block.
+  `IDynamicObject.isNonYielding(method)`), since the engine cannot know before calling them.
 - **Threads:** a promise reaction (`then`/`catch`/`finally`, `await`) belongs to the thread that registered it: it
   runs as that thread, and never once that thread has been stopped. An operation started through `/promises` belongs
   to the calling thread; if that thread is stopped, the operation is discarded and its promise rejects with
   `Error("Terminated")` — invisible to the stopped thread itself (its reactions don't run), but other threads awaiting
-  the promise don't hang. Ctrl+C reaches a foreground thread blocked in `async.unwrap` like any other blocking call;
-  pending `/promises` operations are not terminated directly, but end with their thread.
+  the promise don't hang. Pending `/promises` operations are not terminated directly, but end with their thread.
 - **Unhandled rejections:** a promise rejected without a handler by the end of the microtask drain is reported, as in
   Node. If the thread that created it is still running, it fails with `Error("Unhandled promise rejection: <msg>")`
   (`cause` = the reason, `stack` = the reason's) — like Node ≥ 15, which exits the process: an async program that lost
@@ -705,12 +701,12 @@ var async = require('async');
 // Promise style: start two moves at once, continue when both are done.
 Promise.all([turtleP.dig(), turtleP.digUp()]).then(function (r) { console.log(r[0].success && r[1].success); });
 
-// Generator style, blocking the program until it finishes.
-var mined = async.unwrap(async.run(function* () {
+// Generator style: a promise of the result.
+var mined = async.run(function* () {
     var n = 0;
     while ((yield turtleP.dig()).success) n++;
     return n;
-}));
+});
 ```
 
 ```ts
@@ -798,10 +794,11 @@ Implemented (#68):
   native pipes) or a file path; a stream of the parent's own (e.g. a `Writable` it made) is bridged through a pipe.
   `process.env` is a snapshot per process (a child inherits the parent's at its start). When a program ends, its
   children of the same session that are still running get `SIGTERM`, then `SIGKILL` after 2 s if they have not ended (detached ones live on); writing to a pipe whose reader is gone sends `SIGPIPE`. Services run
-  as processes of the service manager in the root process; `service` / `systemctl` send it messages. `parallel` and
-  the blocking `async.unwrap` (and the functions built on it: `audio.playNote` & co., `gps.locate`, the sync
-  `rednet` calls) throw `ERR_RHINO_ONLY` there: use promises (`await`, the `/promises` modules) or a child process.
-  A program may use top-level `await`; it lives until its import settles.
+  as processes of the service manager in the root process; `service` / `systemctl` send it messages. Rhino's
+  `parallel` and `async.unwrap` left with Rhino (18.7b), and so did the functions built on `unwrap`: `rednet`'s
+  `send` / `broadcast` / `receive` / `lookup` and `gps.locate` are in `rednet/promises` / `gps/promises` only;
+  `audio.playNote` & co. call the speakers directly. Use promises (`await`, the `/promises` modules) or a child
+  process. A program may use top-level `await`; it lives until its import settles.
 
 ### Web-standard globals (M2)
 
@@ -907,13 +904,14 @@ network reports the cable path's length), so GPS ignores answers that came over 
   answered by every computer's OS: `internal/netd`; `net.timeout`, 1 s, bounds the wait). The result is `{ address: '12',
   family: 0 }`; failure is `ENOTFOUND`. The hostname is `/etc/hostname` (first line), else the label (blanks → `-`),
   else `computer-<id>` (`os.hostname()` and `hostname` agree); a hostname may not be all digits (an id), `localhost` or `broadcast`. The OS also answers echo requests on port 7 (`ping`).
-- **`rednet`** (own design, not wire-compatible with CC: Tweaked): `send(idOrHostname, message, protocol?)` → whether it
-  went out, `broadcast(message, protocol?)`, `receive({ protocol?, from?, timeout? })` → `{ sender, message, protocol,
-  distance }` or `null` after the timeout, `on('message', listener)` / `off` (take the messages nobody `receive`s; else
-  they queue, the last 256), `host(protocol, name)` / `unhost`, `lookup(protocol, name?, { timeout? })` (an id or
-  `undefined`; without a name, an array of all). `rednet/promises` has `send`, `broadcast`, `receive`, `lookup` as
-  promises. One socket per program on port 1024 (`reuseAddr`).
-- **`gps`**: `locate({ timeout? })` → `Point | null` (`gps/promises` too). Hosts answer a broadcast on port 65534 with their
+- **`rednet`** (own design, not wire-compatible with CC: Tweaked): `on('message', listener)` / `off` (take the messages
+  nobody `receive`s; else they queue, the last 256), `host(protocol, name)` / `unhost`. `rednet/promises` has what
+  waits for the network (the blocking forms in `rednet` left with Rhino, 18.7b): `send(idOrHostname, message,
+  protocol?)` → whether it went out, `broadcast(message, protocol?)`, `receive({ protocol?, from?, timeout? })` →
+  `{ sender, message, protocol, distance }` or `null` after the timeout, `lookup(protocol, name?, { timeout? })` (an id
+  or `undefined`; without a name, an array of all), and `host` / `unhost`. One socket per program on port 1024
+  (`reuseAddr`).
+- **`gps`**: `GPS_PORT`; `gps/promises` has `locate({ timeout? })` → `Promise<Point | null>`. Hosts answer a broadcast on port 65534 with their
   position; the client trilaterates from the modem distances (CC's algorithm: three hosts give two mirrored answers, a
   fourth decides; a client in the plane of three hosts gets one). GPS datagrams carry `ttl` 0 (a repeater would change the
   distances). Hosts are the service `gps-host` (unit `/rom/services/gps-host.json`, not enabled by default; program
