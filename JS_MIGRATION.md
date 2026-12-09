@@ -2311,6 +2311,24 @@ by the user:
   the boot menu over the TTY when there are alternatives (`/boot.*` on disks or the computer, later other OSes), and
   starts the chosen init through the registry. The menu is also the way back in 20.8 when an OS does not boot. The
   JS bios keeps only the JS part of today's `bios.ts` (globals, module paths) as the JS OS's init.
+- **D9 — Outcomes of world actions (2026-12-09).** `Result` / `success: false` leave the JS API; how an outcome
+  reaches a program depends on what it means. Java keeps one definition (`Result`, `InspectResult`, `@Nullable`), and
+  each binding renders it:
+  - *Nothing to do* is a value, never an error: `inspect*()` → the detail or `null` ("No block to inspect"),
+    `dig*()` / `attack*()` / `place*()` → `true` / `false` ("Nothing to dig here", "No items to place"),
+    `suck*()` / `drop*()` → the number of items moved, `0` when none. Mining loops need no `try`.
+  - *The action failed in the world* is an error with a `code`: the call throws (blocking form) or its promise rejects
+    (`/promises`), at the call site, and an unhandled one ends the program like any error. Codes group CC's messages:
+    `ERR_TURTLE_OBSTRUCTED` (Movement obstructed / failed), `ERR_TURTLE_NO_FUEL`, `ERR_TURTLE_WORLD_LIMIT` (leave the
+    world / loaded world, world border), `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_TOOL` (no tool,
+    wrong tool), `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_NO_RECIPE`, `ERR_TURTLE_NOT_FUEL` (nothing / not combustible),
+    `ERR_TURTLE_UPGRADE`. The message stays CC's.
+  - *Programming errors* (bad arguments, a turtle module on a computer, termination) throw as today.
+  - Java declares which kind each failure is (a "nothing to do" result vs. a failure with a code), so no binding has
+    to parse messages. The Lua binding (Phase 20) renders all three as CC does: `false, "Nothing to dig here"`.
+  - The same rule then applies to every `Result` API (`pocket.equipBack`, peripherals): 19.3a describes it, 19.3c
+    migrates the APIs, including the ROM programs and gametests that read `.success` (29 places today: `tunnel`,
+    `excavate`, `refuel`, `craft`, `equip`, …). No `attempt` helper: what still throws is a reason to stop.
 
 Defaults taken without asking (change them in review if needed):
 - **The architecture test** is a plain JUnit test that reads the compiled classes with ASM (already a dependency of
@@ -2450,6 +2468,9 @@ step touches; nothing else may be in flight while they run.
   binding chooses `undefined` vs `null` from the declaration (`@Nullable` return = `null`, `Optional`/`void` =
   `undefined`).
 - [ ] Canonical names and the per-language override attribute.
+- [ ] Outcomes of world actions (D9): a neutral way for Java to say "nothing to do" (a value) vs. "failed" (a
+  `ScriptError` of kind `STATE` with a code); `Result` / `InspectResult` map onto it. The JS binding returns the value
+  or throws / rejects; the `.d.ts` loses `Result` for those methods.
 - Risks: allocation per converted value (benchmark modem / `emit` payloads); addon code returning odd Java types
   (arrays, `Character`) needs clear `from` rules.
 
@@ -2468,6 +2489,9 @@ step touches; nothing else may be in flight while they run.
 - [ ] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `EventsAPI.emit` (rest of `ScriptValue`),
   `CommandAPI.list`, `GraalKernelModule` (with 19.4), the peripheral path (`GenericMethod`, `PeripheralMethod`,
   `SaturatedMethod`) and the addon documentation in `core-api`.
+- [ ] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
+  programs, `internal/turtle_work`, the gametest programs and the docs (`man`, `JS_API_REDESIGN.md`) stop reading
+  `.success`.
 - [ ] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
   Javadoc.
 - [ ] Close #82.
