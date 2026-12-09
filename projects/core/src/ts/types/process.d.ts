@@ -65,6 +65,10 @@ interface TtyWriteStream extends Writable {
      * a virtual TTY.
      */
     getPaletteColor(index: number): Color | undefined;
+    /** CC extension (a TTY only): whether the device has a display to draw on directly (openFramebuffer()). */
+    hasFramebuffer?(): boolean;
+    /** CC extension (a TTY only): take the device's display for direct drawing (#91); see Framebuffer. */
+    openFramebuffer?(): Framebuffer;
     /**
      * `'resize'` fires when the TTY changes its size (the native `tty_resize` event: a monitor that grew or changed its
      * text scale, a virtual TTY given a new size; the consoles of the screen never change size). Its listeners belong

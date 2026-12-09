@@ -70,6 +70,11 @@ public interface IAPIEnvironment {
         return dev.averagewebdev.ccrhino.core.kernel.Kernel.ROOT;
     }
 
+    /** The computer's kernel while it is on, or {@code null} (off, or tests without one). */
+    default dev.averagewebdev.ccrhino.core.kernel.@Nullable Kernel kernel() {
+        return null;
+    }
+
     void setPeripheralChangeListener(@Nullable IPeripheralChangeListener listener);
 
     @Nullable

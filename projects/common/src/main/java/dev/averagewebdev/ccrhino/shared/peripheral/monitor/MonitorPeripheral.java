@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.shared.peripheral.monitor;
 
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.core.apis.ComputerAccess;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptValues;
 import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
@@ -93,7 +94,8 @@ public class MonitorPeripheral implements IPeripheral {
      */
     @ScriptFunction
     public final TtyHandle getTty(IComputerAccess computer) throws ScriptException {
-        return new TtyHandle(computer::queueEvent, getMonitor().getTty(), false);
+        var environment = computer instanceof ComputerAccess access ? access.environment() : null;
+        return new TtyHandle(computer::queueEvent, getMonitor().getTty(), false, environment);
     }
 
     @Override

@@ -84,6 +84,7 @@ const expected: Record<string, [string, string[]]> = {
     'image': ['object', ['blitDigit', 'drawBox', 'drawFilledBox', 'drawImage', 'drawLine', 'drawPixel', 'loadNfp',
         'loadNft', 'parseNfp', 'parseNft']],
     'color': ['object', ['Color', 'Dye']],
+    'canvas': ['object', ['CHAR_HEIGHT', 'CHAR_WIDTH', 'Canvas']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
         'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getEngine', 'getHost', 'listenerCount',
         'off', 'on', 'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'setEngine', 'shutdown',

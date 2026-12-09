@@ -12,6 +12,11 @@ import java.nio.ByteBuffer;
 public class Terminal {
     protected static final String BASE_16 = "0123456789abcdef";
 
+    /** The width of a character cell in pixels (the font's), so a terminal is {@code width * CELL_WIDTH} pixels wide. */
+    public static final int CELL_WIDTH = 6;
+    /** The height of a character cell in pixels. */
+    public static final int CELL_HEIGHT = 9;
+
     protected int width;
     protected int height;
     protected final boolean colour;
@@ -29,6 +34,13 @@ public class Terminal {
     protected TextBuffer[] backgroundColour;
 
     protected final Palette palette;
+
+    /**
+     * Pixels shown instead of the text (#91), one palette index (0–15) per pixel, row by row, {@code width *
+     * CELL_WIDTH} by {@code height * CELL_HEIGHT}; {@code null} while the terminal shows text.
+     */
+    protected byte @Nullable [] pixels;
+    private int pixelVersion;
 
     private final @Nullable Runnable onChanged;
 
@@ -60,6 +72,8 @@ public class Terminal {
         cursorY = 0;
         cursorBlink = false;
         mouseReporting = false;
+        pixels = null;
+        pixelVersion++;
         clear();
         setChanged();
         palette.resetColours();
@@ -90,6 +104,7 @@ public class Terminal {
 
         this.width = width;
         this.height = height;
+        if (pixels != null) setPixels(new byte[pixelWidth() * pixelHeight()]);
 
         text = new TextBuffer[height];
         textColour = new TextBuffer[height];
@@ -183,6 +198,47 @@ public class Terminal {
 
     public Palette getPalette() {
         return palette;
+    }
+
+    /** The width in pixels. */
+    public int pixelWidth() {
+        return width * CELL_WIDTH;
+    }
+
+    /** The height in pixels. */
+    public int pixelHeight() {
+        return height * CELL_HEIGHT;
+    }
+
+    /**
+     * The pixels shown instead of the text, or {@code null} if the terminal shows text. The array is the terminal's
+     * own: read it while holding the terminal's lock and do not change it.
+     *
+     * @return The palette indices, row by row.
+     */
+    public synchronized byte @Nullable [] getPixels() {
+        return pixels;
+    }
+
+    /**
+     * Show pixels instead of the text, or the text again.
+     *
+     * @param pixels The palette indices ({@link #pixelWidth()} by {@link #pixelHeight()}, row by row), which the
+     *               terminal keeps; {@code null} to show the text.
+     */
+    public synchronized void setPixels(byte @Nullable [] pixels) {
+        if (pixels != null && pixels.length != pixelWidth() * pixelHeight()) {
+            throw new IllegalArgumentException("expected " + pixelWidth() * pixelHeight() + " pixels, got " + pixels.length);
+        }
+        if (pixels == null && this.pixels == null) return;
+        this.pixels = pixels;
+        pixelVersion++;
+        setChanged();
+    }
+
+    /** Counts the calls of {@link #setPixels}, so a renderer knows when to redraw. */
+    public synchronized int getPixelVersion() {
+        return pixelVersion;
     }
 
     public synchronized void blit(ByteBuffer text, ByteBuffer textColour, ByteBuffer backgroundColour) {

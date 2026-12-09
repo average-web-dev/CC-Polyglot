@@ -39,7 +39,8 @@ public class NetworkedTerminal extends Terminal {
 
         assert idx == contents.length;
         return new TerminalState(
-            colour, width, height, cursorX, cursorY, cursorBlink, mouseReporting, cursorColour, cursorBackgroundColour, contents
+            colour, width, height, cursorX, cursorY, cursorBlink, mouseReporting, cursorColour, cursorBackgroundColour, contents,
+            pixels == null ? null : PixelCodec.encode(pixels)
         );
     }
 
@@ -76,6 +77,7 @@ public class NetworkedTerminal extends Terminal {
         }
 
         assert idx == contents.length;
+        setPixels(state.pixels == null ? null : PixelCodec.decode(state.pixels, pixelWidth() * pixelHeight()));
         setChanged();
     }
 

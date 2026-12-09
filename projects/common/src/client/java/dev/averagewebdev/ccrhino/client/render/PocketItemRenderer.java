@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import dev.averagewebdev.ccrhino.client.gui.GuiSprites;
 import dev.averagewebdev.ccrhino.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
+import dev.averagewebdev.ccrhino.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccrhino.core.util.Colour;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerFamily;
@@ -90,7 +91,7 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
         var quadEmitter = FixedWidthFontRenderer.toVertexConsumer(transform, bufferSource.getBuffer(RenderTypes.TERMINAL));
         if (terminal == null) {
             FixedWidthFontRenderer.drawEmptyTerminal(quadEmitter, 0, 0, width, height);
-        } else {
+        } else if (!TerminalPixels.draw(transform, bufferSource, quadEmitter, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN)) {
             FixedWidthFontRenderer.drawTerminal(quadEmitter, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN);
         }
 

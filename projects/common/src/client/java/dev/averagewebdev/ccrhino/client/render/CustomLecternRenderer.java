@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.client.model.LecternPocketModel;
 import dev.averagewebdev.ccrhino.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccrhino.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
+import dev.averagewebdev.ccrhino.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import dev.averagewebdev.ccrhino.core.util.Colour;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
@@ -99,7 +100,7 @@ public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomL
             var terminal = computer == null ? null : computer.getTerminal();
             var quadEmitter = FixedWidthFontRenderer.toVertexConsumer(poseStack, buffer.getBuffer(RenderTypes.TERMINAL));
             if (terminal != null && Vec3.atCenterOf(lectern.getBlockPos()).closerThan(berDispatcher.camera.getPosition(), POCKET_TERMINAL_RENDER_DISTANCE)) {
-                renderPocketTerminal(poseStack, quadEmitter, terminal);
+                renderPocketTerminal(poseStack, buffer, quadEmitter, terminal);
             } else {
                 FixedWidthFontRenderer.drawEmptyTerminal(quadEmitter, 0, 0, LecternPocketModel.TERM_WIDTH, LecternPocketModel.TERM_HEIGHT);
             }
@@ -146,8 +147,11 @@ public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomL
         return new Vector2f(marginX, marginY);
     }
 
-    private static void renderPocketTerminal(PoseStack poseStack, FixedWidthFontRenderer.QuadEmitter quadEmitter, Terminal terminal) {
+    private static void renderPocketTerminal(
+        PoseStack poseStack, MultiBufferSource buffer, FixedWidthFontRenderer.QuadEmitter quadEmitter, Terminal terminal
+    ) {
         var margin = applyScaledPocketComputerTerminalTransform(poseStack, terminal);
+        if (TerminalPixels.draw(poseStack, buffer, quadEmitter, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x())) return;
         FixedWidthFontRenderer.drawTerminal(quadEmitter, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x());
     }
 }

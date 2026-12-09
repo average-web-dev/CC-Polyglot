@@ -4,11 +4,11 @@
 
 package dev.averagewebdev.ccrhino.core.computer;
 
+import dev.averagewebdev.ccrhino.api.peripheral.WorkMonitor;
 import dev.averagewebdev.ccrhino.api.scripting.Events;
 import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptTask;
-import dev.averagewebdev.ccrhino.api.peripheral.WorkMonitor;
 import dev.averagewebdev.ccrhino.core.ComputerContext;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
@@ -16,6 +16,7 @@ import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccrhino.core.apis.events.RedstoneEvent;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadScheduler;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.redstone.RedstoneState;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import dev.averagewebdev.ccrhino.core.tty.Screen;
@@ -139,6 +140,12 @@ public class Computer {
         executor.queueStop(false, true);
     }
 
+    /** The kernel while the computer is on. */
+    @Nullable
+    Kernel kernel() {
+        return executor.kernel();
+    }
+
     /** The process calling a native function now (see {@link IAPIEnvironment#callingProcess}). */
     int callingProcess() {
         return executor.callingProcess();
@@ -198,6 +205,7 @@ public class Computer {
             }
         }
         internalEnvironment.tick();
+        screen.tick();
     }
 
     /**

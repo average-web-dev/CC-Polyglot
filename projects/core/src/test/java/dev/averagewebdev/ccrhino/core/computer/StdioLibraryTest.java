@@ -233,6 +233,12 @@ class StdioLibraryTest {
         run("stripmine.js");
     }
 
+    /** The canvas module (#90) and the framebuffer of a TTY (#91). */
+    @Test
+    void canvas() {
+        run("canvas.js");
+    }
+
     /** The rules of the games (worm, falling, paint), without a terminal. */
     @Test
     void games() {

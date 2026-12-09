@@ -90,7 +90,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 |---|---|
 | `process`, `console`, `util`, `readline` (+`/promises`) | Node-style stdio (#34), see JS_API_REDESIGN.md |
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
-| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
+| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols; `openFramebuffer()`: a screen's, pocket computer's or monitor's display as a pixel framebuffer (6 × 9 pixels per cell, palette indices), without the TTY (#91) |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
 | `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
 | `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
@@ -98,6 +98,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
 | `storage` (+`/promises`) | program state that survives restarts (#95): `open(name)` → JSON value replaced atomically (`get` falls back to a replacement a restart left), `journal(name, { limit })` → append-only lines cut back atomically once 25 % over the limit, `lock(name, fn)` (lock file with pid + start time); relative names under `/var/lib`. Used by `config`, the bash / js histories, `stripmine` |
+| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); the `clock` game uses it |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned

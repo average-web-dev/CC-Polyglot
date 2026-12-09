@@ -29,10 +29,12 @@ public class TerminalState {
     final int cursorBgColour;
     final int cursorFgColour;
     final byte[] contents;
+    /** The pixels shown instead of the text (#91), packed and compressed by {@link PixelCodec}, or {@code null}. */
+    final byte @Nullable [] pixels;
 
     TerminalState(
         boolean colour, int width, int height, int cursorX, int cursorY, boolean cursorBlink, boolean mouseReporting,
-        int cursorFgColour, int cursorBgColour, byte[] contents
+        int cursorFgColour, int cursorBgColour, byte[] contents, byte @Nullable [] pixels
     ) {
         this.colour = colour;
         this.width = width;
@@ -44,6 +46,7 @@ public class TerminalState {
         this.cursorFgColour = cursorFgColour;
         this.cursorBgColour = cursorBgColour;
         this.contents = contents;
+        this.pixels = pixels;
     }
 
     @Contract("null -> null; !null -> !null")
@@ -65,6 +68,7 @@ public class TerminalState {
         this.cursorFgColour = cursorColour & 0xF;
 
         contents = buf.readByteArray();
+        pixels = buf.readBoolean() ? buf.readByteArray() : null;
     }
 
     private void write(FriendlyByteBuf buf) {
@@ -78,10 +82,13 @@ public class TerminalState {
         buf.writeByte(cursorBgColour << 4 | cursorFgColour);
 
         buf.writeByteArray(contents);
+        buf.writeBoolean(pixels != null);
+        if (pixels != null) buf.writeByteArray(pixels);
     }
 
+    /** The number of bytes this state takes on the wire, roughly. */
     public int size() {
-        return contents.length;
+        return contents.length + (pixels == null ? 0 : pixels.length);
     }
 
     public void apply(NetworkedTerminal terminal) {

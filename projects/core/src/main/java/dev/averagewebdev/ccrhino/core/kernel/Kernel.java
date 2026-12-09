@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
@@ -88,6 +89,7 @@ public final class Kernel {
     /** Processes sent SIGTERM by {@link #terminate}: pid → when ({@link System#nanoTime()}) they get SIGKILL. */
     private final Map<Integer, Long> killDeadlines = new TreeMap<>();
     private @Nullable IntConsumer stateListener;
+    private final List<ProcessWatcher> watchers = new CopyOnWriteArrayList<>();
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
 
@@ -147,6 +149,33 @@ public final class Kernel {
     public void close() {
         var machine = this.machine;
         if (machine != null) machine.close();
+        for (var watcher : watchers) watcher.closed();
+    }
+
+    /**
+     * Java code that holds something for a process (a framebuffer, #91) and gives it back when the process stops or
+     * ends. Called with the kernel's lock held: a watcher must not call back into the kernel.
+     */
+    public interface ProcessWatcher {
+        /** {@code pid} was stopped (job control) or continues. */
+        default void stopped(int pid, boolean stopped) {
+        }
+
+        /** {@code pid} ended. */
+        default void ended(int pid) {
+        }
+
+        /** The kernel closed: every process ended. */
+        default void closed() {
+        }
+    }
+
+    public void addWatcher(ProcessWatcher watcher) {
+        watchers.add(watcher);
+    }
+
+    public void removeWatcher(ProcessWatcher watcher) {
+        watchers.remove(watcher);
     }
 
     public CpuPermit permit() {
@@ -288,6 +317,7 @@ public final class Kernel {
             return -1;
         }
         process.markEnded();
+        for (var watcher : watchers) watcher.ended(pid);
         var tty = process.tty();
         if (tty == null) return -1;
         var state = control.get(tty);
@@ -459,6 +489,7 @@ public final class Kernel {
     }
 
     private void changed(KernelProcess process) {
+        for (var watcher : watchers) watcher.stopped(process.pid(), process.stopped());
         var listener = stateListener;
         if (listener != null) listener.accept(process.pid());
     }

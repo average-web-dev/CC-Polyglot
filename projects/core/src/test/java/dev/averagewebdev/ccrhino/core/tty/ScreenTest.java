@@ -7,6 +7,7 @@ package dev.averagewebdev.ccrhino.core.tty;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +18,9 @@ class ScreenTest {
     private final Terminal display = new Terminal(10, 3, true);
     private final Screen screen = new Screen(display, 3);
 
+    /** A row of the display after the next server tick (output reaches the display once per tick). */
     private String line(int y) {
+        screen.tick();
         return display.getLine(y).toString();
     }
 
@@ -25,6 +28,19 @@ class ScreenTest {
         var read = pipe.read();
         assertFalse(read.isEof());
         return read.data();
+    }
+
+    @Test
+    void output_reaches_the_display_once_per_tick() {
+        screen.activate();
+        var out = screen.consoles().get(0).tty().stdout();
+        out.write("a");
+        out.write("b");
+        assertEquals("          ", display.getLine(0).toString(), "not before the tick");
+        assertEquals("ab        ", line(0));
+        screen.consoles().get(1).tty().stdout().write("x");
+        screen.tick();
+        assertEquals("ab        ", display.getLine(0).toString(), "a hidden console is not copied");
     }
 
     @Test
@@ -199,11 +215,136 @@ class ScreenTest {
         assertFalse(display.getMouseReporting());
     }
 
+    // ── Framebuffer (#91) ────────────────────────────────────────────────────────
+
+    /** A pixel of the display after the next server tick, or -1 while it shows text. */
+    private int pixel(int x, int y) {
+        screen.tick();
+        var pixels = display.getPixels();
+        return pixels == null ? -1 : pixels[y * display.pixelWidth() + x];
+    }
+
+    @Test
+    void a_framebuffer_hides_the_tty_until_it_is_closed() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        console.tty().stdout().write("shell");
+        assertEquals("shell     ", line(0));
+        assertEquals(-1, pixel(0, 0), "text, no pixels");
+
+        var framebuffer = console.tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        assertNull(console.tty().openFramebuffer(), "one holder at a time");
+        assertEquals(60, framebuffer.width(), "6 pixels per column");
+        assertEquals(27, framebuffer.height(), "9 pixels per row");
+        assertEquals(0, pixel(0, 0), "the framebuffer starts black");
+        assertFalse(display.getCursorBlink(), "no cursor");
+
+        framebuffer.setPixels(-1, 0, 3, 1, ByteBuffer.wrap(new byte[]{ 9, 1, 2 }), 3);
+        framebuffer.fill(58, 25, 5, 9, 14);
+        console.tty().stdout().write("\r\nmeanwhile");
+        assertEquals(1, pixel(0, 0), "clipped on the left");
+        assertEquals(2, pixel(1, 0));
+        assertEquals(14, pixel(59, 26));
+        assertEquals(0, pixel(57, 26));
+        assertThrows(IllegalArgumentException.class, () -> framebuffer.fill(0, 0, 1, 1, 16));
+        assertThrows(IllegalArgumentException.class,
+            () -> framebuffer.setPixels(0, 0, 2, 2, ByteBuffer.wrap(new byte[3]), 2), "too short");
+
+        framebuffer.close();
+        assertTrue(framebuffer.isClosed());
+        assertEquals(-1, pixel(0, 0), "text again");
+        assertEquals("shell     ", line(0), "the TTY shows what it rendered meanwhile");
+        assertEquals("meanwhile ", line(1));
+        framebuffer.fill(0, 0, 1, 1, 3);
+        assertEquals(-1, pixel(0, 0), "a closed framebuffer draws nothing");
+        assertNotNull(console.tty().openFramebuffer(), "free again");
+    }
+
+    @Test
+    void a_framebuffer_follows_the_display_size() {
+        screen.activate();
+        var framebuffer = screen.consoles().get(0).tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        framebuffer.fill(0, 0, 60, 27, 5);
+        framebuffer.resize(4, 2);
+        assertEquals(24, framebuffer.width());
+        assertEquals(18, framebuffer.height());
+        assertArrayEquals(new byte[]{ 0, 0 }, framebuffer.getPixels(0, 0, 2, 1), "blank after a resize");
+    }
+
+    @Test
+    void a_framebuffer_has_its_own_palette() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        var red = 15 - TerminalEmulator.RED;
+        var framebuffer = console.tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        assertEquals(0xcc4c4c, framebuffer.paletteColour(red), "starts with the TTY's");
+        framebuffer.setPaletteColour(red, 0x102030);
+        screen.tick();
+        assertEquals(0x102030, display.getPalette().getRenderColours(red) & 0xffffff);
+        assertEquals(0xcc4c4c, console.tty().paletteColour(red), "the TTY's palette is unchanged");
+        framebuffer.close();
+        assertEquals(0xcc4c4c, display.getPalette().getRenderColours(red) & 0xffffff);
+    }
+
+    @Test
+    void a_framebuffer_belongs_to_its_console() {
+        screen.activate();
+        var first = screen.consoles().get(0).tty().openFramebuffer();
+        var second = screen.consoles().get(1).tty().openFramebuffer();
+        assertNotNull(first);
+        assertNotNull(second, "every console has a framebuffer of its own");
+        first.fill(0, 0, 1, 1, 3);
+        second.fill(0, 0, 1, 1, 4);
+        screen.consoles().get(2).tty().stdout().write("two");
+        assertEquals(3, pixel(0, 0));
+
+        assertTrue(screen.show(1));
+        assertEquals(4, pixel(0, 0));
+        first.fill(1, 0, 1, 1, 5);
+        assertEquals(0, pixel(1, 0), "a hidden console's framebuffer is not shown");
+        assertTrue(screen.show(2));
+        assertEquals(-1, pixel(0, 0), "a console without one shows its TTY");
+        assertEquals("two       ", line(0));
+        assertTrue(screen.show(0));
+        assertEquals(3, pixel(0, 0), "shown again with its console");
+        assertEquals(5, pixel(1, 0), "with what was drawn while hidden");
+
+        first.setShown(false);
+        assertEquals(-1, pixel(0, 0), "the TTY while the holder is stopped");
+        first.setShown(true);
+        assertEquals(3, pixel(0, 0));
+
+        screen.reset();
+        assertTrue(first.isClosed(), "a reboot closes it");
+        assertTrue(second.isClosed());
+    }
+
+    @Test
+    void a_framebuffer_takes_the_scrollback_keys_away() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        assertNotNull(console.tty().openFramebuffer());
+        shift(screen, KEY_UP);
+        assertEquals(0, console.scrollOffset());
+        assertFalse(readAll(console.tty().stdin()).isEmpty(), "the program gets the key");
+    }
+
+    @Test
+    void a_virtual_tty_has_no_framebuffer() {
+        var tty = new Tty(10, 3);
+        assertFalse(tty.hasFramebuffer());
+        assertNull(tty.openFramebuffer());
+    }
+
     // ── Scrollback ───────────────────────────────────────────────────────────────
 
     /** A screen of 10×4 whose consoles keep 20 rows, showing rows 0–9 written to console 0 (6–9 on screen). */
     private Screen scrolled() {
-        var screen = new Screen(display4, 2, 20);
+        var screen = shownScreen = new Screen(display4, 2, 20);
         screen.activate();
         var out = screen.consoles().get(0).tty().stdout();
         for (var i = 0; i < 10; i++) out.write((i == 0 ? "" : "\n") + "row " + i);
@@ -211,8 +352,11 @@ class ScreenTest {
     }
 
     private final Terminal display4 = new Terminal(10, 4, true);
+    private Screen shownScreen = screen;
 
+    /** The rows of {@link #display4} after the next server tick. */
     private List<String> shown() {
+        shownScreen.tick();
         var rows = new ArrayList<String>();
         for (var y = 0; y < display4.getHeight(); y++) rows.add(display4.getLine(y).toString());
         return rows;
@@ -362,7 +506,7 @@ class ScreenTest {
 
     @Test
     void without_scrollback_the_keys_go_to_the_program() {
-        var screen = new Screen(display4, 1, 0);
+        var screen = shownScreen = new Screen(display4, 1, 0);
         screen.activate();
         var console = screen.consoles().get(0);
         console.tty().setRaw(true);

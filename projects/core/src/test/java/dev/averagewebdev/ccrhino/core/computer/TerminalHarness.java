@@ -268,48 +268,67 @@ public final class TerminalHarness implements AutoCloseable {
         computer.terminate();
     }
 
+    /** The terminal as players see it: what the visible console rendered is copied once per tick. */
+    private Terminal shown() {
+        computer.getScreen().tick();
+        return terminal;
+    }
+
+    /**
+     * A pixel of the display while it shows a framebuffer (#91).
+     *
+     * @return Its palette index, or -1 while the display shows text.
+     */
+    public int pixel(int x, int y) {
+        var shown = shown();
+        synchronized (shown) {
+            var pixels = shown.getPixels();
+            return pixels == null ? -1 : pixels[y * shown.pixelWidth() + x];
+        }
+    }
+
     /** A row of the screen, without trailing spaces. */
     public String line(int y) {
-        return terminal.getLine(y).toString().stripTrailing();
+        return shown().getLine(y).toString().stripTrailing();
     }
 
     /** The text colours of a row, one blit character per cell ({@code 0} = white, {@code e} = red, …). */
     public String colours(int y) {
-        return terminal.getTextColourLine(y).toString();
+        return shown().getTextColourLine(y).toString();
     }
 
     /** The background colours of a row, one blit character per cell. */
     public String backgrounds(int y) {
-        return terminal.getBackgroundColourLine(y).toString();
+        return shown().getBackgroundColourLine(y).toString();
     }
 
     public String screen() {
         var out = new StringBuilder();
-        for (var y = 0; y < terminal.getHeight(); y++) out.append(line(y)).append('\n');
+        for (var y = 0; y < shown().getHeight(); y++) out.append(line(y)).append('\n');
         return out.toString();
     }
 
     /** The row containing {@code text}, or -1. */
     public int rowOf(String text) {
-        for (var y = 0; y < terminal.getHeight(); y++) if (line(y).contains(text)) return y;
+        for (var y = 0; y < shown().getHeight(); y++) if (line(y).contains(text)) return y;
         return -1;
     }
 
     public int cursorX() {
-        return terminal.getCursorX();
+        return shown().getCursorX();
     }
 
     public int cursorY() {
-        return terminal.getCursorY();
+        return shown().getCursorY();
     }
 
     /** Whether a program on the shown console asked for mouse reports. */
     public boolean mouseReporting() {
-        return terminal.getMouseReporting();
+        return shown().getMouseReporting();
     }
 
     public boolean cursorBlink() {
-        return terminal.getCursorBlink();
+        return shown().getCursorBlink();
     }
 
     public List<Object> probe() {
@@ -322,8 +341,8 @@ public final class TerminalHarness implements AutoCloseable {
 
     public String dump() {
         var out = new StringBuilder();
-        for (var y = 0; y < terminal.getHeight(); y++) {
-            out.append(String.format("%2d | %-" + terminal.getWidth() + "s |\n", y, terminal.getLine(y).toString()));
+        for (var y = 0; y < shown().getHeight(); y++) {
+            out.append(String.format("%2d | %-" + shown().getWidth() + "s |\n", y, shown().getLine(y).toString()));
         }
         return out.toString();
     }
