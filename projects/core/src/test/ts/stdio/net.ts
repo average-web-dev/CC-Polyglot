@@ -263,6 +263,14 @@ eq(trilaterate(fixAt(me, [0, 0, 0]), fixAt(me, [1, 0, 0]), fixAt(me, [2, 0, 0]))
 // the client in the plane of the hosts has one answer
 let inPlane: [number, number, number] = [5, 64, 5];
 eq(JSON.stringify(solve(hosts.slice(0, 3).map((p) => fixAt(inPlane, p)))), JSON.stringify([inPlane]));
+// hosts that announce their modem blocks' positions while the distances are measured from their computers
+let announced: [number, number, number][] = [[0, -60, 10], [0, -50, 0], [10, -60, 0]];
+let computers: [number, number, number][] = [[0, -60, 9], [0, -51, 0], [9, -60, 0]];
+let turtle: [number, number, number] = [5, -61, 5];
+let wrong = computers.map((p, i) => ({ p: announced[i], d: fixAt(turtle, p).d }));
+eq(solve(wrong), 'inconsistent', 'no point at those distances: not a wrong position in the plane');
+eq(JSON.stringify(solve(computers.map((p) => fixAt(turtle, p)))), JSON.stringify([turtle]), 'the computers\' positions');
+eq(solve([...fixes.slice(0, 3), { p: hosts[3], d: fixes[3].d + 3 }]), 'inconsistent', 'a fourth host that does not fit');
 
 // ── chat rules ──
 const { Room } = require('/rom/lib/internal/chat') as any;

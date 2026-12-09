@@ -4,9 +4,10 @@
 
 // gps locate [-t seconds] | host [x y z] | unhost — positions through modems (see the `gps` module).
 //
-//   gps locate     print where this computer's modem is: `x y z`
+//   gps locate     print where this computer (turtle, pocket computer) is: `x y z`
 //   gps host       make this computer a GPS host: with coordinates they are stored in `gps.position` (the position of
-//                  its modem); without, it locates itself from other hosts first. Enables and starts the service
+//                  the computer, not of its modem block: a modem block measures distances from the block it is
+//                  attached to); without, it locates itself from other hosts first. Enables and starts the service
 //                  `gps-host` (it also starts at boot).
 //   gps unhost     stop the service and disable it
 //
@@ -23,12 +24,13 @@ export const command = defineCommand({
     description: 'Positions through modems: find this computer\'s position from GPS hosts in range, or be a host.',
     subcommands: {
         locate: defineCommand({
-            description: 'Print where this computer\'s modem is: `x y z`',
+            description: 'Print where this computer (turtle, pocket computer) is: `x y z`',
             options: { timeout: { short: 't', type: 'number', min: 0, placeholder: 'seconds', description: 'How long to wait for answers' } },
         }),
         host: defineCommand({
-            description: 'Be a GPS host (the service gps-host, also started at boot) at these coordinates of the modem '
-                + '(stored in gps.position); without them, locate them from other hosts first',
+            description: 'Be a GPS host (the service gps-host, also started at boot) at these coordinates of the computer, '
+                + 'not of its modem block, which measures distances from the computer it is attached to (stored in '
+                + 'gps.position); without them, locate them from other hosts first',
             positionals: [{ name: 'x', type: 'number' }, { name: 'y', type: 'number' }, { name: 'z', type: 'number' }],
         }),
         unhost: defineCommand({ description: 'Stop and disable the service gps-host' }),
@@ -40,6 +42,8 @@ const REASONS = {
     'no-answer': 'no answer (the hosts must be in range of the modem)',
     collinear: 'the hosts lie on one line',
     ambiguous: 'ambiguous position (a fourth host out of the plane of the others is needed)',
+    inconsistent: 'the distances do not fit the hosts\' positions (a host must announce its computer\'s position, '
+        + 'not its modem block\'s)',
 } as const;
 
 async function find(timeout?: number): Promise<number[] | undefined> {

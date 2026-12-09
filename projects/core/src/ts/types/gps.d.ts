@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // `gps` and `gps/promises` — positioning with modems (ROM modules /rom/lib/gps, /rom/lib/gps/promises, M5). Hosts
-// (service `gps-host`, program `gps host x y z`) answer; `locate` works out where this computer's modem is.
+// (service `gps-host`, program `gps host x y z`, at the computer's position) answer; `locate` works out where this
+// computer is. A modem block measures distances from the computer it is attached to, a turtle's or pocket computer's
+// modem from the turtle or the player.
 
 declare module "gps" {
     import { Point } from "geometry";
@@ -16,7 +18,10 @@ declare module "gps" {
     /** The port the hosts listen on. */
     const GPS_PORT: 65534;
 
-    /** Where the modem is, from the distances to the hosts around; null if there is no unambiguous answer. */
+    /**
+     * Where this computer (turtle, player) is, from the distances to the hosts around; null if there is no unambiguous
+     * answer, or the distances do not fit the hosts' positions.
+     */
     function locate(options?: LocateOptions): Point | null;
 }
 

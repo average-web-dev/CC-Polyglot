@@ -106,6 +106,8 @@
   "gui.cc_rhino.config.execution.max_processes.tooltip": "The maximum number of processes a computer running on GraalJS may run at once.\nStarting another one fails with EAGAIN.",
   "gui.cc_rhino.config.execution.pipe_capacity": "Pipe capacity (bytes)",
   "gui.cc_rhino.config.execution.pipe_capacity.tooltip": "How many characters a pipe between programs (or a virtual terminal's output)\nbuffers before its writer is held back. A pipe never holds more than four times\nthis; further writes are dropped.",
+  "gui.cc_rhino.config.execution.scrollback_lines": "Scrollback lines per console",
+  "gui.cc_rhino.config.execution.scrollback_lines.tooltip": "How many lines that scrolled off the top each virtual console keeps, to scroll\nback to with Shift+PageUp or the mouse wheel. 0 turns the scrollback off.\nApplies to consoles created after the change (the next boot).",
   "gui.cc_rhino.config.execution.tooltip": "Controls execution behaviour of computers. This is largely intended for\nfine-tuning servers, and generally shouldn't need to be touched.",
   "gui.cc_rhino.config.floppy_space_limit": "Floppy Disk space limit (bytes)",
   "gui.cc_rhino.config.floppy_space_limit.tooltip": "The disk space limit for floppy disks, in bytes.",

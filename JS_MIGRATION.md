@@ -1924,9 +1924,22 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   - Tests: `JSResourceLimitTest` runs on both engines (`@ParameterizedClass`) with the new cases (call depth, native
     recursion, nested source, every buffer kind, spread); `GraalJSProcessTest.the_watchdog_interrupts_catastrophic_regex_backtracking`,
     `graal/GraalJSMachineTest.the_watchdog_*_bios_*`.
-  - Open: `BigInt.prototype.toString` builds strings past the length limit (e.g. `(2n ** 10000000n).toString()`, 3 M
-    digits with a 1 Mi limit); the next operation on them throws. BigInts themselves are bounded only by the heap guard
-    (as on Rhino).
+  - BigInt digits (closed 2026-12-09): GraalJS checks the limit where it builds strings from strings (so `` `${big}` ``,
+    `'' + big` and `JSON.stringify` with a `toJSON` already threw), but not where it turns a BigInt into digits:
+    `(2n ** 10000000n).toString()` returned 3 M digits under a 1 Mi limit, and the next operation on them threw. GraalJS
+    has no option for it (nor one for the size of a BigInt; its only cap is Java's `BigInteger` range). `runtime.js`
+    replaces `BigInt.prototype.toString` and `toLocaleString` (same name, `length` 0, writable and configurable like the
+    builtins, not frozen) with guards that throw the engine's `RangeError: Invalid string length`. `toString`: a value
+    within ±2 ** (limit − 2) cannot be too long in any radix and goes straight to the builtin (one shift); above that,
+    the bit length (shifts) gives a lower bound of the digit count, which throws before converting when it is past the
+    limit, and the result's length is checked in the narrow band left. `toLocaleString` without options writes every
+    decimal digit, so it uses the same bound before ICU formats (which takes seconds for 100 000 digits); with options
+    (e.g. `notation: 'compact'`) it formats, and every result is checked. The limit comes from the host (`stringLengthLimit`, `CoreConfig.jsMaxStringLength`). Not covered:
+    conversions that never call a JS function — `String(big)`, `new String(big)`, property keys, `[big].join()` of one
+    element, `Symbol(big)`, `encodeURIComponent(big)`, `Intl.NumberFormat#format` — still give a string past the limit
+    that throws at the next concatenation; its size stays proportional to the BigInt (at most one character per bit).
+    BigInts themselves are bounded only by the heap guard (as on Rhino). Rhino is unchanged. Test:
+    `JSResourceLimitTest.bigint_conversions_past_the_string_limit_are_catchable_range_errors` (GraalJS).
 - **Packaging.** GraalJS stays **bundled** in the mod jars (gate 3: it becomes the only engine in 18.7, so a separate
   download would be required by everyone); it is **not** a separate artifact. What changes:
   - `:core` only compiles against GraalJS (`compileOnly(polyglot)`; the tests and `:standalone` add it at run time).
@@ -2080,8 +2093,8 @@ night run (2026-12-09), reviewed by the user on 2026-12-09** (kept) — each the
 - [x] A performance guide (loader, JDK, GraalVM version matching); part of #51. Plus one for program authors.
 - [x] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model (18.5).
 - What remains of 18.6: a measurement on a real server (many computers, the JIT on a GraalVM); the structural part of
-  a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); `BigInt.prototype.toString` past the
-  string limit; a production Fabric server with the extracted jars next to a second GraalJS mod (untested).
+  a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); a production Fabric server with the
+  extracted jars next to a second GraalJS mod (untested).
 
 #### Engine per computer (2026-12-09, for comparing the engines before 18.7)
 
@@ -2243,7 +2256,9 @@ Accept:
 ## Phase 19 — Language-neutral runtime: pluggable languages, replaceable main language
 
 Requested by the user on 2026-12-08. Builds on Phase 18 and starts after it. The constraints below already apply to
-the 18.2 fixes and to 18.3 / 18.5 (see "Already in Phase 18").
+the 18.2 fixes and to 18.3 / 18.5 (see "Already in Phase 18"). Sharpened on 2026-12-09 against the code after 18.7, with
+the user's decisions: see "Decisions (2026-12-09)", "State after 18.7" and "Order, parallelism, size" below the
+layers.
 
 **Scope (decided by the user, 2026-12-08): only one language is implemented, JavaScript on GraalJS.** Phase 19 cuts
 the architecture so that more languages can follow, but builds no second runtime, binding or type backend. The
@@ -2274,9 +2289,10 @@ stay unchanged:
    - pipes and event delivery;
    - the CPU budget and the watchdog.
 
-   It knows only processes and runtimes, never a language. *Today (18.1):* `core.kernel` imports no engine, but its
-   Javadoc speaks of JS. `internal/kernel` exists once per engine (`JSKernelModule`, the 18.2 branch's
-   `GraalKernelModule`). The cross-process copy is a JS hook: `setCloner` with the ROM's `structuredClone`.
+   It knows only processes and runtimes, never a language. *Today (after 18.7):* `core.kernel` imports no polyglot
+   type, but still the machine interfaces of `core.engine`, and its Javadoc speaks of JS. `internal/kernel` is one
+   module (`GraalKernelModule`), on raw `IArguments`. Cross-process copies go through plain Java values
+   (`GraalValues`); Rhino's `setCloner` hook leaves with 18.7.
 2. **Runtime contract** (one implementation per language). It can:
    - start a process;
    - deliver a signal;
@@ -2285,15 +2301,16 @@ stay unchanged:
    - apply resource limits.
 
    The kernel talks only through it. *Today:* `ProcessRuntime` has `terminate`, `stop` / `resume`, `signal`,
-   `interrupt` and `close`. Missing: start (today the ROM's `internal/tty` loads the program as a JS module), the exit
-   code report (today `exit(pid)` from the ROM) and limits.
+   `interrupt` and `close`. Missing: start (today the ROM's `internal/tty` names the JS launcher `/rom/os/process.js`
+   and passes its stream descriptors in JS-shaped `data`), the exit code report (today `exit(pid)` from the ROM) and
+   limits (today GraalJS context options).
 3. **Shared engine host** (language-neutral). It holds:
    - a thread per process, and parking in blocking calls;
    - the CPU permit, the watchdog and the heap guard;
    - isolated loading of the engine, and the startup diagnostic.
 
    All runtimes on the same engine platform share it (on Truffle: GraalJS, GraalPy, …). *Today:* these parts sit in
-   `engine/graal` next to the JS-specific code.
+   `engine/graal` next to the JS-specific code, already as classes of their own (18.2): see "State after 18.7".
 4. **Native API description** (today's `@ScriptFunction`), language-neutral:
    - **A neutral value model:** absent, boolean, integer, float, text, bytes, list, map / record, callable function,
      and a handle with methods and properties.
@@ -2323,7 +2340,8 @@ stay unchanged:
    - The boot chain is firmware → init → services → shell. Each link is just a program started through the registry.
    - Which language init and the system programs use is configuration, not architecture.
    - The standard library exists once per language, as a thin layer over the same native APIs.
-   - *Today:* `ComputerExecutor` loads `bios.js` directly.
+   - *Today:* `ComputerExecutor` loads `bios.js` directly, and the JS bios holds the boot menu. Decided: a Java
+     firmware with the menu (D8), the boot target as configuration (D6).
 9. **Types and docs:**
    - The generator works on a neutral type model derived from the API description.
    - Each language has an output backend for type stubs and docs.
@@ -2340,20 +2358,26 @@ stay unchanged:
 
 **Namespaces.** Each language lives in a namespace of its own, starting with JS:
 - **Java:**
-  - The runtime, the binding and the type backend of a language are in `dev.averagewebdev.ccrhino.lang.<language>`
-    (`lang.js` for GraalJS).
+  - The runtime, the binding and the type backend of a language are in `<root>.lang.<language>` (`lang.js` for
+    GraalJS; `<root>` is the package root after the rename in 19.0a, today `dev.averagewebdev.ccrhino`).
   - Language-neutral code is never placed there and never imports it.
   - The registry finds a runtime through a provider (`ServiceLoader`), not by naming its class.
   - No language imports another one.
-- **Resources:** a language's guest helpers (today `runtime.js`), firmware and standard library are under
-  `lang/<language>/`.
-- **ROM:** each language's standard library has a directory of its own. The layout is decided in 19.6. Program
-  directories on `PATH` stay shared, since the registry decides the runtime per program.
+- **Resources:** a language's guest helpers (today `runtime.js`) are under `lang/<language>/` next to its Java
+  package; its ROM is in the mod's data under `lang/<language>/` (see the ROM below).
+- **ROM (decided 2026-12-09, D5):** every language has a directory of its own, also the main one:
+  `/rom/lang/<id>/` with `lib/` (its standard library, on its module path), `bin/` (its programs, on `PATH`),
+  `os/` (the OS written in it, if any) and `games/`. Language-free data stays directly under `/rom`: the programs' man
+  pages, `motd.txt`, the service units in `/rom/services`. `PATH` lists the `bin` directories of every language;
+  the registry still decides the runtime per file, so a program's directory does not decide its language.
 - **Types and docs:** each backend writes into a directory of its own (`build/types/<language>`).
 - **Configuration and the registry:** a language is named by its id (`js`), and its own settings are under that id.
 - **Tests:** a language's binding tests are in its namespace. The conformance cases are shared.
 
 ### Already in Phase 18
+
+The rules the Phase 18 steps followed (written 2026-12-08). What they left behind is checked in "State after 18.7"
+below.
 
 - **18.2 (the review fixes)** do not build anything new here, but must not add new language dependencies:
   - The kernel talks to a process only through `ProcessRuntime`. `core.kernel` gets no polyglot or JS types and no
@@ -2371,54 +2395,312 @@ stay unchanged:
 - **18.3:** the module loader sits inside the JS binding. Program resolution (which runtime) is the registry's job.
 - **18.5:** ROM process code calls the kernel through one `internal/kernel` description, not one per engine.
 
+### Decisions (2026-12-09)
+
+Planned in the session of 2026-12-09, against `phase18` as it will be after 18.7 (Rhino gone). Asked and answered
+by the user:
+
+- **D1 — Rename first.** The mod gets its engine-neutral name *before* 19.1, as step 19.0a, so that Phase 19 moves
+  each file only once, into its final package. The user picks the name before 19.0a starts (proposals were made on
+  2026-12-09).
+- **D2 — Value model: hybrid.** Java authors keep writing records, `Map`, `List`, `String`, … (typed parameters as
+  today). At the boundary `ScriptValue.from(…)` turns them **once** into a sealed, immutable `ScriptValue` hierarchy
+  (`Absent`, `Bool`, `Int`, `Float`, `Text`, `Bytes`, `ListValue`, `MapValue`, `Callable`, `Handle`). Bindings, the
+  process boundary, events and the conformance suite only see `ScriptValue`. Where an API takes *any* value
+  (`emit`, modem payloads, `peripheral.call`) it receives a `ScriptValue`.
+- **D3 — Sync / async: one Java definition.** Java defines each operation once, under its canonical name
+  (`readFile`). The JS binding derives the promise form (`fs/promises`) by itself, as today. Node's conventions
+  (the `Sync` suffix, the callback form `readFile(path, cb)`) are made by the ROM wrapper (`fs.ts`) with a helper
+  (`callbackify`), so no JS terms reach Java.
+- **D4 — #82 entirely in 19.3.** The mechanism (overloads, unions, optional middle arguments, rest, callbacks,
+  constraints, errors) and the migration of every `IArguments` method; 19.3c closes #82.
+- **D5 — ROM per language:** `/rom/lang/<id>/{lib,bin,os,games}` (see Namespaces). This replaces the earlier
+  "program directories on `PATH` stay shared".
+- **D6 — Boot target: the mechanism in 19.6, the controls in 20.8.** 19.6 adds the key `os` to `computers.json`
+  (`ComputerSettings`), the server default `default_os` (`cc_rhino-server.toml`, renamed with 19.0a) and the firmware
+  that picks the init through it. The server command (`/ccrhino os`) and the program (`bootos`) come with CraftOS in
+  20.8, when there is a second value.
+- **D7 — Program resolution order:** an explicit registration, then the shebang line, then the file extension, then
+  the main language (a file with neither). Shebang forms: `#!/usr/bin/env <name>`, `#!<name>` and
+  `#!/rom/lang/<id>/bin/<name>`, where `<name>` is a language id or an interpreter name a provider declares (JS and Lua
+  both skip a first line starting with `#!`). A shebang wins over the extension: `tool.js` with `#!/usr/bin/env lua`
+  runs as Lua.
+- **D8 — Java firmware with the boot menu.** The firmware is language-free Java: it reads the boot target, offers
+  the boot menu over the TTY when there are alternatives (`/boot.*` on disks or the computer, later other OSes), and
+  starts the chosen init through the registry. The menu is also the way back in 20.8 when an OS does not boot. The
+  JS bios keeps only the JS part of today's `bios.ts` (globals, module paths) as the JS OS's init.
+- **D9 — Outcomes of world actions (2026-12-09).** `Result` / `success: false` leave the JS API; how an outcome
+  reaches a program depends on what it means. Java keeps one definition (`Result`, `InspectResult`, `@Nullable`), and
+  each binding renders it:
+  - *Nothing to do* is a value, never an error: `inspect*()` → the detail or `null` ("No block to inspect"),
+    `dig*()` / `attack*()` / `place*()` → `true` / `false` ("Nothing to dig here", "No items to place"),
+    `suck*()` / `drop*()` → the number of items moved, `0` when none. Mining loops need no `try`.
+  - *The action failed in the world* is an error with a `code`: the call throws (blocking form) or its promise rejects
+    (`/promises`), at the call site, and an unhandled one ends the program like any error. Codes group CC's messages:
+    `ERR_TURTLE_OBSTRUCTED` (Movement obstructed / failed), `ERR_TURTLE_NO_FUEL`, `ERR_TURTLE_WORLD_LIMIT` (leave the
+    world / loaded world, world border), `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_TOOL` (no tool,
+    wrong tool), `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_NO_RECIPE`, `ERR_TURTLE_NOT_FUEL` (nothing / not combustible),
+    `ERR_TURTLE_UPGRADE`. The message stays CC's.
+  - *Programming errors* (bad arguments, a turtle module on a computer, termination) throw as today.
+  - Java declares which kind each failure is (a "nothing to do" result vs. a failure with a code), so no binding has
+    to parse messages. The Lua binding (Phase 20) renders all three as CC does: `false, "Nothing to dig here"`.
+  - The same rule then applies to every `Result` API (`pocket.equipBack`, peripherals): 19.3a describes it, 19.3c
+    migrates the APIs, including the ROM programs and gametests that read `.success` (29 places today: `tunnel`,
+    `excavate`, `refuel`, `craft`, `equip`, …). No `attempt` helper: what still throws is a reason to stop.
+
+Defaults taken without asking (change them in review if needed):
+- **The architecture test** is a plain JUnit test that reads the compiled classes with ASM (already a dependency of
+  `:core`), not ArchUnit.
+- **A test-only runtime** (`lang.test` in the test source set, programs written as Java lambdas registered by path)
+  is the second runtime of the conformance suite and the other half of the "pipeline across two languages" test.
+  It ships in no jar. Phase 19 still builds no second *language*.
+- **Errors:** a neutral error has a kind (`ARGUMENT_TYPE`, `ARGUMENT_VALUE`, `ARGUMENT_RANGE`, `STATE`, `IO`,
+  `PERMISSION`, `NOT_FOUND`, `INTERNAL`, …), a code, a message and fields. POSIX error codes (`ENOENT`, `EPERM`) are
+  neutral; Node's `ERR_*` codes and messages and the JS error classes (`TypeError`, `RangeError`) are made by the JS
+  binding from the kind and the fields (argument name, expected type, received value). A Lua binding renders the
+  same error as `bad argument #1 to 'x' (number expected, got nil)`.
+- **Names:** the canonical name is the Java method name (camelCase, which is also CC's Lua style); an override per
+  language is an annotation attribute keyed by the language id.
+- **pid 0** stays the root: the init of the boot target, started by the firmware.
+- **Engine choice:** if 18.7 keeps the `engine` key, `/ccrhino engine` and `system.getEngine` / `setEngine` with a
+  single value, 19.6 retires them in favour of `os` (a language decides its engine; there is one per language).
+
+### State after 18.7 (checked against `phase18` on 2026-12-09)
+
+What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino as planned):
+
+| Plan item | State | What Phase 19 still does |
+|---|---|---|
+| Kernel language-free (layer 1) | `core.kernel` imports no engine or polyglot type, but `Kernel` imports `core.engine.IMachine` / `MachineEnvironment` / `MachineResult`, `Watchdog` imports `core.computer.TimeoutState`, and the Javadoc speaks of JS | 19.1 moves the machine interfaces to a neutral package and cleans the Javadoc |
+| One `internal/kernel` | After 18.7c only `GraalKernelModule` is left; it takes raw `IArguments` and reads options as polyglot `Value`s | 19.4 makes it a declared, neutral API (`KernelAPI` in `core.apis`) |
+| Cross-process copies | GraalJS already copies through Java (`GraalValues.toJava(…, clone)` → `JSTable` / `ArrayTable`); `setCloner` is Rhino-only and leaves with 18.7c | 19.5 switches to `ScriptValue` (immutable, so shared instead of copied per process) |
+| `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's spawn request |
+| Host vs binding split (18.2 rules) | Done in spirit: `GraalJSMachine` (1025 lines), `GraalProcess` (961), `GraalWatchdog`, `HeapGuard`, `GuestRuntime` and `NativeError` import no polyglot type; the machine names its binding only in `newGuest` and `bios()`. JS side: `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalKernelModule`, the module loader (`ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`, `RomCache`), `runtime.js`. Truffle platform: `GraalEngine` (shared `Engine` *plus* the `js.*` options), `GraalJSLoader` (in `core.engine`) | 19.2 is a move plus the `GraalEngine` split, as hoped |
+| Errors, one mapping point | `NativeError` exists (name, message, fields), but its names are JS classes (`TypeError`, `RangeError`) | 19.3a: a neutral kind; the class names move to the JS binding |
+| Arguments converted on the process thread | `GraalArguments` keeps the guest `Value`s and converts lazily; `escape()` copies them before a main-thread call | 19.4: eager conversion into `ScriptValue` / declared parameters |
+| No new JS flags on `@ScriptFunction` | Held; `undefinedIfNull` is used 7 times | 19.3a replaces it |
+| Value model | Implicit: `JSTable` / `ArrayTable` (a `Map` with 1-based `Long` keys) in `core.engine`, `ScriptTable` (Lua heritage, `double` keys) in `core-api`, `ScriptValues.getType` answers with JS names (`"Uint8Array"`) | 19.3a: `ScriptValue`; `ListValue` is a real list (0-based in Java; a Lua binding maps to 1-based tables) |
+| `IArguments` methods (#82) | `FSAPI` 24, `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `EventsAPI.emit`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
+| Engine-coupled APIs | `FSAPI`'s callback forms use Rhino (`JSScheduler`, `JSValues`, `JSErrors`, `instanceof org.mozilla…Function`): on GraalJS `fs.readFile(path, cb)` fails with `ERR_INVALID_ARG_TYPE` today. `EventsAPI` is Rhino-only (GraalJS has `internal/events` in `runtime.js`). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 18.7 has to close the `fs` callback gap (an interim `callbackify` in `fs.ts` is what 19.3b keeps); 19.1's architecture test then forbids `core.engine` in `core.apis` |
+| Boot chain (layer 8) | `ComputerExecutor` reads `<romDirectory>/bios.js` (resource or `-Dcc-rhino.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
+| Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
+| Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccrhino engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
+
+### Order, parallelism, size
+
+Sizes in sessions of the size of an 18.x step. Each step ends CI-green and is merged into the phase branch before the
+steps that depend on it start.
+
+| Step | Depends on | Runs in parallel with | Size |
+|---|---|---|---|
+| 19.0a Rename the mod | the user's name choice, 18.7 merged | — (touches everything) | M (mechanical, huge diff) |
+| 19.0b ROM per language | 19.0a | — (touches every ROM import) | M |
+| 19.1 Contracts and boundaries | 19.0b | — | M |
+| 19.2 Shared engine host | 19.1 | 19.3a | M |
+| 19.3a Value model, errors, names | 19.1 | 19.2 | L |
+| 19.3b Declared signatures (#82) + `fs` | 19.3a | 19.2 (if still running) | L |
+| 19.3c Remaining migrations, close #82 | 19.3b | 19.4, 19.7 | M |
+| 19.4 JS binding on the model | 19.2, 19.3b | 19.3c, 19.7 | L |
+| 19.5 Process boundary and registry in the kernel | 19.4 | 19.7 | L |
+| 19.6 Firmware, boot target, main language | 19.5 | 19.7 | L |
+| 19.7 Types and docs | 19.3b | 19.3c – 19.6 | M |
+| 19.8 Conformance suite | 19.5 (19.6 for the boot cases) | — | M |
+
+Critical path: 19.0a → 19.0b → 19.1 → 19.3a → 19.3b → 19.4 → 19.5 → 19.6 → 19.8, nine sessions; 19.2, 19.3c and 19.7
+run beside it. In all about twelve sessions. 19.0a and 19.0b go first because they rewrite paths that every other
+step touches; nothing else may be in flight while they run.
+
+### 19.0 — Rename and ROM layout (mechanical)
+
+**19.0a — Rename the mod** (D1):
+- [ ] The new mod id, display name, package root (`<root>`), Maven group, jar names, command, save folder and config
+  names; `AGENTS.md`, `REUSE.toml`, the docs. The same rules as #76: nothing shared with CC: Tweaked.
+- [ ] Decide with the rename whether worlds of the old id are migrated (pre-release, so probably not).
+- Risks: open branches of other sessions conflict on every file, so run it when nothing else is open; `-Dcc-rhino.*`
+  system properties and `CC_RHINO_*` env variables of the tools change too (`tools/gradle-agent.sh`).
+- Accept: `assemble`, `test`, `runGametest` (NeoForge and Fabric) and `runGametestWithCCTweaked` green; no mention
+  of the old id outside the history docs.
+
+**19.0b — ROM per language** (D5):
+- [ ] Move `projects/core/src/ts/rom/{lib,bin,os,games}` to `rom/lang/js/…` (source and output): `/rom/lib` →
+  `/rom/lang/js/lib`, `/rom/bin[/<device>]` → `/rom/lang/js/bin[/<device>]`, `/rom/os` → `/rom/lang/js/os`,
+  `/rom/games` → `/rom/lang/js/games`. Language-free files stay at the top (`man/`, `motd.txt`, `services/`,
+  `commands.json` for now).
+- [ ] Rewrite the absolute imports (`/rom/lib/internal/…`), `require.paths`, `PATH` (`internal/path`),
+  the JS loader's ROM core-module paths (`ModulePath`, `GraalJSBinding`), `compile-ts.mjs` (`outDir`, `commandManifest`, `copyJson`), the mod
+  resources (`data/<modid>/lang/js/…`), `-Dcc-rhino.rom-dir`, the tests (`StdioLibraryTest` mounts, `ts-fixtures`),
+  the man pages and `AGENTS.md`.
+- Risks: the shell's command metadata and Tab completion read paths from the manifest; user scripts that import
+  `/rom/lib/…` by path break (pre-release: accepted, noted in the changelog).
+- Accept: every test green; `grep` finds no `/rom/lib`, `/rom/bin`, `/rom/os` or `/rom/games` outside the history
+  docs.
+
 ### 19.1 — Contracts and boundaries
-- [ ] Complete `ProcessRuntime`: start (program, argv, cwd, environment, stdio), exit code report and limits.
-- [ ] A `LanguageRuntime` / provider interface and a registry (header line, extension, explicit registration).
-- [ ] An architecture test: `core.kernel`, the host and `core.apis` import no engine and no language (no
-  `org.graalvm`, no `org.mozilla`, no `core.engine.*`, no `lang.*`). It also checks that no `lang.<a>` imports a
-  `lang.<b>`.
-- [ ] The namespaces: `lang.js` (Java), `lang/js/` (resources) and the language id `js` in the registry.
+
+- [ ] **Neutral packages.** `IMachine`, `MachineEnvironment`, `MachineResult`, `MachineException`, `MachineTimers`
+  leave `core.engine` for `core.machine`; the kernel's Javadoc stops speaking of JS. `core.host` is created for 19.2.
+- [ ] **The runtime contract.** `LanguageRuntime` (one per language and computer): `newGuest(HostProcess)` (19.2),
+  `start(StartRequest)` → `ProcessRuntime`. `StartRequest`: pid, program path, argv, cwd, environment, stdio
+  (`Stdio`: a TTY id, a pipe end, a file with its mode, or none), opaque `data` (a `ScriptValue`) and the
+  `ResourceLimits` (from `CoreConfig`). `ProcessRuntime` gains nothing for the exit code: the runtime reports it to the
+  kernel (`Kernel.exited(pid, code)`), which replaces the ROM's `exit(pid)` in 19.5.
+- [ ] **The provider and the registry.** `LanguageProvider` (`ServiceLoader`): `id()`, `extensions()`,
+  `interpreterNames()` (for the shebang), `create(MachineEnvironment)`. `LanguageRegistry.resolve(path, firstLine)`
+  follows D7; explicit registrations are kept per computer (`register(path, id)`). The JS provider (`lang.js`,
+  id `js`, extensions `.js` `.mjs` `.cjs`, names `js` `node`) is the only one.
+- [ ] **The architecture test** (`ArchitectureTest`, ASM over the compiled classes of `:core` and `:common`):
+  `core.kernel`, `core.machine`, `core.host` (except `core.host.truffle`) and `core.apis` import no `org.graalvm`,
+  no `core.engine`, no `lang.*`; `core.host.truffle` imports no `lang.*`; no `lang.<a>` imports a `lang.<b>`. Known
+  violations sit in an allow-list in the test, which must be empty at the end of 19.5.
+- Risks: small; the allow-list must not grow.
+- Accept: the architecture test green (with the allow-list), the registry unit-tested (extension, shebang forms,
+  shebang over extension, explicit registration, fallback), no behaviour change.
 
 ### 19.2 — Shared engine host
-- [ ] Move the thread per process, parking, CPU permit, watchdog, heap guard, isolated loader and startup diagnostic
-  out of `engine/graal` into a language-neutral host.
+
+- [ ] Move the host into `core.host`: `GraalJSMachine` → `HostMachine` (gate, quiescence, operation routing; asks
+  the registry for the guest instead of `newGuest`), `GraalProcess` → `HostProcess` (virtual thread, loop, parking,
+  `ProcessRuntime`), `GuestRuntime` → `Guest` (public; `settle` takes a host type), `GraalWatchdog` →
+  `HostWatchdog`, `HeapGuard`, `NativeError` (19.3a moves the error structure into `core-api`).
+- [ ] Split `GraalEngine`: `core.host.truffle.TruffleEngine` (the shared `Engine`, sandbox policy, the
+  language-neutral limits) and the JS context options (`js.*`), which go to `lang.js` in 19.4. `GraalJSLoader` →
+  `core.host.truffle.TruffleLoader` (isolated loading, startup diagnostic).
+- [ ] The host is not Truffle-specific: only `core.host.truffle` is. A non-Truffle runtime (Cobalt in Phase 20) can
+  reuse `HostMachine` / `HostProcess` with its own `Guest`.
+- Risks: program start is still 6–8 ms on GraalJS (18.6c); the move must not add indirection on the hot path
+  (`ProgramStartBenchmark` before / after).
+- Accept: all tests green unchanged; the allow-list shrinks; benchmark within noise.
 
 ### 19.3 — Neutral API description (with #82)
-- [ ] The value model in `core-api`.
-- [ ] Absent instead of `undefinedIfNull`.
-- [ ] Declared signatures, overloads and constraints (#82).
-- [ ] A neutral error structure.
-- [ ] Canonical names with per-language overrides.
-- [ ] One definition for sync and async, replacing the hand-written `foo` / `fooSync` / callback pairs.
-- [ ] Peripheral methods and addon APIs through the same description.
+
+**19.3a — Value model, errors, names** (D2):
+- [ ] `ScriptValue` in `core-api` (`api.scripting.value`): the sealed, immutable hierarchy; `ScriptValue.from(Object)`
+  for records, `Map`, `List`, `String`, numbers (integral → `Int`, else `Float`), `ByteBuffer` / `byte[]`,
+  `IFunction`, handles; limits for depth and size; cycles refused. `toJava()` the other way for APIs that want plain
+  values.
+- [ ] `JSTable` / `ArrayTable` go; `ScriptTable` / `ObjectTable` become views over `MapValue` / `ListValue` (or go, if
+  nothing outside needs them); `ScriptValues.getType` names neutral types.
+- [ ] The neutral error (`ScriptError`: kind, code, message, fields) in `core-api`; `ScriptException` carries one.
+  `NativeError` becomes the single `Throwable` → `ScriptError` mapping.
+- [ ] Absent replaces `undefinedIfNull` (7 uses): a `@Nullable` return that means "nothing" is `Absent`; the JS
+  binding chooses `undefined` vs `null` from the declaration (`@Nullable` return = `null`, `Optional`/`void` =
+  `undefined`).
+- [ ] Canonical names and the per-language override attribute.
+- [ ] Outcomes of world actions (D9): a neutral way for Java to say "nothing to do" (a value) vs. "failed" (a
+  `ScriptError` of kind `STATE` with a code); `Result` / `InspectResult` map onto it. The JS binding returns the value
+  or throws / rejects; the `.d.ts` loses `Result` for those methods.
+- Risks: allocation per converted value (benchmark modem / `emit` payloads); addon code returning odd Java types
+  (arrays, `Character`) needs clear `from` rules.
+
+**19.3b — Declared signatures (#82) and `fs`** (D3, D4):
+- [ ] In `core/asm/Generator` (and `ApiMethodSupplier`): several Java methods with one script name tried in order,
+  sealed-interface / union parameters, optional middle parameters, a typed trailing `ScriptCallback`, varargs as rest,
+  constraint annotations (`@Range`, `@OneOf`, `@NonEmpty`, `@MaxLength`, `@IntegerValued`). Failures are neutral
+  argument errors (kind + argument name + expected + received).
+- [ ] `FSAPI`: one definition per operation (the `fooSync` + callback pairs go); `fs.ts` makes `fooSync` and
+  `foo(cb)` with `callbackify` (D3); `fs/promises` stays derived by the binding.
+- [ ] The JS binding renders argument errors as Node's (`ERR_INVALID_ARG_TYPE` & co., Node's messages, the public
+  module name), matching `internal/validators`.
+- Risks: overload ambiguity (`string | options`), the generator's bytecode; Node messages pinned by the stdio tests.
+
+**19.3c — The rest of #82:**
+- [ ] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `EventsAPI.emit` (rest of `ScriptValue`),
+  `CommandAPI.list`, `GraalKernelModule` (with 19.4), the peripheral path (`GenericMethod`, `PeripheralMethod`,
+  `SaturatedMethod`) and the addon documentation in `core-api`.
+- [ ] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
+  programs, `internal/turtle_work`, the gametest programs and the docs (`man`, `JS_API_REDESIGN.md`) stop reading
+  `.success`.
+- [ ] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
+  Javadoc.
+- [ ] Close #82.
+- Accept (19.3 as a whole): #82's acceptance; `IArguments` only in justified places; behaviour and messages unchanged
+  or more Node-like; the generated `.d.ts` unchanged or more precise; tests for the parsing and error paths.
 
 ### 19.4 — JS binding on the model
-- [ ] The JS-specific code moves into `lang.js`: `GraalValues`, `GraalBridge`, the `internal/kernel` module and
-  `runtime.js` from `engine/graal`.
-- [ ] GraalJS translates between the neutral model and JS.
-- [ ] Node names, Node error codes (`ERR_*`), the callback / `/promises` forms and `Uint8Array` are derived in the
-  binding, not declared in Java.
+
+- [ ] `lang.js` gets the JS code from `engine/graal`: `GraalJSBinding` → `JsGuest`, `GraalBridge` → `JsBridge`,
+  `GraalValues` → `JsValues` (`ScriptValue` ⇄ polyglot `Value`, converted eagerly on the process's thread, by the
+  declared signature), the module loader → `lang.js.modules`, the `js.*` context options, `runtime.js` →
+  `lang/js/runtime.js`, the test bios → test resources. `JsProvider` registers it.
+- [ ] `internal/kernel` becomes a declared API in `core.apis` (`KernelAPI`), without polyglot types.
+- [ ] Node terms live only here: `Uint8Array` for `Bytes`, `ERR_*` and the error classes from the kinds, the
+  `/promises` form, `undefined` vs `null`, getter properties of handles.
+- [ ] `core.engine` is gone.
+- Risks: the eager conversion changes when arguments are read (a main-thread call already escapes them today);
+  `GraalJSSandboxTest`'s "conversion ignores what scripts patch" must stay green.
+- Accept: all tests green; only `lang.js` and `core.host.truffle` import `org.graalvm`; `.d.ts` unchanged.
 
 ### 19.5 — Process boundary and registry in the kernel
-- [ ] The kernel starts programs through the registry.
-- [ ] Cross-process copies use the neutral model and replace `setCloner`.
-- [ ] Pipes, events and exit codes are language-free.
-- [ ] A pipeline across two languages works.
 
-### 19.6 — Boot chain and main language as configuration
-- [ ] Firmware → init → services → shell, each link through the registry.
-- [ ] The main language is a setting.
-- [ ] The standard library becomes a thin layer per language.
+- [ ] `Kernel.spawn` takes the program and the stdio descriptors (`Stdio`); `Kernel.start(pid)` resolves the runtime
+  through the registry and calls `LanguageRuntime.start`; the runtime reports the exit code (`Kernel.exited`).
+- [ ] The ROM: `internal/tty` passes `{ program, argv, cwd, env, stdio, data }` to `internal/kernel.start`; the JS
+  launcher (`/rom/lang/js/os/process.ts`) is chosen by the JS runtime, not named by the ROM; `data` keeps only JS
+  state (an opaque `ScriptValue`).
+- [ ] Events, `system.emit`, messages (`send` / `receive`) and modem payloads cross processes as `ScriptValue`s:
+  immutable, so shared instead of cloned per listening process; functions are refused (`DataCloneError` in JS).
+- [ ] The test runtime (`lang.test`) and a test of a pipeline across JS and it (`js-prog | test-prog | js-prog`),
+  signals, Ctrl+C / Ctrl+Z, `ps`, exit codes.
+- [ ] The architecture test's allow-list is empty.
+- Risks: the job model in `internal/tty` (streams bridged through pipes, `waitChild`) is delicate; the gametests
+  that type into bash cover it.
+- Accept: the cross-runtime pipeline test; all tests and gametests green.
+
+### 19.6 — Firmware, boot target, main language
+
+- [ ] **Firmware** (D8): `core.computer.Firmware` (Java). It reads the boot target (`ComputerEnvironment.os()` →
+  `ComputerSettings.os(id)`, else `default_os`, else the JS OS), collects the boot entries (`/boot.*` on disks and on
+  the computer, resolved through the registry), shows the menu on the screen console when there is a choice (keys
+  through `EventComputerInput`, drawn into the TTY with ANSI, countdown as today), and starts pid 0 with the chosen
+  init through the registry. `ComputerExecutor` stops reading `bios.js`; `IMachine.Factory.create(env, bios)` takes
+  the boot entry instead.
+- [ ] **Boot target** (D6): `os` in `computers.json` (`ComputerSettings`), `default_os` in the server config
+  (`ConfigSpec`, `CoreConfig`); the only value is the JS OS. The engine choice is retired (see Defaults).
+- [ ] **The JS OS's init**: what is left of `bios.ts` (globals, module paths) becomes
+  `/rom/lang/js/os/init.ts`, followed by today's `os/index.ts`.
+- [ ] **Thin standard library**: each `/rom/lang/js/lib` module that only passes a native API on stays a thin
+  wrapper; OS services (service manager, jobs, `/dev` names, `netd`, config) belong to the JS *OS*, not to what
+  another language must rebuild. Documented in `JS_API_REDESIGN.md`.
+- Risks: the boot menu in Java must match today's (gametest `boot_menu_lists_bootable_disks`); `-Dcc-rhino.rom-dir`
+  for ROM development keeps working.
+- Accept: boot unchanged for the player; a disk with `/boot.js` still offers its entry; a computer whose `os`
+  names an unknown target falls back with a message; the boot tests and gametests green.
 
 ### 19.7 — Types and docs
-- [ ] The tsdoclet works on a neutral type model, with TypeScript as the first backend.
-- [ ] The `@cc-r.*` tags become TypeScript-backend overrides.
-- [ ] Docs per backend.
+
+- [ ] The tsdoclet builds a neutral type model (modules, functions with their declared signatures, records, events,
+  handles) from the Javadoc and the declarations of 19.3; TypeScript is its first backend.
+- [ ] The `@cc-r.*` tags become overrides of the TypeScript backend (documented as such; the hidden-tag list in
+  `cc-tweaked.java-convention.gradle.kts` stays); `@cc-r.params` / `@cc-r.overload` go where the declaration says
+  the same.
+- [ ] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model.
+- Risks: `.d.ts` drift; compare the generated files before / after (golden diff in the test).
+- Accept: the `.d.ts` unchanged or more precise; `generateTsTypes` still fails on `unknown`.
 
 ### 19.8 — Conformance suite
-- [ ] The suite, parametrised over runtimes (values, errors, blocking / async, signals, escapes). JS on GraalJS is
-  the only runtime and passes it.
+
+- [ ] `ConformanceSuite`, parametrised over every provider the registry knows in the test (JS and `lang.test`): a
+  shared list of case ids (value round trips per `ScriptValue` kind, errors per kind, blocking / async, signals and
+  job control, limits, the watchdog, the heap guard, escape attempts); each language supplies a program per case
+  id; a missing case fails.
+- [ ] `GraalJSSandboxTest`'s `SandboxSuite` becomes the escape part of it.
 - [ ] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
+- Accept: JS and the test runtime pass; the acceptance criterion of Phase 19 holds for the test runtime (it needed
+  only a contract implementation, a binding, a registry entry and the suite; no type backend).
+
+### Left ready for Phase 20
+
+- The provider SPI and the registry: Lua registers `lua`, `.lua` and the shebang names; `lang.lua`,
+  `/rom/lang/lua/`.
+- `core.host` without Truffle assumptions: Cobalt can reuse `HostMachine` / `HostProcess` with its own `Guest`
+  (Phase 20 decides; its text so far assumes a host of its own).
+- `ScriptValue` with `Int` vs `Float` and `ListValue` vs `MapValue`: the Lua binding maps lists to 1-based tables,
+  `Result` records to `true` / `false, reason`, errors to CC-style messages; canonical names are camelCase, as in CC.
+- The boot target (`os`, `default_os`) and the Java firmware with its menu: 20.8 adds `craftos` as a value, the
+  server command and `bootos`, and uses the menu as the way back.
+- The ROM layout: CraftOS's ROM can live under `/rom/lang/lua/` and be shown to the CraftOS process as `/rom`
+  (Phase 20's open question, per-process view vs a path of its own).
+- The conformance suite takes Lua as its next parameter.
 
 ---
 
@@ -2426,6 +2708,8 @@ stay unchanged:
 
 Requested by the user on 2026-12-08. Builds on Phase 19 and starts after it. This is the second language. It is
 also the first check of the Phase 19 acceptance criterion, with one deviation: a Lua type backend is not needed.
+What Phase 19 leaves ready for it (registry, host, value model, boot target `os` / `default_os`, the Java firmware
+and its menu, `/rom/lang/<id>/`) is listed in Phase 19's "Left ready for Phase 20" (2026-12-09).
 
 **Goal.** Scripts and programs from CC: Tweaked run unchanged in a CraftOS environment. That environment starts as a
 normal program in our OS. It works like DOSBox: the whole CraftOS world runs in one process.

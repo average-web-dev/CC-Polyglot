@@ -22,6 +22,8 @@ export const CSI = {
     hideCursor: `${ESC}[?25l`,
     /** Clear the whole screen (the cursor stays). */
     clearScreen: `${ESC}[2J`,
+    /** Empty the scrollback, the rows that scrolled off the top (xterm's "erase saved lines"); the screen stays. */
+    clearScrollback: `${ESC}[3J`,
     /** Move the cursor to the top left. */
     home: `${ESC}[H`,
     /** Back to the default colours. */
@@ -89,6 +91,14 @@ export const CSI = {
      */
     alternateScreen(on: boolean): string {
         return on ? `${ESC}[?1049h` : `${ESC}[?1049l`;
+    },
+    /**
+     * Let the mouse wheel send cursor up / down keys on the alternate screen while no program asked for the mouse
+     * (xterm's alternate scroll; on by default, so pagers scroll with the wheel), or stop it. A program's end turns
+     * it on again.
+     */
+    alternateScroll(on: boolean): string {
+        return on ? `${ESC}[?1007h` : `${ESC}[?1007l`;
     },
     /** Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. */
     mouse(on: boolean): string {

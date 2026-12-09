@@ -611,14 +611,16 @@ function applyModes(tty: TTY, modes: TtyModes): void {
 
 /**
  * Switch off the terminal modes a program may have asked for and not undone (it was stopped, ended with process.exit(),
- * or its cleanup never ran): mouse reports and bracketed paste go off and the alternate screen is left (showing the
- * shell's output, cursor and colours as before), so the shell is not left with them. Whoever wants them again asks
- * again (readline does when it resumes). Only on a TTY a device shows: on a virtual one the sequences would end up in
- * the captured output.
+ * or its cleanup never ran): mouse reports and bracketed paste go off, alternate scroll on, and the alternate screen is
+ * left (showing the shell's output, cursor and colours as before), so the shell is not left with them. Whoever wants
+ * them again asks again (readline does when it resumes). Only on a TTY a device shows: on a virtual one the sequences
+ * would end up in the captured output.
  */
 function resetModes(tty: TTY): void {
     if (tty.cursorColumn() === undefined) return;
-    tty.stdout.write(CSI.mouse(false) + CSI.bracketedPaste(false) + CSI.alternateScreen(false));
+    tty.stdout.write(
+        CSI.mouse(false) + CSI.bracketedPaste(false) + CSI.alternateScroll(true) + CSI.alternateScreen(false),
+    );
 }
 
 /** How a job ended, from the error its thread ended with (undefined: none). */

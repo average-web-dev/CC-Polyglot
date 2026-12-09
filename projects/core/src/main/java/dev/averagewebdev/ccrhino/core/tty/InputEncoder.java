@@ -471,7 +471,7 @@ public final class InputEncoder {
 
     // ── State ────────────────────────────────────────────────────────────────────
 
-    private static boolean isModifierKey(int key) {
+    static boolean isModifierKey(int key) {
         return key >= KEY_LEFT_SHIFT && key <= KEY_RIGHT_SUPER;
     }
 

@@ -364,7 +364,16 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   Alt key is AltGr (`InputEncoder`): it types a key's third character instead of being a modifier (#64: let the
   client decide, layout-independently). The mouse
   belongs to the terminal until a program asks for it (`CSI.mouse`); then clicks are reports in its input and the
-  middle button pastes only with Shift (`Terminal.mouseReporting`, synced to the client). Monitors have
+  middle button pastes only with Shift (`Terminal.mouseReporting`, synced to the client). Scrollback (#92): each
+  console's emulator keeps the rows that scroll off the top of its normal screen, with colours
+  (`TerminalEmulator.setScrollbackLimit`, `scrollback_lines` = `CoreConfig.scrollbackLines`, 500; monitors keep none);
+  `Screen` takes Shift+PageUp / PageDown (half a screen), Shift+Up / Down, Shift+Home / End and the wheel (while no
+  program has the mouse) and shows the scrolled view itself (`copyToDisplay`, server side: the client just renders),
+  with `[+n]` top right and no cursor; the view stays on its rows while output arrives (`scrolledOff` counter), any
+  other key, typed character or paste returns to the bottom. On the alternate screen there is none: the keys go to the
+  program and the wheel sends cursor keys (alternate scroll, mode 1007, on by default, `CSI.alternateScroll`; a job's
+  end turns it on again). `ESC [ 3 J` (`CSI.clearScrollback`) empties it, the screen stays; `clear` sends it, `clear -x`
+  does not. Monitors have
   a TTY too (`monitor.getTty()`; the peripheral itself only keeps the text scale — there are no drawing or palette
   methods on monitors any more). A TTY that changes size queues `tty_resize(tty)` (monitors, virtual TTYs), which
   `WriteStream` turns into `'resize'`. There is no native `term` module any more: the ROM module `term` (class `Term`)

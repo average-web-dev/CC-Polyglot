@@ -185,6 +185,8 @@ eq(CSI.bracketedPaste(true), '\x1b[?2004h');
 eq(CSI.bracketedPaste(false), '\x1b[?2004l');
 eq(CSI.alternateScreen(true), '\x1b[?1049h');
 eq(CSI.alternateScreen(false), '\x1b[?1049l');
+eq(CSI.alternateScroll(false), '\x1b[?1007l');
+eq(CSI.clearScrollback, '\x1b[3J');
 eq(Object.isFrozen(Key), true);
 eq(CSI.pushKeyboardFlags(27), '\x1b[>27u');
 eq(CSI.popKeyboardFlags(2), '\x1b[<2u');
