@@ -577,7 +577,7 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `refuel` | `count?` | `{success, reason?}` |
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
 | `equipLeft` / `equipRight` | – | `{success, reason?}` |
-| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` |
+| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so, #80; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
 | `absorbUntil` / `transferUntil` (ROM, `turtle` + `turtle/promises`) | `side, amount` | loops the one-shot transfers (one tick apart) until `amount` moved or a transfer moves 0; returns the total |

@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.shared.config;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleToolDurability;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.Logging;
 import dev.averagewebdev.ccrhino.core.apis.http.NetworkUtils;
@@ -80,6 +81,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
+    public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
 
     public static final ConfigFile.Value<Integer> computerTermWidth;
     public static final ConfigFile.Value<Integer> computerTermHeight;
@@ -420,6 +422,14 @@ public final class ConfigSpec {
                     there is space to do so.""")
                 .define("can_push", Config.turtlesCanPush);
 
+            turtleToolDurability = builder
+                .comment("""
+                    When tools equipped on turtles (pickaxes, swords, ...) lose durability: "never", "when_enchanted"
+                    (only enchanted tools) or "always". Digging and attacking then wear the tool as they would in a
+                    player's hand, and a tool that breaks is removed from the turtle. A tool upgrade's own
+                    "consumeDurability" (datapack) takes precedence over this default.""")
+                .defineEnum("tool_durability", Config.turtleToolDurability);
+
             builder.pop();
         }
 
@@ -533,6 +543,7 @@ public final class ConfigSpec {
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.turtlesCanPush = turtlesCanPush.get();
+        Config.turtleToolDurability = turtleToolDurability.get();
 
         // Terminal size
         Config.monitorWidth = monitorWidth.get();

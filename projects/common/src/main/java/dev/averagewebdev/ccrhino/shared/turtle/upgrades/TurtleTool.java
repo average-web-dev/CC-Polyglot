@@ -10,8 +10,11 @@ import dev.averagewebdev.ccrhino.api.turtle.*;
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccrhino.impl.upgrades.TurtleToolSpec;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
+import dev.averagewebdev.ccrhino.shared.config.Config;
+import dev.averagewebdev.ccrhino.shared.peripheral.PeripheralEvents;
 import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccrhino.shared.turtle.TurtleUtil;
+import dev.averagewebdev.ccrhino.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccrhino.shared.turtle.core.TurtlePlaceCommand;
 import dev.averagewebdev.ccrhino.shared.turtle.core.TurtlePlayer;
 import dev.averagewebdev.ccrhino.shared.util.DataComponentUtil;
@@ -21,9 +24,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
@@ -46,6 +52,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.function.Function;
 
 public class TurtleTool extends AbstractTurtleUpgrade {
@@ -63,9 +70,13 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         this.breakable = spec.breakable().orElse(null);
     }
 
+    private TurtleToolDurability consumeDurability() {
+        return spec.consumeDurability().orElse(Config.turtleToolDurability);
+    }
+
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        if (spec.consumeDurability() == TurtleToolDurability.NEVER && stack.isDamaged()) return false;
+        if (consumeDurability() == TurtleToolDurability.NEVER && stack.isDamaged()) return false;
         if (!spec.allowEnchantments() && isEnchanted(stack)) return false;
         return true;
     }
@@ -95,7 +106,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     private void setToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack oldStack, ItemStack stack) {
-        var useDurability = switch (spec.consumeDurability()) {
+        var useDurability = switch (consumeDurability()) {
             case NEVER -> false;
             case WHEN_ENCHANTED -> isEnchanted(oldStack);
             case ALWAYS -> true;
@@ -105,6 +116,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         // If the tool has broken, remove the upgrade!
         if (stack.isEmpty()) {
             turtle.setUpgrade(side, null);
+            onBroken(turtle, side);
             return;
         }
 
@@ -112,6 +124,18 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         if (stack.getItem() != spec.item()) return;
 
         turtle.setUpgradeData(side, stack.getComponentsPatch());
+    }
+
+    private void onBroken(ITurtleAccess turtle, TurtleSide side) {
+        var level = turtle.getLevel();
+        level.playSound(null, turtle.getPosition(), SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 0.8f, 0.8f + level.random.nextFloat() * 0.4f);
+
+        var computer = turtle instanceof TurtleBrain brain ? brain.getOwner().getServerComputer() : null;
+        if (computer != null) {
+            computer.queueEvent(new PeripheralEvents.TurtleToolBroken(
+                side.name().toLowerCase(Locale.ROOT), BuiltInRegistries.ITEM.getKey(spec.item()).toString()
+            ));
+        }
     }
 
     private <T> T withEquippedItem(ITurtleAccess turtle, TurtleSide side, Direction direction, Function<TurtlePlayer, T> action) {

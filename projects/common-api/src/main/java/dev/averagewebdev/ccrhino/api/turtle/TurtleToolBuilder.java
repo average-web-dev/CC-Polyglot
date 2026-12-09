@@ -38,7 +38,7 @@ public final class TurtleToolBuilder {
     private float damageMultiplier = TurtleToolSpec.DEFAULT_DAMAGE_MULTIPLIER;
     private @Nullable TagKey<Block> breakable;
     private boolean allowEnchantments = false;
-    private TurtleToolDurability consumeDurability = TurtleToolDurability.NEVER;
+    private @Nullable TurtleToolDurability consumeDurability;
 
     private TurtleToolBuilder(ResourceKey<ITurtleUpgrade> id, Item item) {
         this.id = id;
@@ -98,7 +98,8 @@ public final class TurtleToolBuilder {
     }
 
     /**
-     * Set when the tool will consume durability.
+     * Set when the tool will consume durability. If not given, the server's {@code turtle.tool_durability} config
+     * decides (by default {@link TurtleToolDurability#NEVER}).
      *
      * @param durability The durability predicate.
      * @return The tool builder, for further use.
@@ -133,7 +134,7 @@ public final class TurtleToolBuilder {
             item,
             damageMultiplier,
             allowEnchantments,
-            consumeDurability,
+            Optional.ofNullable(consumeDurability),
             Optional.ofNullable(breakable)
         ));
     }

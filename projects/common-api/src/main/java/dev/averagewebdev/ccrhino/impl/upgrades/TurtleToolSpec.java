@@ -25,7 +25,7 @@ import java.util.Optional;
  * @param item              The tool used.
  * @param damageMultiplier  The damage multiplier for this tool.
  * @param allowEnchantments Whether to allow enchantments.
- * @param consumeDurability When to consume durability.
+ * @param consumeDurability When to consume durability, or empty to use the server's {@code turtle.tool_durability} config.
  * @param breakable         The items breakable by this tool.
  */
 public record TurtleToolSpec(
@@ -33,7 +33,7 @@ public record TurtleToolSpec(
     Item item,
     float damageMultiplier,
     boolean allowEnchantments,
-    TurtleToolDurability consumeDurability,
+    Optional<TurtleToolDurability> consumeDurability,
     Optional<TagKey<Block>> breakable
 ) {
     public static final float DEFAULT_DAMAGE_MULTIPLIER = 3.0f;
@@ -43,7 +43,7 @@ public record TurtleToolSpec(
         BuiltInRegistries.ITEM.byNameCodec().fieldOf("item").forGetter(TurtleToolSpec::item),
         Codec.FLOAT.optionalFieldOf("damageMultiplier", DEFAULT_DAMAGE_MULTIPLIER).forGetter(TurtleToolSpec::damageMultiplier),
         Codec.BOOL.optionalFieldOf("allowEnchantments", false).forGetter(TurtleToolSpec::allowEnchantments),
-        TurtleToolDurability.CODEC.optionalFieldOf("consumeDurability", TurtleToolDurability.NEVER).forGetter(TurtleToolSpec::consumeDurability),
+        TurtleToolDurability.CODEC.optionalFieldOf("consumeDurability").forGetter(TurtleToolSpec::consumeDurability),
         TagKey.codec(Registries.BLOCK).optionalFieldOf("breakable").forGetter(TurtleToolSpec::breakable)
     ).apply(instance, TurtleToolSpec::new));
 }
