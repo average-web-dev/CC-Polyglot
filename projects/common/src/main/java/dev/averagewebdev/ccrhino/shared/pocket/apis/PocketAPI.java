@@ -4,14 +4,21 @@
 
 package dev.averagewebdev.ccrhino.shared.pocket.apis;
 
-import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
-import dev.averagewebdev.ccrhino.api.scripting.Result;
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccrhino.api.pocket.IPocketUpgrade;
+import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccrhino.api.scripting.Result;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccrhino.impl.PocketUpgrades;
+import dev.averagewebdev.ccrhino.shared.peripheral.compass.CompassPeripheral;
+import dev.averagewebdev.ccrhino.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketCompass;
+import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketModem;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Control the current pocket computer, adding or removing upgrades.
+ * Control the current pocket computer: add or remove its upgrade, and find out which way it faces.
  * <p>
  * This API is only available on pocket computers. As such, you may use its presence to determine what kind of computer
  * you are using:
@@ -101,6 +108,45 @@ public class PocketAPI implements IComputerAPI {
         storeItem(player, previousUpgrade.getUpgradeItem());
 
         return Result.succeed();
+    }
+
+    /**
+     * Which way the pocket computer faces: the way its holder looks. The pocket computer needs a compass or a wireless
+     * modem (which has a compass needle inside) on its back to know this.
+     * <p>
+     * {@code x}, {@code y} and {@code z} are the nearest of north, south, east and west as a vector, like
+     * {@code turtle.getFacing()} ({@code { x: 0, y: 0, z: -1 }} is north). {@code yaw} and {@code pitch} are the exact
+     * angles in degrees, as Minecraft's debug screen shows them: yaw 0 is south, 90 west, -90 east and -180 north;
+     * pitch -90 is straight up, 90 straight down. On a lectern it is the way someone reading it looks.
+     *
+     * @return The facing.
+     * @throws ScriptException With code {@code ERR_NO_COMPASS} if neither a compass nor a wireless modem is equipped.
+     */
+    @ScriptFunction(mainThread = true)
+    public final PocketFacing getFacing() throws ScriptException {
+        var upgrade = pocket.getUpgrade();
+        if (upgrade == null || !(upgrade.upgrade() instanceof PocketCompass || upgrade.upgrade() instanceof PocketModem)) {
+            throw CompassPeripheral.noCompass("pocket computer");
+        }
+        if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer's holder");
+
+        var rotation = brain.getRotation();
+        var yaw = Mth.wrapDegrees(rotation.x);
+        var direction = Direction.fromYRot(yaw);
+        return new PocketFacing(direction.getStepX(), 0, direction.getStepZ(), yaw, rotation.y);
+    }
+
+    /**
+     * Which way a pocket computer faces.
+     *
+     * @param x     East (+1) or west (-1), if that is the nearest direction.
+     * @param y     Always 0.
+     * @param z     South (+1) or north (-1), if that is the nearest direction.
+     * @param yaw   The exact horizontal angle in degrees: 0 south, 90 west, -90 east, -180 north.
+     * @param pitch The exact vertical angle in degrees: -90 up, 90 down.
+     * @cc-r.interface
+     */
+    public record PocketFacing(double x, double y, double z, double yaw, double pitch) {
     }
 
     private static void storeItem(Player player, ItemStack stack) {

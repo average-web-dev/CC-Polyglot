@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -108,6 +109,15 @@ public final class PocketBrain implements IPocketAccess {
         // This method can be called from off-thread, and so we must use the cached position rather than rereading
         // from the holder.
         return position;
+    }
+
+    /**
+     * The yaw and pitch of the pocket computer's holder, in degrees. Must be called on the server thread.
+     *
+     * @return The yaw and the pitch.
+     */
+    public Vec2 getRotation() {
+        return new Vec2(holder.yaw(), holder.pitch());
     }
 
     @Override

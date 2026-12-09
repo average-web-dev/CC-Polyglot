@@ -79,6 +79,7 @@ import dev.averagewebdev.ccrhino.shared.platform.RegistrationHelper;
 import dev.averagewebdev.ccrhino.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccrhino.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccrhino.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccrhino.shared.pocket.recipes.PocketComputerUpgradeRecipe;
@@ -94,6 +95,7 @@ import dev.averagewebdev.ccrhino.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccrhino.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccrhino.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccrhino.shared.turtle.recipes.TurtleUpgradeRecipe;
+import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleSpeaker;
@@ -430,6 +432,8 @@ public final class ModRegistry {
             REGISTRY.register("workbench", () -> UpgradeType.simpleWithCustomItem(TurtleCraftingTable::new));
         public static final RegistryEntry<UpgradeType<TurtleModem>> WIRELESS_MODEM =
             REGISTRY.register("wireless_modem", () -> UpgradeType.create(TurtleModem.CODEC));
+        public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
+            REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(TurtleCompass::new));
 
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
     }
@@ -440,6 +444,8 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<PocketSpeaker>> SPEAKER =
             REGISTRY.register("speaker", () -> UpgradeType.simpleWithCustomItem(PocketSpeaker::new));
         public static final RegistryEntry<UpgradeType<PocketModem>> WIRELESS_MODEM = REGISTRY.register("wireless_modem", () -> UpgradeType.create(PocketModem.CODEC));
+        public static final RegistryEntry<UpgradeType<PocketCompass>> COMPASS =
+            REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(PocketCompass::new));
     }
 
     public static class Menus {

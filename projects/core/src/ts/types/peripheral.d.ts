@@ -22,6 +22,7 @@ interface DeviceInfo {
 /** The device types the mod knows, for typed wrap() / find(). */
 interface PeripheralTypeMap {
     command: CommandBlockPeripheral;
+    compass: CompassPeripheral;
     computer: ComputerPeripheral;
     drive: DiskDrivePeripheral;
     modem: ModemPeripheral;

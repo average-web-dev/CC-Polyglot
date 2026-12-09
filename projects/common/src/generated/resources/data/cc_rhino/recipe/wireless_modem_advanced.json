@@ -1,7 +1,11 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
-  "key": {"#": {"tag": "c:ingots/gold"}, "E": {"item": "minecraft:ender_eye"}},
-  "pattern": ["###", "#E#", "###"],
+  "key": {
+    "#": {"tag": "c:ingots/gold"},
+    "C": {"item": "minecraft:compass"},
+    "E": {"item": "minecraft:ender_eye"}
+  },
+  "pattern": ["#C#", "#E#", "###"],
   "result": {"count": 1, "id": "cc_rhino:wireless_modem_advanced"}
 }

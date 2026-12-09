@@ -559,7 +559,7 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 |---|---|---|
 | `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
 | `turnLeft` / `turnRight` | – | `{success, reason?}` |
-| `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`) |
+| `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
 | `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}` |
 | `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
 | `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
@@ -609,6 +609,17 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 |---|---|---|
 | `equipBack` | – | `{success: boolean, reason?: string}` |
 | `unequipBack` | – | `{success: boolean, reason?: string}` |
+| `getFacing` | – | `PocketFacing` `{x, y, z, yaw, pitch}`: the holder's nearest cardinal direction as a vector plus Minecraft's yaw / pitch in degrees (0 = south, 90 = west; pitch -90 = up); on a lectern, the reader's view. Needs a compass or a wireless modem on the back, else throws `ERR_NO_COMPASS` (#93) |
+
+### `compass` peripheral (#93)
+
+A compass is an upgrade for turtles (either side) and pocket computers (the back); a recovery compass only for pocket
+computers. Besides making `getFacing` work (as does a wireless or ender modem, whose recipes now contain a compass),
+it is the `compass` peripheral:
+
+| Function | Parameters | Return |
+|---|---|---|
+| `getTarget` | – | `DirectionVector \| null`: where the needle points, length 1, never a position or distance. Compass → world spawn and recovery compass → last death point, horizontal (`y` = 0); lodestone compass → straight at the lodestone (3D). `null` where the needle spins (no spawn in this dimension, target in another dimension, lodestone destroyed — the compass then forgets it, as in an inventory) |
 
 ---
 

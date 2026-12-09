@@ -434,22 +434,25 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .unlockedBy("has_modem", inventoryChange(WIRED_MODEM))
             .save(add, ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, "wired_modem_full_to"));
 
+        // A wireless modem has a compass needle inside: equipped, it tells turtles and pocket computers their facing (#93).
         ShapedRecipeBuilder
             .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_NORMAL.get())
-            .pattern("###")
+            .pattern("#C#")
             .pattern("#E#")
             .pattern("###")
             .define('#', Items.STONE)
+            .define('C', Items.COMPASS)
             .define('E', ingredients.enderPearl())
             .unlockedBy("has_computer", inventoryChange(COMPUTER))
             .save(add);
 
         ShapedRecipeBuilder
             .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get())
-            .pattern("###")
+            .pattern("#C#")
             .pattern("#E#")
             .pattern("###")
             .define('#', ingredients.goldIngot())
+            .define('C', Items.COMPASS)
             .define('E', Items.ENDER_EYE)
             .unlockedBy("has_computer", inventoryChange(COMPUTER))
             .unlockedBy("has_wireless", inventoryChange(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()))

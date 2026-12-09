@@ -25,6 +25,7 @@ import dev.averagewebdev.ccrhino.mixin.gametest.GameTestInfoAccessor
 import dev.averagewebdev.ccrhino.shared.ModRegistry
 import dev.averagewebdev.ccrhino.shared.config.Config
 import dev.averagewebdev.ccrhino.shared.media.items.PrintoutData
+import dev.averagewebdev.ccrhino.shared.peripheral.compass.CompassPeripheral
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableBlock
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableModemVariant
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorBlock
@@ -40,6 +41,9 @@ import dev.averagewebdev.ccrhino.test.core.computer.ScriptTaskContext
 import dev.averagewebdev.ccrhino.test.core.computer.getApi
 import dev.averagewebdev.ccrhino.test.shared.ItemStackMatcher.isStack
 import net.minecraft.core.BlockPos
+import net.minecraft.core.GlobalPos
+import net.minecraft.core.component.DataComponentPatch
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -49,6 +53,7 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.LodestoneTracker
 import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.block.BeehiveBlock
 import net.minecraft.world.level.block.Blocks
@@ -123,6 +128,73 @@ class Turtle_Test {
         thenExecute {
             // Looking north-east (yaw -135°): the standing sign turns towards the turtle, rotation step 2 of 16.
             helper.assertBlockHas(BlockPos(2, 2, 1), StandingSignBlock.ROTATION, 2)
+        }
+    }
+
+    /**
+     * A turtle knows which way it faces only with a compass or a wireless modem equipped: without one, getFacing throws
+     * `ERR_NO_COMPASS`; with a wireless modem it works and follows the turtle's turns.
+     *
+     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     */
+    @GameTest
+    fun Facing_needs_compass(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            val error = assertThrows(ScriptException::class.java) { turtle.getFacing() }
+            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.properties["code"], "Error code")
+        }
+        thenExecute {
+            helper.turtleAt(BlockPos(2, 2, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))
+        }
+        thenOnComputer {
+            assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
+            turtle.turnLeft().await()
+            assertEquals(TurtleAPI.DirectionVector(-1.0, 0.0, 0.0), turtle.getFacing(), "Faces west after turning left")
+        }
+    }
+
+    /**
+     * A compass on a turtle points horizontally towards the world spawn, a lodestone compass straight at its lodestone,
+     * and nowhere once the lodestone is gone (the compass then forgets it, as in an inventory).
+     *
+     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     */
+    @GameTest
+    fun Compass_target(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        val lodestonePos = BlockPos(2, 4, 0)
+        thenExecute {
+            helper.setBlock(lodestonePos, Blocks.LODESTONE)
+            helper.turtleAt(turtlePos).setUpgrade(TurtleSide.RIGHT, helper.turtleUpgrade("compass"))
+        }
+        thenIdle(2)
+        thenExecute {
+            val turtle = helper.turtleAt(turtlePos)
+            fun target() = (turtle.getPeripheral(TurtleSide.RIGHT) as CompassPeripheral).compassTarget
+
+            val spawn = checkNotNull(target()) { "A compass points at the world spawn" }
+            assertEquals(0.0, spawn.y, "A compass points horizontally")
+            assertEquals(1.0, Math.hypot(spawn.x, spawn.z), 1e-9, "The direction has length 1")
+
+            val lodestone = GlobalPos.of(helper.level.dimension(), helper.absolutePos(lodestonePos))
+            turtle.setUpgradeData(
+                TurtleSide.RIGHT,
+                DataComponentPatch.builder()
+                    .set(DataComponents.LODESTONE_TRACKER, LodestoneTracker(Optional.of(lodestone), true)).build(),
+            )
+            val up = checkNotNull(target()) { "A lodestone compass points at its lodestone" }
+            val half = Math.sqrt(0.5)
+            assertEquals(0.0, up.x, 1e-9, "x")
+            assertEquals(half, up.y, 1e-9, "Two up")
+            assertEquals(-half, up.z, 1e-9, "Two north")
+
+            helper.setBlock(lodestonePos, Blocks.AIR)
+            assertEquals(null, target(), "The lodestone is gone")
+            assertEquals(
+                LodestoneTracker(Optional.empty(), true),
+                turtle.getUpgradeWithData(TurtleSide.RIGHT)!!.upgradeItem.get(DataComponents.LODESTONE_TRACKER),
+                "The compass forgot the lodestone",
+            )
         }
     }
 
@@ -1424,6 +1496,13 @@ class Turtle_Test {
 }
 
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
+
+private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
+private fun GameTestHelper.turtleUpgrade(id: String): UpgradeData<ITurtleUpgrade> = UpgradeData.ofDefault(
+    level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
+        .getHolder(ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, id)).orElseThrow(),
+)
 
 /** Call the main-thread `turtle.setChargeRate` function. */
 private suspend fun ScriptTaskContext.setChargeRate(side: ComputerSide, rate: Int) {
