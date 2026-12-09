@@ -14,6 +14,14 @@ export const bashConfig = config.define('bash', {
     autocompleteHidden: {
         type: 'boolean', default: false, description: 'Offer names starting with a dot when completing.',
     },
+    historySize: {
+        type: 'number', integer: true, min: 0, default: 500,
+        description: 'How many commands an interactive shell remembers (Bash\'s HISTSIZE).',
+    },
+    historyFileSize: {
+        type: 'number', integer: true, min: 0, default: 500,
+        description: 'How many commands $HISTFILE (default ~/.bash_history) keeps; trimmed when a shell starts (HISTFILESIZE).',
+    },
 });
 
 export const motdConfig = config.define('motd', {

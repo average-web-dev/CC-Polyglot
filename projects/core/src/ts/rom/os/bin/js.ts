@@ -24,6 +24,7 @@ import util from 'util';
 import { Key } from '/rom/lib/tty';
 import { resolve } from '/rom/lib/resolve';
 import { Repl, isIncomplete } from '/rom/lib/internal/repl';
+import { persistHistory } from '/rom/lib/internal/history';
 
 export const command = util.defineCommand({
     name: 'js',
@@ -51,15 +52,6 @@ type Outcome = { value: unknown } | { error: unknown } | { interrupted: true };
 function isThenable(value: unknown): value is PromiseLike<unknown> {
     return value !== null && (typeof value === 'object' || typeof value === 'function')
         && typeof (value as { then?: unknown }).then === 'function';
-}
-
-/** The history file's lines, newest first (as readline keeps them). */
-function loadHistory(file: string): string[] {
-    try {
-        return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').reverse().slice(0, HISTORY_SIZE);
-    } catch {
-        return [];
-    }
 }
 
 /** The programs the REPL itself started (ppid = its pid). */
@@ -105,18 +97,9 @@ export function main(argv: string[]): void {
         input: process.stdin,
         output: process.stdout,
         completer: (line: string) => repl.complete(line),
-        history: loadHistory(historyFile),
-        historySize: HISTORY_SIZE,
         prompt: '> ',
     });
-
-    rl.on('history', (history: string[]) => {
-        try {
-            fs.writeFileSync(historyFile, history.slice().reverse().join('\n') + '\n');
-        } catch {
-            // A read-only home: the history stays in memory.
-        }
-    });
+    persistHistory(rl, { file: historyFile, size: HISTORY_SIZE, fileSize: HISTORY_SIZE });
 
     let prompt = () => {
         if (exitAfterRun) return;

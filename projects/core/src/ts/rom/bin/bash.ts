@@ -29,6 +29,9 @@ import { setting, motdConfig } from '/rom/lib/internal/shell/settings';
 import { motdText } from '/rom/lib/internal/shell/motd';
 import { styleText } from 'util';
 import { BASH, ExitCode } from '/rom/lib/internal/constants';
+import { persistHistory } from '/rom/lib/internal/history';
+import { resolve } from '/rom/lib/resolve';
+import os from 'os';
 
 export const command = defineCommand({
     name: 'bash',
@@ -145,6 +148,13 @@ function makePrompt(): string {
     return styleText('greenBright', process.cwd()) + ' ' + styleText('white', '$') + ' ';
 }
 
+/** $HISTFILE (an empty one keeps the history in memory only), else ~/.bash_history. */
+function historyFile(): string | null {
+    let file = process.env.HISTFILE;
+    if (file === undefined) return resolve(os.homedir(), '.bash_history');
+    return file === '' ? null : resolve(process.cwd(), file);
+}
+
 /** The message of the day (motd.enabled). */
 function showMotd(): void {
     let enabled = true;
@@ -166,11 +176,14 @@ export function start(): void {
         input: process.stdin,
         output: process.stdout,
         completer,
-        historySize: 100,
         prompt: makePrompt(),
     });
-    sh.history = () => rl.history.slice().reverse();
-    sh.clearHistory = () => { rl.history.length = 0; };
+    sh.history = persistHistory(rl, {
+        file: historyFile(),
+        size: setting('historySize'),
+        fileSize: setting('historyFileSize'),
+        ignoreSpace: true,
+    });
 
     function prompt(): void {
         sh.notify();

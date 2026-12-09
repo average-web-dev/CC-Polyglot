@@ -156,6 +156,9 @@ program('unset', 'demo.tags');
 // The keys the ROM defines itself: the program loads their modules, in its own process.
 assert(program('list', 'bash.').out.indexOf('bash.aliases = ') >= 0, 'the program knows the ROM keys');
 eq(program('get', 'edit.tabSize').out, '4\n');
+eq(program('get', 'bash.historySize').out, '500\n');
+eq(program('set', 'bash.historyFileSize', '-1').status, 1);
+eq(program('set', 'bash.historySize', '1.5').status, 1);
 eq(program('set', 'edit.tabSize', '0').status, 1);
 succeeds(program('set', 'bash.aliases', '{"ll":"ls"}'));
 eq((config.rawGet('bash.aliases') as { ll?: string }).ll, 'ls');

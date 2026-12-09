@@ -108,8 +108,13 @@ const unalias = defineCommand({
 
 const history = defineCommand({
     name: 'history',
-    description: 'Print the command history (the last `count` lines).',
-    options: { clear: { short: 'c', description: 'Clear the history' } },
+    description: 'Print the command history (the last `count` lines). The history is kept in $HISTFILE '
+        + '(default ~/.bash_history): every command is added to it at once.',
+    options: {
+        clear: { short: 'c', description: 'Clear the history (with -w also the file)' },
+        read: { short: 'r', description: 'Add the lines of the history file (e.g. those of other shells)' },
+        write: { short: 'w', description: 'Replace the history file with this shell\'s history' },
+    },
     positionals: [{ name: 'count', type: 'integer' }],
 });
 
@@ -270,11 +275,15 @@ export const builtins: Record<string, Builtin> = {
         return status;
     }),
     history: builtin(history, (args, io, shell) => {
-        if (args.get('clear')) {
-            shell.clearHistory();
+        let history = shell.history;
+        if (history === null) return 0;
+        if (args.get('clear') || args.get('read') || args.get('write')) {
+            if (args.get('clear')) history.clear();
+            if (args.get('read')) history.read();
+            if (args.get('write')) history.write();
             return 0;
         }
-        let lines = shell.history();
+        let lines = history.lines();
         let count: number | undefined = args.positionals.count;
         let start = count === undefined ? 0 : Math.max(0, lines.length - count);
         for (let i = start; i < lines.length; i++) io.out(`${String(i + 1).padStart(5)}  ${lines[i]}\n`);
