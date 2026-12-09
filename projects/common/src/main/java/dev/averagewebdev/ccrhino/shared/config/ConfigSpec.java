@@ -47,6 +47,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> jsMaxArrayBufferSize;
     public static final ConfigFile.Value<Integer> maxProcesses;
     public static final ConfigFile.Value<Integer> advancedConsoles;
+    public static final ConfigFile.Value<Integer> scrollbackLines;
     public static final ConfigFile.Value<Integer> pipeCapacity;
 
     public static final ConfigFile.Value<Boolean> httpEnabled;
@@ -230,6 +231,13 @@ public final class ConfigSpec {
                     The number of virtual consoles on the screen of an advanced computer (switched
                     with Alt+1 ... Alt+9). Normal computers always have one.""")
                 .defineInRange("advanced_consoles", CoreConfig.advancedConsoles, 1, 9);
+
+            scrollbackLines = builder
+                .comment("""
+                    How many lines that scrolled off the top each virtual console keeps, to scroll
+                    back to with Shift+PageUp or the mouse wheel. 0 turns the scrollback off.
+                    Applies to consoles created after the change (the next boot).""")
+                .defineInRange("scrollback_lines", CoreConfig.scrollbackLines, 0, 10000);
 
             pipeCapacity = builder
                 .comment("""
@@ -473,6 +481,7 @@ public final class ConfigSpec {
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
         CoreConfig.jsMaxArrayBufferSize = jsMaxArrayBufferSize.get();
         CoreConfig.advancedConsoles = advancedConsoles.get();
+        CoreConfig.scrollbackLines = scrollbackLines.get();
         CoreConfig.maxProcesses = maxProcesses.get();
         CoreConfig.pipeCapacity = pipeCapacity.get();
 

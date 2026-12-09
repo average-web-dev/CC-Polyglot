@@ -44,6 +44,8 @@ public final class CoreConfig {
     public static int maxProcesses = 64;
     /** The number of virtual consoles of an advanced (colour) computer; normal computers have one. */
     public static int advancedConsoles = 4;
+    /** How many lines that scrolled off the top each virtual console keeps (Shift+PageUp); 0 keeps none. */
+    public static int scrollbackLines = 500;
     public static String defaultComputerSettings = "";
 
     public static boolean httpEnabled = true;
