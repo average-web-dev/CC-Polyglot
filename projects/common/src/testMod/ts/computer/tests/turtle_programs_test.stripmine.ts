@@ -22,8 +22,10 @@ test.assert(fs.existsSync('/var/lib/stripmine/state.json'), 'the job saved its s
 let again = spawnSync('/rom/bin/turtle/stripmine', ARGS, { stdio: 'pipe' });
 test.eq(1, again.status, 'a new job is refused while one is unfinished');
 
+// Where the job was killed, for the message of a failed resume.
+let killedAt = fs.readFileSync('/var/lib/stripmine/state.json', 'utf8');
 let result = spawnSync('/rom/bin/turtle/stripmine', ['--resume'], { stdio: 'pipe' });
-test.eq(0, result.status, result.stderr);
+test.eq(0, result.status, `${result.stderr}${result.stdout}killed at: ${killedAt}`);
 test.assert(/Done: 2 tunnels, \d+ ore blocks\n$/.test(result.stdout), result.stdout);
 test.assert(!fs.existsSync('/var/lib/stripmine/state.json'), 'the finished job forgot its state');
 
