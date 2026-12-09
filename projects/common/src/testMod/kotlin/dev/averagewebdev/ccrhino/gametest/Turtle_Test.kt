@@ -8,10 +8,12 @@ import dev.averagewebdev.ccrhino.api.CCRhinoAPI
 import dev.averagewebdev.ccrhino.api.CCRhinoTags
 import dev.averagewebdev.ccrhino.api.detail.ComponentDetailProvider
 import dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries
+import dev.averagewebdev.ccrhino.api.scripting.MethodResult
 import dev.averagewebdev.ccrhino.api.scripting.Result as ScriptResult
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException
 import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccrhino.api.turtle.TurtleSide
+import dev.averagewebdev.ccrhino.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeData
 import dev.averagewebdev.ccrhino.core.apis.PeripheralAPI
 import dev.averagewebdev.ccrhino.core.computer.ComputerSide
@@ -417,6 +419,131 @@ class Turtle_Test {
 
             helper.assertUpgradeItem(item, turtle.getUpgradeWithData(TurtleSide.LEFT)!!)
         }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, digging with a built-in tool (no `consumeDurability` of its own) wears
+     * it, and the wear shows in the item details scripts get from `getEquippedLeft`.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_dig")
+    fun Dig_config_consume_durability(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+
+            val upgrade = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!
+            val item = ItemStack(Items.DIAMOND_PICKAXE)
+            item.damageValue = 1
+            helper.assertUpgradeItem(item, upgrade)
+
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.upgradeItem)
+            assertEquals(1, details["damage"], "Damage in the item details")
+            assertEquals(Items.DIAMOND_PICKAXE.defaultInstance.maxDamage, details["maxDamage"], "Max damage in the item details")
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = never` (the default), digging leaves a built-in tool untouched.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest
+    fun Dig_config_never(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertUpgradeItem(ItemStack(Items.DIAMOND_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * A tool upgrade's own `consumeDurability` (here `never`) wins over `turtle.tool_durability`.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_datapack")
+    fun Dig_config_datapack_wins(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertUpgradeItem(ItemStack(Items.STONE_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, a tool that breaks while digging is removed from the turtle, the
+     * computer gets `turtle_tool_broken`, and the next dig fails.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_breaks")
+    fun Dig_config_breaks_tool(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer {
+            val events = mutableListOf<List<Any?>>()
+            awaitRecording(turtle.dig(Optional.empty()), events).assertResult(true, message = "Dig with the last durability point")
+            assertEquals(
+                listOf(listOf("turtle_tool_broken", "left", "minecraft:diamond_pickaxe")),
+                events.filter { it[0] == "turtle_tool_broken" },
+                "Events while digging",
+            )
+
+            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "No tool to dig with")
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+            assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT), "Upgrade broke")
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, attacking wears a sword.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_attack")
+    fun Attack_config_consume_durability(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Attacked entity") }
+        thenExecute {
+            helper.assertEntityNotPresent(EntityType.SHEEP)
+            val item = ItemStack(Items.DIAMOND_SWORD)
+            item.damageValue = 1
+            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, a worn tool can be equipped and keeps its damage.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_equip")
+    fun Equip_config_damaged(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
+        thenExecute {
+            val item = ItemStack(Items.DIAMOND_PICKAXE)
+            item.damageValue = 100
+            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = never` (the default), a worn tool cannot be equipped, as before.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest
+    fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(false, "Not a valid upgrade") }
+        thenExecute { assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)) }
     }
 
     private fun GameTestHelper.assertUpgradeItem(expected: ItemStack, upgrade: UpgradeData<ITurtleUpgrade>) {
@@ -1317,6 +1444,10 @@ private suspend fun ScriptTaskContext.absorbEnergy(side: ComputerSide, amount: I
     context.executeMainThreadTask { turtle.absorbEnergy(side, amount) }.awaitValue()
 
 /** The turtle under test in the energy tests. */
+/** The turtle of the tool tests, at the centre of the structure. */
+private fun GameTestHelper.getToolTurtle() =
+    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
 
@@ -1330,6 +1461,27 @@ private val BLAZE_POWDER_ENERGY get() = 2400 * Config.turtleFuelToEnergyFactor
 private val LAVA_BUCKET_ENERGY get() = 20000 * Config.turtleFuelToEnergyFactor
 
 /** Assert a turtle command returned the given [ScriptResult]. */
+/**
+ * Like [ScriptTaskContext.awaitValue], but collects the events (name first) that arrive before the one the call waits
+ * for, instead of dropping them.
+ */
+private suspend fun ScriptTaskContext.awaitRecording(result: MethodResult, events: MutableList<List<Any?>>): Any? {
+    var current = result
+    while (current.destination == MethodResult.Bucket.IO) {
+        val filter = current.result?.firstOrNull() as String?
+        while (true) {
+            val event = pullEvent()
+            if (filter == null || event[0] == filter) {
+                current = current.callback!!.resume(event)
+                break
+            }
+            events.add(event.toList())
+        }
+    }
+    assertEquals(null, current.destination, "Call finished")
+    return current.result?.firstOrNull()
+}
+
 private fun Any?.assertResult(success: Boolean, reason: String? = null, message: String? = null) =
     assertEquals(ScriptResult(success, reason), this, message)
 

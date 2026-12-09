@@ -58,6 +58,16 @@ public final class PeripheralEvents {
     public record TurtleInventory() {
     }
 
+    /**
+     * A tool equipped on the turtle broke while digging or attacking and was removed. {@code side} is
+     * {@code "left"} or {@code "right"}, {@code item} the tool's item id (e.g. {@code "minecraft:diamond_pickaxe"}).
+     *
+     * @cc-r.param side "left" | "right"
+     */
+    @Event("turtle_tool_broken")
+    public record TurtleToolBroken(String side, String item) {
+    }
+
     /** A command computer was sent arguments with {@code /ccrhino queue}: one event argument per word. */
     @Event("computer_command")
     public record ComputerCommand(String... args) {

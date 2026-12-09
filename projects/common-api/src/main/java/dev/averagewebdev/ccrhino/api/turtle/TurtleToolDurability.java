@@ -10,6 +10,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Indicates if an equipped turtle item will consume durability.
+ * <p>
+ * A tool upgrade which does not set this uses the server's {@code turtle.tool_durability} config instead.
  *
  * @see TurtleToolBuilder#consumeDurability(TurtleToolDurability)
  */

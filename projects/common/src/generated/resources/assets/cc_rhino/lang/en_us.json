@@ -198,6 +198,8 @@
   "gui.cc_rhino.config.turtle.need_fuel.tooltip": "Set whether Turtles require fuel to move.",
   "gui.cc_rhino.config.turtle.normal_fuel_limit": "Turtle energy capacity",
   "gui.cc_rhino.config.turtle.normal_fuel_limit.tooltip": "The Forge Energy (FE) storage capacity for Turtles.",
+  "gui.cc_rhino.config.turtle.tool_durability": "Tool durability",
+  "gui.cc_rhino.config.turtle.tool_durability.tooltip": "When tools equipped on turtles (pickaxes, swords, ...) lose durability: \"never\", \"when_enchanted\"\n(only enchanted tools) or \"always\". Digging and attacking then wear the tool as they would in a\nplayer's hand, and a tool that breaks is removed from the turtle. A tool upgrade's own\n\"consumeDurability\" (datapack) takes precedence over this default.",
   "gui.cc_rhino.config.turtle.tooltip": "Various options relating to turtles.",
   "gui.cc_rhino.config.upload_max_size": "File upload size limit (bytes)",
   "gui.cc_rhino.config.upload_max_size.tooltip": "The file upload size limit, in bytes. Must be in range of 1 KiB and 16 MiB.\nKeep in mind that uploads are processed in a single tick - large files or\npoor network performance can stall the networking thread. And mind the disk space!",
