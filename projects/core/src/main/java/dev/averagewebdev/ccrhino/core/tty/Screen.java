@@ -39,6 +39,9 @@ import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.*;
  * {@code [+n]} in the top right corner says how far back it is; any other key (not a modifier alone) or a paste returns
  * to the bottom. On the alternate screen there is no scrollback: the keys go to the program, and the wheel sends
  * cursor up / down keys (xterm's alternate scroll, mode 1007, which a program can switch off).
+ * <p>
+ * Output reaches the display once per server tick ({@link #tick()}), however many writes it took (#57); switching
+ * consoles and scrolling show at once.
  */
 public final class Screen {
     /** Rows one notch of the mouse wheel scrolls (or cursor keys it sends on the alternate screen). */
@@ -69,6 +72,8 @@ public final class Screen {
         private int scrollOffset;
         /** {@link TerminalEmulator#scrolledOff()} when the view was last placed. Guarded by the screen. */
         private long scrolledOffSeen;
+        /** Whether the console rendered something since it was last copied onto the display. */
+        private volatile boolean dirty;
 
         private Console(int index) {
             this.index = index;
@@ -399,13 +404,21 @@ public final class Screen {
 
     // ── Output ───────────────────────────────────────────────────────────────────
 
-    /** A console rendered something: if it is visible, show it. */
-    private synchronized void rendered(Console console) {
-        if (active && consoles.get(visible) == console) copyToDisplay(console);
+    /** A console rendered something: it is shown at the next {@link #tick()} if it is visible then. */
+    private static void rendered(Console console) {
+        console.dirty = true;
+    }
+
+    /** Show what the visible console rendered since the last tick. Called once per server tick. */
+    public synchronized void tick() {
+        if (!active) return;
+        var console = consoles.get(visible);
+        if (console.dirty) copyToDisplay(console);
     }
 
     /** Show a console on the display, scrolled back as its view is. Called with the screen's lock held. */
     private void copyToDisplay(Console console) {
+        console.dirty = false;
         var buffer = console.buffer;
         var emulator = console.emulator;
         // The emulator's lock first, as when it renders: so the scrollback and the rows below it fit together.

@@ -17,7 +17,9 @@ class ScreenTest {
     private final Terminal display = new Terminal(10, 3, true);
     private final Screen screen = new Screen(display, 3);
 
+    /** A row of the display after the next server tick (output reaches the display once per tick). */
     private String line(int y) {
+        screen.tick();
         return display.getLine(y).toString();
     }
 
@@ -25,6 +27,19 @@ class ScreenTest {
         var read = pipe.read();
         assertFalse(read.isEof());
         return read.data();
+    }
+
+    @Test
+    void output_reaches_the_display_once_per_tick() {
+        screen.activate();
+        var out = screen.consoles().get(0).tty().stdout();
+        out.write("a");
+        out.write("b");
+        assertEquals("          ", display.getLine(0).toString(), "not before the tick");
+        assertEquals("ab        ", line(0));
+        screen.consoles().get(1).tty().stdout().write("x");
+        screen.tick();
+        assertEquals("ab        ", display.getLine(0).toString(), "a hidden console is not copied");
     }
 
     @Test
@@ -203,7 +218,7 @@ class ScreenTest {
 
     /** A screen of 10×4 whose consoles keep 20 rows, showing rows 0–9 written to console 0 (6–9 on screen). */
     private Screen scrolled() {
-        var screen = new Screen(display4, 2, 20);
+        var screen = shownScreen = new Screen(display4, 2, 20);
         screen.activate();
         var out = screen.consoles().get(0).tty().stdout();
         for (var i = 0; i < 10; i++) out.write((i == 0 ? "" : "\n") + "row " + i);
@@ -211,8 +226,11 @@ class ScreenTest {
     }
 
     private final Terminal display4 = new Terminal(10, 4, true);
+    private Screen shownScreen = screen;
 
+    /** The rows of {@link #display4} after the next server tick. */
     private List<String> shown() {
+        shownScreen.tick();
         var rows = new ArrayList<String>();
         for (var y = 0; y < display4.getHeight(); y++) rows.add(display4.getLine(y).toString());
         return rows;
@@ -362,7 +380,7 @@ class ScreenTest {
 
     @Test
     void without_scrollback_the_keys_go_to_the_program() {
-        var screen = new Screen(display4, 1, 0);
+        var screen = shownScreen = new Screen(display4, 1, 0);
         screen.activate();
         var console = screen.consoles().get(0);
         console.tty().setRaw(true);

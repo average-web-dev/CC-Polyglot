@@ -198,6 +198,7 @@ public class Computer {
             }
         }
         internalEnvironment.tick();
+        screen.tick();
     }
 
     /**
