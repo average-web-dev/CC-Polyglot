@@ -994,3 +994,72 @@ ROM needs or already has elsewhere: `util.types` (`isPromise`, `isDate`, `isRegE
 (environment files, M3), `util.aborted` and `util.TextEncoder` / `util.TextDecoder` (M2), `util.MIMEType`
 (`fetch`, M2), `util.getSystemErrorName` / `getSystemErrorMap` (fs error codes). ROM helpers with a Node equivalent
 move to or are re-exported from there instead of keeping own names.
+
+## Planned: `canvas` — pixel graphics (#90, draft for review)
+
+Decided with the user on 2026-12-09:
+- a new ROM module `canvas`, so `image` stays the module for character cells and the `.nfp` / `.nft` formats;
+- an API modelled on the web's Canvas 2D where it fits, without the path API, anti-aliasing or transforms; the
+  drawing methods are on the canvas itself (no `getContext('2d')`), and so is `requestAnimationFrame`;
+- colours: the palette is adapted to the colours drawn by default;
+- output: Unicode sextants and truecolor SGR, as on Linux; the `TerminalEmulator` understands both since 619aff8d7;
+- mouse and touch as canvas events in pixel coordinates;
+- images: arrays and `.nfp` first, PNG decoding as a later step.
+
+Prototypes: `pixel.js` and `clock.js` in the dev world.
+
+### Model
+
+- **Pixels.** A `Canvas` is a pixel framebuffer over a TTY, `columns × 2` wide and `rows × 3` high. A character cell shows 2×3 square pixels as a sextant (or ` ▌ ▐ █`) in two colours.
+- **Colours.** Pixels hold RGBA colours. What shows depends on the TTY: 16 colours at a time, and two per character cell.
+- **Rendering.** Like a browser frame: what was drawn shows at the end of the current event-loop turn. Only character cells that changed are written. `flush()` draws at once.
+- **Palette.**
+  - **Adaptive (default):** before a frame is written, the 16 palette entries are set to the colours drawn, or the 16 most common if there are more. The others map to the nearest of them.
+  - **Fixed** (`palette: 'fixed'`): the nearest colour of the TTY's current palette.
+  - The palette is reset when the program ends or `close()` is called.
+- **Cells with more than two colours.** The cell keeps its two most common colours, and on a tie the background comes first. Every other pixel takes the nearer of the two. Optional dithering (`dither: 'ordered'`) spreads gradients over the cells.
+- **Resizing.** On the TTY's `'resize'` the canvas takes the new size and is cleared, as a browser canvas is when its size changes. It then emits `'resize'` and the program draws again.
+
+### API sketch
+
+```ts
+import { Canvas, ImageData, OffscreenCanvas } from 'canvas';
+
+let canvas = new Canvas();                      // over process.stdout; new Canvas({ tty }) for another TTY
+canvas.width; canvas.height;                    // in pixels (read-only; follow the TTY)
+canvas.addEventListener('resize', draw);        // an EventTarget, like the DOM element
+let ctx = canvas;                               // the drawing methods are on the canvas (no getContext)
+
+ctx.fillStyle = '#fff000';                      // ColorLike: '#rgb', '#rrggbb[aa]', [r, g, b, a?], 0xRRGGBB, Color
+ctx.strokeStyle = 'white';                      // + the CSS colour names
+ctx.lineWidth = 2;
+ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.clearRect(x, y, w, h);   // as on the web
+ctx.strokeLine(x1, y1, x2, y2);                 // extensions instead of paths
+ctx.fillCircle(cx, cy, r); ctx.strokeCircle(cx, cy, r);
+ctx.fillEllipse(cx, cy, rx, ry); ctx.strokeEllipse(cx, cy, rx, ry);
+ctx.fillPolygon(points); ctx.strokePolygon(points);
+ctx.setPixel(x, y, color); ctx.getPixel(x, y);  // → Color
+ctx.fillText('12:00', x, y);                    // text in character cells (x, y snapped to the cell grid)
+
+let image = ctx.createImageData(w, h);          // ImageData: width, height, data (Uint8ClampedArray, RGBA)
+ctx.getImageData(x, y, w, h); ctx.putImageData(image, x, y);   // as on the web: no blending
+ctx.drawImage(source, x, y);                    // ImageData | Canvas | OffscreenCanvas; alpha 0 is transparent
+ImageData.from(colors, width);                  // the flat array of pixel.js ('#rrggbb' | [r,g,b] | 0 = transparent)
+ImageData.fromNfp(image.loadNfp(path));         // .nfp images
+
+let id = canvas.requestAnimationFrame((time) => { … });   // once per tick (20 fps); keeps the program alive
+canvas.cancelAnimationFrame(id);
+canvas.addEventListener('mousedown', (e) => e.offsetX);  // also 'mouseup', 'mousemove', 'wheel'; pixel coordinates
+                                                // (a click lands on the centre of its cell; a monitor's touch is a
+                                                // mousedown + mouseup; the canvas asks for mouse reports itself)
+canvas.flush();                                 // draw now instead of at the end of the turn
+canvas.close();                                 // stop drawing, reset the palette
+new OffscreenCanvas(w, h);                      // drawing without a TTY (sprites, buffers)
+new Canvas({ palette: 'adaptive' | 'fixed', dither: false | 'ordered', background: '#000' });
+```
+
+Later: PNG decoding (`ImageData.load(path)`). Not planned: paths (`beginPath` / `arc` / `bezierCurveTo`), transforms, compositing modes, anti-aliasing, gradients.
+
+### Open questions
+
+1. Should `clock` (rewritten on `canvas`) and an image viewer come into the ROM as programs?
