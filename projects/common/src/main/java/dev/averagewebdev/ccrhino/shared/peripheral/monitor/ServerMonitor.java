@@ -100,16 +100,17 @@ public class ServerMonitor implements Framebuffer.Host {
     /** Show what the TTY rendered (or the framebuffer) since the last tick. Called on the server thread. */
     void tick() {
         if (!dirty.getAndSet(false)) return;
-        Terminal source, target;
+        @Nullable Terminal source, target, buffer;
         boolean cursor;
         synchronized (this) {
             target = terminal;
+            buffer = this.buffer;
             var framebuffer = this.framebuffer;
             cursor = framebuffer == null || !framebufferShown;
-            source = cursor ? buffer : framebuffer.grid();
+            source = framebuffer == null || !framebufferShown ? buffer : framebuffer.grid();
         }
-        if (target == null || source == null) return;
-        target.setMouseReporting(buffer != null && buffer.getMouseReporting());
+        if (target == null || source == null || buffer == null) return;
+        target.setMouseReporting(buffer.getMouseReporting());
         DisplayCopy.copy(source, target, cursor);
     }
 

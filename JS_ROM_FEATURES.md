@@ -90,13 +90,14 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 |---|---|
 | `process`, `console`, `util`, `readline` (+`/promises`) | Node-style stdio (#34), see JS_API_REDESIGN.md |
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
-| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
+| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols; `openFramebuffer()`: a screen's or monitor's display drawn directly, without the TTY (#91) |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
 | `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
 | `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
 | `system` (+`/promises`) | computer, in-game time (`gameDate()`), timers, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
+| `canvas` | `Canvas`: the display as 2×3 block-character pixels (#90): pixels, lines, rects, circles, flood fill, text cells, images with dithering, adaptive palette; renders changed rows on the framebuffer (#91), else ANSI, sextants + truecolor for pipes |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned

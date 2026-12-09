@@ -118,6 +118,12 @@ class Monitor_Test {
             assertEquals(terminal.height, tty.rows(), "TTY height follows the monitor")
 
             tty.stdout().write("\u001b[31mhi\u001b[0m")
+        }
+        // The monitor shows what its TTY rendered on its next tick.
+        thenIdle(2)
+        thenExecute {
+            val monitor = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            val terminal = monitor.cachedServerMonitor!!.terminal!!
             assertEquals("hi", terminal.getLine(0).toString().substring(0, 2))
             assertEquals('e', terminal.getTextColourLine(0).toString()[0], "red text")
         }
@@ -209,7 +215,11 @@ class Monitor_Test {
             // Get the monitor and peripheral. This forces us to create a server monitor at this location.
             val monitor = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
             monitor.peripheral()
-
+        }
+        // Let the new monitor show its (empty) TTY first, which would otherwise replace what we write here.
+        thenIdle(2)
+        thenExecute {
+            val monitor = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
             val terminal = monitor.cachedServerMonitor!!.terminal!!
             terminal.write("Hello, world!")
             terminal.setCursorPos(1, 2)
