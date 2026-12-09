@@ -11,16 +11,21 @@
 // scope first, `function f() {}` → `f = function f() {};` at the start, hoisted), and globals that an assignment to
 // an undeclared name created are moved into the scope after each input. The value of the last statement is returned when
 // it is an expression. The input is not compiled by Babel: only what Rhino supports natively works (no `class`, no
-// `async`). `const` becomes `var`, so it can be assigned again, and a redeclaration just assigns.
+// `async`). `const` becomes `var`, so it can be assigned again, and a redeclaration just assigns. On GraalJS an input
+// with a top-level `await` runs as the body of an async function instead (its result is then a promise, which the REPL
+// waits for).
 
 import fs from 'fs';
 import { resolve } from '/rom/lib/resolve';
+import { GRAAL } from '/rom/lib/internal/engine';
 
 /** The parameter that holds the scope in a compiled input. */
 const SCOPE = '__replScope__';
 
 const evaluate = eval;
 const globalObject = evaluate('this') as Record<string, unknown>;
+/** GraalJS's native `AsyncFunction` constructor (through eval: Rhino cannot parse an async function). */
+const AsyncFunction = (GRAAL ? evaluate('(async function () {}).constructor') : undefined) as FunctionConstructor | undefined;
 
 interface Token {
     readonly type: 'name' | 'number' | 'string' | 'regex' | 'punct';
@@ -267,10 +272,10 @@ function applyEdits(code: string, edits: Edit[]): string {
 }
 
 /** Whether `code` is a single expression. */
-function isExpression(code: string): boolean {
+function isExpression(code: string, Ctor: FunctionConstructor = Function): boolean {
     if (code.trim() === '') return false;
     try {
-        new Function(`return (${code}\n);`);
+        new Ctor(`return (${code}\n);`);
         return true;
     } catch {
         return false;
@@ -282,11 +287,16 @@ export interface Compiled {
     readonly body: string;
     /** The names the input declares at its top level, which the scope must hold before it runs. */
     readonly names: string[];
+    /** Whether the body is that of an async function (a top-level `await`, GraalJS only). */
+    readonly async: boolean;
 }
 
 /** Rewrite an input for the REPL's scope (see the top of this file). */
 export function compile(code: string): Compiled {
     let tokens = tokenize(code);
+    let async = AsyncFunction !== undefined
+        && tokens.some((token) => token.depth === 0 && token.type === 'name' && token.value === 'await');
+    let Ctor = async ? AsyncFunction! : Function;
     let names: string[] = [];
     let edits: Edit[] = [];
     let hoisted: string[] = [];
@@ -325,7 +335,7 @@ export function compile(code: string): Compiled {
     let split = -1;
     for (let k = last - 1; k >= 0; k--) {
         if (rewritten[k]!.depth !== 0 || !startsStatement(rewritten, k)) continue;
-        if (isExpression(source.slice(rewritten[k]!.start, end))) split = rewritten[k]!.start;
+        if (isExpression(source.slice(rewritten[k]!.start, end), Ctor)) split = rewritten[k]!.start;
         else if (split >= 0) break;
     }
     // No line breaks of its own before the input's text, so that errors name the lines as typed. The text before the
@@ -337,12 +347,12 @@ export function compile(code: string): Compiled {
         body = `${start}${source.slice(0, split)}return (${source.slice(split, end)}\n);\n}`;
         // The statements before the split may not stand on their own (a misjudged statement start): no result then.
         try {
-            new Function(SCOPE, body);
+            new Ctor(SCOPE, body);
         } catch {
             body = statements;
         }
     }
-    return { body, names: names.filter((name, i) => names.indexOf(name) === i) };
+    return { body, names: names.filter((name, i) => names.indexOf(name) === i), async };
 }
 
 /** A function that runs a compiled input in a scope. */
@@ -420,7 +430,7 @@ export class Repl {
         // An input that was stopped (Ctrl+C) never got to adopt its globals.
         this.settle();
         let compiled = compile(code);
-        let fn = new Function(SCOPE, compiled.body) as Runner;
+        let fn = new (compiled.async ? AsyncFunction! : Function)(SCOPE, compiled.body) as Runner;
         let scope = this.#scope;
         for (let name of compiled.names) if (!(name in scope)) scope[name] = undefined;
         this.#before = new Set(Object.getOwnPropertyNames(globalObject));

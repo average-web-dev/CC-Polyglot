@@ -21,6 +21,7 @@ import { decodeInput, InputType, isModifierKey, Key } from '/rom/lib/internal/ke
 import * as util from '/rom/lib/util';
 import { callable } from '/rom/lib/internal/callable';
 import asyncMod from 'async';
+import { GRAAL } from '/rom/lib/internal/engine';
 import events from 'internal/events';
 import { AbortError, ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE, ERR_USE_AFTER_CLOSE } from '/rom/lib/internal/errors';
 
@@ -553,6 +554,26 @@ function ttyWrite(self: InterfaceImpl, s: string | undefined, key: Partial<TtyKe
     }
 }
 
+/**
+ * GraalJS: question() without a callback. The process cannot wait in a nested event loop for the keys that edit a line,
+ * so it reads one line from its input directly, as the TTY's line discipline edits it (cooked mode).
+ */
+function questionSync(self: InterfaceImpl, query: string): string {
+    let input = self.input as { readSync?: () => string | undefined; setRawMode?: (raw: boolean) => void; isRaw?: boolean };
+    if (typeof input.readSync !== 'function') throw new Error('readline: question() needs a callback on GraalJS for this input');
+    let paused = self.paused;
+    self.pause();
+    let raw = input.isRaw === true;
+    if (raw) input.setRawMode?.(false);
+    writeToOutput(self, query);
+    try {
+        return (input.readSync() ?? '').replace(/\r?\n$/, '');
+    } finally {
+        if (raw) input.setRawMode?.(true);
+        if (!paused) self.resume();
+    }
+}
+
 function askQuestion(self: InterfaceImpl, query: string, callback: (answer: string) => void,
                      cancel: ((reason: Error) => void) | null): void {
     if (self._questionCallback !== null) {
@@ -719,6 +740,7 @@ class Interface extends EventEmitter {
             return;
         }
         // No callback: block the calling thread until the answer arrives (CC: Rhino's blocking default).
+        if (GRAAL) return questionSync(this, query);
         let self = this;
         let answer = new Promise<string>((resolve, reject) => askQuestion(self, query, resolve, reject));
         return asyncMod.unwrap(answer);

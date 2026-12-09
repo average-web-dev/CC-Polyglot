@@ -8,6 +8,7 @@ import dev.averagewebdev.ccrhino.api.scripting.IArguments;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ObjectArguments;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.kernel.KernelProcess;
 import dev.averagewebdev.ccrhino.core.kernel.Signal;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -18,14 +19,21 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * {@code internal/kernel} on GraalJS (Phase 18.2): the kernel's process model for the process calling it, plus
- * {@code spawn} (create and start a program as a process) and {@code waitpid} (park until a child ended). Also in
- * {@code internal/kernel/promises}.
+ * {@code internal/kernel} on GraalJS: the kernel's process model for the process calling it (the same functions as
+ * Rhino's {@code JSKernelModule}, without the hooks only a shared realm needs), plus what a process of its own context
+ * needs (Phase 18.5): {@code start(pid, { program, env, data })} runs a created process, {@code reap} /
+ * {@code waitChild} report its children's state changes, {@code send} / {@code receive} pass messages between
+ * processes, {@code startData} is what its parent gave it. Also in {@code internal/kernel/promises}.
+ * <p>
+ * {@code spawn({ program, … })} creates and starts in one step (Phase 18.2); without {@code program} it only creates
+ * (as on Rhino).
  */
 final class GraalKernelModule {
     private static final Logger LOG = LoggerFactory.getLogger(GraalKernelModule.class);
@@ -36,24 +44,116 @@ final class GraalKernelModule {
     static Map<String, ApiMethod> build(GraalJSMachine machine, GraalProcess process) {
         var kernel = machine.kernel();
         var methods = new LinkedHashMap<String, ApiMethod>();
-        methods.put("spawn", (target, context, args) -> MethodResult.of(spawn(machine, process, args)));
+        methods.put("engine", (target, context, args) -> MethodResult.of("graaljs"));
+        methods.put("spawn", (target, context, args) -> {
+            if (args.get(0) instanceof Map<?, ?> options && options.get("program") != null) {
+                return MethodResult.of(spawn(machine, process, args));
+            }
+            return MethodResult.of(create(machine, process, args));
+        });
+        methods.put("start", (target, context, args) -> {
+            start(machine, process, args);
+            return MethodResult.of(true);
+        });
+        methods.put("exit", (target, context, args) -> {
+            // Only a process that was created and never started (a failed start): a running one ends by itself.
+            var pid = controlled(kernel, process, "exit", args.getInt(0));
+            if (kernel.process(pid) != null) return MethodResult.of(-1);
+            return MethodResult.of(kernel.exit(pid));
+        });
         methods.put("waitpid", (target, context, args) -> machine.waitpid(process, args.getInt(0)));
+        methods.put("reap", (target, context, args) -> MethodResult.of(machine.reap(process)));
+        methods.put("waitChild", (target, context, args) -> {
+            var pipes = new HashSet<Integer>();
+            if (args.get(0) instanceof Map<?, ?> list) {
+                for (var value : list.values()) if (value instanceof Number number) pipes.add(number.intValue());
+            }
+            return machine.waitChild(process, Set.copyOf(pipes));
+        });
+        methods.put("send", (target, context, args) -> {
+            var raw = ((GraalBridge.GraalArguments) args).raw(1);
+            var bridge = bridge(process);
+            machine.send(process, args.getInt(0), raw == null ? null : bridge.values.toJavaForClone(raw));
+            return MethodResult.of();
+        });
+        methods.put("receive", (target, context, args) -> machine.receive(process));
+        methods.put("tryReceive", (target, context, args) -> MethodResult.of(machine.tryReceive(process)));
+        methods.put("startData", (target, context, args) -> MethodResult.of(process.data()));
         methods.put("kill", (target, context, args) -> MethodResult.of(kernel.kill(args.getInt(0), signal(args, 1))));
         methods.put("killGroup", (target, context, args) -> MethodResult.of(kernel.killGroup(process.pid, args.getInt(0), signal(args, 1))));
         methods.put("info", (target, context, args) -> {
             var pid = args.count() == 0 || args.get(0) == null ? process.pid : args.getInt(0);
-            var found = kernel.lookup(pid);
+            var found = pid == process.pid ? kernel.lookup(pid) : kernel.process(pid);
             return MethodResult.of(found == null ? null : found.info());
         });
         methods.put("list", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(KernelProcess::info).toList()));
+        methods.put("pids", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(p -> (long) p.pid()).toList()));
         methods.put("pid", (target, context, args) -> MethodResult.of(process.pid));
+        methods.put("self", (target, context, args) -> MethodResult.of(process.pid));
+        methods.put("pgid", (target, context, args) -> {
+            var found = kernel.lookup(args.getInt(0));
+            return MethodResult.of(found == null ? null : found.pgid());
+        });
+        methods.put("isStopped", (target, context, args) -> {
+            var found = kernel.process(args.getInt(0));
+            return MethodResult.of(found != null && found.stopped());
+        });
+        methods.put("isBackground", (target, context, args) -> {
+            var found = kernel.lookup(args.getInt(0));
+            return MethodResult.of(found != null && found.background());
+        });
+        methods.put("setCwd", (target, context, args) -> {
+            kernel.setCwd(controlled(kernel, process, "setCwd", args.getInt(0)), args.getString(1));
+            return MethodResult.of();
+        });
+        methods.put("setArgv", (target, context, args) -> {
+            kernel.setArgv(controlled(kernel, process, "setArgv", args.getInt(0)), strings(args.get(1)));
+            return MethodResult.of();
+        });
+        methods.put("setService", (target, context, args) -> {
+            var name = args.get(1);
+            kernel.setService(controlled(kernel, process, "setService", args.getInt(0)), name == null ? null : name.toString());
+            return MethodResult.of();
+        });
+        methods.put("setBackground", (target, context, args) -> {
+            kernel.setBackground(controlled(kernel, process, "setBackground", args.getInt(0)), Boolean.TRUE.equals(args.get(1)));
+            return MethodResult.of();
+        });
+        methods.put("catchSignal", (target, context, args) -> {
+            kernel.catchSignal(controlled(kernel, process, "catchSignal", args.getInt(0)), signal(args, 1), Boolean.TRUE.equals(args.get(2)));
+            return MethodResult.of();
+        });
+        methods.put("catches", (target, context, args) -> {
+            var found = kernel.process(args.getInt(0));
+            return MethodResult.of(found != null && found.catches(signal(args, 1)));
+        });
+        methods.put("foreground", (target, context, args) -> MethodResult.of(kernel.foreground(args.getInt(0))));
+        methods.put("setForeground", (target, context, args) -> {
+            var tty = args.getInt(0);
+            var pgid = args.getInt(1);
+            if (!kernel.mayControlTty(process.pid, tty, pgid)) throw denied("setForeground", "TTY " + tty);
+            kernel.setForeground(tty, pgid);
+            return MethodResult.of();
+        });
+        methods.put("inUse", (target, context, args) -> MethodResult.of(kernel.inUse(args.getInt(0))));
+        methods.put("acceptsInput", (target, context, args) -> MethodResult.of(kernel.acceptsInput(args.getInt(0), args.getInt(1))));
         methods.put("handleSignals", (target, context, args) -> {
             // A hook of the OS: every program can require internal/kernel (#78 was dropped in Phase 18.3).
-            if (!process.isRoot()) {
-                throw new ScriptException("EPERM: operation not permitted, internal/kernel.handleSignals", Map.of("code", "EPERM"));
-            }
+            if (!process.isRoot()) throw denied("handleSignals", "the kernel");
             kernel.handleSignals();
             return MethodResult.of();
+        });
+        methods.put("signals", (target, context, args) -> {
+            var signals = new ArrayList<Map<String, Object>>();
+            for (var signal : Signal.values()) {
+                var entry = new LinkedHashMap<String, Object>();
+                entry.put("name", signal.name());
+                entry.put("number", (long) signal.number());
+                entry.put("message", signal.message());
+                entry.put("catchable", signal.catchable());
+                signals.add(entry);
+            }
+            return MethodResult.of(signals);
         });
         methods.put("setOutput", (target, context, args) -> {
             var sink = sink(machine, process, ((GraalBridge.GraalArguments) args).raw(0), null);
@@ -66,12 +166,72 @@ final class GraalKernelModule {
         return methods;
     }
 
+    private static GraalBridge bridge(GraalProcess process) throws ScriptException {
+        var bridge = process.guest() instanceof GraalJSBinding js ? js.bridge() : null;
+        if (bridge == null) throw new ScriptException("No runtime");
+        return bridge;
+    }
+
+    private static ScriptException denied(String operation, String what) {
+        return new ScriptException("EPERM: operation not permitted, internal/kernel." + operation + " (" + what + ")", Map.of("code", "EPERM"));
+    }
+
+    private static int controlled(Kernel kernel, GraalProcess caller, String operation, int pid) throws ScriptException {
+        if (!kernel.mayControl(caller.pid, pid)) throw denied(operation, "process " + pid);
+        return pid;
+    }
+
     private static Signal signal(IArguments args, int index) throws ScriptException {
         var value = args.get(index);
         if (value == null) return Signal.SIGTERM;
         var signal = value instanceof Number number ? Signal.ofNumber(number.intValue()) : Signal.ofName(value.toString());
         if (signal == null) throw new ScriptException("Unknown signal: " + value, Map.of("code", "ERR_UNKNOWN_SIGNAL"));
         return signal;
+    }
+
+    private static List<String> strings(@Nullable Object value) {
+        var out = new ArrayList<String>();
+        if (value instanceof Map<?, ?> list) {
+            for (var i = 1; list.containsKey((long) i); i++) out.add(String.valueOf(list.get((long) i)));
+        }
+        return out;
+    }
+
+    private static Map<String, String> environment(@Nullable Object value, Map<String, String> fallback) {
+        if (!(value instanceof Map<?, ?> env)) return fallback;
+        var copy = new HashMap<String, String>();
+        for (var entry : env.entrySet()) copy.put(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+        return copy;
+    }
+
+    /** {@code spawn({ argv, cwd?, session?: { tty }, group?, pgid?, background? })} without a program: create only. */
+    private static Object create(GraalJSMachine machine, GraalProcess parent, IArguments args) throws ScriptException {
+        if (!(args.get(0) instanceof Map<?, ?> options)) throw new ScriptException("spawn: expected an options object");
+        var argv = strings(options.get("argv"));
+        var cwd = options.get("cwd") instanceof String dir ? dir : parent.cwd();
+        var newSession = options.get("session") instanceof Map<?, ?>;
+        Integer tty = null;
+        if (options.get("session") instanceof Map<?, ?> session && session.get("tty") instanceof Number number) tty = number.intValue();
+        var pgid = options.get("pgid") instanceof Number number ? Integer.valueOf(number.intValue()) : null;
+        var background = options.get("background") instanceof Boolean flag ? flag : null;
+        return machine.create(parent, new Kernel.Spawn(argv, cwd, newSession, tty, Boolean.TRUE.equals(options.get("group")), pgid, background));
+    }
+
+    /**
+     * {@code start(pid, { program, env?, data?, stdout?, stderr? })}: run the created process {@code pid}. {@code data}
+     * may hold native handles (a TTY, a pipe), which reach the child as its own objects.
+     */
+    private static void start(GraalJSMachine machine, GraalProcess caller, IArguments args) throws ScriptException {
+        var pid = args.getInt(0);
+        if (!(args.get(1) instanceof Map<?, ?> options)) throw new ScriptException("start: expected an options object");
+        if (!(options.get("program") instanceof String program)) throw new ScriptException("start: options.program must be a string");
+        var environment = environment(options.get("env"), caller.environment());
+        var raw = ((GraalBridge.GraalArguments) args).raw(1);
+        Object data = null;
+        if (raw != null && raw.hasMember("data")) data = bridge(caller).values.toJavaWithHandles(raw.getMember("data"));
+        var out = stream(machine, caller, raw, "stdout", caller.out);
+        var err = stream(machine, caller, raw, "stderr", caller.err);
+        machine.start(caller, pid, program, environment, data, out, err);
     }
 
     /**
@@ -83,18 +243,13 @@ final class GraalKernelModule {
         if (!(args.get(0) instanceof Map<?, ?> options)) throw new ScriptException("spawn: expected an options object");
         if (!(options.get("program") instanceof String program)) throw new ScriptException("spawn: options.program must be a string");
         var argv = new ArrayList<String>();
-        if (options.get("argv") instanceof Map<?, ?> list) {
-            for (var i = 1; list.containsKey((long) i); i++) argv.add(String.valueOf(list.get((long) i)));
+        if (options.get("argv") instanceof Map<?, ?>) {
+            argv.addAll(strings(options.get("argv")));
         } else {
             argv.add(program);
         }
         var cwd = options.get("cwd") instanceof String dir ? dir : parent.cwd();
-        Map<String, String> environment = parent.environment();
-        if (options.get("env") instanceof Map<?, ?> env) {
-            var copy = new HashMap<String, String>();
-            for (var entry : env.entrySet()) copy.put(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
-            environment = copy;
-        }
+        var environment = environment(options.get("env"), parent.environment());
         var session = Boolean.TRUE.equals(options.get("session"));
         var group = Boolean.TRUE.equals(options.get("group"));
         var pgid = options.get("pgid") instanceof Number number ? Integer.valueOf(number.intValue()) : null;
@@ -141,7 +296,7 @@ final class GraalKernelModule {
         var context = machine.context();
         return text -> {
             try {
-                // A full pipe would block: the text is dropped instead (streams with back-pressure come with 18.5).
+                // A full pipe would block: the text is dropped instead (the ROM's streams have back-pressure).
                 method.apply(object, context, new ObjectArguments(List.of(text)));
             } catch (ScriptException | RuntimeException e) {
                 LOG.debug("Writing to {} failed", key == null ? "the console" : key, e);

@@ -116,6 +116,21 @@ final class GraalValues {
         return toJava(value, true, new HashMap<>(), 0);
     }
 
+    /**
+     * Convert a JS value for another process, like {@link #toJavaForClone}, but a native handle object made by
+     * {@link GraalBridge#wrap} (a TTY, a pipe) passes as its Java object, which the other process wraps again.
+     */
+    @Nullable Object toJavaWithHandles(@Nullable Value value) throws ScriptException {
+        handles = true;
+        try {
+            return toJava(value, true, new HashMap<>(), 0);
+        } finally {
+            handles = false;
+        }
+    }
+
+    private boolean handles;
+
     private @Nullable Object toJava(@Nullable Value value, boolean clone, Map<Value, Object> seen, int depth) throws ScriptException {
         if (value == null || value.isNull()) return null;
         if (value.isBoolean()) return value.asBoolean();
@@ -144,6 +159,10 @@ final class GraalValues {
                 return depth == 0 ? new Function(value) : null;
             }
             case KIND_ARRAY, KIND_OBJECT -> {
+                if (handles && kind == KIND_OBJECT) {
+                    var target = bridge.handleTarget(value);
+                    if (target != null) return target;
+                }
                 return toJavaTable(value, kind == KIND_ARRAY, clone, seen, depth);
             }
             default -> {

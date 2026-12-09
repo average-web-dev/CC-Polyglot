@@ -220,6 +220,11 @@ final class JSKernelModule {
             loop.setCloner(function(args, 0));
             return Undefined.instance;
         });
+        put(cx, module, "engine", (c, args) -> "rhino");
+        put(cx, module, "catches", (c, args) -> {
+            var process = kernel.process(integer(args, 0));
+            return process != null && process.catches(signal(arg(args, 1)));
+        });
         put(cx, module, "signals", (c, args) -> {
             var signals = new ArrayList<Object>();
             for (var signal : Signal.values()) {

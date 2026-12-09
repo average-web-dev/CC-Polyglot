@@ -121,6 +121,9 @@ export class WriteStream implements TtyWriteStream {
     get columns(): number { return this.#tty.getSize().columns; }
     get rows(): number { return this.#tty.getSize().rows; }
 
+    /** @internal The native TTY (a child process on GraalJS gets it handed over). */
+    get nativeTty(): TtyHandle { return this.#tty; }
+
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') { callback = encoding; encoding = undefined; }
         let data = validateChunk(chunk);
@@ -276,6 +279,9 @@ export class ReadStream extends PipeReadStream {
     }
 
     get isRaw(): boolean { return this.#tty.isRaw(); }
+
+    /** @internal The native TTY whose input this reads, or null when it reads another pipe. */
+    get nativeTty(): TtyHandle | null { return this.#ownPipe ? this.#tty : null; }
 
     protected override decodeData(data: string): string {
         return toLegacy(data);

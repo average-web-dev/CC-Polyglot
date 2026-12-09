@@ -11,8 +11,7 @@
 //
 // A service is a job (/rom/lib/internal/tty) in a session of its own without a controlling TTY: its stdin is empty,
 // its stdout and stderr are appended to /var/log/<name>.log (rotated to <name>.log.1 beyond LOG_LIMIT bytes). All
-// service work runs in the manager's thread (a thread of the OS, so the services do not belong to whichever program
-// asked to start them); programs hand it requests with internal/loop.post and wait for the answer.
+// service work runs in the manager (see below).
 //
 // - boot(): start the enabled units in dependency order (`requires` pulls a unit in, `after` only orders); a unit
 //   whose dependencies are `type: 'notify'` waits until they call service.ready() (at most `startTimeout` seconds).
@@ -32,6 +31,8 @@ import * as jobs from '/rom/lib/internal/tty';
 import { emptyInput, FileWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
 import { Dir } from '/rom/lib/internal/constants';
+import { GRAAL } from '/rom/lib/internal/engine';
+import kernel from 'internal/kernel';
 
 export const ROM_UNITS = '/rom/services';
 export const ETC_UNITS = `${Dir.ETC}/services`;
@@ -237,18 +238,39 @@ function openLog(name: string): FileWriteStream {
     return new FileWriteStream(logPath(name), { flags: 'a', maxSize: LOG_LIMIT });
 }
 
-// ── The manager's thread ─────────────────────────────────────────────────────────
+// ── The manager ──────────────────────────────────────────────────────────────────
+// Rhino: the manager is a thread of the root (the OS), so the services do not belong to whichever program asked to start
+// them; programs hand it requests with internal/loop.post and wait for the answer. GraalJS (Phase 18.5): the manager
+// runs in the root process (pid 0), and the requests of other processes are kernel messages (`{ service: { id, op,
+// name } }`, answered with `{ serviceReply: id, ok, value | error }`). Either way the work itself is async: it waits
+// for services with promises, never in a nested event loop.
 
-/** The context of the manager's thread (see internal/loop.post). */
+/** The context of the manager's thread (Rhino, see internal/loop.post). */
 const MANAGER = Object.freeze({ manager: 'services' });
 let started = false;
 
 /** How many immediates a request waits for a manager started just now. */
 const START_ATTEMPTS = 10;
 
-/** Start the manager's thread unless it runs (root only: init at boot; without the OS a test's root code). */
+/** What a process asks the manager. */
+type Op = 'start' | 'stop' | 'restart' | 'reload' | 'ready' | 'status' | 'list';
+
+interface Reply {
+    serviceReply: number;
+    ok: boolean;
+    value?: unknown;
+    error?: { message: string; code?: unknown };
+}
+
+/** Start the manager unless it runs (root only: init at boot; without the OS a test's root code). */
 export function startManager(): void {
     if (started) return;
+    if (GRAAL) {
+        if (kernel.pid() !== 0) throw new Error('The service manager runs in the root process');
+        events.on('cc:message', serve);
+        started = true;
+        return;
+    }
     // A thread of the root thread: it and the services outlive whoever asked first. Only the root process may start it
     // (postRoot checks): init does at boot; without the OS (tests) the root's own code has to ask first.
     try {
@@ -266,8 +288,8 @@ export function startManager(): void {
     started = true;
 }
 
-/** Run `fn` in the manager's thread; the promise settles with its result. */
-export function request<T>(fn: () => T): Promise<T> {
+/** Run `fn` in the manager's thread (Rhino); the promise settles with its result. */
+export function request<T>(fn: () => T | Promise<T>): Promise<T> {
     startManager();
     if (loop.context() === MANAGER) {
         try {
@@ -295,26 +317,174 @@ export function request<T>(fn: () => T): Promise<T> {
     });
 }
 
-/** Run `fn` in the manager's thread and wait for its result (blocking). */
-export function call<T>(fn: () => T): T {
+/** Run `fn` in the manager's thread and wait for its result (blocking, Rhino). */
+export function call<T>(fn: () => T | Promise<T>): T {
     return unwrap(request(fn)) as T;
 }
 
-/** Block the manager until `done()` or `ms` milliseconds passed; `watch` registers the wake-up. */
-function waitUntil(done: () => boolean, ms: number, watch: (wake: () => void) => void): void {
+/** What the manager does for a request of the process `from`. */
+async function perform(op: Op, name: string | undefined, from: number): Promise<unknown> {
+    switch (op) {
+        case 'start': {
+            let { units } = loadUnits();
+            let unit = loadUnit(name!);
+            let service = serviceOf(name!);
+            if (!isActive(service)) service.restarts = 0;
+            await startUnit(unit, units);
+            return undefined;
+        }
+        case 'stop':
+            await stopService(serviceOf(name!), loadUnit(name!));
+            return undefined;
+        case 'restart': {
+            let unit = loadUnit(name!);
+            let service = serviceOf(name!);
+            await stopService(service, unit);
+            service.restarts = 0;
+            await startUnit(unit, loadUnits().units);
+            return undefined;
+        }
+        case 'reload': {
+            loadUnit(name!);
+            let job = serviceOf(name!).job;
+            if (job === null) throw new Error(`${name} is not running`);
+            if (!kernel.catches(job.id, 'SIGHUP')) throw new Error(`${name} does not support reload`);
+            note(serviceOf(name!), 'reloading (SIGHUP)');
+            jobs.kill(job, 'SIGHUP');
+            return undefined;
+        }
+        case 'ready': {
+            let service = serviceOf(name!);
+            if (service.job?.id === from && service.state === 'starting') {
+                note(service, 'ready');
+                setState(service, 'running');
+            }
+            return undefined;
+        }
+        case 'status':
+            return statusOf(loadUnit(name!));
+        case 'list':
+            return [...loadUnits().units.values()].map(statusOf);
+    }
+}
+
+/** GraalJS, the root: answer the requests other processes sent. */
+function serve(): void {
+    let message: { from: number; data: unknown } | null;
+    while ((message = kernel.tryReceive()) !== null) {
+        let request = (message.data as { service?: { id?: number; op: Op; name?: string } } | null)?.service;
+        if (request === undefined || request === null) continue;
+        let from = message.from;
+        let id = request.id;
+        let answer = (reply: Omit<Reply, 'serviceReply'>) => {
+            if (id === undefined) return;
+            try {
+                kernel.send(from, { serviceReply: id, ...reply });
+            } catch {
+                // It ended meanwhile: nobody waits.
+            }
+        };
+        perform(request.op, request.name, from).then((value) => answer({ ok: true, value }), (error: unknown) => {
+            answer({ ok: false, error: { message: String((error as Error)?.message ?? error), code: (error as { code?: unknown })?.code } });
+        });
+    }
+}
+
+let nextRequest = 1;
+/** GraalJS, another process: replies that arrived, and the requests waiting for one. */
+const replies = new Map<number, Reply>();
+const waiting = new Map<number, (reply: Reply) => void>();
+let listening = false;
+
+function route(message: { from: number; data: unknown } | null): void {
+    let reply = message?.data as Reply | null | undefined;
+    if (message === null || message.from !== 0 || typeof reply?.serviceReply !== 'number') return;
+    let fn = waiting.get(reply.serviceReply);
+    if (fn === undefined) {
+        replies.set(reply.serviceReply, reply);
+        return;
+    }
+    waiting.delete(reply.serviceReply);
+    fn(reply);
+}
+
+function replyValue(reply: Reply): unknown {
+    if (reply.ok) return reply.value;
+    let error = new Error(reply.error?.message ?? 'The service manager failed');
+    if (reply.error?.code !== undefined) (error as Error & { code: unknown }).code = reply.error.code;
+    throw error;
+}
+
+/** Ask the manager and wait for its answer (blocking). */
+function invoke(op: Op, name?: string): unknown {
+    if (!GRAAL) {
+        let from = jobs.current().id;
+        return call(() => perform(op, name, from));
+    }
+    if (kernel.pid() === 0) {
+        throw new Error(`service.${op}() would block the root process on GraalJS: use service/promises`);
+    }
+    let id = nextRequest++;
+    kernel.send(0, { service: { id, op, name } });
+    while (!replies.has(id)) route(kernel.receive());
+    let reply = replies.get(id)!;
+    replies.delete(id);
+    return replyValue(reply);
+}
+
+/** Ask the manager; the promise of its answer. */
+export function requestOp(op: Op, name?: string): Promise<unknown> {
+    if (!GRAAL) {
+        let from = jobs.current().id;
+        return request(() => perform(op, name, from));
+    }
+    if (kernel.pid() === 0) {
+        startManager();
+        return perform(op, name, 0);
+    }
+    if (!listening) {
+        listening = true;
+        events.on('cc:message', () => {
+            let message: { from: number; data: unknown } | null;
+            while ((message = kernel.tryReceive()) !== null) route(message);
+        });
+    }
+    return new Promise<unknown>((resolve, reject) => {
+        let id = nextRequest++;
+        // The process waits for the answer, as for any pending operation.
+        let handle = loop.handle();
+        waiting.set(id, (reply) => {
+            loop.handleClose(handle);
+            try {
+                resolve(replyValue(reply));
+            } catch (error: unknown) {
+                reject(error);
+            }
+        });
+        kernel.send(0, { service: { id, op, name } });
+    });
+}
+
+/** Wait until `done()` or `ms` milliseconds passed; `watch` registers the wake-up. */
+async function waitUntil(done: () => boolean, ms: number, watch: (wake: () => void) => void): Promise<void> {
     let deadline = Date.now() + ms;
     while (!done() && Date.now() < deadline) {
-        unwrap(new Promise<void>((resolve) => {
+        await new Promise<void>((resolve) => {
             let timer = setTimeout(resolve, Math.max(1, deadline - Date.now()));
             watch(() => {
                 clearTimeout(timer);
                 resolve();
             });
-        }));
+        });
     }
 }
 
-// ── Starting and stopping (in the manager's thread) ──────────────────────────────
+/** The promise of `job`'s end. */
+function ended(job: jobs.Job): Promise<void> {
+    return new Promise<void>((resolve) => jobs.whenEnded(job, () => resolve()));
+}
+
+// ── Starting and stopping (in the manager) ───────────────────────────────────────
 
 function isActive(service: Service): boolean {
     return service.job !== null;
@@ -324,30 +494,32 @@ function isUp(service: Service): boolean {
     return service.state === 'running';
 }
 
-/** Start `unit` (and what it requires): throws if it cannot be started. */
-function startUnit(unit: LoadedUnit, units: Map<string, LoadedUnit>, chain: string[] = []): void {
+/** Start `unit` (and what it requires): rejects if it cannot be started. */
+async function startUnit(unit: LoadedUnit, units: Map<string, LoadedUnit>, chain: string[] = []): Promise<void> {
     let service = serviceOf(unit.name);
     if (isActive(service)) return;
     if (chain.indexOf(unit.name) >= 0) throw new Error(`Dependency cycle: ${[...chain, unit.name].join(' → ')}`);
     for (let dependency of unit.requires) {
         let required = units.get(dependency);
         if (required === undefined) throw new Error(`${unit.name} requires ${dependency}, which does not exist`);
-        startUnit(required, units, [...chain, unit.name]);
-        waitReady(serviceOf(dependency), required);
+        await startUnit(required, units, [...chain, unit.name]);
+        await waitReady(serviceOf(dependency), required);
         if (!isUp(serviceOf(dependency))) throw new Error(`${unit.name} requires ${dependency}, which failed`);
     }
     for (let dependency of unit.after) {
         let other = units.get(dependency);
-        if (other !== undefined) waitReady(serviceOf(dependency), other);
+        if (other !== undefined) await waitReady(serviceOf(dependency), other);
     }
+    // Started meanwhile (by a request that came while this one waited).
+    if (isActive(service)) return;
     if (service.restartTimer !== undefined) clearTimeout(service.restartTimer);
     service.restartTimer = undefined;
     spawnService(service, unit);
     if (unit.type === 'notify') {
-        waitReady(service, unit);
+        await waitReady(service, unit);
         if (service.state === 'starting') {
             note(service, `did not call service.ready() within ${unit.startTimeout} s`);
-            stopService(service, unit, 'SIGKILL');
+            await stopService(service, unit, 'SIGKILL');
             setState(service, 'failed');
             throw new Error(`${unit.name} did not become ready within ${unit.startTimeout} s`);
         }
@@ -356,9 +528,9 @@ function startUnit(unit: LoadedUnit, units: Map<string, LoadedUnit>, chain: stri
 }
 
 /** Wait until a starting service is up or gave up (at most its start timeout). */
-function waitReady(service: Service, unit: LoadedUnit): void {
+async function waitReady(service: Service, unit: LoadedUnit): Promise<void> {
     if (service.state !== 'starting') return;
-    waitUntil(() => service.state !== 'starting', unit.startTimeout * 1000, (wake) => service.waiters.push(wake));
+    await waitUntil(() => service.state !== 'starting', unit.startTimeout * 1000, (wake) => service.waiters.push(wake));
 }
 
 function spawnService(service: Service, unit: LoadedUnit): void {
@@ -384,7 +556,9 @@ function spawnService(service: Service, unit: LoadedUnit): void {
     jobs.start(job, resolved, args);
     note(service, `started (pid ${job.id})`);
     setState(service, unit.type === 'notify' ? 'starting' : 'running');
-    parallel.spawn(() => exited(service, job, jobs.wait(job)!));
+    // GraalJS: the kernel reports the end to the root (this process); Rhino: a thread of the manager waits for it.
+    if (GRAAL) jobs.whenEnded(job, (result) => exited(service, job, result));
+    else parallel.spawn(() => exited(service, job, jobs.wait(job)!));
 }
 
 /** The service's job ended: decide whether to restart it. */
@@ -423,11 +597,14 @@ function exited(service: Service, job: jobs.Job, result: jobs.JobResult): void {
         service.restartTimer = setTimeout(() => {
             service.restartTimer = undefined;
             if (service.state !== 'restarting') return;
-            try {
-                startUnit(loadUnit(service.name), loadUnits().units);
-            } catch (error: unknown) {
+            let restart = (error: unknown) => {
                 note(service, `restart failed: ${(error as Error).message}`);
                 if (!isActive(service)) setState(service, 'failed');
+            };
+            try {
+                startUnit(loadUnit(service.name), loadUnits().units).then(undefined, restart);
+            } catch (error: unknown) {
+                restart(error);
             }
         }, delay * 1000);
         return;
@@ -436,7 +613,7 @@ function exited(service: Service, job: jobs.Job, result: jobs.JobResult): void {
 }
 
 /** Stop a running service: `signal` (SIGTERM) to its process group, SIGKILL after its stop timeout. */
-function stopService(service: Service, unit: LoadedUnit | null, signal: SignalName = 'SIGTERM'): void {
+async function stopService(service: Service, unit: LoadedUnit | null, signal: SignalName = 'SIGTERM'): Promise<void> {
     if (service.restartTimer !== undefined) {
         clearTimeout(service.restartTimer);
         service.restartTimer = undefined;
@@ -453,13 +630,13 @@ function stopService(service: Service, unit: LoadedUnit | null, signal: SignalNa
     // A stopped service could not run its handlers.
     if (signal !== 'SIGKILL') jobs.killGroup(job.pgid, 'SIGCONT');
     let timeout = (unit?.stopTimeout ?? 5) * 1000;
-    waitUntil(() => job.result !== undefined, timeout, (wake) => job.watchers.push(wake));
+    await waitUntil(() => job.result !== undefined, timeout, (wake) => job.watchers.push(wake));
     if (job.result === undefined) {
         note(service, `did not stop within ${timeout / 1000} s, killing it`);
         jobs.killGroup(job.pgid, 'SIGKILL');
-        jobs.wait(job);
+        await ended(job);
     }
-    // The watcher thread records the end; make sure the state is right even before it ran.
+    // The watcher records the end; make sure the state is right even before it ran.
     if (service.job === job) exited(service, job, job.result!);
 }
 
@@ -484,12 +661,19 @@ function statusOf(unit: LoadedUnit): ServiceStatus {
     });
 }
 
+/** Whether the services' state is another process's (GraalJS: the root's). */
+function remote(): boolean {
+    return GRAAL && kernel.pid() !== 0;
+}
+
 export function list(): ServiceStatus[] {
+    if (remote()) return invoke('list') as ServiceStatus[];
     let { units } = loadUnits();
     return [...units.values()].map(statusOf);
 }
 
 export function status(name: string): ServiceStatus {
+    if (remote()) return invoke('status', name) as ServiceStatus;
     return statusOf(loadUnit(name));
 }
 
@@ -499,41 +683,19 @@ export function brokenUnits(): Map<string, Error> {
 }
 
 export function start(name: string): void {
-    call(() => {
-        let { units } = loadUnits();
-        let unit = loadUnit(name);
-        let service = serviceOf(name);
-        if (!isActive(service)) service.restarts = 0;
-        startUnit(unit, units);
-    });
+    invoke('start', name);
 }
 
 export function stop(name: string): void {
-    call(() => {
-        let unit = loadUnit(name);
-        stopService(serviceOf(name), unit);
-    });
+    invoke('stop', name);
 }
 
 export function restart(name: string): void {
-    call(() => {
-        let unit = loadUnit(name);
-        let service = serviceOf(name);
-        stopService(service, unit);
-        service.restarts = 0;
-        startUnit(unit, loadUnits().units);
-    });
+    invoke('restart', name);
 }
 
 export function reload(name: string): void {
-    call(() => {
-        loadUnit(name);
-        let job = serviceOf(name).job;
-        if (job === null) throw new Error(`${name} is not running`);
-        if ((job.signalListeners.SIGHUP?.length ?? 0) === 0) throw new Error(`${name} does not support reload`);
-        note(serviceOf(name), 'reloading (SIGHUP)');
-        jobs.kill(job, 'SIGHUP');
-    });
+    invoke('reload', name);
 }
 
 /** Write `/etc/services/<name>.json`. */
@@ -578,7 +740,7 @@ export function unregister(name: string): void {
         if (loadUnits().units.has(name)) throw new Error(`${name} is a system unit and cannot be unregistered`);
         throw notFound(name);
     }
-    if (services.get(name)?.job) stop(name);
+    if (remote() || services.get(name)?.job) stop(name);
     fs.rmSync(path);
     if (!loadUnits().units.has(name)) services.delete(name);
 }
@@ -605,14 +767,13 @@ export function currentService(): string | undefined {
 export function ready(): void {
     let name = currentService();
     if (name === undefined) return;
-    let job = jobs.current();
-    request(() => {
-        let service = serviceOf(name!);
-        if (service.job === job && service.state === 'starting') {
-            note(service, 'ready');
-            setState(service, 'running');
-        }
-    }).catch(() => { /* the manager is gone: nobody waits */ });
+    if (GRAAL) {
+        // A message to the root, which needs no answer.
+        if (kernel.pid() !== 0) kernel.send(0, { service: { op: 'ready', name } });
+        return;
+    }
+    let from = jobs.current().id;
+    request(() => perform('ready', name, from)).catch(() => { /* the manager is gone: nobody waits */ });
 }
 
 // ── Boot ─────────────────────────────────────────────────────────────────────────
@@ -637,22 +798,30 @@ function dependencyOrder(units: Map<string, LoadedUnit>): LoadedUnit[] {
 /** How boot() reports: one line per unit. */
 export type BootLog = (level: 'ok' | 'fail', message: string) => void;
 
-/** Start every enabled unit, dependencies first; returns how many run. Never throws for a unit. */
-export function boot(log: BootLog): number {
+/** Start every enabled unit, dependencies first; the promise of how many run. Never rejects for a unit. */
+export async function bootAsync(log: BootLog): Promise<number> {
     let { units, errors } = loadUnits();
     for (let [name, error] of errors) log('fail', `Unit ${name}: ${error.message}`);
     let running = 0;
-    call(() => {
-        for (let unit of dependencyOrder(units)) {
-            if (!unit.enabled || isActive(serviceOf(unit.name))) continue;
-            try {
-                startUnit(unit, units);
-                running++;
-                log('ok', `Started ${unit.name}${unit.description === '' ? '' : ' - ' + unit.description}`);
-            } catch (error: unknown) {
-                log('fail', `Failed to start ${unit.name}: ${(error as Error).message}`);
-            }
+    for (let unit of dependencyOrder(units)) {
+        if (!unit.enabled || isActive(serviceOf(unit.name))) continue;
+        try {
+            await startUnit(unit, units);
+            running++;
+            log('ok', `Started ${unit.name}${unit.description === '' ? '' : ' - ' + unit.description}`);
+        } catch (error: unknown) {
+            log('fail', `Failed to start ${unit.name}: ${(error as Error).message}`);
         }
-    });
+    }
     return running;
+}
+
+/**
+ * Start every enabled unit, dependencies first; returns how many run. Never throws for a unit. Blocks (Rhino); on
+ * GraalJS the root (init) uses bootAsync.
+ */
+export function boot(log: BootLog): number {
+    if (GRAAL) throw new Error('services.boot() would block the root process on GraalJS: use bootAsync');
+    startManager();
+    return call(() => bootAsync(log));
 }

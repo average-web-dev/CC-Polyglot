@@ -282,6 +282,22 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   delivered by `EventLoop.post` into the program's thread; not SIGKILL/SIGSTOP). It is also the computer's **event
   bus** (`internal/events`): `system.on/once/off(event, listener)` (return the module), `system.emit`,
   `system.listenerCount`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
+- ROM process model on GraalJS (Phase 18.5; `-Dcc-rhino.engine=graaljs`, `MachineEngines` boots GraalJS's build of the
+  bios and ROM): every job is a kernel process with its own context. `internal/tty` creates it (`kernel.spawn`) and
+  starts it with `kernel.start(pid, { program: '/rom/os/process.js', env, data })`; the child (`/rom/os/process.ts` →
+  `internal/tty.runChild`) builds its `Job` from `data` (streams as descriptors: TTY / pipe handles, a file path,
+  `ignore`; other streams are bridged through a pipe the parent copies from) and imports the program
+  (`internal/process.importModule`, since the ROM is compiled for Rhino too, which cannot parse `import()`). The parent
+  sees its children through the machine's statuses (`cc:child` event, `reap`, blocking `waitChild(pipes?)`), so
+  waiting blocks in the kernel, never in a nested loop. The child runs its own `'exit'` / signal listeners and reports
+  its failure through `internal/process.setHooks`. Processes talk through kernel messages (`send(pid, value)`,
+  `receive`, `tryReceive`, `cc:message`): the service manager runs in the root (pid 0) and answers
+  `{ service: { id, op, name } }` requests; its logic is async on both engines (`bootAsync` on GraalJS). Each process
+  has an environment snapshot of its own; a job's children in its own session get SIGKILL when it ends (the ROM does it, `childExit`; the kernel leaves orphans alone); a broken pipe sends its writer SIGPIPE. ROM code picks
+  the engine path with `GRAAL` from `/rom/lib/internal/engine` (`internal/kernel.engine()`). `parallel` / `async.unwrap`
+  exist on GraalJS only as stand-ins throwing `ERR_RHINO_ONLY`. Remaining engine differences: `JS_MIGRATION.md` 18.5.
+  Tests: `GraalJSShellTest` (`TerminalHarness.bootGraal`: bash, pipes, Ctrl+C / Ctrl+Z, signals, services),
+  `GraalJSRomTest`.
 - Kernel (Phase 18.1, `core/kernel`): every computer has a Java `Kernel` that owns the process model — the process
   table (`KernelProcess`: pid, ppid, pgid, sid, argv, cwd, tty, state, service, background, caught signals; pid 0 is
   the root = bios + OS), the rules for new sessions / groups, each TTY's session and foreground group, `Signal` (numbers,
@@ -289,7 +305,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `handleSignals()`). It decides; the engine delivers through a `ProcessRuntime` per process (`terminate`, `stop`,
   `resume`, `signal`, `interrupt`, `close`). The executor drives the kernel, which wraps the engine's `IMachine` (the
   host of the computer's processes, `MachineEnvironment.kernel()`); the engine is chosen by `-Dcc-rhino.engine`
-  (`MachineEngines`, only `rhino` until 18.2). On Rhino every process is a job's thread tree in the one context:
+  (`MachineEngines`: `rhino`, the default, or `graaljs`). On Rhino every process is a job's thread tree in the one context:
   `internal/kernel.attach(pid)` tags the job's thread (`JSThread.pid`, inherited like the context) and `RhinoProcess`
   maps the runtime calls onto `EventLoop.failThread` / `suspend` / `resumeThread` / `post`. ROM library code reaches the
   kernel through the native `internal/kernel` (`spawn`, `start`, `attach`, `exit`, `info`, `list`, `kill`,

@@ -21,30 +21,30 @@ export function status(name: string): ServiceStatus {
     return manager.status(name);
 }
 
-/** `fn` (a blocking manager call) run in the manager's thread, as a promise. */
-function later(name: string, fn: (name: string) => void): Promise<void> {
+/** A request to the service manager, as a promise. */
+function later(name: string, op: 'start' | 'stop' | 'restart' | 'reload'): Promise<void> {
     try {
         validateString(name, 'name');
     } catch (error: unknown) {
         return Promise.reject(error);
     }
-    return manager.request(() => fn(name));
+    return manager.requestOp(op, name).then(() => undefined);
 }
 
 export function start(name: string): Promise<void> {
-    return later(name, manager.start);
+    return later(name, 'start');
 }
 
 export function stop(name: string): Promise<void> {
-    return later(name, manager.stop);
+    return later(name, 'stop');
 }
 
 export function restart(name: string): Promise<void> {
-    return later(name, manager.restart);
+    return later(name, 'restart');
 }
 
 export function reload(name: string): Promise<void> {
-    return later(name, manager.reload);
+    return later(name, 'reload');
 }
 
 export function current(): string | undefined {

@@ -360,6 +360,8 @@ When the job ends, its TTY modes (raw, mouse, bracketed paste, alternate screen)
 supported; it receives the same values as `process.argv.slice(2)` / `process.cwd()`. Programs are started through
 `child_process` (`spawn`/`spawnSync`/`exec`/`execSync`, and `run`: wait for a program on the caller's TTY and return
 its exit code).
+On GraalJS each job is a process of its own (see [Process model](#process-model-m3)); blocking calls work from
+anywhere there, also inside `async` code and callbacks.
 
 ### `console`
 
@@ -789,6 +791,15 @@ Implemented (#68):
   only it gets the TTY's input. A stopped job's thread tree is suspended until `SIGCONT`.
 - The shell runs each command line in its own process group in the foreground, ignores `SIGTSTP` / `SIGQUIT`,
   reports a stopped job (`[1]+  Stopped …`) and continues it with `fg`; full job control (`bg`, `jobs`, `&`) is M7.
+- **On GraalJS (Phase 18.5)** a job is a process with a context of its own, not a thread of a shared context:
+  the API above is the same, but nothing is shared between programs. A child gets its streams as handles (TTYs,
+  native pipes) or a file path; a stream of the parent's own (e.g. a `Writable` it made) is bridged through a pipe.
+  `process.env` is a snapshot per process (a child inherits the parent's at its start). When a program ends, its
+  children of the same session that are still running get `SIGKILL` (detached ones live on); writing to a pipe whose reader is gone sends `SIGPIPE`. Services run
+  as processes of the service manager in the root process; `service` / `systemctl` send it messages. `parallel` and
+  the blocking `async.unwrap` (and the functions built on it: `audio.playNote` & co., `gps.locate`, the sync
+  `rednet` calls) throw `ERR_RHINO_ONLY` there: use promises (`await`, the `/promises` modules) or a child process.
+  A program may use top-level `await`; it lives until its import settles.
 
 ### Web-standard globals (M2)
 

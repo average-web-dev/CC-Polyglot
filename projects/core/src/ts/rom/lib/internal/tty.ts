@@ -33,6 +33,14 @@
 // Ctrl+C (`terminate`) sends it SIGINT and Ctrl+Z (`tty_suspend`) SIGTSTP (the kernel routes them once the OS called
 // handleSignals()), and only its listeners get what is typed on the TTY. An interactive shell runs each command in a
 // process group of its own (runForeground) and gets the TTY back when it ends or stops.
+//
+// On GraalJS (Phase 18.5) a job is a process of a context of its own: start() hands the kernel the program and its
+// streams as descriptors (native TTYs and pipes pass as they are, a file by its path, any other stream through a pipe
+// the parent copies from), and the child runs /rom/os/process, which makes its Job from them (`self`) and imports the
+// program. The parent's Job of a child is a handle: the kernel reports its state changes (`cc:child`, waitChild), and
+// waiting blocks in the kernel instead of a nested event loop. The child runs its own 'exit' and signal listeners and
+// reports its own failure (hooks of internal/process); the parent restores the terminal and reports a signal that
+// ended it.
 
 import events from 'internal/events';
 import kernel from 'internal/kernel';
@@ -46,6 +54,10 @@ import { TTY, CSI as TTY_CSI } from '/rom/lib/tty';
 import { PipeReadStream } from '/rom/lib/internal/stream';
 import { Signal } from '/rom/lib/system';
 import { signalExitCode } from '/rom/lib/internal/constants';
+import { GRAAL } from '/rom/lib/internal/engine';
+import {
+    createPipe, discardOutput, emptyInput, FileWriteStream, NullWriteStream, PipeWriteStream,
+} from '/rom/lib/internal/stream';
 
 export const CSI = TTY_CSI;
 
@@ -133,6 +145,10 @@ export class Job {
     stoppedModes: TtyModes | null = null;
     /** Called once when it stops, continues or ends. */
     watchers: (() => void)[] = [];
+    /** GraalJS: running its 'exit' listeners (process.exit there sets the code). */
+    inExitListeners = false;
+    /** GraalJS: what the parent closes once the child ended (a keep-alive handle, pipes it copies). */
+    cleanup: (() => void)[] = [];
 
     constructor(info: ProcessInfo, stdio: Stdio, tty: TTY | null, argv: string[], cwd: string,
         env: Record<string, string | undefined> | null = null) {
@@ -165,7 +181,7 @@ export class Job {
     }
 
     /** CC: the service it runs as (see /rom/lib/internal/services). */
-    get service(): string | undefined { return this.#service; }
+    get service(): string | undefined { return GRAAL ? kernel.info(this.id)?.service ?? this.#service : this.#service; }
     set service(value: string | undefined) {
         this.#service = value;
         kernel.setService(this.id, value);
@@ -183,8 +199,9 @@ export class Job {
 }
 
 
-/** The job of the calling thread: the program it belongs to, or the root job. */
+/** The job of the calling thread: the program it belongs to, or the root job (on GraalJS: this process's). */
 export function current(): Job {
+    if (GRAAL) return self;
     let context = loop.context();
     return context instanceof Job ? context : root;
 }
@@ -218,10 +235,14 @@ export function console(index: number): TTY {
 
 /** The computer's TTY: the first console of the screen, which this module shows from now on. */
 export const terminal = console(0);
-screen.activate();
+// On GraalJS a child process (a context of its own) must not take over the screen again.
+if (!GRAAL || kernel.pid() === 0) screen.activate();
 
 /** The root job: the bios, the OS layer and everything not run as a program. Its stdio is the first console. */
 export const root = new Job(kernel.info(0)!, ttyStdio(terminal), null, ['bash'], '/');
+
+/** GraalJS: the job of this process (a child process makes it from what its parent handed it). */
+const self: Job = GRAAL && kernel.pid() !== 0 ? childJob() : root;
 
 /** The column of the cursor on the calling program's terminal (0 at the start of a line, or for a virtual TTY). */
 export function cursorColumn(): number {
@@ -276,6 +297,14 @@ export function requestExit(code: number): Error {
     let job = current();
     job.exiting = true;
     job.exitRequest = code;
+    if (GRAAL) {
+        // In the 'exit' listeners: the code they end with (childExit).
+        if (job.inExitListeners) {
+            job.exitCode = code;
+            throw exitSignal(code);
+        }
+        internalProcess().exit(code);
+    }
     let signal = exitSignal(code);
     loop.exitContext(signal);
     return signal;
@@ -309,8 +338,10 @@ export function formatError(fallbackFile: string, e: any): string {
     let msg = e?.message ?? String(e);
     let frames = String(e?.stack ?? '').split('\n');
     for (let frame of frames) {
-        let m = /^\s*at (.+?):(\d+)(?: \(.*\))?$/.exec(frame);
-        if (m && m[1] !== 'require-setup.js') return `${m[1]}:${m[2]}: ${msg}`;
+        let m = /^\s*at (.+?):(\d+)(?: \(.*\))?$/.exec(frame)
+            // GraalJS: `at fn (/path/file.js:line:column)` or `at /path/file.js:line:column`.
+            ?? /^\s*at (?:.*? \()?(\/[^():]+):(\d+):\d+\)?$/.exec(frame);
+        if (m && m[1] !== 'require-setup.js' && !m[1]!.startsWith('/rom/os/process.')) return `${m[1]}:${m[2]}: ${msg}`;
     }
     return `${fallbackFile}: ${msg}`;
 }
@@ -360,6 +391,7 @@ export function createJob(stdio: Stdio, argv: string[], cwd: string, options: Jo
 // say when (system.on('processStart' | 'processEnd')). The Jobs of the running processes, by pid:
 
 const table = new Map<number, Job>([[0, root]]);
+if (self !== root) table.set(self.id, self);
 
 /**
  * Tell listeners that `job` started or ended. A listener that throws is reported on the job's stderr: it must not keep
@@ -431,12 +463,15 @@ function notify(job: Job): void {
 
 // The kernel runs a job's signal listeners through this dispatcher, as a strand of the job's thread (they may block),
 // and says when a job stops or continues.
-kernel.onSignal((pid, signal) => {
-    let job = table.get(pid);
-    if (job === undefined) return;
+function dispatchSignal(job: Job, signal: SignalName): void {
     for (let listener of (job.signalListeners[signal] ?? []).slice()) listener(signal, Signal[signal]);
+}
+
+if (!GRAAL) kernel.onSignal((pid, signal) => {
+    let job = table.get(pid);
+    if (job !== undefined) dispatchSignal(job, signal);
 });
-kernel.onStateChange((pid) => {
+if (!GRAAL) kernel.onStateChange((pid) => {
     let job = table.get(pid);
     if (job === undefined) return;
     // Called while the kernel delivers a signal (Ctrl+Z, kill): a failure here is reported, the signal still counts.
@@ -461,8 +496,10 @@ function holdSelf(): void {
 
 /** After a signal: if it stopped the calling program itself, wait until it is continued. */
 function holdIfStopped(): void {
-    let self = current();
-    if (self !== root && kernel.isStopped(self.id)) holdSelf();
+    // On GraalJS the process stops by itself (its context is held at its next host call).
+    if (GRAAL) return;
+    let job = current();
+    if (job !== root && kernel.isStopped(job.id)) holdSelf();
 }
 
 /**
@@ -476,6 +513,26 @@ export function kill(job: Job, signal: SignalName): boolean {
     let sent = kernel.kill(job.id, signal);
     holdIfStopped();
     return sent;
+}
+
+/** Send `signal` to the process `pid` (any running one, not only a job of this process). */
+export function killPid(pid: number, signal: SignalName): boolean {
+    let job = table.get(pid);
+    if (job !== undefined) return kill(job, signal);
+    if (pid === 0) return false;
+    let sent = kernel.kill(pid, signal);
+    holdIfStopped();
+    return sent;
+}
+
+/** Whether a process `pid` is running. */
+export function exists(pid: number): boolean {
+    return kernel.info(pid) !== undefined;
+}
+
+/** Whether a process other than the root is running in the process group `pgid`. */
+export function groupExists(pgid: number): boolean {
+    return kernel.list().some((info) => info.pgid === pgid && info.pid !== 0);
 }
 
 /**
@@ -599,6 +656,10 @@ function body(job: Job, resolved: string, args: string[]): void {
  * waits for it and cleans up: the TTY modes it changed, its stdin listeners, its orphans. wait() waits for it.
  */
 export function start(job: Job, resolved: string, args: string[]): void {
+    if (GRAAL) {
+        startProcess(job, resolved, args);
+        return;
+    }
     table.set(job.id, job);
     kernel.start(job.id);
     try {
@@ -615,6 +676,15 @@ export function start(job: Job, resolved: string, args: string[]): void {
 /** Forget `job`, created with createJob() and never started (its start failed): it gives up its group and session. */
 export function discardJob(job: Job): void {
     if (!table.has(job.id) && job.result === undefined) kernel.exit(job.id);
+}
+
+/** Call `fn` once `job` has ended (at once if it has). */
+export function whenEnded(job: Job, fn: (result: JobResult) => void): void {
+    let check = () => {
+        if (job.result !== undefined) fn(job.result);
+        else job.watchers.push(check);
+    };
+    check();
 }
 
 function supervise(job: Job, resolved: string, args: string[]): void {
@@ -700,8 +770,42 @@ export function waitAll(group: Job[], untilStopped = false): void {
     while (true) {
         let live = group.filter((job) => job.result === undefined);
         if (live.length === 0 || (untilStopped && live.every((job) => job.stopped))) return;
+        if (GRAAL) {
+            // Blocks in the kernel; a signal this process catches runs its listeners and comes back here (null).
+            let statuses = kernel.waitChild();
+            if (statuses !== null) applyStatuses(statuses);
+            continue;
+        }
         unwrap(new Promise<void>((resolve) => { for (let job of live) job.watchers.push(resolve); }));
     }
+}
+
+/** GraalJS: block until a child of this process changed, or one of the native `pipes` became readable. */
+export function waitFor(pipes: number[]): void {
+    let statuses = kernel.waitChild(pipes);
+    if (statuses !== null) applyStatuses(statuses);
+}
+
+/**
+ * Wait once until one of `group` stopped, continued or ended — for code that may be interrupted (the shell's `wait`:
+ * `interrupted` is checked first, and on GraalJS a signal this process catches ends the wait). Returns false if a
+ * signal interrupted it.
+ */
+export function waitOnce(group: Job[], interrupt?: (wake: () => void) => void): boolean {
+    if (GRAAL) {
+        let statuses = kernel.waitChild();
+        if (statuses === null) return false;
+        applyStatuses(statuses);
+        return true;
+    }
+    let live = group.filter((job) => job.result === undefined);
+    if (live.length === 0) return true;
+    let interrupted = false;
+    unwrap(new Promise<void>((resolve) => {
+        interrupt?.(() => { interrupted = true; resolve(); });
+        for (let job of live) job.watchers.push(resolve);
+    }));
+    return !interrupted;
 }
 
 /** Run the program at `resolved` as `job` and wait for it (start() and wait()). */
@@ -794,4 +898,264 @@ export function continueBackground(group: Job[]): void {
     if (live.length === 0) return;
     for (let job of groupMembers(live)) job.background = true;
     killGroup(live[0]!.pgid, 'SIGCONT');
+}
+
+// ── GraalJS: a process per context (Phase 18.5) ──────────────────────────────────
+
+/** One of the streams a parent hands a child process. */
+type StreamDescriptor =
+    | { tty: TtyHandle }
+    | { pipe: PipeHandle }
+    | { file: string; maxSize?: number }
+    | { ignore: true };
+
+/** What a parent hands its child (kernel.start's data). */
+interface ChildData {
+    /** The module to run, and its arguments. */
+    program: string;
+    args: string[];
+    /** The controlling TTY. */
+    tty: TtyHandle | null;
+    stdin: StreamDescriptor;
+    stdout: StreamDescriptor;
+    stderr: StreamDescriptor;
+    /** The environment: the parent's, with the job's own variables. */
+    env: Record<string, string>;
+}
+
+/** The module every child process runs: it makes the child's Job (childJob) and imports the program. */
+const PROCESS_MAIN = '/rom/os/process.js';
+
+function internalProcess(): InternalProcessModule {
+    return require('internal/process') as InternalProcessModule;
+}
+
+function envModule(): typeof import('/rom/lib/env') {
+    return require('/rom/lib/env') as typeof import('/rom/lib/env');
+}
+
+/** The parent's stdin of a child as a descriptor. */
+function describeInput(stream: PipeReadStream): StreamDescriptor {
+    let tty = (stream as PipeReadStream & { nativeTty?: TtyHandle | null }).nativeTty;
+    if (tty !== undefined && tty !== null) return { tty };
+    return { pipe: stream.pipe };
+}
+
+/** An output stream of the parent as a descriptor; `cleanup` collects what to close once the child ended. */
+function describeOutput(stream: OutputStream, fd: 1 | 2, cleanup: (() => void)[]): StreamDescriptor {
+    let tty = (stream as OutputStream & { nativeTty?: TtyHandle }).nativeTty;
+    if (tty !== undefined) return { tty };
+    if (stream instanceof PipeWriteStream) return { pipe: stream.pipe };
+    if (stream instanceof FileWriteStream) {
+        return stream.maxSize === undefined ? { file: stream.path } : { file: stream.path, maxSize: stream.maxSize };
+    }
+    if (stream instanceof NullWriteStream) return { ignore: true };
+    // Any other stream (a program's own object): the child writes to a pipe, which this process copies from.
+    let pipe = createPipe({ owner: () => current().id }, fd);
+    pipe.readable.on('data', (chunk: string) => { stream.write(chunk); });
+    cleanup.push(() => pipe.writable.end());
+    return { pipe: pipe.writable.pipe };
+}
+
+function inputFrom(descriptor: StreamDescriptor): PipeReadStream {
+    if ('tty' in descriptor) return ttyOf(descriptor.tty).stdin;
+    if ('pipe' in descriptor) return new PipeReadStream(descriptor.pipe, { owner: () => current().id });
+    return emptyInput({ owner: () => current().id });
+}
+
+function outputFrom(descriptor: StreamDescriptor, fd: 1 | 2): OutputStream {
+    if ('tty' in descriptor) return fd === 1 ? ttyOf(descriptor.tty).stdout : ttyOf(descriptor.tty).stderr;
+    if ('pipe' in descriptor) {
+        let stream = new PipeWriteStream(descriptor.pipe, fd);
+        // As on Linux: writing to a pipe its reader closed ends the writer (`yes | head`).
+        stream.onBrokenPipe = () => { kernel.kill(kernel.pid(), 'SIGPIPE'); };
+        return stream;
+    }
+    if ('file' in descriptor) return new FileWriteStream(descriptor.file, { flags: 'a', maxSize: descriptor.maxSize }, fd);
+    return discardOutput(fd);
+}
+
+/** The Job of this child process, from what its parent handed it. */
+function childJob(): Job {
+    let data = kernel.startData() as ChildData | null | undefined;
+    let info = kernel.info(kernel.pid())!;
+    if (data == null || typeof data !== 'object' || typeof data.program !== 'string') {
+        // A process started without the ROM's data (internal/kernel used directly): the first console.
+        return new Job(info, ttyStdio(terminal), null, [...info.argv], info.cwd);
+    }
+    // Nulls do not survive the trip through the kernel (they arrive as undefined).
+    let tty = data.tty == null ? null : ttyOf(data.tty);
+    let stdio: Stdio = { stdin: inputFrom(data.stdin), stdout: outputFrom(data.stdout, 1), stderr: outputFrom(data.stderr, 2) };
+    return new Job(info, stdio, tty, [...info.argv], info.cwd);
+}
+
+/** Whether this process listens to `cc:child` (once it started a child). */
+let reaping = false;
+
+function reapAll(): void {
+    applyStatuses(kernel.reap());
+}
+
+/** Start `job` as a process of its own: the child imports `resolved` and calls its main(args, cwd). */
+function startProcess(job: Job, resolved: string, args: string[]): void {
+    let cleanup: (() => void)[] = [];
+    let data: ChildData;
+    try {
+        let env: Record<string, string> = {};
+        for (let [name, value] of Object.entries({ ...envModule().all(), ...current().env, ...job.env })) {
+            if (value !== undefined) env[name] = value;
+        }
+        let stdout = describeOutput(job.stdout, 1, cleanup);
+        data = {
+            program: resolved, args, tty: job.tty?.handle ?? null, env,
+            stdin: describeInput(job.stdin),
+            stdout,
+            stderr: job.stderr === job.stdout ? stdout : describeOutput(job.stderr, 2, cleanup),
+        };
+    } catch (error: unknown) {
+        for (let fn of cleanup) fn();
+        throw error;
+    }
+    table.set(job.id, job);
+    try {
+        if (ownsTerminal(job)) takeTerminal(job);
+        if (!reaping) {
+            reaping = true;
+            events.on('cc:child', reapAll);
+        }
+        // What the child's runtime writes itself (an error before its streams exist) goes to its stdout / stderr too.
+        kernel.start(job.id, {
+            program: PROCESS_MAIN, env: data.env, data,
+            stdout: nativeSink(data.stdout, 1), stderr: nativeSink(data.stderr, 2),
+        });
+    } catch (error: unknown) {
+        for (let fn of cleanup) fn();
+        if (job.savedModes !== null && job.tty !== null) applyModes(job.tty, job.savedModes);
+        table.delete(job.id);
+        kernel.exit(job.id);
+        job.result = { code: 1, error };
+        notify(job);
+        throw error;
+    }
+    // A running child keeps this process alive, as in Node.
+    let handle = loop.handle();
+    cleanup.push(() => loop.handleClose(handle));
+    job.cleanup = cleanup;
+}
+
+/** The native stream behind a descriptor, for the child's runtime ('inherit': the parent's). */
+function nativeSink(descriptor: StreamDescriptor, fd: 1 | 2): PipeHandle | 'inherit' | 'ignore' {
+    if ('tty' in descriptor) return fd === 1 ? descriptor.tty.getStdout() : descriptor.tty.getStderr();
+    if ('pipe' in descriptor) return descriptor.pipe;
+    return 'ignore' in descriptor ? 'ignore' : 'inherit';
+}
+
+/** The message of a signal that ended a process ("Terminated"). */
+function signalMessage(signal: SignalName): string {
+    return kernel.signals().find((info) => info.name === signal)?.message ?? signal;
+}
+
+/** Apply the state changes the kernel reported for this process's children. */
+function applyStatuses(statuses: readonly KernelChildStatus[]): void {
+    for (let status of statuses) {
+        let job = table.get(status.pid);
+        if (job === undefined || job === self) continue;
+        // A Java null (no signal) arrives as null.
+        let signal = status.signal ?? undefined;
+        if (status.state !== 'exited') {
+            notify(job);
+            continue;
+        }
+        let result: JobResult = signal !== undefined
+            ? { code: status.code, signal, error: new Error(signalMessage(signal)) }
+            : { code: status.code };
+        if (ownsTerminal(job)) {
+            resetModes(job.tty);
+            if (job.savedModes !== null && job.stoppedModes === null) applyModes(job.tty, job.savedModes);
+        }
+        // The child reports its own failure; one a signal ended is reported here (not SIGINT: the TTY shows ^C).
+        if (result.signal !== undefined && result.signal !== 'SIGINT' && result.signal !== 'SIGPIPE') {
+            try {
+                if (job.stderr.isTTY && (job.tty?.cursorColumn() ?? 0) > 0) job.stderr.write('\n');
+                job.stderr.write(signalMessage(result.signal) + '\n');
+            } catch {
+                // Its stderr is gone (a closed pipe): nothing to report to.
+            }
+        }
+        table.delete(job.id);
+        job.result = result;
+        for (let fn of job.cleanup.splice(0)) fn();
+        notify(job);
+    }
+}
+
+/**
+ * GraalJS: run this child process's program (called by /rom/os/process): its 'exit' and signal listeners, and the
+ * report of its failure, are this module's.
+ */
+export async function runChild(): Promise<void> {
+    let job = self;
+    let data = kernel.startData() as ChildData | null;
+    if (job === root || data == null) throw new Error('not a child process');
+    let program = data.program;
+    let env = envModule();
+    for (let [name, value] of Object.entries(data.env)) env.set(name, value);
+    internalProcess().setHooks({
+        exit: (code) => childExit(job, code),
+        signal: (name) => dispatchSignal(job, name),
+        uncaught: (error) => childFailed(job, program, error),
+    });
+    // The process stays alive while the program loads (its top-level await included).
+    let handle = loop.handle();
+    let mod: { main?: unknown; default?: unknown };
+    try {
+        // Not `import()`: this module is compiled for Rhino too, which cannot parse it.
+        mod = await internalProcess().importModule(program) as { main?: unknown; default?: unknown };
+    } finally {
+        loop.handleClose(handle);
+    }
+    let main = typeof mod.main === 'function' ? mod.main
+        : mod.default !== null && (typeof mod.default === 'object' || typeof mod.default === 'function')
+            ? (mod.default as { main?: unknown }).main : undefined;
+    if (typeof main !== 'function') return;
+    let result: unknown = main(data.args, job.cwd);
+    if (isThenable(result)) result.then(undefined, (error: unknown) => internalProcess().fail(error));
+}
+
+/** The child's uncaught error: reported on its stderr, after the terminal modes it left on (as supervise() does). */
+function childFailed(job: Job, program: string, error: unknown): void {
+    if (exitCodeOf(error) !== undefined) return;
+    job.failure = { error };
+    if (ownsTerminal(job)) resetModes(job.tty);
+    if (job.stderr.isTTY && (job.tty?.cursorColumn() ?? 0) > 0) job.stderr.write('\n');
+    job.stderr.write(formatError(program, error) + '\n');
+}
+
+/** The child ends with `code` (undefined: its natural end): its 'exit' listeners run; the final code. */
+function childExit(job: Job, code: number | undefined): number {
+    let result = code ?? job.exitCode ?? 0;
+    let listeners = job.exitListeners;
+    job.exitListeners = [];
+    job.exitCode = result;
+    job.inExitListeners = true;
+    try {
+        for (let listener of listeners) listener(result);
+        result = job.exitCode ?? result;
+    } catch (error: unknown) {
+        let exit = exitCodeOf(error);
+        if (exit !== undefined) {
+            result = exit ?? job.exitCode ?? result;
+        } else {
+            job.stderr.write(formatError('<exit listener>', error) + '\n');
+            result = 1;
+        }
+    } finally {
+        job.inExitListeners = false;
+    }
+    // As on Rhino, where they are threads of the job: its children of its own session end with it (not detached ones,
+    // services, or programs on another TTY's session).
+    for (let child of table.values()) {
+        if (child !== job && child.ppid === job.id && child.sid === job.sid && child.result === undefined) kill(child, 'SIGKILL');
+    }
+    return result;
 }

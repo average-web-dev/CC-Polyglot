@@ -9,6 +9,8 @@ import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
@@ -48,18 +50,26 @@ public final class TerminalHarness implements AutoCloseable {
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup) {
+        this(mount, bios, width, height, colour, setup, null);
+    }
+
+    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
+                            Consumer<Computer> setup, IMachine.@Nullable Factory factory) {
+        var biosPath = (factory == null ? MachineEngines.RHINO_ROM : factory.romDirectory()) + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var environment = new BasicEnvironment(mount) {
             @Override
             public InputStream createResourceFile(String domain, String subPath) {
-                if (bios != null && subPath.equals("js/bios.js")) {
+                if (bios != null && subPath.equals(biosPath)) {
                     return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
                 }
                 return super.createResourceFile(domain, subPath);
             }
         };
-        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).build();
+        var builder = ComputerContext.builder(environment).mainThreadScheduler(mainThread);
+        if (factory != null) builder.machineFactory(factory);
+        context = builder.build();
         computer = new Computer(context, environment, terminal, 0);
         input = new EventComputerInput(computer);
         computer.addApi(probe);
@@ -82,6 +92,12 @@ public final class TerminalHarness implements AutoCloseable {
     public static TerminalHarness boot(MemoryMount mount, int width, int height) {
         return new TerminalHarness(mount, null, width, height, true, x -> {
         });
+    }
+
+    /** Boot GraalJS's build of the real bios (→ /rom/os → bash) on GraalJS, a context per process (Phase 18.5). */
+    public static TerminalHarness bootGraal(MemoryMount mount) {
+        return new TerminalHarness(mount, null, 51, 19, true, x -> {
+        }, MachineEngines.byName(MachineEngines.GRAALJS));
     }
 
     /** Boot a custom bios, with the ROM mounted. */

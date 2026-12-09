@@ -253,7 +253,7 @@ class GraalJSModulesTest {
     @Disabled("""
         require(esm) does not throw a module's evaluation error: GraalJS's nested Context.eval of a module returns the
         namespace and throws the error later, in a promise job (GraalJSEvaluator's TopLevelAwaitRejectedRootNode), where
-        it ends the process as an uncaught error. A fix belongs to the engine work after Phase 18.4.""")
+        it ends the process as an uncaught error. Still open after Phase 18.5 (JS_MIGRATION.md, remaining differences).""")
     void a_module_that_throws_fails_each_require_of_it() throws Exception {
         var root = new MemoryMount()
             .addFile("home/throws.mjs", "export const x = 1; throw new TypeError('boom');")

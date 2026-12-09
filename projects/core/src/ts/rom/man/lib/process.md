@@ -11,6 +11,9 @@ The running program, as in Node: the global `process` (also `import proc from 'p
 On a TTY, `stdout.columns` / `rows` give the size; `stdin.setRawMode(true)` delivers keys one by one
 (`'keydown'` events). Drawing and colours: the `term` module.
 
+On GraalJS every program is a process of its own: `env` is the program's own copy (a child gets a copy at its
+start), and a top-level `await` keeps the program alive until it settles.
+
 ## See also
 
 `child_process`, `tty`, `term`, `system`.

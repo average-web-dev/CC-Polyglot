@@ -15,6 +15,7 @@
 // listeners, waiters or hosted names.
 
 import loop from 'internal/loop';
+import { GRAAL } from '/rom/lib/internal/engine';
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import { BROADCAST, createSocket, Socket } from '/rom/lib/dgram';
 import type { RemoteInfo } from '/rom/lib/dgram';
@@ -124,7 +125,8 @@ const states = new WeakMap<object, State>();
 const SHARED = {};
 
 export function state(): State {
-    let key = (loop.context() ?? SHARED) as object;
+    // GraalJS: a context per process, so one socket per process (Rhino: per program, keyed by its job context).
+    let key = (GRAAL ? SHARED : loop.context() ?? SHARED) as object;
     let found = states.get(key);
     if (found === undefined) {
         found = new State();
