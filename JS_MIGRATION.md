@@ -2003,10 +2003,16 @@ night run (2026-12-09), to review** — each the recommended option:
     every stop sleeps out its timeout (1 s per `ComputerBootstrap` test). Signalling it made the tests run back to back,
     while the last computer's GraalJS contexts were still being closed, and both tests failed twice in a row on Linux:
     reverted; the 1 s between tests stays for now.
-  - **Open (to review): the root's watchdog on a cold start.** The same can happen to the first GraalJS computer of a
-    cold, busy server (the OS's boot imports in one task). Options: count the root's CPU time instead of wall time
-    (virtual threads give none; it would need the carrier's), a longer budget for the root's first task (the boot), or
-    a warm-up of the shared `Engine` with the ROM when the mod starts. Until then a failure shows the screen.
+  - **Fixed: the root's boot has its own budget** (decided during the night run (2026-12-09), to review). The root's
+    work that began before the OS is up (`internal/kernel.endBoot()`, root only, called by the OS's init when it hands
+    off to the shells; `Kernel.bootingAt`) may hold the CPU for `GraalWatchdog.BOOT_TIMEOUT` (60 s, then the usual
+    1.5 s to the hard abort) instead of 7 s. Without an OS (a test bios) the root boots as long as it runs. The root runs
+    only the bios and the OS, so no program gains time. Not chosen: CPU time instead of wall time (virtual threads have
+    no reliable CPU clock), warming the shared `Engine` with the ROM at mod start (costs every server start and memory
+    for a computer that may never boot; still possible later). Child processes keep 7 s: a cold `bash` start is far
+    below that. `GraalJSMachineTest.a_slow_module_load_during_the_boot_is_not_cut_short` reproduces it (a module whose
+    file takes 600 ms to open, watchdog soft limit 100 ms) and fails without the budget; the tests next to it check
+    that work after `endBoot` and the boot itself still have limits.
 - **`RomCache` keys by the ROM mount serving a path** (`FileSystem.romMounts()`, an immutable snapshot by location):
   several ROM mounts may lie inside `/rom` (the test API mounts `rom/lib/test`), so caching every `rom/…` path under
   the main ROM's mount could mix up files of different mounts.

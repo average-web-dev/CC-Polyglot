@@ -312,7 +312,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   kernel through the native `internal/kernel` (`spawn`, `start`, `attach`, `exit`, `info`, `list`, `kill`,
   `killGroup`, `foreground`, …; types `kernel.d.ts`); `internal/tty`'s `Job` keeps the program's own JS state
   (streams, listeners, TTY modes, waiters) and reads / writes its table fields through it. `CpuPermit` (one holder per
-  computer, fair) and `Watchdog` (soft `interrupt`, hard `close` of only the holder) are tested but, on Rhino, held
+  computer, fair) and `Watchdog` (on GraalJS the root's work before the OS's `endBoot()` gets 60 s instead of 7 s:
+  `GraalWatchdog.BOOT_TIMEOUT`) (soft `interrupt`, hard `close` of only the holder) are tested but, on Rhino, held
   around each event by the root and replaced by `TimeoutState`; they run per process from 18.2 on. **Processes share no
   objects:** a queued native event is converted once per listening process, and `system.emit` / `system/promises.emit`
   / `fireNow` hand listeners of another process a structured clone of the arguments (`internal/kernel.setCloner`, the

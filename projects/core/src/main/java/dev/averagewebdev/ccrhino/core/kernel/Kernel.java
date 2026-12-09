@@ -84,6 +84,7 @@ public final class Kernel {
     private final CpuPermit permit = new CpuPermit();
     private int nextPid = 1;
     private boolean signalsHandled;
+    private long bootEnded = -1;
     private @Nullable IntConsumer stateListener;
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
@@ -463,6 +464,22 @@ public final class Kernel {
     /** From now on Ctrl+C and Ctrl+Z are signals for a TTY's foreground group (the OS calls it at boot). */
     public synchronized void handleSignals() {
         signalsHandled = true;
+    }
+
+    /**
+     * Called by the OS once it is up (its services started, the first shell spawned). Until then the root boots: the
+     * engine may give its work a longer time budget, as loading the ROM on a cold JVM may take a while.
+     */
+    public synchronized void endBoot() {
+        if (bootEnded < 0) bootEnded = System.nanoTime();
+    }
+
+    /**
+     * Whether work of the root that began at {@code since} ({@link System#nanoTime}) belongs to the boot: it began
+     * before {@link #endBoot}. Without an OS (a test bios) the root boots as long as it runs.
+     */
+    public synchronized boolean bootingAt(long since) {
+        return bootEnded < 0 || since - bootEnded < 0;
     }
 
     /** Whether the OS handles Ctrl+C itself (otherwise the engine makes blocked calls throw "Terminated"). */

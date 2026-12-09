@@ -554,6 +554,11 @@ export function handleSignals(): void {
     kernel.handleSignals();
 }
 
+/** Called by the OS (init) once it is up: the root's work is no longer part of the boot (its time budget, GraalJS). */
+export function endBoot(): void {
+    kernel.endBoot();
+}
+
 // ── Starting and waiting ─────────────────────────────────────────────────────────
 
 /** Whether `job` reads its controlling TTY (so it gets a fresh stdin, and the TTY's modes are restored after it). */

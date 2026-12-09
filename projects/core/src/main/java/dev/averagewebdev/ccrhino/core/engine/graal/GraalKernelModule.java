@@ -143,6 +143,11 @@ final class GraalKernelModule {
             kernel.handleSignals();
             return MethodResult.of();
         });
+        methods.put("endBoot", (target, context, args) -> {
+            if (!process.isRoot()) throw denied("endBoot", "the kernel");
+            kernel.endBoot();
+            return MethodResult.of();
+        });
         methods.put("signals", (target, context, args) -> {
             var signals = new ArrayList<Map<String, Object>>();
             for (var signal : Signal.values()) {
