@@ -390,6 +390,41 @@ assert(clean.energy > 1000, 'refuelled from the lava');
     assert(points >= 40, `restarted at ${points} points`);
 }
 
+{
+    // The gametest's world (Turtle_Programs_Test.Stripmine, length 4, two tunnels), restarted after every action: a
+    // small block of stone with air around it, bedrock two below the start.
+    let gametestWorld = () => {
+        let w = new World();
+        for (let x = -2; x <= 6; x++) for (let y = -1; y <= 4; y++) for (let z = -1; z <= 6; z++) w.set(...W(x, y, z), 'minecraft:stone');
+        for (let x = -2; x <= 6; x++) for (let z = -1; z <= 6; z++) w.set(...W(x, -2, z), 'minecraft:bedrock');
+        w.set(...W(0, 0, 0), null);
+        w.set(...W(0, 0, -1), 'minecraft:chest');
+        w.set(...W(0, 0, 2), 'minecraft:dirt');
+        w.set(...W(-1, 0, 2), 'minecraft:iron_ore');
+        w.set(...W(1, 0, 3), 'minecraft:iron_ore');
+        w.set(...W(1, -1, 3), 'minecraft:iron_ore');
+        return w;
+    };
+    let options = { ...OPTIONS, length: 4, tunnels: 2 };
+    let reference = gametestWorld();
+    eq(runJob(reference, options).outcome.message, 'Done: 2 tunnels, 3 ore blocks', 'the gametest job');
+    let expected = snapshot(reference);
+    for (let at = 1; at <= reference.actions; at++) {
+        for (let before of [false, true]) {
+            let w = gametestWorld();
+            w.crashAt = at;
+            w.crashBefore = before;
+            let result = runJob(w, options);
+            if (result.outcome.kind !== 'done') {
+                let { pos, phase, frames, lastMove, lost, tunnel, reach, heading } = result.state;
+                assert(false, `gametest world, restart at action ${at}${before ? ' (before it)' : ''}: ${result.outcome.message}; `
+                    + JSON.stringify({ pos, phase, frames, lastMove, lost, tunnel, reach, heading }));
+            }
+            eq(snapshot(w), expected, `gametest world, restart at action ${at}${before ? ' (before it)' : ''}`);
+        }
+    }
+}
+
 // ── Stopping early ────────────────────────────────────────────────────────────────
 
 {
