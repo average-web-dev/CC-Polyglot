@@ -85,26 +85,31 @@ const ATTACKS: Record<Direction, (t: TurtleModule) => Result> = {
     forward: (t) => t.attack(), up: (t) => t.attackUp(), down: (t) => t.attackDown(),
 };
 
+/** Waits `ticks` game ticks (system.sleep; tests pass something faster). */
+export type Wait = (ticks: number) => void;
+
+const sleep: Wait = (ticks) => system.sleep(ticks);
+
 /**
  * Clear the block in `direction` (if there is one). Throws `Stop` for bedrock; an obstacle that cannot be dug
  * (a mob, an entity) is left to the move's retries.
  */
-export function clear(turtle: TurtleModule, direction: Direction): void {
+export function clear(turtle: TurtleModule, direction: Direction, wait: Wait = sleep): void {
     for (let tries = 0; tries < MOVE_RETRIES && DETECTS[direction](turtle); tries++) {
         let result = DIGS[direction](turtle);
         if (!result.success && isUnbreakable(result.reason)) throw new Stop('reached bedrock', true);
         if (!result.success) throw new Stop(result.reason);
         // Gravel and sand above the hole turn into a falling block a couple of ticks later and fall for a few more:
         // detect() is free right after the dig, but not for long.
-        if (direction !== 'down') system.sleep(FALL_TICKS);
+        if (direction !== 'down') wait(FALL_TICKS);
     }
 }
 
 /** Move one block, digging whatever is in the way (and fighting what stands there). Throws `Stop` if it cannot. */
-export function move(turtle: TurtleModule, direction: Direction): void {
+export function move(turtle: TurtleModule, direction: Direction, wait: Wait = sleep): void {
     let last = '';
     for (let tries = 0; tries < MOVE_RETRIES; tries++) {
-        clear(turtle, direction);
+        clear(turtle, direction, wait);
         let result = MOVES[direction](turtle);
         if (result.success) return;
         last = result.reason;

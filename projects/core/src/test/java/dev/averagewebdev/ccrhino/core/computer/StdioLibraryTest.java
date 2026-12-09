@@ -221,6 +221,12 @@ class StdioLibraryTest {
         run("repl.js");
     }
 
+    /** stripmine against a simulated world: pattern, veins, junk, fluids, unloading, resuming after restarts. */
+    @Test
+    void stripmine() {
+        run("stripmine.js");
+    }
+
     /** The rules of the games (worm, falling, paint), without a terminal. */
     @Test
     void games() {

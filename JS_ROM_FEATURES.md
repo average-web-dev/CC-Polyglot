@@ -248,6 +248,19 @@ that dig and fight, `Stop`), `internal/equip.ts`.
     right), layer by layer from the one below the turtle down to bedrock. Empties the inventory into the chest
     behind the start when no slot is free and at the end, burns fuel items, keeps the fuel for the way home and goes
     home when it is done, at bedrock (a normal end), on low fuel or when the chest is full (exit code 1).
+  - `stripmine [--length n] [--tunnels n | --no-end] [--spacing dx] [--rise dy] [--height h] [--width n] [--down]
+    [--left] [--ore tag]… [--junk tag]… [--no-veins] [--no-autostart]`, `stripmine --resume | --reset`: 1×1 tunnels
+    ahead from a face, column c at `c × spacing` to the side and `(c × rise) mod height` up (default 2 / 2 / 4: the
+    crosses the turtle sees do not overlap and every unseen block has seen neighbours on all four sides; 1 / 2 / 5 sees
+    everything); `width` tunnels make a band, the next band lies `height` above (`--down`: below) and is worked back
+    towards the start. At every tunnel block it inspects up, down, left and right; ores (block tags / ids, default
+    `c:ores`) are mined and their veins followed. Junk (item tags / ids) is dropped at once, one stack of a non-falling
+    junk block is kept to seal water and lava beside the tunnel; lava sources become fuel with an empty bucket. It
+    goes to the chest behind the start only when it comes out of a tunnel nearly full (or has no room in one), at
+    the end, on low fuel or bedrock. Restart-proof: the state is saved in `/var/lib/stripmine` after every move (moves
+    journaled and checked against the fuel, or GPS without fuel use; the heading kept by the job, turns journaled too, a turn cut short by a restart resolved by detecting the four sides against the known dug blocks, else `--resume --facing-ahead`), and a service unit
+    `stripmine` (registered through `service`, disabled when the job ends or stops) resumes it at boot on the first
+    console (`--console 1`). Ctrl+C stops it until `--resume`.
   - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
 - **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
