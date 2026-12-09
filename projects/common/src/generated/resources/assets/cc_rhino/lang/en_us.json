@@ -92,6 +92,8 @@
   "gui.cc_rhino.config.execution.advanced_consoles.tooltip": "The number of virtual consoles on the screen of an advanced computer (switched\nwith Alt+1 ... Alt+9). Normal computers always have one.",
   "gui.cc_rhino.config.execution.computer_threads": "Computer threads",
   "gui.cc_rhino.config.execution.computer_threads.tooltip": "Set the number of threads computers can run on. A higher number means more\ncomputers can run at once, but may induce lag. Please note that some mods may\nnot work with a thread count higher than 1. Use with caution.",
+  "gui.cc_rhino.config.execution.default_engine": "Default JavaScript engine",
+  "gui.cc_rhino.config.execution.default_engine.tooltip": "The JavaScript engine computers boot with unless they chose one themselves\n(the \"engine\" program, or /ccrhino engine): \"graaljs\", the only one left\n(Rhino was removed; \"rhino\" boots GraalJS). The JVM property -Dcc-rhino.engine\noverrides it.",
   "gui.cc_rhino.config.execution.js_max_array_buffer_size": "Maximum JavaScript ArrayBuffer size",
   "gui.cc_rhino.config.execution.js_max_array_buffer_size.tooltip": "The maximum size in bytes of a JavaScript ArrayBuffer (including the buffers\nbehind typed arrays). Larger buffers throw a catchable RangeError.",
   "gui.cc_rhino.config.execution.js_max_stack_depth": "Maximum JavaScript call depth",
