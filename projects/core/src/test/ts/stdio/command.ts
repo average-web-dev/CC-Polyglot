@@ -7,7 +7,6 @@
 import * as prelude from './prelude';
 import util from 'util';
 import { defineCommand, parseArgs, types, MIMEType } from 'util';
-import asyncMod from 'async';
 
 const eq = prelude.eq, throws = prelude.throws, matches = prelude.matches;
 const json = (value: unknown) => JSON.stringify(value);
@@ -260,6 +259,6 @@ eq(json(tool.complete(['start', 'alpha'], '')), json([]));
 throws(() => defineCommand({ options: { x: { type: 'float' as any } } }), 'ERR_INVALID_ARG_VALUE');
 throws(() => defineCommand({ positionals: [{ name: 'a', variadic: true }, { name: 'b' }] }), 'ERR_INVALID_ARG_VALUE');
 
-asyncMod.unwrap(new Promise((resolve) => setTimeout(resolve, 1)));
+await new Promise((resolve) => setTimeout(resolve, 1));
 eq(json(results), json(['ok null 7', 'falsy ERR_FALSY_VALUE_REJECTION null']));
 eq(abortedDone, true);

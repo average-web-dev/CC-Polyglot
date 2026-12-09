@@ -6,7 +6,6 @@
 // wrappers around the native `internal/<name>` modules. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import EventEmitter, { once, on, errorMonitor } from 'events';
 import os from 'os';
 import path from 'path';
@@ -52,29 +51,29 @@ EventEmitter.defaultMaxListeners = 10;
 const emitter = new EventEmitter();
 const next = once(emitter, 'ready');
 emitter.emit('ready', 1, 'a');
-same(asyncMod.unwrap(next), [1, 'a']);
+same((await next), [1, 'a']);
 eq(emitter.listenerCount('ready'), 0, 'once removes its listener');
 eq(emitter.listenerCount('error'), 0, '… and its error listener');
 
 const failing = once(emitter, 'ready');
 emitter.emit('error', new Error('bad'));
 let failure: Error | undefined;
-asyncMod.unwrap(failing.then(() => undefined, (e: Error) => { failure = e; }));
+await failing.then(() => undefined, (e: Error) => { failure = e; });
 eq(failure?.message, 'bad');
 
 // on(): an async iterator of every event, queued while not consumed.
 const lines = on(emitter, 'line');
 emitter.emit('line', 'one');
 emitter.emit('line', 'two');
-same(asyncMod.unwrap(lines.next()), { value: ['one'], done: false });
-same(asyncMod.unwrap(lines.next()), { value: ['two'], done: false });
+same((await lines.next()), { value: ['one'], done: false });
+same((await lines.next()), { value: ['two'], done: false });
 const pending = lines.next();
 emitter.emit('line', 'three');
-same(asyncMod.unwrap(pending), { value: ['three'], done: false });
-same(asyncMod.unwrap(lines.return!()), { done: true });
+same((await pending), { value: ['three'], done: false });
+same((await lines.return!()), { done: true });
 eq(emitter.listenerCount('line'), 0, 'return() removes the listener');
 
-const collected = asyncMod.unwrap((async () => {
+const collected = (await (async () => {
     let got: string[] = [];
     const source = new EventEmitter();
     setImmediate(() => { source.emit('item', 'x'); source.emit('item', 'y'); source.emit('end'); });
@@ -103,7 +102,7 @@ throws(() => system.on('x', 'nope' as never), 'ERR_INVALID_ARG_TYPE');
 
 // Native events arrive through system.on.
 const timerId = system.startTimer(0);
-const fired = asyncMod.unwrap(new Promise<number>((resolve) => {
+const fired = (await new Promise<number>((resolve) => {
     const onTimer = (id: number): void => {
         if (id !== timerId) return;
         system.off('timer', onTimer);
@@ -221,23 +220,25 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// The helper modules compiled code shares with the ROM are frozen.
+// The helper module compiled code shares with the ROM is frozen.
 eq(Object.isFrozen(require('babel-helpers')), true, 'babel-helpers frozen');
-eq(Object.isFrozen(require('tslib')), true, 'tslib frozen');
 
-// Errors name the public module, not internal/<name>.
-const blocking = asyncMod.unwrap((async () => {
-    try {
-        system.sleep(1);
-    } catch (e) {
-        return (e as Error).message;
-    }
-    return 'no error';
-})());
-matches(blocking, /^system\.sleep blocks .*require\('system\/promises'\)/, 'blocking error');
+// A native function checks its arguments. Rhino names the public module (not internal/<name>) where it can, but not
+// inside async code, which this module's top level is (a top-level await); GraalJS's native errors name no function.
+matches(throws(() => (system as any).startTimer('soon')).message, /^(system\.startTimer: )?bad argument #1\b/, 'native error');
 
 // The promise flavours work through the wrappers.
-eq(typeof asyncMod.unwrap(require('fs/promises').readFile('/test.js', 'utf8')), 'string');
+eq(typeof (await require('fs/promises').readFile('/test.js', 'utf8')), 'string');
 eq(require('fs/promises').constants.F_OK, 0);
 eq(require('fs').constants, fs.constants);
 eq(require('node:fs'), fs);
+
+// The callback forms (Rhino: the native module's; GraalJS: built on the promise forms by the ROM's fs).
+let calls: string[] = [];
+await new Promise<void>((resolve) => fs.mkdir('/cb', { recursive: true }, (err) => { calls.push('mkdir ' + err); resolve(); }));
+await new Promise<void>((resolve) => fs.writeFile('/cb/a.txt', 'hi', (err) => { calls.push('writeFile ' + err); resolve(); }));
+await new Promise<void>((resolve) => fs.readFile('/cb/a.txt', 'utf8', (err, data) => { calls.push(`readFile ${err} ${data}`); resolve(); }));
+await new Promise<void>((resolve) => fs.readFile('/cb/missing', (err) => { calls.push('missing ' + (err as { code?: string })?.code); resolve(); }));
+await new Promise<void>((resolve) => fs.exists('/cb/a.txt', (exists) => { calls.push('exists ' + exists); resolve(); }));
+eq(calls.join(), 'mkdir null,writeFile null,readFile null hi,missing ENOENT,exists true');
+matches(throws(() => (fs.readFile as (path: string) => void)('/cb/a.txt')).message, /"cb" argument must be of type function/, 'no callback');

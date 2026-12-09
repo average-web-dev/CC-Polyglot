@@ -6,7 +6,6 @@
 // (system.emit across programs passes structured clones, within a program references). Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import fs from 'fs';
 import system, { Signal } from 'system';
 import { spawn, type ChildProcess } from 'child_process';
@@ -17,12 +16,13 @@ const { eq, throws } = prelude;
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 const kernel = requireInternal('internal/kernel') as KernelModule;
+const GRAAL = kernel.engine() === 'graaljs';
 
-function waitExit(child: ChildProcess): number | null {
-    return asyncMod.unwrap(new Promise<number | null>((resolve) => {
+async function waitExit(child: ChildProcess): Promise<number | null> {
+    return new Promise<number | null>((resolve) => {
         if (child.exitCode !== null || child.signalCode !== null) resolve(child.exitCode);
         else child.on('exit', (code: number | null) => resolve(code));
-    })) as number | null;
+    });
 }
 
 // ── The signal table is the kernel's, and system.Signal matches it ──────────────────────────────────────────────
@@ -32,15 +32,17 @@ eq(signals.map((s) => s.name + '=' + s.number).join(),
     Object.entries(Signal).map(([name, number]) => name + '=' + number).join(), 'system.Signal is the kernel\'s table');
 eq(signals.filter((s) => !s.catchable).map((s) => s.name).join(), 'SIGKILL,SIGSTOP');
 eq(signals.find((s) => s.name === 'SIGTERM')?.message, 'Terminated');
-eq(kernel.signalOf(new Error('x')), undefined);
+// Rhino's end signals are errors thrown in a job's thread; a GraalJS process ends instead.
+if (!GRAAL) eq(kernel.signalOf(new Error('x')), undefined);
 eq(throws(() => kernel.kill(1, 'SIGWINCH' as SignalName)).message, 'Unknown signal: SIGWINCH');
 
 // ── The process table ─────────────────────────────────────────────────────────────────────────────────────────
 
 eq(kernel.self(), 0, 'the test runs as the root process');
 let root = kernel.info(0)!;
-eq(Object.isFrozen(root), true, 'a frozen snapshot');
-eq(Object.isFrozen(root.argv), true);
+// A frozen snapshot on Rhino; GraalJS hands out a plain copy (decided in 18.7a).
+if (!GRAAL) eq(Object.isFrozen(root), true, 'a frozen snapshot');
+if (!GRAAL) eq(Object.isFrozen(root.argv), true);
 eq(root.tty, null);
 eq('service' in root, false, 'service only for services');
 eq(kernel.kill(0, 'SIGKILL'), false, 'the root cannot be signalled');
@@ -64,7 +66,7 @@ system.emit('k_same', mine);
 check('seen', mine.seen === true);
 
 // To another program (the test, pid 0): a copy, made before any listener runs.
-var shared = { list: [1, 2], bytes: new Uint8Array([7, 8]), when: new Date(5), map: new Map([['k', 'v']]) };
+var shared = { list: [1, 2, null], bytes: new Uint8Array([7, 8]), when: new Date(5), map: new Map([['k', 'v']]), none: null };
 shared.self = shared;
 system.emit('k_cross', shared);
 check('untouched', shared.touched === undefined);
@@ -89,20 +91,22 @@ system.emit('k_once', { n: 2 });
 // system/promises.emit clones first too: no listener ran, not even this program's own.
 var ownRan = false;
 system.on('k_promised', function () { ownRan = true; });
-try {
-    require('async').unwrap(require('system/promises').emit('k_promised', { f: function () {} }));
+// A plain CommonJS program (no top-level await): the promise is chained.
+require('system/promises').emit('k_promised', { f: function () {} }).then(function () {
     check('promised', 'no error');
-} catch (e) {
+}, function (e) {
     check('promised', e.name);
-}
-check('ownRan', ownRan);
+}).then(function () {
+    check('ownRan', ownRan);
 
-// The test emits to this program: it gets a copy too.
-system.on('k_down', function (o) {
-    o.mutated = true;
-    check('down', o.value);
-    fs.writeFileSync('/progs/emitter.out', results.join('\\n'));
-    process.exit(0);
+    // The test emits to this program: it gets a copy too.
+    system.on('k_down', function (o) {
+        o.mutated = true;
+        check('down', o.value);
+        fs.writeFileSync('/progs/emitter.out', results.join('\\n'));
+        process.exit(0);
+    });
+    system.emit('k_ready');
 });
 setTimeout(function () {}, 100000);
 `);
@@ -118,19 +122,27 @@ system.once('k_once' as any, (o: any) => { onceGot.push(o); });
 let promised = 0;
 system.on('k_promised' as any, () => { promised++; });
 
+let ready = false;
+system.on('k_ready' as any, () => { ready = true; });
 let child = spawn('/progs/emitter.js', [], { stdio: 'ignore' });
-system.sleep(2);
+await prelude.until(() => ready);
 eq(received.length, 1, 'one clonable event reached the test');
 let copy = received[0];
-eq(copy.list.join(), '1,2');
+eq(copy.list.length, 3);
+eq(copy.list[2], null, 'null stays null in a clone');
+eq(copy.none, null, 'a property holding null stays');
 eq(copy.bytes instanceof Uint8Array && copy.bytes.join(), '7,8');
-eq(copy.when instanceof Date && copy.when.getTime(), 5);
-eq(copy.map instanceof Map && copy.map.get('k'), 'v');
+// Between GraalJS processes a clone goes through Java tables: a Date or Map arrives as a plain object (Phase 19's
+// value model; decided in 18.7a).
+if (!GRAAL) {
+    eq(copy.when instanceof Date && copy.when.getTime(), 5);
+    eq(copy.map instanceof Map && copy.map.get('k'), 'v');
+}
 eq(copy.self, copy, 'cycles survive the clone');
 
 let down = { value: 'hello' };
 system.emit('k_down' as any, down);
-eq(waitExit(child), 0);
+eq((await waitExit(child)), 0);
 eq((down as any).mutated, undefined, 'the program changed its own copy');
 eq(fs.readFileSync('/progs/emitter.out', 'utf8'),
     ['same=true', 'seen=true', 'untouched=true', 'function=DataCloneError', 'once=DataCloneError',
@@ -149,7 +161,7 @@ eq(gotLocal, local, 'same process: by reference');
 // system/promises.emit copies the same way.
 let viaPromise: unknown;
 system.once('k_local' as any, (o: unknown) => { viaPromise = o; });
-asyncMod.unwrap((require('system/promises') as SystemModulePromises).emit('k_local' as any, local));
+await (require('system/promises') as SystemModulePromises).emit('k_local' as any, local);
 eq(viaPromise, local, 'system/promises.emit within a process: by reference');
 
 // ── Exit listeners of a stopped program that is killed ───────────────────────────────────────────────────────────
@@ -165,11 +177,11 @@ process.on('exit', function (code) {
 setTimeout(function () {}, 100000);
 `);
 let stoppedChild = spawn('/progs/stopped.js', [], { stdio: 'ignore' });
-system.sleep(1);
+await prelude.sleep(1);
 stoppedChild.kill('SIGSTOP');
 eq(system.process(stoppedChild.pid!)?.state, 'stopped');
 stoppedChild.kill('SIGTERM');
-eq(waitExit(stoppedChild), null);
+eq((await waitExit(stoppedChild)), null);
 eq(stoppedChild.signalCode, 'SIGTERM');
 eq(fs.readFileSync('/progs/stopped.out', 'utf8'), '143', 'the exit listener ran to its end');
 eq(system.process(stoppedChild.pid!), undefined);
@@ -210,7 +222,7 @@ attempt('removeDeviceFile', function () { peripheral.removeDeviceFile('monitor0'
 fs.writeFileSync('/progs/intruder.out', results.join(','));
 `);
 let intruder = spawn('/progs/intruder.js', [], { stdio: 'ignore' });
-eq(waitExit(intruder), 0);
+eq((await waitExit(intruder)), 0);
 eq(fs.readFileSync('/progs/intruder.out', 'utf8'), [
     'setCwd of the root EPERM', 'exit of the parent EPERM', 'own cwd ok', 'handleSignals EPERM', 'setDeviceFile EPERM',
     'removeDeviceFile EPERM',

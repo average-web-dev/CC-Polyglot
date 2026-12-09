@@ -37,6 +37,14 @@ class StdioCoreutilsTest {
             .addFile("resize.js", """
                 var cp = require('child_process');
                 var TTY = require('tty').TTY;
+                function waitExit(child, tty) {
+                    // Drain the TTY until the child ends ('exit': on GraalJS the parent hears of it only between events).
+                    return new Promise(function (resolve) {
+                        if (child.exitCode !== null || child.signalCode !== null) return resolve();
+                        var drain = setInterval(function () { tty.handle.getStdout().tryRead(); }, 50);
+                        child.on('exit', function () { clearInterval(drain); resolve(); });
+                    });
+                }
                 exports.main = function () {
                     var tty = new TTY(40, 8);
                     var child = cp.spawn('less', ['/long.txt'], { stdio: tty });
@@ -52,11 +60,9 @@ class StdioCoreutilsTest {
                     tty.setSize(40, 12);
                     ok.push(waitFor('lines 1-11/60'));
                     tty.input('q');
-                    while (child.exitCode === null && child.signalCode === null) {
-                        tty.handle.getStdout().tryRead();
-                        require('system').sleep(1);
-                    }
-                    require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    return waitExit(child, tty).then(function () {
+                        require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    });
                 };
                 """)
             .addFile("writer.js", """

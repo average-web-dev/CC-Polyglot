@@ -6,17 +6,15 @@
 // 17.7). Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
-import parallel from 'parallel';
+import fs from 'fs';
+import { spawnSync } from 'child_process';
 import tp from 'timers/promises';
 
-const eq = prelude.eq, throws = prelude.throws;
+const eq = prelude.eq, throws = prelude.throws, matches = prelude.matches;
 
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
-
-function rejection(promise: Promise<unknown>): any {
+async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
-        wait(promise);
+        await promise;
     } catch (e) {
         return e;
     }
@@ -133,15 +131,19 @@ cancel.addEventListener('t', function (e) { e.preventDefault(); });
 eq(cancel.dispatchEvent(new Event('t', { cancelable: true })), false);
 eq(cancel.dispatchEvent(new Event('t')), true);
 
-// a listener that throws does not stop the dispatch; the error surfaces as an unhandled rejection
-let survivors: string[] = [];
+// a listener that throws does not stop the dispatch; the error is uncaught (thrown from a microtask) and ends the
+// program that dispatched
+fs.mkdirSync('/tmp', { recursive: true });
+fs.writeFileSync('/tmp/dispatch.js', `
 let thrower = new EventTarget();
 thrower.addEventListener('t', function () { throw new Error('listener failed'); });
-thrower.addEventListener('t', function () { survivors.push('ran'); });
-let dispatcher = parallel.spawn(function () { thrower.dispatchEvent(new Event('t')); });
-wait(tp.setTimeout(100));
-eq(survivors.join(), 'ran');
-eq(dispatcher.isAlive(), false, 'the dispatching thread ended');
+thrower.addEventListener('t', function () { console.log('ran'); });
+thrower.dispatchEvent(new Event('t'));
+console.log('dispatched');`);
+let dispatcher = spawnSync('/tmp/dispatch.js', [], { stdio: 'pipe' });
+eq(dispatcher.stdout, 'ran\ndispatched\n', 'the other listeners and the dispatcher ran');
+eq(dispatcher.status, 1, 'the error ended the program');
+matches(dispatcher.stderr, /listener failed/);
 
 // the same event cannot be dispatched twice at once
 let reentrant = new EventTarget();
@@ -204,7 +206,7 @@ eq(removedBySignal, 1, 'an aborted signal adds nothing');
 // AbortSignal.timeout fires after the given time with a TimeoutError
 let timeout = AbortSignal.timeout(100);
 eq(timeout.aborted, false);
-wait(tp.setTimeout(250));
+await tp.setTimeout(250);
 eq(timeout.aborted, true);
 eq(timeout.reason.name, 'TimeoutError');
 eq(timeout.reason.code, 23);
@@ -233,19 +235,19 @@ let ac = new AbortController();
 let started = Date.now();
 let pending = tp.setTimeout(10000, 'never', { signal: ac.signal });
 setTimeout(function () { ac.abort('stop'); }, 100);
-let error = rejection(pending);
+let error = (await rejection(pending));
 eq(error.name, 'AbortError');
 eq(error.code, 'ABORT_ERR');
 eq(error.cause, 'stop', 'the cause is the signal reason');
 assert(Date.now() - started < 5000, 'the wait ended early');
 
-error = rejection(tp.setTimeout(10, undefined, { signal: AbortSignal.abort('pre') }));
+error = (await rejection(tp.setTimeout(10, undefined, { signal: AbortSignal.abort('pre') })));
 eq(error.code, 'ABORT_ERR', 'an aborted signal rejects at once');
 eq(error.cause, 'pre');
-error = rejection(tp.setImmediate('x', { signal: AbortSignal.abort() }));
+error = (await rejection(tp.setImmediate('x', { signal: AbortSignal.abort() })));
 eq(error.code, 'ABORT_ERR');
-eq(wait(tp.setTimeout(20, 'fine', { signal: new AbortController().signal })), 'fine', 'a signal that never aborts changes nothing');
-error = rejection(tp.setTimeout(10, undefined, { signal: {} as any }));
+eq((await tp.setTimeout(20, 'fine', { signal: new AbortController().signal })), 'fine', 'a signal that never aborts changes nothing');
+error = (await rejection(tp.setTimeout(10, undefined, { signal: {} as any })));
 eq(error.code, 'ERR_INVALID_ARG_TYPE');
 
 let ticks = new AbortController();
@@ -256,12 +258,12 @@ let iterating = (async function () {
         if (iterations === 2) ticks.abort();
     }
 })();
-error = rejection(iterating);
+error = (await rejection(iterating));
 eq(error.code, 'ABORT_ERR', 'an interval throws AbortError');
 eq(iterations, 2);
 
 let timeoutSignal = AbortSignal.timeout(100);
-error = rejection(tp.scheduler.wait(10000, { signal: timeoutSignal }));
+error = (await rejection(tp.scheduler.wait(10000, { signal: timeoutSignal })));
 eq(error.code, 'ABORT_ERR');
 eq(error.cause.name, 'TimeoutError', 'scheduler.wait takes a signal too');
 
@@ -282,5 +284,5 @@ eq(throws(function () { AbortSignal.timeout(-1); }, 'ERR_OUT_OF_RANGE') instance
 eq(throws(function () { AbortSignal.timeout(1.5); }, 'ERR_OUT_OF_RANGE') instanceof RangeError, true);
 throws(function () { AbortSignal.timeout('x' as any); }, 'ERR_INVALID_ARG_TYPE');
 let farAway = AbortSignal.timeout(3e9);
-wait(tp.setTimeout(200));
+await tp.setTimeout(200);
 eq(farAway.aborted, false, 'a delay beyond 2^31-1 ms does not fire at once');

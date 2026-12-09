@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cc.tweaked.gradle.*
+import java.time.Duration
 import net.fabricmc.loom.configuration.ide.RunConfigSettings
 import java.util.*
 
@@ -242,14 +243,14 @@ loom {
             runDir("run/gametest")
         }
 
-        // Only GraalJS_Test, with every computer on GraalJS (Phase 18.2).
+        // Every gametest with every computer on GraalJS (Phase 18.7a), plus GraalJS_Test (tag graaljs).
         register("gametestGraal") {
             configName = "Game Test (GraalJS)"
             server()
             configureForGameTest()
 
             property("fabric-api.gametest")
-            property("cctest.tags", "graaljs")
+            property("cctest.tags", "common,graaljs")
             property("cc-rhino.engine", "graaljs")
             property(
                 "cctest.computer-sources",
@@ -332,11 +333,16 @@ val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked")
 tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient" }.configureEach {
     dependsOn(":common:transpileTestModTypeScript")
 }
+// A computer that never goes idle stops the gametest server ticking (it waits for idle computers): fail instead of
+// hanging. A whole run takes a few minutes.
+tasks.matching { it.name.startsWith("runGametest") }.configureEach {
+    timeout = Duration.ofMinutes(20)
+}
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
 
 val runGametestGraal = tasks.named<JavaExec>("runGametestGraal") {
-    description = "Runs the GraalJS gametest, with every computer on GraalJS (Phase 18.2)."
+    description = "Runs the gametests with every computer on GraalJS (Phase 18.7a)."
     usesService(MinecraftRunnerService.get(gradle))
     // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
     providers.gradleProperty("graalvmHome").orNull?.let { home ->

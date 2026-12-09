@@ -7,7 +7,6 @@
 // it is given as `note …`, `sound …`, `audio <samples> <volume>` and `stop`).
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import audio from 'audio';
 import audioPromises from 'audio/promises';
 import dfpwm from 'audio/dfpwm';
@@ -16,8 +15,6 @@ import peripheral from 'peripheral';
 import { spawnSync } from 'child_process';
 
 const eq = prelude.eq, throws = prelude.throws;
-
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
 
 function same(actual: unknown, expected: unknown, message?: string): void {
     eq(JSON.stringify(actual), JSON.stringify(expected), message);
@@ -98,24 +95,24 @@ eq(throws(() => audio.speakers('nothing')).message, 'nothing: No such device');
 eq(throws(() => audio.speakers('nothing'), 'ERR_NO_SPEAKER').code, 'ERR_NO_SPEAKER');
 eq(throws(() => audio.speakers('top')).message, 'top: Not a speaker');
 
-same(audio.playNote('harp'), { success: true });
+same(await audioPromises.playNote('harp'), { success: true });
 same(log('speaker_left'), ['note harp 1 12'], 'defaults: pitch 12, volume 1');
 same(log('speaker_right'), ['note harp 1 12'], 'every speaker');
-audio.playNote('bass', { pitch: 6, volume: 2, speakers: 'right' });
+await audioPromises.playNote('bass', { pitch: 6, volume: 2, speakers: 'right' });
 same(log('speaker_left').length, 1);
 same(log('speaker_right')[1], 'note bass 2 6', 'speakers picks the speaker');
-same(audio.playSound('block.note_block.pling'), { success: true });
+same(await audioPromises.playSound('block.note_block.pling'), { success: true });
 same(log('speaker_left')[1], 'sound block.note_block.pling 1 1');
-same(audio.playSound('a.busy', { speakers: ['left', 'right'] }), { success: false, reason: 'Another sound is already playing' }, 'the first failure');
-throws(() => audio.playNote(1 as any), 'ERR_INVALID_ARG_TYPE');
-throws(() => audio.playNote('harp', { pitch: 'high' as any }), 'ERR_INVALID_ARG_TYPE');
-throws(() => audio.playSound('x', 5 as any), 'ERR_INVALID_ARG_TYPE');
-same(wait(audioPromises.playNote('flute', { speakers: 'left' })), { success: true });
+same(await audioPromises.playSound('a.busy', { speakers: ['left', 'right'] }), { success: false, reason: 'Another sound is already playing' }, 'the first failure');
+await prelude.rejects(audioPromises.playNote(1 as any), 'ERR_INVALID_ARG_TYPE');
+await prelude.rejects(audioPromises.playNote('harp', { pitch: 'high' as any }), 'ERR_INVALID_ARG_TYPE');
+await prelude.rejects(audioPromises.playSound('x', 5 as any), 'ERR_INVALID_ARG_TYPE');
+same((await audioPromises.playNote('flute', { speakers: 'left' })), { success: true });
 eq(log('speaker_left')[log('speaker_left').length - 1], 'note flute 1 12');
-audio.stop();
+await audioPromises.stop();
 eq(log('speaker_left').slice(-1)[0], 'stop');
 eq(log('speaker_right').slice(-1)[0], 'stop');
-wait(audioPromises.stop({ speakers: 'left' }));
+await audioPromises.stop({ speakers: 'left' });
 eq(log('speaker_left').length - log('speaker_right').length, 1, 'only the left speaker stopped');
 
 // ── Audio: construction and errors ──
@@ -143,7 +140,7 @@ eq(audio.Audio, Audio);
     eq(a.volume, 0.5);
     throws(() => { a.currentTime = NaN; });
     throws(() => { a.srcObject = 'bytes' as any; }, 'ERR_INVALID_ARG_TYPE');
-    let rejected = wait(a.play().then(() => 'played', (e) => e));
+    let rejected = (await a.play().then(() => 'played', (e) => e));
     eq(rejected instanceof DOMException && rejected.name, 'NotSupportedError', 'no source');
     eq((throws(() => new Audio('ftp://host/x.dfpwm')) as any).name, 'NotSupportedError', 'a scheme that is not http(s)');
 }
@@ -154,24 +151,24 @@ fs.writeFileSync('/odd.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10\x
 {
     let a = new Audio('/song.ogg');
     let code = new Promise<MediaError | null>((resolve) => a.addEventListener('error', () => resolve(a.error)));
-    let error = wait(code)!;
+    let error = (await code)!;
     eq(error instanceof MediaError, true);
     eq(error.code, MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
     eq(/Ogg audio is not supported/.test(error.message), true, error.message);
-    eq(wait(a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
+    eq((await a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
     eq(a.paused, true);
 
     let wav = new Audio('/odd.wav');
-    eq(wait(next(wav, 'error')).type, 'error');
+    eq((await next(wav, 'error')).type, 'error');
     eq(/mono 48 kHz audio; this WAV has 2 channel\(s\), 44100 Hz and 16 bits/.test(wav.error!.message), true, wav.error!.message);
 
     let missing = new Audio('/nothing.dfpwm');
-    wait(next(missing, 'error'));
+    await next(missing, 'error');
     eq(/ENOENT|No such file/i.test(missing.error!.message), true, missing.error!.message);
 
     let empty = new Audio(new Uint8Array(0));
     eq(empty.src, '');
-    wait(next(empty, 'error'));
+    await next(empty, 'error');
     eq(empty.error!.message, 'The audio data is empty');
 }
 
@@ -188,7 +185,7 @@ fs.mkdirSync('/lib', { recursive: true });
         a.addEventListener(type, () => order.push(type));
     }
     eq(a.src, '/music.dfpwm');
-    wait(next(a, 'canplaythrough'));
+    await next(a, 'canplaythrough');
     eq(a.readyState, 4);
     eq(a.duration, (65536 * 2 + 4000) / 48000);
     eq(a.currentTime, 0);
@@ -199,8 +196,8 @@ fs.mkdirSync('/lib', { recursive: true });
     let promise = a.play();
     eq(promise instanceof Promise, true);
     eq(a.paused, false, 'paused is false right away');
-    eq(wait(promise), undefined, 'play() resolves with undefined once the sound started');
-    wait(done);
+    eq((await promise), undefined, 'play() resolves with undefined once the sound started');
+    await done;
     eq(a.ended, true);
     eq(a.paused, true);
     eq(a.currentTime, a.duration);
@@ -215,22 +212,22 @@ fs.mkdirSync('/lib', { recursive: true });
     // Playing again after the end starts over.
     let before = log('speaker_left').length;
     let again = next(a, 'ended');
-    wait(a.play());
+    await a.play();
     eq(a.ended, false);
-    wait(again);
+    await again;
     eq(log('speaker_left').length - before >= 3, true);
 }
 
 // Playing from the end starts over; play() always settles.
 {
     let a = new Audio(sound.subarray(0, 8192 + 100));
-    wait(next(a, 'canplay'));
+    await next(a, 'canplay');
     a.currentTime = a.duration;
     eq(a.currentTime, a.duration);
     let before = log('speaker_left').filter((line) => line.startsWith('audio')).length;
     let ended = next(a, 'ended');
-    eq(wait(a.play()), undefined, 'play() at the end resolves');
-    wait(ended);
+    eq((await a.play()), undefined, 'play() at the end resolves');
+    await ended;
     same(log('speaker_left').filter((line) => line.startsWith('audio')).slice(before), ['audio 65536 1', 'audio 800 1'], 'it played from the start');
 }
 
@@ -238,19 +235,19 @@ fs.mkdirSync('/lib', { recursive: true });
 fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x80\xbb\x00\x00\x01\x00\x08\x00data\x00\x00\x00\x00', (c) => c.charCodeAt(0)));
 {
     let a = new Audio('/empty.wav');
-    wait(next(a, 'error'));
+    await next(a, 'error');
     eq(a.error!.message, 'The WAV file has no audio data');
-    eq(wait(a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
+    eq((await a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
 }
 
 // A missing speaker fails that play(), but does not lock the element.
 {
     let a = new Audio(sound.subarray(0, 100));
     a.speakers = 'nothing';
-    eq(wait(a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
+    eq((await a.play().then(() => 'played', (e) => e)).name, 'NotSupportedError');
     eq(a.error, null);
     a.speakers = [];
-    eq(wait(a.play()), undefined, 'plays once there is a speaker');
+    eq((await a.play()), undefined, 'plays once there is a speaker');
 }
 
 // Choosing speakers, pausing, resuming, seeking.
@@ -258,17 +255,17 @@ fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10
     let a = new Audio('/music.dfpwm', { speakers: 'speaker_right' });
     eq(a.speakers.join(), 'speaker_right');
     let before = log('speaker_left').length;
-    wait(a.play());
+    await a.play();
     eq(log('speaker_right').slice(-1)[0].startsWith('audio 65536'), true, 'the right speaker plays');
     eq(log('speaker_left').length, before, 'the left one does not');
     a.pause();
     eq(a.paused, true);
     eq(a.currentTime >= 0 && a.currentTime < a.duration, true);
-    wait(next(a, 'pause'));
+    await next(a, 'pause');
     // `stop` reaches the speaker.
     let stops = 0;
     for (let i = 0; i < 40 && stops === 0; i++) {
-        wait(new Promise((resolve) => setTimeout(resolve, 50)));
+        await new Promise((resolve) => setTimeout(resolve, 50));
         stops = log('speaker_right').filter((line) => line === 'stop').length;
     }
     eq(stops >= 1, true, 'pause stops the speaker');
@@ -277,7 +274,7 @@ fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10
     a.currentTime = 2.5;
     eq(a.currentTime, 2.5);
     let n = log('speaker_right').filter((line) => line.startsWith('audio')).length;
-    wait(a.play());
+    await a.play();
     let chunks = log('speaker_right').filter((line) => line.startsWith('audio'));
     eq(chunks.length > n, true);
     // 2.5 s are 120000 samples: the rest of the sound (about 15000 samples) is a chunk of 11072 samples.
@@ -285,10 +282,10 @@ fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10
     a.pause();
 
     let paused = new Audio('/music.dfpwm');
-    wait(next(paused, 'canplay'));
+    await next(paused, 'canplay');
     let interrupted = paused.play();
     paused.pause();
-    let reason = wait(interrupted.then(() => 'played', (e) => e));
+    let reason = (await interrupted.then(() => 'played', (e) => e));
     eq(reason instanceof DOMException && reason.name, 'AbortError', 'pause() before the sound started');
 }
 
@@ -300,8 +297,8 @@ fs.writeFileSync('/empty.wav', Uint8Array.from('RIFF\x24\x00\x00\x00WAVEfmt \x10
     a.loop = true;
     a.muted = true;
     let volumes = '';
-    wait(a.play());
-    wait(new Promise((resolve) => setTimeout(resolve, 600)));
+    await a.play();
+    await new Promise((resolve) => setTimeout(resolve, 600));
     eq(a.paused, false, 'a looping sound plays on');
     eq(a.ended, false);
     eq(a.currentTime < a.duration, true);
@@ -333,7 +330,7 @@ exports.main = function (args) {
     eq(exited.status, 4);
     // The speakers were told to stop as the program ended.
     for (let i = 0; i < 40 && log('speaker_left').filter((line) => line === 'stop').length === stops; i++) {
-        wait(new Promise((resolve) => setTimeout(resolve, 50)));
+        await new Promise((resolve) => setTimeout(resolve, 50));
     }
     eq(log('speaker_left').filter((line) => line === 'stop').length > stops, true, 'process.exit stops the speaker');
 }

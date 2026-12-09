@@ -6,7 +6,6 @@
 // with a hub on the top (which attaches `thing_7`, as a wired modem attaches its network) and a thing on the left.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import peripheral from 'peripheral';
 import peripheralPromises from 'peripheral/promises';
 import fs from 'fs';
@@ -61,9 +60,9 @@ throws(() => peripheral.find(1 as any), 'ERR_INVALID_ARG_TYPE');
 throws(() => peripheral.find('thing', 'x' as any), 'ERR_INVALID_ARG_TYPE');
 
 // The promises module.
-eq(asyncMod.unwrap(peripheralPromises.call('thing_7', 'which')), 'hub');
-same(asyncMod.unwrap(peripheralPromises.list()).map((d) => d.id), ['hub_top', 'thing_7', 'thing_left']);
-same(asyncMod.unwrap(peripheralPromises.getType('left')), ['thing']);
+eq((await peripheralPromises.call('thing_7', 'which')), 'hub');
+same((await peripheralPromises.list()).map((d) => d.id), ['hub_top', 'thing_7', 'thing_left']);
+same((await peripheralPromises.getType('left')), ['thing']);
 
 // ── /dev (the OS's registry, started here by hand) ──────────────────────────────────────────────────────────────────
 
@@ -92,9 +91,9 @@ peripheral.on('attach', (d) => seen.push('+' + d.id + '=' + d.path));
 peripheral.on('detach', (d) => seen.push('-' + d.id + '=' + d.path));
 throws(() => (peripheral as any).on('change', () => {}), 'ERR_INVALID_ARG_VALUE');
 peripheral.call('top', 'detach7');
-system.sleep(1);
+await prelude.sleep(1);
 same(fs.readdirSync('/dev'), ['hub0', 'thing1']);
 peripheral.call('top', 'attach9');
-system.sleep(1);
+await prelude.sleep(1);
 same(seen, ['-thing_7=/dev/thing0', '+thing_9=/dev/thing0'], 'the freed number is reused');
 same(JSON.parse(fs.readFileSync('/dev/thing0', 'utf8')).id, 'thing_9');

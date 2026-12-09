@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.core.computer;
 
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,14 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code stdio/repl.ts}.
  */
 class StdioReplTest {
+    private static final boolean GRAAL = !MachineEngines.RHINO.equals(ComputerBootstrap.ENGINE);
+
+    /**
+     * An input that runs until Ctrl+C. On GraalJS a blocking call blocks the REPL's whole process, so Ctrl+C (a key in
+     * raw mode) is only read after it: there it is a pending promise.
+     */
+    private static final String WAIT = GRAAL ? "require('system/promises').sleep(100000)" : "require('system').sleep(100000)";
+
     private static MemoryMount files() {
         return new MemoryMount()
             .addFile("work/lib.js", "module.exports = { answer: 42 };\n")
@@ -178,8 +187,9 @@ class StdioReplTest {
             start(h);
             h.enter("let before = 1");
             waitForPrompt(h);
-            for (var input : new String[]{ "require('system').sleep(100000)", "new Promise(function () {})",
-                "while (true) require('system').sleep(1)" }) {
+            for (var input : new String[]{ WAIT, "new Promise(function () {})", GRAAL
+                ? "(function loop() { return require('system/promises').sleep(1).then(loop); })()"
+                : "while (true) require('system').sleep(1)" }) {
                 h.enter(input);
                 h.ticks(5);
                 h.ctrl('C');
@@ -189,7 +199,8 @@ class StdioReplTest {
             }
 
             // A program the input runs is ended first, so nothing is left behind.
-            h.enter("require('child_process').execSync('sleep 100')");
+            h.enter(GRAAL ? "new Promise(function (done) { require('child_process').exec('sleep 100', done); })"
+                : "require('child_process').execSync('sleep 100')");
             h.ticks(10);
             h.ctrl('C');
             h.waitForText("Script execution was interrupted by Ctrl+C");
@@ -220,14 +231,14 @@ class StdioReplTest {
 
             h.enter("console.clear()");
             h.waitFor("a cleared screen", x -> x.line(0).equals("undefined") && x.line(1).equals(">"));
-            h.enter("require('system').sleep(100000)");
+            h.enter(WAIT);
             h.ticks(3);
             h.enter("'dropped'");
             h.ctrl('C');
             h.waitForText("Script execution was interrupted by Ctrl+C");
             waitForPrompt(h);
             eval(h, "'still interruptible'", "'still interruptible'");
-            h.enter("require('system').sleep(100000)");
+            h.enter(WAIT);
             h.ticks(3);
             h.ctrl('C');
             h.waitForText("Script execution was interrupted by Ctrl+C");

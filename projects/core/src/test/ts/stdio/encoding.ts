@@ -25,13 +25,16 @@ eq(typeof Object.getOwnPropertyDescriptor(globalThis, 'TextDecoder')!.get, 'func
 eq(typeof (globalThis as any).Buffer, 'undefined', 'there is no Node Buffer');
 
 // The lazy ES2026 methods: overwriting one on an instance before its first use must not change the prototype's.
+// GraalJS has them natively (no lazy accessor to check).
 const lazyProto = Uint8Array.prototype as any;
-eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'toBase64 starts lazy');
-let patched: any = new Uint8Array([1]);
-patched.toBase64 = function () { return 'mine'; };
-eq(patched.toBase64(), 'mine');
-eq(Object.prototype.hasOwnProperty.call(patched, 'toBase64'), true, 'an own property');
-eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'the prototype is still lazy');
+if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
+    eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'toBase64 starts lazy');
+    let patched: any = new Uint8Array([1]);
+    patched.toBase64 = function () { return 'mine'; };
+    eq(patched.toBase64(), 'mine');
+    eq(Object.prototype.hasOwnProperty.call(patched, 'toBase64'), true, 'an own property');
+    eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'the prototype is still lazy');
+}
 
 // ── TextEncoder ──
 eq(encoder.encoding, 'utf-8');

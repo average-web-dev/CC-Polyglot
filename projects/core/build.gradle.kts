@@ -145,6 +145,9 @@ tasks.processTestResources {
 
 tasks.test {
     systemProperty("cct.test-files", layout.buildDirectory.dir("tmp/testFiles").getAbsolutePath())
+    // The engine of the tests that boot a computer (Phase 18.7a): GraalJS. `-PtestEngine=rhino` runs the TerminalHarness
+    // suites and the plain-JS ComputerBootstrap tests on Rhino instead, to check a ROM change there until 18.7c.
+    systemProperty("cc-rhino.test-engine", providers.gradleProperty("testEngine").getOrElse("graaljs"))
 }
 
 cct.linters(minecraft = false, loader = null)

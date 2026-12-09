@@ -4,7 +4,6 @@
 
 // `gps locate` with four hosts returns the position of this computer's modem (4, 2, 4 in the structure's coordinates).
 import { spawnSync } from 'child_process';
-import asyncMod from 'async';
 
 let output = '';
 for (let attempt = 0; attempt < 20; attempt++) {
@@ -13,7 +12,7 @@ for (let attempt = 0; attempt < 20; attempt++) {
         output = result.stdout;
         break;
     }
-    asyncMod.unwrap(new Promise((resolve) => setTimeout(resolve, 500)));
+    await new Promise((resolve) => setTimeout(resolve, 500));
 }
 test.eq('4 2 4\n', output, 'the position');
 

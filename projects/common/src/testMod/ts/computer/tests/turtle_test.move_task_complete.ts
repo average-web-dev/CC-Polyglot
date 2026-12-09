@@ -4,7 +4,7 @@
 
 // A turtle movement suspends the program until the standard task_complete event arrives, and returns a Result.
 import system from 'system';
-import turtle from 'turtle';
+import turtle from 'turtle/promises';
 
 let completions = 0;
 system.on('task_complete', function () { completions++; });
@@ -13,13 +13,13 @@ system.on('task_complete', function () { completions++; });
 let ranWhileSuspended = false;
 setImmediate(function () { ranWhileSuspended = true; });
 
-const moved = turtle.forward();
+const moved = await turtle.forward();
 test.assert(ranWhileSuspended, 'Other work ran while the move was in flight');
 test.eq(true, moved.success, 'Moved forward');
 // Read the raw property: the Result type has no `reason` on success, which is what this checks.
 test.assert((moved as { reason?: string | null }).reason == null, 'A successful move has no reason');
 
-const blocked = turtle.forward();
+const blocked = await turtle.forward();
 test.eq(false, blocked.success, 'Blocked move fails');
 test.eq('Movement obstructed', (blocked as { reason?: string }).reason);
 

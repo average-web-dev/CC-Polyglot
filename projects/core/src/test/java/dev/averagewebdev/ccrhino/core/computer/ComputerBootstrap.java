@@ -24,6 +24,7 @@ import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
 import org.intellij.lang.annotations.Language;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +46,13 @@ public class ComputerBootstrap {
     private static final int BOOT_TICKS = TPS * 10;
 
     /**
-     * A minimal bios which runs {@code /test.js} instead of booting the ROM. Like the real bios it first installs the
+     * The engine the tests that boot a computer run on (Phase 18.7a): GraalJS, or Rhino with
+     * {@code -Dcc-rhino.test-engine=rhino} ({@code -PtestEngine=rhino}) until Rhino leaves in 18.7c.
+     */
+    public static final String ENGINE = System.getProperty("cc-rhino.test-engine", MachineEngines.GRAALJS);
+
+    /**
+     * Rhino's minimal bios which runs {@code /test.js} instead of booting the ROM. Like the real bios it first installs the
      * {@code process} and {@code console} globals. Any error thrown by the test (including timeouts) is reported
      * through {@link AssertApi}, and the computer shuts down once the test finishes.
      *
@@ -66,6 +73,38 @@ public class ComputerBootstrap {
         require('system').shutdown();
         """;
 
+    /**
+     * GraalJS's minimal bios which runs {@code /test.js} (Phase 18.7a): as {@link #TEST_BIOS}, as the root process of
+     * a GraalJS computer over GraalJS's build of the ROM. {@code /test.js} is imported, so it may be an ES module with
+     * top-level {@code await} (the compiled TypeScript tests), or a CommonJS script (the JS snippets of the Java tests);
+     * the test ends when its module (and so every {@code await} at its top level) has settled.
+     */
+    private static final String GRAAL_SCRIPT_BIOS = """
+        'use strict';
+        require('/rom/lib/internal/globals');
+        const assertion = require('assertion');
+        globalThis.assert = (value, message) => assertion.assert(value, message);
+        globalThis.requireInternal = require('/rom/lib/test/internal');
+        const system = require('system');
+        // No OS ends the boot: the test gets the watchdog's normal budget, not the boot's. It starts on the next tick,
+        // as work the root began before endBoot() still counts as the boot.
+        require('internal/kernel').endBoot();
+        new Promise(resolve => setTimeout(resolve, 0)).then(() => import('/test.js')).then(() => {
+            assertion.assert(true);
+            system.shutdown();
+        }, e => {
+            try {
+                assertion.assert(false, e != null && e.message !== undefined
+                    ? String(e.message) + (typeof e.stack === 'string' ? '\\n' + e.stack : '')
+                    : String(e));
+            } catch (ignored) {
+                // The failure is recorded.
+            }
+            system.shutdown();
+        });
+        """;
+
+    /** Run {@code program} as {@code /test.js} on a computer of {@link #ENGINE}. */
     public static void run(@Language("js") String program, Consumer<Computer> setup, int maxTimes) {
         var mount = new MemoryMount().addFile("test.js", program);
         run(mount, setup, maxTimes);
@@ -74,6 +113,23 @@ public class ComputerBootstrap {
     public static void run(@Language("js") String program, int maxTimes) {
         run(program, x -> {
         }, maxTimes);
+    }
+
+    /**
+     * Skip a test whose inline program uses a top-level {@code await}, which Rhino cannot parse (inline JS is not
+     * compiled by Babel), when the tests run on Rhino ({@code -PtestEngine=rhino}, removed in 18.7c).
+     */
+    public static void assumeTopLevelAwait() {
+        Assumptions.assumeFalse(MachineEngines.RHINO.equals(ENGINE), "a top-level await: GraalJS only");
+    }
+
+    /** Run {@code program} as {@code /test.js} on a Rhino computer, for what only Rhino has (removed in 18.7c). */
+    public static void runRhino(@Language("js") String program, Consumer<Computer> setup, int maxTimes) {
+        runRhino(new MemoryMount().addFile("test.js", program), setup, maxTimes);
+    }
+
+    public static void runRhino(WritableMount mount, Consumer<Computer> setup, int maxTicks) {
+        run(mount, setup, maxTicks, null, TEST_BIOS);
     }
 
     /**
@@ -121,8 +177,21 @@ public class ComputerBootstrap {
         }, maxTicks, GRAALJS, GRAAL_TEST_BIOS);
     }
 
+    /**
+     * The test resources holding {@link #ENGINE}'s build of the TypeScript tests ({@code :core:transpileTestTypeScript}):
+     * {@code ts-fixtures-graal} (native ES modules) or {@code ts-fixtures} (CommonJS for Rhino).
+     */
+    public static String fixtures() {
+        return MachineEngines.RHINO.equals(ENGINE) ? "ts-fixtures" : "ts-fixtures-graal";
+    }
+
+    /** Run {@code /test.js} of {@code mount} on a computer of {@link #ENGINE}, after {@code setup}. */
     public static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks) {
-        run(mount, setup, maxTicks, null, TEST_BIOS);
+        if (MachineEngines.RHINO.equals(ENGINE)) {
+            runRhino(mount, setup, maxTicks);
+        } else {
+            run(mount, setup, maxTicks, GRAALJS, GRAAL_SCRIPT_BIOS);
+        }
     }
 
     private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.@Nullable Factory factory, String bios) {

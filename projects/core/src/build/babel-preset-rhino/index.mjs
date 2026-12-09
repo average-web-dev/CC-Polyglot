@@ -31,6 +31,7 @@
 // - async functions, async generators and `for await` (Rhino has none of them): lowered to native generators driven by
 //   the asyncToGenerator / wrapAsyncGenerator helpers (never regenerator: Rhino's continuations need real generators,
 //   generators). `for await` closes its iterator when left early.
+// - top-level `await`: blocks through `async.unwrap`, see ./top-level-await.mjs (Phase 18.7a)
 // - ES module syntax (import/export): CommonJS, see ./modules.mjs for the interop rules.
 //
 // Runtime helpers are not inlined: each file imports them from the engine's native `babel-helpers` module (see
@@ -52,6 +53,7 @@ import asyncToGenerator from "@babel/plugin-transform-async-to-generator";
 import externalHelpers from "./external-helpers.mjs";
 import modules from "./modules.mjs";
 import parameterHoles from "./parameter-holes.mjs";
+import topLevelAwait from "./top-level-await.mjs";
 import { HELPERS_MODULE } from "./helpers.mjs";
 
 /**
@@ -65,6 +67,7 @@ export default function babelPresetRhino(api, options = {}) {
         plugins: [
             // The order follows @babel/preset-env (newest syntax first, modules last).
             parameterHoles,
+            topLevelAwait,
             asyncGeneratorFunctions,
             classStaticBlock,
             privatePropertyInObject,

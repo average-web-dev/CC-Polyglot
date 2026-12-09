@@ -51,7 +51,7 @@ public final class TerminalHarness implements AutoCloseable {
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup) {
-        this(mount, bios, width, height, colour, setup, null);
+        this(mount, bios, width, height, colour, setup, MachineEngines.byName(ComputerBootstrap.ENGINE));
     }
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
@@ -96,7 +96,10 @@ public final class TerminalHarness implements AutoCloseable {
         computer.turnOn();
     }
 
-    /** Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive. */
+    /**
+     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on the engine of the tests
+     * ({@link ComputerBootstrap#ENGINE}, GraalJS) and that engine's build of the bios and ROM.
+     */
     public static TerminalHarness boot(MemoryMount mount) {
         return boot(mount, x -> {
         });

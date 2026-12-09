@@ -30,10 +30,12 @@ class StdioGamesTest {
                     return m ? m[1].length : -1;
                 }
                 function waitExit(child, tty) {
-                    while (child.exitCode === null && child.signalCode === null) {
-                        tty.handle.getStdout().tryRead();
-                        require('system').sleep(1);
-                    }
+                    // Drain the TTY until the child ends ('exit': on GraalJS the parent hears of it only between events).
+                    return new Promise(function (resolve) {
+                        if (child.exitCode !== null || child.signalCode !== null) return resolve();
+                        var drain = setInterval(function () { tty.handle.getStdout().tryRead(); }, 50);
+                        child.on('exit', function () { clearInterval(drain); resolve(); });
+                    });
                 }
                 exports.main = function (args) {
                     var tty = new TTY(30, 12);
@@ -46,8 +48,9 @@ class StdioGamesTest {
                         if (w === 44) { widths.push(w); break; }
                     }
                     tty.input('\\x03');
-                    waitExit(child, tty);
-                    require('probe').record(widths.join(',') + ':' + child.exitCode);
+                    return waitExit(child, tty).then(function () {
+                        require('probe').record(widths.join(',') + ':' + child.exitCode);
+                    });
                 };
                 """)
             .addFile("shrink.js", """
@@ -57,6 +60,14 @@ class StdioGamesTest {
                     var chunk;
                     while ((chunk = tty.readOutput()) !== undefined) if (chunk.indexOf(text) >= 0) return true;
                     return false;
+                }
+                function waitExit(child, tty) {
+                    // Drain the TTY until the child ends ('exit': on GraalJS the parent hears of it only between events).
+                    return new Promise(function (resolve) {
+                        if (child.exitCode !== null || child.signalCode !== null) return resolve();
+                        var drain = setInterval(function () { tty.handle.getStdout().tryRead(); }, 50);
+                        child.on('exit', function () { clearInterval(drain); resolve(); });
+                    });
                 }
                 exports.main = function (args) {
                     var tty = new TTY(30, 12);
@@ -68,11 +79,9 @@ class StdioGamesTest {
                     tty.setSize(30, 12);
                     ok.push(waitFor(tty, 'score'));
                     tty.input('\\x03');
-                    while (child.exitCode === null && child.signalCode === null) {
-                        tty.handle.getStdout().tryRead();
-                        require('system').sleep(1);
-                    }
-                    require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    return waitExit(child, tty).then(function () {
+                        require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    });
                 };
                 """)
             .addFile("a.nfp", "e0\n f\n");
@@ -218,7 +227,7 @@ class StdioGamesTest {
     void paint_draws_with_keys_and_mouse_and_saves_nfp() {
         try (var h = TerminalHarness.boot(programs())) {
             run(h, "/run.js paint /out.nfp");
-            h.waitForText("/out.nfp");
+            h.waitForText("/out.nfp  pencil");
             assertEquals(-1, h.rowOf("shell screen"), h.dump());
             assertTrue(h.mouseReporting(), "paint asks for the mouse");
             // Pencil with the keyboard: a red pixel at the cursor, then one blue pixel to its right.
@@ -250,7 +259,8 @@ class StdioGamesTest {
     void paint_loads_a_file_warns_about_unsaved_changes_and_undoes() {
         try (var h = TerminalHarness.boot(programs())) {
             run(h, "/run.js paint /a.nfp");
-            h.waitForText("/a.nfp");
+            // Paint's status line, not the command line: the keys must reach paint.
+            h.waitForText("/a.nfp  pencil");
             h.key(KEY_RIGHT);
             h.key(KEY_SPACE);
             h.waitForText("a.nfp*");

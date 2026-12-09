@@ -7,10 +7,15 @@ package dev.averagewebdev.ccrhino.core.engine;
 import dev.averagewebdev.ccrhino.api.scripting.*;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +25,17 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code <module>/promises} flavour, {@code async.run}/{@code async.unwrap} bridge both styles, and blocking calls
  * inside async code fail with a clear error before they have any effect.
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSPromisesTest {
+    @Parameter
+    String engine;
+
+    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
+    private void rhinoOnly() {
+        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
+    }
+
     /** Runs main-thread tasks immediately and hands back incrementing task ids (see {@code JSBlockingAPITest}). */
     private static final class ImmediateContext implements IContext {
         long lastTaskId = 0;
@@ -141,9 +156,9 @@ class JSPromisesTest {
     private final ImmediateContext context = new ImmediateContext();
     private final WaitAPI api = new WaitAPI();
     private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
-    private @Nullable JSMachine machine;
+    private @Nullable IMachine machine;
 
-    private JSMachine boot(String bios) throws IOException {
+    private IMachine boot(String bios) throws IOException {
         var machine = this.machine = new JSMachineBuilder()
             .context(context)
             .api(api)
@@ -157,7 +172,7 @@ class JSPromisesTest {
                 var probe = require('probe');
                 function record(v) { probe.record(v); }
                 """ + bios)
-            .build();
+            .build(engine);
         assertOk(machine.handleEvent(null, null));
         return machine;
     }
@@ -245,7 +260,9 @@ class JSPromisesTest {
         assertNotNull(machine);
         assertOk(machine.handleEvent("go", new Object[0]));
         assertOk(machine.handleEvent("go", new Object[0]));
-        assertEquals(List.of("task boom", "later EIO: later EIO", "blocking EIO: later EIO"), rec.values);
+        // The order of the blocking call's catch and the rejection's reaction is the event loop's: compare the set.
+        assertEquals(Set.of("task boom", "later EIO: later EIO", "blocking EIO: later EIO"), Set.copyOf(rec.values));
+        assertEquals("task boom", rec.values.getFirst());
     }
 
     @Test
@@ -294,6 +311,7 @@ class JSPromisesTest {
 
     @Test
     void parallel_promises_settle_with_the_group() throws Exception {
+        rhinoOnly();
         boot("""
             var pp = require('internal/parallel/promises');
             pp.waitForAll(function () { record('t1 ' + w.await(1)); }, function () { record('t2 ' + w.await(2)); })
@@ -326,6 +344,7 @@ class JSPromisesTest {
 
     @Test
     void unwrap_blocks_until_the_promise_settles() throws Exception {
+        rhinoOnly();
         boot("""
             record(async.unwrap(5));
             record(async.unwrap(wp.await(1)));
@@ -341,6 +360,7 @@ class JSPromisesTest {
 
     @Test
     void tslib_provides_the_awaiter() throws Exception {
+        rhinoOnly();
         boot("""
             var tslib = require('tslib');
             tslib.__awaiter(undefined, void 0, void 0, function* () { return (yield Promise.resolve(1)) + 1; }).then(record);
@@ -353,6 +373,7 @@ class JSPromisesTest {
 
     @Test
     void blocking_inside_a_generator_throws_before_running() throws Exception {
+        rhinoOnly();
         boot("""
             async.run(function* () { w.await(1); })['catch'](function (e) { record(e.message); });
             async.run(function* () { w.main(); })['catch'](function (e) { record(e.message); });
@@ -366,6 +387,7 @@ class JSPromisesTest {
 
     @Test
     void blocking_inside_promise_callbacks_throws() throws Exception {
+        rhinoOnly();
         boot("""
             Promise.resolve().then(function () { w.await(1); })['catch'](function (e) { record(e.message); });
             Promise.resolve().then(function () { async.unwrap(wp.value()); })['catch'](function (e) { record(e.message); });
@@ -384,6 +406,7 @@ class JSPromisesTest {
 
     @Test
     void blocking_inside_native_callbacks_throws_a_clear_error() throws Exception {
+        rhinoOnly();
         boot("""
             try { [1].forEach(function () { w.await(1); }); } catch (e) { record(e.message); }
             """);
@@ -396,6 +419,7 @@ class JSPromisesTest {
 
     @Test
     void blocking_inside_a_promise_executor_throws_before_running() throws Exception {
+        rhinoOnly();
         boot("""
             new Promise(function () { w.main(); })['catch'](function (e) { record(e.message); });
             """);
@@ -426,6 +450,7 @@ class JSPromisesTest {
 
     @Test
     void dynamic_objects_and_functions_block_unless_declared_non_yielding() throws Exception {
+        rhinoOnly();
         boot("""
             var d = w.dynamic(), f = w.functions();
             record(d.slow() + ' ' + d.fast() + ' ' + f.unknown() + ' ' + f.known());
@@ -459,6 +484,7 @@ class JSPromisesTest {
 
     @Test
     void unhandled_rejection_fails_the_program_that_created_it() throws Exception {
+        rhinoOnly();
         boot("""
             try {
                 parallel.waitForAll(function () {
@@ -476,6 +502,7 @@ class JSPromisesTest {
 
     @Test
     void rejections_handled_before_the_drain_ends_are_not_reported() throws Exception {
+        rhinoOnly();
         boot("""
             events.on('unhandled_rejection', function (e) { record(e.message); });
             var p = Promise.reject(new Error('late'));
@@ -490,6 +517,7 @@ class JSPromisesTest {
 
     @Test
     void later_rejections_of_unhandled_promises_are_reported() throws Exception {
+        rhinoOnly();
         boot("""
             events.on('unhandled_rejection', function (e) { record(e.message); });
             wp.await(1);
@@ -502,6 +530,7 @@ class JSPromisesTest {
 
     @Test
     void stopped_threads_do_not_report_rejections() throws Exception {
+        rhinoOnly();
         boot("""
             events.on('unhandled_rejection', function (e) { record(e.message); });
             var handle = parallel.spawn(function () {
@@ -518,6 +547,7 @@ class JSPromisesTest {
 
     @Test
     void reactions_of_a_stopped_thread_never_run() throws Exception {
+        rhinoOnly();
         boot("""
             var shared;
             var handle = parallel.spawn(function () {
@@ -535,6 +565,7 @@ class JSPromisesTest {
 
     @Test
     void pending_operation_of_a_stopped_thread_rejects_for_other_threads() throws Exception {
+        rhinoOnly();
         boot("""
             var shared;
             var handle = parallel.spawn(function () {
@@ -555,6 +586,7 @@ class JSPromisesTest {
 
     @Test
     void reactions_run_as_the_thread_that_registered_them() throws Exception {
+        rhinoOnly();
         boot("""
             var p = wp.await(1);
             var handle = parallel.spawn(function () {
@@ -571,6 +603,7 @@ class JSPromisesTest {
 
     @Test
     void terminate_reaches_a_foreground_unwrap() throws Exception {
+        rhinoOnly();
         boot("""
             try {
                 parallel.waitForAny(function () { async.unwrap(wp.await(1)); });

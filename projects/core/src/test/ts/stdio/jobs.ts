@@ -6,7 +6,6 @@
 // stopping and continuing a program, per-job environments. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import fs from 'fs';
 import system, { Signal } from 'system';
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
@@ -16,11 +15,11 @@ const eq = prelude.eq;
 
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-function waitExit(child: ChildProcess): [number | null, string | null] {
-    return asyncMod.unwrap(new Promise<[number | null, string | null]>((resolve) => {
+async function waitExit(child: ChildProcess): Promise<[number | null, string | null]> {
+    return new Promise<[number | null, string | null]>((resolve) => {
         if (child.exitCode !== null || child.signalCode !== null) resolve([child.exitCode, child.signalCode]);
         else child.on('exit', (code: number | null, signal: string | null) => resolve([code, signal]));
-    })) as [number | null, string | null];
+    });
 }
 
 fs.mkdirSync('/jobs', { recursive: true });
@@ -49,9 +48,9 @@ let first = spawn('/jobs/emit.js', [], { stdio: ['ignore', 'pipe', 'inherit'] })
 let second = spawn('/jobs/upper.js', [], { stdio: [first.stdout, 'pipe', 'inherit'] });
 let piped = '';
 second.stdout!.on('data', (chunk: string) => { piped += chunk; });
-waitExit(first);
-eq(waitExit(second).join(), '0,');
-system.sleep(1);
+await waitExit(first);
+eq((await waitExit(second)).join(), '0,');
+await prelude.sleep(1);
 eq(piped, 'ONE TWO', 'a pipeline');
 
 // 'ignore': input ends at once, output is dropped.
@@ -76,21 +75,21 @@ process.on('SIGTERM', (signal) => {
 process.on('SIGUSR1', () => fs.writeFileSync('/jobs/usr1', 'yes'));
 setInterval(() => {}, 1000);`);
 let trap = spawn('/jobs/trap.js', [], { stdio: 'ignore' });
-system.sleep(2);
+await prelude.sleep(2);
 eq(trap.kill('SIGUSR1'), true);
-system.sleep(2);
+await prelude.sleep(2);
 eq(fs.readFileSync('/jobs/usr1', 'utf8'), 'yes', 'a listener replaces the default action');
 eq(system.process(trap.pid) !== undefined, true, 'still running after SIGUSR1');
 trap.kill('SIGTERM');
-eq(waitExit(trap).join(), '3,', 'the SIGTERM listener decided the exit code');
+eq((await waitExit(trap)).join(), '3,', 'the SIGTERM listener decided the exit code');
 eq(fs.readFileSync('/jobs/trapped', 'utf8'), 'SIGTERM');
 
 program('sleeper', `require('system').sleep(100000);`);
 for (let [signal, code] of [['SIGHUP', 1], ['SIGQUIT', 3], ['SIGUSR2', 12]] as const) {
     let child = spawn('/jobs/sleeper.js', [], { stdio: 'ignore' });
-    system.sleep(1);
+    await prelude.sleep(1);
     child.kill(signal);
-    eq(waitExit(child).join(), ',' + signal, `${signal} ends the program by default`);
+    eq((await waitExit(child)).join(), ',' + signal, `${signal} ends the program by default`);
     eq(Signal[signal], code);
 }
 
@@ -108,27 +107,27 @@ program('counter', `
 let n = 0;
 setInterval(() => require('fs').writeFileSync('/jobs/count', String(++n)), 50);`);
 let counter = spawn('/jobs/counter.js', [], { stdio: 'ignore' });
-system.sleep(4);
+await prelude.sleep(4);
 counter.kill('SIGSTOP');
-system.sleep(1);
+await prelude.sleep(1);
 eq(system.process(counter.pid)?.state, 'stopped');
 let frozen = fs.readFileSync('/jobs/count', 'utf8');
-system.sleep(4);
+await prelude.sleep(4);
 eq(fs.readFileSync('/jobs/count', 'utf8'), frozen, 'a stopped program does not run');
 counter.kill('SIGCONT');
-system.sleep(4);
+await prelude.sleep(4);
 eq(system.process(counter.pid)?.state, 'running');
 eq(Number(fs.readFileSync('/jobs/count', 'utf8')) > Number(frozen), true, 'it runs again after SIGCONT');
 counter.kill('SIGTERM');
-eq(waitExit(counter).join(), ',SIGTERM');
+eq((await waitExit(counter)).join(), ',SIGTERM');
 
 // SIGTERM ends a stopped program too (it is continued to handle it).
 let stopped = spawn('/jobs/sleeper.js', [], { stdio: 'ignore' });
-system.sleep(1);
+await prelude.sleep(1);
 stopped.kill('SIGSTOP');
-system.sleep(1);
+await prelude.sleep(1);
 stopped.kill('SIGKILL');
-eq(waitExit(stopped).join(), ',SIGKILL', 'SIGKILL ends a stopped program');
+eq((await waitExit(stopped)).join(), ',SIGKILL', 'SIGKILL ends a stopped program');
 
 // ── Process groups and sessions ──────────────────────────────────────────────────
 
@@ -137,7 +136,7 @@ const { spawn } = require('child_process');
 spawn('/jobs/sleeper.js', [], { stdio: 'ignore' });
 require('system').sleep(100000);`);
 let leader = spawn('/jobs/parent.js', [], { stdio: 'ignore', detached: true });
-system.sleep(3);
+await prelude.sleep(3);
 let info = system.process(leader.pid)!;
 eq(info.pgid, leader.pid, 'a detached child leads its own group');
 eq(info.sid, leader.pid, 'and session');
@@ -145,26 +144,26 @@ eq(info.tty, null, 'without a controlling TTY');
 let members = system.processes().filter((p) => p.pgid === leader.pid);
 eq(members.length, 2, 'its child is in its group');
 process.kill(-leader.pid, 'SIGTERM');
-eq(waitExit(leader).join(), ',SIGTERM');
-system.sleep(2);
+eq((await waitExit(leader)).join(), ',SIGTERM');
+await prelude.sleep(2);
 eq(system.processes().filter((p) => p.pgid === leader.pid).length, 0, 'kill(-pgid) ends the whole group');
 
 let plain = spawn('/jobs/sleeper.js', [], { stdio: 'ignore' });
-system.sleep(1);
+await prelude.sleep(1);
 eq(system.process(plain.pid)?.pgid, system.process(0)?.pgid, 'a child stays in its parent\'s group');
 plain.kill();
-waitExit(plain);
+await waitExit(plain);
 
 // A program that stops itself stops at once, not when it next waits.
 program('selfstop', `
 process.kill(process.pid, 'SIGSTOP');
 require('fs').writeFileSync('/jobs/after-stop', 'yes');`);
 let selfStop = spawn('/jobs/selfstop.js', [], { stdio: 'ignore' });
-system.sleep(3);
+await prelude.sleep(3);
 eq(system.process(selfStop.pid)?.state, 'stopped');
 eq(fs.existsSync('/jobs/after-stop'), false, 'nothing after process.kill(self, SIGSTOP) ran');
 selfStop.kill('SIGCONT');
-eq(waitExit(selfStop).join(), '0,');
+eq((await waitExit(selfStop)).join(), '0,');
 eq(fs.readFileSync('/jobs/after-stop', 'utf8'), 'yes');
 
 // Stopping a program leaves a program it started in another group running (a child process is stopped on its own).
@@ -174,43 +173,43 @@ let child = spawn('/jobs/counter.js', [], { stdio: 'ignore', detached: true });
 require('fs').writeFileSync('/jobs/child-pid', String(child.pid));
 setInterval(() => {}, 1000);`);
 let starter = spawn('/jobs/starter.js', [], { stdio: 'ignore' });
-system.sleep(3);
+await prelude.sleep(3);
 let childPid = Number(fs.readFileSync('/jobs/child-pid', 'utf8'));
 starter.kill('SIGSTOP');
-system.sleep(1);
+await prelude.sleep(1);
 let counted = Number(fs.readFileSync('/jobs/count', 'utf8'));
-system.sleep(4);
+await prelude.sleep(4);
 eq(system.process(childPid)?.state, 'running', 'the child is not stopped with its parent');
 eq(Number(fs.readFileSync('/jobs/count', 'utf8')) > counted, true, 'and runs on');
 process.kill(childPid, 'SIGSTOP');
-system.sleep(1);
+await prelude.sleep(1);
 eq(system.process(childPid)?.state, 'stopped');
 process.kill(childPid, 'SIGCONT');
-system.sleep(1);
+await prelude.sleep(1);
 eq(system.process(childPid)?.state, 'running', 'SIGCONT continues the child');
 process.kill(childPid, 'SIGTERM');
 starter.kill('SIGKILL');
-waitExit(starter);
+await waitExit(starter);
 
 // ── TTY sessions ─────────────────────────────────────────────────────────────────
 
 const internalTty = require('/rom/lib/internal/tty') as { foreground(tty: TTY): number | undefined };
 let vt = new TTY(20, 5);
 let firstOnTty = spawn('/jobs/sleeper.js', [], { stdio: vt });
-system.sleep(1);
+await prelude.sleep(1);
 eq(system.process(firstOnTty.pid)?.sid, firstOnTty.pid, 'a program on a free TTY leads a session there');
 eq(internalTty.foreground(vt), firstOnTty.pid);
 let second2 = spawn('/jobs/sleeper.js', [], { stdio: vt });
-system.sleep(1);
+await prelude.sleep(1);
 let secondInfo = system.process(second2.pid)!;
 eq(secondInfo.sid, firstOnTty.pid, 'a second one joins the session that controls the TTY');
 eq(secondInfo.pgid, second2.pid, 'as a process group of its own');
 eq(internalTty.foreground(vt), firstOnTty.pid, 'and does not take the foreground');
 second2.kill();
-waitExit(second2);
+await waitExit(second2);
 eq(internalTty.foreground(vt), firstOnTty.pid, 'the TTY is still controlled by the first session');
 firstOnTty.kill();
-waitExit(firstOnTty);
+await waitExit(firstOnTty);
 
 // ── Back-pressure ────────────────────────────────────────────────────────────────
 

@@ -8,7 +8,9 @@ import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.apis.events.RedstoneEvent;
+import dev.averagewebdev.ccrhino.core.engine.GraalJSSandboxTest;
 import dev.averagewebdev.ccrhino.core.engine.JSSandboxTest;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
@@ -133,13 +136,15 @@ class StdioShellTest {
                 setTimeout(function () { process.exit(4); }, 100);
                 """)
             .addFile("children.js", """
-                var parallel = require('parallel');
-                parallel.spawn(function () {
-                    parallel.spawn(function () { require('system').sleep(10); console.log('grandchild done'); });
-                    require('system').sleep(5);
-                    console.log('child done');
-                });
+                require('child_process').spawn('/child.js', [], { stdio: 'inherit' });
                 console.log('main done');
+                """)
+            .addFile("child.js", """
+                require('child_process').spawn('/grandchild.js', [], { stdio: 'inherit' });
+                setTimeout(function () { console.log('child done'); }, 250);
+                """)
+            .addFile("grandchild.js", """
+                setTimeout(function () { console.log('grandchild done'); }, 500);
                 """);
     }
 
@@ -356,9 +361,20 @@ class StdioShellTest {
             h.enter("/globals.js");
             h.waitForProbe(1);
 
-            var expected = new TreeSet<>(JSSandboxTest.ALLOWED_GLOBALS);
+            var expected = new TreeSet<String>();
+            if (MachineEngines.RHINO.equals(ComputerBootstrap.ENGINE)) {
+                expected.addAll(JSSandboxTest.ALLOWED_GLOBALS);
+            } else {
+                expected.addAll(GraalJSSandboxTest.ECMA_GLOBALS);
+                expected.addAll(GraalJSSandboxTest.ALLOWED_EXTRA);
+            }
             expected.addAll(JSSandboxTest.BIOS_GLOBALS);
             var actual = new TreeSet<>(Arrays.asList(((String) h.probe().get(0)).split(",")));
+            // GraalJS's allow-list has names its version may not define yet (explicit resource management).
+            if (!MachineEngines.RHINO.equals(ComputerBootstrap.ENGINE)) {
+                expected.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
+                actual.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
+            }
             assertEquals(expected, actual, "globals after the real boot");
         }
     }
@@ -524,7 +540,7 @@ class StdioShellTest {
             h.ticks(5);
             assertEquals(-1, h.rowOf("leftover"), h.dump());
 
-            // Child threads keep it alive.
+            // Child processes keep it alive.
             h.enter("/children.js");
             h.waitForText("grandchild done");
             waitForPrompt(h, "/");

@@ -7,6 +7,7 @@ package dev.averagewebdev.ccrhino.gametest.core
 import dev.averagewebdev.ccrhino.core.apis.SystemAPI
 import dev.averagewebdev.ccrhino.core.engine.IMachine
 import dev.averagewebdev.ccrhino.core.engine.JSMachine
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment
 import dev.averagewebdev.ccrhino.gametest.api.thenOnComputer
 import dev.averagewebdev.ccrhino.mixin.gametest.GameTestInfoAccessor
@@ -31,10 +32,16 @@ import java.util.concurrent.atomic.AtomicReference
  * This allows writing game tests which consume script APIs, without having the overhead of starting a new computer for
  * each test.
  *
+ * The JS computers run on the engine of the run (`-Dcc-rhino.engine`): Rhino, or GraalJS in `runGametestGraal`
+ * (Phase 18.7a), with that engine's build of the test programs and the ROM. On GraalJS a computer without a label boots
+ * the real bios (GraalJS_Test types into its shell); labelled ones run their test program.
+ *
  * @see GameTestSequence.thenOnComputer
  */
 object ManagedComputers : IMachine.Factory {
     private val LOGGER = LoggerFactory.getLogger(ManagedComputers::class.java)
+    private val engine: IMachine.Factory = MachineEngines.selected()
+    private val graal = engine.name() == MachineEngines.GRAALJS
     private val computers: MutableMap<String, Queue<suspend ScriptTaskContext.() -> Unit>> = mutableMapOf()
 
     internal fun reset() {
@@ -68,16 +75,28 @@ object ManagedComputers : IMachine.Factory {
         val id = system.computerID
         val label = system.computerLabel
         return when {
-            id != 1 -> JSMachine(environment, testBios())
+            // Any id: a Kotlin machine always has a label, and the structures' ids differ between the loaders.
+            graal && label == null -> engine.create(environment, bios)
+
+            id != 1 -> jsMachine(environment)
 
             label != null -> ManagedMachine(environment, label)
 
             else -> {
                 LOGGER.error("Kotlin machine must have a label")
-                JSMachine(environment, testBios())
+                jsMachine(environment)
             }
         }
     }
+
+    override fun romDirectory(): String = engine.romDirectory()
+
+    override fun name(): String = engine.name()
+
+    override fun warmUp() = engine.warmUp()
+
+    private fun jsMachine(environment: MachineEnvironment): IMachine =
+        if (graal) engine.create(environment, testBios()) else JSMachine(environment, testBios())
 
     private fun testBios(): InputStream = ByteArrayInputStream(TEST_BIOS.toByteArray(Charsets.UTF_8))
 

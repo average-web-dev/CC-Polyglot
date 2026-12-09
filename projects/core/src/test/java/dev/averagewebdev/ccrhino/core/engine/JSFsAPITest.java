@@ -11,7 +11,11 @@ import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.test.core.apis.BasicApiEnvironment;
 import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -24,7 +28,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * returns, able to block), and the {@code recursive} / {@code force} options of {@code mkdir}, {@code rm} and
  * {@code cp}.
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSFsAPITest {
+    @Parameter
+    String engine;
+
+    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
+    private void rhinoOnly() {
+        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
+    }
+
     private static final String TICK = "cc:js-tick";
 
     /** Helper prepended to every bios: runs {@code fn} and records {@code name:ok} or {@code name:<error message>}. */
@@ -38,7 +52,7 @@ class JSFsAPITest {
 
     private final JSMachineBuilder.Recorder probe = new JSMachineBuilder.Recorder();
 
-    private JSMachine machine(String bios) throws Exception {
+    private IMachine machine(String bios) throws Exception {
         var fileSystem = new FileSystem("hdd", new MemoryMount());
         fileSystem.mountRom("rom", "rom", new MemoryMount().addFile("readme.txt", "hello"));
         var fsApi = new FSAPI(new BasicApiEnvironment(new BasicEnvironment()) {
@@ -59,16 +73,17 @@ class JSFsAPITest {
             // pause() parks the caller until the next tick, standing in for any blocking API.
             .api("sleepy", Map.of("pause", (target, context, args) -> MethodResult.yield()))
             .bios(PRELUDE + bios)
-            .build();
+            .build(engine);
     }
 
-    private static void run(JSMachine machine, @Nullable String event) {
+    private static void run(IMachine machine, @Nullable String event) {
         var result = machine.handleEvent(event, null);
         assertFalse(result.isError(), "machine should not error: " + result.getMessage());
     }
 
     @Test
     void callback_runs_after_the_call_returns() throws Exception {
+        rhinoOnly();
         var machine = machine("""
             fs.writeFileSync('a.txt', 'hi');
             fs.readFile('a.txt', function (err, data) { probe.record('cb:' + err + ':' + (data instanceof Uint8Array) + ':' + data); });
@@ -87,6 +102,7 @@ class JSFsAPITest {
 
     @Test
     void callback_may_call_blocking_apis() throws Exception {
+        rhinoOnly();
         var machine = machine("""
             var sleepy = require('sleepy');
             fs.mkdirSync('dir');
@@ -110,6 +126,7 @@ class JSFsAPITest {
 
     @Test
     void errors_arrive_as_err() throws Exception {
+        rhinoOnly();
         var machine = machine("""
             fs.readFile('missing.txt', function (err, data) {
                 probe.record((err instanceof Error) + ':' + err.message + ':' + data);
@@ -206,6 +223,7 @@ class JSFsAPITest {
 
     @Test
     void callback_variants_accept_options() throws Exception {
+        rhinoOnly();
         var machine = machine("""
             fs.mkdir('a/b', { recursive: true }, function (err) {
                 probe.record('mkdir:' + err);
@@ -294,6 +312,7 @@ class JSFsAPITest {
 
     @Test
     void callback_errors_carry_codes() throws Exception {
+        rhinoOnly();
         var machine = machine("""
             fs.readFile('nope.txt', 'utf8', function (err) { probe.record('read:' + err.code + ':' + err.path); });
             fs.mkdir('a/b', function (err) { probe.record('mkdir:' + err.code); });

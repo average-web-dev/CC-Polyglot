@@ -157,6 +157,26 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
     onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks
     depend on the transpile task). `types/test.d.ts` declares the gametest bios's `test` global.
   - JS snippets embedded in Java/Kotlin engine tests stay inline.
+- **The tests run on GraalJS (Phase 18.7a).**
+  - Every test that boots a computer runs on GraalJS by default:
+    - `ComputerBootstrap.run`, which imports `/test.js` as a module of the root process;
+    - `TerminalHarness.boot`, which runs the real bios, OS and bash;
+    - `StdioLibraryTest` and `WebGlobalsHttpTest`, which read `ComputerBootstrap.fixtures()`, i.e. `ts-fixtures-graal`.
+  - `-PtestEngine=rhino` (system property `cc-rhino.test-engine`) runs them on Rhino, for a local check until 18.7c.
+    `ComputerBootstrap.runRhino` and `runGraal` pin an engine.
+  - Test programs use top-level `await` and the `/promises` forms. On GraalJS a blocking call blocks the whole
+    process: no listener, timer or `'exit'` event runs meanwhile, so a parent must wait for its child's `'exit'`
+    rather than poll `child.exitCode`. `async.unwrap`, `parallel` and the sync wrappers built on them (`rednet.receive`,
+    `audio.playNote`, …) throw `ERR_RHINO_ONLY`.
+  - `babel-preset-rhino` turns a top-level `await` into `require("async").unwrap(…)` (`top-level-await.mjs`) and
+    refuses a top-level `for await`. A JS snippet that uses `await` needs `export {};` to be an ES module.
+  - The stdio tests run as the root process (pid 0). The root may not block on its own children's requests, so they
+    use `service/promises` and the async `spawn` for `systemctl`.
+  - Engine tests are parameterised over both engines (`@ParameterizedClass`, `JSMachineBuilder.build(engine)`).
+    Tests of Rhino internals stay Rhino-only and go in 18.7c; `JS_MIGRATION.md` 18.7a lists them.
+  - `runGametestGraal` runs every gametest (tags `common,graaljs`) with every computer on GraalJS.
+    `ManagedComputers` gives the test computers GraalJS machines over the test bios; unlabelled ones get the real
+    bios. `startup.ts` imports the test program, which may use top-level `await`.
 
 ## Where things live
 
@@ -203,8 +223,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Linux basics (M8, #73): `touch less more head tail wc grep sort uniq tee df du find which sleep date env`; input helpers (`eachLine`, `readText`, `fileError`, `humanSize`, `numericArgs`), pager (`page`, `more`) | `src/ts/rom/os/bin/`, `rom/lib/internal/{program,pager}.ts`; tests `src/test/ts/stdio/coreutils.ts` (`StdioLibraryTest.coreutils`), `StdioCoreutilsTest` (TerminalHarness), gametest `devices_test.eject_umount` (`df` with a disk) |
 | ROM (TypeScript, transpiled to `/rom`, bios to `bios.js`) | `projects/core/src/ts/` (`bios.ts`, `rom/os`, `rom/bin`, `rom/os/bin`, `rom/lib`, `types/`) |
 | Legacy Lua ROM (removed in #76; reference only) | Git tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`) |
-| Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/computer/ComputerBootstrap.java` |
-| Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
+| Core test harness (runs `/test.js` on a real computer; GraalJS unless `-PtestEngine=rhino`) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/computer/ComputerBootstrap.java` |
+| Interactive harness (real bios/ROM, type keys, read the screen; GraalJS unless `-PtestEngine=rhino`) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
 | Engine unit tests (`JSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |

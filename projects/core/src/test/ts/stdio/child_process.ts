@@ -6,7 +6,6 @@
 // StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import fs from 'fs';
 import { spawn, spawnSync, exec, execSync, run } from 'child_process';
 
@@ -51,15 +50,8 @@ exports.main = function (args) {
 fs.writeFileSync('/progs/forever.js', `exports.main = function () { require('system').sleep(100000); };`);
 fs.writeFileSync('/progs/exitlater.js', `
 exports.main = function () {
-    setTimeout(function () { process.exit(5); }, 1);
-    require('system').sleep(100000);
-    console.log('not reached');
-};`);
-fs.writeFileSync('/progs/exitthread.js', `
-exports.main = function () {
-    var parallel = require('parallel');
-    parallel.spawn(function () { require('system').sleep(1); process.exit(6); });
-    require('system').sleep(100000);
+    setTimeout(function () { process.exit(5); console.log('not reached'); }, 1);
+    setInterval(function () {}, 1000);
 };`);
 
 // ── spawnSync ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -73,11 +65,10 @@ eq(process.cwd(), '/', "a child's chdir does not move the parent");
 eq(r.pid > 0, true, 'pid');
 
 eq(spawnSync('/progs/exit.js', [], { stdio: 'pipe' }).status, 3, 'process.exit(3)');
-// process.exit ends the program at once, as in Node, also from a callback or another thread while main blocks.
+// process.exit ends the program at once, as in Node, also from a callback.
 let later = spawnSync('/progs/exitlater.js', [], { stdio: 'pipe' });
-eq(later.status, 5, 'process.exit in a timer while main sleeps');
+eq(later.status, 5, 'process.exit in a timer');
 eq(later.stdout, '');
-eq(spawnSync('/progs/exitthread.js', [], { stdio: 'pipe' }).status, 6, 'process.exit in a spawned thread');
 
 // process.on('exit'): called with the code when the program ends, in its context; it may change the code.
 let onExit = (arg: string) => spawnSync('/progs/onexit.js', [arg], { stdio: 'pipe' });
@@ -108,23 +99,23 @@ eq((missing.error as any)?.code, 'ENOENT');
 
 // ── spawn ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function waitClose(child: ChildProcess): [number | null, string | null] {
-    return asyncMod.unwrap(new Promise<[number | null, string | null]>((resolve) => {
+async function waitClose(child: ChildProcess): Promise<[number | null, string | null]> {
+    return new Promise<[number | null, string | null]>((resolve) => {
         child.on('close', (code: number | null, signal: string | null) => resolve([code, signal]));
-    })) as [number | null, string | null];
+    });
 }
 
 let child = spawn('/progs/echo.js');
 let output = '';
 child.stdout!.on('data', (d: string) => { output += d; });
 child.stdin!.write('ping\n');
-same(waitClose(child), [0, null]);
+same((await waitClose(child)), [0, null]);
 eq(output, 'got ping\n', 'a pipe, no TTY: no echo, the data as written');
 eq(child.exitCode, 0);
 
 let sleeper = spawn('/progs/forever.js');
 eq(sleeper.kill(), true);
-same(waitClose(sleeper), [null, 'SIGTERM']);
+same((await waitClose(sleeper)), [null, 'SIGTERM']);
 eq(sleeper.killed, true);
 eq(sleeper.kill(), false, 'already exited');
 
@@ -135,7 +126,7 @@ let threw = false;
 try { execSync('/progs/exit.js'); } catch (e: any) { threw = true; eq(e.status, 3); }
 eq(threw, true, 'execSync throws for a non-zero status');
 
-let execResult = asyncMod.unwrap(new Promise<[Error | null, string]>((resolve) => {
+let execResult = (await new Promise<[Error | null, string]>((resolve) => {
     exec('/progs/hello.js y', { cwd: '/progs' }, (error, stdout) => resolve([error, stdout]));
 })) as [Error | null, string];
 eq((execResult[0] as any)?.code, 4, 'status 4 is a failure');
