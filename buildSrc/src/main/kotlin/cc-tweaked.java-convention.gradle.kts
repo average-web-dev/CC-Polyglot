@@ -190,6 +190,8 @@ tasks.test {
     useJUnitPlatform()
     testLogging {
         events("skipped", "failed")
+        // CI keeps no test reports: the failure's message and stack trace belong in the log.
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
 
