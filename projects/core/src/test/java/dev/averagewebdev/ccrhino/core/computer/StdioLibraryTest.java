@@ -222,6 +222,12 @@ class StdioLibraryTest {
     }
 
     /** stripmine against a simulated world: pattern, veins, junk, fluids, unloading, resuming after restarts. */
+    /** The storage module (#95): atomic values, a restart between write and rename, journals, locks. */
+    @Test
+    void storage() {
+        run("storage.js");
+    }
+
     @Test
     void stripmine() {
         run("stripmine.js");

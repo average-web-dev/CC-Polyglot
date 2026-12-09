@@ -97,6 +97,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `system` (+`/promises`) | computer, in-game time (`gameDate()`), timers, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
+| `storage` (+`/promises`) | program state that survives restarts (#95): `open(name)` → JSON value replaced atomically (`get` falls back to a replacement a restart left), `journal(name, { limit })` → append-only lines cut back atomically once 25 % over the limit, `lock(name, fn)` (lock file with pid + start time); relative names under `/var/lib`. Used by `config`, the bash / js histories, `stripmine` |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned

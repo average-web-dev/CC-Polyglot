@@ -60,5 +60,5 @@ command twice in a row are left out. `history -c` forgets the shell's history, `
 
 `bash.aliases` (the aliases `alias` saves), `bash.autocompleteHidden` (complete names starting with a dot),
 `bash.historySize` (how many commands a shell remembers, default 500), `bash.historyFileSize` (how many the history
-file keeps, trimmed when a shell starts, default 500) and `motd.enabled` (the tip when a console starts): see
+file keeps, cut back once it is 25 % over, default 500) and `motd.enabled` (the tip when a console starts): see
 `config list`.

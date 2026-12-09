@@ -9,7 +9,7 @@
 // access so edits by hand count, and a change is announced on the computer's event bus as `config_change`
 // (`system.emit`), so listeners of any program on the same computer hear it and go away with their thread.
 
-import fs from 'fs';
+import storage from 'storage';
 import system from 'system';
 import { validateFunction, validateObject, validateString } from '/rom/lib/internal/validators';
 import { Dir } from '/rom/lib/internal/constants';
@@ -139,38 +139,49 @@ function fileOf(name: string): string {
     return `${ETC}/${name}.json`;
 }
 
+function storeOf(name: string): StoredValue<unknown> {
+    return storage.open(fileOf(name), { indent: 2 });
+}
+
+function invalidFile(name: string): ConfigError {
+    return new ConfigError('ERR_CONFIG_INVALID', `${fileOf(name)}: invalid JSON`);
+}
+
 /**
  * The stored values of `name`. A missing file is empty. A file that is not a JSON object is empty too, unless `strict`
  * (before a write): then it is an error, so that a hand-broken file is not overwritten and its other keys lost.
  */
 function readStored(name: string, strict: boolean): Record<string, unknown> {
-    let text: string;
+    let value: unknown;
     try {
-        text = fs.readFileSync(fileOf(name), 'utf8');
+        value = storeOf(name).get();
     } catch (error: any) {
-        if (error?.code === 'ENOENT') return {};
-        throw error;
+        if (error?.code !== 'ERR_STORAGE_INVALID') throw error;
+        if (strict) throw invalidFile(name);
+        return {};
     }
-    let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch { parsed = undefined; }
-    if (isPlainObject(parsed)) return parsed;
-    if (strict) throw new ConfigError('ERR_CONFIG_INVALID', `${fileOf(name)}: invalid JSON`);
+    if (value === undefined) return {};
+    if (isPlainObject(value)) return value;
+    if (strict) throw invalidFile(name);
     return {};
 }
 
-/** Write through a temporary file, so that running out of space cannot leave a truncated configuration. */
-function writeStored(name: string, stored: Record<string, unknown>): void {
-    let file = fileOf(name);
-    if (Object.keys(stored).length === 0) {
-        try { fs.rmSync(file); } catch (error: any) { if (error?.code !== 'ENOENT') throw error; }
-        return;
+/**
+ * Change the stored values of `name` under the file's lock (`storage`): written atomically, the file removed when
+ * nothing is left in it. A file that is not a JSON object is an error, as in `readStored(name, true)`.
+ */
+function changeStored(name: string, change: (stored: Record<string, unknown>) => void): void {
+    try {
+        storeOf(name).update((value) => {
+            if (value !== undefined && !isPlainObject(value)) throw invalidFile(name);
+            let stored: Record<string, unknown> = value === undefined ? {} : { ...value };
+            change(stored);
+            return Object.keys(stored).length === 0 ? undefined : stored;
+        });
+    } catch (error: any) {
+        if (error?.code === 'ERR_STORAGE_INVALID') throw invalidFile(name);
+        throw error;
     }
-    fs.mkdirSync(ETC, { recursive: true });
-    let temporary = `${ETC}/.${name}.json.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(stored, null, 2) + '\n');
-    // The file system does not replace an existing file on a rename.
-    try { fs.rmSync(file); } catch (error: any) { if (error?.code !== 'ENOENT') throw error; }
-    fs.renameSync(temporary, file);
 }
 
 function announce(name: string, key: string, oldValue: unknown, value: unknown): void {
@@ -273,21 +284,23 @@ export class Config<S extends ConfigSchema = ConfigSchema> {
         let option = this.#option(key);
         let bad = problem(option, value);
         if (bad !== null) throw new ConfigError('ERR_CONFIG_INVALID', `${this.name}.${key}: ${bad}`);
-        let stored = readStored(this.name, true);
-        let oldValue = this.get(key);
-        stored[key] = clone(value);
-        writeStored(this.name, stored);
+        let oldValue: unknown;
+        changeStored(this.name, (stored) => {
+            oldValue = this.get(key);
+            stored[key] = clone(value);
+        });
         announce(this.name, key, oldValue, this.get(key));
     }
 
     /** Forget the stored value of `key`, so the default applies again. */
     unset(key: keyof S & string): void {
         this.#option(key);
-        let stored = readStored(this.name, true);
-        if (!owns(stored, key)) return;
-        let oldValue = this.get(key);
-        delete stored[key];
-        writeStored(this.name, stored);
+        if (!owns(readStored(this.name, true), key)) return;
+        let oldValue: unknown;
+        changeStored(this.name, (stored) => {
+            oldValue = this.get(key);
+            delete stored[key];
+        });
         announce(this.name, key, oldValue, this.get(key));
     }
 
@@ -461,21 +474,23 @@ export function rawKeys(name: string): string[] {
 export function rawSet(path: string, value: unknown): void {
     let [name, key] = splitRaw(path);
     if (value === undefined) throw new ConfigError('ERR_CONFIG_INVALID', `${path}: must not be undefined`);
-    let stored = readStored(name, true);
-    let oldValue = owns(stored, key) ? stored[key] : undefined;
-    stored[key] = clone(value);
-    writeStored(name, stored);
+    let oldValue: unknown;
+    changeStored(name, (stored) => {
+        oldValue = owns(stored, key) ? stored[key] : undefined;
+        stored[key] = clone(value);
+    });
     announce(name, key, oldValue, value);
 }
 
 /** Remove the stored value of `<name>.<key>` without a schema. */
 export function rawUnset(path: string): void {
     let [name, key] = splitRaw(path);
-    let stored = readStored(name, true);
-    if (!owns(stored, key)) return;
-    let oldValue = stored[key];
-    delete stored[key];
-    writeStored(name, stored);
+    if (!owns(readStored(name, true), key)) return;
+    let oldValue: unknown;
+    changeStored(name, (stored) => {
+        oldValue = stored[key];
+        delete stored[key];
+    });
     announce(name, key, oldValue, undefined);
 }
 

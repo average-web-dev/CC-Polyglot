@@ -20,7 +20,7 @@ export const bashConfig = config.define('bash', {
     },
     historyFileSize: {
         type: 'number', integer: true, min: 0, default: 500,
-        description: 'How many commands $HISTFILE (default ~/.bash_history) keeps; trimmed when a shell starts (HISTFILESIZE).',
+        description: 'How many commands $HISTFILE (default ~/.bash_history) keeps; cut back once it is 25 % over (HISTFILESIZE).',
     },
 });
 

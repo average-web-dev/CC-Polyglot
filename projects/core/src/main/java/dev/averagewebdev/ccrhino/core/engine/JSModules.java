@@ -28,7 +28,7 @@ public final class JSModules {
         "child_process", "config", "os", "events", "path", "geometry", "color", "image",
         "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
         "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
-        "async", "service", "service/promises",
+        "async", "service", "service/promises", "storage", "storage/promises",
         "turtle", "turtle/promises", "pocket", "pocket/promises", "commands", "commands/promises",
         "audio", "audio/promises", "audio/dfpwm"
     );

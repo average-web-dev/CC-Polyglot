@@ -61,6 +61,20 @@ cfg.unset('timeout');
 eq(cfg.get('timeout'), 2);
 eq(fs.existsSync('/etc/demo.json'), false, 'the file of an empty configuration goes away');
 
+// written through storage (#95): pretty JSON, and what a restart inside the rename leaves is read
+cfg.set('timeout', 4);
+eq(fs.readFileSync('/etc/demo.json', 'utf8'), '{\n  "timeout": 4\n}\n', 'indented JSON');
+eq(fs.existsSync('/etc/.demo.json.lock'), false, 'the lock is released');
+fs.renameSync('/etc/demo.json', '/etc/.demo.json.tmp');
+eq(cfg.get('timeout'), 4, 'only the replacement left: its values');
+cfg.set('label', 'x');
+eq(JSON.parse(fs.readFileSync('/etc/demo.json', 'utf8')).timeout, 4, 'the next write keeps them');
+eq(fs.existsSync('/etc/.demo.json.tmp'), false);
+fs.writeFileSync('/etc/demo.json', '[1]');
+throwsCode(() => cfg.set('timeout', 3), 'ERR_CONFIG_INVALID', 'a file that is no object is not overwritten');
+eq(fs.readFileSync('/etc/demo.json', 'utf8'), '[1]');
+fs.rmSync('/etc/demo.json');
+
 // copies, not references
 let tags: string[] = cfg.get('tags');
 tags.push('b');

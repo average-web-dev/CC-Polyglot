@@ -4,12 +4,9 @@
 
 // /rom/lib/internal/stripmine/store.ts — where a stripmine job keeps its state between restarts, and the service
 // unit that resumes it when the computer boots.
-//
-// TODO(#95): move onto the shared storage module once it exists.
 
-import fs from 'fs';
-import path from 'path';
 import service from 'service';
+import storage from 'storage';
 
 export const STATE_FILE = '/var/lib/stripmine/state.json';
 export const UNIT_NAME = 'stripmine';
@@ -23,29 +20,22 @@ export interface Store<T> {
 }
 
 /**
- * A store in a JSON file. A save writes `<file>.new` and renames it over the file, so a restart in the middle of a
- * save leaves the old or the new state, never half of one.
+ * The job's state as a `storage` value (/var/lib/stripmine/state.json), replaced atomically on every save: a restart
+ * in the middle of a save leaves the old or the new state, never half of one. A damaged file counts as no job.
  */
 export function fileStore<T>(file = STATE_FILE): Store<T> {
-    let next = `${file}.new`;
-    let read = (name: string): T | undefined => {
-        try {
-            return JSON.parse(fs.readFileSync(name, 'utf8') as string) as T;
-        } catch {
-            return undefined;
-        }
-    };
+    let value = storage.open<T>(file);
     return {
-        load: () => read(file) ?? read(next),
-        save(value) {
-            fs.mkdirSync(path.dirname(file), { recursive: true });
-            fs.writeFileSync(next, JSON.stringify(value));
-            fs.renameSync(next, file);
+        load() {
+            try {
+                return value.get();
+            } catch (error: any) {
+                if (error?.code === 'ERR_STORAGE_INVALID') return undefined;
+                throw error;
+            }
         },
-        clear() {
-            fs.rmSync(file, { force: true });
-            fs.rmSync(next, { force: true });
-        },
+        save: (state) => value.set(state),
+        clear: () => value.delete(),
     };
 }
 
