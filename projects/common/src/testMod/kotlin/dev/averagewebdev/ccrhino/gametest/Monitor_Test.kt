@@ -124,6 +124,44 @@ class Monitor_Test {
     }
 
     /**
+     * A monitor that grows past its origin (to the left or upwards) keeps its terminal and TTY, so a program drawing
+     * on it goes on and sees the new size.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Keeps_tty_when_growing_past_its_origin(helper: GameTestHelper) = helper.sequence {
+        fun monitorAt(x: Int) =
+            helper.getBlockEntity(BlockPos(x, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+
+        thenExecute {
+            // Remove the origin: the other two blocks form a monitor of their own, with a new origin.
+            helper.setBlock(BlockPos(3, 2, 2), Blocks.AIR.defaultBlockState())
+            monitorAt(2).peripheral()
+            val server = monitorAt(1).cachedServerMonitor!!
+            val tty = server.tty
+            val columns = tty.columns()
+            tty.stdout().write("hi")
+
+            // Put it back: the monitor grows past its origin and takes the old terminal along.
+            val pos = BlockPos(3, 2, 2)
+            helper.setBlock(pos, ModRegistry.Blocks.MONITOR_ADVANCED.get())
+            ModRegistry.Blocks.MONITOR_ADVANCED.get().setPlacedBy(
+                helper.level,
+                helper.absolutePos(pos),
+                helper.getBlockState(pos),
+                EntityType.COW.create(helper.level),
+                ItemStack.EMPTY,
+            )
+
+            for (x in 1..3) assertSame(server, monitorAt(x).cachedServerMonitor, "Monitor $x shares the old terminal")
+            assertEquals(3, monitorAt(3).width, "One monitor of three blocks")
+            assertSame(tty, server.tty, "The TTY stays")
+            assertTrue(tty.columns() > columns, "The TTY grew from $columns columns to ${tty.columns()}")
+            tty.stdout().write("!")
+            assertNotNull(server.terminal, "The terminal is still shown")
+        }
+    }
+
+    /**
      * Test monitors render correctly
      */
     @GameTestGenerator

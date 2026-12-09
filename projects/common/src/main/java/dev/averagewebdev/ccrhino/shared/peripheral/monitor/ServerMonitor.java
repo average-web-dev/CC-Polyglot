@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ServerMonitor {
-    private final MonitorBlockEntity origin;
+    /** The monitor's top left block; it moves when the monitor grows to the left or upwards (see {@link #moveTo}). */
+    private volatile MonitorBlockEntity origin;
 
     private final boolean colour;
     private int textScale = 2;
@@ -76,6 +77,21 @@ public class ServerMonitor {
             resized.set(true);
             markChanged();
         }
+    }
+
+    /**
+     * The monitor was rebuilt around another origin block (it grew to the left or upwards, or merged with another
+     * monitor): keep this terminal and TTY, so programs drawing on the monitor go on, and follow the new size.
+     *
+     * @param origin The new top left block.
+     */
+    void moveTo(MonitorBlockEntity origin) {
+        this.origin = origin;
+    }
+
+    /** Whether {@code monitor} is this monitor's origin block. */
+    boolean hasOrigin(MonitorBlockEntity monitor) {
+        return origin == monitor;
     }
 
     synchronized void reset() {

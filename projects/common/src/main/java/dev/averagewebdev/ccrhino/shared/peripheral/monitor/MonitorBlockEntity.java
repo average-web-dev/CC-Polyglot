@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.function.Consumer;
 
 public class MonitorBlockEntity extends BlockEntity {
@@ -343,8 +344,12 @@ public class MonitorBlockEntity extends BlockEntity {
     }
 
     void resize(int width, int height) {
-        // If we're not already the origin then we'll need to generate a new terminal.
-        if (xIndex != 0 || yIndex != 0) serverMonitor = null;
+        // Keep the terminal (and the TTY programs write to) of the biggest old monitor whose origin is part of the new
+        // one, so a program on a monitor that grew to the left or upwards, or merged with another, goes on drawing.
+        // The other old monitors' terminals are dropped.
+        var kept = keptServerMonitor(width, height);
+        serverMonitor = kept;
+        if (kept != null) kept.moveTo(this);
 
         xIndex = 0;
         yIndex = 0;
@@ -399,6 +404,36 @@ public class MonitorBlockEntity extends BlockEntity {
         }
 
         assertInvariant();
+    }
+
+    /**
+     * The server monitor the monitor of {@code width × height} blocks with this block as its origin takes over: the one
+     * of the biggest old monitor whose origin block it covers. The others are reset.
+     */
+    private @Nullable ServerMonitor keptServerMonitor(int width, int height) {
+        ServerMonitor kept = null;
+        var keptArea = 0;
+        var others = new ArrayList<ServerMonitor>();
+        var pos = getBlockPos();
+        Direction down = getDown(), right = getRight();
+        for (var x = 0; x < width; x++) {
+            for (var y = 0; y < height; y++) {
+                var other = getLevel().getBlockEntity(pos.relative(right, x).relative(down, y));
+                if (!(other instanceof MonitorBlockEntity monitor) || !isCompatible(monitor)) continue;
+                var old = monitor.serverMonitor;
+                if (old == null || !old.hasOrigin(monitor)) continue;
+                var area = monitor.width * monitor.height;
+                if (kept == null || area > keptArea) {
+                    if (kept != null) others.add(kept);
+                    kept = old;
+                    keptArea = area;
+                } else {
+                    others.add(old);
+                }
+            }
+        }
+        for (var other : others) if (other != kept) other.reset();
+        return kept;
     }
 
     void updateNeighborsDeferred() {
