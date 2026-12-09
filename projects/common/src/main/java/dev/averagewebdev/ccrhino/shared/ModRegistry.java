@@ -34,6 +34,7 @@ import dev.averagewebdev.ccrhino.shared.computer.blocks.CommandComputerBlock;
 import dev.averagewebdev.ccrhino.shared.computer.blocks.ComputerBlock;
 import dev.averagewebdev.ccrhino.shared.computer.blocks.ComputerBlockEntity;
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccrhino.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccrhino.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccrhino.shared.computer.inventory.ComputerMenuWithoutInventory;
@@ -398,6 +399,15 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<NonNegativeId>> DISK_ID = register("disk_id", b -> b
             .persistent(NonNegativeId.CODEC).networkSynchronized(NonNegativeId.STREAM_CODEC)
+        );
+
+        /**
+         * The id and UUID of the device a turtle or pocket upgrade provides, kept in its upgrade data.
+         *
+         * @see dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds
+         */
+        public static final RegistryEntry<DataComponentType<DeviceIds.Stored>> DEVICE_ID = register("device_id", b -> b
+            .persistent(DeviceIds.Stored.CODEC).networkSynchronized(DeviceIds.Stored.STREAM_CODEC)
         );
 
         /**

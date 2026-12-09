@@ -11,6 +11,9 @@ import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 public interface ComputerEnvironment {
     /**
      * Get the current in-game day.
@@ -56,6 +59,19 @@ public interface ComputerEnvironment {
      */
     default String deviceId(ComputerSide side, IPeripheral peripheral) {
         return peripheral.getType() + "_" + side.getName();
+    }
+
+    /**
+     * The UUID of a device, kept with the device next to its id ({@link #deviceId}), like a Linux file system's UUID.
+     * Asked for when a device is attached, right after its id was made.
+     * <p>
+     * The default, for computers outside a world, is derived from the id.
+     *
+     * @param id The device's id.
+     * @return The device's UUID.
+     */
+    default UUID deviceUuid(String id) {
+        return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

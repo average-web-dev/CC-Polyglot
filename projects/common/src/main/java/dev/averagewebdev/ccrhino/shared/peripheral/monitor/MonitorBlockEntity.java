@@ -10,9 +10,11 @@ import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
+import dev.averagewebdev.ccrhino.shared.computer.core.ServerContext;
 import dev.averagewebdev.ccrhino.shared.computer.terminal.TerminalState;
 import dev.averagewebdev.ccrhino.shared.config.Config;
 import dev.averagewebdev.ccrhino.shared.peripheral.PeripheralEvents;
+import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccrhino.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccrhino.shared.util.TickScheduler;
 import net.minecraft.core.BlockPos;
@@ -20,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -350,6 +353,7 @@ public class MonitorBlockEntity extends BlockEntity {
         var kept = keptServerMonitor(width, height);
         serverMonitor = kept;
         if (kept != null) kept.moveTo(this);
+        keepDeviceIds(width, height);
 
         xIndex = 0;
         yIndex = 0;
@@ -436,6 +440,36 @@ public class MonitorBlockEntity extends BlockEntity {
         return kept;
     }
 
+    /**
+     * Give this block, the origin of a monitor of {@code width × height} blocks, the device id of the biggest old
+     * monitor it covers (a monitor's id is kept by its origin); the other old monitors' ids are dropped.
+     */
+    private void keepDeviceIds(int width, int height) {
+        if (!(getLevel() instanceof ServerLevel level)) return;
+        var ids = ServerContext.get(level.getServer()).deviceIds();
+
+        MonitorBlockEntity kept = null;
+        var keptArea = 0;
+        var holders = new ArrayList<MonitorBlockEntity>();
+        var pos = getBlockPos();
+        Direction down = getDown(), right = getRight();
+        for (var x = 0; x < width; x++) {
+            for (var y = 0; y < height; y++) {
+                var other = level.getBlockEntity(pos.relative(right, x).relative(down, y));
+                if (!(other instanceof MonitorBlockEntity monitor) || !isCompatible(monitor)) continue;
+                if (PlatformHelper.get().getDeviceIds(monitor) == null) continue;
+                holders.add(monitor);
+                var area = monitor.width * monitor.height;
+                if (kept == null || area > keptArea) {
+                    kept = monitor;
+                    keptArea = area;
+                }
+            }
+        }
+        for (var holder : holders) if (holder != kept) ids.forget(holder);
+        if (kept != null) ids.move(kept, this);
+    }
+
     void updateNeighborsDeferred() {
         needsUpdate = true;
     }
@@ -458,6 +492,17 @@ public class MonitorBlockEntity extends BlockEntity {
         if (xIndex < width - 1) toRight = tryResizeAt(pos.relative(right, 1), width - xIndex - 1, 1);
         if (yIndex < height - 1) {
             toBelow = tryResizeAt(origin.relative(down, yIndex + 1), width, height - yIndex - 1);
+        }
+
+        // The origin was removed: its device id goes to the biggest remaining part.
+        if (xIndex == 0 && yIndex == 0 && getLevel() instanceof ServerLevel level) {
+            MonitorBlockEntity biggest = null;
+            for (var part : new MonitorBlockEntity[]{ toRight, toBelow }) {
+                if (part != null && (biggest == null || part.width * part.height > biggest.width * biggest.height)) {
+                    biggest = part;
+                }
+            }
+            if (biggest != null) ServerContext.get(level.getServer()).deviceIds().move(this, biggest);
         }
 
         if (toLeft != null) toLeft.expand();

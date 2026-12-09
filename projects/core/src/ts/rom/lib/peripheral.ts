@@ -5,15 +5,15 @@
 // /rom/lib/peripheral.ts — `peripheral`: the computer's devices (#61). Everything of the native module
 // `internal/peripheral`, plus:
 //
-//   peripheral.list()                       every device: DeviceInfo { id, types, path? }
+//   peripheral.list()                       every device: DeviceInfo { id, uuid, types, path? }
 //   peripheral.get('monitor_0')             one of them, or undefined
 //   peripheral.wrap('/dev/monitor0')        its methods as an object (typed by the id / path), or undefined
 //   peripheral.find('speaker')              every device of a type, wrapped
 //   peripheral.on('attach', (device) => …)  a device was attached ('detach': went), as DeviceInfo
 //
 // A device has an id (`monitor_3`) that is the same on every computer and wherever it is attached: on a side or through
-// a wired network, both alike. Every function that takes a device accepts its id, its /dev path, or (for
-// compatibility) the side it is on. The OS names the devices (/dev/monitor0, …; /rom/lib/internal/devices); the events
+// a wired network, both alike, and a UUID kept with it (as a Linux file system's). Every function that takes a device
+// accepts its id, its UUID, its /dev path (also /dev/by-uuid/<uuid>), or (for compatibility) the side it is on. The OS names the devices (/dev/monitor0, …; /rom/lib/internal/devices); the events
 // are `device_attach` / `device_detach` on the event bus, so a listener belongs to the thread that added it.
 
 import native from 'internal/peripheral';
@@ -43,13 +43,19 @@ function infoOf(id: string): DeviceInfo | undefined {
     let types = native.getType(id);
     if (types === null) return undefined;
     let path = namedInfoOf(id)?.path;
-    let info: { id: string; types: readonly string[]; path?: string } = { id, types: Object.freeze(types) };
+    let info: { id: string; uuid: string; types: readonly string[]; path?: string } = {
+        id, uuid: native.getUuid(id) ?? '', types: Object.freeze(types),
+    };
     if (path !== undefined) info.path = path;
     return Object.freeze(info);
 }
 
 export const getNames = native.getNames;
 export const getDeviceOn = native.getDeviceOn;
+
+export function getUuid(idOrPath: string): string | null {
+    return native.getUuid(idOf(idOrPath));
+}
 
 export function isPresent(idOrPath: string): boolean {
     return native.isPresent(idOf(idOrPath));
@@ -80,20 +86,31 @@ export function list(): DeviceInfo[] {
     return devices;
 }
 
-export function get(idOrPath: string): DeviceInfo | undefined {
+/** The id of the device given by id, UUID, /dev path or side. */
+function deviceIdOf(idOrPath: string): string {
     let id = idOf(idOrPath);
-    // A side finds the device on it; the info carries the device's id.
-    return infoOf(native.getDeviceOn(id) ?? id);
+    return native.getDeviceOn(id) ?? findByUuid(id) ?? id;
+}
+
+function findByUuid(uuid: string): string | undefined {
+    if (uuid.length !== 36) return undefined;
+    uuid = uuid.toLowerCase();
+    return native.getNames().find(id => native.getUuid(id) === uuid);
+}
+
+export function get(idOrPath: string): DeviceInfo | undefined {
+    // A side or UUID finds the device; the info carries the device's id.
+    return infoOf(deviceIdOf(idOrPath));
 }
 
 export function wrap<P extends string>(idOrPath: P): Device<DeviceTypeOf<P>> | undefined {
-    let id = idOf(idOrPath);
-    id = native.getDeviceOn(id) ?? id;
+    let id = deviceIdOf(idOrPath);
     let types = native.getType(id);
     let methods = native.getMethods(id);
-    if (types === null || methods === null) return undefined;
+    let uuid = native.getUuid(id);
+    if (types === null || methods === null || uuid === null) return undefined;
 
-    let device: Record<string, unknown> = { id, type: types[0], types: Object.freeze(types) };
+    let device: Record<string, unknown> = { id, uuid, type: types[0], types: Object.freeze(types) };
     for (let method of methods) {
         device[method] = (...args: unknown[]) => native.call(id, method, ...args);
     }

@@ -79,8 +79,8 @@ public final class ServerContext {
             .machineFactory(factory)
             .genericMethods(GenericSources.getAllMethods())
             .build();
-        idAssigner = new IDAssigner(storageDir.resolve("ids.json"));
-        deviceIds = new DeviceIds(this, storageDir.resolve("device_ids.json"));
+        idAssigner = new IDAssigner(storageDir, () -> server.overworld().getDataStorage());
+        deviceIds = new DeviceIds(idAssigner);
         computerSettings = new ComputerSettings(storageDir.resolve("computers.json"));
         // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
         factory.warmUp();
@@ -181,8 +181,8 @@ public final class ServerContext {
     /**
      * Return the next available ID for a particular kind (for instance, a computer or particular peripheral type).
      * <p>
-     * IDs are assigned incrementally, with the last assigned ID being stored in {@code ids.json} in our root
-     * {@linkplain    #storageDir() storage folder}.
+     * IDs are assigned incrementally, with one counter per kind in the overworld's saved data. An id whose folder
+     * ({@code <kind>/<id>} in our {@linkplain #storageDir() storage folder}) already exists is skipped.
      *
      * @param kind The kind we're assigning an ID for, for instance {@code "computer"} or {@code "peripheral.monitor"}.
      * @return The next available ID.
@@ -193,7 +193,8 @@ public final class ServerContext {
     }
 
     /**
-     * Get the ids of devices (peripherals), which stay the same wherever a device is attached.
+     * Get the ids of devices (peripherals), which stay the same wherever a device is attached. They are stored with
+     * the devices; this only makes new ones and keeps them unique.
      *
      * @return The device id store.
      */
@@ -211,8 +212,8 @@ public final class ServerContext {
     }
 
     /**
-     * Get the directory used for all CC: Rhino related information. This includes the computer/peripheral id store,
-     * and all computer data.
+     * Get the directory used for all CC: Rhino related information: the computers' and disks' files and the
+     * per-computer settings.
      *
      * @return The storge directory for CC: Rhino.
      */
