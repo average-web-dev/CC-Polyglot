@@ -4,22 +4,19 @@
 
 // /rom/lib/internal/repl.ts — the evaluator behind the `js` REPL (#42).
 //
-// Every input runs as the body of a `new Function` (never through eval, inside which Rhino cannot pause), so any
-// statement may call blocking APIs. The REPL's variables live in a scope object of their own, not on the global
+// Every input runs as the body of a `new Function`, so any statement may call blocking APIs. The REPL's variables live in a scope object of their own, not on the global
 // object (which every program of the computer shares): the body runs inside `with (scope) { … }`, its top-level
 // declarations are rewritten so that they land in the scope (`let` / `const` → `var` with the name created in the
 // scope first, `function f() {}` → `f = function f() {};` at the start, hoisted), and globals that an assignment to
 // an undeclared name created are moved into the scope after each input. The value of the last statement is returned when
-// it is an expression. The input is not compiled by Babel: only what Rhino supports natively works (no `class`, no
-// `async`). `const` becomes `var`, so it can be assigned again, and a redeclaration just assigns. On GraalJS an input
-// with a top-level `await` runs as the body of an async function instead (its result is then a promise, which the REPL
-// waits for). `import` declarations become declarations of the names they bind: on GraalJS from `await import(…)` (so
-// the input is async), on Rhino from `require` (a namespace inheriting from the module, as the build's interop makes
-// it); relative specifiers resolve against the working directory.
+// it is an expression. The input is not compiled by Babel: it runs as GraalJS parses it. `const` becomes `var`, so it
+// can be assigned again, and a redeclaration just assigns. An input with a top-level `await` runs as the body of an
+// async function instead (its result is then a promise, which the REPL waits for). `import` declarations become
+// declarations of the names they bind, from `await import(…)` (so the input is async); relative specifiers resolve
+// against the working directory.
 
 import fs from 'fs';
 import { resolve } from '/rom/lib/resolve';
-import { GRAAL } from '/rom/lib/internal/engine';
 
 /** The parameter that holds the scope in a compiled input. */
 const SCOPE = '__replScope__';
@@ -28,8 +25,8 @@ const IMPORT = '__replImport__';
 
 const evaluate = eval;
 const globalObject = evaluate('this') as Record<string, unknown>;
-/** GraalJS's native `AsyncFunction` constructor (through eval: Rhino cannot parse an async function). */
-const AsyncFunction = (GRAAL ? evaluate('(async function () {}).constructor') : undefined) as FunctionConstructor | undefined;
+/** The native `AsyncFunction` constructor (through eval: the ROM's Rhino build lowers async functions, until 18.7d). */
+const AsyncFunction = evaluate('(async function () {}).constructor') as FunctionConstructor;
 
 interface Token {
     readonly type: 'name' | 'number' | 'string' | 'regex' | 'punct';
@@ -356,8 +353,8 @@ export function compile(code: string): Compiled {
     let topLevel = (value: string): boolean => tokens.some((token, k) => token.depth === 0 && token.type === 'name'
         && token.value === value && (value !== 'import' || (startsStatement(tokens, k) && tokens[k + 1]?.value !== '('
             && tokens[k + 1]?.value !== '.')));
-    let async = AsyncFunction !== undefined && (topLevel('await') || topLevel('import'));
-    let Ctor = async ? AsyncFunction! : Function;
+    let async = topLevel('await') || topLevel('import');
+    let Ctor = async ? AsyncFunction : Function;
     let names: string[] = [];
     let edits: Edit[] = [];
     let hoisted: string[] = [];
@@ -467,23 +464,13 @@ function makeRequire(cwd: () => string): typeof require {
     return replRequire;
 }
 
-/** A namespace for a CommonJS module, as `import * as` sees it: the module's members and `default` = the module. */
-function namespaceOf(module: unknown): unknown {
-    if (module === null || (typeof module !== 'object' && typeof module !== 'function')) return { default: module };
-    let esModule = (module as { __esModule?: unknown }).__esModule === true;
-    return Object.create(module as object, { default: { value: esModule ? (module as { default?: unknown }).default : module } });
-}
-
 /** `import` for code typed into the REPL; relative specifiers resolve against the working directory. */
-function makeImport(cwd: () => string, replRequire: typeof require): (specifier: string) => unknown {
+function makeImport(cwd: () => string): (specifier: string) => unknown {
     let map = (id: string): string => (id === '.' || id === '..' || id.startsWith('./') || id.startsWith('../')
         ? resolve(cwd(), id) : id);
-    if (GRAAL) {
-        // Through eval: the ROM is compiled for Rhino too, which cannot parse import().
-        let dynamicImport = evaluate('(specifier) => import(specifier)') as (specifier: string) => Promise<unknown>;
-        return (specifier) => dynamicImport(map(specifier));
-    }
-    return (specifier) => namespaceOf(replRequire(specifier));
+    // Through eval: the ROM's Rhino build cannot parse import() (until 18.7d).
+    let dynamicImport = evaluate('(specifier) => import(specifier)') as (specifier: string) => Promise<unknown>;
+    return (specifier) => dynamicImport(map(specifier));
 }
 
 export interface ReplOptions {
@@ -498,13 +485,13 @@ export class Repl {
     /** The global names before the running input, until its new globals have been adopted. */
     #before: Set<string> | undefined;
 
-    /** What an `import` declaration loads: a promise of the namespace on GraalJS, else the namespace. */
+    /** What an `import` declaration loads: a promise of the namespace. */
     readonly #import: (specifier: string) => unknown;
 
     constructor(options: ReplOptions = {}) {
         let cwd = options.cwd ?? (() => process.cwd());
         this.#require = makeRequire(cwd);
-        this.#import = makeImport(cwd, this.#require);
+        this.#import = makeImport(cwd);
         this.clear();
     }
 
@@ -524,7 +511,7 @@ export class Repl {
         // An input that was stopped (Ctrl+C) never got to adopt its globals.
         this.settle();
         let compiled = compile(code);
-        let fn = new (compiled.async ? AsyncFunction! : Function)(SCOPE, IMPORT, compiled.body) as Runner;
+        let fn = new (compiled.async ? AsyncFunction : Function)(SCOPE, IMPORT, compiled.body) as Runner;
         let scope = this.#scope;
         for (let name of compiled.names) if (!(name in scope)) scope[name] = undefined;
         this.#before = new Set(Object.getOwnPropertyNames(globalObject));

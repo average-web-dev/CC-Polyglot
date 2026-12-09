@@ -12,9 +12,9 @@ SPDX-License-Identifier: MPL-2.0
 # Running GraalJS fast
 
 ::: warning Work in progress
-This guide is about the **GraalJS engine** (Phase 18). Rhino stays the default engine until Phase 18.7. GraalJS is
-chosen for the whole server with `default_engine = "graaljs"` in `cc_rhino-server.toml` (or `-Dcc-rhino.engine=graaljs`,
-which overrides it), or per computer: `/ccrhino engine <computer> graaljs`, or `engine graaljs -r` on the computer.
+This guide is about the **GraalJS engine** (Phase 18), which every computer runs on since Phase 18.7: Rhino was
+removed, and a server or computer that still chooses `rhino` (`default_engine` in `cc_rhino-server.toml`,
+`/ccrhino engine`, the `engine` program) boots GraalJS.
 :::
 
 For people who run a server. How to write programs that run well on the per-process model is in
@@ -96,7 +96,7 @@ To see the compiler at work, add `-Dpolyglot.engine.TraceCompilation=true`: hot 
 The GraalJS jars (12 jars, about 67 MiB unpacked) are stored inside the mod jar as plain files under
 `META-INF/cc-rhino/graaljs/`. When the first GraalJS computer starts, the mod copies them to a new private directory in
 the system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
-own (`cc-rhino-graaljs` in the log line above). Rhino computers never touch them. This is the same on Fabric and
+own (`cc-rhino-graaljs` in the log line above). This is the same on Fabric and
 NeoForge (on Fabric since Phase 18.6), and it means:
 
 - **One mod jar for every JDK.** On a GraalVM JDK the JDK's own Graal modules are used where they exist, the bundled
@@ -129,7 +129,6 @@ So on NeoForge: use a current NeoForge 21.1.x on GraalVM for JDK 25 [A], or stay
 
 | Flag | Why |
 |---|---|
-| `-Dcc-rhino.engine=graaljs` | makes GraalJS the server's default engine, overriding `default_engine` in the server config (Rhino is the default until Phase 18.7); computers may still choose their own |
 | `-Xss2m` (or more) | the thread stack bounds how deep JavaScript can recurse on GraalJS: about 650 calls at the default 1 MiB without the JIT, about 3,600 with `-Xss4m` (verified). Deeper recursion is a catchable `RangeError`; nothing breaks. It also gives every other Java thread that much stack, but only as reserved address space |
 | `--enable-native-access=ALL-UNNAMED` (Java 25) | Truffle loads a native library; this silences "A restricted method in java.lang.System has been called". It is only a warning |
 | `-Xmx…` as usual | a GraalJS process retains about 100–175 KiB (below); the JIT needs no extra heap |

@@ -14,8 +14,6 @@
 // queue (the last QUEUE_LIMIT messages) that `receive` reads later. The socket keeps the program alive while there are
 // listeners, waiters or hosted names.
 
-import loop from 'internal/loop';
-import { GRAAL } from '/rom/lib/internal/engine';
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import { BROADCAST, createSocket, Socket } from '/rom/lib/dgram';
 import type { RemoteInfo } from '/rom/lib/dgram';
@@ -120,19 +118,11 @@ class State {
     }
 }
 
-/** One state per program: its socket and queue go with it when it ends. */
-const states = new WeakMap<object, State>();
-const SHARED = {};
+/** One state per program (a context per process): its socket and queue go with it when it ends. */
+let shared: State | undefined;
 
 export function state(): State {
-    // GraalJS: a context per process, so one socket per process (Rhino: per program, keyed by its job context).
-    let key = (GRAAL ? SHARED : loop.context() ?? SHARED) as object;
-    let found = states.get(key);
-    if (found === undefined) {
-        found = new State();
-        states.set(key, found);
-    }
-    return found;
+    return shared ??= new State();
 }
 
 export const events = (): EventEmitter => state().emitter;

@@ -497,16 +497,6 @@
 
     const cache = new Map();
     let paths = ['/rom/lib'];
-    // Rhino's green threads and nested event loops do not exist on GraalJS (Phase 18.5): the modules are there, so
-    // that the ROM loads, but say so when used. A process runs on its own instead (child_process), and code waits with
-    // promises.
-    const rhinoOnly = name => () => {
-        throw makeError(name + ' is not available on GraalJS: use promises (await) or a child process', { code: 'ERR_RHINO_ONLY' }, 'Error');
-    };
-    const parallelModule = freeze(nullProto({
-        spawn: rhinoOnly('parallel.spawn'), waitForAny: rhinoOnly('parallel.waitForAny'),
-        waitForAll: rhinoOnly('parallel.waitForAll'), waitForN: rhinoOnly('parallel.waitForN'),
-    }));
     const asyncModule = freeze(nullProto({
         /** Drive a generator with promises (yield = await): the promise of its result. */
         run(fn, ...args) {
@@ -526,7 +516,6 @@
                 step('next', undefined);
             });
         },
-        unwrap: rhinoOnly('async.unwrap'),
     }));
     const internalProcess = freeze(nullProto({
         setHooks(given) {
@@ -544,8 +533,6 @@
         ['internal/events/promises', eventsPromises],
         ['internal/loop', loop],
         ['internal/process', internalProcess],
-        ['internal/parallel', parallelModule],
-        ['internal/parallel/promises', parallelModule],
         ['internal/async', asyncModule],
     ]);
 

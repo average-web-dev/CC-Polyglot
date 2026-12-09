@@ -52,7 +52,7 @@ export function version(): string {
     return system.getHost();
 }
 
-/** The CPU architecture: computers run JavaScript on Rhino. */
+/** The CPU architecture: the mod's name (computers run JavaScript on GraalJS). */
 export function arch(): string {
     return 'rhino';
 }

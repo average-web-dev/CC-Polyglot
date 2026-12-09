@@ -14,9 +14,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The JS engines a computer can run on, chosen by the system property {@value #PROPERTY} while there is more than one
- * (Phase 18): {@code rhino} (the default) and {@code graaljs} (Phase 18.2: a GraalJS context per process, see
- * {@code GraalJSMachine}).
+ * The JS engines a computer can run on: {@code graaljs} (Phase 18.2: a GraalJS context per process, see
+ * {@code GraalJSMachine}), the only one since Rhino left (Phase 18.7b). The name {@code rhino} (a server's
+ * {@code default_engine}, {@value #PROPERTY}, a computer's choice) is ignored with a warning: such a computer boots
+ * GraalJS. Phase 19 replaces the engine choice with the operating system's ({@code os}).
  */
 public final class MachineEngines {
     private static final Logger LOG = LoggerFactory.getLogger(MachineEngines.class);
@@ -24,7 +25,10 @@ public final class MachineEngines {
     /** The system property naming the engine. */
     public static final String PROPERTY = "cc-rhino.engine";
 
-    /** Mozilla Rhino, one context for every process of a computer. */
+    /**
+     * Mozilla Rhino, one context for every process of a computer. No longer selectable; only tests reach it
+     * ({@link #rhinoForTests()}) until 18.7c removes it.
+     */
     public static final String RHINO = "rhino";
 
     /** GraalJS, a context and a virtual thread per process. */
@@ -60,7 +64,10 @@ public final class MachineEngines {
     };
 
     /** The engines a computer can choose ({@link #byName}). */
-    public static final List<String> NAMES = List.of(RHINO, GRAALJS);
+    public static final List<String> NAMES = List.of(GRAALJS);
+
+    /** The default engine. */
+    public static final String DEFAULT = GRAALJS;
 
     private MachineEngines() {
     }
@@ -82,20 +89,29 @@ public final class MachineEngines {
         return byName(System.getProperty(PROPERTY));
     }
 
-    /** The factory of the engine {@code name} ({@code null}: the default). An unknown name is logged and Rhino used. */
+    /**
+     * The factory of the engine {@code name} ({@code null}: the default). {@code rhino} and unknown names are logged and
+     * the default used.
+     */
     public static IMachine.Factory byName(@Nullable String name) {
-        var engine = name == null || name.isBlank() ? RHINO : name.trim().toLowerCase(Locale.ROOT);
+        var engine = name == null || name.isBlank() ? DEFAULT : name.trim().toLowerCase(Locale.ROOT);
         switch (engine) {
-            case RHINO -> {
-                return JSMachine::new;
-            }
             case GRAALJS -> {
                 return GRAALJS_FACTORY;
             }
+            case RHINO -> {
+                LOG.warn("The JS engine '{}' was removed (Phase 18.7); using {}", name, DEFAULT);
+                return GRAALJS_FACTORY;
+            }
             default -> {
-                LOG.error("Unknown JS engine '{}' ({}); using {}", name, PROPERTY, RHINO);
-                return JSMachine::new;
+                LOG.error("Unknown JS engine '{}'; using {}", name, DEFAULT);
+                return GRAALJS_FACTORY;
             }
         }
+    }
+
+    /** Rhino's machine, for the tests that still run on it ({@code -PtestEngine=rhino}) until 18.7c removes it. */
+    public static IMachine.Factory rhinoForTests() {
+        return JSMachine::new;
     }
 }

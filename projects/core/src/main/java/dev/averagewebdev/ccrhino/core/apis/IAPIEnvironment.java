@@ -54,12 +54,12 @@ public interface IAPIEnvironment {
 
     /** The engine the computer runs on ({@link dev.averagewebdev.ccrhino.core.engine.MachineEngines#NAMES}). */
     default String engine() {
-        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.RHINO;
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.DEFAULT;
     }
 
     /** The server's default engine, which computers without a choice of their own boot with. */
     default String defaultEngine() {
-        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.RHINO;
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.DEFAULT;
     }
 
     /**

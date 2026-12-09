@@ -13,7 +13,7 @@
 // its stdout and stderr are appended to /var/log/<name>.log (rotated to <name>.log.1 beyond LOG_LIMIT bytes). All
 // service work runs in the manager (see below).
 //
-// - boot(): start the enabled units in dependency order (`requires` pulls a unit in, `after` only orders); a unit
+// - bootAsync(): start the enabled units in dependency order (`requires` pulls a unit in, `after` only orders); a unit
 //   whose dependencies are `type: 'notify'` waits until they call service.ready() (at most `startTimeout` seconds).
 //   A failing unit is reported and skipped: it never blocks the boot.
 // - restart policy: 'no' (default), 'on-failure' (an exit code other than 0, or a signal it did not ask for), 'always';
@@ -25,13 +25,10 @@
 import fs from 'fs';
 import loop from 'internal/loop';
 import events from 'internal/events';
-import parallel from 'parallel';
-import { unwrap } from 'async';
 import * as jobs from '/rom/lib/internal/tty';
 import { emptyInput, FileWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
 import { Dir } from '/rom/lib/internal/constants';
-import { GRAAL } from '/rom/lib/internal/engine';
 import kernel from 'internal/kernel';
 
 export const ROM_UNITS = '/rom/services';
@@ -239,18 +236,11 @@ function openLog(name: string): FileWriteStream {
 }
 
 // ── The manager ──────────────────────────────────────────────────────────────────
-// Rhino: the manager is a thread of the root (the OS), so the services do not belong to whichever program asked to start
-// them; programs hand it requests with internal/loop.post and wait for the answer. GraalJS (Phase 18.5): the manager
-// runs in the root process (pid 0), and the requests of other processes are kernel messages (`{ service: { id, op,
-// name } }`, answered with `{ serviceReply: id, ok, value | error }`). Either way the work itself is async: it waits
-// for services with promises, never in a nested event loop.
+// The manager runs in the root process (pid 0, Phase 18.5), so the services do not belong to whichever program asked to
+// start them. The requests of other processes are kernel messages (`{ service: { id, op, name } }`, answered with
+// `{ serviceReply: id, ok, value | error }`). The work itself is async: it waits for services with promises.
 
-/** The context of the manager's thread (Rhino, see internal/loop.post). */
-const MANAGER = Object.freeze({ manager: 'services' });
 let started = false;
-
-/** How many immediates a request waits for a manager started just now. */
-const START_ATTEMPTS = 10;
 
 /** What a process asks the manager. */
 type Op = 'start' | 'stop' | 'restart' | 'reload' | 'ready' | 'status' | 'list';
@@ -265,61 +255,9 @@ interface Reply {
 /** Start the manager unless it runs (root only: init at boot; without the OS a test's root code). */
 export function startManager(): void {
     if (started) return;
-    if (GRAAL) {
-        if (kernel.pid() !== 0) throw new Error('The service manager runs in the root process');
-        events.on('cc:message', serve);
-        started = true;
-        return;
-    }
-    // A thread of the root thread: it and the services outlive whoever asked first. Only the root process may start it
-    // (postRoot checks): init does at boot; without the OS (tests) the root's own code has to ask first.
-    try {
-        loop.postRoot(() => {
-            parallel.spawn(() => {
-                loop.setContext(MANAGER);
-                // The manager lives as long as the computer: its work comes through internal/loop.post.
-                unwrap(new Promise<void>(() => { /* never settles */ }));
-            });
-        });
-    } catch (error: unknown) {
-        if ((error as { code?: unknown } | null)?.code !== 'EPERM') throw error;
-        throw new Error('The service manager is not running');
-    }
+    if (kernel.pid() !== 0) throw new Error('The service manager runs in the root process');
+    events.on('cc:message', serve);
     started = true;
-}
-
-/** Run `fn` in the manager's thread (Rhino); the promise settles with its result. */
-export function request<T>(fn: () => T | Promise<T>): Promise<T> {
-    startManager();
-    if (loop.context() === MANAGER) {
-        try {
-            return Promise.resolve(fn());
-        } catch (error: unknown) {
-            return Promise.reject(error);
-        }
-    }
-    return new Promise<T>((resolve, reject) => {
-        let posted = () => loop.post(MANAGER, () => {
-            try {
-                resolve(fn());
-            } catch (error: unknown) {
-                reject(error);
-            }
-        });
-        // A manager started just now runs once the caller yields.
-        let attempts = 0;
-        let attempt = () => {
-            if (posted()) return;
-            if (++attempts > START_ATTEMPTS) reject(new Error('The service manager is not running'));
-            else setImmediate(attempt);
-        };
-        attempt();
-    });
-}
-
-/** Run `fn` in the manager's thread and wait for its result (blocking, Rhino). */
-export function call<T>(fn: () => T | Promise<T>): T {
-    return unwrap(request(fn)) as T;
 }
 
 /** What the manager does for a request of the process `from`. */
@@ -417,12 +355,8 @@ function replyValue(reply: Reply): unknown {
 
 /** Ask the manager and wait for its answer (blocking). */
 function invoke(op: Op, name?: string): unknown {
-    if (!GRAAL) {
-        let from = jobs.current().id;
-        return call(() => perform(op, name, from));
-    }
     if (kernel.pid() === 0) {
-        throw new Error(`service.${op}() would block the root process on GraalJS: use service/promises`);
+        throw new Error(`service.${op}() would block the root process: use service/promises`);
     }
     let id = nextRequest++;
     kernel.send(0, { service: { id, op, name } });
@@ -434,10 +368,6 @@ function invoke(op: Op, name?: string): unknown {
 
 /** Ask the manager; the promise of its answer. */
 export function requestOp(op: Op, name?: string): Promise<unknown> {
-    if (!GRAAL) {
-        let from = jobs.current().id;
-        return request(() => perform(op, name, from));
-    }
     if (kernel.pid() === 0) {
         startManager();
         return perform(op, name, 0);
@@ -556,9 +486,8 @@ function spawnService(service: Service, unit: LoadedUnit): void {
     jobs.start(job, resolved, args);
     note(service, `started (pid ${job.id})`);
     setState(service, unit.type === 'notify' ? 'starting' : 'running');
-    // GraalJS: the kernel reports the end to the root (this process); Rhino: a thread of the manager waits for it.
-    if (GRAAL) jobs.whenEnded(job, (result) => exited(service, job, result));
-    else parallel.spawn(() => exited(service, job, jobs.wait(job)!));
+    // The kernel reports the end to the root (this process).
+    jobs.whenEnded(job, (result) => exited(service, job, result));
 }
 
 /** The service's job ended: decide whether to restart it. */
@@ -661,9 +590,9 @@ function statusOf(unit: LoadedUnit): ServiceStatus {
     });
 }
 
-/** Whether the services' state is another process's (GraalJS: the root's). */
+/** Whether the services' state is another process's (the root's). */
 function remote(): boolean {
-    return GRAAL && kernel.pid() !== 0;
+    return kernel.pid() !== 0;
 }
 
 export function list(): ServiceStatus[] {
@@ -767,13 +696,8 @@ export function currentService(): string | undefined {
 export function ready(): void {
     let name = currentService();
     if (name === undefined) return;
-    if (GRAAL) {
-        // A message to the root, which needs no answer.
-        if (kernel.pid() !== 0) kernel.send(0, { service: { op: 'ready', name } });
-        return;
-    }
-    let from = jobs.current().id;
-    request(() => perform('ready', name, from)).catch(() => { /* the manager is gone: nobody waits */ });
+    // A message to the root, which needs no answer.
+    if (kernel.pid() !== 0) kernel.send(0, { service: { op: 'ready', name } });
 }
 
 // ── Boot ─────────────────────────────────────────────────────────────────────────
@@ -795,7 +719,7 @@ function dependencyOrder(units: Map<string, LoadedUnit>): LoadedUnit[] {
     return order;
 }
 
-/** How boot() reports: one line per unit. */
+/** How bootAsync() reports: one line per unit. */
 export type BootLog = (level: 'ok' | 'fail', message: string) => void;
 
 /** Start every enabled unit, dependencies first; the promise of how many run. Never rejects for a unit. */
@@ -814,14 +738,4 @@ export async function bootAsync(log: BootLog): Promise<number> {
         }
     }
     return running;
-}
-
-/**
- * Start every enabled unit, dependencies first; returns how many run. Never throws for a unit. Blocks (Rhino); on
- * GraalJS the root (init) uses bootAsync.
- */
-export function boot(log: BootLog): number {
-    if (GRAAL) throw new Error('services.boot() would block the root process on GraalJS: use bootAsync');
-    startManager();
-    return call(() => bootAsync(log));
 }

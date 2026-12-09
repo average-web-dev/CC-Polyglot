@@ -274,16 +274,18 @@ public class SystemAPI implements IComputerAPI {
     @ScriptFunction
     public final EngineInfo getEngine() {
         return new EngineInfo(
-            apiEnvironment.engine(), apiEnvironment.getComputerEnvironment().engine(), apiEnvironment.defaultEngine()
+            apiEnvironment.engine(), MachineEngines.canonical(apiEnvironment.getComputerEnvironment().engine()),
+            apiEnvironment.defaultEngine()
         );
     }
 
     /**
-     * Choose the JavaScript engine this computer boots with from its next boot on ({@code reboot}).
+     * Choose the JavaScript engine this computer boots with from its next boot on ({@code reboot}). GraalJS is the only
+     * one left (Rhino was removed in Phase 18.7).
      *
-     * @param engine {@code "rhino"}, {@code "graaljs"}, or {@code "default"} / {@code null} for the server's default.
+     * @param engine {@code "graaljs"}, or {@code "default"} / {@code null} for the server's default.
      * @throws ScriptException If there is no such engine, or the computer cannot keep a choice.
-     * @cc-r.param engine {@code 'rhino' | 'graaljs' | 'default' | null}
+     * @cc-r.param engine {@code 'graaljs' | 'default' | null}
      */
     @ScriptFunction
     public final void setEngine(Optional<String> engine) throws ScriptException {
@@ -292,7 +294,10 @@ public class SystemAPI implements IComputerAPI {
         if (name != null && !name.equalsIgnoreCase(DEFAULT_ENGINE)) {
             chosen = MachineEngines.canonical(name);
             if (chosen == null) {
-                throw new ScriptException("Unknown engine '" + name + "' (expected one of " + String.join(", ", MachineEngines.NAMES) + ", or " + DEFAULT_ENGINE + ")");
+                var expected = "expected one of " + String.join(", ", MachineEngines.NAMES) + ", or " + DEFAULT_ENGINE;
+                throw new ScriptException(name.trim().equalsIgnoreCase(MachineEngines.RHINO)
+                    ? "Rhino was removed (" + expected + ")"
+                    : "Unknown engine '" + name + "' (" + expected + ")");
             }
         }
         if (!apiEnvironment.getComputerEnvironment().setEngine(chosen)) {

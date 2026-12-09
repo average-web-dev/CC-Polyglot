@@ -11,7 +11,7 @@
 //   spawn('top', [], { stdio: TTY.from(monitor.getTty()) });              // CC: run a program on another TTY
 //   run('edit', ['notes.txt']);                                // CC: run a program here, wait: its exit code
 //
-// A child is a program run as a job (see /rom/lib/internal/tty): a thread of its own whose `process` is the child's —
+// A child is a program run as a job (see /rom/lib/internal/tty): a process of its own whose `process` is the child's —
 // its streams, argv, working directory (the parent's, or options.cwd), environment and exit code. It is in its
 // parent's process group and session (signals for the group, Ctrl+C on the controlling TTY, reach both), unless
 // `detached` (a session of its own without a controlling TTY). `stdio` picks its streams:
@@ -30,13 +30,10 @@ import { EventEmitter } from '/rom/lib/internal/emitter';
 import * as jobs from '/rom/lib/internal/tty';
 import { TTY } from '/rom/lib/tty';
 import { createPipe, discardOutput, emptyInput, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
-import parallel from 'parallel';
 import { ERR_CHILD_PROCESS_STDIO_MAXBUFFER, ERR_INVALID_ARG_VALUE, ERR_UNKNOWN_SIGNAL } from '/rom/lib/internal/errors';
-import { unwrap } from 'async';
 import { validateArray, validateString } from '/rom/lib/internal/validators';
 import { Signal } from '/rom/lib/system';
 import { BASH, signalExitCode } from '/rom/lib/internal/constants';
-import { GRAAL } from '/rom/lib/internal/engine';
 
 /** Where one of a child's streams goes. */
 export type StdioEntry = 'pipe' | 'inherit' | 'ignore' | null | undefined | PipeReadStream | jobs.OutputStream;
@@ -235,9 +232,8 @@ export function spawn(program: string, args: string[] = [], options: SpawnOption
         jobs.discardJob(job);
         throw error;
     }
-    // On GraalJS the child is a process of its own, whose end the kernel reports.
-    if (GRAAL) jobs.whenEnded(job, (result) => child._exited(result));
-    else parallel.spawn(() => child._exited(jobs.wait(job)!));
+    // The child is a process of its own, whose end the kernel reports.
+    jobs.whenEnded(job, (result) => child._exited(result));
     return child;
 }
 
@@ -259,7 +255,6 @@ export interface SpawnSyncResult {
 interface Collected {
     text: string;
     ended: boolean;
-    waiters: (() => void)[];
 }
 
 /**
@@ -268,7 +263,7 @@ interface Collected {
  */
 function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
     overflow: (error: Error) => void): Collected {
-    let state: Collected = { text: '', ended: stream === null, waiters: [] };
+    let state: Collected = { text: '', ended: stream === null };
     if (stream === null) return state;
     let full = false;
     stream.on('data', (chunk: string) => {
@@ -283,17 +278,16 @@ function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBu
     });
     stream.on('end', () => {
         state.ended = true;
-        for (let waiter of state.waiters.splice(0)) waiter();
     });
     return state;
 }
 
-/** GraalJS: a stream spawnSync reads itself (readAvailable). */
+/** A stream spawnSync reads itself (readAvailable). */
 function reader(stream: PipeReadStream | null): Collected {
-    return { text: '', ended: stream === null, waiters: [] };
+    return { text: '', ended: stream === null };
 }
 
-/** GraalJS: read what `stream` has now into `state`, as collect() does. */
+/** Read what `stream` has now into `state`, as collect() does. */
 function readAvailable(state: Collected, stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
     overflow: (error: Error) => void): void {
     while (!state.ended && stream !== null) {
@@ -310,13 +304,6 @@ function readAvailable(state: Collected, stream: PipeReadStream | null, name: 's
             continue;
         }
         state.text += chunk;
-    }
-}
-
-/** Block until the collected streams ended (the child's output pipes are closed by then). */
-function waitCollected(...streams: Collected[]): void {
-    for (let state of streams) {
-        if (!state.ended) unwrap(new Promise<void>((resolve) => state.waiters.push(resolve)));
     }
 }
 
@@ -340,9 +327,9 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
     let stdout: Collected;
     let stderr: Collected;
     try {
-        // On GraalJS this process blocks while the child runs (no listener runs): it reads the pipes itself.
-        stdout = GRAAL ? reader(ends.stdout) : collect(ends.stdout, 'stdout', maxBuffer, overflow);
-        stderr = GRAAL ? reader(ends.stderr) : collect(ends.stderr, 'stderr', maxBuffer, overflow);
+        // This process blocks while the child runs (no listener runs): it reads the pipes itself.
+        stdout = reader(ends.stdout);
+        stderr = reader(ends.stderr);
         jobs.start(job, resolved, args);
     } catch (error: unknown) {
         jobs.discardJob(job);
@@ -353,31 +340,24 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         if (options.input !== undefined) ends.stdin.write(options.input);
         ends.stdin.end();
     }
-    let result: jobs.JobResult;
-    if (GRAAL) {
-        let streams = [{ state: stdout, stream: ends.stdout, name: 'stdout' as const }, { state: stderr, stream: ends.stderr, name: 'stderr' as const }];
-        let readAll = () => {
-            for (let { state, stream, name } of streams) readAvailable(state, stream, name, maxBuffer, overflow);
-        };
-        while (job.result === undefined) {
-            readAll();
-            // Wait for the child, or for output: a pipe that has some already is read again at once.
-            let pipes: number[] = [];
-            let ready = false;
-            for (let { state, stream } of streams) {
-                if (state.ended || stream === null) continue;
-                if (stream.pipe.notifyReadable()) pipes.push(stream.pipe.getId()); else ready = true;
-            }
-            if (!ready) jobs.waitFor(pipes);
-        }
-        result = job.result;
-        for (let output of ends.outputs) output.end();
+    let streams = [{ state: stdout, stream: ends.stdout, name: 'stdout' as const }, { state: stderr, stream: ends.stderr, name: 'stderr' as const }];
+    let readAll = () => {
+        for (let { state, stream, name } of streams) readAvailable(state, stream, name, maxBuffer, overflow);
+    };
+    while (job.result === undefined) {
         readAll();
-    } else {
-        result = jobs.wait(job)!;
-        for (let output of ends.outputs) output.end();
-        waitCollected(stdout, stderr);
+        // Wait for the child, or for output: a pipe that has some already is read again at once.
+        let pipes: number[] = [];
+        let ready = false;
+        for (let { state, stream } of streams) {
+            if (state.ended || stream === null) continue;
+            if (stream.pipe.notifyReadable()) pipes.push(stream.pipe.getId()); else ready = true;
+        }
+        if (!ready) jobs.waitFor(pipes);
     }
+    let result = job.result;
+    for (let output of ends.outputs) output.end();
+    readAll();
     return {
         pid: job.id, status: result.signal !== undefined ? null : result.code, signal: result.signal ?? null,
         stdout: stdout.text, stderr: stderr.text, ...(error !== undefined ? { error } : {}),

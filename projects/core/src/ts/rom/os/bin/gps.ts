@@ -79,7 +79,7 @@ export async function main(argv: string[]): Promise<void> {
             let hosted = await settle(() => {
                 cfg.set('position', at);
                 service.enable('gps-host');
-                // Inside async code: Rhino cannot block here, so the promise form.
+                // Inside async code: the promise form, which does not block the process.
                 return servicePromises.restart('gps-host');
             });
             if (hosted !== undefined) return fail('gps', hosted);

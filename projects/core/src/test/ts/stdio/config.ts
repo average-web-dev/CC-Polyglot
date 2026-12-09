@@ -131,25 +131,10 @@ succeeds(program('set', 'demo.tags', '["q","r"]'));
 eq(program('get', 'demo.tags').out, '["q","r"]\n');
 let listed = program('list', 'demo.t').out;
 eq(listed, 'demo.timeout = 8\ndemo.tags = ["q","r"]\n', 'schema order');
-// Defaults need the schema: on GraalJS the program's process has none for demo (decided in 18.7a).
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
-    eq(program('list', 'demo.c').out, 'demo.count = 3 (default)\n');
-    assert(program().out.indexOf('demo.verbose = false (default)\n') >= 0, 'no arguments lists everything');
-}
 eq(program('set', 'demo.label', '--', '-h').status, 0, '-- ends the options');
 eq(program('get', 'demo.label').out, '-h\n');
 program('unset', 'demo.label');
 succeeds(program('unset', 'demo.timeout'));
-// Defaults and checks need the schema too.
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
-    eq(program('get', 'demo.timeout').out, '2\n');
-    let invalid = program('set', 'demo.timeout', '99');
-    eq(invalid.status, 1);
-    eq(invalid.err, 'config: demo.timeout: must be at most 60\n');
-    invalid = program('set', 'demo.timeout', 'abc');
-    eq(invalid.status, 1);
-    eq(invalid.err, 'config: demo.timeout: expected a number, got "abc"\n');
-}
 let bad = program('get', 'demo.nope');
 eq(bad.status, 1);
 eq(bad.err, 'config: demo.nope: unknown key\n');
@@ -168,22 +153,12 @@ program('unset', 'demo.timeout');
 program('unset', 'demo.name');
 program('unset', 'demo.tags');
 
-// the keys the ROM defines itself (the program loads their modules; on Rhino they land in the shared realm, on
-// GraalJS only in the program's process)
-const SHARED_SCHEMAS = (requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino';
-if (SHARED_SCHEMAS) {
-    let paths = config.list().map((e) => e.path);
-    for (let key of ['bash.aliases', 'bash.autocompleteHidden', 'edit.tabSize']) {
-        assert(paths.indexOf(key) >= 0, 'ROM key ' + key);
-    }
-    eq(config.get('bash.aliases').dir, 'ls');
-    eq(config.get('edit.tabSize'), 4);
-}
+// The keys the ROM defines itself: the program loads their modules, in its own process.
 assert(program('list', 'bash.').out.indexOf('bash.aliases = ') >= 0, 'the program knows the ROM keys');
 eq(program('get', 'edit.tabSize').out, '4\n');
 eq(program('set', 'edit.tabSize', '0').status, 1);
 succeeds(program('set', 'bash.aliases', '{"ll":"ls"}'));
-eq((SHARED_SCHEMAS ? config.get('bash.aliases') : config.rawGet('bash.aliases') as { ll?: string }).ll, 'ls');
+eq((config.rawGet('bash.aliases') as { ll?: string }).ll, 'ls');
 program('unset', 'bash.aliases');
 eq(fs.existsSync('/etc/bash.json'), false);
 

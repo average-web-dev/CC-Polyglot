@@ -70,8 +70,11 @@ public final class ComputerSettings {
      * @param engine One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
      */
     public synchronized void setEngine(int id, @Nullable String engine) {
-        if (Objects.equals(engine(id), engine)) return;
         var computers = computers();
+        // The stored text, not engine(id): clearing must also drop an entry that is ignored (e.g. a removed engine).
+        var stored = computers.get(id) instanceof JsonObject current && current.get(ENGINE) instanceof JsonElement value
+            && value.isJsonPrimitive() ? value.getAsString() : null;
+        if (Objects.equals(stored, engine)) return;
         var settings = computers.computeIfAbsent(id, x -> new JsonObject());
         if (engine == null) {
             settings.remove(ENGINE);
@@ -114,7 +117,11 @@ public final class ComputerSettings {
                 }
                 var settings = entry.getValue().getAsJsonObject();
                 if (settings.get(ENGINE) instanceof JsonElement engine && (!engine.isJsonPrimitive() || MachineEngines.canonical(engine.getAsString()) == null)) {
-                    LOG.warn("Computer {} chose an unknown engine {} ({}); it uses the default", id, engine, file);
+                    if (engine.isJsonPrimitive() && MachineEngines.RHINO.equalsIgnoreCase(engine.getAsString().trim())) {
+                        LOG.warn("Computer {} chose Rhino, which was removed ({}); it boots with GraalJS", id, file);
+                    } else {
+                        LOG.warn("Computer {} chose an unknown engine {} ({}); it uses the default", id, engine, file);
+                    }
                 }
                 result.put(id, settings);
             }

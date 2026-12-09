@@ -21,10 +21,10 @@
 // (`sourceMap` or `inlineSourceMap`, mapping straight to the .ts sources). As with tsc, `noEmitOnError` writes nothing
 // when there are errors.
 //
-// The engine: `"ccRhino": { "engine": "rhino" | "graaljs" }` says what `outDir` gets; the default is the default
-// engine of the mod, Rhino (until Phase 18.7), whose CommonJS output also runs on GraalJS. `"ccRhino":
-// { "graaljsOutDir": "<dir>" }` builds a GraalJS output there as well, from the same type-check (the ROM and the test
-// fixtures, which ship both until Rhino leaves).
+// The engine: `"ccRhino": { "engine": "rhino" | "graaljs" }` says what `outDir` gets; the default is GraalJS, the
+// mod's only engine since Phase 18.7b. `"ccRhino": { "graaljsOutDir": "<dir>" }` builds a GraalJS output there as
+// well, from the same type-check, and makes `outDir` Rhino's (the ROM and the test fixtures, which ship both until
+// Rhino's build goes in 18.7d).
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
@@ -329,10 +329,10 @@ function readTargets(tsconfigPath) {
         raw = JSON.parse(stripJsonComments(fs.readFileSync(tsconfigPath, "utf8")));
     } catch {
         // tsc reports an unreadable tsconfig itself.
-        return [{ engine: "rhino", outDir: undefined }];
+        return [{ engine: "graaljs", outDir: undefined }];
     }
     const ccRhino = raw?.ccRhino ?? {};
-    const engine = ccRhino.engine ?? "rhino";
+    const engine = ccRhino.engine ?? (typeof ccRhino.graaljsOutDir === "string" ? "rhino" : "graaljs");
     if (!ENGINES.includes(engine)) {
         process.stderr.write(`${tsconfigPath}: ccRhino.engine must be one of ${ENGINES.join(", ")}, not ${JSON.stringify(engine)}\n`);
         process.exit(1);

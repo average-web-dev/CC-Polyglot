@@ -99,8 +99,9 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 
 dependencies {
     api(project(":core-api"))
+    // Rhino: no longer selectable (18.7b), only the tests reach it until 18.7c removes it.
     implementation(libs.rhino)
-    // GraalJS (Phase 18.2), selected with -Dcc-rhino.engine=graaljs. Only compiled against (Phase 18.6): the mod jars
+    // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
     // bundle it and GraalJSLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
     // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
     // rejects.

@@ -27,10 +27,6 @@ import { eq } from './prelude';
 eq(fs, require('fs'), 'default import of a native module');
 eq(fsNamespace.readFileSync, require('fs').readFileSync, 'namespace import of a native module');
 eq((fsNamespace as unknown as { default: unknown }).default, fs, 'namespace default');
-// Rhino: an object inheriting from the module (interopRequireWildcard); GraalJS: a real module namespace.
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
-    eq(Object.getPrototypeOf(fsNamespace), fs, 'the namespace inherits from the module');
-}
 eq(fsNamespace.existsSync('/interop-lib.js'), true);
 eq(readFileSync, require('fs').readFileSync, 'named import of a native module');
 // Named imports are called without a receiver.
@@ -52,11 +48,6 @@ eq(readline, require('readline'));
 eq(createInterface, readline.createInterface);
 eq(con, console);
 eq(proc, process);
-// A one-object module ("module.exports") has no named exports on GraalJS: its namespace holds only the default
-// (decided in 18.7a; use the default import).
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
-    eq(procNamespace.cwd(), process.cwd());
-}
 eq((procNamespace as unknown as { default: unknown }).default, process);
 
 // A compiled module with a default export is flagged __esModule (not enumerable), so its default import is
@@ -66,8 +57,7 @@ eq(answer, 42);
 eq(lib.default, greet);
 let plain = require('./interop-lib') as Record<string, unknown>;
 eq(plain.default, greet, 'require() sees exports.default');
-// Rhino's CommonJS output carries the flag; GraalJS's require of an ES module returns its namespace.
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') eq(plain.__esModule, true);
+// require of an ES module returns its namespace.
 eq(Object.keys(plain).sort().join(), 'answer,counter,default,increment');
 // Named imports are live bindings.
 eq(counter, 0);

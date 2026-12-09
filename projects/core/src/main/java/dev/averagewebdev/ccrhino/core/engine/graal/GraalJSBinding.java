@@ -237,9 +237,7 @@ final class GraalJSBinding implements GuestRuntime {
 
     /** The modules runtime.js implements itself. */
     private static final Set<String> ENGINE_MODULES = Set.of(
-        "internal/events", "internal/events/promises", "internal/loop", "internal/process",
-        // Rhino's green threads and nested loops: stand-ins that say they are not available (Phase 18.5).
-        "internal/parallel", "internal/parallel/promises", "internal/async"
+        "internal/events", "internal/events/promises", "internal/loop", "internal/process", "internal/async"
     );
 
     private boolean isNative(String id) {

@@ -118,42 +118,6 @@ interface InternalLoopModule {
     handle(onOwnerDead?: () => void): number;
     handleRef(id: number, ref: boolean): void;
     handleClose(id: number): void;
-    /** Block until the calling thread is idle (`true`) or `wakeIdle()` is called (`false`). */
-    waitIdle(): boolean;
-    wakeIdle(): void;
-    /** The value attached to the calling thread (or its nearest ancestor) with setContext, inherited by descendants. */
-    context(): unknown;
-    /**
-     * Attach a value to the calling thread (undefined: none, so the ancestors' context applies again), and the id of the
-     * TTY the program runs on (Ctrl+C on that TTY reaches it). The thread becomes where the program's foreground starts.
-     */
-    /**
-     * End the calling program at once: the thread that set its context fails with `error` (its descendants and pending
-     * work are discarded), even if its main code is blocked. Used by process.exit().
-     */
-    exitContext(error: unknown): void;
-    /**
-     * End another program at once: the thread whose context is `context` fails with `error`, as with exitContext.
-     * Returns whether a running program had that context. Used by process.kill().
-     */
-    failContext(context: unknown, error: unknown): boolean;
-    setContext(value: unknown, tty?: number): void;
-    /**
-     * Stop the program whose context is `context` (SIGSTOP, SIGTSTP): nothing of its thread tree runs — what becomes due
-     * is held back — until continueContext. Returns whether it was running and not stopped yet.
-     */
-    stopContext(context: unknown): boolean;
-    /** Continue a program stopped with stopContext (SIGCONT). Returns whether it was stopped. */
-    continueContext(context: unknown): boolean;
-    /** Whether the program whose context is `context` is stopped. */
-    isStopped(context: unknown): boolean;
-    /**
-     * Run `fn` soon as a strand of the thread whose context is `context` (like a setImmediate callback of that program:
-     * it may block). Returns false if no running program has that context.
-     */
-    post(context: unknown, fn: () => void): boolean;
-    /** Run `fn` soon in the root thread: threads it spawns belong to the computer, not to the calling program. */
-    postRoot(fn: () => void): void;
 }
 
 /** Meant for ROM library code (`/rom/lib`); programs use the public modules. */

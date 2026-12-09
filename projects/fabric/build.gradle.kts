@@ -212,7 +212,7 @@ loom {
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
             property(
                 "cctest.computer-sources",
-                project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
+                project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
             )
 
             // Load cctest last, so it can override resources. This bypasses Fabric's shuffling of mods
@@ -241,26 +241,6 @@ loom {
                 layout.buildDirectory.dir("test-results/runGametest.xml").getAbsolutePath(),
             )
             runDir("run/gametest")
-        }
-
-        // Every gametest with every computer on GraalJS (Phase 18.7a), plus GraalJS_Test (tag graaljs).
-        register("gametestGraal") {
-            configName = "Game Test (GraalJS)"
-            server()
-            configureForGameTest()
-
-            property("fabric-api.gametest")
-            property("cctest.tags", "common,graaljs")
-            property("cc-rhino.engine", "graaljs")
-            property(
-                "cctest.computer-sources",
-                project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
-            )
-            property(
-                "fabric-api.gametest.report-file",
-                layout.buildDirectory.dir("test-results/runGametestGraal.xml").getAbsolutePath(),
-            )
-            runDir("run/gametestGraal")
         }
 
         // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
@@ -321,6 +301,11 @@ tasks.test { dependsOn(tasks.generateDLIConfig) }
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
+    providers.gradleProperty("graalvmHome").orNull?.let { home ->
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
@@ -341,15 +326,6 @@ tasks.matching { it.name.startsWith("runGametest") }.configureEach {
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
 
-val runGametestGraal = tasks.named<JavaExec>("runGametestGraal") {
-    description = "Runs the gametests with every computer on GraalJS (Phase 18.7a)."
-    usesService(MinecraftRunnerService.get(gradle))
-    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
-    providers.gradleProperty("graalvmHome").orNull?.let { home ->
-        javaLauncher.unset()
-        setExecutable(file(home).resolve("bin/java").absolutePath)
-    }
-}
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"

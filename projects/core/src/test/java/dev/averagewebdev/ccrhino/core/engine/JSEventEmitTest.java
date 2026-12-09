@@ -42,7 +42,8 @@ class JSEventEmitTest {
     }
 
     private static final String PRELUDE = """
-        var parallel = require('internal/parallel');
+        // Rhino's green threads, used by the Rhino-only cases; gone on GraalJS since 18.7b.
+        var parallel = (function () { try { return require('internal/parallel'); } catch (e) { return null; } })();
         var events = require('internal/events');
         var probe = require('probe');
         var wait = require('wait');

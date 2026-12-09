@@ -8,17 +8,14 @@
 
 import native from 'internal/fs';
 import promised from 'internal/fs/promises';
-import { GRAAL } from '/rom/lib/internal/engine';
 import { validateFunction } from '/rom/lib/internal/validators';
 
 /**
- * The callback form of `name`. Rhino's native module calls the callback itself (deferred onto its event loop); a
- * GraalJS process has no such scheduler, so there it is the promise form with the callback attached (Node's order:
+ * The callback form of `name` (typed as the native one): the promise form with the callback attached (Node's order:
  * `callback(err)` or `callback(null, value)`; `exists` calls `callback(boolean)`).
  */
-function callbackForm<K extends keyof typeof native>(name: K, promise: (...args: any[]) => Promise<unknown>,
+function callbackForm<K extends keyof typeof native>(_name: K, promise: (...args: any[]) => Promise<unknown>,
                                                      existsStyle = false): (typeof native)[K] {
-    if (!GRAAL) return native[name];
     return ((...args: unknown[]) => {
         let callback = args.pop();
         validateFunction(callback, 'cb');

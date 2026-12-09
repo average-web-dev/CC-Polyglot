@@ -2118,6 +2118,8 @@ with the user: a server command and a program on the computer):
   computer of the world chose when it starts.
 - Tests: `EngineChoiceTest` (the harness computer boots Rhino, switches to GraalJS and back with `engine … -r`),
   `ComputerSettingsTest`.
+- **Since 18.7b** GraalJS is the only value: a stored or configured `rhino` boots GraalJS with a warning, and choosing
+  it is refused (see 18.7b).
 
 ### 18.7 — Rhino leaves
 - [x] **18.7a — the tests run on GraalJS.**
@@ -2245,11 +2247,68 @@ with the user: a server command and a program on the computer):
     - The `RHINO` branches of `kernel.ts`, `encoding.ts`, `interop.ts`, `readline.ts`, `turtle_test.move_promises` and
       `turtle_test.terminate_command`, and `StdioReplTest`'s Rhino inputs.
     - `ComputerBootstrap.runRhino`, `TEST_BIOS` and the `-PtestEngine` switch.
+- [x] **18.7b — GraalJS is the only engine for users and the ROM.** Rhino's Java code and build stay (18.7c, 18.7d).
+  - **Default engine:** `MachineEngines.DEFAULT` and `NAMES` are `graaljs` only; `default_engine`, the run
+    configurations, the gametests and the core tests use it.
+    - A `rhino` in `computers.json`, `default_engine` or `-Dcc-rhino.engine` logs a warning and boots GraalJS
+      (`MachineEngines.byName`, `ComputerSettings`). An unknown name logs an error and boots GraalJS.
+    - `system.setEngine('rhino')`, `engine rhino` and `/ccrhino engine … rhino` are refused; `getEngine` reports a
+      stored `rhino` as `graaljs`.
+    - Tests reach Rhino only through `MachineEngines.rhinoForTests()` (`ComputerBootstrap.runRhino`, `-PtestEngine=rhino`).
+    - User projects compiled with `compile-ts.mjs` default to `graaljs`; a tsconfig with `graaljsOutDir` keeps Rhino's
+      build in `outDir` (the ROM and the fixtures, until 18.7d).
+  - **The ROM has no engine branches:** `internal/engine` is gone, and with it every Rhino path:
+    - `internal/tty` (the job body on a thread, `waitForJob`, `supervise`, the `kernel.onSignal` / `onStateChange`
+      hooks, `infoOf`, `signalOf`), `child_process` (`waitCollected`), `internal/services` (the Rhino manager thread,
+      `boot`, `request`, `call`), `internal/repl` and `js` (the Rhino evaluator), `internal/rednet` (state per job
+      context), `globals` (`setCloner`), `pager`, `startup.ts` of the gametests.
+    - `parallel` and `parallel/promises` are removed (module, types, man page, `ROM_CORE_MODULES`, the GraalJS
+      stand-ins in `runtime.js` and `GraalJSBinding.ENGINE_MODULES`).
+    - `async` keeps only `run`; `unwrap` is gone.
+    - The sync `rednet.send` / `broadcast` / `receive` / `lookup` and `gps.locate` are removed: use
+      `rednet/promises` / `gps/promises`. `rednet` keeps `host`, `unhost`, `on`, `off`.
+    - `audio.playNote` / `playSound` / `stop` call the speakers directly (`peripheral.call`; the speaker methods
+      return at once), sharing `noteCall` / `soundCall` / `speakersOf` / `firstFailure` with `audio/promises`.
+    - readline's `question()` without a callback blocks through `questionSync` (as on GraalJS before).
+    - The `fs` callback forms are built on the promise forms only.
+  - **Tests:** `GraalJSRomTest` checks GraalJS's build alone (Rhino's no longer boots); `EngineChoiceTest` checks that
+    only `graaljs` / `default` can be chosen and that a computer that chose Rhino boots GraalJS; `ComputerSettingsTest`
+    reads a stored `rhino` as no choice. `runGametestGraal` is folded into `runGametest` (`GraalJS_Test` is tag
+    `common`), and CI drops its separate step.
+  - **`-PtestEngine=rhino` no longer works for anything that boots the ROM:** Rhino's build of the ROM fails in its
+    first module (`internal/tty` calls `internal/kernel.pid()`, which Rhino's `JSKernelModule` lacks), so
+    `StdioLibraryTest`, `WebGlobalsHttpTest`, every `TerminalHarness` suite (`Stdio*Test`, `GraalJSShellTest`) and
+    `EngineChoiceTest` fail on Rhino. The engine tests (`JSMachineBuilder`, no ROM) still run on both engines.
+  - **Decided in 18.7b, to review:**
+    - `/ccrhino engine`, the `engine` program and `system.getEngine` / `setEngine` stay, with the one value `graaljs`
+      plus `default`; 19.6 retires them in favour of `os`.
+    - A stored or configured `rhino` is a warning and GraalJS, not an error: worlds from before 18.7b keep booting.
+    - `parallel` is removed rather than emulated: GraalJS has a process per program, and `Promise.all` covers what
+      programs used it for.
+    - The sync `rednet` / `gps` wrappers are removed rather than built on a blocking receive: they waited for modem
+      events, which a blocked GraalJS process cannot see. Node-style callback forms (as `dns.lookup`) could follow if
+      wanted.
+    - `audio`'s sync forms stay, as direct speaker calls.
+    - `os.arch()` still returns `'rhino'` (the mod's name, not the engine).
+    - The `.d.ts` of `internal/kernel` / `internal/loop` lost their Rhino-only members (`attach`, `onSignal`,
+      `onStateChange`, `setCloner`, `engine`, `waitIdle`, …); their Java stays until 18.7c.
+  - **For 18.7c (Rhino's Java side):** `MachineEngines.rhinoForTests` and `RHINO_ROM`, `ComputerBootstrap.runRhino`,
+    `TEST_BIOS` and the `-PtestEngine` switch; `JSParallel` / `JSTaskGroup` and the `internal/parallel` registration;
+    `JSKernelModule` (`attach`, `onSignal`, `onStateChange`, `setCloner`, `signalOf`) and `GraalKernelModule.engine()`;
+    `internal/loop`'s Rhino members (`waitIdle`, `setContext`, `exitContext`, `failContext`, `stopContext`,
+    `continueContext`, `postRoot`, `handleSignals`); `IMachine.Factory` defaults naming Rhino; the Rhino-only test
+    classes listed under 18.7a.
+  - **For 18.7d (Rhino's build):** `babel-preset-rhino`'s top-level `await` → `require("async").unwrap(…)` now fails
+    at run time (the ROM's `async` has no `unwrap`); `internal/repl` builds `AsyncFunction` / `import()` with `eval`
+    and `internal/tty.runChild` imports through `internal/process.importModule` only because the ROM is still compiled
+    for Rhino; the "exports object on Rhino" / lazy re-export comments in `path`, `peripheral`, `service`, `rednet`,
+    `system`, `dns`, `util`, `readline`, `timers`; `JSModules` still lists `async` as a ROM core module (fine: it has
+    `run`).
 - [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
   continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
 - [ ] Remove Rhino's build (18.4): `babel-preset-rhino`, `:core:generateBabelHelpers` and the `babel-helpers` native
   module, the `js` / `testJs` / `testModJs` outputs and `ccRhino.graaljsOutDir` (GraalJS's build moves to `outDir`;
-  `ccRhino.engine` defaults to `graaljs`, then goes), `JSRhinoFeatureTest`, and the Rhino side of `GraalJSRomTest`.
+  `ccRhino.engine`, `graaljs` by default since 18.7b, goes), `JSRhinoFeatureTest`, and the Rhino side of `GraalJSRomTest`.
 - [ ] Close #38, #39, #40 and #14.
 
 Accept:
@@ -2469,8 +2528,8 @@ Defaults taken without asking (change them in review if needed):
 - **Names:** the canonical name is the Java method name (camelCase, which is also CC's Lua style); an override per
   language is an annotation attribute keyed by the language id.
 - **pid 0** stays the root: the init of the boot target, started by the firmware.
-- **Engine choice:** if 18.7 keeps the `engine` key, `/ccrhino engine` and `system.getEngine` / `setEngine` with a
-  single value, 19.6 retires them in favour of `os` (a language decides its engine; there is one per language).
+- **Engine choice:** 18.7b keeps the `engine` key, `/ccrhino engine` and `system.getEngine` / `setEngine` with the
+  single value `graaljs`; 19.6 retires them in favour of `os` (a language decides its engine; there is one per language).
 
 ### State after 18.7 (checked against `phase18` on 2026-12-09)
 

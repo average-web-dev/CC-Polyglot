@@ -30,7 +30,7 @@ val lwjglNatives = Unit.run {
 
 dependencies {
     implementation(project(":core"))
-    // :core only compiles against GraalJS (Phase 18.6); -Dcc-rhino.engine=graaljs needs it at run time.
+    // :core only compiles against GraalJS (Phase 18.6); the computers need it at run time.
     runtimeOnly(libs.bundles.graaljs)
     implementation(libs.commonsCli)
     implementation(libs.slf4j)

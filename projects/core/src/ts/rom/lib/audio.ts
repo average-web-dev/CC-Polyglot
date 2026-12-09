@@ -9,12 +9,14 @@
 //   audio.stop()                                        silence the speakers
 //   new audio.Audio('/music/song.dfpwm').play()         streamed music (the global `Audio`)
 //
-// Every call goes to all selected speakers in the same tick, so several speakers stay in sync. `audio/dfpwm` has the
-// codec, `audio/promises` the same functions returning promises.
+// Every call goes to all selected speakers in the same tick (the speaker methods return at once), so several speakers
+// stay in sync. `audio/dfpwm` has the codec, `audio/promises` the same functions returning promises.
 
-import { unwrap } from 'async';
-import * as promises from '/rom/lib/audio/promises';
-import { Audio as AudioClass, MediaError as MediaErrorClass, resolveSpeakers } from '/rom/lib/internal/audio';
+import peripheral from 'peripheral';
+import {
+    Audio as AudioClass, MediaError as MediaErrorClass, firstFailure, noteCall, resolveSpeakers, soundCall, speakersOf,
+} from '/rom/lib/internal/audio';
+import type { SpeakerCall } from '/rom/lib/internal/audio';
 
 // The same classes as the globals; their `on…` handler properties are defined at run time, so they are typed by the
 // declarations in types/audio.d.ts.
@@ -27,16 +29,20 @@ export function speakers(spec?: string | readonly string[]): string[] {
     return resolveSpeakers(spec);
 }
 
+function playOn({ ids, method, args }: SpeakerCall): Result {
+    return firstFailure(ids.map((id) => peripheral.call(id, method, ...args) as Result));
+}
+
 export function playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): Result {
-    return unwrap(promises.playNote(instrument, options));
+    return playOn(noteCall(instrument, options));
 }
 
 export function playSound(name: string, options?: PlaySoundOptions): Result {
-    return unwrap(promises.playSound(name, options));
+    return playOn(soundCall(name, options));
 }
 
 export function stop(options?: AudioTargetOptions): void {
-    unwrap(promises.stop(options));
+    for (let id of speakersOf(options)) peripheral.call(id, 'stop');
 }
 
 // The exports implement the module's public type (types/audio.d.ts).

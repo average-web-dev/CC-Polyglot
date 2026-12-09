@@ -21,19 +21,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Phase 18.4: GraalJS's build of the ROM (native ES modules, {@code data/cc_rhino/js-graal}) means the same as Rhino's
- * (CommonJS, {@code data/cc_rhino/js}). Every ROM module and every program with a {@code main} is loaded on both
- * engines: on GraalJS every one must link (its imports exist), and what loads on both must have the same type, keys
- * and value types (what {@code require} returns on Rhino; on GraalJS the namespace or its {@code "module.exports"}).
- * A bare ROM module name gives the same object as its path; on GraalJS that is the default import, which is also what
- * {@code require} returns, as Babel's interop makes it on Rhino.
+ * Phase 18.4: GraalJS's build of the ROM (native ES modules, {@code data/cc_rhino/js-graal}) loads. Every ROM module and
+ * every program with a {@code main} is imported: each must link (its imports exist) and evaluate, except the device
+ * modules, which are missing on a plain computer. A bare ROM module name gives the same object as its path: the default
+ * import, which is also what {@code require} returns.
  *
- * <p>Since Phase 18.5 the ROM runs on GraalJS (a context per process): every module that loads on Rhino loads there
- * too. {@code parallel} and {@code async} exist on GraalJS as stand-ins whose blocking functions say that they are not
- * available.
+ * <p>Until 18.7b this compared the shapes with Rhino's build; since the ROM dropped its Rhino paths, Rhino's build no
+ * longer boots and only GraalJS's is checked.
  */
 class GraalJSRomTest {
-    /** Lists the modules: {@code modules}, paths without {@code .js}. Hand-written JS: runs on Rhino too. */
+    /** Lists the modules: {@code modules}, paths without {@code .js}. */
     private static final String MODULES = """
         var fs = require('fs');
         if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
@@ -79,11 +76,6 @@ class GraalJSRomTest {
         fs.writeFileSync('/shapes.txt', lines.join('\\n'));
         """;
 
-    private static final String RHINO_LOADER = """
-        function load(path) { return require(path); }
-        function loadBare(name) { return require(name); }
-        """;
-
     /**
      * Loads with {@code import()}: a module that throws while evaluating rejects it, where {@code require} cannot report
      * it yet (see {@code GraalJSModulesTest.a_module_that_throws_fails_each_require_of_it}).
@@ -112,46 +104,27 @@ class GraalJSRomTest {
         function loadBare(name) { return bare.get(name); }
         """;
 
-    /** A link error: a missing module or export, or a syntax error. */
-    private static final Pattern LINK_ERROR = Pattern.compile("^ERROR (SyntaxError|.*Cannot find module)");
+    /** The device modules' failure on a plain computer: their native module is missing. */
+    private static final Pattern DEVICE_MISSING = Pattern.compile("^ERROR .*(turtle|pocket|commands)");
 
     @Test
-    void romModulesMeanTheSameOnBothEngines() throws IOException {
-        var rhino = new MemoryMount().addFile("test.js", MODULES + RHINO_LOADER + SHAPES);
-        ComputerBootstrap.runRhino(rhino, x -> {
-        }, 60);
-
+    void romModulesLoadOnGraalJS() throws IOException {
         var graal = new MemoryMount().addFile("test.mjs", MODULES + GRAALJS_LOADER + SHAPES);
         ComputerBootstrap.runGraal(graal, 60);
 
-        var expected = read(rhino);
-        var actual = read(graal);
-        assertEquals(expected.keySet(), actual.keySet(), "the same modules");
-
-        var loadedOnBoth = 0;
-        var notOnGraal = new ArrayList<String>();
-        for (var entry : expected.entrySet()) {
-            var module = entry.getKey();
-            var graalLine = actual.get(module);
-            if (entry.getValue().startsWith("ERROR")) {
-                // A device's module (turtle, pocket, commands): missing on a plain computer either way.
-                assertTrue(graalLine.startsWith("ERROR"), module + " loads on GraalJS only: " + graalLine);
-            } else if (graalLine.startsWith("ERROR")) {
-                assertFalse(LINK_ERROR.matcher(graalLine).find(), module + " does not link on GraalJS: " + graalLine);
-                notOnGraal.add(module + " " + graalLine);
+        var loaded = 0;
+        var failed = new ArrayList<String>();
+        for (var entry : read(graal).entrySet()) {
+            var line = entry.getValue();
+            if (line.startsWith("ERROR")) {
+                if (!DEVICE_MISSING.matcher(line).find()) failed.add(entry.getKey() + " " + line);
             } else {
-                assertEquals(entry.getValue(), graalLine, module);
-                loadedOnBoth++;
+                assertFalse(line.endsWith("bare=false"), entry.getKey() + " by name is not the module: " + line);
+                loaded++;
             }
         }
-        assertEquals(List.of(), notOnGraal, "ROM modules that load on Rhino but not on GraalJS");
-        assertTrue(loadedOnBoth >= 100, "ROM modules loaded on both engines: " + loadedOnBoth);
-        // Modules whose value or lazy members changed shape for native ES modules (Phase 18.4), and the process model's
-        // (Phase 18.5).
-        for (var module : List.of("events", "timers", "timers/promises", "readline", "readline/promises", "util", "dns", "system",
-            "peripheral", "rednet", "internal/tty", "child_process", "process", "internal/services", "service", "parallel", "async")) {
-            assertFalse(actual.get("/rom/lib/" + module).startsWith("ERROR"), module + " loads on GraalJS: " + actual.get("/rom/lib/" + module));
-        }
+        assertEquals(List.of(), failed, "ROM modules that do not load on GraalJS");
+        assertTrue(loaded >= 100, "ROM modules loaded: " + loaded);
     }
 
     private static Map<String, String> read(MemoryMount mount) throws IOException {

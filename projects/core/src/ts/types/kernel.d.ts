@@ -5,11 +5,10 @@
 // `internal/kernel` — the computer's kernel (Phase 18.1): the process table, sessions and process groups, the TTYs'
 // foreground groups, signals and their default actions, Ctrl+C / Ctrl+Z. Meant for ROM library code; the ROM's job
 // control (/rom/lib/internal/tty) is built on it, programs use `system`, `process` and `child_process`. Hand-written
-// (the Java side is `Kernel` + the engine's `JSKernelModule`). Nothing here blocks. "The calling process" is the
-// process of the calling thread; pid 0 is the root process (the bios and the OS), which cannot be signalled. Every
-// program can require it (Phase 18.3 dropped #78): what changes a process is refused with EPERM unless the caller is
-// that process, one of its ancestors or the root; setForeground needs the TTY's session; the hooks (handleSignals, endBoot,
-// onSignal, onStateChange, setCloner) are the root's.
+// (the Java side is `Kernel` + the engine's `GraalKernelModule`). Only waitChild, waitpid and receive block. pid 0 is
+// the root process (the bios and the OS), which cannot be signalled. Every program can require it (Phase 18.3 dropped
+// #78): what changes a process is refused with EPERM unless the caller is that process, one of its ancestors or the
+// root; setForeground needs the TTY's session; the hooks (handleSignals, endBoot) are the root's.
 
 /** A signal as `kill` takes it: its number or Node's name. */
 type KernelSignal = SignalName | number;
@@ -66,8 +65,6 @@ interface KernelStartOptions {
 }
 
 interface KernelModule {
-    /** The engine: Rhino runs every process in one context, GraalJS each in a context of its own (Phase 18.5). */
-    engine(): 'rhino' | 'graaljs';
     /** Whether the process catches `signal`. */
     catches(pid: number, signal: KernelSignal): boolean;
     /**
@@ -76,23 +73,12 @@ interface KernelModule {
      */
     spawn(options: KernelSpawnOptions): ProcessInfo;
     /**
-     * The process starts: it is in the table from now on. Returns false for an unknown pid. On GraalJS it runs
-     * `options.program` in a context of its own (required there).
+     * The process starts: it is in the table from now on. Returns false for an unknown pid. It runs `options.program`
+     * in a context of its own (required).
      */
     start(pid: number, options?: KernelStartOptions): boolean;
     /** The calling process (0: the root). */
     self(): number;
-    /**
-     * Bind the calling thread (and what it starts) to the started process `pid`: its code runs now. Throws the error of
-     * a signal that ended it before (its code must not run). A process stopped before is stopped now.
-     */
-    attach(pid: number): void;
-    /**
-     * The code of `pid` has ended; bind the calling thread to it to run its exit listeners. The process is no longer
-     * stopped, a signal still pending is dropped, and only signals it does not catch that end a process reach it from
-     * now on (they end the exit listeners). Throws nothing.
-     */
-    exiting(pid: number): void;
     /** The process has ended: out of the table. Returns the id of the TTY this released (no process uses it), or -1. */
     exit(pid: number): number;
     /** A frozen snapshot of a running process, or undefined. */
@@ -112,7 +98,7 @@ interface KernelModule {
     /** Whether the process listens to `signal` (process.on), which then replaces the default action. */
     catchSignal(pid: number, signal: KernelSignal, caught: boolean): void;
     /**
-     * Send a signal: its listeners run (via onSignal) if the process has some, else its default action — SIGSTOP /
+     * Send a signal: its listeners run if the process has some, else its default action — SIGSTOP /
      * SIGTSTP stop the process, SIGCONT continues it, the others end it (exit code 128 + the number; the calling
      * process is unwound by the error). Returns whether there was such a running process.
      */
@@ -129,22 +115,14 @@ interface KernelModule {
     /** From now on Ctrl+C / Ctrl+Z on a TTY are SIGINT / SIGTSTP for its foreground group (the OS's init). */
     handleSignals(): void;
     /**
-     * The OS is up (the root's). Until then the root's work has a longer time budget on GraalJS (loading the ROM on a
+     * The OS is up (the root's). Until then the root's work has a longer time budget (loading the ROM on a
      * cold server may take longer than a program may run without yielding).
      */
     endBoot(): void;
-    /** The dispatcher of signal listeners: called soon, in the process (it may block). */
-    onSignal(dispatch: (pid: number, signal: SignalName, number: number) => void): void;
-    /** Called when a process stops or continues. */
-    onStateChange(listener: (pid: number) => void): void;
-    /** The structured clone of the arguments of events that go to another process (system.emit). */
-    setCloner(clone: (args: unknown[]) => unknown[]): void;
     /** The signals, by number. */
     signals(): KernelSignalInfo[];
-    /** The signal an error ended a process with, or undefined (Rhino only: there a signal is an error thrown in a thread). */
-    signalOf(error: unknown): SignalName | undefined;
 
-    // GraalJS only (Phase 18.5): a process of a context of its own talks to its children through the kernel.
+    // A process (a context of its own, Phase 18.5) talks to its children through the kernel.
 
     /** The calling process's pid. */
     pid(): number;

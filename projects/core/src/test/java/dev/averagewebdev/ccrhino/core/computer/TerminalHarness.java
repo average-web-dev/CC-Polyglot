@@ -51,7 +51,7 @@ public final class TerminalHarness implements AutoCloseable {
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup) {
-        this(mount, bios, width, height, colour, setup, MachineEngines.byName(ComputerBootstrap.ENGINE));
+        this(mount, bios, width, height, colour, setup, ComputerBootstrap.factory());
     }
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
@@ -62,7 +62,8 @@ public final class TerminalHarness implements AutoCloseable {
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup, IMachine.@Nullable Factory factory,
                             @Nullable AtomicReference<@Nullable String> engine) {
-        var biosPath = (factory == null ? MachineEngines.RHINO_ROM : factory.romDirectory()) + "/bios.js";
+        var machines = factory == null ? MachineEngines.selected() : factory;
+        var biosPath = machines.romDirectory() + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var environment = new BasicEnvironment(mount) {
@@ -86,9 +87,7 @@ public final class TerminalHarness implements AutoCloseable {
                 return true;
             }
         };
-        var builder = ComputerContext.builder(environment).mainThreadScheduler(mainThread);
-        if (factory != null) builder.machineFactory(factory);
-        context = builder.build();
+        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(machines).build();
         computer = new Computer(context, environment, terminal, 0);
         input = new EventComputerInput(computer);
         computer.addApi(probe);
@@ -123,7 +122,7 @@ public final class TerminalHarness implements AutoCloseable {
     }
 
     /**
-     * Boot the real bios on the default engine (Rhino) as a computer that keeps its engine choice in {@code engine}
+     * Boot the real bios on the default engine (GraalJS) as a computer that keeps its engine choice in {@code engine}
      * ({@code null}: the default), which it reads at every boot.
      */
     public static TerminalHarness bootChoosingEngine(MemoryMount mount, AtomicReference<@Nullable String> engine) {

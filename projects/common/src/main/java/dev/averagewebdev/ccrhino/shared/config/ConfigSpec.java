@@ -180,10 +180,11 @@ public final class ConfigSpec {
             defaultEngine = builder
                 .comment("""
                     The JavaScript engine computers boot with unless they chose one themselves
-                    (the "engine" program, or /ccrhino engine): "rhino" or "graaljs". The JVM
-                    property -Dcc-rhino.engine overrides it.""")
+                    (the "engine" program, or /ccrhino engine): "graaljs", the only one left
+                    (Rhino was removed; "rhino" boots GraalJS). The JVM property -Dcc-rhino.engine
+                    overrides it.""")
                 .worldRestart()
-                .define("default_engine", MachineEngines.RHINO);
+                .define("default_engine", MachineEngines.DEFAULT);
 
             maxMainGlobalTime = builder
                 .comment("""

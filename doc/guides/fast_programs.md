@@ -12,8 +12,8 @@ SPDX-License-Identifier: MPL-2.0
 # Writing fast programs
 
 ::: warning Work in progress
-This guide describes the **GraalJS engine** (Phase 18, `-Dcc-rhino.engine=graaljs`). Rhino stays the default engine
-until Phase 18.7; most advice holds for both, and the differences are marked.
+This guide describes the **GraalJS engine** (Phase 18), which every computer runs on since Phase 18.7 (Rhino was
+removed). The comparisons with Rhino are kept for those who knew it.
 :::
 
 On GraalJS every process — a program you run, the shell, a service — is a JavaScript context of its own, with its own

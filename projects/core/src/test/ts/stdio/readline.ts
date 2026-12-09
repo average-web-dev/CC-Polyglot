@@ -122,11 +122,6 @@ eq(answers.join('|'), 'Bob');
 eq(t.lines.length, 0);
 eq(t.rl.getPrompt(), '> ');
 
-// question without a callback blocks until the answer arrives (Rhino; GraalJS cannot run the feeder meanwhile)
-if ((requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino') {
-    setImmediate(function () { t.feed('Ann\r'); });
-    eq(t.rl.question('Who? '), 'Ann');
-}
 
 // Async iteration
 const iterator = t.rl[Symbol.asyncIterator]();
