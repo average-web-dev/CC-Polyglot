@@ -23,11 +23,17 @@ public final class CoreConfig {
 
     public static int maximumFilesOpen = 128;
     public static int jsInstructionThreshold = 10_000;
-    /** Maximum number of interpreted JS call frames; deeper recursion throws a catchable error. */
+    /**
+     * Maximum number of interpreted JS call frames; deeper recursion throws a catchable error. Rhino only: GraalJS is
+     * bounded by the thread's stack (a catchable {@code RangeError}, Phase 18.6).
+     */
     public static int jsMaxStackDepth = 2_000;
     /** Maximum length (in UTF-16 units) of a JS string ({@code +}, {@code repeat}, {@code join}, {@code JSON.stringify}, …). */
     public static int jsMaxStringLength = 32 * 1024 * 1024;
-    /** Maximum size in bytes of a JS {@code ArrayBuffer} (including the buffers behind typed arrays). */
+    /**
+     * Maximum size in bytes of a JS {@code ArrayBuffer} (including the buffers behind typed arrays; on GraalJS also
+     * resizable buffers' {@code maxByteLength}, {@code SharedArrayBuffer} and {@code transfer}).
+     */
     public static int jsMaxArrayBufferSize = 64 * 1024 * 1024;
     /**
      * How many characters a pipe buffers before its writers are held back (a stream's write() returns false, a
