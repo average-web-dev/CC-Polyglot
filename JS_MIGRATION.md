@@ -1549,7 +1549,8 @@ the terminate button send it `SIGINT`.
 
 Packaging (option C of gate 3, decided): NeoForge stores the GraalJS jars as resources under
 `META-INF/cc-rhino/graaljs/` and `GraalJSLoader` loads GraalJS in a class loader of its own (child-first for GraalJS
-packages the boot layer lacks, `META-INF/services` only from our jars); Fabric puts them on the class path (jar-in-jar).
+packages the boot layer lacks, `META-INF/services` only from our jars); Fabric puts them on the class path (jar-in-jar;
+since 18.6 Fabric uses the loader too, see there).
 `-PgraaljsIsolated=false` falls back to jar-in-jar on NeoForge (with `-PgraaljsForGraalVM` for a GraalVM JDK);
 `-PgraaljsVersion` builds against another GraalJS; `-PgraalvmHome` runs `runGametestGraal` on a GraalVM. Version: the
 newest GraalJS, 25.6.5.1 (decided). The startup diagnostic logs the engine, the Truffle runtime and why there is no
@@ -1826,15 +1827,76 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   - Each conversion needs a test that the order and the failure handling stay the same.
 
 ### 18.6 — Limits, tests, docs
-- [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.
-- [ ] Size and publishing (found in the 18.2 review): the mod jars grew to ~34 MB (Forge / Fabric) for the 12 GraalJS
-  jars (67 MiB uncompressed). The published `:core` POM pulls GraalJS (`implementation(polyglot)` + `runtimeOnly`
-  of the bundle) into every addon that depends on it; decide whether it becomes optional (a separate artifact or
-  `compileOnly` + the loader) before release. On Fabric the jars are on the class path, where another mod bundling
-  Truffle / GraalJS of a different version clashes.
+18.6a (branch `claude/18-6a-limits-ac02f0`): limits, packaging, the performance guides. **Decided during the night run
+(2026-12-09), to review** — each the recommended option:
+
+- **Limits on GraalJS.** The `CoreConfig` limits were already context options (18.2); 18.6 checks each of them on
+  GraalJS and closes the gaps:
+  - `js_max_string_length` → `js.string-length-limit`: every way to build a long string (`+`, doubling, `repeat`,
+    `pad*`, `join` also of a sparse array, `JSON.stringify`, `replace` with `$'`, template strings,
+    `String.fromCharCode.apply`) throws a catchable `RangeError: Invalid string length`.
+  - `js_max_array_buffer_size` → `js.max-typed-array-length`. GraalJS applies it **in bytes** to `ArrayBuffer`, every
+    typed array (`Float64Array(n)` = 8n bytes), resizable buffers' `maxByteLength` and `resize`, `SharedArrayBuffer`
+    (also growable), `transfer`; plus the host conversion (`GraalValues`, both directions). No new option needed.
+  - `apply` / `Reflect.apply` / spread calls: `js.max-apply-argument-length` (500 000, as on Rhino).
+  - **Call depth: `js_max_stack_depth` stays Rhino's.** GraalJS has no depth option; `sandbox.MaxStackFrames` exists in
+    the community build (25.6.5.1) but *cancels the context* (uncatchable) and instruments every call. Truffle turns a
+    stack overflow into a catchable `RangeError: Maximum call stack size exceeded`, so the depth is the thread stack:
+    ~650 plain calls on a virtual thread at the default 1 MiB (`-Xss`; ~3 600 with `-Xss4m`, measured), more with the
+    JIT. Deep recursion through builtins (`forEach`), deeply nested source (`eval`) and `JSON.parse` are catchable too;
+    on Rhino the last two overflow the Java stack and stop the computer (pinned as such). The config comment says so;
+    the server guide recommends `-Xss2m`.
+  - CPU: `GraalWatchdog` (7 s soft = interrupt, +1.5 s hard = close). New tests: a backtracking regular expression
+    (back-reference, so TRegex's backtracker) is interrupted; a runaway bios is interrupted (soft) and closed (hard)
+    and the computer stops with "Too long without yielding".
+  - Heap guard and `max_processes`: unchanged (tests from 18.2). No new config entries: the heap guard's thresholds and
+    the watchdog's timeouts stay constants, as on Rhino.
+  - Tests: `JSResourceLimitTest` runs on both engines (`@ParameterizedClass`) with the new cases (call depth, native
+    recursion, nested source, every buffer kind, spread); `GraalJSProcessTest.the_watchdog_interrupts_catastrophic_regex_backtracking`,
+    `graal/GraalJSMachineTest.the_watchdog_*_bios_*`.
+  - Open: `BigInt.prototype.toString` builds strings past the length limit (e.g. `(2n ** 10000000n).toString()`, 3 M
+    digits with a 1 Mi limit); the next operation on them throws. BigInts themselves are bounded only by the heap guard
+    (as on Rhino).
+- **Packaging.** GraalJS stays **bundled** in the mod jars (gate 3: it becomes the only engine in 18.7, so a separate
+  download would be required by everyone); it is **not** a separate artifact. What changes:
+  - `:core` only compiles against GraalJS (`compileOnly(polyglot)`; the tests and `:standalone` add it at run time).
+    The published `core` POM no longer lists GraalJS; without the jars Rhino works and `GraalJSLoader` fails with
+    "Cannot load GraalJS".
+  - **Fabric uses the isolating loader too** (`buildSrc/.../cc-tweaked.graaljs-bundle.gradle.kts`, shared with
+    NeoForge): the jars are resources under `META-INF/cc-rhino/graaljs/`, extracted at the first GraalJS start and
+    loaded child-first by `GraalJSLoader`, so another mod's Truffle / GraalJS on Knot's class path cannot replace or mix
+    with ours, and a GraalVM JDK's own modules are used where they exist. The published Fabric POM lists no GraalJS (only
+    exclusions). `-PgraaljsIsolated=false` restores jar-in-jar on both loaders. Verified: `assemble`, the POMs, the jar
+    layout, `:fabric:runGametestGraal` (dev, `-Dcc-rhino.graaljs.classpath`); a production Fabric server with the
+    extracted jars and a second GraalJS mod are not tested.
+  - Size: unchanged, 35.4 MB (Fabric) / 34.9 MB (NeoForge); `icu4j` (18.6 MiB) and `js-language` (28.2 MiB) are most
+    of it. Dropping `icu4j` would break `Intl` / `normalize`; not done.
+- **Guides** (#51): `doc/guides/performance.md` (servers: loader, JDK, GraalVM version matching, the JIT, flags, the
+  limits) and `doc/guides/fast_programs.md` (programs: start cost, memory, crossing between processes, blocking calls
+  vs. promises, timers, recursion), with numbers re-measured by `GraalJSStartBenchmark` (`CC_RHINO_BENCHMARK=1`, now
+  also `crossing_processes_and_the_host`). Re-measuring found:
+  - The benchmark failed silently since 18.4: the ROM's ES imports of `internal/codec`, `internal/pty`,
+    `internal/parallel` and `internal/screen` did not resolve, so every module failed to load (fixed with stand-ins).
+  - A process starts in ~3 ms bare, but ~42 ms when it requires `path`, `events`, `geometry`, `color`, `util`, `os`,
+    `config`, `term`: ES imports are eager on GraalJS, so these pull in a large part of the ROM (18.3: 7–8 ms for 16
+    CommonJS modules). For 18.5: a small start path.
+  - **Dynamic `import()` does not share parsed code between contexts** in GraalJS 25.6.5.1 (a harness with a
+    4000-function module: ~45 ms per context, against 2–9 ms for a static import or `Context.eval`). `runtime.js`
+    `main` starts every program with `import()`; `require(esm)` (`importSync`, a static-import wrapper) is shared.
+    For 18.5 (which moves program start to `import()`): start programs through a static-import wrapper.
+  - `emit` converts its arguments for other processes even when none listens (same-process emits cost about as much as
+    cross-process ones: 45 µs vs. 65 µs for a small object, 0.6 vs. 0.85 ms for a 1 KiB object).
+  - A host call costs ~2 µs (sync) and ~10 µs (awaited `/promises`).
+
+- [x] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig` (above).
+- [x] Size and publishing (found in the 18.2 review): the mod jars grew to ~34 MB (Forge / Fabric) for the 12 GraalJS
+  jars (67 MiB uncompressed). The published `:core` POM pulled GraalJS (`implementation(polyglot)` + `runtimeOnly`
+  of the bundle) into every addon that depends on it; on Fabric the jars were on the class path, where another mod
+  bundling Truffle / GraalJS of a different version clashes. Decided above: bundled, `compileOnly` in `:core`, the
+  isolating loader on both loaders.
 - [ ] Re-baseline the engine tests (≈ 180), `JSSandboxTest`, the TS stdio suites and the gametests. Run the
-  benchmarks against the real mod.
-- [ ] A performance guide (loader, JDK, GraalVM version matching); part of #51.
+  benchmarks against the real mod. (The 18.5 session; `JSResourceLimitTest` is done.)
+- [x] A performance guide (loader, JDK, GraalVM version matching); part of #51. Plus one for program authors.
 - [ ] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model.
 
 ### 18.7 — Rhino leaves

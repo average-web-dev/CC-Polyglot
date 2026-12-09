@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.engine.graal;
 
 import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.core.apis.CodecAPI;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
@@ -50,6 +51,7 @@ class GraalJSStartBenchmark {
         final List<Long> ready = Collections.synchronizedList(new ArrayList<>());
         final List<String> notes = Collections.synchronizedList(new ArrayList<>());
         volatile boolean done;
+        volatile long doneAt;
 
         @Override
         public String[] getNames() {
@@ -62,7 +64,10 @@ class GraalJSStartBenchmark {
             switch (what) {
                 case "spawn" -> spawned.add(now);
                 case "ready" -> ready.add(now);
-                case "done" -> done = true;
+                case "done" -> {
+                    doneAt = now;
+                    done = true;
+                }
                 default -> notes.add(what);
             }
         }
@@ -71,9 +76,16 @@ class GraalJSStartBenchmark {
         public final void gc() {
             System.gc();
         }
+
+        @ScriptFunction
+        public final void noop() {
+        }
     }
 
-    /** A native module without functions: enough for ROM modules that only take a reference at load time. */
+    /**
+     * A native module without functions: enough for ROM modules that only take a reference at load time (since 18.4 the
+     * ROM is ES modules, whose imports must all resolve: without these the modules failed to load).
+     */
     private static IComputerAPI empty(String name) {
         return new IComputerAPI() {
             @Override
@@ -104,7 +116,8 @@ class GraalJSStartBenchmark {
                 @Override
                 public void refresh() {
                 }
-            }, List.of(probe, empty("internal/system"), empty("internal/fs")), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
+            }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), empty("internal/pty"),
+                empty("internal/parallel"), empty("internal/async"), empty("internal/screen")), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
             }, timers, kernel);
         var machine = new GraalJSMachine(environment, bios);
         kernel.boot(machine);
@@ -142,7 +155,7 @@ class GraalJSStartBenchmark {
             try { require(id); } catch (e) { probe.mark('failed ' + id + ': ' + e.message); }
         }
         probe.mark('ready');
-        if (process.pid === 1) probe.mark('modules required: ' + require.cache.size);
+        if (process.pid === 1) probe.mark('modules required: ' + (require.cache ? require.cache.size : 'n/a'));
         """;
 
     private static String startTimes(String label, boolean keep, boolean gc, String modules, int runs) throws Exception {
@@ -165,7 +178,7 @@ class GraalJSStartBenchmark {
             for (var i = 50; i < runs; i++) times.add((probe.ready.get(i) - probe.spawned.get(i)) / 1e6);
             Collections.sort(times);
             return "%-44s median %6.2f ms  p95 %6.2f ms  max %6.2f ms%s".formatted(label, times.get(times.size() / 2),
-                times.get((int) (times.size() * 0.95)), times.getLast(), probe.notes.isEmpty() ? "" : "  " + probe.notes.stream().filter(n -> n.startsWith("modules")).toList());
+                times.get((int) (times.size() * 0.95)), times.getLast(), probe.notes.isEmpty() ? "" : "  " + probe.notes.stream().distinct().toList());
         } finally {
             ModuleSources.keepRom = true;
             ModuleSources.unshared = false;
@@ -209,6 +222,81 @@ class GraalJSStartBenchmark {
         } finally {
             machine.close();
         }
+    }
+
+    // Phase 18.6, for the performance guide: what crossing between processes and into the host costs.
+    private static final String EMIT_RECEIVER = """
+        const kernel = require('internal/kernel');
+        const probe = require('probe');
+        let n = 0;
+        require('internal/events').on('msg', () => { if (++n === %d) probe.mark('done'); });
+        if (%s) kernel.spawn({ program: '/prog.js' });
+        require('internal/loop').handle();
+        """;
+
+    private static final String EMIT_SENDER = """
+        const probe = require('probe');
+        const events = require('internal/events');
+        const payload = %s;
+        probe.mark('spawn');
+        for (let i = 0; i < %d; i++) events.emit('msg', payload);
+        """;
+
+    private static String emitTimes(String label, boolean otherProcess, String payload, int count) throws Exception {
+        var probe = new Probe();
+        var sender = EMIT_SENDER.formatted(payload, count);
+        var bios = EMIT_RECEIVER.formatted(count, otherProcess) + (otherProcess ? "" : "{\n" + sender + "}\n");
+        var machine = boot(probe, bios, sender);
+        try {
+            drive(machine, () -> probe.done);
+        } finally {
+            machine.close();
+        }
+        var micros = (probe.doneAt - probe.spawned.getFirst()) / 1e3 / count;
+        return "%-44s %8.2f µs per event (%d events)".formatted(label, micros, count);
+    }
+
+    private static final String HOST_CALLS = """
+        const probe = require('probe');
+        const promises = require('probe/promises');
+        const n = %d;
+        (async () => {
+            for (let round = 0; round < 2; round++) {
+                let t = Date.now();
+                for (let i = 0; i < n; i++) probe.noop();
+                const sync = (Date.now() - t) * 1000 / n;
+                t = Date.now();
+                for (let i = 0; i < n; i++) await promises.noop();
+                const awaited = (Date.now() - t) * 1000 / n;
+                t = Date.now();
+                await Promise.all(Array.from({ length: n }, () => promises.noop()));
+                const all = (Date.now() - t) * 1000 / n;
+                if (round === 1) probe.mark(`host call: sync ${sync.toFixed(2)} µs, awaited promise ${awaited.toFixed(2)} µs, Promise.all ${all.toFixed(2)} µs (per call, ${n} calls)`);
+            }
+            probe.mark('done');
+        })();
+        """;
+
+    @Test
+    void crossing_processes_and_the_host() throws Exception {
+        var out = new ArrayList<String>();
+        var small = "{ a: 1, b: 'two' }";
+        var kib = "{ text: 'x'.repeat(1000), list: Array.from({ length: 50 }, (_, i) => i) }";
+        var bytes = "new Uint8Array(65536)";
+        out.add(emitTimes("emit, same process, small object", false, small, 20_000));
+        out.add(emitTimes("emit, other process, small object", true, small, 20_000));
+        out.add(emitTimes("emit, same process, 1 KiB object", false, kib, 5_000));
+        out.add(emitTimes("emit, other process, 1 KiB object", true, kib, 5_000));
+        out.add(emitTimes("emit, other process, 64 KiB Uint8Array", true, bytes, 1_000));
+        var probe = new Probe();
+        var machine = boot(probe, HOST_CALLS.formatted(20_000), "");
+        try {
+            drive(machine, () -> probe.done);
+        } finally {
+            machine.close();
+        }
+        out.addAll(probe.notes);
+        System.out.println("GraalJS crossings (Phase 18.6):\n  " + String.join("\n  ", out));
     }
 
     @Test
