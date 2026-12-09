@@ -501,7 +501,10 @@ class StdioShellTest {
         }
     }
 
-    /** bash.historyFileSize trims the file when a shell starts, bash.historySize bounds the shell's own history. */
+    /**
+     * A shell starts with the newest bash.historyFileSize commands of the file, which an append cuts back to that many
+     * once it is 25 % over (here at once); bash.historySize bounds the shell's own history.
+     */
     @Test
     void bash_history_sizes() {
         var mount = programs()
@@ -512,7 +515,7 @@ class StdioShellTest {
             h.enter("clear");
             h.ticks(2);
             h.enter("cat /.bash_history");
-            h.waitFor("the trimmed file", x -> x.screen().contains("echo 3\necho 4\necho 5\nclear\ncat /.bash_history\n/ $"));
+            h.waitFor("the cut file", x -> x.screen().contains("/ $ cat /.bash_history\necho 5\nclear\ncat /.bash_history\n/ $"));
             h.enter("history");
             h.waitFor("two entries", x -> x.screen().contains("    1  cat /.bash_history\n    2  history\n/ $"));
         }
