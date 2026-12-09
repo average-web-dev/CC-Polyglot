@@ -5,19 +5,18 @@
 // stripmine --length 4 --tunnels 2: killed in the middle of the job (as a server stop would), then resumed; it ends
 // back at the start with the three iron of the vein in the chest and forgets its state.
 import fs from 'fs';
-import system from 'system';
+import systemPromises from 'system/promises';
 import { spawn, spawnSync } from 'child_process';
 
 const ARGS = ['--length', '4', '--tunnels', '2', '--no-autostart'];
 
+// Wait for 'exit' rather than poll: a blocking sleep would keep the child's statuses from arriving.
 let child = spawn('/rom/bin/turtle/stripmine', ARGS, { stdio: 'pipe' });
-system.sleep(300);
+let exited = new Promise<string | null>((resolve) => child.on('exit', (_code: number | null, signal: string | null) => resolve(signal)));
+await systemPromises.sleep(300);
 test.assert(child.exitCode === null && child.signalCode === null, 'the job is still running');
-const ended = new Promise<void>((resolve) => child.once('exit', () => resolve()));
 child.kill('SIGKILL');
-// A blocking sleep would hold back the 'exit' event: wait for it.
-await ended;
-test.eq('SIGKILL', child.signalCode, 'the job ended by the signal');
+test.eq('SIGKILL', await exited, 'the job ended by the signal');
 test.assert(fs.existsSync('/var/lib/stripmine/state.json'), 'the job saved its state');
 
 let again = spawnSync('/rom/bin/turtle/stripmine', ARGS, { stdio: 'pipe' });
