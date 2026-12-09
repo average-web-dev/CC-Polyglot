@@ -49,6 +49,72 @@
     const defineData = (target, name, value) =>
         defineProperty(target, name, { value, writable: true, configurable: true, enumerable: true });
 
+    // ── BigInt conversions under the string length limit ────────────────────────────────
+
+    // GraalJS checks js.string-length-limit where it builds strings from strings, but not where it turns a BigInt into
+    // digits: `(2n ** 10000000n).toString()` would return 3 M of them past a 1 Mi limit. The two methods throw the
+    // engine's RangeError instead, before converting when the digits are sure to be too many. Implicit conversions
+    // (String(big), property keys) never reach a JS function, so they stay unchecked (JS_MIGRATION.md 18.6).
+    {
+        const maxLength = host.stringLengthLimit;
+        const BigIntIntrinsic = BigInt;
+        const bigIntValueOf = BigInt.prototype.valueOf;
+        const bigIntToString = BigInt.prototype.toString;
+        const bigIntToLocaleString = BigInt.prototype.toLocaleString;
+        const { floor, log2, trunc } = Math;
+        // A BigInt within ±2 ** safeBits has at most maxLength characters in any radix, sign included.
+        const safeBits = BigIntIntrinsic(maxLength - 2);
+        const invalidLength = () => new RangeError('Invalid string length');
+
+        /** The bit length of `value` > 0n, known to have more than `low` bits. */
+        const bitLength = (value, low) => {
+            let high = low * 2;
+            while ((value >> BigIntIntrinsic(high)) !== 0n) {
+                low = high;
+                high *= 2;
+            }
+            while (high - low > 1) {
+                const middle = floor((low + high) / 2);
+                if ((value >> BigIntIntrinsic(middle)) !== 0n) low = middle; else high = middle;
+            }
+            return high;
+        };
+
+        const methods = {
+            toString() {
+                let value = this;
+                if (typeof value !== 'bigint') {
+                    try {
+                        value = apply(bigIntValueOf, this, []);
+                    } catch {
+                        // Not a BigInt: the builtin throws its own TypeError.
+                        return apply(bigIntToString, this, arguments);
+                    }
+                }
+                const high = value >> safeBits;
+                if (high === 0n || high === -1n) return apply(bigIntToString, value, arguments);
+
+                const radix = arguments[0] === undefined ? 10 : trunc(+arguments[0]);
+                const sign = value < 0n ? 1 : 0;
+                if (radix >= 2 && radix <= 36) {
+                    // |value| >= 2 ** (bits - 1), so it has at least this many digits; the margin absorbs rounding.
+                    const fewest = floor((bitLength(sign ? -value : value, maxLength - 2) - 1) / log2(radix)) + 1 + sign;
+                    if (fewest > maxLength + 1) throw invalidLength();
+                }
+                const text = apply(bigIntToString, value, [radix]);
+                if (text.length > maxLength) throw invalidLength();
+                return text;
+            },
+            toLocaleString() {
+                const text = apply(bigIntToLocaleString, this, arguments);
+                if (text.length > maxLength) throw invalidLength();
+                return text;
+            },
+        };
+        defineValue(BigInt.prototype, 'toString', methods.toString);
+        defineValue(BigInt.prototype, 'toLocaleString', methods.toLocaleString);
+    }
+
     // ── Host values ─────────────────────────────────────────────────────────────────────
 
     // The Java objects behind objects made by makeObject (their ids), so a handle passed back to Java (e.g. a TTY's

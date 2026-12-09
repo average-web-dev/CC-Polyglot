@@ -1924,9 +1924,21 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   - Tests: `JSResourceLimitTest` runs on both engines (`@ParameterizedClass`) with the new cases (call depth, native
     recursion, nested source, every buffer kind, spread); `GraalJSProcessTest.the_watchdog_interrupts_catastrophic_regex_backtracking`,
     `graal/GraalJSMachineTest.the_watchdog_*_bios_*`.
-  - Open: `BigInt.prototype.toString` builds strings past the length limit (e.g. `(2n ** 10000000n).toString()`, 3 M
-    digits with a 1 Mi limit); the next operation on them throws. BigInts themselves are bounded only by the heap guard
-    (as on Rhino).
+  - BigInt digits (closed 2026-12-09): GraalJS checks the limit where it builds strings from strings (so `` `${big}` ``,
+    `'' + big` and `JSON.stringify` with a `toJSON` already threw), but not where it turns a BigInt into digits:
+    `(2n ** 10000000n).toString()` returned 3 M digits under a 1 Mi limit, and the next operation on them threw. GraalJS
+    has no option for it (nor one for the size of a BigInt; its only cap is Java's `BigInteger` range). `runtime.js`
+    replaces `BigInt.prototype.toString` and `toLocaleString` (same name, `length` 0, writable and configurable like the
+    builtins, not frozen) with guards that throw the engine's `RangeError: Invalid string length`. `toString`: a value
+    within ±2 ** (limit − 2) cannot be too long in any radix and goes straight to the builtin (one shift); above that,
+    the bit length (shifts) gives a lower bound of the digit count, which throws before converting when it is past the
+    limit, and the result's length is checked in the narrow band left. `toLocaleString` checks the result (grouping,
+    options). The limit comes from the host (`stringLengthLimit`, `CoreConfig.jsMaxStringLength`). Not covered:
+    conversions that never call a JS function — `String(big)`, `new String(big)`, property keys, `[big].join()` of one
+    element, `Symbol(big)`, `encodeURIComponent(big)`, `Intl.NumberFormat#format` — still give a string past the limit
+    that throws at the next concatenation; its size stays proportional to the BigInt (at most one character per bit).
+    BigInts themselves are bounded only by the heap guard (as on Rhino). Rhino is unchanged. Test:
+    `JSResourceLimitTest.bigint_conversions_past_the_string_limit_are_catchable_range_errors` (GraalJS).
 - **Packaging.** GraalJS stays **bundled** in the mod jars (gate 3: it becomes the only engine in 18.7, so a separate
   download would be required by everyone); it is **not** a separate artifact. What changes:
   - `:core` only compiles against GraalJS (`compileOnly(polyglot)`; the tests and `:standalone` add it at run time).
@@ -2080,8 +2092,8 @@ night run (2026-12-09), reviewed by the user on 2026-12-09** (kept) — each the
 - [x] A performance guide (loader, JDK, GraalVM version matching); part of #51. Plus one for program authors.
 - [x] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model (18.5).
 - What remains of 18.6: a measurement on a real server (many computers, the JIT on a GraalVM); the structural part of
-  a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); `BigInt.prototype.toString` past the
-  string limit; a production Fabric server with the extracted jars next to a second GraalJS mod (untested).
+  a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); a production Fabric server with the
+  extracted jars next to a second GraalJS mod (untested).
 
 #### Engine per computer (2026-12-09, for comparing the engines before 18.7)
 

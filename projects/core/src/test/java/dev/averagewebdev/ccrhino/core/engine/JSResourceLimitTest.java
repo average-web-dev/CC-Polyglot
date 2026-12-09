@@ -236,6 +236,40 @@ class JSResourceLimitTest {
         }
     }
 
+    /** GraalJS does not check its string limit when it turns a BigInt into digits; runtime.js guards the methods. */
+    @Test
+    void bigint_conversions_past_the_string_limit_are_catchable_range_errors() {
+        assumeTrue(graal(), "Rhino's BigInt conversions are not checked either; Rhino leaves in 18.7");
+        var old = CoreConfig.jsMaxStringLength;
+        CoreConfig.jsMaxStringLength = 1 << 16;
+        try {
+            var run = run(CHECK + """
+                var big = 2n ** 400000n; // 77 371 digits in radix 36
+                check(function () { return big.toString(); });
+                check(function () { return big.toString(2); });
+                check(function () { return (-big).toString(36); });
+                check(function () { return Object(big).toString(16); });
+                check(function () { return big.toLocaleString(); });
+                check(function () { return (10n ** 65536n).toString(); });
+                probe.record((10n ** 65535n).toString().length);
+                probe.record((-(2n ** 65534n)).toString(2).length);
+                probe.record((2n ** 64n).toString(16));
+                probe.record((-255n).toString(2));
+                probe.record(1234567n.toLocaleString());
+                probe.record(`${12n}` + String(-3n));
+                try { BigInt.prototype.toString.call(5); } catch (e) { probe.record(e instanceof TypeError); }
+                try { 5n.toString(37); } catch (e) { probe.record(e instanceof RangeError); }
+                probe.record(Object.keys(BigInt.prototype).length + BigInt.prototype.toString.length);
+                """);
+            assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
+            assertEquals(Collections.nCopies(6, STRING_TOO_LONG), run.values().subList(0, 6), run.values()::toString);
+            assertEquals(List.of(1 << 16, 1 << 16, "10000000000000000", "-11111111", "1,234,567", "12-3", true, true, 0),
+                run.values().subList(6, run.values().size()).stream().map(v -> v instanceof Number n ? n.intValue() : v).toList());
+        } finally {
+            CoreConfig.jsMaxStringLength = old;
+        }
+    }
+
     @Test
     void spread_calls_are_limited_like_apply() {
         var run = run(CHECK + "check(function () { return Math.max.apply(null, new Array(600000)); });"
