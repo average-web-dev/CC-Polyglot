@@ -56,8 +56,8 @@ object TestHooks {
 
     @JvmStatic
     fun init() {
-        // The GraalJS run (gametestGraal) keeps its machine; ManagedComputers is Rhino with the test bios.
-        if (System.getProperty("cc-rhino.engine") != "graaljs") ServerContext.machineFactory = ManagedComputers
+        // ManagedComputers runs the test programs on the engine of the run (Rhino, or GraalJS in gametestGraal).
+        ServerContext.machineFactory = ManagedComputers
         CCRhinoAPI.registerAPIFactory(::TestAPI)
         StructureUtils.testStructuresDir = sourceDir.resolve("structures").toString()
 

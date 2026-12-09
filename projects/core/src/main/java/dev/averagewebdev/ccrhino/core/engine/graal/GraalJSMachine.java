@@ -30,12 +30,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
@@ -160,6 +163,9 @@ public final class GraalJSMachine implements IMachine {
 
     @Override
     public MachineResult handleEvent(@Nullable String eventName, @Nullable Object @Nullable [] arguments) {
+        // The machine runs now: a tick queued before is no longer needed to wake it (and one the computer dropped
+        // must not block the next request). The slice asks again if work is left.
+        tickQueued.set(false);
         if (closed) {
             // Closed by the watchdog or the heap guard: the computer learns why.
             var failure = withLock(() -> this.failure);
@@ -174,7 +180,41 @@ public final class GraalJSMachine implements IMachine {
         } else if (eventName != null) {
             route(eventName, arguments == null ? new Object[0] : arguments);
         }
+        routePending();
         return runSlice();
+    }
+
+    /**
+     * Route the events the computer queued meanwhile that need no processes to run in between, so that its bounded
+     * queue does not overflow while processes keep producing them (see {@link MachineEnvironment#events()}). Input of a
+     * TTY and everything after it stay queued: whom it reaches depends on what the processes did before.
+     */
+    private void routePending() {
+        for (var event = environment.events().poll(GraalJSMachine::batchable); event != null;
+             event = environment.events().poll(GraalJSMachine::batchable)) {
+            route(event.name(), event.args() == null ? new Object[0] : event.args());
+        }
+    }
+
+    /** Events of the process machinery itself: lifecycle, ticks and pipes between processes (not a TTY's input). */
+    private static boolean batchable(MachineEnvironment.PendingEvent event) {
+        return switch (event.name()) {
+            case "process_start", "process_end", TICK_EVENT, "pipe_drain" -> true;
+            case "pipe_data" -> event.args() == null || event.args().length < 3 || event.args()[2] == null;
+            default -> false;
+        };
+    }
+
+    /** Whether a {@value TICK_EVENT} was asked for since the machine last ran. */
+    private final AtomicBoolean tickQueued = new AtomicBoolean();
+
+    /**
+     * Ask the computer for a {@value TICK_EVENT}, unless one is queued already (as Rhino's machine does): the
+     * computer's queue is bounded, and a flood of ticks would make it drop real events, such as a TTY's input, whose
+     * pipe then waits forever for its acknowledgement.
+     */
+    void requestTick() {
+        if (tickQueued.compareAndSet(false, true)) environment.scheduleTick().run();
     }
 
     private void route(String event, @Nullable Object[] arguments) {
@@ -182,6 +222,7 @@ public final class GraalJSMachine implements IMachine {
         var full = new Object[arguments.length + 1];
         full[0] = event;
         System.arraycopy(arguments, 0, full, 1, arguments.length);
+        var refused = refusedInput(event, arguments);
 
         var io = new ArrayList<Operation>();
         lock.lock();
@@ -199,7 +240,7 @@ public final class GraalJSMachine implements IMachine {
             for (var process : processes.values()) {
                 // A process between starting an operation and parking it would miss the event that completes it.
                 process.recordMissed(full);
-                if (!TICK_EVENT.equals(event) && process.listensTo(event)) {
+                if (!TICK_EVENT.equals(event) && process.listensTo(event) && !refused.contains(process.pid)) {
                     process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
                 }
             }
@@ -207,6 +248,20 @@ public final class GraalJSMachine implements IMachine {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * The processes that must not get a TTY's input ({@code pipe_data} of a TTY's stdin): those outside its foreground
+     * group now. Decided when the input arrives, as on Rhino: a process blocked in the kernel (a shell waiting for its
+     * foreground job) handles its queue later, when it may be in the foreground again.
+     */
+    private Set<Integer> refusedInput(String event, @Nullable Object[] arguments) {
+        if (!"pipe_data".equals(event) || arguments.length < 3 || !(arguments[2] instanceof Number tty)) return Set.of();
+        var refused = new HashSet<Integer>();
+        for (var process : kernel.processes()) {
+            if (!kernel.acceptsInput(tty.intValue(), process.pid())) refused.add(process.pid());
+        }
+        return refused;
     }
 
     /** Take the IO operations waiting for {@code event} (under the lock). */
@@ -280,6 +335,8 @@ public final class GraalJSMachine implements IMachine {
             while (failure == null && !closed && !quiescent()) {
                 if (!awaitQuiet()) break;
                 if (quiescent()) break;
+                // Events wait: end the slice, the next one routes them all.
+                if (environment.events().next(GraalJSMachine::batchable)) break;
                 if (environment.timeout().isPaused() || System.nanoTime() - deadline >= 0) {
                     busy = true;
                     break;
@@ -300,7 +357,7 @@ public final class GraalJSMachine implements IMachine {
             close();
             return MachineResult.error(failure);
         }
-        if (tick && !closed) environment.scheduleTick().run();
+        if (tick && !closed) requestTick();
         return MachineResult.OK;
     }
 
@@ -488,7 +545,7 @@ public final class GraalJSMachine implements IMachine {
             });
             // A process may end outside the computer's slot (killed from outside, or its slice ended): its parent
             // runs on the next tick.
-            if (woken) environment.scheduleTick().run();
+            if (woken) requestTick();
             var released = kernel.exit(process.pid);
             if (info != null) {
                 emitAll(PROCESS_END_EVENT, List.of(withState(info, "running"), (long) code));
@@ -518,7 +575,7 @@ public final class GraalJSMachine implements IMachine {
         var kernelProcess = kernel.lookup(pid);
         if (kernelProcess == null) return;
         var status = new ChildStatus(pid, kernelProcess.stopped() ? "stopped" : "continued", 0, null);
-        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) environment.scheduleTick().run();
+        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) requestTick();
     }
 
     /**
@@ -691,7 +748,7 @@ public final class GraalJSMachine implements IMachine {
             if (any) changed.signalAll();
             return any && !gateOpen && !closed;
         });
-        if (tick) environment.scheduleTick().run();
+        if (tick) requestTick();
     }
 
     // ── Children and messages (internal/kernel) ─────────────────────────────────────
@@ -728,7 +785,7 @@ public final class GraalJSMachine implements IMachine {
             return wake(target, OwnWait.Kind.MESSAGE, MESSAGE_EVENT) ? "tick" : null;
         });
         if ("tick".equals(error)) {
-            environment.scheduleTick().run();
+            requestTick();
         } else if (error != null) {
             throw new ScriptException("send " + error + (error.equals("ESRCH") ? ": no such process" : ": the mailbox is full"),
                 Map.of("code", error));
@@ -794,7 +851,7 @@ public final class GraalJSMachine implements IMachine {
             quiet.signalAll();
             return isFirst;
         });
-        if (first) environment.scheduleTick().run();
+        if (first) requestTick();
     }
 
     // ── The kernel module (internal/kernel) ─────────────────────────────────────────

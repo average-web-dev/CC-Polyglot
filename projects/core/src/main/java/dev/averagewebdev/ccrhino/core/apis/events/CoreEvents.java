@@ -217,10 +217,13 @@ public final class CoreEvents {
      *
      * @param pipe The pipe.
      * @param data The text, or {@code null} at end of input.
+     * @param tty  The TTY whose input it is (a TTY's {@code stdin}), or {@code null}: on GraalJS only the processes that
+     *             may read the TTY's input when it is pushed (its foreground group, {@code Kernel.acceptsInput}) get it.
      * @cc-r.param data string | null
+     * @cc-r.param tty number | null
      */
     @Event("pipe_data")
-    public record PipeData(int pipe, @Nullable String data) {
+    public record PipeData(int pipe, @Nullable String data, @Nullable Integer tty) {
     }
 
     /** A full pipe drained below its capacity (or ended): its writers may go on. */

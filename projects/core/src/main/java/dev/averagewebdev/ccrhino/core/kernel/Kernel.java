@@ -129,6 +129,16 @@ public final class Kernel {
     }
 
     public void printExecutionState(StringBuilder out) {
+        synchronized (this) {
+            for (var entry : control.entrySet()) {
+                out.append("TTY ").append(entry.getKey()).append(": session ").append(entry.getValue().session)
+                    .append(", foreground ").append(entry.getValue().foreground).append('\n');
+            }
+            for (var process : table.values()) {
+                out.append("process ").append(process.pid()).append(" pgid ").append(process.pgid())
+                    .append(" tty ").append(process.tty()).append(' ').append(process.argv()).append('\n');
+            }
+        }
         var machine = this.machine;
         if (machine != null) machine.printExecutionState(out);
     }

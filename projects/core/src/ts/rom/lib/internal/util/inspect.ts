@@ -223,6 +223,8 @@ function formatError(err: Error, ctx: Context): string {
         header = '[Error]';
     }
     let stack = typeof err.stack === 'string' ? err.stack : '';
+    // V8-style stacks (GraalJS) start with the header itself.
+    if (stack.startsWith(header)) stack = stack.slice(header.length);
     let lines: string[] = [];
     for (let line of stack.split('\n')) {
         let trimmed = line.trim();

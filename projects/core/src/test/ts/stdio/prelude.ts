@@ -33,7 +33,13 @@ interface CodedError extends Error {
 }
 
 function show(value: unknown): string {
-    return typeof value === 'string' ? JSON.stringify(value) : String(value);
+    if (typeof value === 'string') return JSON.stringify(value);
+    try {
+        return String(value);
+    } catch {
+        // No toString (a null-prototype object, a module namespace).
+        return Object.prototype.toString.call(value);
+    }
 }
 
 function eq(actual: unknown, expected: unknown, message?: string): void {
@@ -54,6 +60,31 @@ function throws(fn: () => void, code?: string, message?: string): CodedError {
         return error;
     }
     assert(false, (message ? message + ': ' : '') + 'expected an error');
+}
+
+/** `throws` for a promise: the error it rejects with. */
+async function rejects(promise: Promise<unknown>, code?: string, message?: string): Promise<CodedError> {
+    try {
+        await promise;
+    } catch (e) {
+        let error = e as CodedError;
+        if (code !== undefined) eq(error.code, code, message);
+        return error;
+    }
+    assert(false, (message ? message + ': ' : '') + 'expected a rejection');
+}
+
+/** Wait for `ticks` game ticks without blocking the process: its timers, listeners and children carry on. */
+function sleep(ticks: number): Promise<void> {
+    return (require('system/promises') as SystemModulePromises).sleep(ticks);
+}
+
+/**
+ * Wait until `condition` holds, a tick at a time, for at most `ticks` ticks (another process may need a while to
+ * start: GraalJS without a JIT).
+ */
+async function until(condition: () => boolean, ticks = 200): Promise<void> {
+    for (let i = 0; i < ticks && !condition(); i++) await sleep(1);
 }
 
 function sink(columns?: number): Sink {
@@ -79,4 +110,4 @@ function source(): Source {
     return e;
 }
 
-export { eq, matches, throws, sink, source };
+export { eq, matches, throws, rejects, sleep, until, sink, source };

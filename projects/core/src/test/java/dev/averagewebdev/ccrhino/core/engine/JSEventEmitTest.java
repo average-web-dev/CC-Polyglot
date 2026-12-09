@@ -9,7 +9,11 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,7 +30,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * running inside the machine, compared with events queued on the computer, which reach the listeners on a later
  * {@link JSMachine#handleEvent}.
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSEventEmitTest {
+    @Parameter
+    String engine;
+
+    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
+    private void rhinoOnly() {
+        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
+    }
+
     private static final String PRELUDE = """
         var parallel = require('internal/parallel');
         var events = require('internal/events');
@@ -44,7 +58,7 @@ class JSEventEmitTest {
     private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
     /** Events "queued on the computer" by {@code test.queue}: delivered only when the test fires them. */
     private final List<String> queued = new ArrayList<>();
-    private @Nullable JSMachine machine;
+    private @Nullable IMachine machine;
 
     private final Map<String, ApiMethod> testApi = Map.of(
         "fireNow", (target, context, args) -> MethodResult.of(JSEventEmitter.current().fireNow(new Fired(args.getString(0)))),
@@ -60,14 +74,14 @@ class JSEventEmitTest {
         "sleep", (target, context, args) -> MethodResult.timer(args.getInt(0))
     );
 
-    private JSMachine boot(String bios) throws IOException {
+    private IMachine boot(String bios) throws IOException {
         var machine = this.machine = new JSMachineBuilder()
             .api(rec, rec.methods())
             .api("wait", WAIT)
             .api("test", testApi)
             .scheduleTick(ticksRequested::incrementAndGet)
             .bios(PRELUDE + bios)
-            .build();
+            .build(engine);
         fire(null);
         return machine;
     }
@@ -92,7 +106,7 @@ class JSEventEmitTest {
         }
     }
 
-    private JSMachine machine() {
+    private IMachine machine() {
         var machine = this.machine;
         if (machine == null) throw new IllegalStateException("not booted");
         return machine;
@@ -151,6 +165,7 @@ class JSEventEmitTest {
 
     @Test
     void fireNow_delivers_in_the_same_call_while_a_queued_event_waits_for_the_next_tick() throws Exception {
+        rhinoOnly();
         boot("""
             events.on('test_fired', function (v) { probe.record('listener ' + v); });
             probe.record('before');
@@ -168,6 +183,7 @@ class JSEventEmitTest {
 
     @Test
     void fireNow_returns_false_without_listeners_and_fails_outside_the_machine() throws Exception {
+        rhinoOnly();
         boot("probe.record(test.fireNow('x'));");
         assertEquals(List.of(false), rec.values);
         assertThrows(IllegalStateException.class, JSEventEmitter::current, "no machine is executing on the test thread");
@@ -175,6 +191,7 @@ class JSEventEmitTest {
 
     @Test
     void listeners_of_a_stopped_thread_are_not_called() throws Exception {
+        rhinoOnly();
         boot("""
             var h = parallel.spawn(function () {
                 events.on('custom', function () { probe.record('stopped listener'); });
@@ -192,6 +209,7 @@ class JSEventEmitTest {
 
     @Test
     void listeners_run_as_the_thread_that_registered_them() throws Exception {
+        rhinoOnly();
         // The listener belongs to the spawned thread, so a listener it registers while running belongs to that thread
         // too, and goes away when the thread is stopped — although the root thread emitted the event.
         boot("""
@@ -225,6 +243,7 @@ class JSEventEmitTest {
 
     @Test
     void an_error_in_another_threads_listener_fails_that_thread() throws Exception {
+        rhinoOnly();
         boot("""
             var h = parallel.spawn(function () {
                 events.on('boom', function () { throw new Error('bg listener failed'); });
@@ -269,6 +288,7 @@ class JSEventEmitTest {
 
     @Test
     void an_ancestors_listener_blocks_the_emitting_thread_and_receives_terminate() throws Exception {
+        rhinoOnly();
         // The root thread's listener runs as part of the emitting child thread: it blocks that thread, and Ctrl+T
         // reaches it there (the child is in the foreground), failing emit, the child and so the waitForAll.
         boot("""
@@ -290,6 +310,7 @@ class JSEventEmitTest {
 
     @Test
     void a_listener_of_an_unrelated_thread_cannot_block() throws Exception {
+        rhinoOnly();
         boot("""
             parallel.spawn(function () {
                 events.on('block', function () {
@@ -315,6 +336,7 @@ class JSEventEmitTest {
 
     @Test
     void emit_from_a_native_callback_cannot_block_its_listeners() throws Exception {
+        rhinoOnly();
         // No continuation can be captured below Array.prototype.forEach (#38), so an own listener cannot block there.
         boot("""
             events.on('block', function () {
@@ -328,6 +350,7 @@ class JSEventEmitTest {
 
     @Test
     void listeners_of_all_threads_run_in_registration_order() throws Exception {
+        rhinoOnly();
         boot("""
             events.on('order', function () { probe.record('root 1'); });
             parallel.spawn(function () {

@@ -112,6 +112,17 @@ final class GraalValues {
      * Convert a JS value for another process (a structured clone through Java): a function, symbol or big integer
      * anywhere in it is a {@code DataCloneError}.
      */
+    /**
+     * A JS {@code null} inside a structured clone, which keeps it apart from {@code undefined} (a property holding
+     * {@code null} stays, one holding {@code undefined} is dropped). Only clones carry it, and only to another process.
+     */
+    private static final Object CLONED_NULL = new Object() {
+        @Override
+        public String toString() {
+            return "null";
+        }
+    };
+
     @Nullable Object toJavaForClone(@Nullable Value value) throws ScriptException {
         return toJava(value, true, new HashMap<>(), 0);
     }
@@ -132,7 +143,9 @@ final class GraalValues {
     private boolean handles;
 
     private @Nullable Object toJava(@Nullable Value value, boolean clone, Map<Value, Object> seen, int depth) throws ScriptException {
-        if (value == null || value.isNull()) return null;
+        if (value == null) return null;
+        // Polyglot null is null or undefined: only a nested null survives a clone.
+        if (value.isNull()) return clone && depth > 0 && !"undefined".equals(value.toString()) ? CLONED_NULL : null;
         if (value.isBoolean()) return value.asBoolean();
         if (value.isString()) return value.asString();
         if (value.isNumber()) {
@@ -177,7 +190,6 @@ final class GraalValues {
         if (existing == IN_PROGRESS) throw new ScriptException("Cannot serialise recursive object");
         if (existing != null) return existing;
         if (depth >= MAX_DEPTH) throw new ScriptException("Cannot serialise object: nested too deeply");
-        seen.put(value, IN_PROGRESS);
 
         var entries = entriesOf.execute(value);
         var size = entries.getArraySize();
@@ -185,6 +197,8 @@ final class GraalValues {
         if (array) {
             var length = entries.getArrayElement(0).asLong();
             var table = new ArrayTable(length);
+            // A structured clone keeps cycles: the table is known before its items are converted.
+            seen.put(value, clone ? table : IN_PROGRESS);
             for (long i = 1; i + 1 < size; i += 2) {
                 var index = Long.parseLong(entries.getArrayElement(i).asString());
                 var converted = toJava(entries.getArrayElement(i + 1), clone, seen, depth + 1);
@@ -193,6 +207,7 @@ final class GraalValues {
             result = table;
         } else {
             var table = new JSTable();
+            seen.put(value, clone ? table : IN_PROGRESS);
             for (long i = 0; i + 1 < size; i += 2) {
                 var key = entries.getArrayElement(i).asString();
                 var converted = toJava(entries.getArrayElement(i + 1), clone, seen, depth + 1);
@@ -257,6 +272,7 @@ final class GraalValues {
     private @Nullable Value toJs(@Nullable Object java, boolean promises, IdentityHashMap<Object, Value> seen) {
         var context = context();
         if (java == null) return context.asValue(null);
+        if (java == CLONED_NULL) return context.asValue(null);
         if (java instanceof Boolean || java instanceof String) return context.asValue(java);
         if (java instanceof Character c) return context.asValue(c.toString());
         if (java instanceof Number n) return context.asValue(n.doubleValue());

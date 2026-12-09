@@ -7,6 +7,8 @@ package dev.averagewebdev.ccrhino.core.engine.graal;
 import dev.averagewebdev.ccrhino.api.scripting.Events;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
+import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
+import dev.averagewebdev.ccrhino.core.apis.events.RedstoneEvent;
 import dev.averagewebdev.ccrhino.core.engine.JSModules;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
@@ -52,6 +54,11 @@ final class GraalJSBinding implements GuestRuntime {
 
     private static final String RUNTIME_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/runtime.js";
     private static final String BABEL_HELPERS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/babel-helpers.js";
+
+    static {
+        // The core runtime's events (JSEventEmitter registers them on Rhino, a class GraalJS never loads).
+        Events.register(CoreEvents.class, RedstoneEvent.class);
+    }
 
     private static volatile @Nullable Source runtimeSource;
     private static volatile @Nullable Source babelHelpersSource;
@@ -171,8 +178,20 @@ final class GraalJSBinding implements GuestRuntime {
                 return new Failure(FailureKind.GUEST, describe(polyglot));
             }
         }
+        // A context cancelled (closed) while a host call ran a guest callback: the cancellation reaches this thread
+        // wrapped in the host call's exception.
+        if (cancelled(e)) return new Failure(FailureKind.CANCELLED, null);
         LOG.error("Unexpected exception in GraalJS process {}", process.pid, e);
         return new Failure(FailureKind.INTERNAL, null);
+    }
+
+    private static boolean cancelled(Throwable e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof PolyglotException polyglot && polyglot.isCancelled()) return true;
+            if ("Context execution was cancelled.".equals(cause.getMessage())) return true;
+            if (cause.getCause() == cause) break;
+        }
+        return false;
     }
 
     @Override

@@ -103,7 +103,8 @@ interface KernelModule {
     pids(): number[];
     pgid(pid: number): number | undefined;
     isStopped(pid: number): boolean;
-    isBackground(pid: number): boolean;
+    /** Whether it runs in the background; undefined for a pid the kernel does not know (it ended). */
+    isBackground(pid: number): boolean | undefined;
     setCwd(pid: number, cwd: string): void;
     setArgv(pid: number, argv: readonly string[]): void;
     setService(pid: number, name: string | undefined): void;
@@ -140,7 +141,7 @@ interface KernelModule {
     setCloner(clone: (args: unknown[]) => unknown[]): void;
     /** The signals, by number. */
     signals(): KernelSignalInfo[];
-    /** The signal an error ended a process with, or undefined. */
+    /** The signal an error ended a process with, or undefined (Rhino only: there a signal is an error thrown in a thread). */
     signalOf(error: unknown): SignalName | undefined;
 
     // GraalJS only (Phase 18.5): a process of a context of its own talks to its children through the kernel.

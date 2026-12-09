@@ -11,6 +11,7 @@
 //   speaker list                   the speakers
 
 import audio from 'audio';
+import audioPromises from 'audio/promises';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
 import { ExitCode } from '/rom/lib/internal/constants';
@@ -68,7 +69,7 @@ function report(program: string, result: Result): void {
     if (!result.success) fail(program, result.reason);
 }
 
-export function main(argv: string[]): void {
+export async function main(argv: string[]): Promise<void> {
     let sub = command.parse(argv).subcommand;
     if (sub === undefined) return command.fail('missing command (play, note, sound, stop or list)');
     let args = sub.args as { get(name: string): any; positionals: Record<string, any> };
@@ -79,15 +80,15 @@ export function main(argv: string[]): void {
             case 'play':
                 return play(args.positionals.source, speakers, args.get('volume') ?? 1);
             case 'note':
-                report('speaker', audio.playNote(args.positionals.instrument,
+                report('speaker', await audioPromises.playNote(args.positionals.instrument,
                     { pitch: args.positionals.pitch, volume: args.get('volume'), speakers: targets }));
                 return;
             case 'sound':
-                report('speaker', audio.playSound(args.positionals.name,
+                report('speaker', await audioPromises.playSound(args.positionals.name,
                     { pitch: args.get('pitch'), volume: args.get('volume'), speakers: targets }));
                 return;
             case 'stop':
-                audio.stop({ speakers: targets });
+                await audioPromises.stop({ speakers: targets });
                 return;
             case 'list':
                 for (let id of audio.speakers(targets)) console.log(id);

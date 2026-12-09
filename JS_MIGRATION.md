@@ -2120,6 +2120,131 @@ with the user: a server command and a program on the computer):
   `ComputerSettingsTest`.
 
 ### 18.7 — Rhino leaves
+- [x] **18.7a — the tests run on GraalJS.**
+  - **Mechanism:** `ComputerBootstrap.ENGINE`, system property `cc-rhino.test-engine`, default `graaljs`;
+    `-PtestEngine=rhino` switches back until 18.7c.
+    - `ComputerBootstrap.run` imports `/test.js` in the root process of a GraalJS computer over GraalJS's ROM.
+      `fixtures()` is `ts-fixtures-graal`.
+    - `TerminalHarness.boot` boots the real GraalJS bios, OS and bash.
+    - Gametests: `runGametestGraal` runs the whole suite, tags `common,graaljs`. `ManagedComputers` picks the engine
+      from `-Dcc-rhino.engine`, and `startup.ts` imports the test program.
+    - Engine tests: `@ParameterizedClass` over both engines (`JSMachineBuilder.build(engine)`).
+  - **Suites now on GraalJS:**
+    - `StdioLibraryTest` with every `stdio/*.ts` suite.
+    - Terminal suites: `StdioShellTest`, `StdioShellLanguageTest`, `StdioTerminalTest`, `StdioCoreutilsTest`,
+      `StdioGamesTest`, `StdioAudioTest`, `StdioReplTest`.
+    - `WebGlobalsHttpTest`, `ComputerTest` and the API tests that boot a computer.
+    - Engine tests, partly: the engine-neutral cases of `JSFsAPITest`, `JSTimersTest`, `JSEventEmitTest` and
+      `JSPromisesTest`.
+    - Every gametest.
+  - **Test programs:**
+    - They use top-level `await` and the `/promises` forms: `rednet/promises`, `audio/promises`,
+      `service/promises`, `system/promises.sleep`.
+    - On Rhino `babel-preset-rhino`'s `top-level-await.mjs` turns a top-level `await` into
+      `require("async").unwrap(…)`.
+    - The stdio tests run as the root process. A program they start that needs the root (the service manager, the
+      echo service) is awaited with the async `spawn`, not `spawnSync`. The same holds for the gametest
+      `net_test.repeater.r`, which runs `systemctl`.
+    - `turtle_test.move_task_complete` / `move_dispatches_events` check that other work runs during a move: they
+      await `turtle/promises`.
+    - Inline JS in Java tests that uses a top-level `await` (`CodecAPITest`, `PeripheralAPITest`, `PtyAPITest`)
+      cannot run on Rhino: `ComputerBootstrap.assumeTopLevelAwait()` skips it with `-PtestEngine=rhino`.
+  - **Gaps fixed:**
+    - **TTY input:** `pipe_data` of a TTY carries the TTY id. The GraalJS machine decides at arrival which processes
+      may read it (`Kernel.acceptsInput`). Before, bash handled input queued for its foreground job once the job ended.
+    - **Background jobs:** a subshell's jobs inherit `background` (`shell.ts`). Before, `a && b &` took the terminal
+      and turned off the shared stdin flow.
+      - A job keeps its `background` once the kernel forgot it.
+      - `kernel.isBackground` is `undefined` for an unknown pid.
+    - **Stopping:**
+      - `SIGSTOP` to oneself parks the process at once (`holdIfStopped` yields).
+      - A background pager parks between its stop and its continue.
+    - **Cancellation:** a cancelled context seen through a host call's exception is `CANCELLED`, not an internal
+      error. Before, a broken pipe printed "Internal error in native method".
+    - **Native events:** the core events are registered on GraalJS as well (`GraalJSBinding`). Before,
+      `system.emit('timer')` was allowed there. The `ERR_RESERVED_EVENT` message is now the same on both engines.
+    - **Lost events on a busy GraalJS computer:** the machine handled one queued event per slice, and a slice lasts as
+      long as its processes work. A root waiting in `spawnSync` for pipelines let `process_start` / `process_end` /
+      `pipe_data` events pile up until the computer's queue (256) dropped them. A pipe's EOF was then lost, and the
+      pipeline hung after about 90 programs.
+      - Now `MachineEnvironment.events` gives the machine the queue. Every slice first routes the waiting events of
+        the process machinery (`process_start` / `process_end`, ticks, `pipe_drain`, `pipe_data` of a pipe), and it
+        ends early once new ones wait.
+      - A TTY's input and everything behind it stay queued: whom input reaches depends on what the processes did
+        before (the foreground group).
+      - 300 pipelines in a row run in 12 s.
+    - **A stopped GraalJS process that gets SIGTERM** is woken, as on Linux. The signal is spent once its `'exit'`
+      listeners start, so a blocking call in them (`system.sleep`) waits as on Rhino. Before, the listener either
+      hung forever (the process stayed stopped) or was cut off at once.
+    - `internal/kernel.foreground` / `pgid` return `undefined` on GraalJS too, not `null`.
+    - **A tick storm on a GraalJS computer whose process blocks:** the tasks a parked process queues (listeners,
+      immediates) counted as work, so every slice asked for the next tick at once. The computer was never idle,
+      and the gametest server, which ticks only once every computer is idle, hung.
+      - Now a parked process has work only once its call can return, or a signal it catches ends the wait.
+      - The `runGametest*` tasks also fail after 20 minutes instead of hanging (a whole run takes a few minutes).
+    - The GraalJS machine asks for at most one `cc:js-tick` until it runs again, as Rhino's does: the computer's
+      queue is bounded (256), and an event it drops, such as a TTY's `pipe_data`, is never acknowledged, so the pipe
+      waits forever.
+    - A background job ended by a signal is reported by the shell at its next prompt (`[1]+ Terminated`), not on the
+      TTY by its parent at once, which on GraalJS landed after the prompt.
+    - `TerminalHarness` adds the machine state to a timeout (queue, the kernel's TTYs and processes, the GraalJS
+      processes, the input pipe), for failures seen only on CI.
+    - Optional chaining into an index, `a?.b[c]` with `a` undefined, throws on Rhino (the chain does not short-circuit).
+      `config`'s change listener avoids it.
+    - **Structured clones between GraalJS processes** keep cycles and a nested `null` (`GraalValues.CLONED_NULL`). Before, a
+      property holding `null` was dropped, so `systemctl list` printed `undefined` for a stopped unit's pid.
+    - **`fs` callback forms** (`fs.readFile(path, cb)` & co.) are built on the promise forms on GraalJS. The native
+      callback variants need Rhino's scheduler.
+    - **Library fixes:**
+      - `util.inspect` and `console.trace` drop the header line of a V8-style stack.
+      - `kernel.info` of an unknown pid is `undefined`.
+      - `/dev` names resolve in every process (`internal/devices.infoOf` reads `/dev` when the registry is not in
+        this process).
+      - A `config` change from a process without the schema gets the local defaults.
+      - `config list <name>.` shows stored values of a configuration the process has no schema for
+        (`config.rawKeys`).
+      - The `js` REPL's Ctrl+C ends the children its input started.
+    - **Test bios:** the GraalJS test bios ends the boot (`endBoot`) and imports the test on the next tick. A runaway
+      test gets the normal watchdog budget, not the boot's.
+    - **Tests that waited a fixed number of ticks** for another process now wait for the condition (`prelude.until`).
+      A new process needs longer without a JIT. Affected: the cloned events in `kernel.ts`, `processEnd` in
+      `processes.ts`, the restarted service in `services.ts`, and paint's status line in `StdioGamesTest`.
+  - **Decided in 18.7a, to review:**
+    - The sync wrappers built on `async.unwrap` throw `ERR_RHINO_ONLY` on GraalJS: `rednet.*`, `audio.*`, readline's
+      `question()` without a callback. ROM programs and tests use the promise forms.
+    - A blocking timer callback or REPL input blocks its whole process. On GraalJS, Ctrl+C in the REPL only cuts off
+      pending promises and children.
+    - Owner-dead hooks of `internal/loop.handle` run in the dying process on GraalJS, and not after `SIGKILL`.
+    - `kernel.info` on GraalJS is a plain copy, not frozen.
+    - The foreground of TTY input is decided when the input arrives. A process that turns foreground later does not
+      get input that was queued before.
+    - On GraalJS a process knows only the `config` schemas it defined. Other configurations are reached through the
+      raw functions, and `config list <prefix>` shows their stored values without defaults.
+    - Unlabelled gametest computers on GraalJS boot the real bios.
+    - A namespace import of a one-object module (`import * as p from 'process'`, `console`, `events`) holds only
+      `default` on GraalJS: its builtin face cannot list the object's keys statically. Use the default import.
+    - Native argument errors on GraalJS do not name the function (`bad argument #1 (…)`). Rhino's say
+      `system.startTimer: …`.
+  - **Gaps left:**
+    - No green threads or blocking unwrap on GraalJS (by design). Their tests stay Rhino-only.
+    - `fireNow` (Java delivering an event synchronously inside the machine) exists only on Rhino.
+    - A structured clone between GraalJS processes goes through Java tables: cycles and `null` survive, but a `Date`,
+      `Map`, `Set` or class instance arrives as a plain object. Phase 19's neutral value model is the place to fix it.
+      On Rhino the ROM's `structuredClone` keeps them.
+    - Unhandled rejections in the root process fail the process on GraalJS, as in Node. On Rhino they go to the
+      `unhandled_rejection` event.
+  - **Rhino-only, delete in 18.7c:**
+    - Whole classes: `JSRhinoFeatureTest`, `JSParallelTest`, `JSTypeScriptAsyncTest`, `JSAbortTest`,
+      `JSSafePointTest`, `JSEventLoopTimingTest`, `JSKernelModuleTest`, `JSMachineTest`, `JSSandboxTest` (GraalJS has
+      `GraalJSSandboxTest`), and the Rhino side of `GraalJSRomTest`.
+    - Cases marked `rhinoOnly()` in the parameterised classes:
+      - `JSEventEmitTest`: threads, #38 and `fireNow`.
+      - `JSFsAPITest`: the native callback variants.
+      - `JSPromisesTest`: `unwrap`, `parallel`, #38, `tslib`, unhandled rejections of the root.
+      - `JSTimersTest`: threads, `waitIdle`, stopped contexts.
+    - The `RHINO` branches of `kernel.ts`, `encoding.ts`, `interop.ts`, `readline.ts`, `turtle_test.move_promises` and
+      `turtle_test.terminate_command`, and `StdioReplTest`'s Rhino inputs.
+    - `ComputerBootstrap.runRhino`, `TEST_BIOS` and the `-PtestEngine` switch.
 - [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
   continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
 - [ ] Remove Rhino's build (18.4): `babel-preset-rhino`, `:core:generateBabelHelpers` and the `babel-helpers` native

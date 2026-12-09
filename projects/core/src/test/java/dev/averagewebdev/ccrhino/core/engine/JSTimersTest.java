@@ -11,7 +11,11 @@ import dev.averagewebdev.ccrhino.test.core.apis.BasicApiEnvironment;
 import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.*;
 
@@ -25,7 +29,17 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@link #gameTick()} advances the clock, queues the events of expired timers — in <em>reverse</em> id order, as CC
  * gives no ordering guarantee for timers expiring in the same tick — and delivers everything.
  */
+@ParameterizedClass
+@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSTimersTest {
+    @Parameter
+    String engine;
+
+    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
+    private void rhinoOnly() {
+        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
+    }
+
     private static final String PRELUDE = """
         var loop = require('internal/loop');
         var system = require('internal/system');
@@ -42,7 +56,7 @@ class JSTimersTest {
     private final Map<Integer, Long> timers = new HashMap<>();
     private int nextTimer = 0;
     private long now = 0;
-    private @Nullable JSMachine machine;
+    private @Nullable IMachine machine;
 
     private final MachineTimers clock = new MachineTimers() {
         @Override
@@ -83,7 +97,7 @@ class JSTimersTest {
             .timers(clock)
             .scheduleTick(() -> queue.add(event("cc:js-tick")))
             .bios(PRELUDE + bios)
-            .build();
+            .build(engine);
         deliver(null);
         drain();
     }
@@ -179,6 +193,7 @@ class JSTimersTest {
 
     @Test
     void callbacks_run_in_their_thread_and_may_block() throws Exception {
+        rhinoOnly();
         boot("""
             loop.schedule(function () { at('start'); system.sleep(2); at('end'); }, 1, false, true);
             loop.schedule(function () { at('other'); }, 2, false, true);
@@ -196,6 +211,7 @@ class JSTimersTest {
 
     @Test
     void terminate_discards_the_foreground_programs_timers() throws Exception {
+        rhinoOnly();
         boot("""
             try {
                 parallel.waitForAll(function () {
@@ -230,6 +246,7 @@ class JSTimersTest {
 
     @Test
     void wait_idle_waits_for_ref_d_work() throws Exception {
+        rhinoOnly();
         boot("""
             parallel.waitForAll(function () {
                 loop.schedule(function () { at('timer'); }, 3, false, true);
@@ -249,6 +266,7 @@ class JSTimersTest {
 
     @Test
     void wake_idle_returns_false() throws Exception {
+        rhinoOnly();
         boot("""
             parallel.waitForAll(function () {
                 loop.handle();
@@ -262,6 +280,7 @@ class JSTimersTest {
 
     @Test
     void an_idle_thread_returns_at_once() throws Exception {
+        rhinoOnly();
         boot("""
             parallel.waitForAll(function () {
                 events.on('key', function () {});
@@ -273,6 +292,7 @@ class JSTimersTest {
     }
     @Test
     void a_stopped_context_holds_its_work_until_continued() throws Exception {
+        rhinoOnly();
         boot("""
             var job = {};
             parallel.spawn(function () {
@@ -313,6 +333,7 @@ class JSTimersTest {
 
     @Test
     void a_stopped_context_keeps_only_the_newest_events() throws Exception {
+        rhinoOnly();
         boot("""
             var job = {};
             var pokes = [];

@@ -8,16 +8,12 @@
 import * as prelude from './prelude';
 
 const eq = prelude.eq, throws = prelude.throws;
-import asyncMod from 'async';
 import system from 'system';
-import parallel from 'parallel';
 import timers from 'timers';
 import tp from 'timers/promises';
 
 /** The computer's clock, in ticks. */
 function ticks(): number { return Math.round(system.clock() * 20); }
-
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
 
 // The globals, require('timers') and require('node:timers') are the same functions.
 eq(require('node:timers'), timers);
@@ -58,17 +54,17 @@ setTimeout(function () { log.push('fNaN'); }, NaN);
 eq(log.length, 0, 'timers never run synchronously');
 // Only check the final order: on a slow machine several ticks can pass before this thread resumes, so the
 // two-tick timers may already have fired after the first wait.
-wait(tp.setTimeout(150));
+await tp.setTimeout(150);
 eq(log.join(), 'a50,c1,d0,fNaN,b100,e51');
 
 // Timing in ticks: 500 ms = 10 ticks; setTimeout(r, 0) still waits for the next tick.
 let t0 = ticks();
-wait(tp.setTimeout(500));
+await tp.setTimeout(500);
 let elapsed = ticks() - t0;
 // Generous upper bound: a slow machine may resume this thread a few ticks late.
 assert(elapsed >= 10 && elapsed <= 20, '500 ms took ' + elapsed + ' ticks');
 t0 = ticks();
-wait(new Promise<void>(function (resolve) { setTimeout(resolve, 0); }));
+await new Promise<void>(function (resolve) { setTimeout(resolve, 0); });
 assert(ticks() - t0 >= 1, 'setTimeout(r, 0) waits a tick');
 
 // Extra arguments, `this` and the Timeout object.
@@ -80,7 +76,7 @@ eq(tm.hasRef(), false);
 eq(tm.ref().hasRef(), true);
 eq(typeof Number(tm), 'number');
 eq(+tm, Number(tm));
-wait(tp.setTimeout(100));
+await tp.setTimeout(100);
 eq(got.join(), 'true,7,x');
 
 // clearTimeout: by object, numeric id, string id, close(); bad values are ignored.
@@ -97,7 +93,7 @@ eq(c4.close(), c4);
 clearTimeout(undefined);
 clearTimeout(null);
 clearTimeout(-5);
-wait(tp.setTimeout(100));
+await tp.setTimeout(100);
 eq(fired.join(), 'kept');
 
 // Intervals, cleared from inside their own callback; a timeout cleared by an earlier one of the same tick.
@@ -111,7 +107,7 @@ let iv = setInterval(function (step: number) {
 let victim: Timeout | undefined;
 setTimeout(function () { clearTimeout(victim); }, 100);
 victim = setTimeout(function () { fired.push('victim'); }, 100);
-wait(tp.setTimeout(400));
+await tp.setTimeout(400);
 eq(n, 3);
 eq(ticksSeen[1] - ticksSeen[0], 1, 'an interval re-arms every tick');
 eq(fired.join(), 'kept');
@@ -120,20 +116,18 @@ eq(fired.join(), 'kept');
 let refreshed = 0;
 let rt = setTimeout(function () { refreshed++; }, 150);
 setTimeout(function () { rt.refresh(); }, 100);
-wait(tp.setTimeout(200));
+await tp.setTimeout(200);
 eq(refreshed, 0, 'refreshed before it fired');
-wait(tp.setTimeout(100));
+await tp.setTimeout(100);
 eq(refreshed, 1);
 rt.refresh();
-wait(tp.setTimeout(200));
+await tp.setTimeout(200);
 eq(refreshed, 2, 'refresh() after firing re-arms it');
 
-// Callbacks may block.
+// Callbacks may block: the whole process waits for them.
 let blocked = '';
 setTimeout(function () { blocked = 'start'; system.sleep(2); blocked = 'done'; }, 1);
-wait(tp.setTimeout(50));
-eq(blocked, 'start');
-wait(tp.setTimeout(150));
+await tp.setTimeout(250);
 eq(blocked, 'done');
 
 // Immediates and microtasks: microtasks first, then immediates (this tick), then timers (next tick).
@@ -146,36 +140,24 @@ queueMicrotask(function () { order.push('microtask'); });
 Promise.resolve().then(function () { order.push('then'); });
 eq(imm.hasRef(), true);
 eq(imm.unref().hasRef(), false);
-wait(tp.setTimeout(100));
+await tp.setTimeout(100);
 eq(order.join(), 'microtask,then,immediate x true,timeout');
-
-// A stopped thread's timers never fire.
-let fromStopped = false;
-let child = parallel.spawn(function () {
-    setTimeout(function () { fromStopped = true; }, 50);
-    setInterval(function () { fromStopped = true; }, 50);
-    system.sleep(100);
-});
-wait(tp.setImmediate());
-child.stop();
-wait(tp.setTimeout(200));
-eq(fromStopped, false);
 
 // Many timers.
 let count = 0;
 for (let i = 0; i < 2000; i++) setTimeout(function () { count++; }, (i % 5) * 50);
-wait(tp.setTimeout(300));
+await tp.setTimeout(300);
 eq(count, 2000);
 
 // timers/promises.
-eq(wait(tp.setTimeout(50, 'value')), 'value');
-eq(wait(tp.setTimeout(50, 'unref', { ref: false })), 'unref');
-eq(wait(tp.setImmediate('now')), 'now');
-eq(wait(tp.scheduler.wait(50)), undefined);
-eq(wait(tp.scheduler.yield()), undefined);
+eq((await tp.setTimeout(50, 'value')), 'value');
+eq((await tp.setTimeout(50, 'unref', { ref: false })), 'unref');
+eq((await tp.setImmediate('now')), 'now');
+eq((await tp.scheduler.wait(50)), undefined);
+eq((await tp.scheduler.yield()), undefined);
 let rejected = '';
 tp.setTimeout(1, 1, 5 as any).then(undefined, function (e: { code?: string }) { rejected = e.code ?? ''; });
-wait(tp.setImmediate());
+await tp.setImmediate();
 eq(rejected, 'ERR_INVALID_ARG_TYPE');
 
 async function intervals(): Promise<string> {
@@ -190,12 +172,12 @@ async function intervals(): Promise<string> {
     assert(took >= 6 && took <= 8, 'three intervals took ' + took + ' ticks');
     return seen.join();
 }
-eq(wait(intervals()), 'x,x,x');
+eq((await intervals()), 'x,x,x');
 
 // Values that fire while nobody waits are queued; return() ends the iteration.
 let it = tp.setInterval(50, 'q');
-wait(tp.setTimeout(160));
-eq(wait(it.next()).value, 'q');
-eq(wait(it.next()).value, 'q');
-eq(wait(it.return!()).done, true);
-eq(wait(it.next()).done, true);
+await tp.setTimeout(160);
+eq((await it.next()).value, 'q');
+eq((await it.next()).value, 'q');
+eq((await it.return!()).done, true);
+eq((await it.next()).done, true);

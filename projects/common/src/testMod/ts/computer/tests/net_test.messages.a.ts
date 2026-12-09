@@ -5,10 +5,9 @@
 // Computer 2 ("alpha"): unicast and broadcast datagrams, hostname lookup, timeout, ping and rednet to computer 3.
 import * as dgram from 'dgram';
 import * as dns from 'dns/promises';
-import * as rednet from 'rednet';
+import * as rednet from 'rednet/promises';
 import fs from 'fs';
 import system from 'system';
-import asyncMod from 'async';
 import { spawnSync } from 'child_process';
 
 fs.mkdirSync('/etc', { recursive: true });
@@ -18,8 +17,8 @@ fs.writeFileSync('/etc/hostname', 'alpha\n');
 interface Heard { message: any; rinfo: dgram.RemoteInfo }
 
 /** Send `message` every half second until a datagram that `accept` takes arrives (at most 30 times). */
-function ask(socket: dgram.Socket, message: unknown, port: number, address: string, accept: (m: any) => boolean): Heard {
-    return asyncMod.unwrap(new Promise<Heard>((resolve, reject) => {
+function ask(socket: dgram.Socket, message: unknown, port: number, address: string, accept: (m: any) => boolean): Promise<Heard> {
+    return new Promise<Heard>((resolve, reject) => {
         let tries = 0;
         let onMessage = (m: any, rinfo: dgram.RemoteInfo) => {
             if (!accept(m)) return;
@@ -37,31 +36,31 @@ function ask(socket: dgram.Socket, message: unknown, port: number, address: stri
             }
         }, 500);
         socket.send(message, port, address);
-    })) as Heard;
+    });
 }
 
 let socket = dgram.createSocket('udp4');
 socket.setBroadcast(true);
-asyncMod.unwrap(new Promise<void>((resolve) => socket.bind(6000, resolve)));
+await new Promise<void>((resolve) => socket.bind(6000, resolve));
 
 // A message to computer 3 is answered from its port 6000, and the modems report how far away it is.
-let unicast = ask(socket, 'hello', 6000, '3', (m) => m === 'hello back');
+let unicast = await ask(socket, 'hello', 6000, '3', (m) => m === 'hello back');
 test.eq('3', unicast.rinfo.address);
 test.eq(6000, unicast.rinfo.port);
 test.assert(typeof unicast.rinfo.distance === 'number' && unicast.rinfo.distance > 0, 'distance: ' + unicast.rinfo.distance);
 
 // A broadcast reaches computer 3 too.
-let broadcast = ask(socket, 'who', 6000, dgram.BROADCAST, (m) => m === 'iam');
+let broadcast = await ask(socket, 'who', 6000, dgram.BROADCAST, (m) => m === 'iam');
 test.eq('3', broadcast.rinfo.address);
 
 // Hostname lookup through the network, and what happens to a name nobody has.
-let found = asyncMod.unwrap(dns.lookup('beta', { timeout: 5 })) as { address: string };
+let found = await dns.lookup('beta', { timeout: 5 }) as { address: string };
 test.eq('3', found.address);
 // The game clock: gametests run ticks faster than real time.
 let started = system.clock();
 let error: any;
 try {
-    asyncMod.unwrap(dns.lookup('nowhere', { timeout: 1 }));
+    await dns.lookup('nowhere', { timeout: 1 });
 } catch (e) {
     error = e;
 }
@@ -76,9 +75,9 @@ let lost = spawnSync('/rom/os/bin/ping', ['-c', '1', '-W', '1', '99'], { stdio: 
 test.eq(1, lost.status, 'nobody answers on computer 99');
 
 // rednet: lookup of a hosted name, a message by hostname and its answer
-test.eq(3, rednet.lookup('chat', 'lobby', { timeout: 5 }));
-test.eq(true, rednet.send('beta', { n: 1 }, 'p'));
-let answer = rednet.receive({ protocol: 'p', timeout: 5 });
+test.eq(3, await rednet.lookup('chat', 'lobby', { timeout: 5 }));
+test.eq(true, await rednet.send('beta', { n: 1 }, 'p'));
+let answer = await rednet.receive({ protocol: 'p', timeout: 5 });
 test.assert(answer !== null, 'no answer by rednet');
 test.eq(3, answer!.sender);
 test.eq(2, (answer!.message as { n: number }).n);

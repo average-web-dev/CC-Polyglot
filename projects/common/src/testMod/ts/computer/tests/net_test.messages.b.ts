@@ -5,6 +5,7 @@
 // Computer 3 ("beta"): the other end of net_test.messages.a.
 import * as dgram from 'dgram';
 import * as rednet from 'rednet';
+import * as rednetPromises from 'rednet/promises';
 import fs from 'fs';
 
 fs.mkdirSync('/etc', { recursive: true });
@@ -20,7 +21,7 @@ socket.bind(6000);
 
 rednet.host('chat', 'lobby');
 rednet.on('message', (m) => {
-    if (m.protocol === 'p') rednet.send(m.sender, { n: (m.message as { n: number }).n + 1 }, 'p');
+    if (m.protocol === 'p') void rednetPromises.send(m.sender, { n: (m.message as { n: number }).n + 1 }, 'p');
 });
 
 export {};

@@ -10,6 +10,7 @@
 // The registry follows the `peripheral` / `peripheral_detach` events and emits `device_attach` / `device_detach`
 // (DeviceInfo) on the event bus, which peripheral.on('attach' | 'detach') listens to. The OS starts it at boot.
 
+import fs from 'fs';
 import native from 'internal/peripheral';
 import events from 'internal/events';
 import { Dir } from '/rom/lib/internal/constants';
@@ -65,7 +66,25 @@ export function start(): number {
     return names.size;
 }
 
-/** A named device, by id. */
+/**
+ * A named device, by id. A process that does not keep the names (on GraalJS every program but the OS's) finds it
+ * in /dev.
+ */
 export function infoOf(id: string): DeviceInfo | undefined {
-    return infos.get(id);
+    if (started) return infos.get(id);
+    let names: string[];
+    try {
+        names = fs.readdirSync(Dir.DEV);
+    } catch {
+        return undefined;
+    }
+    for (let name of names) {
+        try {
+            let file = JSON.parse(fs.readFileSync(`${Dir.DEV}/${name}`, 'utf8')) as { id?: unknown; types?: string[] };
+            if (file.id === id) return Object.freeze({ id, types: Object.freeze(file.types ?? []), path: `${Dir.DEV}/${name}` });
+        } catch {
+            // Removed meanwhile, or not a device file.
+        }
+    }
+    return undefined;
 }

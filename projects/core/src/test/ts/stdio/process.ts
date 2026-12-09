@@ -7,7 +7,6 @@ import * as prelude from './prelude';
 const eq = prelude.eq, throws = prelude.throws;
 const env = require('/rom/lib/env');
 import fs from 'fs';
-import asyncMod from 'async';
 
 eq(require('node:process'), process);
 eq(process.platform, 'computercraft');
@@ -50,7 +49,7 @@ process.chdir('/');
 const ticked: number[] = [];
 process.nextTick(function (a: number, b: number) { ticked.push(a + b); }, 1, 2);
 eq(ticked.length, 0);
-asyncMod.unwrap(Promise.resolve());
+await Promise.resolve();
 eq(ticked.join(), '3');
 
 const start = process.hrtime();

@@ -45,7 +45,7 @@ class WebGlobalsHttpTest {
         }
 
         private fun resource(name: String): String {
-            val stream = WebGlobalsHttpTest::class.java.classLoader.getResourceAsStream("ts-fixtures/stdio/$name")
+            val stream = WebGlobalsHttpTest::class.java.classLoader.getResourceAsStream(ComputerBootstrap.fixtures() + "/stdio/$name")
             return String(requireNotNull(stream) { name }.use { it.readAllBytes() }, Charsets.UTF_8)
         }
 

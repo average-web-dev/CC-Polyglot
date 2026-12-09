@@ -118,7 +118,7 @@ class GraalJSRomTest {
     @Test
     void romModulesMeanTheSameOnBothEngines() throws IOException {
         var rhino = new MemoryMount().addFile("test.js", MODULES + RHINO_LOADER + SHAPES);
-        ComputerBootstrap.run(rhino, x -> {
+        ComputerBootstrap.runRhino(rhino, x -> {
         }, 60);
 
         var graal = new MemoryMount().addFile("test.mjs", MODULES + GRAALJS_LOADER + SHAPES);

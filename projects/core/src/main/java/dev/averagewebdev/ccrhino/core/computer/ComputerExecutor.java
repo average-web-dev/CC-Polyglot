@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Predicate;
 
 /**
  * The main task queue and executor for a single computer. This handles turning on and off a computer, as well as
@@ -335,6 +336,32 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         enqueue();
     }
 
+    /** The queued events, for a machine that takes them all at once (see {@link MachineEnvironment#events()}). */
+    private MachineEnvironment.PendingEvents pendingEvents() {
+        return new MachineEnvironment.PendingEvents() {
+            @Override
+            public boolean next(Predicate<MachineEnvironment.PendingEvent> wanted) {
+                synchronized (queueLock) {
+                    var event = eventQueue.peek();
+                    return command == null && event != null && wanted.test(new MachineEnvironment.PendingEvent(event.name, event.args));
+                }
+            }
+
+            @Override
+            public MachineEnvironment.@Nullable PendingEvent poll(Predicate<MachineEnvironment.PendingEvent> wanted) {
+                synchronized (queueLock) {
+                    // A pending command (shutdown, reboot) goes first: the events behind it are dropped anyway.
+                    var event = eventQueue.peek();
+                    if (command != null || event == null) return null;
+                    var pending = new MachineEnvironment.PendingEvent(event.name, event.args);
+                    if (!wanted.test(pending)) return null;
+                    eventQueue.poll();
+                    return pending;
+                }
+            }
+        };
+    }
+
     /**
      * Add this executor to the {@link ComputerThread} if not already there.
      */
@@ -456,7 +483,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
                 computer.getFileSystem(),
                 () -> queueEvent("cc:js-tick", null),
                 computer.getEnvironment(),
-                kernel
+                kernel,
+                pendingEvents()
             ), bios));
             return kernel;
         } catch (IOException e) {

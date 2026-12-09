@@ -339,7 +339,7 @@
     function emit(event, ...args) {
         event = String(event);
         if (host.isNativeEvent(event) || event.startsWith('cc:')) {
-            throw makeError(`Cannot emit the native event '${event}'`, { code: 'ERR_RESERVED_EVENT' }, 'Error');
+            throw makeError(`Cannot emit '${event}': it is a native event, only the computer can fire it`, { code: 'ERR_RESERVED_EVENT' }, 'Error');
         }
         // Other processes get copies, made before any listener runs (an uncloneable value throws here).
         const others = host.emitOthers(event, args);
@@ -393,6 +393,21 @@
     // ── Timers (internal/loop) ───────────────────────────────────────────────────────
 
     const timers = new Map();
+    // What a keep-alive handle asks to be done when its process ends before the handle was closed (stop the speakers of
+    // a program that was interrupted, abort its HTTP requests): run by the process itself, on its way out.
+    const ownerDead = new MapIntrinsic();
+
+    function runOwnerDead() {
+        const pending = Array.from(ownerDead.values());
+        ownerDead.clear();
+        for (const fn of pending) {
+            try {
+                fn();
+            } catch (e) {
+                host.write(2, describe(e) + '\n');
+            }
+        }
+    }
 
     const loop = nullProto({
         schedule(fn, ticks, repeat, ref, reuse) {
@@ -407,9 +422,16 @@
         },
         refresh: id => host.timerRefresh(id),
         ref: (id, flag) => { host.timerRef(id, !!flag); },
-        handle: () => host.handle(),
+        handle: onOwnerDead => {
+            const id = host.handle();
+            if (typeof onOwnerDead === 'function') apply(mapSet, ownerDead, [id, onOwnerDead]);
+            return id;
+        },
         handleRef: (id, flag) => { host.handleRef(id, !!flag); },
-        handleClose: id => { host.handleClose(id); },
+        handleClose: id => {
+            apply(mapDelete, ownerDead, [id]);
+            host.handleClose(id);
+        },
     });
 
     const MS_PER_TICK = 50;
@@ -680,10 +702,16 @@
 
     /** The process ends with `code` (undefined: process.exitCode): the 'exit' listeners run; the final code. */
     function runExit(code) {
-        if (hooks.exit !== null) return hooks.exit(code);
-        if (code !== undefined) process.exitCode = code;
-        runExitListeners(exitCode());
-        return exitCode();
+        let final;
+        if (hooks.exit !== null) {
+            final = hooks.exit(code);
+        } else {
+            if (code !== undefined) process.exitCode = code;
+            runExitListeners(exitCode());
+            final = exitCode();
+        }
+        runOwnerDead();
+        return final;
     }
 
     /** process.exit: the 'exit' listeners run now, then the process ends without returning (Node). */

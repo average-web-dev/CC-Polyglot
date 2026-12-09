@@ -6,15 +6,12 @@
 // connect. Run by WebGlobalsHttpTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 
 const eq = prelude.eq;
 
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
-
 let thrown: any;
 try {
-    wait(fetch('http://127.0.0.1:1/'));
+    await fetch('http://127.0.0.1:1/');
 } catch (e) {
     thrown = e;
 }
@@ -25,7 +22,7 @@ eq(thrown.cause instanceof Error, true);
 let socket = new WebSocket('ws://127.0.0.1:1/');
 let events: string[] = [];
 socket.onerror = function () { events.push('error'); };
-wait(new Promise<void>(function (resolve) {
+(await new Promise<void>(function (resolve) {
     socket.onclose = function (event) { events.push('close:' + event.code); resolve(); };
 }));
 eq(events.join(), 'error,close:1006');

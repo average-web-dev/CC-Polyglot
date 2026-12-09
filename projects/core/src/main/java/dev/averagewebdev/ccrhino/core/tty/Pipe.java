@@ -93,6 +93,12 @@ public final class Pipe {
         readable();
     }
 
+    /** The pipe's state for a diagnostic dump. */
+    public synchronized String describeState() {
+        return "pipe " + id + ": buffered=" + buffered + " chunks=" + chunks.size() + " flowing=" + (flow != null)
+            + " unacknowledged=" + unacknowledged + " pushing=" + pushing + " ended=" + ended;
+    }
+
     public synchronized boolean isFlowing() {
         return flow != null;
     }

@@ -7,14 +7,13 @@
 // StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import * as dgram from 'dgram';
 import * as dns from 'dns';
 import * as dnsPromises from 'dns/promises';
 import fs from 'fs';
 import os from 'os';
 import system from 'system';
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import * as rednet from 'rednet';
 import * as rednetPromises from 'rednet/promises';
 
@@ -28,11 +27,9 @@ const net = require('/rom/lib/internal/net') as any;
 
 if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
-
-function rejection(promise: Promise<unknown>): any {
+async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
-        wait(promise);
+        await promise;
     } catch (e) {
         return e;
     }
@@ -59,16 +56,16 @@ eq(hostname(), 'Gate', 'first line that is no comment');
 
 // ── dns ──
 fs.writeFileSync('/etc/hosts', `# static\n7 mill lumber  # alias\nxx broken\n9 Mill\n`);
-eq((wait(dnsPromises.lookup('12')) as any).address, '12', 'ids resolve to themselves');
-eq((wait(dnsPromises.lookup('localhost')) as any).address, String(id));
-eq((wait(dnsPromises.lookup('gate')) as any).address, String(id), 'own hostname, any case');
-eq((wait(dnsPromises.lookup('MILL')) as any).address, '7', 'hosts file, first entry wins');
-eq((wait(dnsPromises.lookup('lumber')) as any).family, 0);
-eq(JSON.stringify(wait(dnsPromises.lookup('mill', { all: true }))), '[{"address":"7","family":0}]');
-let notFound = rejection(dnsPromises.lookup('nowhere', { timeout: 0.1 }));
+eq(((await dnsPromises.lookup('12')) as any).address, '12', 'ids resolve to themselves');
+eq(((await dnsPromises.lookup('localhost')) as any).address, String(id));
+eq(((await dnsPromises.lookup('gate')) as any).address, String(id), 'own hostname, any case');
+eq(((await dnsPromises.lookup('MILL')) as any).address, '7', 'hosts file, first entry wins');
+eq(((await dnsPromises.lookup('lumber')) as any).family, 0);
+eq(JSON.stringify((await dnsPromises.lookup('mill', { all: true }))), '[{"address":"7","family":0}]');
+let notFound = (await rejection(dnsPromises.lookup('nowhere', { timeout: 0.1 })));
 eq(notFound.code, 'ENOTFOUND');
 eq(notFound.message, 'getaddrinfo ENOTFOUND nowhere');
-let viaCallback = wait(new Promise<[Error | null, any, any]>((resolve) => {
+let viaCallback = (await new Promise<[Error | null, any, any]>((resolve) => {
     dns.lookup('mill', (error, address, family) => resolve([error, address, family]));
 }));
 eq(viaCallback[1], '7');
@@ -82,14 +79,14 @@ function onceMessage(socket: any): Promise<[any, any]> {
 
 let receiver = dgram.createSocket('udp4');
 let listening = new Promise<void>((resolve) => receiver.bind(5000, resolve));
-wait(listening);
+await listening;
 eq(receiver.address().port, 5000);
 eq(receiver.address().address, String(id));
 
 let sender = dgram.createSocket('udp4');
 let incoming = onceMessage(receiver);
 sender.send('hello', 5000, String(id));
-let [text, from] = wait(incoming);
+let [text, from] = (await incoming);
 eq(text, 'hello');
 eq(from.address, String(id));
 eq(from.family, 'computer');
@@ -102,12 +99,12 @@ assert(from.port >= 49152, 'an unbound sender binds an ephemeral port');
 incoming = onceMessage(receiver);
 let data = new Uint8Array([1, 2, 3]);
 sender.send({ list: [1, 'two', { three: 3 }], data }, 5000, 'gate');
-let [object] = wait(incoming);
+let [object] = (await incoming);
 eq(JSON.stringify(object.list), '[1,"two",{"three":3}]');
 eq(object.data.length, 3);
 
 // what cannot be cloned is not sent, on any path (another program would get a structured clone)
-let cloneError = wait(new Promise<any>((resolve) => {
+let cloneError = (await new Promise<any>((resolve) => {
     sender.send({ f() {} }, 5000, String(id), (error) => resolve(error));
 }));
 eq(cloneError?.name, 'DataCloneError');
@@ -115,40 +112,40 @@ eq(cloneError?.name, 'DataCloneError');
 // a reply goes to the sender's port; the socket does not hear itself
 incoming = onceMessage(sender);
 receiver.send('pong', from.port, from.address);
-eq(wait(incoming)[0], 'pong');
+eq((await incoming)[0], 'pong');
 
 // send with a callback and (msg, offset, length, port, address)
 incoming = onceMessage(receiver);
-let sentBytes = wait(new Promise<number>((resolve) => {
+let sentBytes = (await new Promise<number>((resolve) => {
     sender.send('0123456789', 2, 3, 5000, String(id), (error, bytes) => resolve(error === null ? bytes! : -1));
 }));
 eq(sentBytes, 3);
-eq(wait(incoming)[0], '234');
+eq((await incoming)[0], '234');
 
 // broadcast needs setBroadcast; the sender is excluded, other sockets of the computer hear it
-let denied = wait(new Promise<any>((resolve) => sender.send('x', 5000, dgram.BROADCAST, (error) => resolve(error))));
+let denied = (await new Promise<any>((resolve) => sender.send('x', 5000, dgram.BROADCAST, (error) => resolve(error))));
 eq(denied.code, 'EACCES');
 sender.setBroadcast(true);
 incoming = onceMessage(receiver);
 let echoed = false;
 sender.once('message', () => { echoed = true; });
 let noModem = new Promise<any>((resolve) => sender.send('all', 5000, dgram.BROADCAST, (error) => resolve(error)));
-eq(wait(noModem).code, 'ENETUNREACH', 'a broadcast needs a modem too');
-eq(wait(incoming)[0], 'all', 'but this computer\'s sockets get it');
-wait(new Promise((resolve) => setTimeout(resolve, 100)));
+eq((await noModem).code, 'ENETUNREACH', 'a broadcast needs a modem too');
+eq((await incoming)[0], 'all', 'but this computer\'s sockets get it');
+await new Promise((resolve) => setTimeout(resolve, 100));
 eq(echoed, false, 'a socket does not receive its own broadcast');
 
 // errors
 let busy = dgram.createSocket('udp4');
-let busyError = wait(new Promise<any>((resolve) => { busy.on('error', resolve); busy.bind(5000); }));
+let busyError = (await new Promise<any>((resolve) => { busy.on('error', resolve); busy.bind(5000); }));
 eq(busyError.code, 'EADDRINUSE');
 busy.close();
 throws(() => sender.send('x', 0, '1'), 'ERR_SOCKET_BAD_PORT', 'L132');
 throws(() => sender.send('x', 70000, '1'), 'ERR_SOCKET_BAD_PORT', 'L133');
 throws(() => dgram.createSocket('udp4').address(), 'ERR_SOCKET_DGRAM_NOT_RUNNING', 'L134');
-let unreachable = wait(new Promise<any>((resolve) => sender.send('x', 5000, '99', (error) => resolve(error))));
+let unreachable = (await new Promise<any>((resolve) => sender.send('x', 5000, '99', (error) => resolve(error))));
 eq(unreachable.code, 'ENETUNREACH', 'no modem');
-let unknownName = wait(new Promise<any>((resolve) => {
+let unknownName = (await new Promise<any>((resolve) => {
     sender.send('x', 5000, 'nowhere-at-all', (error) => resolve(error));
 }));
 eq(unknownName.code, 'ENOTFOUND');
@@ -160,16 +157,16 @@ shared1.bind(5001);
 shared2.bind(5001);
 let heard1 = onceMessage(shared1), heard2 = onceMessage(shared2);
 sender.send('both', 5001, String(id));
-eq(wait(heard1)[0], 'both');
-eq(wait(heard2)[0], 'both');
+eq((await heard1)[0], 'both');
+eq((await heard2)[0], 'both');
 
 // close frees the port and emits 'close'
 let closed = new Promise<void>((resolve) => receiver.close(resolve));
-wait(closed);
+await closed;
 throws(() => receiver.address(), 'ERR_SOCKET_DGRAM_NOT_RUNNING', 'L155');
 throws(() => receiver.send('x', 5000, '1'), 'ERR_SOCKET_DGRAM_NOT_RUNNING', 'L156');
 let again = dgram.createSocket('udp4');
-wait(new Promise<void>((resolve) => again.bind(5000, resolve)));
+await new Promise<void>((resolve) => again.bind(5000, resolve));
 again.close();
 for (let socket of [sender, shared1, shared2]) socket.close();
 eq(sender.setTTL(0), 0);
@@ -180,25 +177,25 @@ remote.bind(0);
 let remotePort = remote.address().port;
 
 // receive: nothing yet → null after the timeout
-eq(rednet.receive({ timeout: 0.1 }), null);
+eq(await rednetPromises.receive({ timeout: 0.1 }), null);
 // a message sent before receive is called is queued (the state exists since the call above)
 remote.send({ rednet: 'msg', protocol: 'a', message: 'first' }, REDNET_PORT, String(id));
 remote.send({ rednet: 'msg', protocol: 'b', message: { n: 2 } }, REDNET_PORT, String(id));
-wait(new Promise((resolve) => setTimeout(resolve, 100)));
-let b = rednet.receive({ protocol: 'b', timeout: 1 })!;
+await new Promise((resolve) => setTimeout(resolve, 100));
+let b = (await rednetPromises.receive({ protocol: 'b', timeout: 1 }))!;
 eq(b.sender, id);
 eq(b.protocol, 'b');
 eq((b.message as any).n, 2);
-let a = rednet.receive({ timeout: 1 })!;
+let a = (await rednetPromises.receive({ timeout: 1 }))!;
 eq(a.message, 'first');
-eq(rednet.receive({ timeout: 0.05 }), null, 'the queue is empty');
+eq(await rednetPromises.receive({ timeout: 0.05 }), null, 'the queue is empty');
 
 // on('message') gets what nobody waits for
 let heard: any[] = [];
 let listener = (message: any) => heard.push(message);
 rednet.on('message', listener);
 remote.send({ rednet: 'msg', message: 'x' }, REDNET_PORT, String(id));
-wait(new Promise((resolve) => setTimeout(resolve, 100)));
+await new Promise((resolve) => setTimeout(resolve, 100));
 eq(heard.length, 1);
 eq(heard[0].message, 'x');
 eq(heard[0].protocol, undefined);
@@ -208,27 +205,27 @@ throws(() => (rednet as any).on('other', listener), 'ERR_INVALID_ARG_VALUE', 'L1
 // a blocked receive is served as the message arrives
 let pending = rednetPromises.receive({ from: id, timeout: 2 });
 remote.send({ rednet: 'msg', message: 'later' }, REDNET_PORT, String(id));
-eq(wait(pending)!.message, 'later');
+eq((await pending)!.message, 'later');
 
 // host / lookup
 rednet.host('chat', 'lobby');
-eq(rednet.lookup('chat', 'lobby', { timeout: 0.1 }), id, 'this computer hosts it');
-eq(rednet.lookup('chat', 'nobody', { timeout: 0.1 }), undefined);
-eq(JSON.stringify(rednet.lookup('chat', undefined, { timeout: 0.1 })), JSON.stringify([id]));
+eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), id, 'this computer hosts it');
+eq(await rednetPromises.lookup('chat', 'nobody', { timeout: 0.1 }), undefined);
+eq(JSON.stringify(await rednetPromises.lookup('chat', undefined, { timeout: 0.1 })), JSON.stringify([id]));
 let answer = new Promise<any>((resolve) => remote.once('message', (msg: any) => resolve(msg)));
 remote.send({ rednet: 'lookup', protocol: 'chat', name: 'lobby' }, REDNET_PORT, String(id));
-let hostAnswer = wait(answer);
+let hostAnswer = (await answer);
 eq(hostAnswer.rednet, 'host');
 eq(hostAnswer.name, 'lobby');
 rednet.unhost('chat');
-eq(rednet.lookup('chat', 'lobby', { timeout: 0.1 }), undefined);
+eq(await rednetPromises.lookup('chat', 'lobby', { timeout: 0.1 }), undefined);
 remote.close();
 void remotePort;
 
 // send to a computer without a modem fails; names that do not exist too
-eq(rednet.send(99, 'x'), false);
-eq(rednet.send('nowhere-at-all', 'x'), false);
-eq(wait(rednetPromises.broadcast('x')), false, 'no modem, nothing went out');
+eq(await rednetPromises.send(99, 'x'), false);
+eq(await rednetPromises.send('nowhere-at-all', 'x'), false);
+eq((await rednetPromises.broadcast('x')), false, 'no modem, nothing went out');
 
 // lookups with several hosts: faked answers of computers 7 and 9 (a datagram from another computer, as the modems
 // would deliver it)
@@ -241,12 +238,12 @@ let everyone = rednetPromises.lookup('chat', undefined, { timeout: 0.3 });
 fakeHost(9, 'b');
 fakeHost(7, 'a');
 fakeHost(7, 'a again');
-eq(JSON.stringify(wait(everyone)), '[7,9]', 'without a name: all hosts, once each, by id');
+eq(JSON.stringify((await everyone)), '[7,9]', 'without a name: all hosts, once each, by id');
 let began = system.clock();
 let first = rednetPromises.lookup('chat', 'a', { timeout: 5 });
 fakeHost(8, 'zzz');
 fakeHost(7, 'a');
-eq(wait(first), 7, 'with a name: the host of that name');
+eq((await first), 7, 'with a name: the host of that name');
 assert(system.clock() - began < 2, 'with a name, the first answer ends the wait');
 
 // ── GPS arithmetic ──
@@ -307,6 +304,18 @@ function run(name: string, ...args: string[]): { status: number | null; out: str
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
+// A program that needs the echo service of this computer: the service runs in the test's process (the root), which
+// must not block in spawnSync meanwhile.
+function runAsync(name: string, ...args: string[]): Promise<{ status: number | null; out: string; err: string }> {
+    return new Promise((resolve) => {
+        let child = spawn('/rom/os/bin/' + name, args, { stdio: 'pipe' });
+        let out = '', err = '';
+        child.stdout!.on('data', (chunk: string) => { out += chunk; });
+        child.stderr!.on('data', (chunk: string) => { err += chunk; });
+        child.on('close', (code: number | null) => resolve({ status: code, out, err }));
+    });
+}
+
 fs.writeFileSync('/etc/hostname', 'Gate\n');
 eq(run('hostname').out, 'Gate\n');
 eq(run('hostname', 'door').status, 0);
@@ -321,18 +330,18 @@ let probe = dgram.createSocket('udp4');
 let probed: unknown[] = [];
 probe.on('message', (msg) => probed.push(msg));
 probe.setBroadcast(true);
-wait(new Promise<void>((resolve) => probe.bind(600, resolve)));
+await new Promise<void>((resolve) => probe.bind(600, resolve));
 probe.send('from a low port', 7, String(id));
 probe.send('broadcast', 7, dgram.BROADCAST, () => {});
 let probeHigh = dgram.createSocket('udp4');
 probeHigh.on('message', (msg) => probed.push(msg));
-wait(new Promise<void>((resolve) => probeHigh.bind(40000, resolve)));
+await new Promise<void>((resolve) => probeHigh.bind(40000, resolve));
 probeHigh.send('ordinary', 7, String(id));
-wait(new Promise((resolve) => setTimeout(resolve, 300)));
+await new Promise((resolve) => setTimeout(resolve, 300));
 eq(JSON.stringify(probed), '["ordinary"]', 'only the ordinary echo request is answered');
 probe.close();
 probeHigh.close();
-let ping = run('ping', '-c', '2', 'localhost');
+let ping = await runAsync('ping', '-c', '2', 'localhost');
 eq(ping.status, 0, ping.err + ping.out);
 eq(ping.out.indexOf(`reply from ${id}: seq=2`) > 0, true, ping.out);
 eq(ping.out.indexOf('2 sent, 2 received, 0% loss') > 0, true, ping.out);

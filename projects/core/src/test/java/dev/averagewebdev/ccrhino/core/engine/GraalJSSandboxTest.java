@@ -32,9 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code benchmarks/graaljs/probes/SandboxSuite.java}, now against the real context options ({@code GraalEngine}) and
  * the real host bridge.
  */
-class GraalJSSandboxTest {
+public class GraalJSSandboxTest {
     /** ECMAScript globals (as in SandboxSuite). */
-    private static final Set<String> ECMA_GLOBALS = Set.of(
+    public static final Set<String> ECMA_GLOBALS = Set.of(
         "globalThis", "Infinity", "NaN", "undefined",
         "eval", "isFinite", "isNaN", "parseFloat", "parseInt",
         "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape",
@@ -46,7 +46,7 @@ class GraalJSSandboxTest {
         "AggregateError");
 
     /** What GraalJS adds on top (standard, without host access) and what the runtime defines (as the bios does on Rhino). */
-    private static final Set<String> ALLOWED_EXTRA = Set.of(
+    public static final Set<String> ALLOWED_EXTRA = Set.of(
         "SharedArrayBuffer", "Atomics", "WeakRef", "FinalizationRegistry", "Intl", "Float16Array", "SuppressedError",
         "DisposableStack", "AsyncDisposableStack",
         "require", "process", "console", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate",

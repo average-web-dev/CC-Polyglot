@@ -98,16 +98,16 @@ cwd = '/';
 eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
 eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
 
-// ── import declarations (Rhino: through require; GraalJS: GraalJSShellTest) ─────────────────────────────────────────
+// ── import declarations (Rhino: through require; GraalJS: a promise, as imports load asynchronously) ─────────────────
 
 fs.writeFileSync('/work/named.js', 'exports.x = 1; exports.y = 2;\n');
 cwd = '/work';
-eq(repl.run('import answer from "./answer"; answer'), 42, 'a default import of CommonJS is module.exports');
-eq(repl.run('import { x, y as why } from "./named.js"\nx + why'), 3, 'named imports, renamed');
-eq(repl.run('import * as named from "./named.js"; named.y'), 2, 'a namespace import');
-eq(repl.run('import def, { x as ex } from "./named.js"; def.x + ex'), 2, 'default and named together');
-eq(repl.run('import "./answer"'), undefined, 'a side-effect import');
-eq(typeof repl.run("import { readFileSync } from 'fs'; readFileSync"), 'function', 'a module on require.paths');
+eq(await repl.run('import answer from "./answer"; answer'), 42, 'a default import of CommonJS is module.exports');
+eq(await repl.run('import { x, y as why } from "./named.js"\nx + why'), 3, 'named imports, renamed');
+eq(await repl.run('import * as named from "./named.js"; named.y'), 2, 'a namespace import');
+eq(await repl.run('import def, { x as ex } from "./named.js"; def.x + ex'), 2, 'default and named together');
+eq(await repl.run('import "./answer"'), undefined, 'a side-effect import');
+eq(typeof await repl.run("import { readFileSync } from 'fs'; readFileSync"), 'function', 'a module on require.paths');
 eq(repl.scope.why, 2, 'imported names land in the scope');
 cwd = '/';
 
