@@ -11,9 +11,9 @@ import java.util.concurrent.Semaphore;
  * process takes it before it runs JS and gives it up while it is blocked (a sleep, a peripheral call, waiting for
  * input), so another process of the computer can run meanwhile. Waiters get it in order (fair).
  * <p>
- * The {@link Watchdog} reads who holds it since when. On Rhino the whole computer runs on one thread per event, so the
- * {@link Kernel} holds it as the root process around each event; with a thread per process (Phase 18.2) each process
- * takes it itself.
+ * The {@link Watchdog} reads who holds it since when. With a thread per process (GraalJS, Phase 18.2) each process
+ * takes it itself; a machine that runs the whole computer on one thread per event (the test machines) has the
+ * {@link Kernel} hold it as the root process around each event.
  */
 public final class CpuPermit {
     /** {@link #holder()} when nobody holds the permit. */

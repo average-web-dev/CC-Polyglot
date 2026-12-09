@@ -16,8 +16,9 @@ import java.io.InputStream;
  * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
  * {@link ProcessRuntime} per process (Phase 18.1).
  * <p>
- * Implementations: {@link JSMachine} (Rhino: one context for every process) and {@code GraalJSMachine} (GraalJS, Phase
- * 18.2: a context and a virtual thread per process). The engine is chosen by {@link MachineEngines#selected()}.
+ * The implementation is {@code GraalJSMachine} (GraalJS, Phase 18.2: a context and a virtual thread per process);
+ * tests use simpler machines that run on the caller's thread. The engine is chosen by
+ * {@link MachineEngines#selected()}.
  */
 public interface IMachine {
     /**
@@ -49,7 +50,8 @@ public interface IMachine {
     /**
      * Whether the machine runs its processes on threads of its own, each taking the computer's
      * {@link dev.averagewebdev.ccrhino.core.kernel.CpuPermit} itself (GraalJS). Otherwise the whole computer runs on the
-     * caller's thread in {@link #handleEvent}, and the kernel holds the permit for it as the root process (Rhino).
+     * caller's thread in {@link #handleEvent}, and the kernel holds the permit for it as the root process (the test
+     * machines).
      */
     default boolean ownsThreads() {
         return false;
@@ -70,22 +72,21 @@ public interface IMachine {
 
         /**
          * The directory of the bios and ROM the machines of this factory run: {@code data/cc_rhino/<dir>/} in the mod,
-         * {@code <dir>/} below {@code -Dcc-rhino.rom-dir}. Each engine has a build of the ROM of its own (Phase 18.4)
-         * until Rhino leaves (18.7).
+         * {@code <dir>/} below {@code -Dcc-rhino.rom-dir}.
          *
-         * @return The directory's name, {@link MachineEngines#RHINO_ROM} unless the factory says otherwise.
+         * @return The directory's name, {@link MachineEngines#GRAALJS_ROM} unless the factory says otherwise.
          */
         default String romDirectory() {
-            return MachineEngines.RHINO_ROM;
+            return MachineEngines.GRAALJS_ROM;
         }
 
         /**
          * The name of the engine this factory's machines run on, as {@link MachineEngines#byName} takes it.
          *
-         * @return The engine's name, {@link MachineEngines#RHINO} unless the factory says otherwise.
+         * @return The engine's name, {@link MachineEngines#GRAALJS} unless the factory says otherwise.
          */
         default String name() {
-            return MachineEngines.RHINO;
+            return MachineEngines.GRAALJS;
         }
 
         /**

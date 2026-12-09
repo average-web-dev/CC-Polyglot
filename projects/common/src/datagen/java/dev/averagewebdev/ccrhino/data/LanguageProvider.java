@@ -244,7 +244,6 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.defaultEngine, "Default JavaScript engine");
         addConfigEntry(ConfigSpec.maxMainGlobalTime, "Server tick global time limit");
         addConfigEntry(ConfigSpec.maxMainComputerTime, "Server tick computer time limit");
-        addConfigEntry(ConfigSpec.jsMaxStackDepth, "Maximum JavaScript call depth");
         addConfigEntry(ConfigSpec.jsMaxStringLength, "Maximum JavaScript string length");
         addConfigEntry(ConfigSpec.jsMaxArrayBufferSize, "Maximum JavaScript ArrayBuffer size");
         addConfigEntry(ConfigSpec.advancedConsoles, "Virtual consoles (advanced computers)");

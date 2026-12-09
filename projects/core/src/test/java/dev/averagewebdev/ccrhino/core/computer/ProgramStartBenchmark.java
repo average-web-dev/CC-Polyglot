@@ -13,8 +13,8 @@ import java.util.Collections;
 import java.util.function.Function;
 
 /**
- * Phase 18.6: how long bash takes to run a small program, on the real bios and ROM of each engine (a process per program
- * on GraalJS, a job thread on Rhino). Not part of the normal run:
+ * Phase 18.6: how long bash takes to run a small program on the real bios and ROM (a process per program). Not part of
+ * the normal run:
  * {@code CC_RHINO_BENCHMARK=1 tools/gradle-agent.sh :core:test --tests '*ProgramStartBenchmark*'}; the numbers are in
  * the test's standard output. The harness ticks every 50 ms, as the game does.
  */
@@ -67,10 +67,9 @@ class ProgramStartBenchmark {
 
     @Test
     void program_start_in_bash() {
-        var rhino = measure("Rhino, CommonJS", TerminalHarness::boot, "t.js");
         var graal = measure("GraalJS, CommonJS", TerminalHarness::bootGraal, "t.js");
         var graalEsm = measure("GraalJS, ES module", TerminalHarness::bootGraal, "t.mjs");
         var graalEmpty = measure("GraalJS, nearly empty", TerminalHarness::bootGraal, "e.mjs");
-        System.out.println("Program start in bash (Phase 18.6):\n  " + rhino + "\n  " + graal + "\n  " + graalEsm + "\n  " + graalEmpty);
+        System.out.println("Program start in bash (Phase 18.6):\n  " + graal + "\n  " + graalEsm + "\n  " + graalEmpty);
     }
 }

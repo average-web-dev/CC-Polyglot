@@ -4,16 +4,11 @@
 
 package dev.averagewebdev.ccrhino.core.engine;
 
-import dev.averagewebdev.ccrhino.api.scripting.Event;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -23,37 +18,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Synchronous event delivery (Phase 13): {@code events.emit} from JS and {@link JSEventEmitter#fireNow} from Java
- * running inside the machine, compared with events queued on the computer, which reach the listeners on a later
- * {@link JSMachine#handleEvent}.
+ * Synchronous event delivery (Phase 13): {@code events.emit} from JS, compared with events queued on the computer,
+ * which reach the listeners on a later {@link IMachine#handleEvent}.
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSEventEmitTest {
-    @Parameter
-    String engine;
-
-    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
-    private void rhinoOnly() {
-        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
-    }
-
     private static final String PRELUDE = """
-        // Rhino's green threads, used by the Rhino-only cases; gone on GraalJS since 18.7b.
-        var parallel = (function () { try { return require('internal/parallel'); } catch (e) { return null; } })();
         var events = require('internal/events');
         var probe = require('probe');
         var wait = require('wait');
         var test = require('test');
         """;
-
-    /** A script-defined event, fired from Java. */
-    @Event("test_fired")
-    public record Fired(String value) {
-    }
 
     private final AtomicInteger ticksRequested = new AtomicInteger();
     private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
@@ -62,7 +38,6 @@ class JSEventEmitTest {
     private @Nullable IMachine machine;
 
     private final Map<String, ApiMethod> testApi = Map.of(
-        "fireNow", (target, context, args) -> MethodResult.of(JSEventEmitter.current().fireNow(new Fired(args.getString(0)))),
         "queue", (target, context, args) -> {
             queued.add(args.getString(0));
             return MethodResult.of();
@@ -82,7 +57,7 @@ class JSEventEmitTest {
             .api("test", testApi)
             .scheduleTick(ticksRequested::incrementAndGet)
             .bios(PRELUDE + bios)
-            .build(engine);
+            .build();
         fire(null);
         return machine;
     }
@@ -146,7 +121,7 @@ class JSEventEmitTest {
         boot("""
             events.on('redstone', function () { probe.record('spoofed redstone'); });
             events.on('task_complete', function () { probe.record('spoofed task'); });
-            ['redstone', 'alarm', 'timer', 'task_complete', 'terminate', 'unhandled_rejection', '__start__'].forEach(function (name) {
+            ['redstone', 'alarm', 'timer', 'task_complete', 'terminate', 'unhandled_rejection', 'cc:js-tick'].forEach(function (name) {
                 try { events.emit(name, 1, true, 'x'); probe.record('emitted ' + name); }
                 catch (e) { probe.record(e.code + ': ' + e.message); }
             });
@@ -159,77 +134,9 @@ class JSEventEmitTest {
             "ERR_RESERVED_EVENT: Cannot emit 'task_complete': it is a native event, only the computer can fire it",
             "ERR_RESERVED_EVENT: Cannot emit 'terminate': it is a native event, only the computer can fire it",
             "ERR_RESERVED_EVENT: Cannot emit 'unhandled_rejection': it is a native event, only the computer can fire it",
-            "ERR_RESERVED_EVENT: Cannot emit '__start__': it is a native event, only the computer can fire it",
+            "ERR_RESERVED_EVENT: Cannot emit 'cc:js-tick': it is a native event, only the computer can fire it",
             false
         ), rec.values);
-    }
-
-    @Test
-    void fireNow_delivers_in_the_same_call_while_a_queued_event_waits_for_the_next_tick() throws Exception {
-        rhinoOnly();
-        boot("""
-            events.on('test_fired', function (v) { probe.record('listener ' + v); });
-            probe.record('before');
-            probe.record(test.fireNow('sync'));
-            test.queue('test_fired');
-            probe.record('after');
-            """);
-        assertEquals(List.of("before", "listener sync", true, "after"), rec.values);
-        assertEquals(List.of("test_fired"), queued, "the queued event is only queued");
-
-        // The computer delivers the queued event later, as its own handleEvent call.
-        fire("test_fired", "queued");
-        assertEquals(List.of("before", "listener sync", true, "after", "listener queued"), rec.values);
-    }
-
-    @Test
-    void fireNow_returns_false_without_listeners_and_fails_outside_the_machine() throws Exception {
-        rhinoOnly();
-        boot("probe.record(test.fireNow('x'));");
-        assertEquals(List.of(false), rec.values);
-        assertThrows(IllegalStateException.class, JSEventEmitter::current, "no machine is executing on the test thread");
-    }
-
-    @Test
-    void listeners_of_a_stopped_thread_are_not_called() throws Exception {
-        rhinoOnly();
-        boot("""
-            var h = parallel.spawn(function () {
-                events.on('custom', function () { probe.record('stopped listener'); });
-                wait.pull('never');
-            });
-            events.on('stop', function () {
-                h.stop();
-                probe.record(events.emit('custom'));
-            });
-            """);
-        drainTicks();
-        fire("stop");
-        assertEquals(List.of(false), rec.values);
-    }
-
-    @Test
-    void listeners_run_as_the_thread_that_registered_them() throws Exception {
-        rhinoOnly();
-        // The listener belongs to the spawned thread, so a listener it registers while running belongs to that thread
-        // too, and goes away when the thread is stopped — although the root thread emitted the event.
-        boot("""
-            var h = parallel.spawn(function () {
-                events.on('register', function () {
-                    events.on('inner', function () { probe.record('inner'); });
-                });
-                wait.pull('never');
-            });
-            events.on('go', function () {
-                events.emit('register');
-                probe.record(events.emit('inner'));
-                h.stop();
-                probe.record(events.emit('inner'));
-            });
-            """);
-        drainTicks();
-        fire("go");
-        assertEquals(List.of("inner", true, false), rec.values);
     }
 
     @Test
@@ -240,25 +147,6 @@ class JSEventEmitTest {
             try { events.emit('boom'); } catch (e) { probe.record('caught ' + e.message); }
             """);
         assertEquals(List.of("caught listener failed"), rec.values);
-    }
-
-    @Test
-    void an_error_in_another_threads_listener_fails_that_thread() throws Exception {
-        rhinoOnly();
-        boot("""
-            var h = parallel.spawn(function () {
-                events.on('boom', function () { throw new Error('bg listener failed'); });
-                wait.pull('never');
-            });
-            events.on('go', function () {
-                probe.record(events.emit('boom'));
-                probe.record(h.isAlive() + ' ' + h.getError().message);
-            });
-            events.on('boom', function () { probe.record('still called'); });
-            """);
-        drainTicks();
-        fire("go");
-        assertEquals(List.of("still called", true, "false bg listener failed"), rec.values);
     }
 
     private static final String BLOCKING_ERROR = "wait.pull blocks and cannot be used inside async code or callbacks "
@@ -285,87 +173,6 @@ class JSEventEmitTest {
 
         fire("timer", 3);
         assertEquals(List.of("start 1", "got value", "slept", "second listener", "emit returned true"), rec.values);
-    }
-
-    @Test
-    void an_ancestors_listener_blocks_the_emitting_thread_and_receives_terminate() throws Exception {
-        rhinoOnly();
-        // The root thread's listener runs as part of the emitting child thread: it blocks that thread, and Ctrl+T
-        // reaches it there (the child is in the foreground), failing emit, the child and so the waitForAll.
-        boot("""
-            events.on('ask', function () {
-                probe.record('waiting');
-                wait.pull('never');
-                probe.record('not reached');
-            });
-            try {
-                parallel.waitForAll(function () { events.emit('ask'); probe.record('not reached either'); });
-            } catch (e) {
-                probe.record('caught ' + e.message);
-            }
-            """);
-        assertEquals(List.of("waiting"), rec.values);
-        fire("terminate");
-        assertEquals(List.of("waiting", "caught Terminated"), rec.values);
-    }
-
-    @Test
-    void a_listener_of_an_unrelated_thread_cannot_block() throws Exception {
-        rhinoOnly();
-        boot("""
-            parallel.spawn(function () {
-                events.on('block', function () {
-                    try { wait.pull('x'); probe.record('blocked'); }
-                    catch (e) { probe.record(e.message); }
-                    // Deferring the work to the event loop is the way out: it may block there.
-                    events.setImmediate(function () { probe.record('deferred got ' + wait.pull('x')); });
-                });
-                wait.pull('never');
-            });
-            events.on('go', function () {
-                events.emit('block');
-                probe.record('emit returned');
-            });
-            """);
-        drainTicks();
-        fire("go");
-        assertEquals(List.of(BLOCKING_ERROR, "emit returned"), rec.values);
-        drainTicks();
-        fire("x", "value");
-        assertEquals("deferred got value", rec.values.get(rec.values.size() - 1));
-    }
-
-    @Test
-    void emit_from_a_native_callback_cannot_block_its_listeners() throws Exception {
-        rhinoOnly();
-        // No continuation can be captured below Array.prototype.forEach (#38), so an own listener cannot block there.
-        boot("""
-            events.on('block', function () {
-                try { wait.pull('x'); } catch (e) { probe.record(e.message); }
-            });
-            [1].forEach(function () { events.emit('block'); });
-            probe.record('done');
-            """);
-        assertEquals(List.of(BLOCKING_ERROR, "done"), rec.values);
-    }
-
-    @Test
-    void listeners_of_all_threads_run_in_registration_order() throws Exception {
-        rhinoOnly();
-        boot("""
-            events.on('order', function () { probe.record('root 1'); });
-            parallel.spawn(function () {
-                events.on('order', function () { probe.record('other thread'); });
-                wait.pull('never');
-            });
-            events.on('go', function () {
-                events.on('order', function () { probe.record('root 2'); });
-                events.emit('order');
-            });
-            """);
-        drainTicks();
-        fire("go");
-        assertEquals(List.of("root 1", "other thread", "root 2"), rec.values);
     }
 
     @Test

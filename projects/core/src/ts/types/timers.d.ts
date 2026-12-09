@@ -101,8 +101,8 @@ declare module "node:timers" { const timers: TimersModule; export = timers; }
 declare module "node:timers/promises" { const timersPromises: TimersPromisesModule; export = timersPromises; }
 
 /**
- * Engine-internal primitives of the timers module and the shell's job control (not a public API; ids and ticks).
- * See JSLoopModule.
+ * Engine-internal primitives of the timers module and the shell's job control (not a public API; ids and ticks),
+ * defined by GraalJS's runtime.js.
  */
 interface InternalLoopModule {
     /** Start a timer calling `fn()` after `ticks` ticks (every `ticks` ticks if `repeat`), owned by the calling thread. */

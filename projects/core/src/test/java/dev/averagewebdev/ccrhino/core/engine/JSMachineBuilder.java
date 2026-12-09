@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Test helper for constructing {@link JSMachine}s with custom bios source, native APIs, a filesystem, a
+ * Test helper for constructing {@link GraalJSMachine}s with custom bios source, native APIs, a filesystem, a
  * {@link IContext} (for main-thread tasks) and a {@link TimeoutState}.
  *
  * <p>APIs are registered by name with a fixed set of {@link ApiMethod}s; the generated {@link MethodSupplier}
@@ -117,20 +117,11 @@ final class JSMachineBuilder {
         return this;
     }
 
-    JSMachine build() throws IOException {
-        return new JSMachine(environment(), biosStream());
-    }
-
-    /** The same machine on GraalJS (Phase 18.2): every process a context of its own; the kernel boots it. */
-    GraalJSMachine buildGraal() throws IOException {
+    /** A GraalJS machine (Phase 18.2): every process a context of its own; the kernel boots it. */
+    GraalJSMachine build() throws IOException {
         var machine = new GraalJSMachine(environment(), biosStream());
         kernel.boot(machine);
         return machine;
-    }
-
-    /** A machine on {@code engine} ({@link MachineEngines#RHINO} or {@link MachineEngines#GRAALJS}). */
-    IMachine build(String engine) throws IOException {
-        return MachineEngines.GRAALJS.equals(engine) ? buildGraal() : build();
     }
 
     private ByteArrayInputStream biosStream() {

@@ -43,7 +43,6 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<String> defaultEngine;
     public static final ConfigFile.Value<Integer> maxMainGlobalTime;
     public static final ConfigFile.Value<Integer> maxMainComputerTime;
-    public static final ConfigFile.Value<Integer> jsMaxStackDepth;
     public static final ConfigFile.Value<Integer> jsMaxStringLength;
     public static final ConfigFile.Value<Integer> jsMaxArrayBufferSize;
     public static final ConfigFile.Value<Integer> maxProcesses;
@@ -200,15 +199,6 @@ public final class ConfigSpec {
                     Note, we will quite possibly go over this limit, as there's no way to tell how
                     long a will take - this aims to be the upper bound of the average time.""")
                 .defineInRange("max_main_computer_time", (int) TimeUnit.NANOSECONDS.toMillis(MainThreadConfig.DEFAULT_MAX_COMPUTER_TIME), 1, Integer.MAX_VALUE);
-
-            jsMaxStackDepth = builder
-                .comment("""
-                    The maximum number of nested JavaScript function calls on a computer. Deeper
-                    recursion throws a catchable error instead of consuming server memory.
-                    Rhino only: on GraalJS the depth is bounded by the JVM's thread stack size
-                    (-Xss, about 650 calls at the default 1 MiB without the JIT), also with a
-                    catchable RangeError.""")
-                .defineInRange("js_max_stack_depth", CoreConfig.jsMaxStackDepth, 100, 100_000);
 
             jsMaxStringLength = builder
                 .comment("""
@@ -488,7 +478,6 @@ public final class ConfigSpec {
         Config.commandRequireCreative = commandRequireCreative.get();
 
         // Execution. The stack depth is read when a computer's JS context is created, so it applies on the next boot.
-        CoreConfig.jsMaxStackDepth = jsMaxStackDepth.get();
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
         CoreConfig.jsMaxArrayBufferSize = jsMaxArrayBufferSize.get();
         CoreConfig.advancedConsoles = advancedConsoles.get();

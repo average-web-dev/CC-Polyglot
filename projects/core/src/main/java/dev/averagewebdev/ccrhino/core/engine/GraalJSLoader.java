@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
  * Fabric: option C of {@code benchmarks/graaljs/GATES.md}, {@code cc-tweaked.graaljs-bundle}).
  * <p>
  * {@code :core} only compiles against GraalJS (Phase 18.6): without the jars (an embedding that does not bundle them)
- * the machine cannot be created and Rhino still works.
+ * computers cannot boot.
  * <p>
  * NeoForge puts jar-in-jar libraries into module layers, where a GraalVM JDK's own {@code org.graalvm.*} system modules
  * clash with the bundled copies; on Fabric's class path another mod's copy of Truffle / GraalJS of another version

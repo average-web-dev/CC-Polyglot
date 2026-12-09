@@ -150,6 +150,5 @@ So use the plain call when the answer is immediate, and promises when the call w
 ## Recursion
 
 Deep recursion is bounded by the thread's stack on GraalJS: about 650 nested calls in the interpreter at the JVM's
-default stack size (more with the JIT, or when the server sets `-Xss`), against 2,000 on Rhino
-(`js_max_stack_depth`). Going deeper throws `RangeError: Maximum call stack size exceeded`, which you can catch. Walk
+default stack size (more with the JIT, or when the server sets `-Xss`). Going deeper throws `RangeError: Maximum call stack size exceeded`, which you can catch. Walk
 deep structures (trees, directories) with an explicit stack or queue instead of recursion.

@@ -64,7 +64,7 @@ public final class GraalJSMachine implements IMachine {
     static final String PROMISES_SUFFIX = "/promises";
     static final String BABEL_HELPERS = "babel-helpers";
     static final String KERNEL_MODULE = "internal/kernel";
-    /** The tick the machine asks for when work is left ({@code JSEventEmitter.SELF_TICK_EVENT}). */
+    /** The tick the machine asks for when work is left. */
     static final String TICK_EVENT = "cc:js-tick";
     /**
      * An internal event of a process whose child changed state (ended, stopped, continued): the statuses wait in its
@@ -143,7 +143,7 @@ public final class GraalJSMachine implements IMachine {
         GraalEngine.engine();
     }
 
-    /** A machine that boots the GraalJS bios (the ROM's bios needs Rhino until Phase 18.5). */
+    /** A machine that boots the engine's own minimal bios ({@value #BIOS_RESOURCE}) instead of the ROM's. */
     /** Create the shared engine and run a throwaway context on it ({@link GraalJSLoader#warmUpInBackground}). */
     public static void warmUp() {
         GraalEngine.warmUp();

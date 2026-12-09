@@ -99,9 +99,6 @@ dependencies {
     "modTestWithIris"(libs.iris.fabric)
     "modTestWithIris"(libs.sodium.fabric)
 
-    // Rhino is the JS engine the computer runs on; bundle it (it is not provided by Minecraft) so
-    // `org.mozilla.javascript.*` is present at runtime.
-    "includeRuntimeOnly"(libs.rhino)
     // GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle, Phase 18.6). With
     // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
     if (!graaljsIsolated) {

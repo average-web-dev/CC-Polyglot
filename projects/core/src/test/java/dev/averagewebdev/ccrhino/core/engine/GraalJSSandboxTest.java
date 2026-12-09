@@ -45,12 +45,31 @@ public class GraalJSSandboxTest {
         "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError",
         "AggregateError");
 
-    /** What GraalJS adds on top (standard, without host access) and what the runtime defines (as the bios does on Rhino). */
+    /** What GraalJS adds on top (standard, without host access) and what the runtime defines (as the bios does). */
     public static final Set<String> ALLOWED_EXTRA = Set.of(
         "SharedArrayBuffer", "Atomics", "WeakRef", "FinalizationRegistry", "Intl", "Float16Array", "SuppressedError",
         "DisposableStack", "AsyncDisposableStack",
         "require", "process", "console", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate",
         "clearImmediate", "queueMicrotask");
+
+    /**
+     * The globals the bios adds, like Node's: {@code process}, {@code console}, the timer functions,
+     * {@code queueMicrotask} and the web-standard globals (installed lazily, M2); ROM modules, see
+     * {@code /rom/lib/internal/globals}. The real boot is checked against {@link #ECMA_GLOBALS} and
+     * {@link #ALLOWED_EXTRA} plus these by {@code StdioShellTest}.
+     */
+    public static final List<String> BIOS_GLOBALS = List.of(
+        "console", "process",
+        "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "queueMicrotask",
+        // Encoding, DOM, URL, structuredClone, Fetch and WebSocket
+        "TextEncoder", "TextDecoder", "atob", "btoa",
+        "DOMException", "Event", "CustomEvent", "EventTarget", "AbortController", "AbortSignal",
+        "URL", "URLSearchParams", "structuredClone",
+        "fetch", "Request", "Response", "Headers",
+        "WebSocket", "MessageEvent", "CloseEvent",
+        // Audio (M9)
+        "Audio", "MediaError"
+    );
 
     /** Never allowed: Java / polyglot entry points and shell functions. */
     private static final List<String> FORBIDDEN = List.of("Java", "Packages", "java", "javax", "javafx", "com", "org",
@@ -108,7 +127,7 @@ public class GraalJSSandboxTest {
                 }
             ))
             .bios(bios)
-            .buildGraal();
+            .build();
         var result = machine.handleEvent(null, null);
         assertFalse(result.isError(), "the bios failed: " + result.getMessage());
         return rec.values;

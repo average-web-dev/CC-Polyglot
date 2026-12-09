@@ -7,11 +7,7 @@ package dev.averagewebdev.ccrhino.core.engine;
 import dev.averagewebdev.ccrhino.api.scripting.*;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.List;
@@ -21,21 +17,10 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Issue #35 — the async model: Rhino promise jobs run on the event loop, every native module has a
- * {@code <module>/promises} flavour, {@code async.run}/{@code async.unwrap} bridge both styles, and blocking calls
- * inside async code fail with a clear error before they have any effect.
+ * Issue #35 — the async model: every native module has a {@code <module>/promises} flavour whose operations run as
+ * tasks of the process's loop, and {@code async.run} drives generators as async functions.
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSPromisesTest {
-    @Parameter
-    String engine;
-
-    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
-    private void rhinoOnly() {
-        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
-    }
-
     /** Runs main-thread tasks immediately and hands back incrementing task ids (see {@code JSBlockingAPITest}). */
     private static final class ImmediateContext implements IContext {
         long lastTaskId = 0;
@@ -168,12 +153,10 @@ class JSPromisesTest {
                 var wp = require('w/promises');
                 var async = require('internal/async');
                 var events = require('internal/events');
-                // Rhino's green threads, used by the Rhino-only cases; gone on GraalJS since 18.7b.
-                var parallel = (function () { try { return require('internal/parallel'); } catch (e) { return null; } })();
                 var probe = require('probe');
                 function record(v) { probe.record(v); }
                 """ + bios)
-            .build(engine);
+            .build();
         assertOk(machine.handleEvent(null, null));
         return machine;
     }
@@ -310,22 +293,6 @@ class JSPromisesTest {
         assertEquals(List.of("started", "a,b"), rec.values);
     }
 
-    @Test
-    void parallel_promises_settle_with_the_group() throws Exception {
-        rhinoOnly();
-        boot("""
-            var pp = require('internal/parallel/promises');
-            pp.waitForAll(function () { record('t1 ' + w.await(1)); }, function () { record('t2 ' + w.await(2)); })
-                .then(function () { record('all'); });
-            pp.waitForAny(function () { throw new Error('bad'); })['catch'](function (e) { record(e.message); });
-            record('caller');
-            """);
-        assertEquals(List.of("caller", "bad"), rec.values);
-        assertOk(complete(1, true, "a"));
-        assertOk(complete(2, true, "b"));
-        assertEquals(List.of("caller", "bad", "t1 a", "t2 b", "all"), rec.values);
-    }
-
     // ------------------------------------------------------------------ async.run / async.unwrap
 
     @Test
@@ -343,93 +310,7 @@ class JSPromisesTest {
         assertEquals(List.of("caught boom", "xaplain"), rec.values);
     }
 
-    @Test
-    void unwrap_blocks_until_the_promise_settles() throws Exception {
-        rhinoOnly();
-        boot("""
-            record(async.unwrap(5));
-            record(async.unwrap(wp.await(1)));
-            try { async.unwrap(wp.await(2)); } catch (e) { record('threw ' + e.message); }
-            record(async.unwrap(async.run(function* () { return (yield wp.await(3)) + '!'; })));
-            """);
-        assertEquals(List.of(5L), rec.values);
-        assertOk(complete(1, true, "a"));
-        assertOk(complete(2, false, "boom"));
-        assertOk(complete(3, true, "c"));
-        assertEquals(List.of(5L, "a", "threw boom", "c!"), rec.values);
-    }
-
-    @Test
-    void tslib_provides_the_awaiter() throws Exception {
-        rhinoOnly();
-        boot("""
-            var tslib = require('tslib');
-            tslib.__awaiter(undefined, void 0, void 0, function* () { return (yield Promise.resolve(1)) + 1; }).then(record);
-            record(JSON.stringify(tslib.__rest({ a: 1, b: 2 }, ['a'])));
-            """);
-        assertEquals(List.of("{\"b\":2}", 2L), rec.values);
-    }
-
     // ------------------------------------------------------------------ blocking inside async code
-
-    @Test
-    void blocking_inside_a_generator_throws_before_running() throws Exception {
-        rhinoOnly();
-        boot("""
-            async.run(function* () { w.await(1); })['catch'](function (e) { record(e.message); });
-            async.run(function* () { w.main(); })['catch'](function (e) { record(e.message); });
-            """);
-        assertEquals(List.of(
-            "w.await blocks and cannot be used inside async code — use require('w/promises') instead",
-            "w.main blocks and cannot be used inside async code — use require('w/promises') instead"
-        ), rec.values);
-        assertEquals(0, api.calls, "the methods never ran");
-    }
-
-    @Test
-    void blocking_inside_promise_callbacks_throws() throws Exception {
-        rhinoOnly();
-        boot("""
-            Promise.resolve().then(function () { w.await(1); })['catch'](function (e) { record(e.message); });
-            Promise.resolve().then(function () { async.unwrap(wp.value()); })['catch'](function (e) { record(e.message); });
-            Promise.resolve().then(function () { parallel.waitForAll(function () {}); })['catch'](function (e) { record(e.message); });
-            Promise.resolve().then(function () { record(w.value()); });
-            """);
-        // The catch reactions are queued behind the fourth callback.
-        assertEquals(List.of(
-            42L,
-            "w.await blocks and cannot be used inside async code — use require('w/promises') instead",
-            "async.unwrap blocks and cannot be used inside async code — use yield (inside async.run) or await instead",
-            "parallel.waitForAll blocks and cannot be used inside async code — use require('parallel/promises') instead"
-        ), rec.values);
-        assertEquals(0, api.calls);
-    }
-
-    @Test
-    void blocking_inside_native_callbacks_throws_a_clear_error() throws Exception {
-        rhinoOnly();
-        boot("""
-            try { [1].forEach(function () { w.await(1); }); } catch (e) { record(e.message); }
-            """);
-        assertEquals(List.of(
-            "w.await blocks and cannot be used inside async code or callbacks run by native code (such as "
-                + "Array.prototype.forEach, or a listener of another thread called by system.emit) — use require('w/promises') instead"
-        ), rec.values);
-        assertEquals(0, api.calls, "the method never ran");
-    }
-
-    @Test
-    void blocking_inside_a_promise_executor_throws_before_running() throws Exception {
-        rhinoOnly();
-        boot("""
-            new Promise(function () { w.main(); })['catch'](function (e) { record(e.message); });
-            """);
-        assertEquals(List.of(
-            "w.main blocks and cannot be used inside async code or callbacks run by native code (such as "
-                + "Array.prototype.forEach, or a listener of another thread called by system.emit) — use require('w/promises') instead"
-        ), rec.values);
-        assertEquals(0, api.calls);
-    }
 
     @Test
     void methods_that_may_block_but_return_immediately_work_everywhere_outside_async_code() throws Exception {
@@ -450,27 +331,6 @@ class JSPromisesTest {
     }
 
     @Test
-    void dynamic_objects_and_functions_block_unless_declared_non_yielding() throws Exception {
-        rhinoOnly();
-        boot("""
-            var d = w.dynamic(), f = w.functions();
-            record(d.slow() + ' ' + d.fast() + ' ' + f.unknown() + ' ' + f.known());
-            Promise.resolve().then(function () {
-                record(d.fast() + ' ' + f.known());
-                try { d.slow(); } catch (e) { record(e.message); }
-                try { f.unknown(); } catch (e) { record(e.message); }
-            });
-            """);
-        assertEquals(List.of(
-            "slow fast unknown known",
-            "fast known",
-            "slow blocks and cannot be used inside async code — use the /promises module the object came from instead",
-            "function blocks and cannot be used inside async code — use a /promises module instead"
-        ), rec.values);
-        assertEquals(4, api.calls, "only the calls outside async code and the non-yielding ones ran");
-    }
-
-    @Test
     void blocking_calls_outside_async_code_are_unchanged() throws Exception {
         boot("""
             function* gen() { yield w.value(); }
@@ -483,137 +343,6 @@ class JSPromisesTest {
 
     // ------------------------------------------------------------------ unhandled rejections
 
-    @Test
-    void unhandled_rejection_fails_the_program_that_created_it() throws Exception {
-        rhinoOnly();
-        boot("""
-            try {
-                parallel.waitForAll(function () {
-                    async.run(function* () { throw new TypeError('lost'); });
-                    w.await(1);
-                    record('not reached');
-                });
-            } catch (e) {
-                record(e.message);
-                record(e.cause instanceof TypeError);
-            }
-            """);
-        assertEquals(List.of("Unhandled promise rejection: lost", true), rec.values);
-    }
-
-    @Test
-    void rejections_handled_before_the_drain_ends_are_not_reported() throws Exception {
-        rhinoOnly();
-        boot("""
-            events.on('unhandled_rejection', function (e) { record(e.message); });
-            var p = Promise.reject(new Error('late'));
-            events.queueMicrotask(function () { p['catch'](function () { record('caught'); }); });
-            Promise.reject('plain');
-            wp.fail();
-            """);
-        assertEquals(List.of(
-            "caught", "Unhandled promise rejection: plain", "Unhandled promise rejection: ENOENT: no such file"
-        ), rec.values);
-    }
-
-    @Test
-    void later_rejections_of_unhandled_promises_are_reported() throws Exception {
-        rhinoOnly();
-        boot("""
-            events.on('unhandled_rejection', function (e) { record(e.message); });
-            wp.await(1);
-            wp.await(2).then(null, function (e) { record('handled ' + e.message); });
-            """);
-        assertOk(complete(1, false, "boom"));
-        assertOk(complete(2, false, "boom"));
-        assertEquals(List.of("Unhandled promise rejection: boom", "handled boom"), rec.values);
-    }
-
-    @Test
-    void stopped_threads_do_not_report_rejections() throws Exception {
-        rhinoOnly();
-        boot("""
-            events.on('unhandled_rejection', function (e) { record(e.message); });
-            var handle = parallel.spawn(function () {
-                wp.await(1);
-                Promise.resolve().then(function () { throw new Error('discarded'); });
-                handle.stop();
-            });
-            """);
-        assertOk(complete(1, true, null));
-        assertEquals(List.of(), rec.values);
-    }
-
     // ------------------------------------------------------------------ threads
 
-    @Test
-    void reactions_of_a_stopped_thread_never_run() throws Exception {
-        rhinoOnly();
-        boot("""
-            var shared;
-            var handle = parallel.spawn(function () {
-                shared = wp.await(1);
-                shared.then(function () { record('stopped thread'); });
-                Promise.resolve().then(function () { record('never'); });
-                handle.stop();
-            });
-            parallel.waitForAll(function () { system_sleep(); });
-            function system_sleep() { w.await(9); }
-            """);
-        assertOk(complete(9, true, null));
-        assertEquals(List.of(), rec.values);
-    }
-
-    @Test
-    void pending_operation_of_a_stopped_thread_rejects_for_other_threads() throws Exception {
-        rhinoOnly();
-        boot("""
-            var shared;
-            var handle = parallel.spawn(function () {
-                shared = wp.await(1);
-                shared.then(function () { record('stopped thread'); }, function () { record('stopped thread'); });
-                w.await(2);
-            });
-            parallel.waitForAll(function () {}); // let the thread start
-            shared.then(null, function (e) { record('other ' + e.message); });
-            handle.stop();
-            try { async.unwrap(shared); } catch (e) { record('unwrap ' + e.message); }
-            """);
-        assertEquals(List.of("other Terminated", "unwrap Terminated"), rec.values);
-        // The discarded operation does not settle the promise again.
-        assertOk(complete(1, true, "late"));
-        assertEquals(List.of("other Terminated", "unwrap Terminated"), rec.values);
-    }
-
-    @Test
-    void reactions_run_as_the_thread_that_registered_them() throws Exception {
-        rhinoOnly();
-        boot("""
-            var p = wp.await(1);
-            var handle = parallel.spawn(function () {
-                p.then(function () {
-                    events.setImmediate(function () { record('owned by spawned thread'); });
-                    handle.stop();
-                });
-                w.await(2);
-            });
-            """);
-        assertOk(complete(1, true, null));
-        assertEquals(List.of(), rec.values, "work the reaction started belongs to its (now stopped) thread");
-    }
-
-    @Test
-    void terminate_reaches_a_foreground_unwrap() throws Exception {
-        rhinoOnly();
-        boot("""
-            try {
-                parallel.waitForAny(function () { async.unwrap(wp.await(1)); });
-            } catch (e) {
-                record(e.message);
-            }
-            """);
-        assertNotNull(machine);
-        assertOk(machine.handleEvent("terminate", new Object[0]));
-        assertEquals(List.of("Terminated"), rec.values);
-    }
 }

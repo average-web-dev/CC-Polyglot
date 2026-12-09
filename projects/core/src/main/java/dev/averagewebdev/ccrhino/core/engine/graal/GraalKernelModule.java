@@ -26,8 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * {@code internal/kernel} on GraalJS: the kernel's process model for the process calling it (the same functions as
- * Rhino's {@code JSKernelModule}, without the hooks only a shared realm needs), plus what a process of its own context
+ * {@code internal/kernel} on GraalJS: the kernel's process model for the process calling it, plus what a process of its own context
  * needs (Phase 18.5): {@code start(pid, { program, env, data })} runs a created process, {@code reap} /
  * {@code waitChild} report its children's state changes, {@code send} / {@code receive} pass messages between
  * processes, {@code startData} is what its parent gave it. Also in {@code internal/kernel/promises}.
@@ -44,7 +43,6 @@ final class GraalKernelModule {
     static Map<String, ApiMethod> build(GraalJSMachine machine, GraalProcess process) {
         var kernel = machine.kernel();
         var methods = new LinkedHashMap<String, ApiMethod>();
-        methods.put("engine", (target, context, args) -> MethodResult.of("graaljs"));
         methods.put("spawn", (target, context, args) -> {
             if (args.get(0) instanceof Map<?, ?> options && options.get("program") != null) {
                 return MethodResult.of(spawn(machine, process, args));

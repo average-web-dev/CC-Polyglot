@@ -96,8 +96,6 @@
   "gui.cc_rhino.config.execution.default_engine.tooltip": "The JavaScript engine computers boot with unless they chose one themselves\n(the \"engine\" program, or /ccrhino engine): \"graaljs\", the only one left\n(Rhino was removed; \"rhino\" boots GraalJS). The JVM property -Dcc-rhino.engine\noverrides it.",
   "gui.cc_rhino.config.execution.js_max_array_buffer_size": "Maximum JavaScript ArrayBuffer size",
   "gui.cc_rhino.config.execution.js_max_array_buffer_size.tooltip": "The maximum size in bytes of a JavaScript ArrayBuffer (including the buffers\nbehind typed arrays). Larger buffers throw a catchable RangeError.",
-  "gui.cc_rhino.config.execution.js_max_stack_depth": "Maximum JavaScript call depth",
-  "gui.cc_rhino.config.execution.js_max_stack_depth.tooltip": "The maximum number of nested JavaScript function calls on a computer. Deeper\nrecursion throws a catchable error instead of consuming server memory.",
   "gui.cc_rhino.config.execution.js_max_string_length": "Maximum JavaScript string length",
   "gui.cc_rhino.config.execution.js_max_string_length.tooltip": "The maximum length (in UTF-16 code units) of a JavaScript string. Creating a\nlonger string (by concatenation, repeat, join, JSON.stringify, ...) throws a\ncatchable RangeError.",
   "gui.cc_rhino.config.execution.max_main_computer_time": "Server tick computer time limit",

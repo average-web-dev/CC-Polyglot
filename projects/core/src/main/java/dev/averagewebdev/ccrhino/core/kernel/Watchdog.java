@@ -11,9 +11,8 @@ import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
  * {@linkplain ProcessRuntime#interrupt() interrupted}; if it still holds it after the hard budget, it is
  * {@linkplain Kernel#forceKill killed}. Only that process: the rest of the computer keeps running.
  * <p>
- * On Rhino the computer-wide {@link TimeoutState} does this job (the safepoint aborts the running code, a hard abort
- * closes the machine), as the whole computer runs on one thread and the permit is held by the root process. The
- * per-process watchdog runs once processes have threads of their own (Phase 18.2).
+ * It runs for machines whose processes have threads of their own (GraalJS, Phase 18.2); for a machine that runs on
+ * one thread per event the computer-wide {@link TimeoutState} does this job.
  */
 public final class Watchdog {
     /** What {@link #check} did. */

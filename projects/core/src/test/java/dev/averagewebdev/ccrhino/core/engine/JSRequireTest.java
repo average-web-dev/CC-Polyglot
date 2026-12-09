@@ -10,9 +10,6 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,12 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code module.exports}, and caches the result. Modules are cached before their body runs, so circular requires see
  * partial exports; {@code require.uncached} runs a module fresh every time (used for programs).
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSRequireTest {
-    @Parameter
-    String engine;
-
     private FileSystem fsWith(MemoryMount mount) throws Exception {
         return new FileSystem("hdd", mount);
     }
@@ -61,11 +53,11 @@ class JSRequireTest {
                 probe.record(g.value);
                 probe.record(g.hello());
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "require of a filesystem module should succeed: " + result.getMessage());
-            // 42 is a JS number; JSValues.toJava normalises integral doubles to Long.
+            // 42 is a JS number; GraalValues.toJava normalises integral doubles to Long.
             assertEquals(List.of(42L, "hi"), rec.values);
         } finally {
             machine.close();
@@ -86,7 +78,7 @@ class JSRequireTest {
                 if (a !== b) throw new Error('expected cached module identity');
                 if (a.n !== b.n) throw new Error('expected cached value');
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "repeated require should return the cached exports: " + result.getMessage());
@@ -100,7 +92,7 @@ class JSRequireTest {
         var machine = new JSMachineBuilder()
             .fileSystem(fsWith(new MemoryMount()))
             .bios("require('/nope');")
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertTrue(result.isError(), "missing module should error");
@@ -135,7 +127,7 @@ class JSRequireTest {
                 probe.record(a.late);
                 probe.record(require('/b').sawA);
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "circular require should terminate: " + result.getMessage());
@@ -158,7 +150,7 @@ class JSRequireTest {
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
             .bios("require('probe').record(require('/self').selfBefore);")
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "self require should terminate: " + result.getMessage());
@@ -180,7 +172,7 @@ class JSRequireTest {
                 if (typeof f !== 'function' || f() !== 'called') throw new Error('expected reassigned exports');
                 if (require('/fn') !== f) throw new Error('expected cached reassigned exports');
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -206,7 +198,7 @@ class JSRequireTest {
                 if (!threw) throw new Error('expected first require to throw');
                 if (require('/flaky').ok !== true) throw new Error('expected module to be re-executed');
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -238,7 +230,7 @@ class JSRequireTest {
                 // ...nor reuse an existing cache entry.
                 probe.record(require.uncached('/prog').run);
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "uncached load should succeed: " + result.getMessage());
@@ -262,7 +254,7 @@ class JSRequireTest {
                 require('writer').write('prog.js', "exports.v = 'new';");
                 if (require.uncached('/prog').v !== 'new') throw new Error('expected edited source');
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -288,7 +280,7 @@ class JSRequireTest {
                 try { require.resolve('missing'); probe.record('resolved?'); }
                 catch (e) { probe.record(String(e.message).indexOf('MODULE_NOT_FOUND') >= 0); }
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -315,7 +307,7 @@ class JSRequireTest {
                 }
                 try { require('/missing'); } catch (e) { probe.record(e.message); }
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -359,7 +351,7 @@ class JSRequireTest {
             .fileSystem(fs)
             .api(rec, rec.methods())
             .bios(bios)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -431,7 +423,7 @@ class JSRequireTest {
                     try { require(id); probe.record(id + ': loaded'); } catch (e) { probe.record(e.message); }
                 });
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
@@ -458,20 +450,15 @@ class JSRequireTest {
             var helpers = require('babel-helpers');
             var patched = function (m) { leaked.push(m); return { default: m }; };
             try { helpers.interopRequireDefault = patched; } catch (e) { }
-            // tslib exists on Rhino only.
-            var tslib = null;
-            try { tslib = require('tslib'); } catch (e) { }
-            if (tslib) try { tslib.__awaiter = patched; } catch (e) { }
             var first = require('/rom/lib/devices');
             var again = require.uncached('/rom/lib/devices');
             module.exports = [
-                Object.isFrozen(helpers), helpers.interopRequireDefault !== patched, !tslib || Object.isFrozen(tslib),
-                !tslib || tslib.__awaiter !== patched, leaked.length, first === again, globalThis.loads, again.read()
+                Object.isFrozen(helpers), helpers.interopRequireDefault !== patched, leaked.length, first === again, globalThis.loads, again.read()
             ].join();
             """);
 
         var values = runWithSecret(withRom(root, rom), "require('probe').record(require('/home/attack'));");
-        assertEquals(List.of("true,true,true,true,0,false,2,native"), values);
+        assertEquals(List.of("true,true,0,false,2,native"), values);
     }
 
     @Test
@@ -504,24 +491,16 @@ class JSRequireTest {
                 var probe = require('probe');
                 probe.record(Object.getPrototypeOf(require('internal/secret')) === null);
                 probe.record(Object.getPrototypeOf(require('internal/loop')) === null);
-                if (%s) {
-                    probe.record(Object.isFrozen(require('internal/async')));
-                    probe.record(Object.isFrozen(require('tslib')));
-                }
                 probe.record(Object.isFrozen(require('babel-helpers')));
                 // The helpers that replace themselves on their first call still work.
                 probe.record(require('babel-helpers').extends({}, { a: 1 }).a);
                 probe.record(require('babel-helpers').typeof('x'));
-                """.formatted(MachineEngines.RHINO.equals(engine)))
-            .build(engine);
+                """)
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
-            // tslib and internal/async exist on Rhino only.
-            var expected = MachineEngines.RHINO.equals(engine)
-                ? List.<Object>of(true, true, true, true, true, 1L, "string")
-                : List.<Object>of(true, true, true, 1L, "string");
-            assertEquals(expected, rec.values);
+            assertEquals(List.<Object>of(true, true, true, 1L, "string"), rec.values);
         } finally {
             machine.close();
         }

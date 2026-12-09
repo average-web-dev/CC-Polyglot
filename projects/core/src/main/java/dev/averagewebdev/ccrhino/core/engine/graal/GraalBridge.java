@@ -95,7 +95,7 @@ final class GraalBridge {
         return module.startsWith("internal/") ? module.substring("internal/".length()) : module;
     }
 
-    /** A JS object of the script methods of {@code java}, or {@code null} if it has none (see {@code JSObjects.wrap}). */
+    /** A JS object of the script methods of {@code java}, or {@code null} if it has none */
     @Nullable Value wrap(Object java, boolean promises) {
         var handle = registerHandle(java);
         var object = object(java, null, promises, handle);

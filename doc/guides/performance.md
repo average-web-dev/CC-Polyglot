@@ -146,7 +146,7 @@ the config file is `cc_rhino-server.toml`.
 | String length | `js_max_string_length` (32 Mi UTF-16 units) | catchable `RangeError: Invalid string length` (`+`, `repeat`, `pad*`, `join`, `JSON.stringify`, `replace`, template strings) |
 | Buffer size | `js_max_array_buffer_size` (64 MiB) | in bytes, for `ArrayBuffer`, every typed array, resizable buffers' `maxByteLength`, `SharedArrayBuffer`, `transfer`; also binary data passed to and from the host; catchable `RangeError` |
 | Arguments of `apply` / spread | fixed (500,000) | catchable `RangeError` |
-| Call depth | `js_max_stack_depth` is Rhino's only | the thread stack (`-Xss`, above); deeply nested source code and JSON are catchable `RangeError`s too |
+| Call depth | none (Rhino's `js_max_stack_depth` left with it) | the thread stack (`-Xss`, above); deeply nested source code and JSON are catchable `RangeError`s too |
 | Processes per computer | `max_processes` (64) | starting another one fails with `EAGAIN` |
 | CPU time | fixed: 7 s without yielding | the process is interrupted ("Too long without yielding", exit code 1), also inside a long regular expression; 1.5 s later it is closed. Only that process ends; the bios running away stops the computer, as on Rhino |
 | Heap | none per process (best effort) | when the old generation stays above 85 % of its maximum for three checks (2 s apart), the GraalJS process that allocated the most in the last 10 s (at least 16 MiB) is killed like `SIGKILL`; nobody is killed when the pressure does not come from GraalJS. Allocation is not retention, so it can hit a process that churns garbage instead of one that leaks |

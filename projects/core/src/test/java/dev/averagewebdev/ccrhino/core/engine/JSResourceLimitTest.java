@@ -6,46 +6,29 @@ package dev.averagewebdev.ccrhino.core.engine;
 
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Issue #19 — a script must not be able to exhaust the server heap or the interpreter stack. Runaway recursion and
  * oversized strings fail as script errors (catchable where possible), and any {@link StackOverflowError} /
  * {@link OutOfMemoryError} that still escapes the script becomes a {@link MachineResult} error.
  * <p>
- * Both engines (Phase 18.6): Rhino sets the limits on its {@code Context} ({@code CCContextFactory.makeContext}),
- * GraalJS as context options ({@code GraalEngine.newContext}). The call depth differs: Rhino counts interpreter
- * frames ({@link CoreConfig#jsMaxStackDepth}), GraalJS is bounded by the thread's stack (a catchable
- * {@code RangeError} either way).
+ * GraalJS sets the limits as context options ({@code GraalEngine.newContext}, Phase 18.6); the call depth is bounded by
+ * the thread's stack (a catchable {@code RangeError}).
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSResourceLimitTest {
-    @Parameter
-    String engine;
-
-    private boolean graal() {
-        return MachineEngines.GRAALJS.equals(engine);
-    }
-
-    private String stackOverflow() {
-        return graal() ? "Maximum call stack size exceeded" : "Exceeded maximum stack depth";
-    }
+    private static final String STACK_OVERFLOW = "Maximum call stack size exceeded";
 
     /** Run {@code bios} with a {@code probe} module, returning the boot result and the recorded values. */
     private Run run(String bios) {
         return assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             var rec = new JSMachineBuilder.Recorder();
-            var machine = new JSMachineBuilder().api(rec, rec.methods()).bios(bios).build(engine);
+            var machine = new JSMachineBuilder().api(rec, rec.methods()).bios(bios).build();
             try {
                 return new Run(machine.handleEvent(null, null), List.copyOf(rec.values));
             } finally {
@@ -66,7 +49,7 @@ class JSResourceLimitTest {
             """);
         assertFalse(run.result().isError(), () -> "recursion error should be catchable: " + run.result().getMessage());
         assertEquals(1, run.values().size());
-        assertTrue(run.values().getFirst().toString().contains(stackOverflow()), run.values().toString());
+        assertTrue(run.values().getFirst().toString().contains(STACK_OVERFLOW), run.values().toString());
     }
 
     @Test
@@ -83,16 +66,16 @@ class JSResourceLimitTest {
         assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
         assertEquals(true, run.values().get(0));
         assertEquals(true, run.values().get(2));
-        // GraalJS's interpreter reaches ~650 frames on a 1 MiB thread stack (-Xss raises it); Rhino stops at the limit.
+        // GraalJS's interpreter reaches ~650 frames on a 1 MiB thread stack (-Xss raises it).
         var depth = ((Number) run.values().get(1)).intValue();
-        assertTrue(depth >= (graal() ? 300 : CoreConfig.jsMaxStackDepth - 10), "depth " + depth);
+        assertTrue(depth >= 300, "depth " + depth);
     }
 
     @Test
     void uncaught_deep_recursion_is_a_machine_error() {
         var run = run("function f() { f(); } f();");
         assertTrue(run.result().isError());
-        assertTrue(String.valueOf(run.result().getMessage()).contains(stackOverflow()), run.result().getMessage());
+        assertTrue(String.valueOf(run.result().getMessage()).contains(STACK_OVERFLOW), run.result().getMessage());
     }
 
     @Test
@@ -103,11 +86,10 @@ class JSResourceLimitTest {
     }
 
     @Test
-    void native_recursion_is_a_catchable_error_on_graaljs() {
-        assumeTrue(graal(), "Rhino overflows the Java stack here");
+    void native_recursion_is_a_catchable_error() {
         var run = run(CHECK + "check(function () { function f() { [0].forEach(f); } f(); });");
         assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
-        assertEquals(List.of("true:" + stackOverflow()), run.values());
+        assertEquals(List.of("true:" + STACK_OVERFLOW), run.values());
     }
 
     @Test
@@ -118,14 +100,9 @@ class JSResourceLimitTest {
             check(function () { return JSON.parse('['.repeat(1e6) + ']'.repeat(1e6)); });
             probe.record('alive');
             """);
-        if (!graal()) {
-            // Rhino's parser recurses on the Java stack: the overflow escapes the script and stops the computer.
-            assertTrue(run.result().isError(), "Rhino reports the overflow as a machine error");
-            return;
-        }
         assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
         // JSON.parse has a nesting limit of its own ("Cannot parse JSON constructs nested that deep").
-        assertEquals(List.of("true:" + stackOverflow(), "true:" + stackOverflow()), run.values().subList(0, 2));
+        assertEquals(List.of("true:" + STACK_OVERFLOW, "true:" + STACK_OVERFLOW), run.values().subList(0, 2));
         assertTrue(run.values().get(2).toString().startsWith("true:"), run.values()::toString);
         assertEquals("alive", run.values().get(3));
     }
@@ -137,7 +114,7 @@ class JSResourceLimitTest {
         try {
             var result = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
                 // The payload is converted for each process that listens (Phase 18.1), so there must be a listener.
-                var machine = new JSMachineBuilder().bios("require('internal/events').on('big', function () {});").build(engine);
+                var machine = new JSMachineBuilder().bios("require('internal/events').on('big', function () {});").build();
                 try {
                     assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
                     return machine.handleEvent("big", new Object[]{ new byte[2048] });
@@ -219,17 +196,16 @@ class JSResourceLimitTest {
                 check(function () { return new Uint8Array((1 << 20) + 1); });
                 check(function () { return new Uint8Array(new Array((1 << 20) + 1)); });
                 probe.record(new Float64Array(1 << 17).byteLength);
-                """ + (graal() ? """
                 check(function () { return new ArrayBuffer(8, { maxByteLength: (1 << 20) + 1 }); });
                 check(function () { var b = new ArrayBuffer(8, { maxByteLength: 1 << 20 }); b.resize((1 << 20) + 1); });
                 check(function () { return new SharedArrayBuffer((1 << 20) + 1); });
                 check(function () { return new ArrayBuffer(8).transfer((1 << 20) + 1); });
-                """ : ""));
+                """);
             assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
             assertEquals(1 << 20, ((Number) run.values().get(4)).intValue(), run.values()::toString);
             var failures = new java.util.ArrayList<>(run.values());
             failures.remove(4);
-            assertEquals(graal() ? 8 : 4, failures.size(), run.values()::toString);
+            assertEquals(8, failures.size(), run.values()::toString);
             for (var value : failures) assertTrue(value.toString().startsWith("true:"), run.values()::toString);
         } finally {
             CoreConfig.jsMaxArrayBufferSize = old;
@@ -239,7 +215,6 @@ class JSResourceLimitTest {
     /** GraalJS does not check its string limit when it turns a BigInt into digits; runtime.js guards the methods. */
     @Test
     void bigint_conversions_past_the_string_limit_are_catchable_range_errors() {
-        assumeTrue(graal(), "Rhino's BigInt conversions are not checked either; Rhino leaves in 18.7");
         var old = CoreConfig.jsMaxStringLength;
         CoreConfig.jsMaxStringLength = 1 << 16;
         try {
@@ -273,7 +248,7 @@ class JSResourceLimitTest {
     @Test
     void spread_calls_are_limited_like_apply() {
         var run = run(CHECK + "check(function () { return Math.max.apply(null, new Array(600000)); });"
-            + (graal() ? "check(function () { return Math.max(...new Array(600000)); });" : ""));
+            + "check(function () { return Math.max(...new Array(600000)); });");
         assertFalse(run.result().isError(), () -> String.valueOf(run.result().getMessage()));
         for (var value : run.values()) assertTrue(value.toString().startsWith("true:"), run.values()::toString);
     }
