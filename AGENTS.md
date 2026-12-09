@@ -324,7 +324,9 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 - TTYs (#50): a TTY is native (`core/tty`): a pair of pipes (`Pipe`) plus a line discipline (cooked:
   echo, editing, Ctrl+U/D/C; raw: passed through), created virtually (`internal/pty`) or owned by a device. A
   `TerminalEmulator` renders a TTY's output onto a `Terminal` grid (VT-style: pending wrap, scrolling, SGR colours →
-  CC colours plus the CC extension `38/48;6;i`, cursor/erase sequences, the blit sequence `ESC P cc-blit;fg;bg;text
+  CC colours plus the CC extension `38/48;6;i`; truecolor `38/48;2;r;g;b` (also `38:2::r:g:b`) and 256 colours take the CC
+  colour whose current palette entry is nearest; Unicode sextants U+1FB00–U+1FB3B and `█ ▌ ▐` become CC's 2×3 block
+  characters exactly, half / quadrant blocks approximately (`TerminalEmulator.mosaicPattern`, #90), cursor/erase sequences, the blit sequence `ESC P cc-blit;fg;bg;text
   ESC \`, mouse modes, the alternate screen `?1049`, the kitty keyboard flag stack); an `InputEncoder` turns keys/chars/mouse into what a terminal
   sends: legacy VT bytes, or the kitty keyboard protocol (`CSI code;mods:event;text u`: presses, repeats, releases)
   when a program pushed flags (`CSI.pushKeyboardFlags`; only in raw mode). GLFW key codes: `core/tty/GlfwKeys`. Colours

@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -21,8 +23,15 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>SGR colours ({@code ESC [ … m}): 30–37/90–97 and 40–47/100–107 onto the 16 CC colours, 38/48;5;n for the first
  *   16 palette entries, 38/48;6;i for CC colour i (0–15, its blit digit; a CC extension, as the ANSI colours
- *   cannot name all 16 CC colours), 0/39/49 back to the stream's defaults. Everything else (bold, underline, RGB, …)
- *   is ignored;</li>
+ *   cannot name all 16 CC colours), 0/39/49 back to the stream's defaults. Truecolor (38/48;2;r;g;b, also with
+ *   colons: 38:2::r:g:b) and the rest of the 256-colour palette (38/48;5;16–255: the 6×6×6 cube and the grey ramp)
+ *   take the CC colour whose palette entry is nearest, as a terminal with fewer colours does; so a program that changed
+ *   the palette with OSC 4 gets its own colours. Everything else (bold, underline, …) is ignored;</li>
+ *   <li>Unicode mosaic characters onto CC's 2×3 block characters (128–159), as {@link #mosaicPattern(int)} lists them:
+ *   the sextants U+1FB00–U+1FB3B (the same 2×3 teletext mosaic) and {@code █ ▌ ▐} exactly, the half and quadrant
+ *   blocks ({@code ▀ ▄ ▖ ▗ ▘ ▝ ▙ ▚ ▛ ▜ ▞ ▟}) approximately (the middle row of pixels counts as the upper half). A
+ *   pattern with its bottom right pixel set is drawn inverted with the colours swapped, as CC's characters always
+ *   leave that pixel to the background;</li>
  *   <li>cursor movement and erasing: CUU/CUD/CUF/CUB ({@code A B C D}), CNL/CPL ({@code E F}), CHA ({@code G}),
  *   CUP ({@code H f}), ED ({@code J}), EL ({@code K}), SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7},
  *   {@code ESC 8}), full reset ({@code ESC c});</li>
@@ -245,8 +254,24 @@ public final class TerminalEmulator {
         while (i < text.length()) {
             var ch = text.charAt(i);
             if (ch >= 0x20 && ch != 0x7f) {
-                run.append(ch);
-                i++;
+                if (Character.isHighSurrogate(ch) && i + 1 == text.length()) {
+                    // The other half of the code point comes with the next write.
+                    if (!run.isEmpty()) putText(run.toString());
+                    stream.pending = text.substring(i);
+                    return;
+                }
+                var codePoint = text.codePointAt(i);
+                var pattern = mosaicPattern(codePoint);
+                if (pattern >= 0) {
+                    if (!run.isEmpty()) {
+                        putText(run.toString());
+                        run.setLength(0);
+                    }
+                    putMosaic(pattern);
+                } else {
+                    run.appendCodePoint(codePoint);
+                }
+                i += Character.charCount(codePoint);
                 continue;
             }
 
@@ -386,6 +411,68 @@ public final class TerminalEmulator {
         }
     }
 
+    // ── Mosaic characters ────────────────────────────────────────────────────────
+
+    private static final int SEXTANT_FIRST = 0x1FB00, SEXTANT_LAST = 0x1FB3B;
+
+    /** Pixels of a 2×3 cell, as CC's block characters number them (character = 128 + the bits). */
+    private static final int TOP_LEFT = 1, TOP_RIGHT = 2, MIDDLE_LEFT = 4, MIDDLE_RIGHT = 8, BOTTOM_LEFT = 16,
+        BOTTOM_RIGHT = 32;
+    private static final int LEFT = TOP_LEFT | MIDDLE_LEFT | BOTTOM_LEFT, RIGHT = TOP_RIGHT | MIDDLE_RIGHT | BOTTOM_RIGHT;
+    /** The half and quadrant blocks: the middle row counts as the upper half (three rows cannot be halved). */
+    private static final int UPPER_LEFT = TOP_LEFT | MIDDLE_LEFT, UPPER_RIGHT = TOP_RIGHT | MIDDLE_RIGHT;
+
+    /**
+     * The 2×3 pixels a Unicode mosaic character covers.
+     *
+     * @param codePoint The character.
+     * @return Its pixels (bits as {@link #TOP_LEFT} … {@link #BOTTOM_RIGHT}), or -1 if it is no mosaic character.
+     */
+    static int mosaicPattern(int codePoint) {
+        if (codePoint >= SEXTANT_FIRST && codePoint <= SEXTANT_LAST) {
+            // The sextants number their cells like CC (1 top left … 6 bottom right, bit n-1) and list the patterns 1–62
+            // in order, leaving out the left and right halves, which are ▌ and ▐.
+            var pattern = codePoint - SEXTANT_FIRST + 1;
+            if (pattern >= LEFT) pattern++;
+            if (pattern >= RIGHT) pattern++;
+            return pattern;
+        }
+        return switch (codePoint) {
+            case 0x2588 -> LEFT | RIGHT; // █
+            case 0x258C -> LEFT; // ▌
+            case 0x2590 -> RIGHT; // ▐
+            case 0x2580 -> UPPER_LEFT | UPPER_RIGHT; // ▀
+            case 0x2584 -> BOTTOM_LEFT | BOTTOM_RIGHT; // ▄
+            case 0x2596 -> BOTTOM_LEFT; // ▖
+            case 0x2597 -> BOTTOM_RIGHT; // ▗
+            case 0x2598 -> UPPER_LEFT; // ▘
+            case 0x259D -> UPPER_RIGHT; // ▝
+            case 0x2599 -> UPPER_LEFT | BOTTOM_LEFT | BOTTOM_RIGHT; // ▙
+            case 0x259A -> UPPER_LEFT | BOTTOM_RIGHT; // ▚
+            case 0x259B -> UPPER_LEFT | UPPER_RIGHT | BOTTOM_LEFT; // ▛
+            case 0x259C -> UPPER_LEFT | UPPER_RIGHT | BOTTOM_RIGHT; // ▜
+            case 0x259E -> UPPER_RIGHT | BOTTOM_LEFT; // ▞
+            case 0x259F -> UPPER_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT; // ▟
+            default -> -1;
+        };
+    }
+
+    /** One cell showing {@code pattern} in the text colour over the background. */
+    private void putMosaic(int pattern) {
+        if ((pattern & BOTTOM_RIGHT) == 0) {
+            putText(String.valueOf((char) (0x80 + pattern)));
+            return;
+        }
+        // CC's characters leave the bottom right pixel to the background: draw the inverse with the colours swapped.
+        var fg = terminal.getTextColour();
+        var bg = terminal.getBackgroundColour();
+        terminal.setTextColour(bg);
+        terminal.setBackgroundColour(fg);
+        putText(String.valueOf((char) (0x80 + (~pattern & (BOTTOM_RIGHT - 1)))));
+        terminal.setTextColour(fg);
+        terminal.setBackgroundColour(bg);
+    }
+
     private void writeAtCursor(String text) {
         terminal.write(text);
         terminal.setCursorPos(terminal.getCursorX() + text.length(), terminal.getCursorY());
@@ -464,23 +551,24 @@ public final class TerminalEmulator {
                 setBg(ANSI_COLOURS[p - 100 + 8]);
             } else if (p == 49) {
                 setBg(DEFAULT_BG);
-            } else if (p == 38 || p == 48) {
-                // Extended colours: 5;n (256-colour palette, only its first 16 entries map onto CC colours) or 2;r;g;b.
+            } else if (p == 38 || p == 48 || p == 58) {
+                // Extended colours: 5;n (the 256-colour palette), 2;r;g;b (truecolor), 6;i (CC colour i). 58 is the
+                // underline colour, which CC has not: its arguments are skipped.
                 var mode = i + 1 < params.length ? params[i + 1] : -1;
+                var colour = -1;
                 if (mode == 5) {
-                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) {
-                        if (p == 38) setFg(ANSI_COLOURS[params[i + 2]]); else setBg(ANSI_COLOURS[params[i + 2]]);
-                    }
+                    if (i + 2 < params.length) colour = colour256(params[i + 2]);
                     i += 2;
                 } else if (mode == 2) {
+                    if (i + 4 < params.length) colour = nearestColour(params[i + 2], params[i + 3], params[i + 4]);
                     i += 4;
                 } else if (mode == 6) {
                     // CC extension: 6;i selects CC colour i (its blit digit, 0 = white … 15 = black) directly.
-                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) {
-                        if (p == 38) setFg(params[i + 2]); else setBg(params[i + 2]);
-                    }
+                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) colour = params[i + 2];
                     i += 2;
                 }
+                if (colour >= 0 && p == 38) setFg(colour);
+                if (colour >= 0 && p == 48) setBg(colour);
             }
             // Everything else (bold, italic, underline, inverse, …) has no equivalent on a CC terminal.
         }
@@ -510,7 +598,7 @@ public final class TerminalEmulator {
         // A cursor in the pending-wrap position (x == width) counts as being on the last column.
         var x = Math.min(terminal.getCursorX(), width - 1);
         switch (finalChar) {
-            case 'm' -> sgr(params, stream);
+            case 'm' -> sgr(paramText.indexOf(':') >= 0 ? sgrParams(paramText) : params, stream);
             case 'A' -> terminal.setCursorPos(x, clamp(y - n, 0, height - 1));
             case 'B' -> terminal.setCursorPos(x, clamp(y + n, 0, height - 1));
             case 'C' -> terminal.setCursorPos(clamp(x + n, 0, width - 1), y);
@@ -685,6 +773,53 @@ public final class TerminalEmulator {
         }
     }
 
+    /** Levels of the 256-colour palette's 6×6×6 cube (16–231), as xterm defines them. */
+    private static final int[] CUBE_LEVELS = { 0, 95, 135, 175, 215, 255 };
+
+    /**
+     * The CC colour of entry {@code n} of the 256-colour palette: the 16 ANSI colours as themselves, the cube and the
+     * grey ramp (232–255) by their RGB value.
+     *
+     * @return The CC colour, or -1 if {@code n} is out of range.
+     */
+    private int colour256(int n) {
+        if (n < 0 || n > 255) return -1;
+        if (n < 16) return ANSI_COLOURS[n];
+        if (n >= 232) {
+            var grey = 8 + 10 * (n - 232);
+            return nearestColour(grey, grey, grey);
+        }
+        var cube = n - 16;
+        return nearestColour(CUBE_LEVELS[cube / 36], CUBE_LEVELS[cube / 6 % 6], CUBE_LEVELS[cube % 6]);
+    }
+
+    /**
+     * The CC colour whose current palette entry is nearest to an RGB colour ("redmean", a cheap approximation of how
+     * different colours look).
+     *
+     * @return The CC colour (blit digit), or -1 if a channel is out of range.
+     */
+    private int nearestColour(int r, int g, int b) {
+        if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) return -1;
+        var best = -1;
+        var bestDistance = Double.MAX_VALUE;
+        synchronized (terminal) {
+            var palette = terminal.getPalette();
+            for (var colour = 0; colour < 16; colour++) {
+                var rgb = palette.getColour(15 - colour);
+                double pr = rgb[0] * 255, pg = rgb[1] * 255, pb = rgb[2] * 255;
+                var mean = (r + pr) / 2;
+                double dr = r - pr, dg = g - pg, db = b - pb;
+                var distance = (2 + mean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mean) / 256) * db * db;
+                if (distance < bestDistance) {
+                    best = colour;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
+    }
+
     /**
      * The {@link dev.averagewebdev.ccrhino.core.terminal.Palette} entry of ANSI colour {@code index}: the palette is ordered
      * by 15 minus the blit digit (as the renderer reads it), which is the ANSI index itself.
@@ -757,6 +892,37 @@ public final class TerminalEmulator {
         return ByteBuffer.wrap(text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
+    /**
+     * SGR parameters with ITU T.416 colon sub-parameters ({@code 38:2::r:g:b}, {@code 38:2:r:g:b}, {@code 38:5:n}),
+     * flattened into the semicolon form. Other colon groups ({@code 4:3}, a curly underline) are dropped.
+     */
+    private static int[] sgrParams(String text) {
+        var out = new ArrayList<Integer>();
+        for (var part : text.split(";", -1)) {
+            if (part.indexOf(':') < 0) {
+                for (var p : parseParams(part)) out.add(p);
+                continue;
+            }
+            var sub = part.split(":", -1);
+            var values = new int[sub.length];
+            for (var i = 0; i < sub.length; i++) {
+                try {
+                    values[i] = sub[i].isEmpty() ? 0 : Integer.parseInt(sub[i]);
+                } catch (NumberFormatException e) {
+                    values[i] = -1;
+                }
+            }
+            var extended = values[0] == 38 || values[0] == 48 || values[0] == 58;
+            if (extended && values.length >= 3 && values[1] == 5) {
+                out.addAll(List.of(values[0], 5, values[2]));
+            } else if (extended && values.length >= 5 && values[1] == 2) {
+                var first = values.length >= 6 ? 3 : 2; // with or without the colour space id
+                out.addAll(List.of(values[0], 2, values[first], values[first + 1], values[first + 2]));
+            }
+        }
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     private static int[] parseParams(String text) {
         if (text.isEmpty()) return new int[0];
         var parts = text.split(";", -1);
@@ -764,11 +930,13 @@ public final class TerminalEmulator {
         var count = 0;
         for (var part : parts) {
             if (part.isEmpty()) continue;
+            int value;
             try {
-                out[count++] = Integer.parseInt(part);
+                value = Integer.parseInt(part);
             } catch (NumberFormatException e) {
-                out[count++] = 0;
+                value = 0;
             }
+            out[count++] = value;
         }
         return count == out.length ? out : java.util.Arrays.copyOf(out, count);
     }
