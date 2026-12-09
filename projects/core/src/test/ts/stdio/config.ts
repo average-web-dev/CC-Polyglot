@@ -173,7 +173,7 @@ program('unset', 'demo.tags');
 const SHARED_SCHEMAS = (requireInternal('internal/kernel') as { engine(): string }).engine() === 'rhino';
 if (SHARED_SCHEMAS) {
     let paths = config.list().map((e) => e.path);
-    for (let key of ['bash.aliases', 'bash.autocompleteHidden', 'edit.tabSize']) {
+    for (let key of ['bash.aliases', 'bash.autocompleteHidden', 'bash.historySize', 'bash.historyFileSize', 'edit.tabSize']) {
         assert(paths.indexOf(key) >= 0, 'ROM key ' + key);
     }
     eq(config.get('bash.aliases').dir, 'ls');
@@ -181,6 +181,9 @@ if (SHARED_SCHEMAS) {
 }
 assert(program('list', 'bash.').out.indexOf('bash.aliases = ') >= 0, 'the program knows the ROM keys');
 eq(program('get', 'edit.tabSize').out, '4\n');
+eq(program('get', 'bash.historySize').out, '500\n');
+eq(program('set', 'bash.historyFileSize', '-1').status, 1);
+eq(program('set', 'bash.historySize', '1.5').status, 1);
 eq(program('set', 'edit.tabSize', '0').status, 1);
 succeeds(program('set', 'bash.aliases', '{"ll":"ls"}'));
 eq((SHARED_SCHEMAS ? config.get('bash.aliases') : config.rawGet('bash.aliases') as { ll?: string }).ll, 'ls');

@@ -13,6 +13,7 @@
 
 import fs from 'fs';
 import env from 'env';
+import type { PersistentHistory } from '/rom/lib/internal/history';
 import system from 'system';
 import * as tty from '/rom/lib/internal/tty';
 import { createPipe, fileInput, FileWriteStream, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
@@ -67,10 +68,8 @@ export class Shell {
     exitRequested = false;
     /** Interrupts a blocking builtin (`wait`) on Ctrl+C. */
     interruptWait: (() => void) | null = null;
-    /** The lines typed so far (bash fills it from its readline history). */
-    history: () => string[] = () => [];
-    /** `history -c`. */
-    clearHistory: () => void = () => {};
+    /** The interactive shell's history (its readline's, kept in $HISTFILE); null in a script. */
+    history: PersistentHistory | null = null;
     #aliases: () => Record<string, string>;
     #depth = 0;
 

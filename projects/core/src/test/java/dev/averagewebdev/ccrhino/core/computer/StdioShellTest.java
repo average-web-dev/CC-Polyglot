@@ -443,6 +443,97 @@ class StdioShellTest {
         }
     }
 
+    /**
+     * The history is kept in ~/.bash_history (#94): every command is appended at once (not one starting with a space,
+     * nor the same command twice in a row), a shell on another console starts with it, and `history -c -w` empties it.
+     */
+    @Test
+    void bash_history_is_persistent() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h, "/");
+            h.enter("echo one");
+            waitForPrompt(h, "/");
+            h.enter(" echo secret");
+            waitForPrompt(h, "/");
+            h.enter("echo one");
+            waitForPrompt(h, "/");
+            h.enter("echo two");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("the history file", x -> x.screen().contains("echo one\necho two\nclear\ncat /.bash_history\n/ $"));
+
+            // A shell on the second console starts with the first one's commands.
+            h.alt('2');
+            waitForPrompt(h, "/");
+            h.key(KEY_UP);
+            h.waitFor("the newest command recalled", x -> x.line(x.cursorY()).equals("/ $ cat /.bash_history"));
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("history");
+            h.waitFor("the history", x -> x.screen().contains(
+                "    1  echo one\n    2  echo two\n    3  clear\n    4  cat /.bash_history\n    5  clear\n    6  history\n/ $"));
+
+            // Both shells append to the file; the first one reads the second's commands with -r.
+            h.alt('1');
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("history -r");
+            waitForPrompt(h, "/");
+            h.enter("history 4");
+            h.waitFor("the other shell's commands", x -> x.screen().contains(
+                "   12  history\n   13  clear\n   14  history -r\n   15  history 4\n/ $"));
+
+            h.enter("history -cw");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("only the commands since", x -> x.screen().contains("/ $ cat /.bash_history\nclear\ncat /.bash_history\n/ $"));
+        }
+    }
+
+    /** bash.historyFileSize trims the file when a shell starts, bash.historySize bounds the shell's own history. */
+    @Test
+    void bash_history_sizes() {
+        var mount = programs()
+            .addFile(".bash_history", "echo 1\necho 2\necho 3\necho 4\necho 5\n")
+            .addFile("etc/bash.json", "{\"historyFileSize\": 3, \"historySize\": 2}");
+        try (var h = TerminalHarness.boot(mount)) {
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("the trimmed file", x -> x.screen().contains("echo 3\necho 4\necho 5\nclear\ncat /.bash_history\n/ $"));
+            h.enter("history");
+            h.waitFor("two entries", x -> x.screen().contains("    1  cat /.bash_history\n    2  history\n/ $"));
+        }
+    }
+
+    /** With an empty HISTFILE the history stays in memory. */
+    @Test
+    void bash_history_without_a_file() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h, "/");
+            h.enter("export HISTFILE=");
+            waitForPrompt(h, "/");
+            h.enter("bash");
+            waitForPrompt(h, "/");
+            h.enter("echo inner");
+            waitForPrompt(h, "/");
+            h.enter("exit");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("only the outer shell's commands", x -> x.screen().contains("export HISTFILE=\nbash\nclear\ncat /.bash_history\n/ $"));
+        }
+    }
+
     /** The config keys of bash (#69): aliases and hidden names in completion take effect without a restart. */
     @Test
     void bash_config_aliases_and_hidden_completion() {
