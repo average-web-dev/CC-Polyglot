@@ -122,7 +122,9 @@ class GraalJSRomTest {
         }, 60);
 
         var graal = new MemoryMount().addFile("test.mjs", MODULES + GRAALJS_LOADER + SHAPES);
-        ComputerBootstrap.runGraal(graal, 60);
+        // The first GraalJS computer of a test JVM loads every ROM module cold, interpreted and under the coverage agent:
+        // 7.5 s on two local cores, later runs 0.5 s; a slow Windows runner once needed more than 60 s.
+        ComputerBootstrap.runGraal(graal, 180);
 
         var expected = read(rhino);
         var actual = read(graal);

@@ -1988,6 +1988,18 @@ night run (2026-12-09), to review** — each the recommended option:
   emitter listens (`GraalJSMachine.othersListen`), as on Rhino; an uncloneable value then throws only when it would
   be sent. Same process: a small object 45 → 20 µs, a 1 KiB object 0.6 ms → 7 µs per emit
   (`crossing_processes_and_the_host`; test `GraalJSProcessTest.events_no_other_process_listens_to_are_not_copied`).
+- **Test teardown on Windows** (CI run 48234752790, attempt 1: `GraalJSRomTest` "Failed to shutdown
+  ComputerContext in time"; the rerun passed). Three findings:
+  - The failure was not the shutdown: the GraalJS computer had not finished within the test's 60 s (62 s between the
+    log lines), `ComputerBootstrap` failed with "Did not correctly [shutdown]", and `ensureClosed` in its `finally`
+    then threw over that failure. Now the test's own failure is reported (the teardown only logs then).
+  - `ComputerThread.stop` never signalled its `shutdown` condition when the last worker ended (upstream code), so
+    every stop waited its whole timeout: each `ComputerBootstrap` test spent 1 s in teardown. `workerFinished` signals
+    it now; the teardown waits up to 5 s and returns as soon as the workers end (~20 ms).
+  - Why the computer took that long: not reproduced. 30 runs in a row on two pinned cores (`taskset`), with the
+    coverage agent, never hung: the first (cold JVM, every ROM module interpreted and instrumented) took 7.5 s, the
+    others 0.5–1.5 s. A slow Windows runner with a cold JVM is the likely cause; the GraalJS part now gets 180 s, and
+    a future failure there shows the screen instead of the teardown error.
 - **`require` of an ES module that throws throws**, each time (`a_module_that_throws_fails_each_require_of_it`
   re-enabled). `js.esm-eval-returns-exports` is now off: `importSync`'s wrapper (`import * as ns from …; export { ns };
   ns;`) returns its last expression, and the nested `Context.eval` throws the module's error synchronously. GraalJS
