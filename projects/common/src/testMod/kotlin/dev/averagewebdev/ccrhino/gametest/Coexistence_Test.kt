@@ -8,6 +8,7 @@ import com.google.gson.JsonParser
 import com.mojang.serialization.JsonOps
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI
 import dev.averagewebdev.ccrhino.gametest.api.Structures
+import dev.averagewebdev.ccrhino.gametest.api.Timeouts
 import dev.averagewebdev.ccrhino.gametest.api.sequence
 import dev.averagewebdev.ccrhino.gametest.api.thenComputerOk
 import dev.averagewebdev.ccrhino.shared.ModRegistry
@@ -51,7 +52,7 @@ class Coexistence_Test {
     /**
      * Both mods' computers, with the same id, run in one world and keep their files apart.
      */
-    @GameTest(batch = BATCH)
+    @GameTest(batch = BATCH, timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Both_computers_run(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             assertBlockEntityOf(helper, BlockPos(1, 2, 2), CCRhinoAPI.MOD_ID)
@@ -60,6 +61,9 @@ class Coexistence_Test {
         thenComputerOk()
         thenWaitUntil {
             if (!Files.exists(computerDir(helper.level, CC_TWEAKED, 0).resolve("ran.txt"))) {
+                // The test server ticks as fast as it can once our computers are idle (GameTestServerMixin), while
+                // CC: Tweaked's computer runs in real time: pace the wait, or the timeout passes before it boots.
+                Thread.sleep(MS_PER_TICK)
                 throw GameTestAssertException("CC: Tweaked's computer has not run yet")
             }
         }
@@ -135,6 +139,7 @@ class Coexistence_Test {
 
     companion object {
         private const val BATCH = "coexistence"
+        private const val MS_PER_TICK = 50L
         private const val CC_TWEAKED = "computercraft"
 
         /** The items whose base recipe CC: Tweaked has too: they have conversion recipes. */
