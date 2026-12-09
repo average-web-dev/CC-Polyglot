@@ -168,6 +168,12 @@ export class WriteStream implements TtyWriteStream {
         return rgb === undefined ? undefined : Color.from(rgb);
     }
 
+    /** CC extension: whether the device showing this TTY has a display to draw on directly (openFramebuffer()). */
+    hasFramebuffer(): boolean { return this.#tty.hasFramebuffer(); }
+
+    /** CC extension: take the display of the device showing this TTY for direct drawing (#91). */
+    openFramebuffer(): Framebuffer { return this.#tty.openFramebuffer(); }
+
     on(event: string, listener: Listener): this {
         if (event === RESIZE) this.#addResize(listener, false); else this.#local.add(event, listener);
         return this;
@@ -387,6 +393,12 @@ export class TTY {
 
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined { return this.handle.getCursorColumn(); }
+
+    /** Whether the device showing this TTY has a display to draw on directly (a screen console, a monitor). */
+    hasFramebuffer(): boolean { return this.handle.hasFramebuffer(); }
+
+    /** Take the display of the device showing this TTY for direct drawing (#91); see Framebuffer. */
+    openFramebuffer(): Framebuffer { return this.handle.openFramebuffer(); }
 }
 
 /**

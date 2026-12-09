@@ -214,6 +214,95 @@ class ScreenTest {
         assertFalse(display.getMouseReporting());
     }
 
+    // ── Framebuffer (#91) ────────────────────────────────────────────────────────
+
+    @Test
+    void a_framebuffer_hides_the_tty_until_it_is_closed() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        console.tty().stdout().write("shell");
+        assertEquals("shell     ", line(0));
+
+        var framebuffer = console.tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        assertNull(console.tty().openFramebuffer(), "one holder at a time");
+        assertEquals("          ", line(0), "the framebuffer starts blank");
+        assertFalse(display.getCursorBlink(), "no cursor");
+
+        framebuffer.blit(-1, 0, "xab", "012", "fed");
+        framebuffer.fill(8, 1, 5, 9, 'z', '1', 'e');
+        console.tty().stdout().write("\r\nmeanwhile");
+        assertEquals("ab        ", line(0), "clipped on the left");
+        assertEquals("12", display.getTextColourLine(0).toString().substring(0, 2));
+        assertEquals("ed", display.getBackgroundColourLine(0).toString().substring(0, 2));
+        assertEquals("        zz", line(1), "TTY output is not shown");
+        assertEquals("        zz", line(2));
+
+        framebuffer.close();
+        assertTrue(framebuffer.isClosed());
+        assertEquals("shell     ", line(0), "the TTY shows what it rendered meanwhile");
+        assertEquals("meanwhile ", line(1));
+        framebuffer.blit(0, 0, "x", "0", "f");
+        assertEquals("shell     ", line(0), "a closed framebuffer draws nothing");
+        assertNotNull(console.tty().openFramebuffer(), "free again");
+    }
+
+    @Test
+    void a_framebuffer_has_its_own_palette() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        var red = 15 - TerminalEmulator.RED;
+        var framebuffer = console.tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        assertEquals(0xcc4c4c, framebuffer.paletteColour(red), "starts with the TTY's");
+        framebuffer.setPaletteColour(red, 0x102030);
+        screen.tick();
+        assertEquals(0x102030, display.getPalette().getRenderColours(red) & 0xffffff);
+        assertEquals(0xcc4c4c, console.tty().paletteColour(red), "the TTY's palette is unchanged");
+        framebuffer.close();
+        assertEquals(0xcc4c4c, display.getPalette().getRenderColours(red) & 0xffffff);
+    }
+
+    @Test
+    void a_framebuffer_belongs_to_its_console() {
+        screen.activate();
+        var framebuffer = screen.consoles().get(0).tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        framebuffer.blit(0, 0, "fb", "00", "ff");
+        screen.consoles().get(1).tty().stdout().write("one");
+        assertEquals("fb        ", line(0));
+        assertTrue(screen.show(1));
+        assertEquals("one       ", line(0));
+        assertTrue(screen.show(0));
+        assertEquals("fb        ", line(0), "shown again with its console");
+
+        framebuffer.setShown(false);
+        assertEquals("          ", line(0), "the TTY while the holder is stopped");
+        framebuffer.setShown(true);
+        assertEquals("fb        ", line(0));
+
+        screen.reset();
+        assertTrue(framebuffer.isClosed(), "a reboot closes it");
+    }
+
+    @Test
+    void a_framebuffer_takes_the_scrollback_keys_away() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        assertNotNull(console.tty().openFramebuffer());
+        shift(screen, KEY_UP);
+        assertEquals(0, console.scrollOffset());
+        assertFalse(readAll(console.tty().stdin()).isEmpty(), "the program gets the key");
+    }
+
+    @Test
+    void a_virtual_tty_has_no_framebuffer() {
+        var tty = new Tty(10, 3);
+        assertFalse(tty.hasFramebuffer());
+        assertNull(tty.openFramebuffer());
+    }
+
     // ── Scrollback ───────────────────────────────────────────────────────────────
 
     /** A screen of 10×4 whose consoles keep 20 rows, showing rows 0–9 written to console 0 (6–9 on screen). */

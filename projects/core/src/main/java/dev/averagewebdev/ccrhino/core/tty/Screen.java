@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccrhino.core.tty;
 
 import dev.averagewebdev.ccrhino.core.CoreConfig;
-import dev.averagewebdev.ccrhino.core.terminal.Palette;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 
 import org.jspecify.annotations.Nullable;
@@ -63,7 +62,7 @@ public final class Screen {
     private @Nullable IntConsumer onSuspend;
 
     /** One virtual console: a TTY and the emulator rendering it into an off-screen buffer. */
-    public final class Console {
+    public final class Console implements Framebuffer.Host {
         private final int index;
         private final Tty tty;
         private final Terminal buffer;
@@ -74,6 +73,10 @@ public final class Screen {
         private long scrolledOffSeen;
         /** Whether the console rendered something since it was last copied onto the display. */
         private volatile boolean dirty;
+        /** The framebuffer a program holds on this console, or {@code null}. Guarded by the screen. */
+        private @Nullable Framebuffer framebuffer;
+        /** Whether the framebuffer is shown (not while its holder is stopped). Guarded by the screen. */
+        private boolean framebufferShown;
 
         private Console(int index) {
             this.index = index;
@@ -85,6 +88,7 @@ public final class Screen {
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
             tty.setModeSource(emulator::modes);
+            tty.setFramebufferSource(this::openFramebuffer);
             tty.setOnInterrupt(() -> interrupted(tty.id()));
             tty.setOnSuspend(() -> suspended(tty.id()));
             tty.attach(text -> {
@@ -112,6 +116,59 @@ public final class Screen {
         /** The off-screen buffer this console renders into. */
         public Terminal buffer() {
             return buffer;
+        }
+
+        /**
+         * Take this console's display for a framebuffer, which is shown instead of the TTY from now on (#91).
+         *
+         * @return The framebuffer, or {@code null} if a program holds one already.
+         */
+        public @Nullable Framebuffer openFramebuffer() {
+            synchronized (Screen.this) {
+                if (framebuffer != null) return null;
+                Framebuffer created;
+                synchronized (buffer) {
+                    created = new Framebuffer(
+                        buffer.getWidth(), buffer.getHeight(), buffer.isColour(), buffer.getPalette(), this
+                    );
+                }
+                framebuffer = created;
+                framebufferShown = true;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+                return created;
+            }
+        }
+
+        /** The framebuffer a program holds on this console, or {@code null}. */
+        public @Nullable Framebuffer framebuffer() {
+            synchronized (Screen.this) {
+                return framebuffer;
+            }
+        }
+
+        @Override
+        public void close(Framebuffer framebuffer) {
+            synchronized (Screen.this) {
+                if (this.framebuffer != framebuffer) return;
+                framebuffer.markClosed();
+                this.framebuffer = null;
+                framebufferShown = false;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+            }
+        }
+
+        @Override
+        public void setShown(Framebuffer framebuffer, boolean shown) {
+            synchronized (Screen.this) {
+                if (this.framebuffer != framebuffer || framebufferShown == shown) return;
+                framebufferShown = shown;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+            }
+        }
+
+        @Override
+        public void changed(Framebuffer framebuffer) {
+            dirty = true;
         }
 
         /** How many rows the view of this console is scrolled back into its scrollback (0: at the bottom). */
@@ -154,6 +211,9 @@ public final class Screen {
 
     /** Recreate the consoles (the computer turned on, rebooted or shut down) and deactivate the screen. */
     public synchronized void reset() {
+        for (var console : consoles) {
+            if (console.framebuffer != null) console.framebuffer.markClosed();
+        }
         var list = new ArrayList<Console>(consoleCount);
         for (var i = 0; i < consoleCount; i++) list.add(new Console(i));
         consoles = List.copyOf(list);
@@ -330,7 +390,8 @@ public final class Screen {
             var console = consoles.get(visible);
             var emulator = console.emulator;
             tty = console.tty;
-            if (kind == InputEncoder.Mouse.SCROLL && emulator.mouseMode() == TerminalEmulator.MouseMode.NONE) {
+            if (kind == InputEncoder.Mouse.SCROLL && emulator.mouseMode() == TerminalEmulator.MouseMode.NONE
+                && !showsFramebuffer(console)) {
                 // The wheel belongs to the terminal: it scrolls back, or on the alternate screen sends cursor keys.
                 if (!emulator.alternateScreen()) {
                     scrollView(console, -button * WHEEL_ROWS);
@@ -352,7 +413,7 @@ public final class Screen {
      * PageUp / PageDown, Up / Down, Home / End, on the normal screen of a console with a scrollback.
      */
     private int scrollRows(Console console, int key) {
-        if (!encoder.isShift() || encoder.isCtrl() || encoder.isAlt()) return 0;
+        if (!encoder.isShift() || encoder.isCtrl() || encoder.isAlt() || showsFramebuffer(console)) return 0;
         var emulator = console.emulator;
         if (emulator.scrollbackLimit() == 0 || emulator.alternateScreen()) return 0;
         var page = Math.max(1, console.buffer.getHeight() / 2);
@@ -365,6 +426,11 @@ public final class Screen {
             case KEY_END -> -Integer.MAX_VALUE;
             default -> 0;
         };
+    }
+
+    /** Whether a console shows a framebuffer, which has no scrollback. Called with the screen's lock held. */
+    private static boolean showsFramebuffer(Console console) {
+        return console.framebuffer != null && console.framebufferShown;
     }
 
     /** Scroll a console's view back by {@code rows} (forward if negative), within its scrollback. */
@@ -419,6 +485,11 @@ public final class Screen {
     /** Show a console on the display, scrolled back as its view is. Called with the screen's lock held. */
     private void copyToDisplay(Console console) {
         console.dirty = false;
+        var framebuffer = console.framebuffer;
+        if (framebuffer != null && console.framebufferShown) {
+            copyFramebuffer(console, framebuffer);
+            return;
+        }
         var buffer = console.buffer;
         var emulator = console.emulator;
         // The emulator's lock first, as when it renders: so the scrollback and the rows below it fit together.
@@ -464,14 +535,14 @@ public final class Screen {
         display.setMouseReporting(buffer.getMouseReporting());
         display.setTextColour(buffer.getTextColour());
         display.setBackgroundColour(buffer.getBackgroundColour());
-        synchronized (display) {
-            var palette = display.getPalette();
-            for (var i = 0; i < Palette.PALETTE_SIZE; i++) {
-                var rgb = buffer.getPalette().getColour(i);
-                palette.setColour(i, rgb[0], rgb[1], rgb[2]);
-            }
-        }
+        DisplayCopy.copyPalette(buffer, display);
         display.setChanged();
+    }
+
+    /** Show a framebuffer: its cells and palette, no cursor; mouse reports as the TTY's program asked for them. */
+    private void copyFramebuffer(Console console, Framebuffer framebuffer) {
+        display.setMouseReporting(console.buffer.getMouseReporting());
+        DisplayCopy.copy(framebuffer.grid(), display, false);
     }
 
     /** A row of a scrollback at the display's width (a row is as wide as the console was then). */

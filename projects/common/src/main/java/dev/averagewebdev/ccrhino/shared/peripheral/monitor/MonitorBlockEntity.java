@@ -147,6 +147,7 @@ public class MonitorBlockEntity extends BlockEntity {
                 c.queueEvent(new CoreEvents.TtyResize(tty));
             });
         }
+        serverMonitor.tick();
         if (serverMonitor.pollTerminalChanged()) MonitorWatcher.enqueue(this);
     }
 

@@ -6,10 +6,13 @@ package dev.averagewebdev.ccrhino.core.apis.tty;
 
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.tty.Tty;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -26,6 +29,7 @@ public final class TtyHandle {
     private final PipeHandle stdout;
     private final PipeHandle stderr;
     private final boolean resizable;
+    private final @Nullable IAPIEnvironment environment;
 
     /**
      * @param queue     Queues an event on the computer using this TTY (to wake blocked reads).
@@ -33,6 +37,18 @@ public final class TtyHandle {
      * @param resizable Whether scripts may change the size (a virtual TTY), or the device decides it.
      */
     public TtyHandle(Consumer<Record> queue, Tty tty, boolean resizable) {
+        this(queue, tty, resizable, null);
+    }
+
+    /**
+     * @param queue       Queues an event on the computer using this TTY (to wake blocked reads).
+     * @param tty         The TTY.
+     * @param resizable   Whether scripts may change the size (a virtual TTY), or the device decides it.
+     * @param environment The computer using this TTY, whose processes may open its framebuffer ({@code null}: any
+     *                    caller, as the root).
+     */
+    public TtyHandle(Consumer<Record> queue, Tty tty, boolean resizable, @Nullable IAPIEnvironment environment) {
+        this.environment = environment;
         this.queue = queue;
         this.tty = tty;
         this.resizable = resizable;
@@ -191,6 +207,46 @@ public final class TtyHandle {
     @ScriptFunction
     public boolean isResizable() {
         return resizable;
+    }
+
+    /**
+     * Whether the device showing this TTY has a display a program can draw on directly ({@link #openFramebuffer()}):
+     * screen consoles and monitors do, virtual TTYs do not.
+     *
+     * @return Whether there is a framebuffer.
+     */
+    @ScriptFunction
+    public boolean hasFramebuffer() {
+        return tty.hasFramebuffer();
+    }
+
+    /**
+     * Take the display of the device showing this TTY for direct drawing (#91), until the framebuffer is closed or the
+     * calling process ends. While a session controls the TTY, only a process of its foreground group may take it.
+     *
+     * @return The framebuffer.
+     * @throws ScriptException {@code ENODEV} for a TTY without a display, {@code EPERM} for a process outside the
+     *                         foreground group, {@code EBUSY} if a program holds the display already.
+     */
+    @ScriptFunction
+    public FramebufferHandle openFramebuffer() throws ScriptException {
+        if (!tty.hasFramebuffer()) throw error("ENODEV", "no such device, this TTY has no display");
+        var kernel = environment == null ? null : environment.kernel();
+        var caller = environment == null ? Kernel.ROOT : environment.callingProcess();
+        if (kernel != null && caller != Kernel.ROOT) {
+            var foreground = kernel.foreground(tty.id());
+            var process = kernel.process(caller);
+            if (foreground != null && (process == null || process.pgid() != foreground)) {
+                throw error("EPERM", "operation not permitted, only the foreground job may take the display");
+            }
+        }
+        var framebuffer = tty.openFramebuffer();
+        if (framebuffer == null) throw error("EBUSY", "resource busy or locked, the display is in use");
+        return new FramebufferHandle(framebuffer, kernel, caller);
+    }
+
+    private static ScriptException error(String code, String message) {
+        return new ScriptException(code + ": " + message, Map.of("code", code));
     }
 
     /**

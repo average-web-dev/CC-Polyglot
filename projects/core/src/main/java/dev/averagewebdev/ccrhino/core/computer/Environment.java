@@ -11,6 +11,7 @@ import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccrhino.core.engine.MachineTimers;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import dev.averagewebdev.ccrhino.core.tty.Screen;
@@ -96,6 +97,11 @@ public final class Environment implements IAPIEnvironment, MachineTimers {
     @Override
     public int callingProcess() {
         return computer.callingProcess();
+    }
+
+    @Override
+    public @Nullable Kernel kernel() {
+        return computer.kernel();
     }
 
     @Override

@@ -40,6 +40,7 @@ public final class Tty {
     private @Nullable IntSupplier column;
     private @Nullable Supplier<String> modes;
     private @Nullable IntUnaryOperator palette;
+    private @Nullable Supplier<@Nullable Framebuffer> framebuffer;
 
     /**
      * A TTY for a colour device (or a virtual one).
@@ -193,6 +194,29 @@ public final class Tty {
             palette = this.palette;
         }
         return palette == null ? -1 : palette.applyAsInt(index);
+    }
+
+    /** Where the attached device hands out its {@link Framebuffer} ({@code null}: it has none). */
+    public synchronized void setFramebufferSource(@Nullable Supplier<@Nullable Framebuffer> framebuffer) {
+        this.framebuffer = framebuffer;
+    }
+
+    /** Whether the attached device has a display a program can draw on directly ({@link #openFramebuffer()}). */
+    public synchronized boolean hasFramebuffer() {
+        return framebuffer != null;
+    }
+
+    /**
+     * Take the display of the attached device for a framebuffer (#91).
+     *
+     * @return The framebuffer, or {@code null} if a program holds it already or there is no display (a virtual TTY).
+     */
+    public @Nullable Framebuffer openFramebuffer() {
+        Supplier<@Nullable Framebuffer> framebuffer;
+        synchronized (this) {
+            framebuffer = this.framebuffer;
+        }
+        return framebuffer == null ? null : framebuffer.get();
     }
 
     /** Called when the size changes. */

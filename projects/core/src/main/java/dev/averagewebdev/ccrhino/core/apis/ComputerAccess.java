@@ -28,6 +28,11 @@ public abstract class ComputerAccess implements IComputerAccess {
         this.environment = environment;
     }
 
+    /** The computer this access belongs to, for core code that peripherals hand it to (a monitor's TTY). */
+    public IAPIEnvironment environment() {
+        return environment;
+    }
+
     public void unmountAll() {
         var fileSystem = environment.getFileSystem();
         if (!mounts.isEmpty()) {
