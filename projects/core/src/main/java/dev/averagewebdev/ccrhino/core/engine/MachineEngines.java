@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /**
  * The JS engines a computer can run on: {@code graaljs} (Phase 18.2: a GraalJS context per process, see
- * {@code GraalJSMachine}), the only one since Rhino left (Phase 18.7b). The name {@code rhino} (a server's
+ * {@code GraalJSMachine}), the only one since Rhino left (Phase 18.7). The name {@code rhino} (a server's
  * {@code default_engine}, {@value #PROPERTY}, a computer's choice) is ignored with a warning: such a computer boots
  * GraalJS. Phase 19 replaces the engine choice with the operating system's ({@code os}).
  */
@@ -25,17 +25,11 @@ public final class MachineEngines {
     /** The system property naming the engine. */
     public static final String PROPERTY = "cc-rhino.engine";
 
-    /**
-     * Mozilla Rhino, one context for every process of a computer. No longer selectable; only tests reach it
-     * ({@link #rhinoForTests()}) until 18.7c removes it.
-     */
+    /** The name of Mozilla Rhino, removed in Phase 18.7: a computer or server that still names it boots GraalJS. */
     public static final String RHINO = "rhino";
 
     /** GraalJS, a context and a virtual thread per process. */
     public static final String GRAALJS = "graaljs";
-
-    /** The directory of Rhino's build of the bios and ROM (CommonJS, lowered by babel-preset-rhino). */
-    public static final String RHINO_ROM = "js";
 
     /** The directory of GraalJS's build of the bios and ROM (native ES modules, types stripped only; Phase 18.4). */
     public static final String GRAALJS_ROM = "js-graal";
@@ -108,10 +102,5 @@ public final class MachineEngines {
                 return GRAALJS_FACTORY;
             }
         }
-    }
-
-    /** Rhino's machine, for the tests that still run on it ({@code -PtestEngine=rhino}) until 18.7c removes it. */
-    public static IMachine.Factory rhinoForTests() {
-        return JSMachine::new;
     }
 }

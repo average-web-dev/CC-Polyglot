@@ -5,11 +5,8 @@
 package dev.averagewebdev.ccrhino.core.kernel;
 
 /**
- * The engine's side of one process: how the {@link Kernel} delivers what it decided. The kernel calls these from
- * inside the engine (on Rhino while the computer's context is entered), never concurrently for one computer.
- * <p>
- * On Rhino ({@code RhinoProcess}) a process is a job's thread tree in the computer's single context; on GraalJS
- * (Phase 18.2) it will be a context of its own on a virtual thread.
+ * The engine's side of one process: how the {@link Kernel} delivers what it decided, never concurrently for one
+ * computer. On GraalJS (Phase 18.2) a process is a context of its own on a virtual thread ({@code GraalProcess}).
  */
 public interface ProcessRuntime {
     /**

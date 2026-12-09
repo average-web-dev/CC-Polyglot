@@ -631,20 +631,32 @@ export class Miner {
         }
         let tunnel = entrance(this.pattern, state.tunnel);
         if (state.frames.length <= 1 && x === tunnel.x && y === tunnel.y) {
+            // Until the turtle gets there, `reach` is still the previous tunnel's.
+            let reach = this.reachedTunnel() ? state.reach : 0;
             if (z >= 1) air.add(2);
-            if (z + 1 <= state.reach) air.add(0);
+            if (z + 1 <= reach) air.add(0);
             else if (state.phase === 'dig' || state.phase === 'toTunnel') rock.add(0);
         }
         if (x === 0 && y === 0 && z === 0) hard.add(2); // the chest
         return { air, rock, hard };
     }
 
+    /**
+     * Whether the turtle got to the current tunnel: not on the way to it, nor once it is done (`tunnel` then counts the
+     * next one, also on the way home and while paused before it).
+     */
+    private reachedTunnel(): boolean {
+        let { phase, after, resumeAt } = this.state;
+        let next = phase === 'paused' ? resumeAt : phase;
+        if (next === 'home') next = after;
+        return next === 'dig' || next === 'back' || next === 'tripBack';
+    }
+
     /** How far the base row of `band` is surely dug (the x of its farthest tunnel reached so far). */
     private galleryEnd(band: number): number {
         let { width } = this.pattern;
         let first = band * width;
-        // The current tunnel counts once the turtle got there (not on the way to it).
-        let reached = this.state.phase === 'toTunnel' ? this.state.tunnel - 1 : this.state.tunnel;
+        let reached = this.reachedTunnel() ? this.state.tunnel : this.state.tunnel - 1;
         let last = Math.min(reached, first + width - 1);
         let end = 0;
         for (let index = first; index <= last; index++) end = Math.max(end, entrance(this.pattern, index).x);

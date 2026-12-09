@@ -23,7 +23,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Java ⇄ JS values of one GraalJS process, with the rules of {@code JSValues} (Rhino): numbers as {@link Long} when
+ * Java ⇄ JS values of one GraalJS process, with the rules Rhino had: numbers as {@link Long} when
  * integral else {@link Double}, arrays as {@link ArrayTable}, objects as {@link JSTable} (own enumerable data
  * properties only, so no user code runs), binary data as a read-only {@link ByteBuffer} copy. Back: binary data as a
  * {@code Uint8Array}, records and maps as objects, collections as arrays, objects with script methods as plain JS

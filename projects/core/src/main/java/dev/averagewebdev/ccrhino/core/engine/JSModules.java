@@ -12,8 +12,7 @@ import java.util.function.Predicate;
 
 /**
  * The rules of the JavaScript module loaders that do not depend on the engine: the ROM core modules and the hardware
- * modules. Rhino's {@link JSRequire} and the GraalJS binding's loader both use them, so the two engines resolve the
- * same ids the same way. The native modules ({@code internal/<name>}) are every module's to require (Phase 18.3
+ * modules, used by the GraalJS binding's loader (Rhino's loader shared them until Phase 18.7c). The native modules ({@code internal/<name>}) are every module's to require (Phase 18.3
  * dropped the rule of #78); native functions check the calling process's rights instead.
  */
 public final class JSModules {

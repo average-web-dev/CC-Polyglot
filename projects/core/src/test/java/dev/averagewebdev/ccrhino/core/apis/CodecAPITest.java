@@ -85,7 +85,6 @@ class CodecAPITest {
 
     @Test
     void workInsideAsyncCode() {
-        ComputerBootstrap.assumeTopLevelAwait();
         run("""
             var async = require('async');
             var codec = requireInternal('internal/codec');

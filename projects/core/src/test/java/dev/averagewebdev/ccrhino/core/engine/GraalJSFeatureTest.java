@@ -26,12 +26,10 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Phase 18.4 — the JavaScript the ROM relies on, which GraalJS runs natively: the GraalJS build
  * ({@code src/build/babel-preset-graaljs}) only strips the TypeScript types and emits native ES modules, with no
- * lowering and no runtime helper. The counterpart of {@link JSRhinoFeatureTest}, which pins what Rhino needs lowered
- * (until Rhino leaves in 18.7).
+ * lowering and no runtime helper.
  *
  * <p>{@link #nativeSupport()} runs plain JS snippets as ES modules on a GraalJS machine. {@link #compiled(String)} runs
- * the TypeScript fixtures under {@code src/test/ts/features/} as GraalJS's build compiled them (the same fixtures
- * {@link JSRhinoFeatureTest} runs lowered), and {@link #nothing_is_lowered()} checks that the output kept the syntax.
+ * the TypeScript fixtures under {@code src/test/ts/features/} as GraalJS's build compiled them, and {@link #nothing_is_lowered()} checks that the output kept the syntax.
  */
 class GraalJSFeatureTest {
     private record Feature(String name, String expected, String body) {
@@ -130,7 +128,7 @@ class GraalJSFeatureTest {
             .api(rec, rec.methods())
             .fileSystem(new FileSystem("hdd", mount))
             .bios("import('/main.mjs').catch(e => require('probe').record('import failed: ' + e));")
-            .buildGraal();
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());

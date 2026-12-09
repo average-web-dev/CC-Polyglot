@@ -5,7 +5,7 @@
 package dev.averagewebdev.ccrhino.core.engine;
 
 /**
- * The computer's game-tick timers, as used by the JS timers ({@code setTimeout} &amp; co., see {@link JSTimers}).
+ * The computer's game-tick timers, as used by the JS timers ({@code setTimeout} &amp; co., the timers of {@code internal/loop}).
  *
  * <p>These are the same timers as {@code system.startTimer}: a timer started for {@code n} ticks queues a
  * {@code timer} event carrying its {@linkplain Started#id() id} {@code n} game ticks later. Unlike

@@ -8,9 +8,6 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -25,16 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Conversion of values between JS and Java ({@link JSValues}): arrays round-trip as arrays (#26), and cyclic, deeply
+ * Conversion of values between JS and Java ({@code GraalValues}): arrays round-trip as arrays (#26), and cyclic, deeply
  * nested or getter-bearing objects are rejected or handled without overflowing the Java stack (#20), and binary data
  * crosses as {@code Uint8Array} ⇄ {@link ByteBuffer} / {@code byte[]} (#66).
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSValuesTest {
-    @Parameter
-    String engine;
-
     /** Run a bios with the {@code probe} recorder and an {@code echo} module, asserting it finishes without error. */
     private List<Object> run(String bios) throws Exception {
         return run(bios, Map.of());
@@ -49,7 +41,7 @@ class JSValuesTest {
             .api(rec, rec.methods())
             .api("echo", echo)
             .bios("var probe = require('probe'); var e = require('echo');\n" + bios)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
@@ -301,7 +293,7 @@ class JSValuesTest {
             try { e.bytes(42); probe.record('no error'); } catch (err) { probe.record(String(err.message)); }
             """, BYTES);
         assertArrayEquals(new byte[]{ -1, 127, -128 }, bytesOf(values.get(0)));
-        // Little-endian, as in every JS engine (JSMachine enables it in Rhino).
+        // Little-endian, as in every JS engine.
         assertArrayEquals(new byte[]{ 1, 2 }, bytesOf(values.get(1)));
         assertArrayEquals(new byte[]{ 2, 3 }, bytesOf(values.get(2)));
         assertArrayEquals(new byte[]{ 5, 6 }, bytesOf(values.get(3)));

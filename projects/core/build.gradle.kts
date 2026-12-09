@@ -39,7 +39,7 @@ val tsCompiler = files(
 )
 
 // Babel's runtime helpers, generated from @babel/helpers, which the engine provides as its native `babel-helpers`
-// module (JSBabelHelpers).
+// module (GraalJSBinding, for CommonJS compiled for Rhino; 18.7d removes it).
 val generateBabelHelpers by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     group = LifecycleBasePlugin.BUILD_GROUP
     description = "Generate the engine's babel-helpers module from @babel/helpers"
@@ -99,8 +99,6 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 
 dependencies {
     api(project(":core-api"))
-    // Rhino: no longer selectable (18.7b), only the tests reach it until 18.7c removes it.
-    implementation(libs.rhino)
     // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
     // bundle it and GraalJSLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
     // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
@@ -146,9 +144,6 @@ tasks.processTestResources {
 
 tasks.test {
     systemProperty("cct.test-files", layout.buildDirectory.dir("tmp/testFiles").getAbsolutePath())
-    // The engine of the tests that boot a computer (Phase 18.7a): GraalJS. `-PtestEngine=rhino` runs the TerminalHarness
-    // suites and the plain-JS ComputerBootstrap tests on Rhino instead, to check a ROM change there until 18.7c.
-    systemProperty("cc-rhino.test-engine", providers.gradleProperty("testEngine").getOrElse("graaljs"))
 }
 
 cct.linters(minecraft = false, loader = null)

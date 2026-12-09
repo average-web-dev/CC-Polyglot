@@ -5,9 +5,6 @@
 package dev.averagewebdev.ccrhino.core.engine;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -15,16 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * Phase 8.2 — verifies the {@link JSEventEmitter} bridge: JS registers listeners via {@code os.on/once/off}
- * (the emitter is attached to the {@code os} native module) and Java-side {@link JSMachine#handleEvent} dispatches
- * events to them with converted arguments.
+ * Phase 8.2 — verifies the event bridge: JS registers listeners via {@code internal/events}' {@code on/once/off} and
+ * Java-side {@link IMachine#handleEvent} dispatches events to them with converted arguments.
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSEventBridgeTest {
-    @Parameter
-    String engine;
-
     /** {@code os.on("foo", cb)} then firing {@code "foo"} from Java invokes the callback with the event argument. */
     @Test
     void on_listener_receives_event_argument() throws Exception {
@@ -37,7 +28,7 @@ class JSEventBridgeTest {
                 var probe = require('probe');
                 events.on("foo", function (v) { probe.record(v); });
                 """)
-            .build(engine);
+            .build();
         try {
             assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
             assertEquals(List.of(), rec.values, "listener must not fire before the event");
@@ -62,7 +53,7 @@ class JSEventBridgeTest {
                 var probe = require('probe');
                 events.once("tick", function (v) { probe.record(v); });
                 """)
-            .build(engine);
+            .build();
         try {
             machine.handleEvent(null, null);
             machine.handleEvent("tick", new Object[]{ "a" });
@@ -87,7 +78,7 @@ class JSEventBridgeTest {
                 events.on("ping", cb);
                 events.off("ping", cb);
                 """)
-            .build(engine);
+            .build();
         try {
             machine.handleEvent(null, null);
             machine.handleEvent("ping", new Object[]{ "x" });

@@ -2304,8 +2304,59 @@ with the user: a server command and a program on the computer):
     for Rhino; the "exports object on Rhino" / lazy re-export comments in `path`, `peripheral`, `service`, `rednet`,
     `system`, `dns`, `util`, `readline`, `timers`; `JSModules` still lists `async` as a ROM core module (fine: it has
     `run`).
-- [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
-  continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.
+- [x] **18.7c — Rhino's Java side is gone** (the Rhino machine, the continuation code, the Rhino fork dependency and
+  the `rhinoGit` build setting).
+  - **Removed (main):** `JSMachine` (with its context factory), `RhinoProcess`, `EventLoop`, `Waiter`, `Strand`,
+    `JSMethodBridge`, `JSCallShim`, `JSScheduler`, `JSThread`, `JSParallel`, `JSTaskGroup` (`internal/parallel`),
+    `JSKernelModule`, `JSLoopModule`, `JSTimers`, `JSRequire`, `JSValues`, `JSArguments`, `JSObjects`, `JSErrors`,
+    `JSAbort`, `JSAPIBuilder`, `JSPromises` (Rhino's `tslib` and `internal/async`), `JSEventEmitter` (`fireNow`),
+    `JSBabelHelpers` and `core/apis/EventsAPI`. About 8,800 lines of Java.
+    - `MachineEngines.rhinoForTests` and `RHINO_ROM`; `IMachine.Factory`'s defaults name GraalJS. `RHINO` stays as
+      the removed engine's name: a stored or configured `rhino` still boots GraalJS with a warning (18.7b).
+    - `GraalKernelModule`'s `engine()`; `Kernel.signalsHandled()` (only Rhino asked).
+    - The server option `js_max_stack_depth` (Rhino's interpreter frames; GraalJS is bounded by the thread stack):
+      `CoreConfig`, `ConfigSpec`, the language entry, the guides.
+    - Build: the Rhino dependency (`libs.rhino`, core, the Forge jar-in-jar, the Fabric bundle), `rhinoGit` /
+      `rhinoBranch` in `gradle.properties` and the source dependency / `-PrhinoDir` substitution in
+      `settings.gradle.kts`, `-PtestEngine` and `cc-rhino.test-engine`. The jars carry GraalJS only.
+  - **Kept and moved:** `JSModules` (ROM core modules, hardware gate; used by `GraalJSBinding`), `JSTable` /
+    `ArrayTable` (`GraalValues`), `MachineEnvironment` / `MachineResult` / `MachineTimers` / `IMachine`. `IMachine.ownsThreads()`
+    stays `false` by default for the test machines (`MockMachine`, `KotlinMachine`), which run on the caller's thread.
+    - `internal/events` is typed by hand (`types/internal_events.d.ts`, `EventsAPI` / `EventsAPIPromises`): its
+      generated declaration came from Rhino's `EventsAPI`. On GraalJS only `emit` of `internal/events/promises`
+      returns a promise.
+    - `types/tslib.d.ts` is gone (no engine has a `tslib` module any more).
+  - **`FSAPI`'s native callback variants** (`readFile(path, cb)` & co.) needed Rhino's scheduler. They stay as
+    declarations, because the binding derives `fs/promises` from the `fooSync` + `foo` pairs and the ROM's `fs` takes
+    the callback forms' types from them, and throw `ERR_METHOD_NOT_IMPLEMENTED` ("use the callback form of
+    require('fs')"). The ROM's `fs` builds the callback forms on the promise forms (18.7a). 19.3b removes the pairs.
+  - **Tests:**
+    - Deleted: `JSRhinoFeatureTest`, `JSParallelTest`, `JSTypeScriptAsyncTest` (and its fixtures `async.ts`,
+      `async-generators.ts`), `JSAbortTest`, `JSSafePointTest`, `JSEventLoopTimingTest`, `JSKernelModuleTest`,
+      `JSMachineTest`, `JSSandboxTest` (its `BIOS_GLOBALS` moved to `GraalJSSandboxTest`).
+    - The `rhinoOnly()` cases of `JSEventEmitTest`, `JSFsAPITest`, `JSPromisesTest` and `JSTimersTest` are deleted.
+      The parameterised engine tests run on GraalJS alone (`JSMachineBuilder.build()` builds a `GraalJSMachine`);
+      their Rhino branches are gone (`JSResourceLimitTest`, `JSRequireTest`, `JSConcurrentEventTest`).
+    - `ComputerBootstrap`: `ENGINE`, `TEST_BIOS`, `runRhino` and `assumeTopLevelAwait` are gone; `StdioReplTest`
+      and `StdioShellTest` lost their Rhino inputs.
+    - The `RHINO` branches of the TS test programs had already left with 18.7b.
+  - **Decided in 18.7c, to review:**
+    - `FSAPI`'s callback variants throw instead of being removed (see above): removing them changes the binding's
+      naming rule, the doclet and the `fs` types, which is 19.3b's design.
+    - `js_max_stack_depth` is removed rather than kept as an inert option; an existing config file keeps the key,
+      which the config loader ignores.
+    - The core-api's "may block" markers (`IFunction.nonYielding`, `IDynamicObject.isNonYielding`,
+      `NamedMethod.nonYielding`) stay: public API for addons, and Phase 19's declared signatures decide what replaces
+      them.
+  - **Left for 18.7d (Rhino's build):** besides the list below: the `ts-fixtures` (Rhino) copy in
+    `processTestResources`, the `features/` fixtures' Rhino comments, `GraalJSBinding`'s `babel-helpers` (for
+    CommonJS compiled for Rhino) and `:core:generateBabelHelpers` once nothing compiled for Rhino remains.
+  - **Left for 18.7e (docs and cleanup):** the "as on Rhino" comparisons in `engine/graal` and `runtime.js`
+    (`GraalEngine`, `GraalValues`, `GraalProcess`, `GraalJSMachine`, `GraalJSBinding`, `GraalKernelModule`);
+    `GraalJSLoader.createWithOwnBios` with `GraalJSMachine.withOwnBios` and `graal/bios.js`, unused since 18.5; the
+    `JS*Test` class names of the engine tests; `benchmarks/graaljs` (a standalone build that still builds Rhino for
+    the engine comparison, `RhinoEngine`, `INVENTORY.md`); the rest of `AGENTS.md` (the TypeScript build's Rhino
+    parts go with 18.7d).
 - [ ] Remove Rhino's build (18.4): `babel-preset-rhino`, `:core:generateBabelHelpers` and the `babel-helpers` native
   module, the `js` / `testJs` / `testModJs` outputs and `ccRhino.graaljsOutDir` (GraalJS's build moves to `outDir`;
   `ccRhino.engine`, `graaljs` by default since 18.7b, goes), `JSRhinoFeatureTest`, and the Rhino side of `GraalJSRomTest`.

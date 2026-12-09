@@ -287,7 +287,7 @@ public class TypeScriptDoclet implements Doclet {
      * engine-generated {@code <module>/promises} module; otherwise an object (handle, …) as returned through such a
      * module. The same methods, each returning a {@code Promise} of the blocking form's result, in which script
      * objects are their promise flavour too. Node-style pairs collapse as the engine does it (see
-     * {@code JSAPIBuilder}): {@code fooSync} plus a callback {@code foo} become one promise-returning {@code foo} with
+     * {@code GraalBridge}): {@code fooSync} plus a callback {@code foo} become one promise-returning {@code foo} with
      * {@code fooSync}'s signature.
      */
     private void emitPromisesType(
@@ -719,7 +719,7 @@ public class TypeScriptDoclet implements Doclet {
             case INT, LONG, SHORT, BYTE, DOUBLE, FLOAT, CHAR -> "number";
             case VOID, NONE -> "void";
             case ARRAY -> ((ArrayType) t).getComponentType().getKind() == TypeKind.BYTE
-                ? "Uint8Array" // binary data, see JSValues.toJs
+                ? "Uint8Array" // binary data, see GraalValues.toJs
                 : tsType(((ArrayType) t).getComponentType()) + "[]";
             case DECLARED -> mapDeclared((DeclaredType) t);
             default -> "unknown";
@@ -744,7 +744,7 @@ public class TypeScriptDoclet implements Doclet {
                 + (args.size() == 2 ? tsType(args.get(1)) : "unknown") + ">";
             case "Optional", "Coerced" -> args.isEmpty() ? "unknown" : tsType(args.get(0));
             case "Object", "MethodResult" -> "unknown"; // opaque/dynamic result; override with @cc-r.return
-            case "ByteBuffer" -> "Uint8Array";          // binary data, see JSValues.toJs
+            case "ByteBuffer" -> "Uint8Array";          // binary data, see GraalValues.toJs
             case "ScriptTable" -> "Record<string, unknown>";
             default -> {
                 // A record used as a type becomes a JS object, an enum a string union — remember

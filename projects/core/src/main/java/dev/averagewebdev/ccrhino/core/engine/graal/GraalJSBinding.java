@@ -56,7 +56,7 @@ final class GraalJSBinding implements GuestRuntime {
     private static final String BABEL_HELPERS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/babel-helpers.js";
 
     static {
-        // The core runtime's events (JSEventEmitter registers them on Rhino, a class GraalJS never loads).
+        // The core runtime's events, so scripts cannot emit them.
         Events.register(CoreEvents.class, RedstoneEvent.class);
     }
 
@@ -473,7 +473,7 @@ final class GraalJSBinding implements GuestRuntime {
     private Value nativeModule(String name) {
         var bridge = requireBridge();
         if (GraalJSMachine.BABEL_HELPERS.equals(name)) {
-            // One frozen object per process, as on Rhino (JSRequire), so programs cannot patch what the ROM uses.
+            // One frozen object per process, so programs cannot patch what the ROM uses.
             var helpers = babelHelpers;
             if (helpers == null) {
                 helpers = bridge.runtime.getMember("freeze").execute(Objects.requireNonNull(context).eval(babelHelpersSource()));

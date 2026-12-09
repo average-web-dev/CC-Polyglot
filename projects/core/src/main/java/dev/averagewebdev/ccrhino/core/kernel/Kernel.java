@@ -119,7 +119,7 @@ public final class Kernel {
         if (machine == null) return MachineResult.GENERIC_ERROR;
         // A machine whose processes have threads of their own takes the permit per process.
         if (machine.ownsThreads()) return machine.handleEvent(event, arguments);
-        // On Rhino one thread runs the whole computer for each event, as the root process (see CpuPermit).
+        // Otherwise one thread runs the whole computer for each event, as the root process (see CpuPermit).
         if (!permit.tryAcquire(ROOT)) return MachineResult.error("The computer is already running");
         try {
             return machine.handleEvent(event, arguments);
@@ -523,11 +523,6 @@ public final class Kernel {
      */
     public synchronized boolean bootingAt(long since) {
         return bootEnded < 0 || since - bootEnded < 0;
-    }
-
-    /** Whether the OS handles Ctrl+C itself (otherwise the engine makes blocked calls throw "Terminated"). */
-    public synchronized boolean signalsHandled() {
-        return signalsHandled;
     }
 
     /**

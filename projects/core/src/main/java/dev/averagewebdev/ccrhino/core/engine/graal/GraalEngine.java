@@ -38,8 +38,7 @@ public final class GraalEngine {
     private static final Logger LOG = LoggerFactory.getLogger(GraalEngine.class);
 
     /**
-     * The most arguments {@code apply}, {@code Reflect.apply} and spread calls take, as on Rhino
-     * ({@code JSMachine.MAX_APPLY_ARGUMENTS}).
+     * The most arguments {@code apply}, {@code Reflect.apply} and spread calls take (Rhino's limit, kept).
      */
     static final int MAX_APPLY_ARGUMENTS = 500_000;
 

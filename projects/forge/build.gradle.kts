@@ -222,9 +222,6 @@ dependencies {
     clientImplementation(clientClasses(project(":forge-api")))
 
     jarJar(libs.jzlib)
-    // Rhino is the JS engine the computer runs on; jar-in-jar it (and so put it on the runtime classpath) as it
-    // is not provided by Minecraft. Without this `org.mozilla.javascript.*` is missing at runtime.
-    jarJar(libs.rhino)
     // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
     // GraalJSLoader, see cc-tweaked.graaljs-bundle).
     if (!graaljsIsolated) {

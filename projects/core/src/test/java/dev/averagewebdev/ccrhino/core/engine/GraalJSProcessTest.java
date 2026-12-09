@@ -144,7 +144,7 @@ class GraalJSProcessTest {
     }
 
     private void boot(JSMachineBuilder builder) throws Exception {
-        machine = builder.buildGraal();
+        machine = builder.build();
         deliver(null);
     }
 
@@ -204,7 +204,7 @@ class GraalJSProcessTest {
 
     @Test
     void an_uncaught_error_in_the_bios_stops_the_computer() throws Exception {
-        machine = builder("throw new Error('bios broke');").buildGraal();
+        machine = builder("throw new Error('bios broke');").build();
         var result = machine.handleEvent(null, null);
         assertTrue(result.isError(), "the bios failing must stop the computer");
         assertTrue(String.valueOf(result.getMessage()).contains("bios broke"), result.getMessage());

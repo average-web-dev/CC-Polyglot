@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The bios of a GraalJS computer in the game (Phase 18.2; the ROM's bios needs Rhino until 18.5). It runs as the
+// A minimal bios of a GraalJS computer, without the ROM (Phase 18.2; GraalJSMachine.withOwnBios). It runs as the
 // root process: it shows the first console, prints some facts, and runs /startup.js from the computer's drive as a
 // process of its own, which Ctrl+C interrupts.
 'use strict';

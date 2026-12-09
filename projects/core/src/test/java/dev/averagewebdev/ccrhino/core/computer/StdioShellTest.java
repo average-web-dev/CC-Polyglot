@@ -9,8 +9,6 @@ import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.apis.events.RedstoneEvent;
 import dev.averagewebdev.ccrhino.core.engine.GraalJSSandboxTest;
-import dev.averagewebdev.ccrhino.core.engine.JSSandboxTest;
-import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -366,19 +364,13 @@ class StdioShellTest {
             h.waitForProbe(1);
 
             var expected = new TreeSet<String>();
-            if (MachineEngines.RHINO.equals(ComputerBootstrap.ENGINE)) {
-                expected.addAll(JSSandboxTest.ALLOWED_GLOBALS);
-            } else {
-                expected.addAll(GraalJSSandboxTest.ECMA_GLOBALS);
-                expected.addAll(GraalJSSandboxTest.ALLOWED_EXTRA);
-            }
-            expected.addAll(JSSandboxTest.BIOS_GLOBALS);
+            expected.addAll(GraalJSSandboxTest.ECMA_GLOBALS);
+            expected.addAll(GraalJSSandboxTest.ALLOWED_EXTRA);
+            expected.addAll(GraalJSSandboxTest.BIOS_GLOBALS);
             var actual = new TreeSet<>(Arrays.asList(((String) h.probe().get(0)).split(",")));
             // GraalJS's allow-list has names its version may not define yet (explicit resource management).
-            if (!MachineEngines.RHINO.equals(ComputerBootstrap.ENGINE)) {
-                expected.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
-                actual.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
-            }
+            expected.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
+            actual.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
             assertEquals(expected, actual, "globals after the real boot");
         }
     }

@@ -42,7 +42,6 @@ class PtyAPITest {
 
     @Test
     void a_pending_read_is_woken_by_a_later_write() {
-        ComputerBootstrap.assumeTopLevelAwait();
         run("""
             const tty = await requireInternal('internal/pty/promises').create();
             const stdin = await tty.getStdin();
@@ -81,7 +80,6 @@ class PtyAPITest {
 
     @Test
     void promise_read() {
-        ComputerBootstrap.assumeTopLevelAwait();
         run("""
             const tty = await requireInternal('internal/pty/promises').create();
             const stdin = await tty.getStdin();

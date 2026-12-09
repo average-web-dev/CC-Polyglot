@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 public class PeripheralAPITest {
     @Test
     void devicesById() {
-        ComputerBootstrap.assumeTopLevelAwait();
         ComputerBootstrap.run(
             """
                 var peripheral = requireInternal('internal/peripheral');

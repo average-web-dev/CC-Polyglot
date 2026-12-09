@@ -96,8 +96,8 @@ public final class TerminalHarness implements AutoCloseable {
     }
 
     /**
-     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on the engine of the tests
-     * ({@link ComputerBootstrap#ENGINE}, GraalJS) and that engine's build of the bios and ROM.
+     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on GraalJS and its build of the
+     * bios and ROM.
      */
     public static TerminalHarness boot(MemoryMount mount) {
         return boot(mount, x -> {

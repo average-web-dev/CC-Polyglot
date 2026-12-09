@@ -8,9 +8,6 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.methods.ObjectProperties;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -19,12 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /** Script objects with data properties ({@link ObjectProperties}), like the {@code id} of an HTTP request handle. */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSObjectPropertiesTest {
-    @Parameter
-    String engine;
-
     public static final class Handle implements ObjectProperties {
         @Override
         public Map<String, Object> getScriptProperties() {
@@ -51,7 +43,7 @@ class JSObjectPropertiesTest {
                 h.id = 7;
                 probe.record(h.id);
                 """)
-            .build(engine);
+            .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "bios should succeed: " + result.getMessage());

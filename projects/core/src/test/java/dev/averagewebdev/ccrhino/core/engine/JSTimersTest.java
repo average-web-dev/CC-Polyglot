@@ -11,11 +11,7 @@ import dev.averagewebdev.ccrhino.test.core.apis.BasicApiEnvironment;
 import dev.averagewebdev.ccrhino.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.Parameter;
-import org.junit.jupiter.params.ParameterizedClass;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.*;
 
@@ -23,29 +19,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The engine side of the JS timers (#45) and of the keep-alive used for shell jobs (#46): the {@code internal/loop}
- * module ({@link JSLoopModule}, {@link JSTimers}, {@link EventLoop#isIdle}).
+ * module.
  *
- * <p>Like {@link JSEventLoopTimingTest}, the test plays the computer: it owns the timers and the event queue.
+ * <p>The test plays the computer: it owns the timers and the event queue.
  * {@link #gameTick()} advances the clock, queues the events of expired timers — in <em>reverse</em> id order, as CC
  * gives no ordering guarantee for timers expiring in the same tick — and delivers everything.
  */
-@ParameterizedClass
-@ValueSource(strings = { MachineEngines.RHINO, MachineEngines.GRAALJS })
 class JSTimersTest {
-    @Parameter
-    String engine;
-
-    /** Tests of Rhino internals (green threads, continuations, #38): Rhino only, deleted with Rhino in 18.7c. */
-    private void rhinoOnly() {
-        Assumptions.assumeTrue(MachineEngines.RHINO.equals(engine), "Rhino internals (18.7c)");
-    }
-
     private static final String PRELUDE = """
         var loop = require('internal/loop');
         var system = require('internal/system');
         var events = require('internal/events');
-        // Rhino's green threads, used by the Rhino-only cases; gone on GraalJS since 18.7b.
-        var parallel = (function () { try { return require('internal/parallel'); } catch (e) { return null; } })();
         var probe = require('probe');
         var clock = require('clock');
         function at(label) { probe.record(label + '@' + clock.now()); }
@@ -98,7 +82,7 @@ class JSTimersTest {
             .timers(clock)
             .scheduleTick(() -> queue.add(event("cc:js-tick")))
             .bios(PRELUDE + bios)
-            .build(engine);
+            .build();
         deliver(null);
         drain();
     }
@@ -193,44 +177,6 @@ class JSTimersTest {
     }
 
     @Test
-    void callbacks_run_in_their_thread_and_may_block() throws Exception {
-        rhinoOnly();
-        boot("""
-            loop.schedule(function () { at('start'); system.sleep(2); at('end'); }, 1, false, true);
-            loop.schedule(function () { at('other'); }, 2, false, true);
-            var child = parallel.spawn(function () {
-                loop.schedule(function () { at('never'); }, 3, false, true);
-                system.sleep(10);
-            });
-            loop.schedule(function () { child.stop(); }, 2, false, true);
-            """);
-        gameTicks(6);
-        // The stopped child's timer never fires (its CC timer was cancelled; only its sleep's is left).
-        assertEquals(List.of("start@1", "other@2", "end@3"), rec.values);
-        assertEquals(1, timers.size(), "the stopped thread's timer is cancelled");
-    }
-
-    @Test
-    void terminate_discards_the_foreground_programs_timers() throws Exception {
-        rhinoOnly();
-        boot("""
-            try {
-                parallel.waitForAll(function () {
-                    loop.schedule(function () { at('never'); }, 5, true, true);
-                    system.sleep(100);
-                });
-            } catch (e) {
-                at(e.message);
-            }
-            """);
-        gameTick();
-        deliver("terminate");
-        drain();
-        gameTicks(10);
-        assertEquals(List.of("Terminated@1"), rec.values);
-    }
-
-    @Test
     void many_timers() throws Exception {
         boot("""
             var fired = 0;
@@ -245,119 +191,4 @@ class JSTimersTest {
         assertTrue(millis < 20_000, "20000 timers took " + millis + "ms");
     }
 
-    @Test
-    void wait_idle_waits_for_ref_d_work() throws Exception {
-        rhinoOnly();
-        boot("""
-            parallel.waitForAll(function () {
-                loop.schedule(function () { at('timer'); }, 3, false, true);
-                var unref = loop.schedule(function () { at('unref'); }, 1, false, false);
-                require('internal/system/promises').sleep(5).then(function () { at('promise'); });
-                parallel.spawn(function () { system.sleep(7); at('child'); });
-                events.on('never', function () {});
-                var h = loop.handle();
-                loop.schedule(function () { at('release'); loop.handleClose(h); }, 9, false, false);
-                var idle = loop.waitIdle();
-                at('idle ' + idle);
-            });
-            """);
-        gameTicks(12);
-        assertEquals(List.of("unref@1", "timer@3", "promise@5", "child@7", "release@9", "idle true@9"), rec.values);
-    }
-
-    @Test
-    void wake_idle_returns_false() throws Exception {
-        rhinoOnly();
-        boot("""
-            parallel.waitForAll(function () {
-                loop.handle();
-                loop.schedule(function () { loop.wakeIdle(); }, 2, false, false);
-                at('woken ' + loop.waitIdle());
-            });
-            """);
-        gameTicks(4);
-        assertEquals(List.of("woken false@2"), rec.values);
-    }
-
-    @Test
-    void an_idle_thread_returns_at_once() throws Exception {
-        rhinoOnly();
-        boot("""
-            parallel.waitForAll(function () {
-                events.on('key', function () {});
-                var p = new Promise(function () {});
-                at('idle ' + loop.waitIdle());
-            });
-            """);
-        assertEquals(List.of("idle true@0"), rec.values);
-    }
-    @Test
-    void a_stopped_context_holds_its_work_until_continued() throws Exception {
-        rhinoOnly();
-        boot("""
-            var job = {};
-            parallel.spawn(function () {
-                loop.setContext(job);
-                loop.schedule(function () { at('tick'); }, 1, true, true);
-                parallel.spawn(function () {
-                    for (;;) { system.sleep(3); at('child'); }
-                });
-                events.on('poke', function () { at('poke'); });
-                Promise.resolve().then(function () { at('reaction'); });
-                loop.waitIdle();
-            });
-            loop.schedule(function () {
-                at('stop ' + loop.stopContext(job) + ' ' + loop.isStopped(job));
-                Promise.resolve().then(function () { at('root reaction'); });
-            }, 2, false, true);
-            loop.schedule(function () {
-                at('posted ' + loop.post(job, function () { at('in job'); }));
-                at('continue ' + loop.continueContext(job) + ' ' + loop.isStopped(job));
-            }, 10, false, true);
-            """);
-        gameTicks(2);
-        queue.add(event("poke"));
-        gameTicks(6);
-        // The stop timer was created before the interval re-armed itself, so it runs first at tick 2.
-        assertEquals(List.of("reaction@0", "tick@1", "stop true true@2", "root reaction@2"), rec.values,
-            "nothing of the stopped thread tree runs");
-        gameTicks(2);
-        var after = List.copyOf(rec.values.subList(4, rec.values.size()));
-        assertEquals(List.of("posted true@10", "continue true false@10"), after.subList(0, 2));
-        // What was held runs once continued: the poke, the posted function, the child's wake-up and one interval tick
-        // for all the ticks missed while stopped (then the interval's own tick 10).
-        assertTrue(after.containsAll(List.of("poke@10", "in job@10", "child@10")), after.toString());
-        assertEquals(2, after.stream().filter("tick@10"::equals).count(), after.toString());
-        gameTicks(2);
-        assertTrue(rec.values.containsAll(List.of("tick@11", "tick@12")), rec.values.toString());
-    }
-
-    @Test
-    void a_stopped_context_keeps_only_the_newest_events() throws Exception {
-        rhinoOnly();
-        boot("""
-            var job = {};
-            var pokes = [];
-            parallel.spawn(function () {
-                loop.setContext(job);
-                loop.schedule(function () {}, 1000, true, true);
-                events.on('poke', function (n) { pokes.push(n); });
-                loop.waitIdle();
-            });
-            loop.schedule(function () { at('stop ' + loop.stopContext(job)); }, 1, false, true);
-            loop.schedule(function () {
-                loop.continueContext(job);
-                loop.schedule(function () {
-                    at(pokes.length + ' ' + pokes[0] + ' ' + pokes[pokes.length - 1]);
-                }, 1, false, true);
-            }, 3, false, true);
-            """);
-        gameTicks(2);
-        var total = EventLoop.HELD_EVENT_LIMIT + 10;
-        for (var i = 0; i < total; i++) queue.add(event("poke", (double) i));
-        drain();
-        gameTicks(4);
-        // Like a socket buffer: the oldest deliveries beyond the limit are dropped.
-        assertEquals(List.of("stop true@1", EventLoop.HELD_EVENT_LIMIT + " 10 " + (total - 1) + "@4"), rec.values);
-    }
 }
