@@ -17,6 +17,9 @@ await systemPromises.sleep(300);
 test.assert(child.exitCode === null && child.signalCode === null, 'the job is still running');
 child.kill('SIGKILL');
 test.eq('SIGKILL', await exited, 'the job ended by the signal');
+// The turtle still carries out a command the job queued (after the animation of the one before), while inspect and
+// getEnergy answer at once: let it finish, as it would before a server stop.
+await systemPromises.sleep(20);
 test.assert(fs.existsSync('/var/lib/stripmine/state.json'), 'the job saved its state');
 
 let again = spawnSync('/rom/bin/turtle/stripmine', ARGS, { stdio: 'pipe' });

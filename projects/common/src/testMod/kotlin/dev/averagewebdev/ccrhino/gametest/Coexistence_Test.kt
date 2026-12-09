@@ -60,7 +60,9 @@ class Coexistence_Test {
         }
         thenComputerOk()
         thenWaitUntil {
-            if (!Files.exists(computerDir(helper.level, CC_TWEAKED, 0).resolve("ran.txt"))) {
+            val ran = computerDir(helper.level, CC_TWEAKED, 0).resolve("ran.txt")
+            // fs.open creates the file before the write reaches it.
+            if (!Files.exists(ran) || Files.size(ran) == 0L) {
                 // The test server ticks as fast as it can once our computers are idle (GameTestServerMixin), while
                 // CC: Tweaked's computer runs in real time: pace the wait, or the timeout passes before it boots.
                 Thread.sleep(MS_PER_TICK)
