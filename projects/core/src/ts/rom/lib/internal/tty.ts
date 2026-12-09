@@ -46,10 +46,8 @@ import events from 'internal/events';
 import kernel from 'internal/kernel';
 import loop from 'internal/loop';
 import nativeSystem from 'internal/system';
-import parallel from 'parallel';
 import pty from 'internal/pty';
 import screen from 'screen';
-import { unwrap } from 'async';
 import { TTY, CSI as TTY_CSI } from '/rom/lib/tty';
 import { PipeReadStream } from '/rom/lib/internal/stream';
 import { Signal } from '/rom/lib/system';
@@ -222,6 +220,11 @@ export function ttyOf(handle: TtyHandle): TTY {
     if (tty === undefined) tty = ttys[id] = TTY.from(handle, streamOptions(id));
     return tty;
 }
+
+// Rhino only (green threads, blocking on a promise): loaded on first use, as every module costs a GraalJS process
+// that starts a program about 0.2 ms (Phase 18.6c).
+const parallel = () => require('parallel') as typeof import('parallel');
+const unwrap = <T>(promise: PromiseLike<T>): T => (require('async') as typeof import('async')).unwrap(promise);
 
 /** A new virtual TTY whose stdin listeners belong to the program adding them. */
 export function createVirtual(columns?: number, rows?: number): TTY {
@@ -628,7 +631,7 @@ function emitExit(job: Job, result: JobResult): JobResult {
     job.exitCode = result.code;
     let error: unknown = undefined;
     try {
-        parallel.waitForAll(() => {
+        parallel().waitForAll(() => {
             loop.setContext(job, job.tty?.handle.getId() ?? 0);
             // Not stopped any more, and a signal sent after the code ended does not change this result.
             kernel.exiting(job.id);
@@ -670,7 +673,7 @@ export function start(job: Job, resolved: string, args: string[]): void {
     try {
         if (ownsTerminal(job)) takeTerminal(job);
         announce(job, infoOf(job));
-        parallel.spawn(() => supervise(job, resolved, args));
+        parallel().spawn(() => supervise(job, resolved, args));
     } catch (error: unknown) {
         if (job.savedModes !== null && job.tty !== null) applyModes(job.tty, job.savedModes);
         endJob(job, { code: 1, error });
@@ -698,7 +701,7 @@ function supervise(job: Job, resolved: string, args: string[]): void {
     try {
         let error: unknown = undefined;
         try {
-            parallel.waitForAll(() => body(job, resolved, args));
+            parallel().waitForAll(() => body(job, resolved, args));
         } catch (e: unknown) {
             error = e;
         }

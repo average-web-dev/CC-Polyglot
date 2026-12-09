@@ -11,11 +11,10 @@
 // Like in Node, the globals are writable, configurable and not enumerable; `require('process')`,
 // `require('console')` and `require('timers')` return the same objects.
 //
-// The web-standard globals (`TextEncoder`, `URL`, `fetch`, `WebSocket`, …) are installed lazily: each is an accessor
+// `console` and the web-standard globals (`TextEncoder`, `URL`, `fetch`, `WebSocket`, …) are installed lazily: each is an accessor
 // that loads its module on first use and then replaces itself with a plain value, so booting does not pay for them.
 
 import proc from 'process';
-import con from 'console';
 import * as timers from '/rom/lib/timers';
 import events from 'internal/events';
 import kernel from 'internal/kernel';
@@ -26,7 +25,6 @@ function define(name: string, value: unknown): void {
 }
 
 define('process', proc);
-define('console', con);
 define('setTimeout', timers.setTimeout);
 define('clearTimeout', timers.clearTimeout);
 define('setInterval', timers.setInterval);
@@ -56,6 +54,8 @@ function lazyGlobals<M extends object>(load: () => M, names: (keyof M & string)[
     for (let name of names) lazy(globalThis, name, () => load()[name]);
 }
 
+// console (with util's inspect) on first use: a program that does not log starts without it (Phase 18.6c).
+lazy(globalThis, 'console', () => require('console'));
 lazyGlobals(() => require('/rom/lib/internal/dom') as typeof import('/rom/lib/internal/dom'),
     ['DOMException', 'Event', 'CustomEvent', 'EventTarget', 'AbortController', 'AbortSignal']);
 lazyGlobals(() => require('/rom/lib/internal/encoding') as typeof import('/rom/lib/internal/encoding'),

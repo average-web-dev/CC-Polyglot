@@ -1984,6 +1984,38 @@ night run (2026-12-09), to review** — each the recommended option:
   `globals`, `console` with the inspector, `internal/tty` with streams and keys) 4.3 ms to load and 2.5 ms to evaluate;
   the program 0.5 ms; reporting the end to the parent and its next prompt ~2 ms. Open: a lazier launcher (the inspector
   and keyboard decoding only when used), and fewer crossings for a child's start.
+- **Leaner program start (18.6c)**. `ProgramStartBenchmark` now warms up (8 batches of 40 programs) and reports the
+  median of 7 batches: the old single batch of 40 was still warming up and varied by a third between runs (its
+  14–17 ms were a JVM that had not compiled the interpreter's hot paths yet). Same machine, `-PnoCoverage`, two runs
+  each:
+
+  | Program typed into bash | before | after |
+  |---|---|---|
+  | GraalJS, nearly empty (`e.mjs`) | 7.4–7.7 ms | 5.9–6.3 ms |
+  | GraalJS, ES module with `util.defineCommand` + `console.log` (`t.mjs`) | 8.4–8.5 ms | 7.4–7.6 ms |
+  | GraalJS, the same as CommonJS (`t.js`) | 9.1–9.5 ms | 8.2–9.7 ms (noise of the first GraalJS case) |
+  | Rhino, CommonJS | 1.0 ms | 1.0–1.1 ms |
+
+  What the time is (time stamps per step, a nearly empty program): no waiting between threads; the context and
+  `runtime.js` ~1 ms; the launcher ~4 ms; the parent, from the child's end to the next child's start (reaping, the next
+  command, `spawn` + `start`), ~2 ms. In the launcher every module costs about the same, ~0.2 ms, whatever its size
+  (`inspect`'s 40 KiB like `engine`'s 0.6 KiB): the number of modules counts, not their code. A ROM module imported by
+  name is two (its `@builtin` face and the file), a native module one more (its `@native` face). Changes:
+  - `internal/tty` loads `parallel` and `async` (Rhino's green threads, `unwrap`) on first use: six modules fewer.
+  - The `console` global is lazy like the web globals (`internal/globals`): `console`, the inspector and `callable`
+    load when a program first uses `console`.
+  - The faces of native modules are kept per computer (`GraalJSMachine.nativeFaces`), the faces of ROM ES modules
+    imported by name in the `RomCache` (finding a `"module.exports"` export searched the source in every process), and
+    `require.paths` is read from the guest only for a name that is no ROM core module or path.
+  - Whether a file of the computer is an ES module (a CommonJS parse, ~0.5 ms) and a CommonJS file's face are kept per
+    computer by path and content (`GraalJSMachine.fileFacts`, the 256 most recently used), not per process.
+
+  Left (decided during the night run (2026-12-09), to review: not done now): the remaining gap to Rhino is mostly
+  structural. Truffle runs interpreted on a stock JDK (a GraalVM JDK would compile it); a context per process (~1 ms);
+  the per-module cost of GraalJS's loader; the parent's ~2 ms per child. `util` still loads `dom`, `encoding`, `mime`
+  and `types` on GraalJS (its lazy re-exports cannot be lazy in an ES module): four modules for every program that
+  imports `defineCommand`; a `util/command` entry point would avoid them. Fewer faces would need ROM code to import
+  ROM modules by path (`import * as fs from '/rom/lib/fs'`), against the module syntax rule (#49).
 - **`emit` copies only for another process**: the host converts the arguments only when a process other than the
   emitter listens (`GraalJSMachine.othersListen`), as on Rhino; an uncloneable value then throws only when it would
   be sent. Same process: a small object 45 → 20 µs, a 1 KiB object 0.6 ms → 7 µs per emit
@@ -2039,8 +2071,8 @@ night run (2026-12-09), to review** — each the recommended option:
   bios and ROM in the terminal harness). Not done: a measurement in a running game server with many computers.
 - [x] A performance guide (loader, JDK, GraalVM version matching); part of #51. Plus one for program authors.
 - [x] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model (18.5).
-- What remains of 18.6: a measurement on a real server (many computers, the JIT on a GraalVM); a lazier program
-  launcher (GraalJS program start in bash 14–17 ms vs. Rhino 2.5 ms, see 18.6b); `BigInt.prototype.toString` past the
+- What remains of 18.6: a measurement on a real server (many computers, the JIT on a GraalVM); the structural part of
+  a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); `BigInt.prototype.toString` past the
   string limit; a production Fabric server with the extracted jars next to a second GraalJS mod (untested).
 
 ### 18.7 — Rhino leaves

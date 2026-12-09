@@ -8,6 +8,8 @@ import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.function.Function;
 
 /**
@@ -19,6 +21,8 @@ import java.util.function.Function;
 @EnabledIfEnvironmentVariable(named = "CC_RHINO_BENCHMARK", matches = "1")
 class ProgramStartBenchmark {
     private static final int RUNS = 40;
+    private static final int WARMUP_BATCHES = 8;
+    private static final int BATCHES = 7;
 
     private static String measure(String label, Function<MemoryMount, TerminalHarness> boot, String program) {
         var mount = new MemoryMount().addFile("t.js", """
@@ -44,14 +48,20 @@ class ProgramStartBenchmark {
             h.waitFor("the prompt", x -> x.line(x.cursorY()).equals("/ $"), 400);
             h.enter(("/" + program + "; ").repeat(10).trim());
             h.waitForProbe(10);
-            var line = ("/" + program + "; ").repeat(RUNS).trim();
-            var before = h.probe().size();
-            h.paste(line + "\n");
-            h.waitFor(RUNS + " runs", x -> x.probe().size() >= before + RUNS, 4000);
-            var times = h.probe().subList(before, before + RUNS);
-            var first = ((Number) times.getFirst()).longValue();
-            var last = ((Number) times.getLast()).longValue();
-            return "%-20s %6.1f ms per program (%d runs in one command line)".formatted(label, (last - first) / (double) (RUNS - 1), RUNS);
+            // Warm up, then the median of several batches: a single batch varied by a third between runs.
+            var perProgram = new ArrayList<Double>();
+            for (var batch = 0; batch < WARMUP_BATCHES + BATCHES; batch++) {
+                var before = h.probe().size();
+                h.paste(("/" + program + "; ").repeat(RUNS).trim() + "\n");
+                h.waitFor(RUNS + " runs", x -> x.probe().size() >= before + RUNS, 4000);
+                var times = h.probe().subList(before, before + RUNS);
+                var first = ((Number) times.getFirst()).longValue();
+                var last = ((Number) times.getLast()).longValue();
+                if (batch >= WARMUP_BATCHES) perProgram.add((last - first) / (double) (RUNS - 1));
+            }
+            Collections.sort(perProgram);
+            return "%-22s %5.1f ms per program (median of %d batches of %d, after %d)".formatted(
+                label, perProgram.get(BATCHES / 2), BATCHES, RUNS, WARMUP_BATCHES);
         }
     }
 
