@@ -21,6 +21,7 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
 import dev.averagewebdev.ccrhino.core.kernel.Kernel;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
 import dev.averagewebdev.ccrhino.core.engine.MachineException;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -156,7 +157,10 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     private @Nullable WritableMount rootMount;
 
-    private final IMachine.Factory machineFactory;
+    /** The server's default engine. */
+    private final IMachine.Factory defaultFactory;
+    /** The engine of the current (or last) boot: the computer's choice or the default, fixed at {@link #turnOn}. */
+    private volatile IMachine.Factory machineFactory;
 
     private final ComputerScheduler.Executor executor;
 
@@ -181,7 +185,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         this.computer = computer;
         this.computerEnvironment = computerEnvironment;
         metrics = computerEnvironment.getMetrics();
-        machineFactory = context.machineFactory();
+        machineFactory = defaultFactory = context.machineFactory();
         scriptMethods = context.scriptMethods();
         executor = context.computerScheduler().createExecutor(this, metrics);
 
@@ -466,6 +470,25 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         }
     }
 
+    /** The engine this boot runs on: the computer's choice ({@link ComputerEnvironment#engine()}) or the default. */
+    private IMachine.Factory chooseFactory() {
+        var chosen = MachineEngines.canonical(computerEnvironment.engine());
+        if (chosen == null || chosen.equals(defaultFactory.name())) return defaultFactory;
+        var factory = MachineEngines.byName(chosen);
+        factory.warmUp();
+        return factory;
+    }
+
+    /** The name of the engine the computer runs on (or ran on last), {@link IMachine.Factory#name()}. */
+    String engine() {
+        return machineFactory.name();
+    }
+
+    /** The name of the server's default engine. */
+    String defaultEngine() {
+        return defaultFactory.name();
+    }
+
     private void turnOn() throws InterruptedException {
         isOnLock.lockInterruptibly();
         try {
@@ -475,6 +498,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             synchronized (queueLock) {
                 eventQueue.clear();
             }
+
+            machineFactory = chooseFactory();
 
             // Init filesystem
             if ((fileSystem = createFileSystem()) == null) {

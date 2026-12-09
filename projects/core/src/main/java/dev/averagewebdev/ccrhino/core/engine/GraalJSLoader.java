@@ -25,6 +25,7 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
@@ -62,6 +63,7 @@ public final class GraalJSLoader {
     private static volatile @Nullable Constructor<? extends IMachine> constructor;
     private static volatile @Nullable Method withOwnBios;
     private static volatile @Nullable Method warmUp;
+    private static final AtomicBoolean warmingUp = new AtomicBoolean();
 
     private GraalJSLoader() {
     }
@@ -93,10 +95,11 @@ public final class GraalJSLoader {
     }
 
     /**
-     * Load GraalJS and warm its shared engine up on a thread of its own ({@link IMachine.Factory#warmUp}). A failure
-     * is only logged: the first computer then reports it.
+     * Load GraalJS and warm its shared engine up on a thread of its own ({@link IMachine.Factory#warmUp}), once. A
+     * failure is only logged: the first computer then reports it.
      */
     public static void warmUpInBackground() {
+        if (!warmingUp.compareAndSet(false, true)) return;
         var thread = new Thread(() -> {
             var start = System.nanoTime();
             try {

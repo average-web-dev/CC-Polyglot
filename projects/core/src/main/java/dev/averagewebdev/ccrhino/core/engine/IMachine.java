@@ -80,6 +80,15 @@ public interface IMachine {
         }
 
         /**
+         * The name of the engine this factory's machines run on, as {@link MachineEngines#byName} takes it.
+         *
+         * @return The engine's name, {@link MachineEngines#RHINO} unless the factory says otherwise.
+         */
+        default String name() {
+            return MachineEngines.RHINO;
+        }
+
+        /**
          * Prepare the engine in the background, so that the first computer boots without paying for it (and its boot
          * does not run into the time limit on a cold, busy server). Called when the server starts; returns at once.
          */

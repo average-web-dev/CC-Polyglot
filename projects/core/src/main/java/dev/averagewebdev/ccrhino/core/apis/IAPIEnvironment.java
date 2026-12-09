@@ -52,6 +52,16 @@ public interface IAPIEnvironment {
         queueEvent(Events.name(event), Events.arguments(event));
     }
 
+    /** The engine the computer runs on ({@link dev.averagewebdev.ccrhino.core.engine.MachineEngines#NAMES}). */
+    default String engine() {
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.RHINO;
+    }
+
+    /** The server's default engine, which computers without a choice of their own boot with. */
+    default String defaultEngine() {
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.RHINO;
+    }
+
     /**
      * The process calling a native function now ({@link dev.averagewebdev.ccrhino.core.kernel.Kernel#caller}), for
      * functions only the OS (the root process) may call. Without a kernel (tests) the root.

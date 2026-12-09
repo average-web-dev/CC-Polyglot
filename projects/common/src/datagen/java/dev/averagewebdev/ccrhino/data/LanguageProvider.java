@@ -140,6 +140,12 @@ public final class LanguageProvider implements DataProvider {
         add("commands.cc_rhino.shutdown.synopsis", "Shutdown computers remotely.");
         add("commands.cc_rhino.shutdown.desc", "Shutdown the listed computers or all if none are specified. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_rhino.shutdown.done", "Shutdown %s/%s computers");
+        add("commands.cc_rhino.engine.synopsis", "Show or choose the JavaScript engine of computers.");
+        add("commands.cc_rhino.engine.desc", "Show the JavaScript engine the listed computers run on and the one they chose, or choose one (rhino, graaljs, or default for the server's default) from their next boot on. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_rhino.engine.info", "Computer %s runs on %s; chosen: %s");
+        add("commands.cc_rhino.engine.default", "the default (%s)");
+        add("commands.cc_rhino.engine.done", "Set the engine of %s computers to %s; it takes effect when they reboot");
+        add("commands.cc_rhino.engine.unknown", "Unknown engine '%s' (expected rhino, graaljs or default)");
         add("commands.cc_rhino.turn_on.synopsis", "Turn computers on remotely.");
         add("commands.cc_rhino.turn_on.desc", "Turn on the listed computers. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_rhino.turn_on.done", "Turned on %s/%s computers");

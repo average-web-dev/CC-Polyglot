@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -51,9 +52,29 @@ public final class MachineEngines {
         public void warmUp() {
             GraalJSLoader.warmUpInBackground();
         }
+
+        @Override
+        public String name() {
+            return GRAALJS;
+        }
     };
 
+    /** The engines a computer can choose ({@link #byName}). */
+    public static final List<String> NAMES = List.of(RHINO, GRAALJS);
+
     private MachineEngines() {
+    }
+
+    /**
+     * The engine's canonical name, or {@code null} if there is no such engine.
+     *
+     * @param name An engine's name, in any case.
+     * @return One of {@link #NAMES}, or {@code null}.
+     */
+    public static @Nullable String canonical(@Nullable String name) {
+        if (name == null) return null;
+        var engine = name.trim().toLowerCase(Locale.ROOT);
+        return NAMES.contains(engine) ? engine : null;
     }
 
     /** The factory of the engine {@value #PROPERTY} names. */

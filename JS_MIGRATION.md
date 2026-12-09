@@ -2083,6 +2083,29 @@ night run (2026-12-09), reviewed by the user on 2026-12-09** (kept) — each the
   a program's start on GraalJS (6–8 ms in bash vs. Rhino's 1 ms, see 18.6c); `BigInt.prototype.toString` past the
   string limit; a production Fabric server with the extracted jars next to a second GraalJS mod (untested).
 
+#### Engine per computer (2026-12-09, for comparing the engines before 18.7)
+
+The user wants to compare Rhino and GraalJS side by side in one world, so the engine is chosen per computer (decided
+with the user: a server command and a program on the computer):
+
+- The server's default: `default_engine` in `cc_rhino-server.toml` (`execution`, `rhino` or `graaljs`, world restart);
+  `-Dcc-rhino.engine` overrides it (the dev runs, the GraalJS gametests). `ServerContext.machineFactory` is only set
+  by tests.
+- A computer's choice: `<world>/cc_rhino/computers.json` (`ComputerSettings`, the server's general per-computer
+  settings, `{ "<id>": { "engine": "graaljs" } }`; decided by the user: later also the Phase 20 boot target and the
+  persistent `/dev` names; no entry: the default; moving device ids and dropping `ids.json` is #89), read at every
+  boot through `ComputerEnvironment.engine()` (`ServerComputer` → `ServerContext.computerSettings()`).
+  `ComputerExecutor.chooseFactory` picks the factory at `turnOn`, so the bios, the ROM build (`js` / `js-graal`) and the
+  machine follow the choice from the next boot on; `IMachine.Factory.name()` names the engine.
+- `/ccrhino engine <computers>` shows the engine each runs on and the one it chose; `/ccrhino engine <computers>
+  rhino|graaljs|default` chooses (permission `engine`, owner op).
+- On the computer: `system.getEngine()` (`{ running, selected, serverDefault }`) and `system.setEngine(engine)`
+  (`'rhino' | 'graaljs' | 'default' | null`); the program `engine [rhino|graaljs|default] [-r]` (`-r` reboots).
+- Choosing GraalJS warms it up at once (`Factory.warmUp`, once per server); the server also warms up every engine a
+  computer of the world chose when it starts.
+- Tests: `EngineChoiceTest` (the harness computer boots Rhino, switches to GraalJS and back with `engine … -r`),
+  `ComputerSettingsTest`.
+
 ### 18.7 — Rhino leaves
 - [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`
   continuations, `EventLoop` buckets), the Rhino fork dependency and the `rhinoGit` build setting.

@@ -50,8 +50,9 @@ public final class ServerContext {
 
     private static final LevelResource FOLDER = new LevelResource(CCRhinoAPI.MOD_ID);
 
+    /** The default engine's factory, set by tests; {@code null}: the one {@link #defaultFactory()} names. */
     @VisibleForTesting
-    public static IMachine.Factory machineFactory = MachineEngines.selected();
+    public static IMachine.@Nullable Factory machineFactory = null;
 
     private static @Nullable ServerContext instance;
 
@@ -63,6 +64,7 @@ public final class ServerContext {
     private final MainThread mainThread;
     private final IDAssigner idAssigner;
     private final DeviceIds deviceIds;
+    private final ComputerSettings computerSettings;
     private final WirelessNetwork wirelessNetwork = new WirelessNetwork();
     private final Path storageDir;
 
@@ -70,16 +72,25 @@ public final class ServerContext {
         this.server = server;
         storageDir = server.getWorldPath(FOLDER);
         mainThread = new MainThread(mainThreadConfig);
+        var factory = machineFactory != null ? machineFactory : defaultFactory();
         context = ComputerContext.builder(new Environment(server))
             .computerThreads(ConfigSpec.computerThreads.get())
             .mainThreadScheduler(mainThread)
-            .machineFactory(machineFactory)
+            .machineFactory(factory)
             .genericMethods(GenericSources.getAllMethods())
             .build();
-        // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
-        machineFactory.warmUp();
         idAssigner = new IDAssigner(storageDir.resolve("ids.json"));
         deviceIds = new DeviceIds(this, storageDir.resolve("device_ids.json"));
+        computerSettings = new ComputerSettings(storageDir.resolve("computers.json"));
+        // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
+        factory.warmUp();
+        for (var engine : computerSettings.chosenEngines()) MachineEngines.byName(engine).warmUp();
+    }
+
+    /** The server's default engine: {@code -Dcc-rhino.engine} if set, else the config's {@code default_engine}. */
+    private static IMachine.Factory defaultFactory() {
+        var property = System.getProperty(MachineEngines.PROPERTY);
+        return MachineEngines.byName(property != null && !property.isBlank() ? property : ConfigSpec.defaultEngine.get());
     }
 
     /**
@@ -188,6 +199,15 @@ public final class ServerContext {
      */
     public DeviceIds deviceIds() {
         return deviceIds;
+    }
+
+    /**
+     * Get the settings the server keeps per computer, such as the JavaScript engine it chose.
+     *
+     * @return The per-computer settings.
+     */
+    public ComputerSettings computerSettings() {
+        return computerSettings;
     }
 
     /**

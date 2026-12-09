@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.computer;
 
 import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
@@ -55,5 +56,25 @@ public interface ComputerEnvironment {
      */
     default String deviceId(ComputerSide side, IPeripheral peripheral) {
         return peripheral.getType() + "_" + side.getName();
+    }
+
+    /**
+     * The JavaScript engine this computer boots with (one of {@link MachineEngines#NAMES}), or {@code null} for the
+     * server's default ({@link dev.averagewebdev.ccrhino.core.ComputerContext#machineFactory()}). Read at every boot.
+     *
+     * @return The chosen engine, or {@code null}.
+     */
+    default @Nullable String engine() {
+        return null;
+    }
+
+    /**
+     * Choose the engine of the next boots ({@link #engine()}). Computers outside a world cannot keep a choice.
+     *
+     * @param engine One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
+     * @return Whether the choice was kept.
+     */
+    default boolean setEngine(@Nullable String engine) {
+        return false;
     }
 }

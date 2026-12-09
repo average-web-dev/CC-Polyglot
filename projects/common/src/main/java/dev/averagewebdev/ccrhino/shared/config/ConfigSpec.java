@@ -11,6 +11,7 @@ import dev.averagewebdev.ccrhino.core.Logging;
 import dev.averagewebdev.ccrhino.core.apis.http.NetworkUtils;
 import dev.averagewebdev.ccrhino.core.apis.http.options.ProxyType;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
@@ -38,6 +39,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<List<? extends String>> disabledGenericMethods;
 
     public static final ConfigFile.Value<Integer> computerThreads;
+    public static final ConfigFile.Value<String> defaultEngine;
     public static final ConfigFile.Value<Integer> maxMainGlobalTime;
     public static final ConfigFile.Value<Integer> maxMainComputerTime;
     public static final ConfigFile.Value<Integer> jsMaxStackDepth;
@@ -171,6 +173,14 @@ public final class ConfigSpec {
                     not work with a thread count higher than 1. Use with caution.""")
                 .worldRestart()
                 .defineInRange("computer_threads", 1, 1, Integer.MAX_VALUE);
+
+            defaultEngine = builder
+                .comment("""
+                    The JavaScript engine computers boot with unless they chose one themselves
+                    (the "engine" program, or /ccrhino engine): "rhino" or "graaljs". The JVM
+                    property -Dcc-rhino.engine overrides it.""")
+                .worldRestart()
+                .define("default_engine", MachineEngines.RHINO);
 
             maxMainGlobalTime = builder
                 .comment("""

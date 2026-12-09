@@ -14,6 +14,7 @@ import dev.averagewebdev.ccrhino.api.peripheral.WorkMonitor;
 import dev.averagewebdev.ccrhino.core.computer.Computer;
 import dev.averagewebdev.ccrhino.core.computer.ComputerEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.input.EventComputerInput;
 import dev.averagewebdev.ccrhino.core.input.UserComputerInput;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
@@ -290,6 +291,29 @@ public class ServerComputer implements ComputerEnvironment {
         var key = DeviceIds.blockKey(peripheral.getTarget());
         if (key == null || key.equals(DeviceIds.blockKey(level, position))) key = DeviceIds.upgradeKey(getID(), side.getName());
         return ServerContext.get(level.getServer()).deviceIds().idOf(key, peripheral.getType());
+    }
+
+    @Override
+    public final @Nullable String engine() {
+        return ServerContext.get(level.getServer()).computerSettings().engine(getID());
+    }
+
+    @Override
+    public final boolean setEngine(@Nullable String engine) {
+        ServerContext.get(level.getServer()).computerSettings().setEngine(getID(), engine);
+        // Load and warm the engine now rather than when the computer reboots.
+        if (engine != null) MachineEngines.byName(engine).warmUp();
+        return true;
+    }
+
+    /** The engine the computer runs on, or ran on last. */
+    public final String runningEngine() {
+        return computer.engine();
+    }
+
+    /** The server's default engine. */
+    public final String defaultEngine() {
+        return computer.defaultEngine();
     }
 
     @Override

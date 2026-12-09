@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.util.StringUtil;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -33,6 +34,9 @@ public class SystemAPI implements IComputerAPI {
     private int day;
 
     private int nextAlarmToken = 0;
+
+    /** The name {@link #setEngine} takes for the server's default engine. */
+    private static final String DEFAULT_ENGINE = "default";
 
     private record Alarm(double time, int day) {
     }
@@ -246,6 +250,54 @@ public class SystemAPI implements IComputerAPI {
     @ScriptFunction
     public final void setComputerLabel(Optional<String> label) {
         apiEnvironment.setLabel(label.map(StringUtil::normaliseLabel).orElse(null));
+    }
+
+    /**
+     * The JavaScript engines of a computer ({@link #getEngine()}).
+     *
+     * @param running       The engine the computer runs on now.
+     * @param selected      The engine chosen for its next boots, or {@code null} for the server's default.
+     * @param serverDefault The server's default engine.
+     * @cc-r.param running {@code 'rhino' | 'graaljs'}
+     * @cc-r.param selected {@code 'rhino' | 'graaljs' | null}
+     * @cc-r.param serverDefault {@code 'rhino' | 'graaljs'}
+     */
+    public record EngineInfo(String running, @Nullable String selected, String serverDefault) {
+    }
+
+    /**
+     * The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's
+     * default.
+     *
+     * @return The engines.
+     */
+    @ScriptFunction
+    public final EngineInfo getEngine() {
+        return new EngineInfo(
+            apiEnvironment.engine(), apiEnvironment.getComputerEnvironment().engine(), apiEnvironment.defaultEngine()
+        );
+    }
+
+    /**
+     * Choose the JavaScript engine this computer boots with from its next boot on ({@code reboot}).
+     *
+     * @param engine {@code "rhino"}, {@code "graaljs"}, or {@code "default"} / {@code null} for the server's default.
+     * @throws ScriptException If there is no such engine, or the computer cannot keep a choice.
+     * @cc-r.param engine {@code 'rhino' | 'graaljs' | 'default' | null}
+     */
+    @ScriptFunction
+    public final void setEngine(Optional<String> engine) throws ScriptException {
+        var name = engine.orElse(null);
+        String chosen = null;
+        if (name != null && !name.equalsIgnoreCase(DEFAULT_ENGINE)) {
+            chosen = MachineEngines.canonical(name);
+            if (chosen == null) {
+                throw new ScriptException("Unknown engine '" + name + "' (expected one of " + String.join(", ", MachineEngines.NAMES) + ", or " + DEFAULT_ENGINE + ")");
+            }
+        }
+        if (!apiEnvironment.getComputerEnvironment().setEngine(chosen)) {
+            throw new ScriptException("This computer cannot choose its engine");
+        }
     }
 
     /**

@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
@@ -55,6 +56,12 @@ public final class TerminalHarness implements AutoCloseable {
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup, IMachine.@Nullable Factory factory) {
+        this(mount, bios, width, height, colour, setup, factory, null);
+    }
+
+    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
+                            Consumer<Computer> setup, IMachine.@Nullable Factory factory,
+                            @Nullable AtomicReference<@Nullable String> engine) {
         var biosPath = (factory == null ? MachineEngines.RHINO_ROM : factory.romDirectory()) + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
@@ -65,6 +72,18 @@ public final class TerminalHarness implements AutoCloseable {
                     return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
                 }
                 return super.createResourceFile(domain, subPath);
+            }
+
+            @Override
+            public @Nullable String engine() {
+                return engine == null ? null : engine.get();
+            }
+
+            @Override
+            public boolean setEngine(@Nullable String chosen) {
+                if (engine == null) return false;
+                engine.set(chosen);
+                return true;
             }
         };
         var builder = ComputerContext.builder(environment).mainThreadScheduler(mainThread);
@@ -100,10 +119,24 @@ public final class TerminalHarness implements AutoCloseable {
         }, MachineEngines.byName(MachineEngines.GRAALJS));
     }
 
+    /**
+     * Boot the real bios on the default engine (Rhino) as a computer that keeps its engine choice in {@code engine}
+     * ({@code null}: the default), which it reads at every boot.
+     */
+    public static TerminalHarness bootChoosingEngine(MemoryMount mount, AtomicReference<@Nullable String> engine) {
+        return new TerminalHarness(mount, null, 51, 19, true, x -> {
+        }, null, engine);
+    }
+
     /** Boot a custom bios, with the ROM mounted. */
     public static TerminalHarness boot(MemoryMount mount, String bios, int width, int height, boolean colour) {
         return new TerminalHarness(mount, bios, width, height, colour, x -> {
         });
+    }
+
+    /** The computer under test. */
+    public Computer computer() {
+        return computer;
     }
 
     public void tick() {

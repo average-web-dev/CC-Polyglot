@@ -305,8 +305,10 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   messages, default actions), `kill` / `killGroup` and Ctrl+C / Ctrl+Z (`routeInput`, once the OS called
   `handleSignals()`). It decides; the engine delivers through a `ProcessRuntime` per process (`terminate`, `stop`,
   `resume`, `signal`, `interrupt`, `close`). The executor drives the kernel, which wraps the engine's `IMachine` (the
-  host of the computer's processes, `MachineEnvironment.kernel()`); the engine is chosen by `-Dcc-rhino.engine`
-  (`MachineEngines`: `rhino`, the default, or `graaljs`). On Rhino every process is a job's thread tree in the one context:
+  host of the computer's processes, `MachineEnvironment.kernel()`); the engine is chosen per computer
+  (`MachineEngines`: `rhino` or `graaljs`): the computer's own choice (`computers.json`, `ComputerEnvironment.engine()`,
+  read at every boot; `/ccrhino engine`, the `engine` program, `system.setEngine`), else the server's default
+  (`default_engine` in the server config, overridden by `-Dcc-rhino.engine`; Rhino unless set). On Rhino every process is a job's thread tree in the one context:
   `internal/kernel.attach(pid)` tags the job's thread (`JSThread.pid`, inherited like the context) and `RhinoProcess`
   maps the runtime calls onto `EventLoop.failThread` / `suspend` / `resumeThread` / `post`. ROM library code reaches the
   kernel through the native `internal/kernel` (`spawn`, `start`, `attach`, `exit`, `info`, `list`, `kill`,

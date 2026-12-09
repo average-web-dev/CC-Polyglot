@@ -12,9 +12,9 @@ SPDX-License-Identifier: MPL-2.0
 # Running GraalJS fast
 
 ::: warning Work in progress
-This guide is about the **GraalJS engine** (Phase 18). It is switched on with `-Dcc-rhino.engine=graaljs`; Rhino
-stays the default engine until Phase 18.7. Until Phase 18.5 a GraalJS computer boots a small bios of its own that runs
-`/startup.js`, not the ROM's shell.
+This guide is about the **GraalJS engine** (Phase 18). Rhino stays the default engine until Phase 18.7. GraalJS is
+chosen for the whole server with `default_engine = "graaljs"` in `cc_rhino-server.toml` (or `-Dcc-rhino.engine=graaljs`,
+which overrides it), or per computer: `/ccrhino engine <computer> graaljs`, or `engine graaljs -r` on the computer.
 :::
 
 For people who run a server. How to write programs that run well on the per-process model is in
@@ -129,7 +129,7 @@ So on NeoForge: use a current NeoForge 21.1.x on GraalVM for JDK 25 [A], or stay
 
 | Flag | Why |
 |---|---|
-| `-Dcc-rhino.engine=graaljs` | selects the GraalJS engine (Rhino is the default until Phase 18.7) |
+| `-Dcc-rhino.engine=graaljs` | makes GraalJS the server's default engine, overriding `default_engine` in the server config (Rhino is the default until Phase 18.7); computers may still choose their own |
 | `-Xss2m` (or more) | the thread stack bounds how deep JavaScript can recurse on GraalJS: about 650 calls at the default 1 MiB without the JIT, about 3,600 with `-Xss4m` (verified). Deeper recursion is a catchable `RangeError`; nothing breaks. It also gives every other Java thread that much stack, but only as reserved address space |
 | `--enable-native-access=ALL-UNNAMED` (Java 25) | Truffle loads a native library; this silences "A restricted method in java.lang.System has been called". It is only a warning |
 | `-Xmx…` as usual | a GraalJS process retains about 100–175 KiB (below); the JIT needs no extra heap |

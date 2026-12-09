@@ -199,6 +199,8 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getComputerID` | – | `number` | kept |
 | `getComputerLabel` | – | `string \| null` | returns `null` directly instead of a `nil` array |
 | `setComputerLabel` | `label?` | `void` | kept |
+| `getEngine` | – | `{ running, selected, serverDefault }` | the engine it runs on, its choice (`null`: the server's default), the default |
+| `setEngine` | `engine` | `void` | `'rhino' \| 'graaljs' \| 'default' \| null`, from the next boot on |
 | `clock` | – | `number` (seconds uptime) | like Node `process.uptime()` |
 | `time` | – | `number` (in-game 0–24) | **ingame** only; `utc`/`local` dropped |
 | `day` | – | `number` (in-game day) | **ingame** only |

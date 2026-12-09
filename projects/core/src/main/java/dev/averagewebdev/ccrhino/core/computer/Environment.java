@@ -174,6 +174,16 @@ public final class Environment implements IAPIEnvironment, MachineTimers {
     }
 
     @Override
+    public String engine() {
+        return computer.engine();
+    }
+
+    @Override
+    public String defaultEngine() {
+        return computer.defaultEngine();
+    }
+
+    @Override
     public int startTimer(long ticks) {
         synchronized (timers) {
             timers.put(nextTimerToken, new Timer(ticks));
