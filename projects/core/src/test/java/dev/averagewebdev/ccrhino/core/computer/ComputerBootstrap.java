@@ -202,9 +202,9 @@ public class ComputerBootstrap {
             throw e;
         } finally {
             try {
-                // Returns as soon as the computer threads end; a computer that was still running (a failed test) may
-                // take longer to stop, and its failure is the one to report.
-                context.ensureClosed(5, TimeUnit.SECONDS);
+                // A computer that was still running (a failed test) may take longer to stop; its failure is the one to
+                // report.
+                context.ensureClosed(1, TimeUnit.SECONDS);
             } catch (IllegalStateException e) {
                 if (!failed) throw e;
                 LOG.warn("The computer did not stop after the failed test", e);

@@ -464,8 +464,6 @@ public final class ComputerThread implements ComputerScheduler {
             } else {
                 workers[worker.index] = null;
             }
-            // stop() waits for the last worker: without this it always slept out its whole timeout.
-            if (workerCount == 0) shutdown.signalAll();
         } finally {
             threadLock.unlock();
         }

@@ -38,6 +38,7 @@ public class FileSystem {
     private final Map<String, MountWrapper> mounts = new HashMap<>();
     /** The mounts {@link #mountRom} made: the only ones inside {@code /rom}. */
     private final Set<MountWrapper> romMounts = Collections.newSetFromMap(new IdentityHashMap<>());
+    private volatile Map<String, Mount> romByLocation = Map.of();
 
     private final HashMap<WeakReference<FileSystemWrapper<?>>, SeekableByteChannel> openFiles = new HashMap<>();
     private final ReferenceQueue<FileSystemWrapper<?>> openFileQueue = new ReferenceQueue<>();
@@ -89,6 +90,7 @@ public class FileSystem {
         var wrapper = new MountWrapper(label, location, mount);
         mount(wrapper);
         romMounts.add(wrapper);
+        updateRomMounts();
     }
 
     /**
@@ -106,26 +108,30 @@ public class FileSystem {
     }
 
     /**
-     * The mount behind {@code path} if the path lies on the ROM ({@link #mountRom}), else {@code null}. The ROM is
-     * read-only: a key for caches of its files (the GraalJS module loader's, shared by every computer whose ROM is the
-     * same mount).
+     * The mounts {@link #mountRom} made, by location: read-only, so a key for caches of their files (the GraalJS module
+     * loader's, shared by every computer with the same ROM). An immutable snapshot, read without the lock.
      */
-    public synchronized @Nullable Mount romMount(String path) throws FileSystemException {
-        var wrapper = getMount(sanitizePath(path));
-        return romMounts.contains(wrapper) ? wrapper.mount() : null;
+    public Map<String, Mount> romMounts() {
+        return romByLocation;
+    }
+
+    private void updateRomMounts() {
+        var byLocation = new HashMap<String, Mount>();
+        for (var wrapper : romMounts) byLocation.put(wrapper.getLocation(), wrapper.mount());
+        romByLocation = Map.copyOf(byLocation);
     }
 
     private synchronized void mount(MountWrapper wrapper) {
         var location = wrapper.getLocation();
         var old = mounts.remove(location);
-        if (old != null) romMounts.remove(old);
+        if (old != null && romMounts.remove(old)) updateRomMounts();
         mounts.put(location, wrapper);
     }
 
     public synchronized void unmount(String path) {
         var mount = mounts.remove(sanitizePath(path));
         if (mount == null) return;
-        romMounts.remove(mount);
+        if (romMounts.remove(mount)) updateRomMounts();
 
         cleanup();
 

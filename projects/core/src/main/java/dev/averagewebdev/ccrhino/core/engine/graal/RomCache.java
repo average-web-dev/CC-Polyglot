@@ -6,7 +6,6 @@ package dev.averagewebdev.ccrhino.core.engine.graal;
 
 import dev.averagewebdev.ccrhino.api.filesystem.Mount;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
-import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
@@ -21,9 +20,9 @@ import java.util.function.Supplier;
  * (Phase 18.6): whether a path is a file or a directory, and the source the loader reads (an ES module, or the ES face
  * of a CommonJS module). Every process loads its ROM modules again, and asking the file system and reading each file
  * cost more than evaluating the module. The ROM is read-only, so an entry stays right while its mount lives; a new
- * mount (a computer booting a ROM directory in development) starts empty. Paths are computer paths; nothing but the ROM
- * may be mounted inside {@code /rom} ({@link FileSystem#mountRom}), so a ROM path is one below {@code rom/}. Paths with
- * {@code ..} must be normalized first.
+ * mount (a computer booting a ROM directory in development) starts empty. Paths are computer paths, normalized
+ * ({@code ..} resolved); each is cached under the ROM mount serving it ({@link FileSystem#romMounts}: several may lie
+ * inside {@code /rom}). A path differing only in case misses the cache.
  */
 final class RomCache {
     private static final Map<Mount, Map<String, Optional<Object>>> CACHES = Collections.synchronizedMap(new WeakHashMap<>());
@@ -50,21 +49,21 @@ final class RomCache {
         return romMount(fileSystem, path) != null;
     }
 
-    /** The ROM mount of each file system (no other mount may lie inside /rom, so a path's prefix tells). */
-    private static final Map<FileSystem, Optional<Mount>> ROMS = Collections.synchronizedMap(new WeakHashMap<>());
-
+    /** The ROM mount serving {@code path}: the one at the longest location containing it. */
     private static @Nullable Mount romMount(@Nullable FileSystem fileSystem, String path) {
         if (fileSystem == null) return null;
         var name = path.startsWith("/") ? path.substring(1) : path;
-        if (!name.equals("rom") && !name.startsWith("rom/")) return null;
-        return ROMS.computeIfAbsent(fileSystem, RomCache::romOf).orElse(null);
-    }
-
-    private static Optional<Mount> romOf(FileSystem fileSystem) {
-        try {
-            return Optional.ofNullable(fileSystem.romMount("rom"));
-        } catch (FileSystemException e) {
-            return Optional.empty();
+        Mount found = null;
+        var length = -1;
+        for (var entry : fileSystem.romMounts().entrySet()) {
+            var location = entry.getKey();
+            var contains = name.equals(location) || (name.startsWith(location) && name.length() > location.length()
+                && name.charAt(location.length()) == '/');
+            if (contains && location.length() > length) {
+                found = entry.getValue();
+                length = location.length();
+            }
         }
+        return found;
     }
 }
