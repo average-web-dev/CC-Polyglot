@@ -209,6 +209,19 @@ public final class TerminalHarness implements AutoCloseable {
         input.keyUp(GlfwKeys.KEY_LEFT_ALT);
     }
 
+    /** Press a key while Shift is held (Shift+PageUp … scroll back). */
+    public void shift(int key) {
+        input.keyDown(GlfwKeys.KEY_LEFT_SHIFT, false);
+        input.keyDown(key, false);
+        input.keyUp(key);
+        input.keyUp(GlfwKeys.KEY_LEFT_SHIFT);
+    }
+
+    /** Turn the mouse wheel by one notch over a cell: -1 up, 1 down. */
+    public void mouseScroll(int direction, int x, int y) {
+        input.mouseScroll(direction, x, y);
+    }
+
     /** Press a mouse button (1 = left, 2 = right, 3 = middle) at a cell. */
     public void mouseDown(int button, int x, int y) {
         input.mouseClick(button, x, y);

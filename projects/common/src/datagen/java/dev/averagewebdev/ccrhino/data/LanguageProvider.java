@@ -245,6 +245,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.jsMaxStringLength, "Maximum JavaScript string length");
         addConfigEntry(ConfigSpec.jsMaxArrayBufferSize, "Maximum JavaScript ArrayBuffer size");
         addConfigEntry(ConfigSpec.advancedConsoles, "Virtual consoles (advanced computers)");
+        addConfigEntry(ConfigSpec.scrollbackLines, "Scrollback lines per console");
         addConfigEntry(ConfigSpec.maxProcesses, "Maximum processes (GraalJS)");
         addConfigEntry(ConfigSpec.pipeCapacity, "Pipe capacity (bytes)");
 

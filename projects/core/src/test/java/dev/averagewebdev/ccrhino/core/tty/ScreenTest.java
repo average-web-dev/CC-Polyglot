@@ -198,4 +198,178 @@ class ScreenTest {
         assertTrue(screen.show(0));
         assertFalse(display.getMouseReporting());
     }
+
+    // ── Scrollback ───────────────────────────────────────────────────────────────
+
+    /** A screen of 10×4 whose consoles keep 20 rows, showing rows 0–9 written to console 0 (6–9 on screen). */
+    private Screen scrolled() {
+        var screen = new Screen(display4, 2, 20);
+        screen.activate();
+        var out = screen.consoles().get(0).tty().stdout();
+        for (var i = 0; i < 10; i++) out.write((i == 0 ? "" : "\n") + "row " + i);
+        return screen;
+    }
+
+    private final Terminal display4 = new Terminal(10, 4, true);
+
+    private List<String> shown() {
+        var rows = new ArrayList<String>();
+        for (var y = 0; y < display4.getHeight(); y++) rows.add(display4.getLine(y).toString());
+        return rows;
+    }
+
+    private static void shift(Screen screen, int key) {
+        screen.keyDown(KEY_LEFT_SHIFT, false);
+        screen.keyDown(key, false);
+        screen.keyUp(key);
+        screen.keyUp(KEY_LEFT_SHIFT);
+    }
+
+    @Test
+    void shift_keys_scroll_through_the_scrollback() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        assertEquals(List.of("row 6     ", "row 7     ", "row 8     ", "row 9     "), shown());
+
+        shift(screen, KEY_UP);
+        assertEquals(1, console.scrollOffset());
+        assertEquals(List.of("row 5 [+1]", "row 6     ", "row 7     ", "row 8     "), shown(), "with an indicator");
+        assertEquals("ffff", display4.getTextColourLine(0).toString().substring(6), "black on yellow");
+        assertEquals("4444", display4.getBackgroundColourLine(0).toString().substring(6));
+        assertFalse(display4.getCursorBlink(), "no cursor while scrolled back");
+
+        shift(screen, KEY_PAGE_UP);
+        assertEquals(3, console.scrollOffset(), "half a screen");
+        assertEquals("row 3 [+3]", shown().get(0));
+        shift(screen, KEY_HOME);
+        assertEquals(6, console.scrollOffset(), "the oldest row");
+        assertEquals(List.of("row 0 [+6]", "row 1     ", "row 2     ", "row 3     "), shown());
+        shift(screen, KEY_UP);
+        assertEquals(6, console.scrollOffset(), "not past it");
+        shift(screen, KEY_PAGE_DOWN);
+        assertEquals(4, console.scrollOffset());
+        shift(screen, KEY_DOWN);
+        assertEquals(3, console.scrollOffset());
+        shift(screen, KEY_END);
+        assertEquals(0, console.scrollOffset());
+        assertEquals(List.of("row 6     ", "row 7     ", "row 8     ", "row 9     "), shown());
+
+        assertTrue(console.tty().stdin().read().isEmpty(), "the program sees none of these keys");
+    }
+
+    @Test
+    void other_input_returns_to_the_bottom() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        shift(screen, KEY_PAGE_UP);
+        screen.keyDown(KEY_LEFT_SHIFT, false);
+        screen.keyUp(KEY_LEFT_SHIFT);
+        assertEquals(2, console.scrollOffset(), "a modifier alone stays");
+
+        screen.keyDown(KEY_A, false);
+        screen.charTyped('a');
+        screen.keyUp(KEY_A);
+        assertEquals(0, console.scrollOffset());
+        assertEquals("row 6     ", shown().get(0));
+        assertEquals("a", readAll(console.tty().stdin()), "the key still goes to the program");
+
+        shift(screen, KEY_UP);
+        screen.paste("p");
+        assertEquals(0, console.scrollOffset(), "a paste too");
+    }
+
+    @Test
+    void the_view_stays_while_output_arrives() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        shift(screen, KEY_UP);
+        assertEquals("row 5 [+1]", shown().get(0));
+        console.tty().stdout().write("\nrow 10\nrow 11");
+        assertEquals(3, console.scrollOffset());
+        assertEquals(List.of("row 5 [+3]", "row 6     ", "row 7     ", "row 8     "), shown());
+
+        for (var i = 12; i < 40; i++) console.tty().stdout().write("\nrow " + i);
+        assertEquals(20, console.scrollOffset(), "up to the oldest row kept");
+        assertEquals("row 1[+20]", shown().get(0), "row 16, under the indicator");
+    }
+
+    @Test
+    void the_wheel_scrolls_unless_a_program_has_the_mouse() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 1, 1);
+        assertEquals(Screen.WHEEL_ROWS, console.scrollOffset());
+        screen.mouse(InputEncoder.Mouse.SCROLL, 1, 1, 1);
+        assertEquals(0, console.scrollOffset());
+        assertTrue(console.tty().stdin().read().isEmpty());
+
+        console.tty().stdout().write("\u001b[?1000;1006h");
+        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 2, 3);
+        assertEquals(0, console.scrollOffset());
+        assertEquals("\u001b[<64;2;3M", readAll(console.tty().stdin()), "reported to the program");
+    }
+
+    @Test
+    void erase_saved_lines_clears_the_view() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        shift(screen, KEY_PAGE_UP);
+        console.tty().stdout().write("\u001b[3J");
+        assertEquals(0, console.scrollOffset());
+        assertEquals("row 6     ", shown().get(0));
+        shift(screen, KEY_UP);
+        assertEquals(0, console.scrollOffset(), "nothing to scroll back to");
+    }
+
+    @Test
+    void the_alternate_screen_has_no_scrollback() {
+        var screen = scrolled();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        shift(screen, KEY_UP);
+        console.tty().stdout().write("\u001b[?1049h");
+        assertEquals(0, console.scrollOffset(), "entering it returns to the bottom");
+
+        shift(screen, KEY_UP);
+        assertEquals(0, console.scrollOffset());
+        assertEquals("\u001b[1;2A", readAll(console.tty().stdin()), "Shift+Up goes to the program");
+
+        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 1, 1);
+        assertEquals("\u001b[A".repeat(Screen.WHEEL_ROWS), readAll(console.tty().stdin()), "alternate scroll");
+        screen.mouse(InputEncoder.Mouse.SCROLL, 1, 1, 1);
+        assertEquals("\u001b[B".repeat(Screen.WHEEL_ROWS), readAll(console.tty().stdin()));
+        console.tty().stdout().write("\u001b[?1007l");
+        screen.mouse(InputEncoder.Mouse.SCROLL, 1, 1, 1);
+        assertTrue(console.tty().stdin().read().isEmpty(), "switched off");
+
+        console.tty().stdout().write("\u001b[?1049l");
+        shift(screen, KEY_UP);
+        assertEquals(1, console.scrollOffset(), "the normal screen's scrollback is still there");
+    }
+
+    @Test
+    void each_console_keeps_its_own_view() {
+        var screen = scrolled();
+        shift(screen, KEY_UP);
+        assertTrue(screen.show(1));
+        assertEquals("          ", shown().get(0), "console 1 is at its bottom");
+        assertTrue(screen.show(0));
+        assertEquals("row 5 [+1]", shown().get(0));
+    }
+
+    @Test
+    void without_scrollback_the_keys_go_to_the_program() {
+        var screen = new Screen(display4, 1, 0);
+        screen.activate();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        for (var i = 0; i < 10; i++) console.tty().stdout().write("\n");
+        shift(screen, KEY_PAGE_UP);
+        assertEquals("\u001b[5;2~", readAll(console.tty().stdin()));
+        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 1, 1);
+        assertEquals(0, console.scrollOffset());
+    }
 }

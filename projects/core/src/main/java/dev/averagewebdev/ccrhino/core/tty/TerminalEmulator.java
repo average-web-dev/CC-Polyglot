@@ -33,13 +33,15 @@ import java.util.function.Consumer;
  *   pattern with its bottom right pixel set is drawn inverted with the colours swapped, as CC's characters always
  *   leave that pixel to the background;</li>
  *   <li>cursor movement and erasing: CUU/CUD/CUF/CUB ({@code A B C D}), CNL/CPL ({@code E F}), CHA ({@code G}),
- *   CUP ({@code H f}), ED ({@code J}), EL ({@code K}), SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7},
- *   {@code ESC 8}), full reset ({@code ESC c});</li>
+ *   CUP ({@code H f}), ED ({@code J}; {@code ESC [ 3 J} erases the scrollback only, as in xterm), EL ({@code K}),
+ *   SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7}, {@code ESC 8}), full reset ({@code ESC c}, which
+ *   empties the scrollback too);</li>
  *   <li>DEC private modes ({@code ESC [ ? n h/l}): 25 (cursor blink), 1000/1002/1003 (mouse reporting) and 1006 (SGR
  *   mouse encoding), which {@link #mouseMode()} reports to the input side (and {@link Terminal#getMouseReporting()} to
  *   the client), 2004 (bracketed paste, {@link #bracketedPaste()}) and 1049 (the alternate screen, as in xterm: the
  *   cursor, colours and cursor blink are saved and a cleared screen is shown; leaving it shows the saved screen again,
- *   so a full-screen program leaves the shell's output as it was);</li>
+ *   so a full-screen program leaves the shell's output as it was) and 1007 (alternate scroll,
+ *   {@link #alternateScroll()}; on by default);</li>
  *   <li>the kitty keyboard protocol's flags ({@code CSI > flags u} push, {@code CSI < n u} pop, {@code CSI = flags ;
  *   mode u} change, {@code CSI ? u} query, answered in the TTY's input), which {@link #keyboardFlags()} reports to the
  *   input side (see {@link InputEncoder});</li>
@@ -54,6 +56,10 @@ import java.util.function.Consumer;
  * </ul>
  * {@code stderr} is written in red. Escape sequences split across writes are completed by the next write of the same
  * stream.
+ * <p>
+ * With a {@linkplain #setScrollbackLimit(int) scrollback limit}, the rows that scroll off the top of the normal screen
+ * (a new line on the last row) are kept, with their colours, for a view to scroll back to (see {@link Screen}); the
+ * alternate screen keeps none.
  */
 public final class TerminalEmulator {
     /** CC colour indices (blit digits): white = 0 … black = 15. */
@@ -102,11 +108,22 @@ public final class TerminalEmulator {
     private boolean bracketedPaste;
     /** The normal screen while the alternate one is shown ({@code ESC [ ? 1049 h}), or {@code null}. */
     private @Nullable SavedScreen normalScreen;
+    /** Whether the mouse wheel sends cursor keys on the alternate screen ({@code ESC [ ? 1007 h}). */
+    private boolean alternateScroll = true;
+    /** The rows that scrolled off the top, oldest first, at most {@link #scrollbackLimit}. */
+    private final ArrayDeque<Line> scrollback = new ArrayDeque<>();
+    private int scrollbackLimit;
+    /** How many rows were ever added to the scrollback, so a view can stay where it is while more arrive. */
+    private long scrolledOff;
     /** The kitty keyboard flags pushed by programs; the top one applies. */
     private final ArrayDeque<Integer> keyboardFlags = new ArrayDeque<>();
     /** Answers to queries, sent to {@link #replyTo} once the output is rendered. */
     private final StringBuilder replies = new StringBuilder();
     private @Nullable Consumer<String> replyTo;
+
+    /** A row of the terminal: its text, text colours and background colours (blit digits). */
+    public record Line(String text, String textColour, String backgroundColour) {
+    }
 
     /** What the alternate screen hides: the normal screen's rows, cursor and colours. */
     private record SavedScreen(
@@ -165,6 +182,40 @@ public final class TerminalEmulator {
         return normalScreen != null;
     }
 
+    /** Whether the wheel sends cursor keys on the alternate screen while no program asked for the mouse (1007). */
+    public synchronized boolean alternateScroll() {
+        return alternateScroll;
+    }
+
+    /**
+     * Keep up to {@code limit} rows that scroll off the top (0, the default, keeps none). A smaller limit drops the
+     * oldest rows.
+     */
+    public synchronized void setScrollbackLimit(int limit) {
+        if (limit < 0) throw new IllegalArgumentException("limit must not be negative");
+        scrollbackLimit = limit;
+        while (scrollback.size() > limit) scrollback.removeFirst();
+    }
+
+    public synchronized int scrollbackLimit() {
+        return scrollbackLimit;
+    }
+
+    /** The number of rows in the scrollback. */
+    public synchronized int scrollbackSize() {
+        return scrollback.size();
+    }
+
+    /** The rows in the scrollback, oldest first. */
+    public synchronized List<Line> scrollback() {
+        return List.copyOf(scrollback);
+    }
+
+    /** How many rows were ever added to the scrollback (also those dropped since). */
+    public synchronized long scrolledOff() {
+        return scrolledOff;
+    }
+
     /** Whether pasted text should be wrapped in {@code ESC [ 200 ~} … {@code ESC [ 201 ~} (the program asked for it). */
     public synchronized boolean bracketedPaste() {
         return bracketedPaste;
@@ -186,6 +237,7 @@ public final class TerminalEmulator {
         }
         if (mouseMode != MouseMode.NONE && sgrMouse) out.append("\u001b[?1006h");
         if (bracketedPaste) out.append("\u001b[?2004h");
+        if (!alternateScroll) out.append("\u001b[?1007l");
         return out.toString();
     }
 
@@ -385,11 +437,21 @@ public final class TerminalEmulator {
         var y = terminal.getCursorY();
         var height = terminal.getHeight();
         if (y + 1 >= height) {
+            if (scrollbackLimit > 0 && normalScreen == null) keepTopRow();
             terminal.scroll(1);
             terminal.setCursorPos(0, height - 1);
         } else {
             terminal.setCursorPos(0, y + 1);
         }
+    }
+
+    private void keepTopRow() {
+        if (scrollback.size() >= scrollbackLimit) scrollback.removeFirst();
+        scrollback.addLast(new Line(
+            terminal.getLine(0).toString(), terminal.getTextColourLine(0).toString(),
+            terminal.getBackgroundColourLine(0).toString()
+        ));
+        scrolledOff++;
     }
 
     /** Write printable text at the cursor, wrapping at the right edge. */
@@ -517,6 +579,8 @@ public final class TerminalEmulator {
         sgrMouse = false;
         bracketedPaste = false;
         normalScreen = null;
+        alternateScroll = true;
+        scrollback.clear();
         keyboardFlags.clear();
         resetPalette(-1);
     }
@@ -613,7 +677,9 @@ public final class TerminalEmulator {
             }
             case 'J' -> {
                 var mode = params.length == 0 ? 0 : params[0];
-                if (mode == 2 || mode == 3) {
+                if (mode == 3) {
+                    scrollback.clear();
+                } else if (mode == 2) {
                     terminal.clear();
                 } else if (mode == 0) {
                     blank(x, y, width - x);
@@ -676,6 +742,7 @@ public final class TerminalEmulator {
                 case 1002 -> setMouseMode(set ? MouseMode.DRAG : MouseMode.NONE);
                 case 1003 -> setMouseMode(set ? MouseMode.ANY : MouseMode.NONE);
                 case 1006 -> sgrMouse = set;
+                case 1007 -> alternateScroll = set;
                 case 2004 -> bracketedPaste = set;
                 case 1049 -> {
                     if (set) enterAlternateScreen(); else leaveAlternateScreen();

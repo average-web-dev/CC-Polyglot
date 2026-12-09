@@ -78,6 +78,8 @@ interface TtyEscapes {
     readonly hideCursor: string;
     /** Clear the whole screen (the cursor stays). */
     readonly clearScreen: string;
+    /** Empty the scrollback, the rows that scrolled off the top (xterm's "erase saved lines"); the screen stays. */
+    readonly clearScrollback: string;
     /** Move the cursor to the top left. */
     readonly home: string;
     /** Back to the default colours. */
@@ -111,6 +113,12 @@ interface TtyEscapes {
      * or the normal screen again as it was. A program's end leaves it.
      */
     alternateScreen(on: boolean): string;
+    /**
+     * Let the mouse wheel send cursor up / down keys on the alternate screen while no program asked for the mouse
+     * (xterm's alternate scroll; on by default, so pagers scroll with the wheel), or stop it. A program's end turns
+     * it on again.
+     */
+    alternateScroll(on: boolean): string;
     /** Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. */
     mouse(on: boolean): string;
     /**
