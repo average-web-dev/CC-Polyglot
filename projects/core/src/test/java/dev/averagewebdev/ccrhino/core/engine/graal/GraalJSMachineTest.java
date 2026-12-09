@@ -148,6 +148,12 @@ class GraalJSMachineTest {
     }
 
     @Test
+    void the_engine_warms_up_with_the_sandboxs_options() {
+        // Runs the warm-up script in a context built like a process's; a sandbox option it trips over would throw.
+        GraalEngine.warmUp();
+    }
+
+    @Test
     void idle_processes_do_not_wake_each_other() throws Exception {
         var machine = boot("""
             const kernel = require('internal/kernel');

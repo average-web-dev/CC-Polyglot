@@ -286,6 +286,42 @@ class KernelTest {
     }
 
     @Test
+    void terminateEscalatesToSigkillAfterTheGracePeriod() {
+        var listening = run(Kernel.ROOT, spawn("cleans-up"));
+        var ignoring = run(Kernel.ROOT, spawn("ignores"));
+        var stopped = run(Kernel.ROOT, spawn("stopped"));
+        kernel.catchSignal(listening, Signal.SIGTERM, true);
+        kernel.catchSignal(ignoring, Signal.SIGTERM, true);
+        kernel.catchSignal(stopped, Signal.SIGTERM, true);
+        kernel.kill(stopped, Signal.SIGSTOP);
+        calls.clear();
+
+        var grace = 2_000_000_000L;
+        var before = System.nanoTime();
+        assertTrue(kernel.terminate(listening, grace));
+        assertTrue(kernel.terminate(ignoring, grace));
+        assertTrue(kernel.terminate(stopped, grace));
+        assertFalse(kernel.terminate(Kernel.ROOT, grace), "the root cannot be signalled");
+        assertEquals(List.of(
+            listening + " signal SIGTERM", ignoring + " signal SIGTERM",
+            stopped + " signal SIGTERM", stopped + " resume"
+        ), calls, "a stopped process is continued to run its listeners");
+
+        calls.clear();
+        kernel.killOverdue(before);
+        assertEquals(List.of(), calls, "nothing before the deadline");
+
+        kernel.exit(listening);
+        kernel.killOverdue(System.nanoTime() + grace);
+        assertEquals(List.of(ignoring + " terminate SIGKILL", stopped + " terminate SIGKILL"), calls,
+            "only the processes still running get SIGKILL");
+
+        calls.clear();
+        kernel.killOverdue(System.nanoTime() + 2 * grace);
+        assertEquals(List.of(), calls, "once");
+    }
+
+    @Test
     void forceKillClosesTheRuntime() {
         var pid = run(Kernel.ROOT, spawn("prog"));
         kernel.forceKill(pid);

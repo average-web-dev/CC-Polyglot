@@ -74,6 +74,7 @@ final class GraalWatchdog {
      * after {@code softNanos} ({@code bootNanos} while it boots) and closed {@code abortNanos} later.
      */
     static void check(GraalJSMachine machine, long now, long softNanos, long abortNanos, long bootNanos) {
+        machine.kernel().killOverdue(now);
         var hold = machine.kernel().permit().hold();
         if (hold.pid() == Kernel.ROOT) {
             var held = now - hold.since();

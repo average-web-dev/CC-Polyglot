@@ -141,6 +141,11 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** A machine that boots the GraalJS bios (the ROM's bios needs Rhino until Phase 18.5). */
+    /** Create the shared engine and run a throwaway context on it ({@link GraalJSLoader#warmUpInBackground}). */
+    public static void warmUp() {
+        GraalEngine.warmUp();
+    }
+
     public static GraalJSMachine withOwnBios(MachineEnvironment environment) {
         // The mod's own bios talks to the native modules itself; it is no file of the computer.
         return new GraalJSMachine(environment, GraalJSBinding.loadText(BIOS_RESOURCE));

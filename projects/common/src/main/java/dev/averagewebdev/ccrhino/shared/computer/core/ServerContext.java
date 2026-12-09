@@ -76,6 +76,8 @@ public final class ServerContext {
             .machineFactory(machineFactory)
             .genericMethods(GenericSources.getAllMethods())
             .build();
+        // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
+        machineFactory.warmUp();
         idAssigner = new IDAssigner(storageDir.resolve("ids.json"));
         deviceIds = new DeviceIds(this, storageDir.resolve("device_ids.json"));
     }

@@ -795,7 +795,7 @@ Implemented (#68):
   the API above is the same, but nothing is shared between programs. A child gets its streams as handles (TTYs,
   native pipes) or a file path; a stream of the parent's own (e.g. a `Writable` it made) is bridged through a pipe.
   `process.env` is a snapshot per process (a child inherits the parent's at its start). When a program ends, its
-  children of the same session that are still running get `SIGKILL` (detached ones live on); writing to a pipe whose reader is gone sends `SIGPIPE`. Services run
+  children of the same session that are still running get `SIGTERM`, then `SIGKILL` after 2 s if they have not ended (detached ones live on); writing to a pipe whose reader is gone sends `SIGPIPE`. Services run
   as processes of the service manager in the root process; `service` / `systemctl` send it messages. `parallel` and
   the blocking `async.unwrap` (and the functions built on it: `audio.playNote` & co., `gps.locate`, the sync
   `rednet` calls) throw `ERR_RHINO_ONLY` there: use promises (`await`, the `/promises` modules) or a child process.

@@ -80,6 +80,12 @@ final class GraalKernelModule {
         methods.put("tryReceive", (target, context, args) -> MethodResult.of(machine.tryReceive(process)));
         methods.put("startData", (target, context, args) -> MethodResult.of(process.data()));
         methods.put("kill", (target, context, args) -> MethodResult.of(kernel.kill(args.getInt(0), signal(args, 1))));
+        methods.put("terminate", (target, context, args) -> {
+            var pid = controlled(kernel, process, "terminate", args.getInt(0));
+            var graceMillis = args.getFiniteDouble(1);
+            if (graceMillis < 0) throw new ScriptException("grace must not be negative");
+            return MethodResult.of(kernel.terminate(pid, (long) (graceMillis * 1_000_000)));
+        });
         methods.put("killGroup", (target, context, args) -> MethodResult.of(kernel.killGroup(process.pid, args.getInt(0), signal(args, 1))));
         methods.put("info", (target, context, args) -> {
             var pid = args.count() == 0 || args.get(0) == null ? process.pid : args.getInt(0);

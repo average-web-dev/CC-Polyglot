@@ -78,5 +78,12 @@ public interface IMachine {
         default String romDirectory() {
             return MachineEngines.RHINO_ROM;
         }
+
+        /**
+         * Prepare the engine in the background, so that the first computer boots without paying for it (and its boot
+         * does not run into the time limit on a cold, busy server). Called when the server starts; returns at once.
+         */
+        default void warmUp() {
+        }
     }
 }

@@ -294,7 +294,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   its failure through `internal/process.setHooks`. Processes talk through kernel messages (`send(pid, value)`,
   `receive`, `tryReceive`, `cc:message`): the service manager runs in the root (pid 0) and answers
   `{ service: { id, op, name } }` requests; its logic is async on both engines (`bootAsync` on GraalJS). Each process
-  has an environment snapshot of its own; a job's children in its own session get SIGKILL when it ends (the ROM does it, `childExit`; the kernel leaves orphans alone); a broken pipe sends its writer SIGPIPE. ROM code picks
+  has an environment snapshot of its own; a job's children in its own session get SIGTERM when it ends and SIGKILL 2 s later if still running (the ROM asks, `childExit` → `internal/kernel.terminate`; the kernel escalates, `Kernel.killOverdue` on the watchdog thread; it leaves other orphans alone); a broken pipe sends its writer SIGPIPE. ROM code picks
   the engine path with `GRAAL` from `/rom/lib/internal/engine` (`internal/kernel.engine()`). `parallel` / `async.unwrap`
   exist on GraalJS only as stand-ins throwing `ERR_RHINO_ONLY`. Remaining engine differences: `JS_MIGRATION.md` 18.5.
   Tests: `GraalJSShellTest` (`TerminalHarness.bootGraal`: bash, pipes, Ctrl+C / Ctrl+Z, signals, services),

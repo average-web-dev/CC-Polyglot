@@ -72,6 +72,24 @@ public final class GraalEngine {
     }
 
     /**
+     * Create the shared engine and run some modern JS in a throwaway context, so that Truffle's and GraalJS's classes
+     * are loaded and initialised before the first process starts.
+     */
+    static void warmUp() {
+        try (var context = newContext(OutputStream.nullOutputStream(), org.graalvm.polyglot.io.FileSystem.newDenyIOFileSystem())) {
+            context.eval("js", WARM_UP_SCRIPT);
+        }
+    }
+
+    private static final String WARM_UP_SCRIPT = """
+        class Counter { #n = 0; static of(n) { let c = new Counter(); c.#n = n; return c; } get n() { return this.#n; } }
+        async function* count(n) { for (let i = 0; i < n; i++) yield Counter.of(i).n; }
+        let seen = [];
+        (async () => { for await (let n of count(3)) seen.push({ n, s: `${n}`.padStart(2, '0') }); })();
+        JSON.stringify([...new Map([['a', 1]])].concat(seen, [/w(ar)m/.exec('warm')?.[1]]));
+        """;
+
+    /**
      * A new context for one process, with the sandbox's options. {@code out} receives what GraalJS itself prints;
      * {@code modules} is the only file system it sees (the computer's mounts, read-only), for its module loader.
      */

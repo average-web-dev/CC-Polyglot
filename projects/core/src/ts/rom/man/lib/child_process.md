@@ -9,7 +9,8 @@ Starting programs, as in Node: `import { spawn, spawnSync, exec, execSync, run }
 - `run(program, args, { tty?, cwd? })` runs a program with the caller's streams and returns its exit code.
 
 On GraalJS a child is a process of its own; its streams are handed over as TTYs, native pipes or files (another
-stream is bridged through a pipe). Children of its own session that are still running end with it (SIGKILL); detached ones live on.
+stream is bridged through a pipe). Children of its own session that are still running end with it: SIGTERM, then
+SIGKILL 2 s later if they are still running; detached ones live on.
 
 Options: `cwd`, `env`, `input` (written to stdin), `detached`, and `stdio`: `'pipe'`, `'inherit'`, `'ignore'`, one per
 stream (`['pipe', 'inherit', 'inherit']`) or a TTY. A bare name is looked up on `PATH`.

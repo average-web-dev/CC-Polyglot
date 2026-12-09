@@ -85,6 +85,8 @@ public final class Kernel {
     private int nextPid = 1;
     private boolean signalsHandled;
     private long bootEnded = -1;
+    /** Processes sent SIGTERM by {@link #terminate}: pid → when ({@link System#nanoTime()}) they get SIGKILL. */
+    private final Map<Integer, Long> killDeadlines = new TreeMap<>();
     private @Nullable IntConsumer stateListener;
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
@@ -267,6 +269,7 @@ public final class Kernel {
      */
     public synchronized int exit(int pid) {
         if (pid == ROOT) return -1;
+        killDeadlines.remove(pid);
         var process = table.remove(pid);
         if (process == null) {
             var discarded = created.remove(pid);
@@ -448,6 +451,36 @@ public final class Kernel {
     private void changed(KernelProcess process) {
         var listener = stateListener;
         if (listener != null) listener.accept(process.pid());
+    }
+
+    /**
+     * Ask {@code pid} to end: {@code SIGTERM} now (and {@code SIGCONT} if it is stopped, so that it can run its
+     * listeners), {@code SIGKILL} once {@code graceNanos} have passed if it is still running then ({@link #killOverdue}).
+     * The escalation is the kernel's, so it happens after the caller has ended too.
+     *
+     * @return Whether there was such a running process.
+     */
+    public synchronized boolean terminate(int pid, long graceNanos) {
+        if (!kill(pid, Signal.SIGTERM)) return false;
+        var process = table.get(pid);
+        if (process != null) {
+            if (process.stopped()) kill(pid, Signal.SIGCONT);
+            killDeadlines.put(pid, System.nanoTime() + graceNanos);
+        }
+        return true;
+    }
+
+    /** Send {@code SIGKILL} to the processes {@link #terminate} gave a deadline that has passed at {@code now}. */
+    public synchronized void killOverdue(long now) {
+        if (killDeadlines.isEmpty()) return;
+        var overdue = new ArrayList<Integer>();
+        for (var entry : killDeadlines.entrySet()) {
+            if (now - entry.getValue() >= 0) overdue.add(entry.getKey());
+        }
+        for (var pid : overdue) {
+            killDeadlines.remove(pid);
+            kill(pid, Signal.SIGKILL);
+        }
     }
 
     /** End {@code pid} at once without running its code (the watchdog's hard action), as {@code SIGKILL}. */

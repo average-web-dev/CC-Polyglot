@@ -1139,6 +1139,9 @@ function childFailed(job: Job, program: string, error: unknown): void {
     job.stderr.write(formatError(program, error) + '\n');
 }
 
+/** How long the children a GraalJS job leaves behind have between SIGTERM and SIGKILL. */
+const CHILD_TERMINATE_GRACE_MS = 2000;
+
 /** The child ends with `code` (undefined: its natural end): its 'exit' listeners run; the final code. */
 function childExit(job: Job, code: number | undefined): number {
     let result = code ?? job.exitCode ?? 0;
@@ -1161,9 +1164,12 @@ function childExit(job: Job, code: number | undefined): number {
         job.inExitListeners = false;
     }
     // As on Rhino, where they are threads of the job: its children of its own session end with it (not detached ones,
-    // services, or programs on another TTY's session).
+    // services, or programs on another TTY's session). SIGTERM first, so that they can clean up; the kernel sends
+    // SIGKILL to those still running after the grace period (reviewed by the user, 2026-12-09).
     for (let child of table.values()) {
-        if (child !== job && child.ppid === job.id && child.sid === job.sid && child.result === undefined) kill(child, 'SIGKILL');
+        if (child !== job && child.ppid === job.id && child.sid === job.sid && child.result === undefined) {
+            kernel.terminate(child.id, CHILD_TERMINATE_GRACE_MS);
+        }
     }
     return result;
 }

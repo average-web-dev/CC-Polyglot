@@ -164,6 +164,11 @@ interface KernelModule {
     receive(): { from: number; data: unknown };
     /** The next message, or null. */
     tryReceive(): { from: number; data: unknown } | null;
+    /**
+     * Ask the process `pid` (one the caller may control) to end: SIGTERM now, SIGKILL after `graceMs` if it is still
+     * running then — sent by the kernel, so also after the caller ended. Returns whether there was such a process.
+     */
+    terminate(pid: number, graceMs: number): boolean;
 }
 
 /** GraalJS's hooks of the ROM into its runtime: a process's end, its signals, its uncaught errors. */

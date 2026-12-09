@@ -36,6 +36,27 @@ class GraalJSShellTest {
                 console.log('forever started');
                 setInterval(() => {}, 1000);
                 """)
+            .addFile("parent.js", """
+                const { spawn } = require('child_process');
+                spawn('/polite.js', [], { stdio: 'inherit' });
+                spawn('/stubborn.js', [], { stdio: 'inherit' });
+                setTimeout(() => process.exit(0), 1000);
+                """)
+            .addFile("polite.js", """
+                process.on('SIGTERM', () => { require('fs').writeFileSync('/cleaned', 'polite cleaned up'); process.exit(0); });
+                console.log('polite ready');
+                setInterval(() => {}, 1000);
+                """)
+            .addFile("stubborn.js", """
+                process.on('SIGTERM', () => console.log('stubborn ignores SIGTERM'));
+                console.log('stubborn ready');
+                setInterval(() => {}, 1000);
+                """)
+            .addFile("gone.js", """
+                const system = require('system');
+                const alive = () => system.processes().some((p) => p.argv.some((a) => a.includes('stubborn')));
+                const timer = setInterval(() => { if (!alive()) { console.log('stubborn gone'); clearInterval(timer); } }, 100);
+                """)
             .addFile("srv/beacon.js", """
                 const service = require('service');
                 console.log('beacon up as ' + service.current());
@@ -111,6 +132,24 @@ class GraalJSShellTest {
             h.enter("kill %1; wait; echo status $?");
             h.waitForText("got SIGTERM");
             h.waitForText("status 7");
+            waitForPrompt(h, "/");
+        }
+    }
+
+    @Test
+    void a_jobs_children_get_sigterm_then_sigkill() {
+        try (var h = TerminalHarness.bootGraal(programs())) {
+            waitForPrompt(h, "/");
+            h.enter("/parent.js");
+            h.waitForText("polite ready");
+            h.waitForText("stubborn ready");
+            h.waitForText("stubborn ignores SIGTERM");
+            waitForPrompt(h, "/");
+            h.enter("cat /cleaned");
+            h.waitForText("polite cleaned up");
+            waitForPrompt(h, "/");
+            h.enter("/gone.js");
+            h.waitForText("stubborn gone");
             waitForPrompt(h, "/");
         }
     }

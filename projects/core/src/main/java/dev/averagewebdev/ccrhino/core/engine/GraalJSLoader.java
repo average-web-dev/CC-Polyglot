@@ -61,6 +61,7 @@ public final class GraalJSLoader {
 
     private static volatile @Nullable Constructor<? extends IMachine> constructor;
     private static volatile @Nullable Method withOwnBios;
+    private static volatile @Nullable Method warmUp;
 
     private GraalJSLoader() {
     }
@@ -91,6 +92,25 @@ public final class GraalJSLoader {
         }
     }
 
+    /**
+     * Load GraalJS and warm its shared engine up on a thread of its own ({@link IMachine.Factory#warmUp}). A failure
+     * is only logged: the first computer then reports it.
+     */
+    public static void warmUpInBackground() {
+        var thread = new Thread(() -> {
+            var start = System.nanoTime();
+            try {
+                constructor();
+                Objects.requireNonNull(warmUp).invoke(null);
+                LOG.info("GraalJS warmed up in {} ms", (System.nanoTime() - start) / 1_000_000);
+            } catch (IOException | MachineException | ReflectiveOperationException | RuntimeException | LinkageError e) {
+                LOG.warn("Cannot warm GraalJS up", e);
+            }
+        }, "CC: Rhino GraalJS warm-up");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     /** The exception a reflective call failed with, to rethrow as it is. */
     private static MachineException unwrap(InvocationTargetException e) throws IOException {
         var cause = e.getCause();
@@ -109,6 +129,7 @@ public final class GraalJSLoader {
                 try {
                     var type = Class.forName(MACHINE, true, loader()).asSubclass(IMachine.class);
                     withOwnBios = type.getMethod("withOwnBios", MachineEnvironment.class);
+                    warmUp = type.getMethod("warmUp");
                     constructor = type.getConstructor(MachineEnvironment.class, InputStream.class);
                 } catch (ReflectiveOperationException | LinkageError e) {
                     LOG.error("Cannot load the GraalJS machine", e);

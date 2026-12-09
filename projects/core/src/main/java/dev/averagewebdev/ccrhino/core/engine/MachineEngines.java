@@ -46,6 +46,11 @@ public final class MachineEngines {
         public String romDirectory() {
             return GRAALJS_ROM;
         }
+
+        @Override
+        public void warmUp() {
+            GraalJSLoader.warmUpInBackground();
+        }
     };
 
     private MachineEngines() {

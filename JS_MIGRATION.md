@@ -1841,7 +1841,7 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   `stopService`, `bootAsync`) is async on both engines (promises instead of nested loops); Rhino still runs it in the
   manager's thread. The OS boots the services with `bootAsync` on GraalJS and starts the shells once it settled.
 - [ ] **ROM and OS code use the `/promises` modules and `async` / `await` more** — decided during the night run
-  (2026-12-09), to review: deferred to its own step. The listed call sites (`turtle_work` inventory scans,
+  (2026-12-09), reviewed by the user on 2026-12-09: deferred to its own step. The listed call sites (`turtle_work` inventory scans,
   `peripheral` / `/dev` discovery, `df` / `du` / `find`, network lookups) are synchronous helpers of synchronous
   programs (`tunnel`, `excavate`, …); a `Promise.all` there needs the whole call chain async, on both engines, with a
   gametest per program. Done so far: `wget`, `curl`, `gps` (`async main`).
@@ -1855,7 +1855,7 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     dig → move → retry in `move()` / `clear()`; a queued move would still run after the dig before it failed.
     Pipelining needs a check of the results and a way back, or a native "abort the rest of the queue on failure".
   - Each conversion needs a test that the order and the failure handling stay the same.
-  - **Decided during the night run (2026-12-09, 18.6b), to review: not converted.** Measured
+  - **Decided during the night run (2026-12-09, 18.6b), reviewed by the user on 2026-12-09: kept, not converted.** Measured
     (`crossing_processes_and_the_host`): a sync host call costs 1.2 µs, an awaited `/promises` call 6.4 µs, one in a
     `Promise.all` 5.6 µs. The listed call sites make sync calls that do not wait for a tick: `getItemCount` and the
     plain `getItemDetail` read the turtle's inventory snapshot, the `/dev` discovery and `df` / `du` / `find` call
@@ -1868,12 +1868,16 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   `onSignal` / `onStateChange` / `setCloner` / `attach` / `exiting` stay Rhino's, as they serve a shared realm);
   `internal/loop.postRoot` is not used on GraalJS (the manager is the root's own code).
 
-**Decided during the night run (2026-12-09), to review:**
+**Decided during the night run (2026-12-09), reviewed by the user on 2026-12-09:**
 - A process's environment is its own on GraalJS: the parent hands the child a snapshot (`env.all()` plus the job's
   own variables), and `process.env` changes stay in the process. On Rhino the `env` module is shared by all.
-- When a job ends, its children in its own session get SIGKILL (as on Rhino, where they are threads of the job); detached
+- When a job ends, its children in its own session end too (as on Rhino, where they are threads of the job); detached
   children and those in another session live on. The ROM does it (`internal/tty`), not the kernel: a process that a
-  plain `internal/kernel.spawn` started outlives its parent.
+  plain `internal/kernel.spawn` started outlives its parent. **Changed in the review:** the night run sent SIGKILL; now
+  they get SIGTERM, so that they can clean up (`process.on('SIGTERM')`, `'exit'` listeners), and the kernel sends
+  SIGKILL to those still running 2 s later (`internal/kernel.terminate(pid, graceMs)`, `Kernel.terminate` /
+  `killOverdue`, ticked by the GraalJS watchdog thread; as systemd stops a unit). Tests: `KernelTest`,
+  `GraalJSShellTest.a_jobs_children_get_sigterm_then_sigkill`.
 - Writing to a pipe whose reader closed it sends the writer SIGPIPE on GraalJS (as on Linux), not only in a shell
   pipeline.
 - The runtime's own output of a child (an error before its streams exist) goes to the child's stdout / stderr when
@@ -1894,7 +1898,7 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
 
 ### 18.6 — Limits, tests, docs
 18.6a (branch `claude/18-6a-limits-ac02f0`): limits, packaging, the performance guides. **Decided during the night run
-(2026-12-09), to review** — each the recommended option:
+(2026-12-09), reviewed by the user on 2026-12-09** (all kept as decided) — each the recommended option:
 
 - **Limits on GraalJS.** The `CoreConfig` limits were already context options (18.2); 18.6 checks each of them on
   GraalJS and closes the gaps:
@@ -1956,7 +1960,7 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   - A host call costs ~2 µs (sync) and ~10 µs (awaited `/promises`).
 
 18.6b (branch `claude/18-5-rom-process-257daa`, after 18.5): the open points of the re-measurement. **Decided during the
-night run (2026-12-09), to review** — each the recommended option:
+night run (2026-12-09), reviewed by the user on 2026-12-09** (kept) — each the recommended option:
 
 - **Start time.** `start_time_and_heap_per_process` (8 ROM modules, median, with the coverage agent): 45.8 ms →
   **7.2 ms** (5.5–7 ms with `-PnoCoverage`, new: the agent instruments every class as it loads); bare 2.4–2.9 ms; heap
@@ -2010,7 +2014,7 @@ night run (2026-12-09), to review** — each the recommended option:
   - Whether a file of the computer is an ES module (a CommonJS parse, ~0.5 ms) and a CommonJS file's face are kept per
     computer by path and content (`GraalJSMachine.fileFacts`, the 256 most recently used), not per process.
 
-  Left (decided during the night run (2026-12-09), to review: not done now): the remaining gap to Rhino is mostly
+  Left (decided during the night run (2026-12-09), reviewed by the user on 2026-12-09: not done now): the remaining gap to Rhino is mostly
   structural. Truffle runs interpreted on a stock JDK (a GraalVM JDK would compile it); a context per process (~1 ms);
   the per-module cost of GraalJS's loader; the parent's ~2 ms per child. `util` still loads `dom`, `encoding`, `mime`
   and `types` on GraalJS (its lazy re-exports cannot be lazy in an ES module): four modules for every program that
@@ -2035,13 +2039,17 @@ night run (2026-12-09), to review** — each the recommended option:
     every stop sleeps out its timeout (1 s per `ComputerBootstrap` test). Signalling it made the tests run back to back,
     while the last computer's GraalJS contexts were still being closed, and both tests failed twice in a row on Linux:
     reverted; the 1 s between tests stays for now.
-  - **Fixed: the root's boot has its own budget** (decided during the night run (2026-12-09), to review). The root's
+  - **Fixed: the root's boot has its own budget** (decided during the night run (2026-12-09), reviewed by the user on 2026-12-09: kept, plus a
+    warm-up). The root's
     work that began before the OS is up (`internal/kernel.endBoot()`, root only, called by the OS's init when it hands
     off to the shells; `Kernel.bootingAt`) may hold the CPU for `GraalWatchdog.BOOT_TIMEOUT` (60 s, then the usual
     1.5 s to the hard abort) instead of 7 s. Without an OS (a test bios) the root boots as long as it runs. The root runs
     only the bios and the OS, so no program gains time. Not chosen: CPU time instead of wall time (virtual threads have
     no reliable CPU clock), warming the shared `Engine` with the ROM at mod start (costs every server start and memory
-    for a computer that may never boot; still possible later). Child processes keep 7 s: a cold `bash` start is far
+    for a computer that may never boot). **Added in the review:** `IMachine.Factory.warmUp()`, called by
+    `ServerContext` when the server starts: on GraalJS `GraalJSLoader.warmUpInBackground()` loads GraalJS and builds the
+    shared `Engine` on a daemon thread and runs a little modern JS in a throwaway context (`GraalEngine.warmUp`; no ROM,
+    so it costs no memory per computer); Rhino's factory does nothing. The boot budget stays as the safety net. Child processes keep 7 s: a cold `bash` start is far
     below that. `GraalJSMachineTest.a_slow_module_load_during_the_boot_is_not_cut_short` reproduces it (a module whose
     file takes 600 ms to open, watchdog soft limit 100 ms) and fails without the budget; the tests next to it check
     that work after `endBoot` and the boot itself still have limits.
