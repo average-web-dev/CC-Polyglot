@@ -4,12 +4,15 @@
 
 // `peripheral` — the computer's devices (ROM module /rom/lib/peripheral) around the native `internal/peripheral`
 // (#61). A device has an id (`monitor_3`) that is the same on every computer and wherever it is attached: on a side or
-// through a wired network, both alike. Functions that take a device accept its id or its /dev path.
+// through a wired network, both alike, and a UUID kept with it (#89). Functions that take a device accept its id, its
+// UUID or its /dev path (`/dev/monitor0`, `/dev/by-uuid/<uuid>`).
 
 /** A device, as peripheral.list() / get() report it (a snapshot). */
 interface DeviceInfo {
     /** Its id: `<type>_<n>`, the same on every computer. */
     readonly id: string;
+    /** Its UUID, kept with the device next to its id (as a Linux file system's UUID). */
+    readonly uuid: string;
     /** Its types: the primary type first, then any additional types. */
     readonly types: readonly string[];
     /** Its device file (`/dev/monitor0`), once the OS named it (/rom/lib/internal/devices). */
@@ -33,6 +36,8 @@ interface PeripheralTypeMap {
 type Device<T extends IPeripheral = IPeripheral> = T & {
     /** The device's id. */
     readonly id: string;
+    /** The device's UUID. */
+    readonly uuid: string;
     /** The device's types. */
     readonly types: readonly string[];
 };
@@ -65,7 +70,7 @@ type PeripheralOsFunctions = 'setDeviceFile' | 'removeDeviceFile';
 interface PeripheralModule extends Omit<PeripheralAPI, PeripheralOsFunctions> {
     /** Every attached device, sorted by id. */
     list(): DeviceInfo[];
-    /** A device by id or /dev path, or undefined if it is not attached. */
+    /** A device by id, UUID or /dev path, or undefined if it is not attached. */
     get(idOrPath: string): DeviceInfo | undefined;
     /**
      * A device's methods as an object (`wrap('monitor_0').setTextScale(2)`), or undefined if it is not attached.

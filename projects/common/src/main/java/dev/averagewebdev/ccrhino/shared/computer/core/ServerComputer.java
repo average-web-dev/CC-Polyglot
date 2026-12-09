@@ -11,6 +11,9 @@ import dev.averagewebdev.ccrhino.api.component.ComputerComponents;
 import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.api.peripheral.WorkMonitor;
+import dev.averagewebdev.ccrhino.api.pocket.IPocketAccess;
+import dev.averagewebdev.ccrhino.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleSide;
 import dev.averagewebdev.ccrhino.core.computer.Computer;
 import dev.averagewebdev.ccrhino.core.computer.ComputerEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
@@ -56,6 +59,7 @@ public class ServerComputer implements ComputerEnvironment {
     private final AtomicBoolean terminalChanged = new AtomicBoolean(false);
 
     private final long storageCapacity;
+    private final Map<ComputerComponent<?>, Object> components;
 
     private int ticksSincePing;
 
@@ -75,7 +79,7 @@ public class ServerComputer implements ComputerEnvironment {
             properties.addComponent(ComputerComponents.ADMIN_COMPUTER, new AdminComputer() {
             });
         }
-        var components = Map.copyOf(properties.components);
+        components = Map.copyOf(properties.components);
 
         computer = new Computer(context.computerContext(), this, terminal, properties.computerID);
         computer.setLabel(properties.label);
@@ -287,10 +291,31 @@ public class ServerComputer implements ComputerEnvironment {
 
     @Override
     public final String deviceId(ComputerSide side, IPeripheral peripheral) {
-        // A device whose target is this computer's own block (a turtle's crafting table) is an upgrade, not a block.
-        var key = DeviceIds.blockKey(peripheral.getTarget());
-        if (key == null || key.equals(DeviceIds.blockKey(level, position))) key = DeviceIds.upgradeKey(getID(), side.getName());
-        return ServerContext.get(level.getServer()).deviceIds().idOf(key, peripheral.getType());
+        var ids = ServerContext.get(level.getServer()).deviceIds();
+        var type = peripheral.getType();
+
+        if (components.get(ComputerComponents.TURTLE) instanceof ITurtleAccess turtle) {
+            var turtleSide = side == ComputerSide.LEFT ? TurtleSide.LEFT : side == ComputerSide.RIGHT ? TurtleSide.RIGHT : null;
+            if (turtleSide != null && turtle.getPeripheral(turtleSide) == peripheral) {
+                return ids.upgradeId(turtle.getUpgradeData(turtleSide), type, data -> turtle.setUpgradeData(turtleSide, data));
+            }
+        }
+        if (components.get(ComputerComponents.POCKET) instanceof IPocketAccess pocket && side == ComputerSide.BACK) {
+            return ids.upgradeId(pocket.getUpgradeData(), type, pocket::setUpgradeData);
+        }
+
+        // A device whose target is this computer's own block is part of the computer, not a block of its own.
+        var holder = DeviceIds.holderOf(peripheral.getTarget());
+        if (holder != null && !(holder.getLevel() == level && holder.getBlockPos().equals(position))) {
+            return ids.blockId(holder, type);
+        }
+        return ids.transientId(DeviceIds.computerKey(getID(), side.getName()), type);
+    }
+
+    @Override
+    public final UUID deviceUuid(String id) {
+        var uuid = ServerContext.get(level.getServer()).deviceIds().uuidOf(id);
+        return uuid != null ? uuid : ComputerEnvironment.super.deviceUuid(id);
     }
 
     @Override

@@ -29,6 +29,7 @@ import dev.averagewebdev.ccrhino.shared.network.server.ServerNetworkContext;
 import dev.averagewebdev.ccrhino.shared.peripheral.generic.methods.EnergyMethods;
 import dev.averagewebdev.ccrhino.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccrhino.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccrhino.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccrhino.shared.platform.ForgeConfigFile;
 import dev.averagewebdev.ccrhino.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccrhino.shared.turtle.TurtleEnergyStorage;
@@ -76,6 +77,7 @@ public final class CCRhino {
 
     public CCRhino(IEventBus eventBus) {
         withEventBus(eventBus, ModRegistry::register);
+        DeviceIdAttachment.register(eventBus);
 
         var container = ModLoadingContext.get().getActiveContainer();
         container.registerConfig(ModConfig.Type.SERVER, ((ForgeConfigFile) ConfigSpec.serverSpec).spec());

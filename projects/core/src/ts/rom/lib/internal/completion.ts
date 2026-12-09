@@ -53,7 +53,9 @@ function completeDevice(partial: string): string[] {
     let peripheral = require('peripheral') as PeripheralModule;
     for (let id of peripheral.getNames()) out.push(id);
     try {
-        for (let name of fs.readdirSync(Dir.DEV)) out.push(`${Dir.DEV}/${name}`);
+        for (let entry of fs.readdirSync(Dir.DEV, { withFileTypes: true })) {
+            if (entry.isCharacterDevice()) out.push(`${Dir.DEV}/${entry.name}`);
+        }
     } catch {
         // No /dev without the OS.
     }

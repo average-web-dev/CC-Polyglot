@@ -13,6 +13,7 @@ import dev.averagewebdev.ccrhino.api.network.wired.WiredElement;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.impl.AbstractCCRhinoAPI;
 import dev.averagewebdev.ccrhino.impl.CCRhinoAPIService;
+import dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccrhino.shared.config.ConfigFile;
 import dev.averagewebdev.ccrhino.shared.network.container.ContainerData;
 import dev.averagewebdev.ccrhino.shared.platform.*;
@@ -45,6 +46,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 @AutoService({ PlatformHelper.class, CCRhinoAPIService.class })
@@ -184,5 +187,17 @@ public class TestPlatformHelper extends AbstractCCRhinoAPI implements PlatformHe
     @Override
     public String getInstalledVersion() {
         return "1.0";
+    }
+
+    private final Map<BlockEntity, Map<String, DeviceIds.Stored>> deviceIds = new WeakHashMap<>();
+
+    @Override
+    public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
+        return deviceIds.get(entity);
+    }
+
+    @Override
+    public void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids) {
+        if (ids == null) deviceIds.remove(entity); else deviceIds.put(entity, ids);
     }
 }

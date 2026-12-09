@@ -15,12 +15,14 @@ import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
@@ -206,7 +208,9 @@ class StdioShellTest {
             h.waitFor("the device files", x -> x.screen().contains("drive0") && x.screen().contains("drive1"));
             waitForPrompt(h, "/");
             h.enter("cat /dev/drive1");
-            h.waitForText("{\"id\":\"drive_right\",\"types\":[\"drive\"]}");
+            // The JSON is longer than a line: check its start.
+            var uuid = UUID.nameUUIDFromBytes("drive_right".getBytes(StandardCharsets.UTF_8)).toString();
+            h.waitForText("{\"id\":\"drive_right\",\"uuid\":\"" + uuid.substring(0, 8));
             waitForPrompt(h, "/");
             h.enter("peripherals");
             h.waitForText("drive_left: drive (/dev/drive0, left)");

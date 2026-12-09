@@ -147,8 +147,9 @@ public final class PocketBrain implements IPocketAccess {
     @Override
     public void setUpgradeData(DataComponentPatch data) {
         var upgrade = this.upgrade;
-        if (upgrade == null) return;
+        if (upgrade == null || upgrade.data().equals(data)) return;
         this.upgrade = UpgradeData.of(upgrade.holder(), data);
+        dirty = true;
     }
 
     @Override

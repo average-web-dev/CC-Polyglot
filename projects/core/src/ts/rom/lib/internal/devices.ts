@@ -6,7 +6,8 @@
 //
 // A device is named after its primary type (without a mod prefix: `minecraft:chest` → `chest`) and the lowest number
 // free for that type, as Linux names sda, sdb: `/dev/monitor0`, `/dev/monitor1`, … with no gaps; a name stays while
-// its device is attached and is reused after it went. The file holds `{"id":…,"types":[…]}` (a character device).
+// its device is attached and is reused after it went. The file holds `{"id":…,"uuid":…,"types":[…]}` (a character
+// device); `/dev/by-uuid/<uuid>` is a second file with the same contents, as Linux's /dev/disk/by-uuid.
 // The registry follows the `peripheral` / `peripheral_detach` events and emits `device_attach` / `device_detach`
 // (DeviceInfo) on the event bus, which peripheral.on('attach' | 'detach') listens to. The OS starts it at boot.
 
@@ -14,6 +15,8 @@ import fs from 'fs';
 import native from 'internal/peripheral';
 import events from 'internal/events';
 import { Dir } from '/rom/lib/internal/constants';
+
+const BY_UUID = 'by-uuid/';
 
 /** The name of each device, by id. */
 const names = new Map<string, string>();
@@ -37,12 +40,15 @@ function nameFor(type: string): string {
 function add(id: string, announce: boolean): void {
     if (names.has(id)) return;
     let types = native.getType(id);
-    if (types === null) return;
+    let uuid = native.getUuid(id);
+    if (types === null || uuid === null) return;
     let name = nameFor(types[0]);
-    let info: DeviceInfo = Object.freeze({ id, types: Object.freeze(types), path: `${Dir.DEV}/${name}` });
+    let info: DeviceInfo = Object.freeze({ id, uuid, types: Object.freeze(types), path: `${Dir.DEV}/${name}` });
     names.set(id, name);
     infos.set(id, info);
-    native.setDeviceFile(name, JSON.stringify({ id, types }));
+    let file = JSON.stringify({ id, uuid, types });
+    native.setDeviceFile(name, file);
+    native.setDeviceFile(BY_UUID + uuid, file);
     if (announce) events.emit('device_attach', info);
 }
 
@@ -52,6 +58,7 @@ function remove(id: string): void {
     names.delete(id);
     infos.delete(id);
     native.removeDeviceFile(name);
+    native.removeDeviceFile(BY_UUID + info.uuid);
     events.emit('device_detach', info);
 }
 
@@ -80,10 +87,12 @@ export function infoOf(id: string): DeviceInfo | undefined {
     }
     for (let name of names) {
         try {
-            let file = JSON.parse(fs.readFileSync(`${Dir.DEV}/${name}`, 'utf8')) as { id?: unknown; types?: string[] };
-            if (file.id === id) return Object.freeze({ id, types: Object.freeze(file.types ?? []), path: `${Dir.DEV}/${name}` });
+            let file = JSON.parse(fs.readFileSync(`${Dir.DEV}/${name}`, 'utf8')) as { id?: unknown; uuid?: string; types?: string[] };
+            if (file.id === id) {
+                return Object.freeze({ id, uuid: file.uuid ?? '', types: Object.freeze(file.types ?? []), path: `${Dir.DEV}/${name}` });
+            }
         } catch {
-            // Removed meanwhile, or not a device file.
+            // Removed meanwhile, or not a device file (by-uuid).
         }
     }
     return undefined;

@@ -16,6 +16,7 @@ import dev.averagewebdev.ccrhino.api.network.wired.WiredElementCapability;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.api.peripheral.PeripheralCapability;
 import dev.averagewebdev.ccrhino.impl.Peripherals;
+import dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccrhino.shared.config.ConfigFile;
 import dev.averagewebdev.ccrhino.shared.network.container.ContainerData;
 import dev.averagewebdev.ccrhino.shared.util.InventoryUtil;
@@ -67,6 +68,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -259,6 +261,20 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public @Nullable IMedia getMedia(ItemStack stack) {
         return stack.getCapability(MediaCapability.get());
+    }
+
+    @Override
+    public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
+        return entity.getExistingData(DeviceIdAttachment.DEVICE_IDS).orElse(null);
+    }
+
+    @Override
+    public void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids) {
+        if (ids == null) {
+            entity.removeData(DeviceIdAttachment.DEVICE_IDS);
+        } else {
+            entity.setData(DeviceIdAttachment.DEVICE_IDS, ids);
+        }
     }
 
     private record RegistrationHelperImpl<R>(DeferredRegister<R> registry) implements RegistrationHelper<R> {
