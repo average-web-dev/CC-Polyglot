@@ -10,6 +10,17 @@ Devices on the computer's sides and behind wired modems: `import peripheral from
 
 A device is named by its id, its `/dev` path or the side it is on.
 
+## The compass
+
+A compass equipped on a turtle or a pocket computer is a `compass` device. `getTarget()` returns where its needle
+points, as a direction of length 1 (never a position or a distance), or `null` where the needle would spin:
+
+- a compass points towards the world spawn, a recovery compass (pocket computers only) towards the holder's last death
+  point, both horizontally (`y` is 0);
+- a lodestone compass points straight at its lodestone, also up or down. Once the lodestone is destroyed it forgets it.
+
+Two readings at different places, with `gps`, give the target's position.
+
 ## See also
 
 `peripherals`, `monitor`, `mount`, `eject`.

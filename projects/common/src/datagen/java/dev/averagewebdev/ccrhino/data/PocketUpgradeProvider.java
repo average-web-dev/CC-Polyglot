@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.data;
 
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
 import dev.averagewebdev.ccrhino.api.pocket.IPocketUpgrade;
+import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketSpeaker;
 import net.minecraft.data.worldgen.BootstrapContext;
@@ -20,6 +21,8 @@ class PocketUpgradeProvider {
         upgrades.register(id("speaker"), new PocketSpeaker(new ItemStack(Items.SPEAKER.get())));
         upgrades.register(id("wireless_modem_normal"), new PocketModem(new ItemStack(Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new PocketModem(new ItemStack(Items.WIRELESS_MODEM_ADVANCED.get()), true));
+        upgrades.register(id("compass"), new PocketCompass(new ItemStack(net.minecraft.world.item.Items.COMPASS)));
+        upgrades.register(id("recovery_compass"), new PocketCompass(new ItemStack(net.minecraft.world.item.Items.RECOVERY_COMPASS)));
     }
 
     private static ResourceKey<IPocketUpgrade> id(String id) {

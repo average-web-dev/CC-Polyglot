@@ -122,6 +122,8 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_rhino.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_rhino.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_rhino.speaker.adjective", "Noisy");
+        add("upgrade.cc_rhino.compass.adjective", "Navigating");
+        add("upgrade.cc_rhino.recovery_compass.adjective", "Recovering");
 
         add("chat.cc_rhino.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_rhino.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");

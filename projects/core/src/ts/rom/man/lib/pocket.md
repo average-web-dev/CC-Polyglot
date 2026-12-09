@@ -3,6 +3,14 @@
 A pocket computer's upgrade (only on pocket computers): `equipBack()` puts the first other upgrade from the player's
 inventory on, `unequipBack()` takes it off.
 
+`getFacing()` tells which way the pocket computer faces, the way its holder looks: `{ x, y, z }` is the nearest of
+north, south, east and west as a vector (as `turtle.getFacing()`), `yaw` and `pitch` the exact angles in degrees as
+the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is up). It needs a compass or a
+wireless modem on the back and throws an error with code `ERR_NO_COMPASS` otherwise.
+
+With a compass (or recovery compass) on the back, `peripheral.find('compass')[0].getTarget()` gives the direction its
+needle points (see `man peripheral`).
+
 ## See also
 
-`equip`, `unequip`.
+`equip`, `unequip`, `turtle`, `peripheral`.

@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.gametest
 
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI
 import dev.averagewebdev.ccrhino.api.pocket.IPocketUpgrade
+import dev.averagewebdev.ccrhino.api.scripting.ScriptException
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeData
 import dev.averagewebdev.ccrhino.client.pocket.ClientPocketComputers
 import dev.averagewebdev.ccrhino.core.apis.tty.ScreenAPI
@@ -13,10 +14,16 @@ import dev.averagewebdev.ccrhino.gametest.api.*
 import dev.averagewebdev.ccrhino.mixin.gametest.GameTestHelperAccessor
 import dev.averagewebdev.ccrhino.shared.ModRegistry
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerState
+import dev.averagewebdev.ccrhino.shared.lectern.CustomLecternBlock
+import dev.averagewebdev.ccrhino.shared.peripheral.compass.CompassPeripheral
+import dev.averagewebdev.ccrhino.shared.pocket.apis.PocketAPI
+import dev.averagewebdev.ccrhino.shared.pocket.core.PocketHolder
+import dev.averagewebdev.ccrhino.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccrhino.shared.util.DataComponentUtil
 import dev.averagewebdev.ccrhino.shared.util.NonNegativeId
 import dev.averagewebdev.ccrhino.test.core.computer.getApi
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
@@ -25,7 +32,11 @@ import net.minecraft.gametest.framework.GameTestSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.GameType
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.LecternBlock
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import kotlin.random.Random
 
 class Pocket_Computer_Test {
@@ -110,6 +121,47 @@ class Pocket_Computer_Test {
         item.set(DataComponents.CUSTOM_NAME, Component.literal(label))
         item.set(ModRegistry.DataComponents.ON.get(), true)
         player.inventory.setItem(0, item)
+    }
+
+    /**
+     * A pocket computer on a lectern faces the way someone reading it looks, but only knows it with a compass or a
+     * wireless modem on its back; the compass then points horizontally towards the world spawn.
+     *
+     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Facing_on_lectern(helper: GameTestHelper) = helper.sequence {
+        val pos = BlockPos(2, 2, 2)
+        thenExecute {
+            helper.setBlock(pos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.SOUTH))
+            CustomLecternBlock.tryPlaceItem(
+                helper.makeMockPlayer(GameType.SURVIVAL), helper.level, helper.absolutePos(pos), helper.getBlockState(pos),
+                ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get()),
+            )
+        }
+        thenIdle(2)
+        thenExecute {
+            val lectern = helper.getBlockEntity(pos, ModRegistry.BlockEntities.LECTERN.get())
+            val brain = (lectern.item.item as PocketComputerItem).getBrain(PocketHolder.LecternHolder(lectern), lectern.item)!!
+            val pocket = PocketAPI(brain)
+
+            val error = assertThrows(ScriptException::class.java) { pocket.facing }
+            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.properties["code"], "Error code")
+
+            val compass = UpgradeData.ofDefault(
+                helper.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)
+                    .getHolder(ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, "compass")).orElseThrow(),
+            )
+            brain.setUpgrade(compass)
+            // The lectern faces south, so its reader looks north.
+            assertEquals(PocketAPI.PocketFacing(0.0, 0.0, -1.0, -180.0, 0.0), pocket.facing)
+
+            val target = checkNotNull((compass.upgrade().createPeripheral(brain) as CompassPeripheral).compassTarget) {
+                "A compass points at the world spawn"
+            }
+            assertEquals(0.0, target.y, "A compass points horizontally")
+            assertEquals(1.0, Math.hypot(target.x, target.z), 1e-9, "The direction has length 1")
+        }
     }
 
     /**
