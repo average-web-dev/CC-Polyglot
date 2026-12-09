@@ -536,10 +536,11 @@ public final class Screen {
         display.setTextColour(buffer.getTextColour());
         display.setBackgroundColour(buffer.getBackgroundColour());
         DisplayCopy.copyPalette(buffer, display);
+        display.setPixels(null);
         display.setChanged();
     }
 
-    /** Show a framebuffer: its cells and palette, no cursor; mouse reports as the TTY's program asked for them. */
+    /** Show a framebuffer: its pixels and palette, no cursor; mouse reports as the TTY's program asked for them. */
     private void copyFramebuffer(Console console, Framebuffer framebuffer) {
         display.setMouseReporting(console.buffer.getMouseReporting());
         DisplayCopy.copy(framebuffer.grid(), display, false);

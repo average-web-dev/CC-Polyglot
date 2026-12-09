@@ -13,7 +13,8 @@ public final class DisplayCopy {
     }
 
     /**
-     * Copy the rows, cursor, colours and palette of {@code source} onto {@code target} (as far as they overlap).
+     * Copy the rows, pixels, cursor, colours and palette of {@code source} onto {@code target} (as far as they
+     * overlap).
      *
      * @param source The off-screen terminal; its lock is taken.
      * @param target The display.
@@ -33,8 +34,23 @@ public final class DisplayCopy {
             }
             target.setCursorBlink(cursor && source.getCursorBlink());
             copyPalette(source, target);
+            copyPixels(source, target);
         }
         target.setChanged();
+    }
+
+    private static void copyPixels(Terminal source, Terminal target) {
+        var pixels = source.getPixels();
+        synchronized (target) {
+            if (pixels == null || source.pixelWidth() != target.pixelWidth() || source.pixelHeight() != target.pixelHeight()) {
+                target.setPixels(null);
+                return;
+            }
+            var copy = target.getPixels();
+            if (copy == null) copy = new byte[pixels.length];
+            System.arraycopy(pixels, 0, copy, 0, pixels.length);
+            target.setPixels(copy);
+        }
     }
 
     /** Copy the palette of {@code source} (whose lock the caller holds) onto {@code target}. */

@@ -67,12 +67,13 @@ interface TTY {
 }
 
 /**
- * Direct access to the display of a screen console or a monitor (#91), from `stream.openFramebuffer()`: the display
- * shows its cells instead of the TTY, like a Linux console in graphics mode, until close() or the end of the process
- * that opened it (also Ctrl+C or an error). Input still arrives through the TTY; what is written to the TTY meanwhile
- * shows once the framebuffer is closed. While the process is stopped (Ctrl+Z) the display shows the TTY. Only the
- * foreground job of a TTY a session controls may open it (`EPERM`), one program at a time (`EBUSY`); a virtual TTY
- * has none (`ENODEV`). The `canvas` module draws pixels on it.
+ * Direct access to the display of a screen console, a pocket computer or a monitor (#91), from
+ * `stream.openFramebuffer()`: the display shows its pixels (6 × 9 per character cell, each a palette index) instead of
+ * the TTY, like a Linux console in graphics mode, until close() or the end of the process that opened it (also Ctrl+C
+ * or an error). Input still arrives through the TTY; what is written to the TTY meanwhile shows once the framebuffer
+ * is closed. While the process is stopped (Ctrl+Z) the display shows the TTY. Every console of a screen has a
+ * framebuffer of its own. Only the foreground job of a TTY a session controls may open it (`EPERM`), one program at a
+ * time (`EBUSY`); a virtual TTY has none (`ENODEV`). The `canvas` module draws on it.
  */
 type Framebuffer = FramebufferHandle;
 

@@ -130,6 +130,39 @@ class Monitor_Test {
     }
 
     /**
+     * A program can take a monitor's display as a pixel framebuffer (#91): the monitor shows its pixels (6 × 9 per
+     * cell) instead of the TTY, and the TTY again once it is closed.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Framebuffer_shows_pixels(helper: GameTestHelper) = helper.sequence {
+        var framebuffer: dev.averagewebdev.ccrhino.core.tty.Framebuffer? = null
+        fun server() = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            .cachedServerMonitor!!
+
+        thenExecute {
+            helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get()).peripheral()
+            framebuffer = server().tty.openFramebuffer()
+            assertNotNull(framebuffer, "the display is free")
+            assertNull(server().tty.openFramebuffer(), "one holder at a time")
+            framebuffer!!.fill(0, 0, 6, 9, 14)
+        }
+        thenIdle(2)
+        thenExecute {
+            val terminal = server().terminal!!
+            val pixels = terminal.pixels
+            assertNotNull(pixels, "the monitor shows pixels")
+            assertEquals(terminal.width * 6 * terminal.height * 9, pixels!!.size)
+            assertEquals(14, pixels[0].toInt(), "the first cell is orange")
+            assertEquals(0, pixels[6].toInt(), "the rest is black")
+            framebuffer!!.close()
+        }
+        thenIdle(2)
+        thenExecute {
+            assertNull(server().terminal!!.pixels, "text again once it is closed")
+        }
+    }
+
+    /**
      * A monitor that grows past its origin (to the left or upwards) keeps its terminal and TTY, so a program drawing
      * on it goes on and sees the new size.
      */

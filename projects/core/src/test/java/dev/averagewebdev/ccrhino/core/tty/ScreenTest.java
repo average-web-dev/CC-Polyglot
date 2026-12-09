@@ -7,6 +7,7 @@ package dev.averagewebdev.ccrhino.core.tty;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -216,35 +217,60 @@ class ScreenTest {
 
     // ── Framebuffer (#91) ────────────────────────────────────────────────────────
 
+    /** A pixel of the display after the next server tick, or -1 while it shows text. */
+    private int pixel(int x, int y) {
+        screen.tick();
+        var pixels = display.getPixels();
+        return pixels == null ? -1 : pixels[y * display.pixelWidth() + x];
+    }
+
     @Test
     void a_framebuffer_hides_the_tty_until_it_is_closed() {
         screen.activate();
         var console = screen.consoles().get(0);
         console.tty().stdout().write("shell");
         assertEquals("shell     ", line(0));
+        assertEquals(-1, pixel(0, 0), "text, no pixels");
 
         var framebuffer = console.tty().openFramebuffer();
         assertNotNull(framebuffer);
         assertNull(console.tty().openFramebuffer(), "one holder at a time");
-        assertEquals("          ", line(0), "the framebuffer starts blank");
+        assertEquals(60, framebuffer.width(), "6 pixels per column");
+        assertEquals(27, framebuffer.height(), "9 pixels per row");
+        assertEquals(0, pixel(0, 0), "the framebuffer starts black");
         assertFalse(display.getCursorBlink(), "no cursor");
 
-        framebuffer.blit(-1, 0, "xab", "012", "fed");
-        framebuffer.fill(8, 1, 5, 9, 'z', '1', 'e');
+        framebuffer.setPixels(-1, 0, 3, 1, ByteBuffer.wrap(new byte[]{ 9, 1, 2 }), 3);
+        framebuffer.fill(58, 25, 5, 9, 14);
         console.tty().stdout().write("\r\nmeanwhile");
-        assertEquals("ab        ", line(0), "clipped on the left");
-        assertEquals("12", display.getTextColourLine(0).toString().substring(0, 2));
-        assertEquals("ed", display.getBackgroundColourLine(0).toString().substring(0, 2));
-        assertEquals("        zz", line(1), "TTY output is not shown");
-        assertEquals("        zz", line(2));
+        assertEquals(1, pixel(0, 0), "clipped on the left");
+        assertEquals(2, pixel(1, 0));
+        assertEquals(14, pixel(59, 26));
+        assertEquals(0, pixel(57, 26));
+        assertThrows(IllegalArgumentException.class, () -> framebuffer.fill(0, 0, 1, 1, 16));
+        assertThrows(IllegalArgumentException.class,
+            () -> framebuffer.setPixels(0, 0, 2, 2, ByteBuffer.wrap(new byte[3]), 2), "too short");
 
         framebuffer.close();
         assertTrue(framebuffer.isClosed());
+        assertEquals(-1, pixel(0, 0), "text again");
         assertEquals("shell     ", line(0), "the TTY shows what it rendered meanwhile");
         assertEquals("meanwhile ", line(1));
-        framebuffer.blit(0, 0, "x", "0", "f");
-        assertEquals("shell     ", line(0), "a closed framebuffer draws nothing");
+        framebuffer.fill(0, 0, 1, 1, 3);
+        assertEquals(-1, pixel(0, 0), "a closed framebuffer draws nothing");
         assertNotNull(console.tty().openFramebuffer(), "free again");
+    }
+
+    @Test
+    void a_framebuffer_follows_the_display_size() {
+        screen.activate();
+        var framebuffer = screen.consoles().get(0).tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        framebuffer.fill(0, 0, 60, 27, 5);
+        framebuffer.resize(4, 2);
+        assertEquals(24, framebuffer.width());
+        assertEquals(18, framebuffer.height());
+        assertArrayEquals(new byte[]{ 0, 0 }, framebuffer.getPixels(0, 0, 2, 1), "blank after a resize");
     }
 
     @Test
@@ -266,23 +292,34 @@ class ScreenTest {
     @Test
     void a_framebuffer_belongs_to_its_console() {
         screen.activate();
-        var framebuffer = screen.consoles().get(0).tty().openFramebuffer();
-        assertNotNull(framebuffer);
-        framebuffer.blit(0, 0, "fb", "00", "ff");
-        screen.consoles().get(1).tty().stdout().write("one");
-        assertEquals("fb        ", line(0));
-        assertTrue(screen.show(1));
-        assertEquals("one       ", line(0));
-        assertTrue(screen.show(0));
-        assertEquals("fb        ", line(0), "shown again with its console");
+        var first = screen.consoles().get(0).tty().openFramebuffer();
+        var second = screen.consoles().get(1).tty().openFramebuffer();
+        assertNotNull(first);
+        assertNotNull(second, "every console has a framebuffer of its own");
+        first.fill(0, 0, 1, 1, 3);
+        second.fill(0, 0, 1, 1, 4);
+        screen.consoles().get(2).tty().stdout().write("two");
+        assertEquals(3, pixel(0, 0));
 
-        framebuffer.setShown(false);
-        assertEquals("          ", line(0), "the TTY while the holder is stopped");
-        framebuffer.setShown(true);
-        assertEquals("fb        ", line(0));
+        assertTrue(screen.show(1));
+        assertEquals(4, pixel(0, 0));
+        first.fill(1, 0, 1, 1, 5);
+        assertEquals(0, pixel(1, 0), "a hidden console's framebuffer is not shown");
+        assertTrue(screen.show(2));
+        assertEquals(-1, pixel(0, 0), "a console without one shows its TTY");
+        assertEquals("two       ", line(0));
+        assertTrue(screen.show(0));
+        assertEquals(3, pixel(0, 0), "shown again with its console");
+        assertEquals(5, pixel(1, 0), "with what was drawn while hidden");
+
+        first.setShown(false);
+        assertEquals(-1, pixel(0, 0), "the TTY while the holder is stopped");
+        first.setShown(true);
+        assertEquals(3, pixel(0, 0));
 
         screen.reset();
-        assertTrue(framebuffer.isClosed(), "a reboot closes it");
+        assertTrue(first.isClosed(), "a reboot closes it");
+        assertTrue(second.isClosed());
     }
 
     @Test

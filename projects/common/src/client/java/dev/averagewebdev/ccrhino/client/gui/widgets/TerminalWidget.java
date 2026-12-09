@@ -9,6 +9,7 @@ import dev.averagewebdev.ccrhino.client.gui.ClientComputerInput;
 import dev.averagewebdev.ccrhino.client.gui.KeyConverter;
 import dev.averagewebdev.ccrhino.client.render.RenderTypes;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
+import dev.averagewebdev.ccrhino.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccrhino.core.input.UserComputerInput;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import net.minecraft.client.Minecraft;
@@ -207,6 +208,12 @@ public class TerminalWidget extends AbstractWidget {
 
         var emitter = FixedWidthFontRenderer.toVertexConsumer(graphics.pose(), graphics.bufferSource().getBuffer(RenderTypes.TERMINAL));
 
+        if (TerminalPixels.draw(
+            graphics.pose(), graphics.bufferSource(), emitter,
+            (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN
+        )) {
+            return;
+        }
         FixedWidthFontRenderer.drawTerminal(
             emitter,
             (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN

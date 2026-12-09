@@ -2,57 +2,119 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The canvas module (#90) and the framebuffer of a TTY (#91). Run by StdioLibraryTest.
+// The canvas module (#90) and the pixel framebuffer of a TTY (#91). Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import { Canvas } from 'canvas';
+import { Canvas, CHAR_HEIGHT, CHAR_WIDTH } from 'canvas';
 import { Color } from 'color';
 import { ColorIndex } from 'term';
-import { CSI, TTY } from 'tty';
+import { TTY } from 'tty';
 
 const eq = prelude.eq, throws = prelude.throws;
 const { RED, BLACK, WHITE, BLUE } = ColorIndex;
-const digit = (index: number): string => '0123456789abcdef'.charAt(15 - index);
-const at = CSI.cursorTo;
 
-// ── ANSI on a TTY without a display: the alternate screen, blit runs of CC's block characters ──────────────────────
+// ── The real framebuffer of a console: pixels, palette, font ────────────────────────────────────────────────────────
 
-const tty = new TTY(3, 2);
-let canvas = new Canvas({ output: tty.stdout });
-eq(tty.readOutput(), CSI.alternateScreen(true) + CSI.hideCursor, 'takes the alternate screen');
-eq(canvas.direct, false, 'a virtual TTY has no display');
-eq([canvas.width, canvas.height, canvas.columns, canvas.rows].join(), '6,6,3,2', '2×3 pixels per cell');
+const screen = requireInternal('internal/screen') as typeof import('internal/screen');
+let console1 = screen.getConsole(1);
+eq(console1.hasFramebuffer(), true);
+let framebuffer = console1.openFramebuffer();
+eq(framebuffer.isOpen(), true);
+let size = framebuffer.getSize();
+eq([size.width, size.height].join(), [size.columns * 6, size.rows * 9].join(), '6 × 9 pixels per cell');
+throws(() => console1.openFramebuffer(), 'EBUSY', 'one holder at a time');
+
+eq(Array.from(framebuffer.getPixels(0, 0, 2, 2)).join(), '0,0,0,0', 'starts black');
+framebuffer.setPixels(1, 1, 2, 2, new Uint8Array([RED, BLUE, WHITE, RED]));
+eq(Array.from(framebuffer.getPixels(0, 0, 3, 3)).join(), [0, 0, 0, 0, RED, BLUE, 0, WHITE, RED].join(), 'a rectangle');
+framebuffer.setPixels(0, 0, 2, 2, new Uint8Array([1, 2, 9, 3, 4, 9]), 3);
+eq(Array.from(framebuffer.getPixels(0, 0, 2, 2)).join(), '1,2,3,4', 'a stride skips the rest of each row');
+framebuffer.setPixels(-1, -1, 2, 2, new Uint8Array([9, 9, 9, 5]));
+eq(framebuffer.getPixels(0, 0, 1, 1)[0], 5, 'clipped to the display');
+eq(Array.from(framebuffer.getPixels(-1, 0, 2, 1)).join(), '0,5', 'outside reads as 0');
+throws(() => framebuffer.setPixels(0, 0, 2, 2, new Uint8Array([1, 2, 3])), undefined, 'too few pixels');
+throws(() => framebuffer.setPixels(0, 0, 1, 1, new Uint8Array([16])), undefined, 'not a palette index');
+framebuffer.fill(0, 0, 3, 1, WHITE);
+eq(Array.from(framebuffer.getPixels(0, 0, 4, 1)).join(), [WHITE, WHITE, WHITE, 0].join());
+framebuffer.clear(BLUE);
+eq(framebuffer.getPixels(size.width - 1, size.height - 1, 1, 1)[0], BLUE);
+throws(() => framebuffer.fill(0, 0, 1, 1, 16));
+
+let font = framebuffer.getFont();
+eq(font.length, 256 * 9, '9 rows per character');
+eq(Array.from(font.subarray(65 * 9, 65 * 9 + 3)).join(), '14,17,31', "'A': .###.. / #...#. / #####.");
+
+eq(framebuffer.getPaletteColor(RED), 0xcc4c4c);
+framebuffer.setPaletteColor(RED, 0x123456);
+eq(framebuffer.getPaletteColor(RED), 0x123456);
+framebuffer.resetPalette();
+eq(framebuffer.getPaletteColor(RED), 0xcc4c4c);
+framebuffer.close();
+eq(framebuffer.isOpen(), false);
+framebuffer.setPixels(0, 0, 1, 1, new Uint8Array([1])); // closed: ignored
+
+// Every console has a framebuffer of its own.
+let first = screen.getConsole(1).openFramebuffer();
+let second = screen.getConsole(2).openFramebuffer();
+first.fill(0, 0, 1, 1, RED);
+second.fill(0, 0, 1, 1, BLUE);
+eq([first.getPixels(0, 0, 1, 1)[0], second.getPixels(0, 0, 1, 1)[0]].join(), [RED, BLUE].join());
+first.close();
+second.close();
+
+eq(new TTY().hasFramebuffer(), false);
+throws(() => new TTY().openFramebuffer(), 'ENODEV');
+
+// ── Canvas on a real console ─────────────────────────────────────────────────────────────────────────────────────────
+
+let canvas = new Canvas({ output: TTY.from(screen.getConsole(1)).stdout });
+eq([canvas.width, canvas.height].join(), [canvas.columns * CHAR_WIDTH, canvas.rows * CHAR_HEIGHT].join());
+canvas.circle(20, 20, 10, RED, { fill: true });
+canvas.render();
+throws(() => new Canvas({ output: TTY.from(screen.getConsole(1)).stdout }), 'EBUSY');
+canvas.close();
+canvas.close();
+canvas.render(); // closed: nothing happens
+screen.getConsole(1).openFramebuffer().close();
+
+// No display: a virtual TTY, a pipe.
+throws(() => new Canvas({ output: new TTY().stdout }), 'ENODEV');
+throws(() => new Canvas({ output: { isTTY: false } as unknown as TtyWriteStream }), 'ENODEV');
+
+// ── Drawing, through a stand-in framebuffer that records what render() sends ────────────────────────────────────────
+
+let sent: string[] = [];
+let closed = false;
+let palette = [0x111111, 0xcc4c4c, 0x57a64e, 0x7f664c, 0x3366cc, 0xb266e5, 0x4c99b2, 0x999999,
+    0x4c4c4c, 0xf2b2cc, 0x7fcc19, 0xdede6c, 0x99b2f2, 0xe57fd8, 0xf2b233, 0xf0f0f0];
+let fake = {
+    getSize: () => ({ width: 12, height: 9, columns: 2, rows: 1 }), isColor: () => true, isOpen: () => !closed,
+    setPixels: (x: number, y: number, width: number, height: number, pixels: Uint8Array, stride = width) => {
+        let rows: string[] = [];
+        for (let j = 0; j < height; j++) rows.push(Array.from(pixels.subarray(j * stride, j * stride + width)).join(''));
+        sent.push(`${x},${y},${width}x${height}:${rows.join('/')}`);
+    },
+    getFont: () => font,
+    getPaletteColor: (i: number) => palette[i], setPaletteColor: (i: number, rgb: number) => { palette[i] = rgb; },
+    resetPalette() {}, close: () => { closed = true; },
+};
+let listeners = 0;
+let display = { isTTY: true, hasFramebuffer: () => true, openFramebuffer: () => fake,
+    on() { listeners++; }, off() { listeners--; } };
+canvas = new Canvas({ output: display as unknown as TtyWriteStream });
+eq([canvas.width, canvas.height, canvas.columns, canvas.rows].join(), '12,9,2,1', "the framebuffer's size");
+eq(listeners, 1, "listens for 'resize'");
 
 canvas.render();
-const blank = CSI.blit('\x80\x80\x80', 'fff', 'fff');
-eq(tty.readOutput(), at(0, 0) + blank + at(0, 1) + blank + CSI.hideCursor, 'the first render draws every row');
-canvas.render(); // nothing changed: nothing written (the next read sees only the next change)
-
-canvas.setPixel(0, 0, RED);
+eq(sent.length, 0, 'nothing drawn, nothing sent (the display starts black)');
+canvas.setPixel(2, 1, RED);
+canvas.setPixel(4, 2, BLUE);
 canvas.render();
-eq(tty.readOutput(), at(0, 0) + CSI.blit('\x81', digit(RED), digit(BLACK)) + CSI.hideCursor, 'only the changed cell');
-
-canvas.setPixel(3, 2, RED);
+eq(sent.join('|'), `2,1,3x2:${RED}00/00${BLUE}`, 'the rectangle around the changed pixels');
+sent = [];
+canvas.setPixel(2, 1, RED);
 canvas.render();
-eq(tty.readOutput(), at(1, 0) + CSI.blit('\x9f', digit(BLACK), digit(RED)) + CSI.hideCursor,
-    'the bottom right pixel is the background: inverted, colours swapped');
-
-canvas.clear();
-canvas.rect(0, 0, 6, 6, BLUE, { fill: true });
-canvas.setPixel(4, 3, RED);
-canvas.setPixel(5, 3, WHITE);
-canvas.setPixel(4, 4, WHITE);
-canvas.render();
-eq(tty.readOutput(), at(0, 0) + CSI.blit('\x80\x80\x80', 'bbb', 'bbb') + at(0, 1)
-    + CSI.blit('\x80\x80\x86', 'bb' + digit(WHITE), 'bbb') + CSI.hideCursor,
-    'a third colour takes the nearer of the cell\'s two (red is nearer to blue than to white)');
-
-canvas.text(0, 1, 'hi', WHITE);
-canvas.render();
-eq(tty.readOutput(), at(0, 1) + CSI.blit('hi', '00', 'bb') + CSI.hideCursor, 'text keeps the background of its cells');
-canvas.clearText(1);
-canvas.render();
-eq(tty.readOutput(), at(0, 1) + CSI.blit('\x80\x80', 'bb', 'bb') + CSI.hideCursor);
+eq(sent.length, 0, 'a pixel set to what it is changes nothing');
 
 // Colours: an index as it is, RGB the nearest palette entry.
 eq(canvas.colorIndex(RED), RED);
@@ -67,21 +129,42 @@ canvas.line(0, 0, 5, 5, WHITE);
 eq([0, 1, 2, 3, 4, 5].map((i) => canvas.getPixel(i, i)).join(), Array(6).fill(WHITE).join(), 'a diagonal line');
 eq(canvas.getPixel(1, 0), BLACK);
 canvas.clear(BLACK);
-canvas.circle(3, 3, 2, RED, { fill: true });
-eq(canvas.getPixel(3, 3), RED);
-eq(canvas.getPixel(3, 1), RED);
-eq(canvas.getPixel(0, 0), BLACK);
+canvas.circle(4, 4, 2, RED, { fill: true });
+eq([canvas.getPixel(4, 4), canvas.getPixel(4, 2), canvas.getPixel(0, 0)].join(), [RED, RED, BLACK].join());
 canvas.clear(BLACK);
-canvas.circle(3, 3, 2, RED);
-eq(canvas.getPixel(3, 3), BLACK, 'an outline leaves the middle');
-eq(canvas.getPixel(5, 3), RED);
+canvas.circle(4, 4, 2, RED);
+eq([canvas.getPixel(4, 4), canvas.getPixel(6, 4)].join(), [BLACK, RED].join(), 'an outline leaves the middle');
 canvas.clear(BLACK);
 canvas.rect(1, 1, 4, 4, WHITE);
+eq([canvas.getPixel(1, 1), canvas.getPixel(2, 2), canvas.getPixel(4, 4)].join(), [WHITE, BLACK, WHITE].join());
 canvas.floodFill(2, 2, RED);
 eq([canvas.getPixel(2, 2), canvas.getPixel(3, 3), canvas.getPixel(1, 1), canvas.getPixel(0, 0)].join(),
     [RED, RED, WHITE, BLACK].join(), 'flood fill stops at the outline');
 eq(canvas.getPixel(-1, 0), undefined);
 canvas.setPixel(100, 100, RED); // skipped
+sent = [];
+canvas.clear(BLACK);
+canvas.rect(8, 3, 10, 2, BLUE, { fill: true });
+canvas.render();
+eq(sent.join('|'), '0,0,12x9:' + Array.from({ length: 9 }, (_, y) =>
+    Array.from({ length: 12 }, (_, x) => x >= 8 && (y === 3 || y === 4) ? BLUE : BLACK).join('')).join('/'),
+'clear() sends everything, a rectangle is clipped');
+
+// Text in the display's font.
+canvas.clear(BLACK);
+eq(canvas.text(0, 0, 'A', WHITE), CHAR_WIDTH, 'returns the x after the text');
+eq([0, 1, 2, 3, 4, 5].map((x) => canvas.getPixel(x, 0) === WHITE ? '#' : '.').join(''), '.###..', "the top row of 'A'");
+eq(canvas.getPixel(0, 0), BLACK, 'without a background only the strokes');
+canvas.text(6, 0, 'A', WHITE, BLUE);
+eq(canvas.getPixel(6, 0), BLUE, 'with a background the whole cell');
+
+// Whole pictures as palette indices.
+canvas.clear(BLACK);
+canvas.putPixels(10, 7, 3, [RED, BLUE, WHITE, WHITE, BLUE, RED]);
+eq(Array.from(canvas.getPixels(9, 7, 4, 2)).join(), [BLACK, RED, BLUE, 0, BLACK, WHITE, BLUE, 0].join(),
+    'clipped on the right, outside reads as 0');
+eq(canvas.getPixels().length, 12 * 9);
+throws(() => canvas.putPixels(0, 0, 1, [16]), 'ERR_INVALID_ARG_VALUE');
 
 // Images: rows or flat with a width; null is transparent.
 canvas.clear(BLACK);
@@ -95,81 +178,16 @@ throws(() => canvas.drawImage(0, 0, [RED]), 'ERR_INVALID_ARG_VALUE');
 // Dithering: a grey between black and white becomes a mix of the two (black and white only, so nothing else is near).
 canvas.clear(BLACK);
 for (let i = 0; i < 16; i++) if (i !== BLACK && i !== WHITE) canvas.setPaletteColor(i, '#ff0000');
-tty.readOutput();
-canvas.drawImage(0, 0, Array(36).fill('#808080'), { width: 6, dither: true });
+canvas.drawImage(0, 0, Array(54).fill('#808080'), { width: 6, dither: true });
 let whites = 0;
-for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) if (canvas.getPixel(x, y) === WHITE) whites++;
-eq(whites > 10 && whites < 26, true, 'about half white: ' + whites);
+for (let y = 0; y < 9; y++) for (let x = 0; x < 6; x++) if (canvas.getPixel(x, y) === WHITE) whites++;
+eq(whites > 15 && whites < 39, true, 'about half white: ' + whites);
 
-// An adaptive palette: the colours drawn become palette entries.
+// An adaptive palette: the colours drawn become palette entries of the display.
 canvas.adaptPalette(['#102030', '#102030', '#f0e0d0'], [RED, BLUE]);
-let palette = tty.readOutput() ?? '';
-eq(palette.includes(CSI.setPaletteColor(RED, Color.from('#102030')))
-    || palette.includes(CSI.setPaletteColor(BLUE, Color.from('#102030'))), true, 'OSC 4 for the new colours: ' + JSON.stringify(palette));
+eq([palette[RED], palette[BLUE]].sort().join(), [0x102030, 0xf0e0d0].sort().join(), 'set on the framebuffer');
 eq(canvas.colorIndex('#f0e0d0') === RED || canvas.colorIndex('#f0e0d0') === BLUE, true);
 
 canvas.close();
-eq(tty.readOutput(), CSI.resetPalette() + CSI.alternateScreen(false), 'gives the screen and palette back');
-canvas.close();
-
-// ── A pipe or a file: Unicode sextants with truecolor, a whole frame per render ────────────────────────────────────
-
-let written = '';
-let pipe = { isTTY: false, columns: 80, rows: 24, write(chunk: string) { written += chunk; return true; } };
-canvas = new Canvas({ output: pipe as unknown as TtyWriteStream });
-eq([canvas.columns, canvas.rows].join(), '80,24');
-canvas.setPixel(0, 0, RED);
-canvas.setPixel(1, 0, RED);
-canvas.setPixel(0, 1, RED);
-canvas.render();
-let first = written.split('\n')[0];
-eq(first.startsWith('\x1b[38;2;204;76;76;48;2;17;17;17m\u{1fb06}'), true, 'a sextant: ' + JSON.stringify(first.slice(0, 40)));
-eq(written.split('\n').length, 25, 'every row, then a newline');
-canvas.close();
-
-// ── The direct mode, through a stand-in framebuffer ──────────────────────────────────────────────────────────────────
-
-let blits: string[] = [];
-let closed = false;
-let fake = {
-    getSize: () => ({ columns: 2, rows: 1 }), isColor: () => true, isOpen: () => !closed,
-    blit: (x: number, y: number, text: string, fg: string, bg: string) => { blits.push([x, y, text, fg, bg].join()); },
-    fill() {}, getPaletteColor: (i: number) => i === WHITE ? 0xffffff : 0x111111, setPaletteColor() {}, resetPalette() {},
-    close: () => { closed = true; },
-};
-let display = { isTTY: true, hasFramebuffer: () => true, openFramebuffer: () => fake, columns: 9, rows: 9,
-    write() { throw new Error('nothing goes through the TTY'); }, on() {}, off() {} };
-canvas = new Canvas({ output: display as unknown as TtyWriteStream });
-eq(canvas.direct, true);
-eq([canvas.columns, canvas.rows].join(), '2,1', 'the framebuffer\'s size');
-eq(canvas.getPaletteColor(WHITE).toNumber(), 0xffffff, 'the framebuffer\'s palette');
-canvas.setPixel(2, 0, WHITE);
-canvas.render();
-eq(blits.join('|'), '0,0,\x80\x81,f0,ff', 'one blit per changed row');
-blits = [];
-canvas.setPixel(3, 0, WHITE);
-canvas.render();
-eq(blits.join('|'), '1,0,\x83,0,f', 'only the changed run');
-canvas.close();
 eq(closed, true);
-canvas.render();
-
-// ── The real framebuffers: a console has one, a virtual TTY has none ────────────────────────────────────────────────
-
-const screen = requireInternal('internal/screen') as typeof import('internal/screen');
-let console0 = screen.getConsole(0);
-eq(console0.hasFramebuffer(), true);
-let framebuffer = console0.openFramebuffer();
-eq(framebuffer.isOpen(), true);
-throws(() => console0.openFramebuffer(), 'EBUSY', 'one holder at a time');
-framebuffer.blit(0, 0, 'ok', '00', 'ff');
-throws(() => framebuffer.blit(0, 0, 'ok', '0', 'ff'), undefined, 'lengths must match');
-throws(() => framebuffer.fill(0, 0, 1, 1, 'z'));
-eq(framebuffer.getPaletteColor(RED), 0xcc4c4c);
-framebuffer.setPaletteColor(RED, 0x123456);
-eq(framebuffer.getPaletteColor(RED), 0x123456);
-framebuffer.close();
-eq(framebuffer.isOpen(), false);
-console0.openFramebuffer().close();
-eq(new TTY().hasFramebuffer(), false);
-throws(() => new TTY().openFramebuffer(), 'ENODEV');
+eq(listeners, 0);

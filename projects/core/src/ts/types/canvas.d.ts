@@ -2,20 +2,23 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `canvas` — pixel graphics on a TTY (ROM module /rom/lib/canvas, #90): the display as `columns × 2` by `rows × 3`
-// square pixels, drawn with CC's 2×3 block characters, on the display directly (a framebuffer, #91) or through ANSI.
+// `canvas` — pixel graphics on a display (ROM module /rom/lib/canvas, #90) through its framebuffer (#91): 6 × 9
+// pixels per character cell, 16 palette colours.
 
 declare module "canvas" {
     import { EventEmitter } from "events";
+
+    /** The width of a character in pixels, of text() and of a character cell. */
+    export const CHAR_WIDTH: 6;
+    /** The height of a character in pixels. */
+    export const CHAR_HEIGHT: 9;
 
     /** A colour to draw with: a palette index (ColorIndex, 0–15), or an RGB colour that becomes the nearest index. */
     export type CanvasColor = number | Exclude<ColorLike, number>;
 
     export interface CanvasOptions {
-        /** Where to draw (default process.stdout). */
+        /** The display to draw on: a TTY stream (default process.stdout). */
         output?: TtyWriteStream;
-        /** Use the display directly when it has one (default true); false draws through the TTY with ANSI. */
-        direct?: boolean;
         /** The colour of a cleared canvas (default ColorIndex.BLACK). */
         background?: CanvasColor;
     }
@@ -38,25 +41,26 @@ declare module "canvas" {
     export type CanvasImage = readonly (readonly (CanvasColor | null | undefined)[])[] | readonly (CanvasColor | null | undefined)[];
 
     /**
-     * A framebuffer of square pixels over a TTY. Creating it takes the display: the device's own (a framebuffer, when it
-     * has one) or, through ANSI, the alternate screen of a TTY; close() or the program's end gives it back. Drawing
-     * changes the pixels, render() shows what changed. Pixels hold palette indices; a character cell shows two colours,
-     * the two most common of its pixels (the background colour wins a tie), every other pixel the nearer of them. A pipe
-     * or a file gets a whole frame of Unicode sextants with truecolor SGR per render().
+     * Pixel graphics on a display: a screen console, a pocket computer or a monitor, CHAR_WIDTH × CHAR_HEIGHT pixels
+     * per character cell (a computer screen: 306 × 171). Creating a canvas takes the display's framebuffer (see
+     * `Framebuffer`): the display shows the canvas instead of the TTY until close() or the program's end. Drawing
+     * changes the canvas's own pixels, render() shows the rectangle that changed. Pixels hold palette indices. A pipe,
+     * a file or a virtual TTY has no display: the constructor throws an `ENODEV` error (as it passes on `EPERM` for a
+     * background job and `EBUSY` while another program holds the display).
      *
-     * Events: `'resize'` when the TTY changed size (a monitor): the canvas is cleared to the new size; draw again.
+     * Events: `'resize'` when the display changed size (a monitor): the canvas is cleared to the new size; draw again.
      */
     export class Canvas extends EventEmitter {
-        /** A canvas over `options.output` (default process.stdout), taking its display. */
+        /** A canvas on the display of `options.output` (default process.stdout), which it takes until close(). */
         constructor(options?: CanvasOptions);
-        /** The width in pixels: twice the columns. */
+        /** The width in pixels: CHAR_WIDTH per column. */
         readonly width: number;
-        /** The height in pixels: three times the rows. */
+        /** The height in pixels: CHAR_HEIGHT per row. */
         readonly height: number;
+        /** The width of the display in character cells. */
         readonly columns: number;
+        /** The height of the display in character cells. */
         readonly rows: number;
-        /** Whether the canvas draws on the display directly (a framebuffer) rather than through the TTY. */
-        readonly direct: boolean;
         /** The colour of a cleared canvas, a palette index. */
         readonly background: number;
         /** The palette index of a colour: an index as it is, an RGB colour the index whose palette colour is nearest. */
@@ -65,7 +69,14 @@ declare module "canvas" {
         setPixel(x: number, y: number, color: CanvasColor): void;
         /** The palette index of a pixel, or undefined outside the canvas. */
         getPixel(x: number, y: number): number | undefined;
-        /** Fill the whole canvas with one colour (default the background) and remove all text. */
+        /** A copy of a rectangle of pixels (default the whole canvas), row by row; pixels outside read as 0. */
+        getPixels(x?: number, y?: number, width?: number, height?: number): Uint8Array;
+        /**
+         * Copy palette indices onto the canvas, row by row with `width` pixels per row, its top left corner at (x, y)
+         * (getPixels() gives them back): the fast way to draw a whole picture.
+         */
+        putPixels(x: number, y: number, width: number, pixels: ArrayLike<number>): void;
+        /** Fill the whole canvas with one colour (default the background). */
         clear(color?: CanvasColor): void;
         /** A straight line from (x1, y1) to (x2, y2), both included. */
         line(x1: number, y1: number, x2: number, y2: number, color: CanvasColor, options?: ShapeOptions): void;
@@ -76,17 +87,16 @@ declare module "canvas" {
         /** Fill the area of pixels of one colour around (x, y), as a paint bucket does. */
         floodFill(x: number, y: number, color: CanvasColor): void;
         /**
-         * Text in character cells (column, row) over the pixels, until clear() or clearText(); without a background colour
-         * each cell keeps the background of its pixels.
+         * Text in the display's font with its top left corner at pixel (x, y), CHAR_WIDTH × CHAR_HEIGHT pixels per
+         * character (characters 0–255, as on the TTY). Without a background colour only the strokes are drawn.
+         * Returns the x after the last character.
          */
-        text(column: number, row: number, text: string, color: CanvasColor, background?: CanvasColor): void;
-        /** Remove the text from a range of cells of a row (default the whole row). */
-        clearText(row: number, column?: number, length?: number): void;
+        text(x: number, y: number, text: string, color: CanvasColor, background?: CanvasColor): number;
         /** An image with its top left corner at pixel (x, y); transparent pixels keep what is there. */
         drawImage(x: number, y: number, image: CanvasImage, options?: ImageOptions): void;
         /** The colour a palette index shows. */
         getPaletteColor(index: number): Color;
-        /** Let a palette index show another colour (until resetPalette() or close()). */
+        /** Let a palette index show another colour on this display (until resetPalette() or close()). */
         setPaletteColor(index: number, color: ColorLike): void;
         /** Give every palette index its default colour again. */
         resetPalette(): void;
@@ -96,9 +106,9 @@ declare module "canvas" {
          * then shows the new colour.
          */
         adaptPalette(colors: Iterable<CanvasColor | null | undefined>, indices?: readonly number[]): void;
-        /** Show what was drawn since the last render(): only rows that changed, one run of cells per row. */
+        /** Show what was drawn since the last render(): the rectangle around every changed pixel. */
         render(): void;
-        /** Give the display back, with its palette; the program's end does this too. */
+        /** Give the display back to the TTY, with its palette; the program's end does this too. */
         close(): void;
     }
 }

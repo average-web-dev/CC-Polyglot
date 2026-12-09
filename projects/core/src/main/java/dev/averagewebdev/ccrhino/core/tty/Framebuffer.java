@@ -7,14 +7,16 @@ package dev.averagewebdev.ccrhino.core.tty;
 import dev.averagewebdev.ccrhino.core.terminal.Palette;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 
+import java.nio.ByteBuffer;
+
 /**
- * Direct access to a display (#91): a grid of character cells with colours and a palette of its own, which the display
- * shows instead of its TTY while a program holds it, like a virtual console in graphics mode. What the TTY renders
- * meanwhile goes on off screen and shows again when the framebuffer is {@linkplain #close() closed}.
+ * Direct access to a display (#91): a pixel buffer of the display's size ({@link Terminal#CELL_WIDTH} ×
+ * {@link Terminal#CELL_HEIGHT} pixels per character cell) with a palette of its own, which the display shows instead of
+ * its TTY while a program holds it, like a virtual console in graphics mode. What the TTY renders meanwhile goes on
+ * off screen and shows again when the framebuffer is {@linkplain #close() closed}.
  * <p>
- * Colours are blit digits ({@code 0} white … {@code f} black) in the cells and ANSI colour indices (0–15) in the
- * palette, the index of blit digit {@code d} being {@code 15 - d}, as on the TTY. Thread-safe: programs draw on the
- * computer thread, the display copies on the server thread.
+ * A pixel is a palette index (0–15, the ANSI colour indices of the TTY). Thread-safe: programs draw on the computer
+ * thread, the display copies on the server thread.
  */
 public final class Framebuffer {
     /** The display a framebuffer belongs to. */
@@ -42,6 +44,7 @@ public final class Framebuffer {
      */
     public Framebuffer(int columns, int rows, boolean colour, Palette palette, Host host) {
         grid = new Terminal(columns, rows, colour);
+        grid.setPixels(new byte[grid.pixelWidth() * grid.pixelHeight()]);
         this.host = host;
         for (var i = 0; i < Palette.PALETTE_SIZE; i++) {
             var rgb = palette.getColour(i);
@@ -49,7 +52,7 @@ public final class Framebuffer {
         }
     }
 
-    /** The cells and palette shown; read it while holding its lock. */
+    /** The pixels and palette shown; read it while holding its lock. */
     public Terminal grid() {
         return grid;
     }
@@ -62,6 +65,16 @@ public final class Framebuffer {
         return grid.getHeight();
     }
 
+    /** The width in pixels. */
+    public int width() {
+        return grid.pixelWidth();
+    }
+
+    /** The height in pixels. */
+    public int height() {
+        return grid.pixelHeight();
+    }
+
     public boolean isColour() {
         return grid.isColour();
     }
@@ -71,64 +84,84 @@ public final class Framebuffer {
     }
 
     /**
-     * Write a run of cells from {@code (x, y)} on, clipped to the grid; the three strings must have the same length.
+     * Copy a rectangle of pixels onto the display, clipped to it.
      *
-     * @param text             The characters (one per cell, 0–255).
-     * @param textColour       The text colours as blit digits.
-     * @param backgroundColour The background colours as blit digits.
-     * @throws IllegalArgumentException If the lengths differ or a colour is no blit digit.
+     * @param x      The left edge.
+     * @param y      The top edge.
+     * @param width  The width of the rectangle.
+     * @param height The height of the rectangle.
+     * @param data   The palette indices; pixel {@code (i, j)} of the rectangle is at {@code j * stride + i} from the
+     *               buffer's position.
+     * @param stride The distance between two rows in {@code data}, at least {@code width}.
+     * @throws IllegalArgumentException If {@code data} is too short or holds a value above 15.
      */
-    public void blit(int x, int y, String text, String textColour, String backgroundColour) {
-        var length = text.length();
-        if (textColour.length() != length || backgroundColour.length() != length) {
-            throw new IllegalArgumentException("text and colours must have the same length");
+    public void setPixels(int x, int y, int width, int height, ByteBuffer data, int stride) {
+        if (width < 0 || height < 0) throw new IllegalArgumentException("width and height must not be negative");
+        if (stride < width) throw new IllegalArgumentException("stride must be at least the width");
+        if (width == 0 || height == 0) return;
+        var base = data.position();
+        if ((long) (height - 1) * stride + width > data.remaining()) {
+            throw new IllegalArgumentException("expected " + ((long) (height - 1) * stride + width) + " bytes, got " + data.remaining());
         }
-        checkDigits(textColour);
-        checkDigits(backgroundColour);
+        for (var row = 0; row < height; row++) {
+            var start = base + row * stride;
+            for (var i = 0; i < width; i++) checkColour(data.get(start + i));
+        }
         if (closed) return;
         synchronized (grid) {
-            if (y < 0 || y >= grid.getHeight()) return;
-            var from = Math.max(0, -x);
-            var to = Math.min(length, grid.getWidth() - x);
-            if (from >= to) return;
-            grid.getLine(y).write(text.substring(from, to), x + from);
-            grid.getTextColourLine(y).write(textColour.substring(from, to), x + from);
-            grid.getBackgroundColourLine(y).write(backgroundColour.substring(from, to), x + from);
-        }
-        host.changed(this);
-    }
-
-    /**
-     * Fill a rectangle of cells, clipped to the grid.
-     *
-     * @param character        The character of every cell.
-     * @param textColour       The text colour as a blit digit.
-     * @param backgroundColour The background colour as a blit digit.
-     */
-    public void fill(int x, int y, int width, int height, char character, char textColour, char backgroundColour) {
-        checkDigits(String.valueOf(textColour) + backgroundColour);
-        if (closed) return;
-        synchronized (grid) {
+            var pixels = pixels();
+            int w = grid.pixelWidth(), h = grid.pixelHeight();
             var x0 = Math.max(0, x);
-            var x1 = (int) Math.min(grid.getWidth(), (long) x + width);
+            var x1 = (int) Math.min(w, (long) x + width);
             var y0 = Math.max(0, y);
-            var y1 = (int) Math.min(grid.getHeight(), (long) y + height);
+            var y1 = (int) Math.min(h, (long) y + height);
             if (x0 >= x1 || y0 >= y1) return;
-            var count = x1 - x0;
-            var text = String.valueOf(character).repeat(count);
-            var fg = String.valueOf(textColour).repeat(count);
-            var bg = String.valueOf(backgroundColour).repeat(count);
             for (var row = y0; row < y1; row++) {
-                grid.getLine(row).write(text, x0);
-                grid.getTextColourLine(row).write(fg, x0);
-                grid.getBackgroundColourLine(row).write(bg, x0);
+                data.get(base + (row - y) * stride + (x0 - x), pixels, row * w + x0, x1 - x0);
             }
         }
         host.changed(this);
     }
 
     /**
-     * The colour an ANSI colour index shows.
+     * Read a rectangle of pixels; pixels outside the display read as 0.
+     *
+     * @return The palette indices, row by row.
+     */
+    public byte[] getPixels(int x, int y, int width, int height) {
+        if (width < 0 || height < 0) throw new IllegalArgumentException("width and height must not be negative");
+        var result = new byte[Math.multiplyExact(width, height)];
+        synchronized (grid) {
+            var pixels = pixels();
+            int w = grid.pixelWidth(), h = grid.pixelHeight();
+            var x0 = Math.max(0, x);
+            var x1 = (int) Math.min(w, (long) x + width);
+            for (var row = Math.max(0, y); row < Math.min(h, (long) y + height); row++) {
+                if (x0 < x1) System.arraycopy(pixels, row * w + x0, result, (row - y) * width + (x0 - x), x1 - x0);
+            }
+        }
+        return result;
+    }
+
+    /** Fill a rectangle of pixels with one palette index, clipped to the display. */
+    public void fill(int x, int y, int width, int height, int colour) {
+        checkColour(colour);
+        if (closed) return;
+        synchronized (grid) {
+            var pixels = pixels();
+            int w = grid.pixelWidth(), h = grid.pixelHeight();
+            var x0 = Math.max(0, x);
+            var x1 = (int) Math.min(w, (long) x + width);
+            var y0 = Math.max(0, y);
+            var y1 = (int) Math.min(h, (long) y + height);
+            if (x0 >= x1 || y0 >= y1) return;
+            for (var row = y0; row < y1; row++) java.util.Arrays.fill(pixels, row * w + x0, row * w + x1, (byte) colour);
+        }
+        host.changed(this);
+    }
+
+    /**
+     * The colour a palette index shows.
      *
      * @param index 0–15.
      * @return The colour as {@code 0xRRGGBB}.
@@ -141,7 +174,7 @@ public final class Framebuffer {
     }
 
     /**
-     * Change the colour an ANSI colour index shows.
+     * Change the colour a palette index shows.
      *
      * @param index 0–15.
      * @param rgb   The colour as {@code 0xRRGGBB}.
@@ -155,7 +188,7 @@ public final class Framebuffer {
         host.changed(this);
     }
 
-    /** Give every colour index its default colour again. */
+    /** Give every palette index its default colour again. */
     public void resetPalette() {
         if (closed) return;
         synchronized (grid) {
@@ -164,11 +197,10 @@ public final class Framebuffer {
         host.changed(this);
     }
 
-    /** The display changed size: the grid takes the new size and is blank. */
+    /** The display changed size: the framebuffer takes the new size and is blank (palette index 0). */
     public void resize(int columns, int rows) {
         synchronized (grid) {
             grid.resize(columns, rows);
-            grid.clear();
         }
     }
 
@@ -193,16 +225,19 @@ public final class Framebuffer {
         closed = true;
     }
 
+    private byte[] pixels() {
+        var pixels = grid.getPixels();
+        if (pixels == null) throw new IllegalStateException("framebuffer has no pixels");
+        return pixels;
+    }
+
     private static int channel(double value) {
         return Math.clamp(Math.round(value * 255), 0, 255);
     }
 
-    private static void checkDigits(String colours) {
-        for (var i = 0; i < colours.length(); i++) {
-            var c = colours.charAt(i);
-            if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) {
-                throw new IllegalArgumentException("invalid colour '" + c + "'");
-            }
+    private static void checkColour(int colour) {
+        if (colour < 0 || colour >= Palette.PALETTE_SIZE) {
+            throw new IllegalArgumentException("invalid colour " + colour + " (expected 0-15)");
         }
     }
 }

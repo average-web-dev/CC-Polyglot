@@ -2,52 +2,41 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/canvas.ts — `canvas`: pixel graphics on a TTY (#90). The display is one framebuffer of
-// `columns × 2` by `rows × 3` square pixels, drawn with CC's 2×3 block characters (128–159).
+// /rom/lib/canvas.ts — `canvas`: pixel graphics on a display (#90) through its framebuffer (#91). The display shows
+// 6 × 9 pixels per character cell (the font's), so a computer screen of 51 × 19 cells is 306 × 171 pixels.
 //
 //   import { Canvas } from 'canvas';
-//   const canvas = new Canvas();                         // process.stdout; takes the display until close()
-//   canvas.circle(40, 25, 12, ColorIndex.YELLOW, { fill: true });
+//   const canvas = new Canvas();                         // process.stdout's display, until close() or the end
+//   canvas.circle(150, 85, 40, ColorIndex.YELLOW, { fill: true });
 //   canvas.line(0, 0, canvas.width - 1, canvas.height - 1, '#ff8000', { thickness: 2 });
-//   canvas.text(1, 0, 'Score: 3', ColorIndex.WHITE);
-//   canvas.render();                                     // only the cells that changed
-//
-// Backends: the display itself (a framebuffer, #91: screen consoles and monitors, nothing goes through the TTY), or
-// ANSI on the alternate screen (CC's characters through the cc-blit sequence) for a virtual TTY; a pipe or a file gets
-// Unicode sextants with truecolor SGR, one frame per render().
+//   canvas.text(4, 4, 'Score: 3', ColorIndex.WHITE);
+//   canvas.render();                                     // only the rectangle that changed
 //
 // Pixels hold palette indices (ColorIndex); RGB colours ('#rrggbb', [r, g, b], a Color) take the index whose palette
-// colour is nearest. A character cell shows two colours: the two most common of its pixels (the background colour wins
-// a tie), every other pixel the nearer of them.
+// colour is nearest. The canvas draws into its own buffer; render() copies the changed rectangle onto the display.
+// Only displays have a framebuffer (screen consoles, pocket computers, monitors): on a pipe, a file or a virtual TTY
+// creating a canvas fails with ENODEV.
 
 import { Color, type ColorLike } from '/rom/lib/color';
 import { EventEmitter } from '/rom/lib/internal/emitter';
-import { CSI } from '/rom/lib/internal/csi';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateObject, validateString } from '/rom/lib/internal/validators';
-import {
-    CELL_HEIGHT, CELL_WIDTH, digit, distanceTable, encodeCell, nearestIndex, sextant,
-} from '/rom/lib/internal/canvas/encode';
+import { medianCut, nearestIndex } from '/rom/lib/internal/canvas/color';
+
+/** The width of a character in pixels, of text() and of a character cell. */
+export const CHAR_WIDTH = 6;
+/** The height of a character in pixels. */
+export const CHAR_HEIGHT = 9;
 
 const PALETTE_SIZE = 16;
-const BLOCK_BASE = 128;
-const NO_TEXT = -1;
 const RESIZE = 'resize';
-
-/** CC's default colours by palette index (blit digit = 15 - index). */
-const DEFAULT_PALETTE = [
-    0x111111, 0xcc4c4c, 0x57a64e, 0x7f664c, 0x3366cc, 0xb266e5, 0x4c99b2, 0x999999,
-    0x4c4c4c, 0xf2b2cc, 0x7fcc19, 0xdede6c, 0x99b2f2, 0xe57fd8, 0xf2b233, 0xf0f0f0,
-];
 
 /** A colour to draw with: a palette index (ColorIndex, 0–15), or an RGB colour that becomes the nearest index. */
 export type CanvasColor = number | Exclude<ColorLike, number>;
 
 export interface CanvasOptions {
-    /** Where to draw (default process.stdout). */
+    /** The display to draw on: a TTY stream (default process.stdout). */
     output?: TtyWriteStream;
-    /** Use the display directly when it has one (default true); false draws through the TTY with ANSI. */
-    direct?: boolean;
     /** The colour of a cleared canvas (default ColorIndex.BLACK). */
     background?: CanvasColor;
 }
@@ -69,61 +58,48 @@ export interface ImageOptions {
 /** An image: rows of pixels, or a flat array with `width` in the options; null / undefined is transparent. */
 export type CanvasImage = readonly (readonly (CanvasColor | null | undefined)[])[] | readonly (CanvasColor | null | undefined)[];
 
-type Backend =
-    | { kind: 'direct'; framebuffer: FramebufferHandle }
-    | { kind: 'tty' }
-    | { kind: 'text' };
+/** The font's glyphs (CHAR_HEIGHT bytes per character, bit 1 << x for column x), read once from the display. */
+let font: Uint8Array | undefined;
 
 export class Canvas extends EventEmitter {
-    /** The width in pixels: twice the columns. */
+    /** The width in pixels: CHAR_WIDTH per column. */
     width = 0;
-    /** The height in pixels: three times the rows. */
+    /** The height in pixels: CHAR_HEIGHT per row. */
     height = 0;
+    /** The width of the display in character cells. */
     columns = 0;
+    /** The height of the display in character cells. */
     rows = 0;
     readonly #output: TtyWriteStream;
-    readonly #backend: Backend;
+    readonly #framebuffer: FramebufferHandle;
     #background: number;
     #pixels = new Uint8Array(0);
-    #textChar: number[] = [];
-    #textFg = new Int8Array(0);
-    #textBg = new Int8Array(0);
-    #dirty = new Uint8Array(0);
-    #shown: { text: string; fg: string; bg: string }[] = [];
-    #palette = DEFAULT_PALETTE.slice();
-    #distances = distanceTable(DEFAULT_PALETTE);
-    readonly #counts = new Uint8Array(PALETTE_SIZE);
-    #paletteChanged = false;
+    // The rectangle changed since the last render(), empty when minX > maxX.
+    #minX = 0;
+    #minY = 0;
+    #maxX = -1;
+    #maxY = -1;
+    readonly #palette: number[] = [];
     #closed = false;
     readonly #onResize = (): void => this.#resized();
     readonly #onExit = (): void => this.close();
 
+    /** A canvas on the display of `options.output` (default process.stdout), which it takes until close(). */
     constructor(options: CanvasOptions = {}) {
         super();
         validateObject(options, 'options');
         let output = options.output ?? process.stdout;
         this.#output = output;
-        let framebuffer = options.direct !== false ? openFramebuffer(output) : undefined;
-        if (framebuffer !== undefined) {
-            this.#backend = { kind: 'direct', framebuffer };
-        } else if (output.isTTY) {
-            this.#backend = { kind: 'tty' };
-            output.write(CSI.alternateScreen(true) + CSI.hideCursor);
-        } else {
-            this.#backend = { kind: 'text' };
-        }
-        this.#readPalette();
+        this.#framebuffer = openFramebuffer(output);
+        for (let i = 0; i < PALETTE_SIZE; i++) this.#palette.push(this.#framebuffer.getPaletteColor(i));
         this.#background = 0;
         this.#background = this.colorIndex(options.background ?? 0);
         this.#resize();
-        if (output.isTTY) output.on(RESIZE, this.#onResize);
+        output.on(RESIZE, this.#onResize);
         process.on('exit', this.#onExit);
     }
 
-    /** Whether the canvas draws on the display directly (a framebuffer) rather than through the TTY. */
-    get direct(): boolean { return this.#backend.kind === 'direct'; }
-
-    /** The colour of a cleared canvas. */
+    /** The colour of a cleared canvas, a palette index. */
     get background(): number { return this.#background; }
 
     /** The palette index of a colour: an index as it is, an RGB colour the index whose palette colour is nearest. */
@@ -148,12 +124,48 @@ export class Canvas extends EventEmitter {
         return this.#pixels[y * this.width + x];
     }
 
-    /** Fill the whole canvas with one colour (default the background) and remove all text. */
+    /** A copy of a rectangle of pixels (default the whole canvas), row by row; pixels outside read as 0. */
+    getPixels(x = 0, y = 0, width = this.width - x, height = this.height - y): Uint8Array {
+        validateInteger(width, 'width', 0);
+        validateInteger(height, 'height', 0);
+        let result = new Uint8Array(width * height);
+        let x0 = Math.max(0, x), x1 = Math.min(this.width, x + width);
+        for (let row = Math.max(0, y); row < Math.min(this.height, y + height); row++) {
+            if (x0 < x1) result.set(this.#pixels.subarray(row * this.width + x0, row * this.width + x1), (row - y) * width + x0 - x);
+        }
+        return result;
+    }
+
+    /**
+     * Copy palette indices onto the canvas, row by row with `width` pixels per row, its top left corner at (x, y)
+     * (getPixels() gives them back): the fast way to draw a whole picture.
+     */
+    putPixels(x: number, y: number, width: number, pixels: ArrayLike<number>): void {
+        validateInteger(x, 'x');
+        validateInteger(y, 'y');
+        validateInteger(width, 'width', 1);
+        let height = Math.ceil(pixels.length / width);
+        let x0 = Math.max(0, x), x1 = Math.min(this.width, x + width);
+        let y0 = Math.max(0, y), y1 = Math.min(this.height, y + height);
+        if (x0 >= x1 || y0 >= y1) return;
+        for (let row = y0; row < y1; row++) {
+            for (let column = x0; column < x1; column++) {
+                let at = (row - y) * width + column - x;
+                if (at >= pixels.length) break;
+                let index = pixels[at];
+                if (!(index >= 0 && index < PALETTE_SIZE && index === Math.floor(index))) {
+                    throw new ERR_INVALID_ARG_VALUE(`pixels[${at}]`, index, 'must be a palette index (0-15)');
+                }
+                this.#pixels[row * this.width + column] = index;
+            }
+        }
+        this.#dirty(x0, y0, x1 - 1, y1 - 1);
+    }
+
+    /** Fill the whole canvas with one colour (default the background). */
     clear(color: CanvasColor = this.#background): void {
-        let index = this.colorIndex(color);
-        this.#pixels.fill(index);
-        this.#textChar.fill(NO_TEXT);
-        this.#dirty.fill(1);
+        this.#pixels.fill(this.colorIndex(color));
+        this.#dirtyAll();
     }
 
     /** A straight line from (x1, y1) to (x2, y2), both included. */
@@ -187,12 +199,19 @@ export class Canvas extends EventEmitter {
         y = Math.floor(y);
         width = Math.floor(width);
         height = Math.floor(height);
-        for (let row = Math.max(0, y); row < Math.min(this.height, y + height); row++) {
-            let edgeRow = options.fill === true || row < y + thickness || row >= y + height - thickness;
-            for (let column = Math.max(0, x); column < Math.min(this.width, x + width); column++) {
-                if (edgeRow || column < x + thickness || column >= x + width - thickness) this.#set(column, row, index);
+        let x0 = Math.max(0, x), x1 = Math.min(this.width, x + width);
+        let y0 = Math.max(0, y), y1 = Math.min(this.height, y + height);
+        if (x0 >= x1 || y0 >= y1) return;
+        for (let row = y0; row < y1; row++) {
+            if (options.fill === true || row < y + thickness || row >= y + height - thickness) {
+                this.#pixels.fill(index, row * this.width + x0, row * this.width + x1);
+            } else {
+                for (let column = x0; column < x1; column++) {
+                    if (column < x + thickness || column >= x + width - thickness) this.#pixels[row * this.width + column] = index;
+                }
             }
         }
+        this.#dirty(x0, y0, x1 - 1, y1 - 1);
     }
 
     /** A circle around pixel (cx, cy) with radius `radius`. */
@@ -229,34 +248,31 @@ export class Canvas extends EventEmitter {
     }
 
     /**
-     * Text in character cells (column, row) over the pixels, until clear() or until it is overwritten; without a
-     * background colour each cell keeps the background of its pixels.
+     * Text in the display's font with its top left corner at pixel (x, y), CHAR_WIDTH × CHAR_HEIGHT pixels per
+     * character (characters 0–255, as on the TTY). Without a background colour only the strokes are drawn.
+     *
+     * @returns The x after the last character.
      */
-    text(column: number, row: number, text: string, color: CanvasColor, background?: CanvasColor): void {
-        validateInteger(column, 'column');
-        validateInteger(row, 'row');
+    text(x: number, y: number, text: string, color: CanvasColor, background?: CanvasColor): number {
         validateString(text, 'text');
+        x = Math.floor(x);
+        y = Math.floor(y);
         let fg = this.colorIndex(color);
-        let bg = background === undefined ? NO_TEXT : this.colorIndex(background);
-        if (row < 0 || row >= this.rows) return;
+        let bg = background === undefined ? -1 : this.colorIndex(background);
+        font ??= this.#framebuffer.getFont();
         for (let i = 0; i < text.length; i++) {
-            let x = column + i;
-            if (x < 0 || x >= this.columns) continue;
-            let cell = row * this.columns + x;
-            this.#textChar[cell] = text.charCodeAt(i) & 0xff;
-            this.#textFg[cell] = fg;
-            this.#textBg[cell] = bg;
+            let code = text.charCodeAt(i);
+            let glyph = (code > 0xff ? 0x3f : code) * CHAR_HEIGHT;
+            let left = x + i * CHAR_WIDTH;
+            for (let row = 0; row < CHAR_HEIGHT; row++) {
+                let bits = font[glyph + row];
+                for (let column = 0; column < CHAR_WIDTH; column++) {
+                    if ((bits & (1 << column)) !== 0) this.#set(left + column, y + row, fg);
+                    else if (bg >= 0) this.#set(left + column, y + row, bg);
+                }
+            }
         }
-        this.#dirty[row] = 1;
-    }
-
-    /** Remove the text from a range of cells of a row (default the whole row). */
-    clearText(row: number, column = 0, length = this.columns): void {
-        if (row < 0 || row >= this.rows) return;
-        for (let x = Math.max(0, column); x < Math.min(this.columns, column + length); x++) {
-            this.#textChar[row * this.columns + x] = NO_TEXT;
-        }
-        this.#dirty[row] = 1;
+        return x + text.length * CHAR_WIDTH;
     }
 
     /** An image with its top left corner at pixel (x, y); transparent pixels keep what is there. */
@@ -284,22 +300,17 @@ export class Canvas extends EventEmitter {
         return Color.from(this.#palette[index]);
     }
 
-    /** Let a palette index show another colour (until resetPalette() or close()). */
+    /** Let a palette index show another colour on this display (until resetPalette() or close()). */
     setPaletteColor(index: number, color: Exclude<ColorLike, number> | number): void {
         validateInteger(index, 'index', 0, PALETTE_SIZE - 1);
         this.#setPalette(index, Color.from(color).toNumber());
-        this.#paletteDone();
     }
 
     /** Give every palette index its default colour again. */
     resetPalette(): void {
-        this.#palette = DEFAULT_PALETTE.slice();
-        this.#distances = distanceTable(this.#palette);
-        let backend = this.#backend;
-        if (backend.kind === 'direct') backend.framebuffer.resetPalette();
-        else if (backend.kind === 'tty') this.#output.write(CSI.resetPalette());
-        this.#paletteChanged = false;
-        this.#dirty.fill(1);
+        if (this.#closed) return;
+        this.#framebuffer.resetPalette();
+        for (let i = 0; i < PALETTE_SIZE; i++) this.#palette[i] = this.#framebuffer.getPaletteColor(i);
     }
 
     /**
@@ -315,37 +326,16 @@ export class Canvas extends EventEmitter {
         }
         indices.forEach((index) => validateInteger(index, 'index', 0, PALETTE_SIZE - 1));
         medianCut(rgb, indices.length).forEach((color, i) => this.#setPalette(indices[i], color));
-        this.#paletteDone();
     }
 
-    /** Show what was drawn since the last render(): only rows that changed, one run of cells per row. */
+    /** Show what was drawn since the last render(): the rectangle around every changed pixel. */
     render(): void {
-        if (this.#closed) return;
-        let backend = this.#backend;
-        if (backend.kind === 'direct' && !backend.framebuffer.isOpen()) return;
-        if (backend.kind === 'text') {
-            this.#output.write(this.#textFrame());
-            this.#dirty.fill(0);
-            return;
-        }
-        let out = '';
-        for (let row = 0; row < this.rows; row++) {
-            if (this.#dirty[row] === 0) continue;
-            this.#dirty[row] = 0;
-            let next = this.#encodeRow(row);
-            let shown = this.#shown[row];
-            let from = 0, to = this.columns;
-            if (shown !== undefined) {
-                while (from < to && same(shown, next, from)) from++;
-                while (to > from && same(shown, next, to - 1)) to--;
-                if (from === to) continue;
-            }
-            this.#shown[row] = next;
-            let text = next.text.slice(from, to), fg = next.fg.slice(from, to), bg = next.bg.slice(from, to);
-            if (backend.kind === 'direct') backend.framebuffer.blit(from, row, text, fg, bg);
-            else out += CSI.cursorTo(from, row) + CSI.blit(text, fg, bg);
-        }
-        if (out !== '') this.#output.write(out + CSI.hideCursor);
+        if (this.#closed || this.#minX > this.#maxX || !this.#framebuffer.isOpen()) return;
+        let x = this.#minX, y = this.#minY;
+        let width = this.#maxX - x + 1, height = this.#maxY - y + 1;
+        this.#minX = this.#minY = 0;
+        this.#maxX = this.#maxY = -1;
+        this.#framebuffer.setPixels(x, y, width, height, this.#pixels.subarray(y * this.width + x), this.width);
     }
 
     /**
@@ -356,13 +346,8 @@ export class Canvas extends EventEmitter {
         if (this.#closed) return;
         this.#closed = true;
         process.off('exit', this.#onExit);
-        if (this.#output.isTTY) this.#output.off(RESIZE, this.#onResize);
-        let backend = this.#backend;
-        if (backend.kind === 'direct') {
-            backend.framebuffer.close();
-        } else if (backend.kind === 'tty') {
-            this.#output.write((this.#paletteChanged ? CSI.resetPalette() : '') + CSI.alternateScreen(false));
-        }
+        this.#output.off(RESIZE, this.#onResize);
+        this.#framebuffer.close();
     }
 
     #set(x: number, y: number, index: number): void {
@@ -370,7 +355,30 @@ export class Canvas extends EventEmitter {
         let at = y * this.width + x;
         if (this.#pixels[at] === index) return;
         this.#pixels[at] = index;
-        this.#dirty[(y / CELL_HEIGHT) | 0] = 1;
+        if (this.#minX > this.#maxX) {
+            this.#minX = this.#maxX = x;
+            this.#minY = this.#maxY = y;
+            return;
+        }
+        if (x < this.#minX) this.#minX = x;
+        if (x > this.#maxX) this.#maxX = x;
+        if (y < this.#minY) this.#minY = y;
+        if (y > this.#maxY) this.#maxY = y;
+    }
+
+    #dirty(x0: number, y0: number, x1: number, y1: number): void {
+        if (this.#minX > this.#maxX) {
+            this.#minX = x0; this.#minY = y0; this.#maxX = x1; this.#maxY = y1;
+            return;
+        }
+        this.#minX = Math.min(this.#minX, x0);
+        this.#minY = Math.min(this.#minY, y0);
+        this.#maxX = Math.max(this.#maxX, x1);
+        this.#maxY = Math.max(this.#maxY, y1);
+    }
+
+    #dirtyAll(): void {
+        if (this.width > 0 && this.height > 0) this.#dirty(0, 0, this.width - 1, this.height - 1);
     }
 
     #bresenham(x1: number, y1: number, x2: number, y2: number, index: number): void {
@@ -425,94 +433,29 @@ export class Canvas extends EventEmitter {
         }
     }
 
-    #encodeRow(row: number): { text: string; fg: string; bg: string } {
-        let text = '', fg = '', bg = '';
-        let stride = this.width;
-        for (let column = 0; column < this.columns; column++) {
-            let code = encodeCell(this.#pixels, row * CELL_HEIGHT * stride + column * CELL_WIDTH, stride, this.#background,
-                this.#distances, this.#counts);
-            let cell = row * this.columns + column;
-            let char = this.#textChar[cell];
-            if (char === NO_TEXT) {
-                text += String.fromCharCode(code & 0xff);
-                fg += digit((code >> 8) & 0xf);
-                bg += digit((code >> 12) & 0xf);
-            } else {
-                text += String.fromCharCode(char);
-                fg += digit(this.#textFg[cell]);
-                bg += digit(this.#textBg[cell] === NO_TEXT ? (code >> 12) & 0xf : this.#textBg[cell]);
-            }
-        }
-        return { text, fg, bg };
-    }
-
-    /** The whole canvas as lines of sextants and truecolor SGR, for a pipe or a file. */
-    #textFrame(): string {
-        let out = '';
-        for (let row = 0; row < this.rows; row++) {
-            let { text, fg, bg } = this.#encodeRow(row);
-            let lastFg = '', lastBg = '';
-            for (let i = 0; i < text.length; i++) {
-                let f = fg.charAt(i), b = bg.charAt(i);
-                if (f !== lastFg || b !== lastBg) {
-                    out += `\x1b[38;2;${channels(this.#palette[15 - parseInt(f, 16)])};48;2;${channels(this.#palette[15 - parseInt(b, 16)])}m`;
-                    lastFg = f;
-                    lastBg = b;
-                }
-                let code = text.charCodeAt(i);
-                out += code >= BLOCK_BASE && code < BLOCK_BASE + 32 ? sextant(code) : text.charAt(i);
-            }
-            out += '\x1b[0m\n';
-        }
-        return out;
-    }
-
-    #readPalette(): void {
-        let backend = this.#backend;
-        for (let i = 0; i < PALETTE_SIZE; i++) {
-            let rgb = backend.kind === 'direct'
-                ? backend.framebuffer.getPaletteColor(i)
-                : this.#output.getPaletteColor?.(i)?.toNumber();
-            this.#palette[i] = rgb ?? DEFAULT_PALETTE[i];
-        }
-        this.#distances = distanceTable(this.#palette);
-    }
-
     #setPalette(index: number, rgb: number): void {
         this.#palette[index] = rgb;
-        let backend = this.#backend;
-        if (backend.kind === 'direct') backend.framebuffer.setPaletteColor(index, rgb);
-        else if (backend.kind === 'tty') this.#output.write(CSI.setPaletteColor(index, Color.from(rgb)));
-        this.#paletteChanged = true;
-    }
-
-    #paletteDone(): void {
-        this.#distances = distanceTable(this.#palette);
-        // The choice of each cell's two colours depends on the palette.
-        this.#dirty.fill(1);
+        if (!this.#closed) this.#framebuffer.setPaletteColor(index, rgb);
     }
 
     #resize(): void {
-        let backend = this.#backend;
-        let size = backend.kind === 'direct'
-            ? backend.framebuffer.getSize()
-            : { columns: this.#output.columns, rows: this.#output.rows };
+        let size = this.#framebuffer.getSize();
         this.columns = size.columns;
         this.rows = size.rows;
-        this.width = size.columns * CELL_WIDTH;
-        this.height = size.rows * CELL_HEIGHT;
+        this.width = size.width;
+        this.height = size.height;
         this.#pixels = new Uint8Array(this.width * this.height).fill(this.#background);
-        this.#textChar = new Array<number>(this.columns * this.rows).fill(NO_TEXT);
-        this.#textFg = new Int8Array(this.columns * this.rows);
-        this.#textBg = new Int8Array(this.columns * this.rows);
-        this.#dirty = new Uint8Array(this.rows).fill(1);
-        this.#shown = [];
+        this.#minX = this.#minY = 0;
+        this.#maxX = this.#maxY = -1;
+        // The display starts black (index 0): another background has to be shown.
+        if (this.#background !== 0) this.#dirtyAll();
     }
 
     #resized(): void {
         if (this.#closed) return;
+        let size = this.#framebuffer.getSize();
+        if (size.width === this.width && size.height === this.height) return;
         this.#resize();
-        if (this.#backend.kind === 'tty') this.#output.write(CSI.clearScreen);
         this.emit(RESIZE);
     }
 }
@@ -524,11 +467,6 @@ function shapeThickness(options: ShapeOptions): number {
     let thickness = options.thickness ?? 1;
     validateNumber(thickness, 'options.thickness', 0);
     return thickness;
-}
-
-function same(a: { text: string; fg: string; bg: string }, b: { text: string; fg: string; bg: string }, i: number): boolean {
-    return a.text.charCodeAt(i) === b.text.charCodeAt(i) && a.fg.charCodeAt(i) === b.fg.charCodeAt(i)
-        && a.bg.charCodeAt(i) === b.bg.charCodeAt(i);
 }
 
 function toRows(image: CanvasImage, width: number | undefined): readonly (readonly (CanvasColor | null | undefined)[])[] {
@@ -547,49 +485,13 @@ function clampChannel(value: number): number {
     return value < 0 ? 0 : value > 255 ? 255 : Math.round(value);
 }
 
-function channels(rgb: number): string {
-    return `${rgb >> 16};${(rgb >> 8) & 0xff};${rgb & 0xff}`;
-}
-
-/** At most `count` colours representing `colors` (median cut: split the box with the widest channel at its median). */
-function medianCut(colors: readonly number[], count: number): number[] {
-    if (colors.length === 0 || count <= 0) return [];
-    let unique = [...new Set(colors)];
-    if (unique.length <= count) return unique;
-    let boxes: number[][] = [colors.slice()];
-    let channel = (c: number, shift: number): number => (c >> shift) & 0xff;
-    let widest = (box: number[]): [number, number] => {
-        let best = 16, range = -1;
-        for (let shift of [16, 8, 0]) {
-            let lo = 255, hi = 0;
-            for (let c of box) { let v = channel(c, shift); if (v < lo) lo = v; if (v > hi) hi = v; }
-            if (hi - lo > range) { range = hi - lo; best = shift; }
-        }
-        return [best, range];
-    };
-    while (boxes.length < count) {
-        let pick = -1, pickRange = 0, pickShift = 16;
-        boxes.forEach((box, i) => {
-            let [shift, range] = widest(box);
-            if (range > pickRange) { pick = i; pickRange = range; pickShift = shift; }
-        });
-        if (pick < 0) break;
-        let box = boxes[pick].sort((a, b) => channel(a, pickShift) - channel(b, pickShift));
-        let middle = box.length >> 1;
-        boxes.splice(pick, 1, box.slice(0, middle), box.slice(middle));
-    }
-    return boxes.map((box) => {
-        let r = 0, g = 0, b = 0;
-        for (let c of box) { r += c >> 16; g += (c >> 8) & 0xff; b += c & 0xff; }
-        let n = box.length;
-        return Math.round(r / n) << 16 | Math.round(g / n) << 8 | Math.round(b / n);
-    });
-}
-
-/** The display of `output` for direct drawing, or undefined (no display, or a program holds it). */
-function openFramebuffer(output: TtyWriteStream): FramebufferHandle | undefined {
-    if (output.isTTY !== true || output.hasFramebuffer?.() !== true || output.openFramebuffer === undefined) {
-        return undefined;
+/** The display of `output`; a pipe, a file or a virtual TTY has none (ENODEV). */
+function openFramebuffer(output: TtyWriteStream): FramebufferHandle {
+    if (output.isTTY !== true || output.openFramebuffer === undefined || output.hasFramebuffer?.() !== true) {
+        let error = new Error('ENODEV: canvas needs a display (a screen console, a pocket computer or a monitor); '
+            + 'this output has no framebuffer') as Error & { code: string };
+        error.code = 'ENODEV';
+        throw error;
     }
     return output.openFramebuffer();
 }

@@ -7,19 +7,23 @@ package dev.averagewebdev.ccrhino.core.apis.tty;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.kernel.Kernel;
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
+import dev.averagewebdev.ccrhino.core.terminal.TerminalFont;
 import dev.averagewebdev.ccrhino.core.tty.Framebuffer;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.ByteBuffer;
 import java.util.Optional;
 
 /**
- * Direct access to the display of a TTY (#91): while it is open, the display shows these cells instead of the TTY, like
- * a Linux virtual console in graphics mode. Input still arrives through the TTY. What is written to the TTY meanwhile
+ * Direct access to the display of a TTY (#91): while it is open, the display shows these pixels instead of the TTY,
+ * like a Linux virtual console in graphics mode. A character cell is {@link Terminal#CELL_WIDTH} ×
+ * {@link Terminal#CELL_HEIGHT} pixels, so a 51 × 19 computer screen is 306 × 171 pixels. Input still arrives through the TTY. What is written to the TTY meanwhile
  * is rendered off screen and shows again once the framebuffer is closed, which happens by itself when the process that
  * opened it ends. While that process is stopped (Ctrl+Z) the display shows the TTY.
  * <p>
- * Colours are blit digits ({@code 0} white … {@code f} black) in cells and colour indices (0–15, as in
- * {@code ESC [ 38;5;n m}) in the palette; the index of blit digit {@code d} is {@code 15 - d}. Coordinates start at 0.
+ * A pixel is a colour index (0–15, as in {@code ESC [ 38;5;n m}) into the framebuffer's own palette, which starts as
+ * the TTY's. Coordinates start at 0 at the top left.
  *
  * @cc.module internal/pty.Framebuffer
  */
@@ -60,17 +64,29 @@ public final class FramebufferHandle {
     }
 
     /**
-     * The size of the display.
+     * The size of the framebuffer.
      *
-     * @return The width and height in characters.
+     * @return The width and height in pixels, and the display's size in character cells.
      */
     @ScriptFunction
-    public TtyHandle.TtySize getSize() {
-        return new TtyHandle.TtySize(framebuffer.columns(), framebuffer.rows());
+    public FramebufferSize getSize() {
+        return new FramebufferSize(framebuffer.width(), framebuffer.height(), framebuffer.columns(), framebuffer.rows());
     }
 
     /**
-     * Whether the display shows colours.
+     * The size of a framebuffer: {@code width} × {@code height} pixels, {@code columns} × {@code rows} character cells
+     * of 6 × 9 pixels.
+     *
+     * @param width   The width in pixels.
+     * @param height  The height in pixels.
+     * @param columns The width in characters.
+     * @param rows    The height in characters.
+     */
+    public record FramebufferSize(int width, int height, int columns, int rows) {
+    }
+
+    /**
+     * Whether the display shows colours (otherwise every colour shows as grey).
      *
      * @return Whether colours are shown.
      */
@@ -90,49 +106,81 @@ public final class FramebufferHandle {
     }
 
     /**
-     * Write a run of cells, clipped to the display: one character and two colours per cell, as {@code term.blit}.
+     * Copy a rectangle of pixels onto the display, clipped to it.
      *
-     * @param x               The column of the first cell.
-     * @param y               The row.
-     * @param text            The characters (CC's font: 0–255; 128–159 are the 2×3 block characters).
-     * @param textColor       The text colour of each cell, as blit digits.
-     * @param backgroundColor The background colour of each cell, as blit digits.
-     * @throws ScriptException If the lengths differ or a colour is no blit digit.
+     * @param x      The left edge.
+     * @param y      The top edge.
+     * @param width  The width of the rectangle.
+     * @param height The height of the rectangle.
+     * @param pixels The colour indices (0–15), row by row: pixel {@code (i, j)} of the rectangle is
+     *               {@code pixels[j * stride + i]}.
+     * @param stride The distance between two rows in {@code pixels} (default {@code width}), so a rectangle can be
+     *               copied out of a bigger image.
+     * @throws ScriptException If {@code pixels} is too short or holds a value above 15.
      */
     @ScriptFunction
-    public void blit(int x, int y, String text, String textColor, String backgroundColor) throws ScriptException {
+    public void setPixels(int x, int y, int width, int height, ByteBuffer pixels, Optional<Integer> stride) throws ScriptException {
         try {
-            framebuffer.blit(x, y, text, textColor, backgroundColor);
+            framebuffer.setPixels(x, y, width, height, pixels, stride.orElse(width));
         } catch (IllegalArgumentException e) {
             throw new ScriptException(e.getMessage());
         }
     }
 
     /**
-     * Fill a rectangle of cells, clipped to the display.
+     * Read a rectangle of pixels; pixels outside the display read as 0.
      *
-     * @param x               The column of the top left cell.
-     * @param y               The row of the top left cell.
-     * @param width           The width in cells.
-     * @param height          The height in cells.
-     * @param backgroundColor The background colour, a blit digit.
-     * @param character       The character of every cell (default a space).
-     * @param textColor       The text colour, a blit digit (default {@code 0}, white).
-     * @throws ScriptException If a colour is no blit digit or the character is not one character.
+     * @param x      The left edge.
+     * @param y      The top edge.
+     * @param width  The width of the rectangle.
+     * @param height The height of the rectangle.
+     * @return The colour indices, row by row.
+     * @throws ScriptException If the width or height is negative.
      */
     @ScriptFunction
-    public void fill(
-        int x, int y, int width, int height, String backgroundColor, Optional<String> character, Optional<String> textColor
-    ) throws ScriptException {
-        var ch = character.orElse(" ");
-        var fg = textColor.orElse("0");
-        if (ch.length() != 1) throw new ScriptException("Character must be one character, got '" + ch + "'");
-        if (fg.length() != 1 || backgroundColor.length() != 1) throw new ScriptException("Colours must be one blit digit");
+    public byte[] getPixels(int x, int y, int width, int height) throws ScriptException {
         try {
-            framebuffer.fill(x, y, width, height, ch.charAt(0), fg.charAt(0), backgroundColor.charAt(0));
-        } catch (IllegalArgumentException e) {
+            return framebuffer.getPixels(x, y, width, height);
+        } catch (IllegalArgumentException | ArithmeticException e) {
             throw new ScriptException(e.getMessage());
         }
+    }
+
+    /**
+     * Fill a rectangle of pixels with one colour, clipped to the display.
+     *
+     * @param x      The left edge.
+     * @param y      The top edge.
+     * @param width  The width of the rectangle.
+     * @param height The height of the rectangle.
+     * @param color  The colour index, 0–15.
+     * @throws ScriptException If the colour index is out of range.
+     */
+    @ScriptFunction
+    public void fill(int x, int y, int width, int height, int color) throws ScriptException {
+        framebuffer.fill(x, y, width, height, checkIndex(color));
+    }
+
+    /**
+     * Fill the whole framebuffer with one colour.
+     *
+     * @param color The colour index, 0–15 (default 0, black).
+     * @throws ScriptException If the colour index is out of range.
+     */
+    @ScriptFunction
+    public void clear(Optional<Integer> color) throws ScriptException {
+        framebuffer.fill(0, 0, framebuffer.width(), framebuffer.height(), checkIndex(color.orElse(0)));
+    }
+
+    /**
+     * The display's font, to draw text into pixels: 9 bytes per character (0–255), one per row from the top, bit
+     * {@code 1 << x} set where column {@code x} (0–5, from the left) is drawn.
+     *
+     * @return The glyphs of the 256 characters, character {@code c} at {@code c * 9}.
+     */
+    @ScriptFunction
+    public byte[] getFont() {
+        return TerminalFont.glyphs();
     }
 
     /**

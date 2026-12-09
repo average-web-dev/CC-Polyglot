@@ -268,13 +268,26 @@ public final class TerminalHarness implements AutoCloseable {
         computer.terminate();
     }
 
-    /** A row of the screen, without trailing spaces. */
     /** The terminal as players see it: what the visible console rendered is copied once per tick. */
     private Terminal shown() {
         computer.getScreen().tick();
         return terminal;
     }
 
+    /**
+     * A pixel of the display while it shows a framebuffer (#91).
+     *
+     * @return Its palette index, or -1 while the display shows text.
+     */
+    public int pixel(int x, int y) {
+        var shown = shown();
+        synchronized (shown) {
+            var pixels = shown.getPixels();
+            return pixels == null ? -1 : pixels[y * shown.pixelWidth() + x];
+        }
+    }
+
+    /** A row of the screen, without trailing spaces. */
     public String line(int y) {
         return shown().getLine(y).toString().stripTrailing();
     }
