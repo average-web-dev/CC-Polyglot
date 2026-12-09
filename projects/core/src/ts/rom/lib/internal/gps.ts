@@ -6,6 +6,9 @@
 // GPS_PORT; the client measures how far away each answer came from (the distance the modem reports) and calculates
 // where it is. Datagrams of GPS never pass a repeater (ttl 0): they would change the distance. Four hosts that do not
 // lie in a plane (three if the client is not mirrored by the plane they define: the fourth chooses) give an exact fix.
+// A modem reports distances from the device it belongs to: a modem block from the block it is attached to (the
+// computer), a turtle's or pocket computer's modem from the turtle or the player. So a host's position is its
+// computer's, and `locate` finds the computer (turtle, player), not the modem block.
 
 import config from 'config';
 import { Point } from '/rom/lib/geometry';
@@ -81,7 +84,10 @@ function narrow(candidates: V[], fix: Fix): V[] {
     return [e1 < e2 ? candidates[0] : candidates[1]];
 }
 
-export type LocateFailure = 'no-answer' | 'collinear' | 'ambiguous';
+export type LocateFailure = 'no-answer' | 'collinear' | 'ambiguous' | 'inconsistent';
+
+/** How far the answer may be off a host's distance: candidates are rounded to hundredths. */
+const DISTANCE_TOLERANCE = 0.05;
 
 export interface LocateResult {
     point: Point | null;
@@ -91,8 +97,12 @@ export interface LocateResult {
     hosts: number;
 }
 
-/** Work out the position from the fixes so far; `undefined` while more are needed. */
-export function solve(fixes: Fix[]): V[] | undefined {
+/**
+ * Work out the position from the fixes so far: the candidates, `undefined` while more are needed, or `'inconsistent'`
+ * when no point has the distances measured (a host announces a position that is not where it is, e.g. its modem
+ * block's instead of its computer's).
+ */
+export function solve(fixes: Fix[]): V[] | 'inconsistent' | undefined {
     let candidates: V[] = [];
     // Any three fixes that do not lie on a line start it; every further fix narrows two candidates down.
     for (let a = 0; a < fixes.length && candidates.length === 0; a++) {
@@ -104,7 +114,9 @@ export function solve(fixes: Fix[]): V[] | undefined {
     }
     if (candidates.length === 0) return undefined;
     for (let fix of fixes) candidates = narrow(candidates, fix);
-    return candidates;
+    // Distances that do not fit together leave trilaterate the nearest point in the hosts' plane, at other distances.
+    let fitting = candidates.filter((p) => fixes.every((fix) => Math.abs(length(sub(p, fix.p)) - fix.d) <= DISTANCE_TOLERANCE));
+    return fitting.length > 0 ? fitting : 'inconsistent';
 }
 
 /** Ask the hosts around for a position (see `gps.locate`). */
@@ -120,6 +132,8 @@ export function locate(timeout?: number): Promise<LocateResult> {
             let candidates = solve(fixes);
             if (candidates === undefined) {
                 resolve({ point: null, reason: fixes.length < 3 ? 'no-answer' : 'collinear', hosts: fixes.length });
+            } else if (candidates === 'inconsistent') {
+                resolve({ point: null, reason: 'inconsistent', hosts: fixes.length });
             } else if (candidates.length > 1) {
                 resolve({ point: null, reason: 'ambiguous', hosts: fixes.length });
             } else {
