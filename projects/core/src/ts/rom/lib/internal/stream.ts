@@ -258,6 +258,8 @@ export class PipeReadStream {
         loop.handleClose(sub.handle);
         let index = this.#subscriptions.indexOf(sub);
         if (index >= 0) this.#subscriptions.splice(index, 1);
+        // It may have been the subscription to acknowledge a push it will no longer see.
+        if (index >= 0 && index === this.#subscriptions.length) this.#pipe.acknowledge();
     }
 
     /** Forget subscriptions whose thread has been stopped. */
@@ -302,6 +304,14 @@ export class PipeReadStream {
         return sub.active && events.listenerCount(sub.probe) > 0;
     }
 
+    /** Whether no subscription still alive comes after `sub` (or `sub` is gone): the last to see a push. */
+    #lastAlive(sub: Subscription): boolean {
+        let index = this.#subscriptions.indexOf(sub);
+        if (index < 0) return true;
+        for (let i = index + 1; i < this.#subscriptions.length; i++) if (this.#alive(this.#subscriptions[i]!)) return false;
+        return true;
+    }
+
     /** The key subscription of `owner` that delivers the keys to all of them (the oldest one still alive). */
     #keyLead(owner: number): Subscription | undefined {
         for (let sub of this.#subscriptions) {
@@ -334,13 +344,18 @@ export class PipeReadStream {
             noop: () => { /* liveness probe */ },
             wrapper: (pipe: number, data: string | null | undefined) => {
                 if (pipe !== this.#pipeId) return;
-                // The event arrived: the pipe may push the next one (a reader that is busy or stopped receives none, so
-                // the pipe fills up and holds back its writer).
-                this.#pipe.acknowledge();
-                if (!sub.active) return;
-                let accept = this.#options.accept;
-                if (accept !== undefined && !accept(sub.owner)) return;
-                this.#deliver(sub, data);
+                try {
+                    if (!sub.active) return;
+                    let accept = this.#options.accept;
+                    if (accept !== undefined && !accept(sub.owner)) return;
+                    this.#deliver(sub, data);
+                } finally {
+                    // Handled by every subscription (the last one runs last): the pipe may push the next one. Not
+                    // before: a reader that pauses while it handles this (bash's readline taking a command line)
+                    // leaves what was typed since in the pipe, for the program it starts. A reader that is busy or
+                    // stopped receives none, so the pipe fills up and holds back its writer.
+                    if (this.#lastAlive(sub)) this.#pipe.acknowledge();
+                }
             },
             handle: loop.handle(),
         };

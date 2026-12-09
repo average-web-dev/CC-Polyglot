@@ -318,6 +318,14 @@ class StdioCoreutilsTest {
             h.ctrl('D');
             h.waitFor("the sorted lines", x -> x.line(3).equals("apple") && x.line(4).equals("pear") && x.line(5).equals("/ $"));
 
+            // Typed ahead, before bash has even started the program (#85): as on Linux, all of it reaches the program.
+            clear(h);
+            h.enter("sort");
+            h.enter("pear");
+            h.enter("apple");
+            h.ctrl('D');
+            h.waitFor("the typed-ahead lines sorted", x -> x.screen().startsWith("/ $ sort\npear\napple\napple\npear\n/ $\n"));
+
             clear(h);
             h.enter("tee /typed");
             h.waitFor("tee running", x -> x.cursorY() == 1);

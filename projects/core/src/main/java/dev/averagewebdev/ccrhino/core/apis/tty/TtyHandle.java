@@ -100,7 +100,8 @@ public final class TtyHandle {
     }
 
     /**
-     * Switch raw mode on or off. A half-typed line is dropped.
+     * Switch raw mode on or off. Nothing typed ahead is lost: in raw mode a half-typed line can be read as it is, and
+     * input typed in raw mode that was not read yet is handled again as if typed in cooked mode (echoed, as lines).
      *
      * @param raw Whether to use raw mode.
      */

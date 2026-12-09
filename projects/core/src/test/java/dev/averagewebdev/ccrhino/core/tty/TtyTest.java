@@ -198,11 +198,45 @@ class TtyTest {
         tty.input("ab");
         tty.setRaw(true);
         tty.input("x\u0003\u001b[A\r");
-        assertEquals("x\u0003\u001b[A\r", readAll(tty.stdin()));
+        assertEquals("abx\u0003\u001b[A\r", readAll(tty.stdin()), "the half-typed line became readable as it was");
         assertEquals("ab", readAll(tty.stdout()), "only the cooked input was echoed; raw input is not");
         tty.setRaw(false);
         tty.input("y\r");
-        assertEquals("y\n", readAll(tty.stdin()), "the half-typed line was dropped when switching modes");
+        assertEquals("y\n", readAll(tty.stdin()));
+    }
+
+    /**
+     * Input typed in raw mode and not read yet reaches the next reader as if typed in cooked mode (#85): bash's readline
+     * takes `sort⏎`, then the program it starts reads what was typed meanwhile as lines, echoed.
+     */
+    @Test
+    void unread_raw_input_is_cooked_when_switching_back() {
+        var tty = new Tty(51, 19);
+        tty.setRaw(true);
+        tty.input("sort\r");
+        assertEquals("sort\r", readAll(tty.stdin()));
+        tty.input("pe");
+        // Kitty reports: 'a' and 'r' with their text, releases, Enter; then Ctrl+U on the keypad digits typed so far.
+        tty.input("\u001b[97;1;97u\u001b[97;1:3u\u001b[114;1;114u\u001b[13u");
+        tty.input("\u001b[57400u\u001b[57401u\u001b[117;5u" + "Apple\r");
+        tty.input("\u001b[1;1:3A");
+        tty.setRaw(false);
+        assertEquals("pear\nApple\n", readAll(tty.stdin()));
+        assertEquals("pear\n12\b \b\b \bApple\n", readAll(tty.stdout()));
+    }
+
+    @Test
+    void cooking_raw_input_leaves_what_was_written_before_it() {
+        var tty = new Tty(51, 19);
+        tty.input("cooked\r");
+        tty.input("\u0004");
+        tty.setRaw(true);
+        tty.input("x");
+        tty.setRaw(false);
+        tty.input("\r");
+        assertEquals("cooked\n", readAll(tty.stdin()));
+        assertTrue(tty.stdin().read().isEof());
+        assertEquals("x\n", readAll(tty.stdin()));
     }
 
     @Test

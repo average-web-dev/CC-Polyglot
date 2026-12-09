@@ -33,6 +33,8 @@ final class LineDiscipline {
 
     private final StringBuilder line = new StringBuilder();
     private volatile boolean raw;
+    /** How much input was written in raw mode since the switch to it: the input pipe's tail, if still unread. */
+    private int rawWritten;
     private EscapeState escape = EscapeState.NONE;
     private boolean lastWasCr;
 
@@ -61,13 +63,23 @@ final class LineDiscipline {
         return raw;
     }
 
-    /** Switch between raw and cooked mode; a half-typed line is dropped. */
+    /**
+     * Switch between raw and cooked mode. As on Linux, nothing typed ahead is lost: a half-typed line becomes readable
+     * as it is in raw mode (a program that ended before reading it leaves it to the shell), and input typed in raw mode
+     * that nobody has read yet (while a raw reader such as bash's readline hands the terminal to a program) is taken
+     * back and handled as if typed now, in cooked mode, so the next reader gets lines it can read.
+     */
     void setRaw(boolean raw) {
         if (this.raw == raw) return;
+        var typeAhead = raw ? "" : input.takeLast(rawWritten);
+        var halfLine = line.toString();
         this.raw = raw;
+        rawWritten = 0;
         line.setLength(0);
         escape = EscapeState.NONE;
         lastWasCr = false;
+        if (raw && !halfLine.isEmpty()) input.write(halfLine);
+        if (!typeAhead.isEmpty()) input(typed(typeAhead));
     }
 
     /** The cooked line typed so far (not yet delivered). */
@@ -77,7 +89,7 @@ final class LineDiscipline {
 
     void input(String data) {
         if (raw) {
-            input.write(data);
+            if (input.write(data)) rawWritten = (int) Math.min(Integer.MAX_VALUE, (long) rawWritten + data.length());
             return;
         }
 
@@ -164,5 +176,83 @@ final class LineDiscipline {
 
     private void deliver(String text) {
         input.write(text);
+    }
+
+    // ── Raw input as typed text ──────────────────────────────────────────────────────
+
+    /** The first code of the kitty protocol's functional keys (no character), up to {@link #KITTY_FUNCTIONAL_LAST}. */
+    private static final int KITTY_FUNCTIONAL_FIRST = 0xE000;
+    private static final int KITTY_FUNCTIONAL_LAST = 0xF8FF;
+    /** The kitty codes of the keypad (0–9, then {@code . / * - + Enter =}) and what they type. */
+    private static final int KITTY_KEYPAD_FIRST = 57399;
+    private static final String KEYPAD_TEXT = "0123456789./*-+\r=";
+    private static final int KITTY_RELEASE = 3;
+    private static final int MOD_SHIFT = 1;
+    private static final int MOD_ALT = 2;
+    private static final int MOD_CTRL = 4;
+
+    /**
+     * What the keys in raw-mode input {@code raw} type on a terminal in cooked mode: the kitty keyboard protocol's
+     * reports ({@code CSI code ; modifiers : event ; text u}) become the characters they stand for (releases nothing);
+     * plain characters and other escape sequences (cooked mode skips those) stay.
+     */
+    static String typed(String raw) {
+        var out = new StringBuilder();
+        var i = 0;
+        while (i < raw.length()) {
+            var end = kittyReportEnd(raw, i);
+            if (end < 0) {
+                out.append(raw.charAt(i++));
+            } else {
+                appendKittyKey(out, raw.substring(i + 2, end));
+                i = end + 1;
+            }
+        }
+        return out.toString();
+    }
+
+    /** The index of the final {@code u} of a kitty key report starting at {@code start}, or -1. */
+    private static int kittyReportEnd(String text, int start) {
+        if (text.charAt(start) != ESC || start + 2 >= text.length() || text.charAt(start + 1) != '[') return -1;
+        var i = start + 2;
+        while (i < text.length() && (Character.isDigit(text.charAt(i)) || text.charAt(i) == ';' || text.charAt(i) == ':')) i++;
+        return i > start + 2 && i < text.length() && text.charAt(i) == 'u' ? i : -1;
+    }
+
+    private static void appendKittyKey(StringBuilder out, String params) {
+        var fields = params.split(";", -1);
+        var code = number(fields[0].split(":", -1)[0], -1);
+        var modifiers = fields.length > 1 ? fields[1].split(":", -1) : new String[0];
+        var mods = (modifiers.length > 0 ? number(modifiers[0], 1) : 1) - 1;
+        var event = modifiers.length > 1 ? number(modifiers[1], 1) : 1;
+        if (event == KITTY_RELEASE) return;
+        if (fields.length > 2 && !fields[2].isEmpty()) {
+            for (var codePoint : fields[2].split(":", -1)) {
+                var value = number(codePoint, -1);
+                if (value > 0) out.appendCodePoint(value);
+            }
+            return;
+        }
+
+        if (code >= KITTY_KEYPAD_FIRST && code < KITTY_KEYPAD_FIRST + KEYPAD_TEXT.length()) {
+            code = KEYPAD_TEXT.charAt(code - KITTY_KEYPAD_FIRST);
+        }
+        if (code < 0 || (code >= KITTY_FUNCTIONAL_FIRST && code <= KITTY_FUNCTIONAL_LAST)) return;
+        if ((mods & MOD_ALT) != 0) out.append(ESC);
+        if ((mods & MOD_CTRL) != 0) {
+            if (code >= 'a' && code <= 'z') code -= 'a' - 1;
+            else if (code >= '@' && code <= '_') code &= 0x1f;
+        } else if ((mods & MOD_SHIFT) != 0 && code >= 'a' && code <= 'z') {
+            code = Character.toUpperCase(code);
+        }
+        out.appendCodePoint(code);
+    }
+
+    private static int number(String text, int fallback) {
+        try {
+            return text.isEmpty() ? fallback : Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 }
