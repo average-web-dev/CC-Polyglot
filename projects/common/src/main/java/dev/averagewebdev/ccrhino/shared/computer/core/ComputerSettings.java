@@ -70,8 +70,11 @@ public final class ComputerSettings {
      * @param engine One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
      */
     public synchronized void setEngine(int id, @Nullable String engine) {
-        if (Objects.equals(engine(id), engine)) return;
         var computers = computers();
+        // The stored text, not engine(id): clearing must also drop an entry that is ignored (e.g. a removed engine).
+        var stored = computers.get(id) instanceof JsonObject current && current.get(ENGINE) instanceof JsonElement value
+            && value.isJsonPrimitive() ? value.getAsString() : null;
+        if (Objects.equals(stored, engine)) return;
         var settings = computers.computeIfAbsent(id, x -> new JsonObject());
         if (engine == null) {
             settings.remove(ENGINE);
