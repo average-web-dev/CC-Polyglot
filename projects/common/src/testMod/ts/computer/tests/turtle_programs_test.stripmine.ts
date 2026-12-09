@@ -13,8 +13,10 @@ const ARGS = ['--length', '4', '--tunnels', '2', '--no-autostart'];
 let child = spawn('/rom/bin/turtle/stripmine', ARGS, { stdio: 'pipe' });
 system.sleep(300);
 test.assert(child.exitCode === null && child.signalCode === null, 'the job is still running');
+const ended = new Promise<void>((resolve) => child.once('exit', () => resolve()));
 child.kill('SIGKILL');
-for (let ticks = 0; ticks < 200 && child.signalCode === null; ticks++) system.sleep(1);
+// A blocking sleep would hold back the 'exit' event: wait for it.
+await ended;
 test.eq('SIGKILL', child.signalCode, 'the job ended by the signal');
 test.assert(fs.existsSync('/var/lib/stripmine/state.json'), 'the job saved its state');
 
