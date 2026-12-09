@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.engine.graal;
 
 import dev.averagewebdev.ccrhino.api.scripting.Events;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.engine.JSModules;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
@@ -496,6 +497,8 @@ final class GraalJSBinding implements GuestRuntime {
 
     private ProxyObject host() {
         var host = new HashMap<String, Object>();
+        // The limit GraalEngine.newContext just gave the context, for the BigInt conversions runtime.js guards.
+        host.put("stringLengthLimit", CoreConfig.jsMaxStringLength);
         host.put("info", fn(args -> info()));
         host.put("listen", fn(args -> {
             process.listen(args[0].asString(), args[1].asBoolean());
