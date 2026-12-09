@@ -105,8 +105,9 @@ public final class GraalEngine {
             .option("js.polyglot-evalfile", "false")
             .option("js.java-package-globals", "false")
             .option("js.agent-can-block", "false")
-            // require() of an ES module evaluates a module that re-exports its namespace (GraalJSBinding.importSync).
-            .option("js.esm-eval-returns-exports", "true")
+            // require() of an ES module evaluates a module whose result is the namespace (GraalJSBinding.importSync); off,
+            // the evaluation throws the module's error there and then.
+            .option("js.esm-eval-returns-exports", "false")
             // The runtime takes Graal.setUnhandledPromiseRejectionHandler and deletes Graal (runtime.js).
             .option("js.graal-builtin", "true")
             .option("js.unhandled-rejections", "handler")

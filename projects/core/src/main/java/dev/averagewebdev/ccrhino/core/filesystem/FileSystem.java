@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.filesystem.Mount;
 import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.util.IoUtil;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -102,6 +103,16 @@ public class FileSystem {
     /** Whether {@code path} lies on a mount made by {@link #mountRom}. */
     public synchronized boolean isRom(String path) throws FileSystemException {
         return romMounts.contains(getMount(sanitizePath(path)));
+    }
+
+    /**
+     * The mount behind {@code path} if the path lies on the ROM ({@link #mountRom}), else {@code null}. The ROM is
+     * read-only: a key for caches of its files (the GraalJS module loader's, shared by every computer whose ROM is the
+     * same mount).
+     */
+    public synchronized @Nullable Mount romMount(String path) throws FileSystemException {
+        var wrapper = getMount(sanitizePath(path));
+        return romMounts.contains(wrapper) ? wrapper.mount() : null;
     }
 
     private synchronized void mount(MountWrapper wrapper) {

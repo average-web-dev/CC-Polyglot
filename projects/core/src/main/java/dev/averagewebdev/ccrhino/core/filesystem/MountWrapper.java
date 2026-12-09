@@ -27,6 +27,11 @@ class MountWrapper {
     private final Mount mount;
     private final @Nullable WritableMount writableMount;
 
+    /** The mount itself (a key for caches of a read-only mount's files). */
+    Mount mount() {
+        return mount;
+    }
+
     MountWrapper(String label, String location, Mount mount) {
         this.label = label;
         this.location = location;

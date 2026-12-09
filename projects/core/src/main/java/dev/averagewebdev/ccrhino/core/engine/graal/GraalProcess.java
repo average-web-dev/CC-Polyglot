@@ -373,6 +373,8 @@ final class GraalProcess implements ProcessRuntime {
             }
             case GUEST -> fail(Objects.requireNonNullElse(failure.message(), "Error"));
             case INTERNAL -> fail(NativeError.INTERNAL_MESSAGE);
+            case HANDLED -> {
+            }
         }
     }
 
@@ -411,7 +413,7 @@ final class GraalProcess implements ProcessRuntime {
             } catch (RuntimeException e) {
                 var failure = guest.classify(e);
                 if (failure.kind() == GuestRuntime.FailureKind.GUEST) err.write(failure.message() + "\n");
-                if (code < 0) code = 1;
+                if (code < 0 && failure.kind() != GuestRuntime.FailureKind.HANDLED) code = 1;
             } finally {
                 releasePermit();
             }
@@ -884,6 +886,10 @@ final class GraalProcess implements ProcessRuntime {
     }
 
     /** Hand an event to the listeners of the other processes (plain values, copied per process). */
+    boolean othersListen(String event) {
+        return machine.othersListen(this, event);
+    }
+
     boolean emitOthers(String event, @Nullable Object[] arguments) {
         return machine.emitOthers(this, event, arguments);
     }

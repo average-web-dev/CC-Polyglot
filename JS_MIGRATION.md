@@ -1785,7 +1785,7 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   - Open (found here, for the engine work after 18.4): `require` of an ES module that throws while evaluating does not
     throw. GraalJS's nested `Context.eval` of a module returns the namespace and throws the error later in a promise
     job, which ends the process as an uncaught error (`GraalJSModulesTest.a_module_that_throws_fails_each_require_of_it`,
-    disabled). `import()` reports it correctly.
+    disabled). `import()` reports it correctly. (Fixed in 18.6b.)
 - [x] **`GraalJSFeatureTest`** pins what GraalJS runs natively (async functions and generators, `for await` closing
   iterators, `Symbol.asyncIterator`, class fields, `#private`, static blocks, `#x in o`, extending built-ins,
   per-iteration bindings, spread / rest, destructuring, `new.target`, ES2022+ built-ins, dynamic `import()`, ES modules
@@ -1827,7 +1827,11 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     instance of the ES module (`importSync` with a fresh query). Its source check also finds `export const command`.
   - [x] The REPL's top-level `await` (GraalJS): an input with a top-level `await` runs as the body of an async
     function (`AsyncFunction`, still inside the REPL's scope), and the REPL awaits a promise result without blocking.
-  - [ ] The REPL's `import` declarations as inputs — open (use `await import('…')` or `require`).
+  - [x] The REPL's `import` declarations as inputs (18.6b): rewritten into `var` declarations of the names they bind
+    (default, named with `as`, `* as`, side-effect, attributes ignored), so they land in the REPL's scope; on GraalJS
+    the module comes from `await import(…)` (the input becomes async), on Rhino from `require` with the build's
+    interop (`default` = `module.exports`); relative specifiers resolve against the working directory. Tests:
+    `stdio/repl.ts` (Rhino), `GraalJSShellTest.the_repl_awaits_at_the_top_level`.
 - [x] **Top-level await** in programs: the child's `import()` of the program holds a keep-alive handle until it
   settles.
 - [x] The service manager's requests become messages: on GraalJS the manager runs in the root process (pid 0); other
@@ -1851,6 +1855,14 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     dig → move → retry in `move()` / `clear()`; a queued move would still run after the dig before it failed.
     Pipelining needs a check of the results and a way back, or a native "abort the rest of the queue on failure".
   - Each conversion needs a test that the order and the failure handling stay the same.
+  - **Decided during the night run (2026-12-09, 18.6b), to review: not converted.** Measured
+    (`crossing_processes_and_the_host`): a sync host call costs 1.2 µs, an awaited `/promises` call 6.4 µs, one in a
+    `Promise.all` 5.6 µs. The listed call sites make sync calls that do not wait for a tick: `getItemCount` and the
+    plain `getItemDetail` read the turtle's inventory snapshot, the `/dev` discovery and `df` / `du` / `find` call
+    `peripheral` / `fs` on the computer thread. `Promise.all` there would be slower and turn one-shot tools into async
+    ones (against "one-shot tools are straight-line code"). It pays only for calls that wait for the main thread or the
+    network: `getItemDetail(slot, true)`, inventory peripherals (`list`, `getItemDetail` of a chest), HTTP. Programs
+    doing those in a loop are the candidates (none in the ROM today besides `wget` / `curl` / `gps`, done).
 - [x] Leftovers of 18.2–18.4: `internal/kernel` on GraalJS has Rhino's functions (`signals()`, `info`, `list`,
   `pids`, the setters, `catchSignal`, `foreground` / `setForeground`, `inUse`, `acceptsInput`, `handleSignals`, …;
   `onSignal` / `onStateChange` / `setCloner` / `attach` / `exiting` stay Rhino's, as they serve a shared realm);
@@ -1874,9 +1886,9 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
 **Differences between the engines that remain (GraalJS vs. Rhino):**
 - A Ctrl+C typed while a GraalJS process runs JS without pause (an endless loop) interrupts it only through the
   kernel's signal (the TTY in cooked mode); the REPL reads in raw mode, so it cannot stop such an input there.
-- `require` of an ES module that throws while evaluating: see 18.3 (open).
-- The REPL's `import` declarations and the `/promises` conversions above are open; top-level `await` in the REPL
-  is GraalJS only (Rhino has no native `async`).
+- `require` of an ES module that throws while evaluating: fixed in 18.6b.
+- The `/promises` conversions above are open; top-level `await` in the REPL is GraalJS only (Rhino has no native
+  `async`).
 - Error locations: GraalJS's stack frames (`at f (/path:line:col)`) are parsed by `formatError` too; the messages of
   engine errors differ (e.g. `TypeError: Cannot read property 'x' of undefined`).
 
@@ -1933,14 +1945,59 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     `internal/parallel` and `internal/screen` did not resolve, so every module failed to load (fixed with stand-ins).
   - A process starts in ~3 ms bare, but ~42 ms when it requires `path`, `events`, `geometry`, `color`, `util`, `os`,
     `config`, `term`: ES imports are eager on GraalJS, so these pull in a large part of the ROM (18.3: 7–8 ms for 16
-    CommonJS modules). For 18.5: a small start path.
+    CommonJS modules). For 18.5: a small start path. (Fixed in 18.6b: 7 ms.)
   - **Dynamic `import()` does not share parsed code between contexts** in GraalJS 25.6.5.1 (a harness with a
     4000-function module: ~45 ms per context, against 2–9 ms for a static import or `Context.eval`). `runtime.js`
     `main` starts every program with `import()`; `require(esm)` (`importSync`, a static-import wrapper) is shared.
-    For 18.5 (which moves program start to `import()`): start programs through a static-import wrapper.
+    For 18.5 (which moves program start to `import()`): start programs through a static-import wrapper. (18.6b: wrong
+    cause, it was the number of exports; `import()` shares parsed code.)
   - `emit` converts its arguments for other processes even when none listens (same-process emits cost about as much as
     cross-process ones: 45 µs vs. 65 µs for a small object, 0.6 vs. 0.85 ms for a 1 KiB object).
   - A host call costs ~2 µs (sync) and ~10 µs (awaited `/promises`).
+
+18.6b (branch `claude/18-5-rom-process-257daa`, after 18.5): the open points of the re-measurement. **Decided during the
+night run (2026-12-09), to review** — each the recommended option:
+
+- **Start time.** `start_time_and_heap_per_process` (8 ROM modules, median, with the coverage agent): 45.8 ms →
+  **7.2 ms** (5.5–7 ms with `-PnoCoverage`, new: the agent instruments every class as it loads); bare 2.4–2.9 ms; heap
+  ~300 KiB per live process with the modules. Three causes:
+  - **What the modules dragged in.** `internal/errors` (imported by nearly every module) imported `util` for its
+    messages, and `path` imported `process`, so every process loaded most of the ROM. The errors now `require` the
+    inspector when they format a message; `path` uses the global `process`; `util`'s core (`inspect`, `format`,
+    `stripVTControlCharacters`, …) moved to `internal/util/inspect`, which `console` and `readline` import (`util`
+    re-exports it; its keys are unchanged).
+  - **Telling ES modules from CommonJS parsed every ROM file in every process** (a failed CommonJS parse, which GraalJS
+    does not cache: ~0.5 ms per module). And every load asked the computer's file system again for each file (exists,
+    directory, read; ~0.2 ms per module). **`graal/RomCache`** keeps both per ROM mount, for every process of every
+    computer with that mount (`FileSystem.romMount`); the ROM is read-only, and a development ROM directory is a new
+    mount per boot.
+  - The parse itself was not the problem: holding the modules in the root, GraalJS's own source cache or no sharing at
+    all measure the same.
+- **`import()` shares parsed code** (new `big_program_start`: a program of 4000 functions starts in 3.9 ms with
+  `import()`, 3.6 ms through `require`). The 45 ms of 18.6a came from **4000 exports** required from CommonJS: GraalJS
+  resolves each export of a namespace (`import * as ns`, `importSync`'s wrapper) by scanning the others, quadratic in
+  their number (4000 exports: 45 ms; ~0 for a ROM module's dozens). `import()` builds it without that cost. Programs
+  keep starting with `import()`; the guide warns about thousands of exports.
+- **Program start in bash** (new `ProgramStartBenchmark`, `-PnoCoverage`): Rhino 2.5 ms, GraalJS 14–17 ms (ES module
+  17 ms, CommonJS 23 ms, nearly empty 14 ms; before the fixes ~25–36 ms with the agent). Where a nearly empty program's
+  14 ms go: the parent's spawn 0.5 ms; context 0.4 ms; `runtime.js` 1.4 ms; the launcher's imports (26 files, 215 KiB:
+  `globals`, `console` with the inspector, `internal/tty` with streams and keys) 4.3 ms to load and 2.5 ms to evaluate;
+  the program 0.5 ms; reporting the end to the parent and its next prompt ~2 ms. Open: a lazier launcher (the inspector
+  and keyboard decoding only when used), and fewer crossings for a child's start.
+- **`emit` copies only for another process**: the host converts the arguments only when a process other than the
+  emitter listens (`GraalJSMachine.othersListen`), as on Rhino; an uncloneable value then throws only when it would
+  be sent. Same process: a small object 45 → 20 µs, a 1 KiB object 0.6 ms → 7 µs per emit
+  (`crossing_processes_and_the_host`; test `GraalJSProcessTest.events_no_other_process_listens_to_are_not_copied`).
+- **`require` of an ES module that throws throws**, each time (`a_module_that_throws_fails_each_require_of_it`
+  re-enabled). `js.esm-eval-returns-exports` is now off: `importSync`'s wrapper (`import * as ns from …; export { ns };
+  ns;`) returns its last expression, and the nested `Context.eval` throws the module's error synchronously. GraalJS
+  still throws it once more from the evaluation's rejected promise (a promise job, after the current task's other jobs
+  ran); the binding remembers the errors `importSync` threw and `classify` drops that copy (`FailureKind.HANDLED`).
+  A graph with top-level await returns its promise: `require` throws `ERR_REQUIRE_ASYNC_MODULE`, as in Node (it used
+  to return a namespace whose bindings could still be unset); the module still finishes evaluating, so a later
+  `import()` gets it (test `require_of_a_module_with_top_level_await_throws`). Edge: GraalJS rethrows only the last
+  error of a job queue drain, so a dropped copy can hide an earlier job's error (only module evaluations throw from
+  jobs; the runtime catches everything else).
 
 - [x] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig` (above).
 - [x] Size and publishing (found in the 18.2 review): the mod jars grew to ~34 MB (Forge / Fabric) for the 12 GraalJS
@@ -1948,10 +2005,15 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   of the bundle) into every addon that depends on it; on Fabric the jars were on the class path, where another mod
   bundling Truffle / GraalJS of a different version clashes. Decided above: bundled, `compileOnly` in `:core`, the
   isolating loader on both loaders.
-- [ ] Re-baseline the engine tests (≈ 180), `JSSandboxTest`, the TS stdio suites and the gametests. Run the
-  benchmarks against the real mod. (The 18.5 session; `JSResourceLimitTest` is done.)
+- [x] Re-baseline the engine tests, `JSSandboxTest`, the TS stdio suites and the gametests (18.6b): `:core:test` 938
+  tests (8 skipped: benchmarks and the Windows / disabled ones), `runGametest` 145 on NeoForge and Fabric,
+  `runGametestGraal` on both. Benchmarks re-measured (`GraalJSStartBenchmark`, `ProgramStartBenchmark` on the real
+  bios and ROM in the terminal harness). Not done: a measurement in a running game server with many computers.
 - [x] A performance guide (loader, JDK, GraalVM version matching); part of #51. Plus one for program authors.
-- [ ] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model.
+- [x] AGENTS.md, JS_API_REDESIGN.md and the man pages describe the process model (18.5).
+- What remains of 18.6: a measurement on a real server (many computers, the JIT on a GraalVM); a lazier program
+  launcher (GraalJS program start in bash 14–17 ms vs. Rhino 2.5 ms, see 18.6b); `BigInt.prototype.toString` past the
+  string limit; a production Fabric server with the extracted jars next to a second GraalJS mod (untested).
 
 ### 18.7 — Rhino leaves
 - [ ] Once parity is reached, remove the Rhino machine, the continuation code (`JSMethodBridge` capture, `Waiter`

@@ -9,7 +9,6 @@
 //   path.basename('/a/b.txt', '.txt')       'b'
 //   path.parse('/a/b.txt')                  { root: '/', dir: '/a', base: 'b.txt', ext: '.txt', name: 'b' }
 
-import proc from 'process';
 import { validateObject, validateString } from '/rom/lib/internal/validators';
 // The module itself, as `posix` (its exports object on Rhino, its namespace on GraalJS).
 import posix from 'path';
@@ -60,7 +59,7 @@ export function resolve(...paths: string[]): string {
     let resolved = '';
     let absolute = false;
     for (let i = paths.length - 1; i >= -1 && !absolute; i--) {
-        let path = i >= 0 ? paths[i] : proc.cwd();
+        let path = i >= 0 ? paths[i] : process.cwd();
         validateString(path, `paths[${i}]`);
         if (path.length === 0) continue;
         resolved = resolved.length === 0 ? path : `${path}/${resolved}`;

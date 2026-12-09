@@ -7,8 +7,10 @@ value printed. Blocking calls (`require('system').sleep(20)`, peripherals, `turt
 Variables, functions and `let` / `const` declarations stay for the following lines, in the REPL's own scope: they are
 not globals, and other programs never see them; neither do new names assigned without a declaration (`x = 1`).
 Assigning a global that exists already (`console = 1`, `Math.PI = 3`) changes it, though, for every program of the
-computer. `const` can be assigned again in the REPL. `require('./x')` loads from the working directory. The input runs
-as it is, without Babel: `class` and `async` / `await` do not work.
+computer. `const` can be assigned again in the REPL. `require('./x')` loads from the working directory, and so do
+`import` declarations (`import { basename } from 'path'`, `import * as m from './m.js'`), whose names stay like
+variables. The input runs as it is, without Babel: on Rhino `class` and `async` / `await` do not work; on GraalJS
+everything does, `await` at the top level included.
 
 Lines typed while an input runs wait for it. An error thrown later by a callback an input left behind (a
 `setTimeout`, an event listener) ends `js`, as it would end any program.

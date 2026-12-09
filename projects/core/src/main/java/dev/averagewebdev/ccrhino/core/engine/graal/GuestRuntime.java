@@ -31,6 +31,8 @@ interface GuestRuntime {
         GUEST,
         /** Anything else (logged by the binding). */
         INTERNAL,
+        /** An error the guest already got where it happened (thrown again by the engine later): nothing to do. */
+        HANDLED,
     }
 
     record Failure(FailureKind kind, @Nullable String message) {

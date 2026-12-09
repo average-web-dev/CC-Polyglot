@@ -16,7 +16,6 @@ import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -250,10 +249,6 @@ class GraalJSModulesTest {
     }
 
     @Test
-    @Disabled("""
-        require(esm) does not throw a module's evaluation error: GraalJS's nested Context.eval of a module returns the
-        namespace and throws the error later, in a promise job (GraalJSEvaluator's TopLevelAwaitRejectedRootNode), where
-        it ends the process as an uncaught error. Still open after Phase 18.5 (JS_MIGRATION.md, remaining differences).""")
     void a_module_that_throws_fails_each_require_of_it() throws Exception {
         var root = new MemoryMount()
             .addFile("home/throws.mjs", "export const x = 1; throw new TypeError('boom');")
@@ -266,6 +261,17 @@ class GraalJSModulesTest {
             record('after');
             """, 4, root, new MemoryMount());
         assertEquals(List.of("TypeError: boom", "TypeError: boom", "TypeError: boom", "after"), values);
+    }
+
+    @Test
+    void require_of_a_module_with_top_level_await_throws() throws Exception {
+        var root = new MemoryMount().addFile("home/waits.mjs", "export let x = 1; await 0; x = 2;");
+        var values = run("prog.mjs", """
+            import { record } from 'probe';
+            try { require('/home/waits.mjs'); record('loaded'); } catch (e) { record(e.code); }
+            record(String((await import('/home/waits.mjs')).x));
+            """, 2, root, new MemoryMount());
+        assertEquals(List.of("ERR_REQUIRE_ASYNC_MODULE", "2"), values);
     }
 
     @Test

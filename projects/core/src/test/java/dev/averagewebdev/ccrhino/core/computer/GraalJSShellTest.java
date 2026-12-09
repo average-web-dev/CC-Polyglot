@@ -125,6 +125,10 @@ class GraalJSShellTest {
             h.waitFor("the awaited result", x -> x.screen().lines().anyMatch(l -> l.trim().equals("42")));
             h.enter("v * 10");
             h.waitFor("the variable kept", x -> x.screen().lines().anyMatch(l -> l.trim().equals("400")));
+            h.enter("import { basename } from 'path'; import * as os from 'os'; basename('/a/b.txt') + ' ' + typeof os.uptime");
+            h.waitFor("the imported names", x -> x.screen().contains("b.txt function"));
+            h.enter("basename('/x/y')");
+            h.waitFor("an imported name kept", x -> x.screen().lines().anyMatch(l -> l.contains("'y'") || l.trim().equals("y")));
             h.enter(".exit");
             waitForPrompt(h, "/");
         }

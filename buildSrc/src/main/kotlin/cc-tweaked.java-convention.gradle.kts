@@ -182,6 +182,10 @@ tasks.javadoc {
 
 tasks.test {
     finalizedBy("jacocoTestReport")
+    // Benchmarks measure without the coverage agent, which instruments every class as it loads: -PnoCoverage.
+    if (project.hasProperty("noCoverage")) {
+        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) { isEnabled = false }
+    }
 
     useJUnitPlatform()
     testLogging {
