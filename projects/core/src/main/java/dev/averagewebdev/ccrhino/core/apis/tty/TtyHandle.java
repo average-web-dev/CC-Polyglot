@@ -39,9 +39,9 @@ public final class TtyHandle {
         stdin = new PipeHandle(queue, tty.stdin(), data -> {
             tty.input(data);
             return true;
-        });
-        stdout = new PipeHandle(queue, tty.stdout(), tty.stdout()::write);
-        stderr = new PipeHandle(queue, tty.stderr(), tty.stderr()::write);
+        }, tty.id());
+        stdout = new PipeHandle(queue, tty.stdout(), tty.stdout()::write, null);
+        stderr = new PipeHandle(queue, tty.stderr(), tty.stderr()::write, null);
     }
 
     public Tty tty() {

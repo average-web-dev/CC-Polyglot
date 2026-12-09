@@ -232,7 +232,8 @@ export class Shell {
                 let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),
-                    background,
+                    // Otherwise inherited: the programs of a background subshell stay in the background.
+                    ...(background ? { background: true } : {}),
                 });
                 if (pgid === undefined) pgid = job.pgid;
                 stages.push({ kind: 'job', job, resolved, args, opened });

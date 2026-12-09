@@ -30,10 +30,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -174,7 +176,29 @@ public final class GraalJSMachine implements IMachine {
         } else if (eventName != null) {
             route(eventName, arguments == null ? new Object[0] : arguments);
         }
+        routePending();
         return runSlice();
+    }
+
+    /**
+     * Route the events the computer queued meanwhile that need no processes to run in between, so that its bounded
+     * queue does not overflow while processes keep producing them (see {@link MachineEnvironment#events()}). Input of a
+     * TTY and everything after it stay queued: whom it reaches depends on what the processes did before.
+     */
+    private void routePending() {
+        for (var event = environment.events().poll(GraalJSMachine::batchable); event != null;
+             event = environment.events().poll(GraalJSMachine::batchable)) {
+            route(event.name(), event.args() == null ? new Object[0] : event.args());
+        }
+    }
+
+    /** Events of the process machinery itself: lifecycle, ticks and pipes between processes (not a TTY's input). */
+    private static boolean batchable(MachineEnvironment.PendingEvent event) {
+        return switch (event.name()) {
+            case "process_start", "process_end", TICK_EVENT, "pipe_drain" -> true;
+            case "pipe_data" -> event.args() == null || event.args().length < 3 || event.args()[2] == null;
+            default -> false;
+        };
     }
 
     private void route(String event, @Nullable Object[] arguments) {
@@ -182,6 +206,7 @@ public final class GraalJSMachine implements IMachine {
         var full = new Object[arguments.length + 1];
         full[0] = event;
         System.arraycopy(arguments, 0, full, 1, arguments.length);
+        var refused = refusedInput(event, arguments);
 
         var io = new ArrayList<Operation>();
         lock.lock();
@@ -199,7 +224,7 @@ public final class GraalJSMachine implements IMachine {
             for (var process : processes.values()) {
                 // A process between starting an operation and parking it would miss the event that completes it.
                 process.recordMissed(full);
-                if (!TICK_EVENT.equals(event) && process.listensTo(event)) {
+                if (!TICK_EVENT.equals(event) && process.listensTo(event) && !refused.contains(process.pid)) {
                     process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
                 }
             }
@@ -207,6 +232,20 @@ public final class GraalJSMachine implements IMachine {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * The processes that must not get a TTY's input ({@code pipe_data} of a TTY's stdin): those outside its foreground
+     * group now. Decided when the input arrives, as on Rhino: a process blocked in the kernel (a shell waiting for its
+     * foreground job) handles its queue later, when it may be in the foreground again.
+     */
+    private Set<Integer> refusedInput(String event, @Nullable Object[] arguments) {
+        if (!"pipe_data".equals(event) || arguments.length < 3 || !(arguments[2] instanceof Number tty)) return Set.of();
+        var refused = new HashSet<Integer>();
+        for (var process : kernel.processes()) {
+            if (!kernel.acceptsInput(tty.intValue(), process.pid())) refused.add(process.pid());
+        }
+        return refused;
     }
 
     /** Take the IO operations waiting for {@code event} (under the lock). */
@@ -280,6 +319,8 @@ public final class GraalJSMachine implements IMachine {
             while (failure == null && !closed && !quiescent()) {
                 if (!awaitQuiet()) break;
                 if (quiescent()) break;
+                // Events wait: end the slice, the next one routes them all.
+                if (environment.events().next(GraalJSMachine::batchable)) break;
                 if (environment.timeout().isPaused() || System.nanoTime() - deadline >= 0) {
                     busy = true;
                     break;

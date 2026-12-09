@@ -186,6 +186,21 @@ type Wrapper = (change: ConfigChange) => void;
 const wrappers = new WeakMap<object, Map<Function, Wrapper[]>>();
 const MODULE_OWNER = {};
 
+/**
+ * A change announced by a program that does not know the schema (another process on GraalJS: `config set` of a key it
+ * did not define) has no value for "not set": fill in this program's default.
+ */
+function withDefaults(change: ConfigChange): ConfigChange {
+    let config = defined.get(change.name);
+    let option = config === undefined || !owns(config.schema, change.key) ? undefined : config.schema[change.key];
+    if (option === undefined || (change.oldValue !== undefined && change.value !== undefined)) return change;
+    return {
+        ...change,
+        oldValue: change.oldValue === undefined ? clone(option.default) : change.oldValue,
+        value: change.value === undefined ? clone(option.default) : change.value,
+    };
+}
+
 function checkEvent(event: string): void {
     if (event !== 'change') throw new ConfigError('ERR_CONFIG_UNKNOWN', `unknown event ${JSON.stringify(event)}`);
 }
@@ -197,6 +212,7 @@ function addListener(owner: object, event: string, listener: (change: ConfigChan
     // Emitted synchronously, this runs as a listener of a foreign thread, which may not block or throw into the
     // emitter; the immediate puts the call into the listener's own thread.
     let wrapper: Wrapper = (change) => {
+        change = withDefaults(change);
         if (!filter(change)) return;
         if (once) removeListener(owner, event, listener, wrapper);
         setImmediate(() => listener(change));
@@ -430,6 +446,12 @@ export function rawGet(path: string): unknown {
     let [name, key] = splitRaw(path);
     let stored = readStored(name, false);
     return owns(stored, key) ? clone(stored[key]) : undefined;
+}
+
+/** The keys stored for the configuration `name` as on disk, defined or not (in the file's order). */
+export function rawKeys(name: string): string[] {
+    checkName(name);
+    return Object.keys(readStored(name, false));
 }
 
 /**

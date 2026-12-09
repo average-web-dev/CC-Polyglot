@@ -120,6 +120,7 @@ export class Job {
     #argv: string[];
     #cwd: string;
     #service: string | undefined = undefined;
+    #background = false;
     /**
      * Environment variables of this job and its children, over the shared ones of `env` (null: none). An undefined
      * value hides the shared one (unset).
@@ -192,8 +193,16 @@ export class Job {
      * Started in the background by a shell (`cmd &`, `bg`): it does not take over its TTY's modes, and leaves them
      * alone when it ends.
      */
-    get background(): boolean { return kernel.isBackground(this.id); }
-    set background(value: boolean) { kernel.setBackground(this.id, value); }
+    get background(): boolean {
+        // Once it ended the kernel forgets it: what it was then still decides about the TTY's modes.
+        let value = kernel.isBackground(this.id);
+        if (value !== undefined) this.#background = value;
+        return this.#background;
+    }
+    set background(value: boolean) {
+        kernel.setBackground(this.id, value);
+        this.#background = value;
+    }
 }
 
 
@@ -449,7 +458,8 @@ export const CATCHABLE: readonly SignalName[] = Object.freeze(kernel.signals()
 
 /** The signal `e` ends a program with (the error the kernel fails it with), or undefined. */
 export function signalOf(e: unknown): SignalName | undefined {
-    return kernel.signalOf(e);
+    // On GraalJS a signal ends the process instead of throwing in a thread.
+    return GRAAL ? undefined : kernel.signalOf(e);
 }
 
 /** Tell the kernel whether `job` listens to `signal` (its listeners then replace the default action). */
@@ -499,8 +509,11 @@ function holdSelf(): void {
 
 /** After a signal: if it stopped the calling program itself, wait until it is continued. */
 function holdIfStopped(): void {
-    // On GraalJS the process stops by itself (its context is held at its next host call).
-    if (GRAAL) return;
+    if (GRAAL) {
+        // A process that stopped itself waits here, as on Unix: a parked host call returns only once it is continued.
+        if (kernel.isStopped(kernel.pid())) nativeSystem.yield();
+        return;
+    }
     let job = current();
     if (job !== root && kernel.isStopped(job.id)) holdSelf();
 }

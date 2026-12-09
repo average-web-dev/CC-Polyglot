@@ -164,9 +164,11 @@ export function main(argv: string[]): void {
 
     /**
      * GraalJS: run an input; a promise result is waited for without blocking (the process cannot wait in a nested event
-     * loop), and Ctrl+C stops the waiting. `done` gets the outcome.
+     * loop), and Ctrl+C stops the waiting and ends the programs the input started. An input that blocks (a synchronous
+     * `system.sleep`) blocks the process, so Ctrl+C reaches it only afterwards. `done` gets the outcome.
      */
     let evaluateLater = (code: string, done: (outcome: Outcome) => void) => {
+        let children = new Set(childPids());
         let value: unknown;
         try {
             value = repl.run(code);
@@ -185,7 +187,10 @@ export function main(argv: string[]): void {
             interrupt = undefined;
             done(outcome);
         };
-        interrupt = () => finish({ interrupted: true });
+        interrupt = () => {
+            endChildren(children);
+            finish({ interrupted: true });
+        };
         value.then((result: unknown) => finish({ value: result }), (error: unknown) => finish({ error }));
     };
 

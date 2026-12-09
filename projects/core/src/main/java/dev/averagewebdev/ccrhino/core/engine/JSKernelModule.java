@@ -158,7 +158,7 @@ final class JSKernelModule {
         });
         put(cx, module, "isBackground", (c, args) -> {
             var process = kernel.lookup(integer(args, 0));
-            return process != null && process.background();
+            return process == null ? Undefined.instance : (Object) process.background();
         });
         put(cx, module, "setCwd", (c, args) -> {
             kernel.setCwd(controlled(c, "setCwd", integer(args, 0)), ScriptRuntime.toString(arg(args, 1)));

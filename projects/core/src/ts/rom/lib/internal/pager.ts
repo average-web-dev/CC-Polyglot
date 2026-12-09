@@ -12,7 +12,8 @@ import { Term, ColorIndex } from '/rom/lib/term';
 import { CSI, Key, type ReadStream } from '/rom/lib/tty';
 import { current, foreground, killGroup } from '/rom/lib/internal/tty';
 import { signalExitCode } from '/rom/lib/internal/constants';
-import { Signal } from '/rom/lib/system';
+import { Signal, sleep } from '/rom/lib/system';
+import { GRAAL } from '/rom/lib/internal/engine';
 
 /** A piece of text in one colour. */
 export interface Span {
@@ -163,7 +164,11 @@ function matchingRows(lines: Row[], pattern: RegExp): Set<number> {
  */
 function waitForForeground(): void {
     let job = current();
-    while (job.tty !== null && (foreground(job.tty) ?? job.pgid) !== job.pgid) killGroup(job.pgid, 'SIGSTOP');
+    while (job.tty !== null && (foreground(job.tty) ?? job.pgid) !== job.pgid) {
+        killGroup(job.pgid, 'SIGSTOP');
+        // On GraalJS the stop takes hold when the process parks: a blocking call waits until it is continued.
+        if (GRAAL) sleep(1);
+    }
 }
 
 export interface PageOptions {

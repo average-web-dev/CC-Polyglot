@@ -136,6 +136,8 @@ final class GraalProcess implements ProcessRuntime {
     private boolean watchdogInterrupt;
     private boolean closing;
     private GraalJSMachine.@Nullable Operation parked;
+    /** Whether the parked call ends early for a signal the process catches (see {@link #park}). */
+    private boolean parkedInterruptible;
     private final Set<String> listening = new HashSet<>();
     private int pendingOperations;
     /** The exit code once the process is ending. */
@@ -395,10 +397,11 @@ final class GraalProcess implements ProcessRuntime {
     private void finish(int code) {
         if (!isRoot()) machine.kernel().exiting(pid);
         // A kill (SIGKILL, the watchdog's hard step, the machine closing) runs nothing of the process any more.
-        var before = machine.withLock(() -> terminating);
         var listeners = machine.withLock(() -> {
             if (closing || machine.isClosed() || endSignal == Signal.SIGKILL) return false;
             inExitListeners = true;
+            // The signal that ended the process is spent: only a new one ends its 'exit' listeners (they may block).
+            terminating = null;
             return true;
         });
         if (created && !listenersDone && listeners && acquirePermit()) {
@@ -422,7 +425,7 @@ final class GraalProcess implements ProcessRuntime {
         var signalled = machine.withLock(() -> {
             inExitListeners = false;
             if (!listeners) return null;
-            var signal = closing ? Signal.SIGKILL : terminating != before ? terminating : null;
+            var signal = closing ? Signal.SIGKILL : terminating;
             if (signal != null) endSignal = signal;
             return signal;
         });
@@ -486,6 +489,7 @@ final class GraalProcess implements ProcessRuntime {
                 }
                 state = State.PARKED;
                 parked = operation;
+                parkedInterruptible = interruptible;
                 return GraalJSMachine.Await.waiting();
             }));
             // A late interrupt of the context must not cut the next wait short; GraalJS still delivers it.
@@ -595,7 +599,8 @@ final class GraalProcess implements ProcessRuntime {
 
     private boolean parkedReady() {
         var parked = this.parked;
-        return terminating != null || (parked != null && (parked.done || parked.event != null));
+        return terminating != null || (parked != null && (parked.done || parked.event != null))
+            || (parkedInterruptible && tasks.stream().anyMatch(SignalTask.class::isInstance));
     }
 
     /** Whether the process runs a task now, or is about to (under the machine's lock). */
@@ -606,7 +611,10 @@ final class GraalProcess implements ProcessRuntime {
     /** Whether the process has work it would run once the gate opens (under the machine's lock). */
     boolean hasWork() {
         if (state == State.ENDED || stopped) return false;
-        return !tasks.isEmpty() || (state == State.PARKED && parkedReady());
+        // A parked process runs its tasks only once its call returns: until then they are no work (a tick for them
+        // would only schedule the next one, and the computer would never be idle).
+        if (state == State.PARKED) return parkedReady();
+        return !tasks.isEmpty();
     }
 
     // ── Host calls ──────────────────────────────────────────────────────────────────
@@ -665,6 +673,7 @@ final class GraalProcess implements ProcessRuntime {
             endCode = signal.exitCode();
             if (signal == Signal.SIGKILL || inExitListeners || listenersDone) return false;
             inExitListeners = true;
+            terminating = null;
             return true;
         });
         if (!isRoot()) machine.kernel().exiting(pid);
@@ -711,6 +720,8 @@ final class GraalProcess implements ProcessRuntime {
             // Ending already: only its 'exit' listeners can still be stopped.
             if (endCode != null && !inExitListeners) return 0;
             terminating = signal;
+            // A signal that ends a stopped process wakes it, as on Linux: its 'exit' listeners may block.
+            stopped = false;
             return inContext && state == State.RUNNING ? 2 : 1;
         });
         if (action == 0) return false;

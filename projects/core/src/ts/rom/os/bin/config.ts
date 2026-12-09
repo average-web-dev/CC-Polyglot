@@ -59,6 +59,13 @@ function run(args: Args<typeof command.definition>): void {
     if (sub === undefined || sub.name === 'list') {
         let prefix: string | undefined = sub?.name === 'list' ? sub.args.positionals.prefix : undefined;
         let entries = config.list(prefix ?? '');
+        // A configuration this process has no schema for (on GraalJS every program defines its own): what is stored.
+        if (entries.length === 0 && prefix !== undefined && prefix.includes('.') && !isDefined(prefix)) {
+            let name = prefix.slice(0, prefix.indexOf('.'));
+            let paths = config.rawKeys(name).map((key) => `${name}.${key}`).filter((path) => path.startsWith(prefix));
+            for (let path of paths) console.log(`${path} = ${JSON.stringify(config.rawGet(path))}`);
+            if (paths.length > 0) return;
+        }
         if (prefix !== undefined && entries.length === 0) throw new Error(`no key starts with '${prefix}'`);
         for (let entry of entries) {
             console.log(`${entry.path} = ${JSON.stringify(entry.value)}${entry.isSet ? '' : ' (default)'}`);

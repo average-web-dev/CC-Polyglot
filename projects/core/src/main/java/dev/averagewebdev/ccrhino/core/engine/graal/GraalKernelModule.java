@@ -90,15 +90,15 @@ final class GraalKernelModule {
         methods.put("info", (target, context, args) -> {
             var pid = args.count() == 0 || args.get(0) == null ? process.pid : args.getInt(0);
             var found = pid == process.pid ? kernel.lookup(pid) : kernel.process(pid);
-            return MethodResult.of(found == null ? null : found.info());
+            return found == null ? MethodResult.of() : MethodResult.of(info(found));
         });
-        methods.put("list", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(KernelProcess::info).toList()));
+        methods.put("list", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(GraalKernelModule::info).toList()));
         methods.put("pids", (target, context, args) -> MethodResult.of(kernel.processes().stream().map(p -> (long) p.pid()).toList()));
         methods.put("pid", (target, context, args) -> MethodResult.of(process.pid));
         methods.put("self", (target, context, args) -> MethodResult.of(process.pid));
         methods.put("pgid", (target, context, args) -> {
             var found = kernel.lookup(args.getInt(0));
-            return MethodResult.of(found == null ? null : found.pgid());
+            return found == null ? MethodResult.of() : MethodResult.of(found.pgid());
         });
         methods.put("isStopped", (target, context, args) -> {
             var found = kernel.process(args.getInt(0));
@@ -106,7 +106,7 @@ final class GraalKernelModule {
         });
         methods.put("isBackground", (target, context, args) -> {
             var found = kernel.lookup(args.getInt(0));
-            return MethodResult.of(found != null && found.background());
+            return found == null ? MethodResult.of() : MethodResult.of(found.background());
         });
         methods.put("setCwd", (target, context, args) -> {
             kernel.setCwd(controlled(kernel, process, "setCwd", args.getInt(0)), args.getString(1));
@@ -133,7 +133,10 @@ final class GraalKernelModule {
             var found = kernel.process(args.getInt(0));
             return MethodResult.of(found != null && found.catches(signal(args, 1)));
         });
-        methods.put("foreground", (target, context, args) -> MethodResult.of(kernel.foreground(args.getInt(0))));
+        methods.put("foreground", (target, context, args) -> {
+            var pgid = kernel.foreground(args.getInt(0));
+            return pgid == null ? MethodResult.of() : MethodResult.of(pgid);
+        });
         methods.put("setForeground", (target, context, args) -> {
             var tty = args.getInt(0);
             var pgid = args.getInt(1);
@@ -313,5 +316,22 @@ final class GraalKernelModule {
                 LOG.debug("Writing to {} failed", key == null ? "the console" : key, e);
             }
         };
+    }
+
+    /** A {@code ProcessInfo} (types/system.d.ts) as Rhino's {@code internal/kernel} gives it: {@code service} only when the process is one. */
+    private static Map<String, @Nullable Object> info(KernelProcess process) {
+        var info = process.info();
+        var object = new LinkedHashMap<String, @Nullable Object>();
+        object.put("pid", info.pid());
+        object.put("ppid", info.ppid());
+        object.put("pgid", info.pgid());
+        object.put("sid", info.sid());
+        object.put("argv", info.argv());
+        object.put("cwd", info.cwd());
+        object.put("tty", info.tty());
+        object.put("startTime", info.startTime());
+        object.put("state", info.state());
+        if (info.service() != null) object.put("service", info.service());
+        return object;
     }
 }
