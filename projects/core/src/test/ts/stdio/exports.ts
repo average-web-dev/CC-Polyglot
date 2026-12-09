@@ -54,6 +54,8 @@ const expected: Record<string, [string, string[]]> = {
         'restart', 'start', 'status', 'stop', 'unregister']],
     'service/promises': ['object', ['current', 'disable', 'enable', 'list', 'logs', 'ready', 'register', 'reload',
         'restart', 'start', 'status', 'stop', 'unregister']],
+    'storage': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
+    'storage/promises': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
     '/rom/lib/internal/keys': ['object', ['InputType', 'Key', 'MouseAction', 'MouseButton', 'decodeFirst',
         'decodeInput', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],

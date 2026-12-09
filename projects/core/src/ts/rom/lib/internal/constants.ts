@@ -35,6 +35,8 @@ export const Dir = Object.freeze({
     ETC: '/etc',
     /** The device files (`/dev/monitor0`). */
     DEV: '/dev',
+    /** Program state that survives restarts (the `storage` module). */
+    VAR_LIB: '/var/lib',
 } as const);
 
 /** The shell, as programs (child_process.exec, the OS's getty) run it. */
