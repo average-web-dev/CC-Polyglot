@@ -133,16 +133,20 @@ export interface MinerHooks {
     wait?: Wait;
 }
 
+/**
+ * Where GPS puts the turtle, or null. Always null for now: the miner runs synchronously, and since 18.7b GPS only has a
+ * promise form (`gps/promises`). Without a fix an interrupted move is assumed not to have happened, as without a modem.
+ */
+function locateNow(): { x: number; y: number; z: number } | null {
+    return null;
+}
+
 /** A fresh job's state. GPS is asked for the start position only when moves cost no fuel (see resolvePending). */
 export function newJob(turtle: TurtleModule, options: Options): JobState {
     let origin: JobState['origin'] = null;
     if (!turtle.isEnergyNeeded()) {
-        try {
-            let point = require('gps').locate({ timeout: 1 });
-            if (point !== null) origin = { x: Math.round(point.x), y: Math.round(point.y), z: Math.round(point.z) };
-        } catch {
-            // No modem: an interrupted move is then assumed not to have happened.
-        }
+        let point = locateNow();
+        if (point !== null) origin = { x: Math.round(point.x), y: Math.round(point.y), z: Math.round(point.z) };
     }
     return {
         version: 1, options, heading: 0, lastMove: null, lost: null, revisit: [], beside: null, origin, pos: { ...START }, pending: null,
@@ -770,12 +774,7 @@ export class Miner {
     private locatedMoved(): boolean | undefined {
         let { origin, pos, pending } = this.state;
         if (origin === null) return undefined;
-        let point: { x: number; y: number; z: number } | null;
-        try {
-            point = require('gps').locate();
-        } catch {
-            return undefined;
-        }
+        let point = locateNow();
         if (point === null) return undefined;
         let measure = (x: number, y: number, z: number) => `${Math.abs(x) + Math.abs(z)},${y}`;
         let here = measure(Math.round(point.x) - origin.x, Math.round(point.y) - origin.y, Math.round(point.z) - origin.z);
