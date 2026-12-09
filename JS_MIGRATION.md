@@ -2182,6 +2182,13 @@ with the user: a server command and a program on the computer):
       and the gametest server, which ticks only once every computer is idle, hung.
       - Now a parked process has work only once its call can return, or a signal it catches ends the wait.
       - The `runGametest*` tasks also fail after 20 minutes instead of hanging (a whole run takes a few minutes).
+    - The GraalJS machine asks for at most one `cc:js-tick` until it runs again, as Rhino's does: the computer's
+      queue is bounded (256), and an event it drops, such as a TTY's `pipe_data`, is never acknowledged, so the pipe
+      waits forever.
+    - A background job ended by a signal is reported by the shell at its next prompt (`[1]+ Terminated`), not on the
+      TTY by its parent at once, which on GraalJS landed after the prompt.
+    - `TerminalHarness` adds the machine state to a timeout (queue, the kernel's TTYs and processes, the GraalJS
+      processes, the input pipe), for failures seen only on CI.
     - Optional chaining into an index, `a?.b[c]` with `a` undefined, throws on Rhino (the chain does not short-circuit).
       `config`'s change listener avoids it.
     - **Structured clones between GraalJS processes** keep cycles and a nested `null` (`GraalValues.CLONED_NULL`). Before, a

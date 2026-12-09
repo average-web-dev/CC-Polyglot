@@ -1096,8 +1096,10 @@ function applyStatuses(statuses: readonly KernelChildStatus[]): void {
             resetModes(job.tty);
             if (job.savedModes !== null && job.stoppedModes === null) applyModes(job.tty, job.savedModes);
         }
-        // The child reports its own failure; one a signal ended is reported here (not SIGINT: the TTY shows ^C).
-        if (result.signal !== undefined && result.signal !== 'SIGINT' && result.signal !== 'SIGPIPE') {
+        // The child reports its own failure; one a signal ended is reported here (not SIGINT: the TTY shows ^C). A
+        // background job's end is the shell's to report, at its next prompt (as in bash): written now, it would land
+        // after the prompt.
+        if (result.signal !== undefined && result.signal !== 'SIGINT' && result.signal !== 'SIGPIPE' && !job.background) {
             try {
                 if (job.stderr.isTTY && (job.tty?.cursorColumn() ?? 0) > 0) job.stderr.write('\n');
                 job.stderr.write(signalMessage(result.signal) + '\n');

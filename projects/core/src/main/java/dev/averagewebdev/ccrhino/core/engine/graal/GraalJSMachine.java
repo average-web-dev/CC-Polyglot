@@ -38,6 +38,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
@@ -162,6 +163,9 @@ public final class GraalJSMachine implements IMachine {
 
     @Override
     public MachineResult handleEvent(@Nullable String eventName, @Nullable Object @Nullable [] arguments) {
+        // The machine runs now: a tick queued before is no longer needed to wake it (and one the computer dropped
+        // must not block the next request). The slice asks again if work is left.
+        tickQueued.set(false);
         if (closed) {
             // Closed by the watchdog or the heap guard: the computer learns why.
             var failure = withLock(() -> this.failure);
@@ -199,6 +203,18 @@ public final class GraalJSMachine implements IMachine {
             case "pipe_data" -> event.args() == null || event.args().length < 3 || event.args()[2] == null;
             default -> false;
         };
+    }
+
+    /** Whether a {@value TICK_EVENT} was asked for since the machine last ran. */
+    private final AtomicBoolean tickQueued = new AtomicBoolean();
+
+    /**
+     * Ask the computer for a {@value TICK_EVENT}, unless one is queued already (as Rhino's machine does): the
+     * computer's queue is bounded, and a flood of ticks would make it drop real events, such as a TTY's input, whose
+     * pipe then waits forever for its acknowledgement.
+     */
+    void requestTick() {
+        if (tickQueued.compareAndSet(false, true)) environment.scheduleTick().run();
     }
 
     private void route(String event, @Nullable Object[] arguments) {
@@ -341,7 +357,7 @@ public final class GraalJSMachine implements IMachine {
             close();
             return MachineResult.error(failure);
         }
-        if (tick && !closed) environment.scheduleTick().run();
+        if (tick && !closed) requestTick();
         return MachineResult.OK;
     }
 
@@ -529,7 +545,7 @@ public final class GraalJSMachine implements IMachine {
             });
             // A process may end outside the computer's slot (killed from outside, or its slice ended): its parent
             // runs on the next tick.
-            if (woken) environment.scheduleTick().run();
+            if (woken) requestTick();
             var released = kernel.exit(process.pid);
             if (info != null) {
                 emitAll(PROCESS_END_EVENT, List.of(withState(info, "running"), (long) code));
@@ -559,7 +575,7 @@ public final class GraalJSMachine implements IMachine {
         var kernelProcess = kernel.lookup(pid);
         if (kernelProcess == null) return;
         var status = new ChildStatus(pid, kernelProcess.stopped() ? "stopped" : "continued", 0, null);
-        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) environment.scheduleTick().run();
+        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) requestTick();
     }
 
     /**
@@ -732,7 +748,7 @@ public final class GraalJSMachine implements IMachine {
             if (any) changed.signalAll();
             return any && !gateOpen && !closed;
         });
-        if (tick) environment.scheduleTick().run();
+        if (tick) requestTick();
     }
 
     // ── Children and messages (internal/kernel) ─────────────────────────────────────
@@ -769,7 +785,7 @@ public final class GraalJSMachine implements IMachine {
             return wake(target, OwnWait.Kind.MESSAGE, MESSAGE_EVENT) ? "tick" : null;
         });
         if ("tick".equals(error)) {
-            environment.scheduleTick().run();
+            requestTick();
         } else if (error != null) {
             throw new ScriptException("send " + error + (error.equals("ESRCH") ? ": no such process" : ": the mailbox is full"),
                 Map.of("code", error));
@@ -835,7 +851,7 @@ public final class GraalJSMachine implements IMachine {
             quiet.signalAll();
             return isFirst;
         });
-        if (first) environment.scheduleTick().run();
+        if (first) requestTick();
     }
 
     // ── The kernel module (internal/kernel) ─────────────────────────────────────────

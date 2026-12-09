@@ -164,7 +164,22 @@ public final class TerminalHarness implements AutoCloseable {
             tick();
         }
         if (condition.test(this)) return;
-        Assertions.fail("Timed out waiting for " + description + "\n" + dump() + "\nprobe: " + probe.values);
+        Assertions.fail("Timed out waiting for " + description + "\n" + dump() + "\nprobe: " + probe.values + "\n" + machineState());
+    }
+
+    /** The computer's queue, the kernel's TTYs and processes, the machine's processes and the visible TTY's input pipe. */
+    private String machineState() {
+        var out = new StringBuilder();
+        try {
+            var field = Computer.class.getDeclaredField("executor");
+            field.setAccessible(true);
+            ((ComputerExecutor) field.get(computer)).writeState(out);
+        } catch (ReflectiveOperationException e) {
+            out.append("(no executor state: ").append(e).append(")\n");
+        }
+        out.append("visible TTY ").append(computer.getScreen().visible().tty().id()).append(" stdin ")
+            .append(computer.getScreen().visible().tty().stdin().describeState()).append('\n');
+        return out.toString();
     }
 
     public void waitFor(String description, Predicate<TerminalHarness> condition) {
