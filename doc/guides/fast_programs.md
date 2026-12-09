@@ -46,11 +46,12 @@ modules it imports.
 | no modules | 2.4 ms | 4 ms |
 | `path`, `events`, `geometry`, `color`, `util`, `os`, `config`, `term` and everything they import | 5.5–7 ms | 7–13 ms |
 | a program of 4000 functions | 3.9 ms | 7 ms |
-| a program typed into bash (the launcher sets up `process`, `console` and the job's streams) | 14–17 ms | |
+| a program typed into bash (the launcher sets up `process` and the job's streams) | 6–8 ms | |
 
 The parsed code of the ROM and of your programs is shared between processes, and what the loader learnt about the
 ROM's files is kept; what a start costs is running the module bodies again, in a fresh context (Phase 18.6; before, the
-same 8 modules took 42 ms). Rhino starts a program in bash in about 2.5 ms, as it needs no new context. ES module
+same 8 modules took 42 ms). Rhino starts a program in bash in about 1 ms, as it needs no new context. Every module
+a program loads costs about 0.2 ms, whatever its size: import what you use (`console` alone loads the inspector). ES module
 imports are not lazy: importing `util` loads every module `util` imports, and so on. So:
 
 - **Keep programs running** instead of starting them again and again. A loop that calls `execSync('ls')` a hundred times

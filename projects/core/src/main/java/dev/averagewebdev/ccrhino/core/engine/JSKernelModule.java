@@ -201,6 +201,11 @@ final class JSKernelModule {
             kernel.handleSignals();
             return Undefined.instance;
         });
+        put(cx, module, "endBoot", (c, args) -> {
+            rootOnly(c, "endBoot");
+            kernel.endBoot();
+            return Undefined.instance;
+        });
         put(cx, module, "onSignal", (c, args) -> {
             rootOnly(c, "onSignal");
             dispatcher = function(args, 0);

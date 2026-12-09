@@ -219,7 +219,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   objects; the list is pinned by `JSSandboxTest.BIOS_GLOBALS`). The web-standard globals (M2, #67: `TextEncoder`,
   `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`, `DOMException`, `Event`, `CustomEvent`, `EventTarget`,
   `AbortController`, `AbortSignal`, `structuredClone`, `fetch`, `Request`, `Response`, `Headers`, `WebSocket`,
-  `MessageEvent`, `CloseEvent`, `Audio` and `MediaError` (M9), and the ES2026 `Uint8Array` base64 / hex methods) are installed **lazily** by the same
+  `MessageEvent`, `CloseEvent`, `Audio` and `MediaError` (M9), and the ES2026 `Uint8Array` base64 / hex methods) and, since 18.6c, `console` are installed **lazily** by the same
   file: an accessor that `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value (add a
   new one with `lazyGlobals(…)` there, to `JSSandboxTest.BIOS_GLOBALS` and `types/web.d.ts`). They follow the web
   standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). `fetch` and `WebSocket` sit on
@@ -312,7 +312,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   kernel through the native `internal/kernel` (`spawn`, `start`, `attach`, `exit`, `info`, `list`, `kill`,
   `killGroup`, `foreground`, …; types `kernel.d.ts`); `internal/tty`'s `Job` keeps the program's own JS state
   (streams, listeners, TTY modes, waiters) and reads / writes its table fields through it. `CpuPermit` (one holder per
-  computer, fair) and `Watchdog` (soft `interrupt`, hard `close` of only the holder) are tested but, on Rhino, held
+  computer, fair) and `Watchdog` (on GraalJS the root's work before the OS's `endBoot()` gets 60 s instead of 7 s:
+  `GraalWatchdog.BOOT_TIMEOUT`) (soft `interrupt`, hard `close` of only the holder) are tested but, on Rhino, held
   around each event by the root and replaced by `TimeoutState`; they run per process from 18.2 on. **Processes share no
   objects:** a queued native event is converted once per listening process, and `system.emit` / `system/promises.emit`
   / `fireNow` hand listeners of another process a structured clone of the arguments (`internal/kernel.setCloner`, the

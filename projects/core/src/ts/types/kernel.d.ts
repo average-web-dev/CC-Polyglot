@@ -8,7 +8,7 @@
 // (the Java side is `Kernel` + the engine's `JSKernelModule`). Nothing here blocks. "The calling process" is the
 // process of the calling thread; pid 0 is the root process (the bios and the OS), which cannot be signalled. Every
 // program can require it (Phase 18.3 dropped #78): what changes a process is refused with EPERM unless the caller is
-// that process, one of its ancestors or the root; setForeground needs the TTY's session; the hooks (handleSignals,
+// that process, one of its ancestors or the root; setForeground needs the TTY's session; the hooks (handleSignals, endBoot,
 // onSignal, onStateChange, setCloner) are the root's.
 
 /** A signal as `kill` takes it: its number or Node's name. */
@@ -127,6 +127,11 @@ interface KernelModule {
     acceptsInput(tty: number, pid: number): boolean;
     /** From now on Ctrl+C / Ctrl+Z on a TTY are SIGINT / SIGTSTP for its foreground group (the OS's init). */
     handleSignals(): void;
+    /**
+     * The OS is up (the root's). Until then the root's work has a longer time budget on GraalJS (loading the ROM on a
+     * cold server may take longer than a program may run without yielding).
+     */
+    endBoot(): void;
     /** The dispatcher of signal listeners: called soon, in the process (it may block). */
     onSignal(dispatch: (pid: number, signal: SignalName, number: number) => void): void;
     /** Called when a process stops or continues. */

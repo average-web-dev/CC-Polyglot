@@ -157,6 +157,7 @@ function consoleOf(id: number): number {
 
 function handOff(): void {
     klog('ok', 'Kernel ready - handing off to shell');
+    jobs.endBoot();
     system.on('console_show', (index: number) => ensureShell(index));
     system.on('tty_released', (id: number) => {
         let index = consoleOf(id);

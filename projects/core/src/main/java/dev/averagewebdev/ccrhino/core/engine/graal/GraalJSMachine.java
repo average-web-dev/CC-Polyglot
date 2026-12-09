@@ -800,6 +800,25 @@ public final class GraalJSMachine implements IMachine {
         return GraalKernelModule.build(this, process);
     }
 
+    /**
+     * The ES module faces of native modules by id: their exports are the same in every process of the computer, and
+     * finding them needs the module object (Phase 18.6c).
+     */
+    final Map<String, String> nativeFaces = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * What the module loader learnt about the computer's own files (not the ROM's: {@link RomCache}), by path and
+     * content, for every process: whether a file is an ES module, the face of a CommonJS one. A process that starts a
+     * program would otherwise parse it again (Phase 18.6c). The most recently used {@value #FILE_FACTS} are kept.
+     */
+    final Map<String, Object> fileFacts = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Object> eldest) {
+            return size() > FILE_FACTS;
+        }
+    });
+    private static final int FILE_FACTS = 256;
+
     boolean isNativeModule(String id) {
         var base = id.endsWith(PROMISES_SUFFIX) ? id.substring(0, id.length() - PROMISES_SUFFIX.length()) : id;
         return apis.containsKey(base) || KERNEL_MODULE.equals(base) || BABEL_HELPERS.equals(id);

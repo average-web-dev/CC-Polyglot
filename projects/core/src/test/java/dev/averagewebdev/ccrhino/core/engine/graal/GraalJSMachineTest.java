@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.core.engine.graal;
 
+import dev.averagewebdev.ccrhino.api.filesystem.Mount;
 import dev.averagewebdev.ccrhino.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
@@ -12,10 +13,13 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -45,6 +49,11 @@ class GraalJSMachineTest {
     };
 
     private GraalJSMachine boot(String bios, String child) throws Exception {
+        return boot(bios, child, null);
+    }
+
+    /** Boot {@code bios}, with {@code slow} (if given) mounted at {@code /slow}. */
+    private GraalJSMachine boot(String bios, String child, @Nullable Mount slow) throws Exception {
         var mount = new MemoryMount();
         mount.addFile("child.js", child);
         var kernel = new Kernel();
@@ -55,6 +64,7 @@ class GraalJSMachineTest {
                 }
             }, List.of(), ApiMethodSupplier.create(List.of()), "test", new FileSystem("hdd", mount), ticks::incrementAndGet,
             timers, kernel);
+        if (slow != null) java.util.Objects.requireNonNull(environment.fileSystem()).mount("slow", "slow", slow);
         machine = new GraalJSMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
         kernel.boot(machine);
         return machine;
@@ -63,6 +73,70 @@ class GraalJSMachineTest {
     @AfterEach
     void close() {
         if (machine != null) machine.close();
+    }
+
+    private static final long MILLIS_100 = TimeUnit.MILLISECONDS.toNanos(100);
+    /** The OS is up: work after this slice has the normal budget. */
+    private static final String BOOTED = "require('internal/kernel').endBoot();\n";
+
+    /** A drive whose {@code index.js} takes {@code millis} to open: a ROM module loading on a cold, busy server. */
+    private static Mount slowDrive(long millis) {
+        var files = new MemoryMount().addFile("index.js", "exports.loaded = true;");
+        return new Mount() {
+            @Override
+            public boolean exists(String path) throws IOException {
+                return files.exists(path);
+            }
+
+            @Override
+            public boolean isDirectory(String path) throws IOException {
+                return files.isDirectory(path);
+            }
+
+            @Override
+            public void list(String path, List<String> contents) throws IOException {
+                files.list(path, contents);
+            }
+
+            @Override
+            public long getSize(String path) throws IOException {
+                return files.getSize(path);
+            }
+
+            @Override
+            public SeekableByteChannel openForRead(String path) throws IOException {
+                try {
+                    Thread.sleep(millis);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return files.openForRead(path);
+            }
+        };
+    }
+
+    /** Whether the computer still runs 1.5 s after its start, watched with a soft limit of 100 ms (boot: {@code bootNanos}). */
+    private static boolean firstEventSurvives(GraalJSMachine machine, long bootNanos) throws Exception {
+        var done = new java.util.concurrent.atomic.AtomicBoolean();
+        var watchdog = Thread.ofPlatform().daemon().start(() -> {
+            while (!done.get()) {
+                GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), bootNanos);
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+        try {
+            if (machine.handleEvent(null, null).isError()) return false;
+            // The load takes 600 ms, possibly after the first event; the watchdog checks meanwhile.
+            Thread.sleep(1500);
+            return !machine.handleEvent("timer", new Object[]{ 1 }).isError();
+        } finally {
+            done.set(true);
+            watchdog.join();
+        }
     }
 
     private static void until(BooleanSupplier condition, String what) throws InterruptedException {
@@ -106,11 +180,11 @@ class GraalJSMachineTest {
 
     @Test
     void the_watchdog_interrupts_a_runaway_bios_and_stops_the_computer() throws Exception {
-        var machine = boot("for (;;) {}", "");
+        var machine = boot(BOOTED + "setImmediate(() => { for (;;) {} });", "");
         // The bios goes on outside the computer's slot after the gate closed; the watchdog thread ends it.
         machine.handleEvent(null, null);
         until(() -> {
-            GraalWatchdog.check(machine, System.nanoTime(), TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.SECONDS.toNanos(30));
+            GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), TimeUnit.SECONDS.toNanos(30));
             return machine.process(Kernel.ROOT) == null || machine.kernel().permit().holder() != Kernel.ROOT;
         }, "the watchdog to interrupt the bios");
         var result = machine.handleEvent("timer", new Object[]{ 1 });
@@ -120,13 +194,31 @@ class GraalJSMachineTest {
 
     @Test
     void the_watchdog_closes_a_bios_past_the_hard_limit() throws Exception {
-        var machine = boot("for (;;) {}", "");
+        var machine = boot(BOOTED + "setImmediate(() => { for (;;) {} });", "");
         machine.handleEvent(null, null);
-        var limit = TimeUnit.MILLISECONDS.toNanos(100);
         until(() -> {
-            GraalWatchdog.check(machine, System.nanoTime(), limit, limit);
+            GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, 0, TimeUnit.SECONDS.toNanos(30));
             return machine.handleEvent("timer", new Object[]{ 1 }).isError();
         }, "the watchdog to close the machine");
         assertEquals(TimeoutState.ABORT_MESSAGE, machine.handleEvent("timer", new Object[]{ 1 }).getMessage());
+    }
+
+    @Test
+    void a_slow_module_load_during_the_boot_is_not_cut_short() throws Exception {
+        // Loading takes 600 ms, six times the soft limit: only the boot's budget lets it finish.
+        var machine = boot("require('/slow/index.js'); setTimeout(() => {}, 1e9);", "", slowDrive(600));
+        assertTrue(firstEventSurvives(machine, TimeUnit.SECONDS.toNanos(30)), "the root loads the module");
+    }
+
+    @Test
+    void a_slow_module_load_after_the_boot_is_too_long_without_yielding() throws Exception {
+        var machine = boot(BOOTED + "setImmediate(() => require('/slow/index.js')); setTimeout(() => {}, 1e9);", "", slowDrive(600));
+        assertFalse(firstEventSurvives(machine, TimeUnit.SECONDS.toNanos(30)), "the normal limit applies");
+    }
+
+    @Test
+    void the_boot_has_a_limit_too() throws Exception {
+        var machine = boot("require('/slow/index.js'); setTimeout(() => {}, 1e9);", "", slowDrive(600));
+        assertFalse(firstEventSurvives(machine, MILLIS_100), "the boot's own limit applies");
     }
 }

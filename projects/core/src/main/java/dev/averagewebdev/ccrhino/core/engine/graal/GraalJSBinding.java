@@ -33,6 +33,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
  * The JavaScript binding of a process: its GraalJS context, {@code runtime.js} (the globals and the loop's entry
@@ -62,10 +63,8 @@ final class GraalJSBinding implements GuestRuntime {
     private final GraalProcess process;
     private final GraalJSMachine machine;
     private final ModuleFileSystem modules;
-    private final Map<String, String> nativeFaces = new HashMap<>();
     /** The faces of ROM ES modules imported by name, and which ROM files are ES modules ({@code null}: CommonJS). */
     private final Map<String, Optional<String>> builtinFaces = new HashMap<>();
-    private final Map<String, ModuleFormat.Kind> kinds = new HashMap<>();
     private int freshImports;
     /** The errors {@link #importSync} threw, which GraalJS throws once more from a promise job. */
     private final List<Value> requireErrors = new ArrayList<>();
@@ -239,7 +238,7 @@ final class GraalJSBinding implements GuestRuntime {
             return bridge.values.toJs(result, false);
         }
         if (JSModules.missingHardware(id, machine::isNativeModule)) throw moduleNotFound(id);
-        var resolved = resolveFile(id, dir, strings(paths), true);
+        var resolved = resolveFile(id, dir, () -> strings(paths), true);
         if (resolved == null) throw moduleNotFound(id);
         var file = resolved.computerPath();
         result.put("path", "/" + file);
@@ -252,12 +251,13 @@ final class GraalJSBinding implements GuestRuntime {
      * or absolute, or a name on {@code paths} ({@code require.paths}); with {@code rootFallback} (CommonJS, as on
      * Rhino) a bare name nowhere on them is looked up at the root.
      */
-    private @Nullable ModulePath resolveFile(String id, String dir, List<String> paths, boolean rootFallback) {
+    private @Nullable ModulePath resolveFile(String id, String dir, Supplier<List<String>> paths, boolean rootFallback) {
         var core = JSModules.romCoreModule(id);
         if (core != null) return locate(core);
         if (id.equals(".") || id.equals("..") || id.startsWith("./") || id.startsWith("../")) return locate("/" + dir + "/" + id);
         if (id.startsWith("/")) return locate(id);
-        for (var path : paths) {
+        // Asking the guest for require.paths costs a call into it: only for a name that is no ROM core module or path.
+        for (var path : paths.get()) {
             var found = locate(path + "/" + id);
             if (found != null) return found;
         }
@@ -280,7 +280,7 @@ final class GraalJSBinding implements GuestRuntime {
     private @Nullable String resolveBare(String specifier) {
         if (isNative(specifier)) return "/" + NATIVE_DIR + specifier + ".js";
         if (JSModules.missingHardware(specifier, machine::isNativeModule)) return null;
-        var resolved = resolveFile(specifier, "", modulePaths(), false);
+        var resolved = resolveFile(specifier, "", this::modulePaths, false);
         if (resolved == null) return null;
         var file = resolved.computerPath();
         if (resolved.query().isEmpty() && romEsmFace(file) != null) return "/" + BUILTIN_DIR + file;
@@ -303,14 +303,17 @@ final class GraalJSBinding implements GuestRuntime {
         if (!file.endsWith(".js")) return null;
         return builtinFaces.computeIfAbsent(file, f -> {
             if (!isRom(f)) return Optional.empty();
-            String text;
-            try {
-                text = readText(f);
-            } catch (RuntimeException e) {
-                return Optional.empty();
-            }
-            if (kindOf(f, text) != ModuleFormat.Kind.ESM) return Optional.empty();
-            return Optional.of(ModuleFormat.builtinFace("/" + f, ModuleFormat.exportsModuleValue(text)));
+            // Finding the "module.exports" export searches the source: once for every process (Phase 18.6c).
+            return Objects.requireNonNull(RomCache.get(machine.fileSystem(), f, "builtin face", () -> {
+                String text;
+                try {
+                    text = readText(f);
+                } catch (RuntimeException e) {
+                    return Optional.<String>empty();
+                }
+                if (kindOf(f, text) != ModuleFormat.Kind.ESM) return Optional.<String>empty();
+                return Optional.of(ModuleFormat.builtinFace("/" + f, ModuleFormat.exportsModuleValue(text)));
+            }));
         }).orElse(null);
     }
 
@@ -335,14 +338,14 @@ final class GraalJSBinding implements GuestRuntime {
         if (!path.startsWith(NATIVE_DIR) || !path.endsWith(".js")) return null;
         var id = path.substring(NATIVE_DIR.length(), path.length() - ".js".length());
         if (!isNative(id)) return null;
-        var face = nativeFaces.get(id);
-        if (face == null) {
-            // The engine's own modules live in runtime.js; the face needs their members too.
-            var module = ENGINE_MODULES.contains(id) ? requireBridge().runtime.invokeMember("nativeModule", id) : nativeModule(id);
-            face = ModuleFormat.nativeFace(id, module.getMemberKeys());
-            nativeFaces.put(id, face);
-        }
-        return face;
+        var face = machine.nativeFaces.get(id);
+        if (face != null) return face;
+        // Not computeIfAbsent: this runs guest code, which may load other modules meanwhile.
+        // The engine's own modules live in runtime.js; the face needs their members too.
+        var module = ENGINE_MODULES.contains(id) ? requireBridge().runtime.invokeMember("nativeModule", id) : nativeModule(id);
+        face = ModuleFormat.nativeFace(id, module.getMemberKeys());
+        var known = machine.nativeFaces.putIfAbsent(id, face);
+        return known != null ? known : face;
     }
 
     /** What the ES module loader reads from a file: an ES module as it is, a CommonJS module as its face. */
@@ -350,8 +353,8 @@ final class GraalJSBinding implements GuestRuntime {
         if (path.endsWith(".json")) return bytes;
         var text = new String(bytes, StandardCharsets.UTF_8);
         if (kindOf(path, text) == ModuleFormat.Kind.ESM) return bytes;
-        var face = ModuleFormat.commonJsFace("/" + path, ModuleFormat.exportNames(text));
-        return face.getBytes(StandardCharsets.UTF_8);
+        return (byte[]) fileFact("face", path, text,
+            () -> ModuleFormat.commonJsFace("/" + path, ModuleFormat.exportNames(text)).getBytes(StandardCharsets.UTF_8));
     }
 
     /** {@code require}: whether the file at {@code path} is an ES module. */
@@ -370,9 +373,18 @@ final class GraalJSBinding implements GuestRuntime {
         // Telling them apart parses the source as CommonJS, which GraalJS does not cache when it fails: about 0.5 ms
         // per module and process. A ROM file's kind is kept for every process (Phase 18.6).
         if (isRom(path)) return Objects.requireNonNull(RomCache.get(machine.fileSystem(), path, "format", () -> parseKind(path, text)));
+        return (ModuleFormat.Kind) fileFact("kind", path, text, () -> parseKind(path, text));
+    }
+
+    /** A fact about the computer's file {@code path} with the content {@code text}, shared by the computer's processes. */
+    private Object fileFact(String what, String path, String text, Supplier<Object> compute) {
         // The same file may be edited between two loads.
-        var key = path + '\0' + text.length() + '\0' + text.hashCode();
-        return kinds.computeIfAbsent(key, k -> parseKind(path, text));
+        var key = what + '\0' + path + '\0' + text.length() + '\0' + text.hashCode();
+        var known = machine.fileFacts.get(key);
+        if (known != null) return known;
+        var value = compute.get();
+        machine.fileFacts.put(key, value);
+        return value;
     }
 
     private ModuleFormat.Kind parseKind(String path, String text) {
