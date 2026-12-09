@@ -10,9 +10,11 @@ plugins {
     id("cc-tweaked.fabric")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
+    id("cc-tweaked.graaljs-bundle")
 }
 
 val modVersion: String by extra
+val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(true)
 
 val allProjects = listOf(":core-api", ":core", ":fabric-api").map { evaluationDependsOn(it) }
 cct {
@@ -99,8 +101,11 @@ dependencies {
     // Rhino is the JS engine the computer runs on; bundle it (it is not provided by Minecraft) so
     // `org.mozilla.javascript.*` is present at runtime.
     "includeRuntimeOnly"(libs.rhino)
-    // GraalJS (Phase 18.2): every jar, bundled one by one; Fabric puts them on the class path (option C of GATES.md).
-    for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
+    // GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle, Phase 18.6). With
+    // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
+    if (!graaljsIsolated) {
+        for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
+    }
     "includeRuntimeOnly"(libs.jzlib)
     "includeRuntimeOnly"(libs.netty.http)
     "includeRuntimeOnly"(libs.netty.socks)

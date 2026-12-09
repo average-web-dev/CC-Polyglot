@@ -567,6 +567,21 @@ class GraalJSProcessTest {
     }
 
     @Test
+    void the_watchdog_interrupts_catastrophic_regex_backtracking() throws Exception {
+        // A back-reference forces TRegex's backtracking engine, which runs inside one builtin call: the interrupt must
+        // reach it there as well.
+        mount.addFile("regex.js", "require('probe').record('matching'); /^(a+)+\\1b$/.test('a'.repeat(64));");
+        boot(SPAWN + "run('/regex.js', { stderr: require('test').sink() });");
+        until(() -> rec.values.contains("matching"), "the child to match");
+        var watchdog = new Watchdog(kernel, TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.SECONDS.toNanos(5));
+        until(() -> {
+            watchdog.check(System.nanoTime());
+            return rec.values.contains("exit 1");
+        }, "the watchdog to interrupt the child");
+        assertTrue(String.join("", output).contains("Too long without yielding"), "stderr: " + output);
+    }
+
+    @Test
     void the_permit_is_free_while_processes_are_parked() throws Exception {
         boot("require('t').wait(1);");
         assertEquals(-1, kernel.permit().holder());

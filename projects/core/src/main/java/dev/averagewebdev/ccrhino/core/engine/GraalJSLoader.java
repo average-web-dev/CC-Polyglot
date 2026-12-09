@@ -29,12 +29,15 @@ import java.util.stream.Collectors;
 
 /**
  * Creates the GraalJS machine ({@code -Dcc-rhino.engine=graaljs}, Phase 18.2), with GraalJS in a class loader of its
- * own when the mod ships the GraalJS jars as plain resources (NeoForge's default build, option C of
- * {@code benchmarks/graaljs/GATES.md}).
+ * own when the mod ships the GraalJS jars as plain resources (the default build on NeoForge and, since Phase 18.6, on
+ * Fabric: option C of {@code benchmarks/graaljs/GATES.md}, {@code cc-tweaked.graaljs-bundle}).
+ * <p>
+ * {@code :core} only compiles against GraalJS (Phase 18.6): without the jars (an embedding that does not bundle them)
+ * the machine cannot be created and Rhino still works.
  * <p>
  * NeoForge puts jar-in-jar libraries into module layers, where a GraalVM JDK's own {@code org.graalvm.*} system modules
- * clash with the bundled copies. A {@link URLClassLoader} below the mod's loader behaves like Fabric's class path
- * instead: GraalJS packages that a module of the boot layer has (a GraalVM JDK's {@code org.graalvm.word},
+ * clash with the bundled copies; on Fabric's class path another mod's copy of Truffle / GraalJS of another version
+ * would win or mix with ours. A {@link URLClassLoader} below the mod's loader avoids both: GraalJS packages that a module of the boot layer has (a GraalVM JDK's {@code org.graalvm.word},
  * {@code com.oracle.truffle.compiler}, …) come from the JDK, every other GraalJS package from the jars, even if another
  * mod puts its own copy of GraalJS / Truffle in front of the mod's loader. Other classes come from the parent. The
  * machine's own classes ({@code dev.averagewebdev.ccrhino.core.engine.graal}) are defined by this loader too, from the
@@ -43,7 +46,7 @@ import java.util.stream.Collectors;
  * <p>
  * Where the jars come from: the system property {@value #CLASSPATH_PROPERTY} (dev runs), or the resources listed in
  * {@value #BUNDLED_INDEX} (copied to a new private directory in {@code java.io.tmpdir} on every start). Without either,
- * GraalJS is expected on the mod's own class path (Fabric, the default NeoForge build, tests).
+ * GraalJS is expected on the mod's own class path ({@code -PgraaljsIsolated=false} builds, tests).
  */
 public final class GraalJSLoader {
     private static final Logger LOG = LoggerFactory.getLogger(GraalJSLoader.class);

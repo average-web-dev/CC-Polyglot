@@ -190,7 +190,10 @@ public final class ConfigSpec {
             jsMaxStackDepth = builder
                 .comment("""
                     The maximum number of nested JavaScript function calls on a computer. Deeper
-                    recursion throws a catchable error instead of consuming server memory.""")
+                    recursion throws a catchable error instead of consuming server memory.
+                    Rhino only: on GraalJS the depth is bounded by the JVM's thread stack size
+                    (-Xss, about 650 calls at the default 1 MiB without the JIT), also with a
+                    catchable RangeError.""")
                 .defineInRange("js_max_stack_depth", CoreConfig.jsMaxStackDepth, 100, 100_000);
 
             jsMaxStringLength = builder

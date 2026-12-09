@@ -103,4 +103,30 @@ class GraalJSMachineTest {
         assertTrue(result.isError(), "a closed machine reports its failure");
         assertEquals("Out of memory", result.getMessage());
     }
+
+    @Test
+    void the_watchdog_interrupts_a_runaway_bios_and_stops_the_computer() throws Exception {
+        var machine = boot("for (;;) {}", "");
+        // The bios goes on outside the computer's slot after the gate closed; the watchdog thread ends it.
+        machine.handleEvent(null, null);
+        until(() -> {
+            GraalWatchdog.check(machine, System.nanoTime(), TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.SECONDS.toNanos(30));
+            return machine.process(Kernel.ROOT) == null || machine.kernel().permit().holder() != Kernel.ROOT;
+        }, "the watchdog to interrupt the bios");
+        var result = machine.handleEvent("timer", new Object[]{ 1 });
+        assertTrue(result.isError(), "the computer stops");
+        assertEquals(TimeoutState.ABORT_MESSAGE, result.getMessage());
+    }
+
+    @Test
+    void the_watchdog_closes_a_bios_past_the_hard_limit() throws Exception {
+        var machine = boot("for (;;) {}", "");
+        machine.handleEvent(null, null);
+        var limit = TimeUnit.MILLISECONDS.toNanos(100);
+        until(() -> {
+            GraalWatchdog.check(machine, System.nanoTime(), limit, limit);
+            return machine.handleEvent("timer", new Object[]{ 1 }).isError();
+        }, "the watchdog to close the machine");
+        assertEquals(TimeoutState.ABORT_MESSAGE, machine.handleEvent("timer", new Object[]{ 1 }).getMessage());
+    }
 }
