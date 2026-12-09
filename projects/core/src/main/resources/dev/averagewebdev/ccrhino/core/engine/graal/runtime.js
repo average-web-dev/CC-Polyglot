@@ -190,6 +190,35 @@
         if (ok) entry.resolve(value); else entry.reject(value);
     }
 
+    // ── Hooks of the ROM (internal/process, Phase 18.5) ───────────────────────────────
+    // The ROM's process model runs a program's 'exit' and signal listeners and reports its uncaught errors itself.
+
+    const hooks = { exit: null, signal: null, uncaught: null };
+
+    /** An uncaught error: the ROM reports it (the host ends the process quietly), else the host does. */
+    function reportUncaught(e) {
+        const hook = hooks.uncaught;
+        if (hook !== null) {
+            try {
+                hook(e);
+                host.uncaught(e, true);
+                return;
+            } catch (inner) {
+                e = inner;
+            }
+        }
+        host.uncaught(e, false);
+    }
+
+    /** Run `fn` as an entry point of the loop: what it throws is uncaught. */
+    function entry(fn) {
+        try {
+            fn();
+        } catch (e) {
+            reportUncaught(e);
+        }
+    }
+
     // ── Events (internal/events) ──────────────────────────────────────────────────────
 
     const listeners = new Map();
@@ -228,7 +257,7 @@
 
     function emit(event, ...args) {
         event = String(event);
-        if (host.isNativeEvent(event)) {
+        if (host.isNativeEvent(event) || event.startsWith('cc:')) {
             throw makeError(`Cannot emit the native event '${event}'`, { code: 'ERR_RESERVED_EVENT' }, 'Error');
         }
         // Other processes get copies, made before any listener runs (an uncloneable value throws here).
@@ -257,7 +286,7 @@
             try {
                 fn();
             } catch (e) {
-                host.uncaught(e);
+                reportUncaught(e);
             }
         }]);
     }
@@ -365,10 +394,56 @@
 
     const cache = new Map();
     let paths = ['/rom/lib'];
+    // Rhino's green threads and nested event loops do not exist on GraalJS (Phase 18.5): the modules are there, so
+    // that the ROM loads, but say so when used. A process runs on its own instead (child_process), and code waits with
+    // promises.
+    const rhinoOnly = name => () => {
+        throw makeError(name + ' is not available on GraalJS: use promises (await) or a child process', { code: 'ERR_RHINO_ONLY' }, 'Error');
+    };
+    const parallelModule = freeze(nullProto({
+        spawn: rhinoOnly('parallel.spawn'), waitForAny: rhinoOnly('parallel.waitForAny'),
+        waitForAll: rhinoOnly('parallel.waitForAll'), waitForN: rhinoOnly('parallel.waitForN'),
+    }));
+    const asyncModule = freeze(nullProto({
+        /** Drive a generator with promises (yield = await): the promise of its result. */
+        run(fn, ...args) {
+            return new PromiseIntrinsic((resolve, reject) => {
+                const gen = fn(...args);
+                const step = (method, value) => {
+                    let next;
+                    try {
+                        next = gen[method](value);
+                    } catch (e) {
+                        reject(e);
+                        return;
+                    }
+                    if (next.done) resolve(next.value);
+                    else apply(promiseThen, promiseResolve(next.value), [v => step('next', v), e => step('throw', e)]);
+                };
+                step('next', undefined);
+            });
+        },
+        unwrap: rhinoOnly('async.unwrap'),
+    }));
+    const internalProcess = freeze(nullProto({
+        setHooks(given) {
+            for (const name of ['exit', 'signal', 'uncaught']) {
+                if (typeof given[name] === 'function') hooks[name] = given[name];
+            }
+        },
+        exit: code => exitNow(code === undefined || code === null ? undefined : Number(code)),
+        fail: e => reportUncaught(e),
+        /** import() of a program (an absolute path): for ROM code also compiled for Rhino, which has no import(). */
+        importModule: path => import(host.resolve(String(path), '', paths.map(String)).path),
+    }));
     const engineModules = new Map([
         ['internal/events', events],
         ['internal/events/promises', eventsPromises],
         ['internal/loop', loop],
+        ['internal/process', internalProcess],
+        ['internal/parallel', parallelModule],
+        ['internal/parallel/promises', parallelModule],
+        ['internal/async', asyncModule],
     ]);
 
     function nativeModule(id) {
@@ -497,8 +572,7 @@
         stderr: stream(2),
         cwd: () => info.cwd,
         exit(code) {
-            if (code !== undefined) process.exitCode = code;
-            exitNow();
+            exitNow(code);
         },
         kill(pid, signal) {
             return host.kill(Number(pid), signal === undefined ? 'SIGTERM' : signal);
@@ -521,14 +595,24 @@
         return Number.isInteger(code) ? code : 0;
     }
 
+    let finalCode;
+
+    /** The process ends with `code` (undefined: process.exitCode): the 'exit' listeners run; the final code. */
+    function runExit(code) {
+        if (hooks.exit !== null) return hooks.exit(code);
+        if (code !== undefined) process.exitCode = code;
+        runExitListeners(exitCode());
+        return exitCode();
+    }
+
     /** process.exit: the 'exit' listeners run now, then the process ends without returning (Node). */
-    function exitNow() {
+    function exitNow(code) {
         if (!exiting) {
             exiting = true;
             host.exiting();
-            runExitListeners(exitCode());
+            finalCode = runExit(code);
         }
-        host.exitNow(exitCode());
+        host.exitNow(finalCode !== undefined ? finalCode : code !== undefined ? code : exitCode());
     }
 
     function runExitListeners(code) {
@@ -560,7 +644,21 @@
     });
 
     if (typeof setUnhandledRejectionHandler === 'function') {
-        setUnhandledRejectionHandler(reason => host.unhandled(reason));
+        setUnhandledRejectionHandler(reason => {
+            if (hooks.uncaught === null) {
+                host.unhandled(reason);
+                return;
+            }
+            const error = reason instanceof Error ? reason : new Error('Unhandled promise rejection: ' + describe(reason));
+            if (error === reason) {
+                try {
+                    error.message = 'Unhandled promise rejection: ' + error.message;
+                } catch (e) {
+                    // A frozen error: reported as it is.
+                }
+            }
+            reportUncaught(error);
+        });
     }
 
     // ── Entry points of the loop ──────────────────────────────────────────────────────
@@ -591,7 +689,7 @@
         main(path) {
             const resolved = host.resolve(String(path), '', paths.map(String));
             const handle = loop.handle();
-            const fail = e => { loop.handleClose(handle); host.uncaught(e); };
+            const fail = e => { loop.handleClose(handle); reportUncaught(e); };
             apply(promiseThen, import(resolved.path), [ns => {
                 const exports = ns.default;
                 const main = typeof ns.main === 'function' ? ns.main
@@ -608,21 +706,25 @@
                 }
             }, fail]);
         },
-        event(name, args) { callListeners(name, args); },
+        event(name, args) { entry(() => callListeners(name, args)); },
         timer(id) {
             const fn = timers.get(id);
             if (fn === undefined) return;
             if (!host.timerPending(id)) timers.delete(id);
-            fn();
+            entry(fn);
         },
         immediate(id) {
-            const entry = immediates.get(id);
-            if (!entry) return;
+            const found = immediates.get(id);
+            if (!found) return;
             immediates.delete(id);
-            entry.fn(...entry.args);
+            entry(() => found.fn(...found.args));
         },
         settle,
-        signal(name, number) { emitProcess(name, [name, number]); },
+        signal(name, number) {
+            entry(() => {
+                if (hooks.signal !== null) hooks.signal(name, number); else emitProcess(name, [name, number]);
+            });
+        },
         /**
          * The process is ending with `code` (negative: its natural end, with process.exitCode): run the 'exit'
          * listeners once; the final exit code.
@@ -630,10 +732,9 @@
         exit(code) {
             if (!exiting) {
                 exiting = true;
-                if (code >= 0) process.exitCode = code;
-                runExitListeners(exitCode());
+                finalCode = runExit(code >= 0 ? code : undefined);
             }
-            return exitCode();
+            return finalCode !== undefined ? finalCode : exitCode();
         },
         exitCode,
         engineModule: name => engineModules.get(name),

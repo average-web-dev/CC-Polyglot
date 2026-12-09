@@ -66,7 +66,8 @@ lazyGlobals(() => require('/rom/lib/internal/structured_clone') as typeof import
     ['structuredClone']);
 // Processes share no objects (Phase 18): system.emit hands listeners of another program a structured clone of the
 // arguments (the kernel decides who gets a copy; the module is loaded on the first such event).
-kernel.setCloner((args) => (require('/rom/lib/internal/structured_clone') as
+// On GraalJS every process has a context of its own: the host clones them (Phase 18.5).
+if (kernel.engine() === 'rhino') kernel.setCloner((args) => (require('/rom/lib/internal/structured_clone') as
     typeof import('/rom/lib/internal/structured_clone')).structuredClone(args));
 lazyGlobals(() => require('/rom/lib/internal/fetch') as typeof import('/rom/lib/internal/fetch'),
     ['fetch', 'Request', 'Response', 'Headers']);

@@ -13,10 +13,10 @@
 // Exit codes: 0 done, 1 failed (no position found, no service), 2 wrong usage.
 
 import service from 'service';
+import servicePromises from 'service/promises';
 import { cfg, locate } from '/rom/lib/internal/gps';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
-import { unwrap } from 'async';
 
 export const command = defineCommand({
     name: 'gps',
@@ -42,8 +42,8 @@ const REASONS = {
     ambiguous: 'ambiguous position (a fourth host out of the plane of the others is needed)',
 } as const;
 
-function find(timeout?: number): number[] | undefined {
-    let result = unwrap(locate(timeout)) as Awaited<ReturnType<typeof locate>>;
+async function find(timeout?: number): Promise<number[] | undefined> {
+    let result = await locate(timeout);
     if (result.point === null) {
         fail('gps', REASONS[result.reason ?? 'no-answer']);
         return undefined;
@@ -51,12 +51,12 @@ function find(timeout?: number): number[] | undefined {
     return result.point.toArray();
 }
 
-export function main(argv: string[]): void {
+export async function main(argv: string[]): Promise<void> {
     let sub = command.parse(argv).subcommand;
     if (sub === undefined) return command.fail('missing command (locate, host or unhost)');
     switch (sub.name) {
         case 'locate': {
-            let position = find(sub.args.get('timeout') as number | undefined);
+            let position = await find(sub.args.get('timeout') as number | undefined);
             if (position !== undefined) console.log(position.join(' '));
             return;
         }
@@ -66,28 +66,41 @@ export function main(argv: string[]): void {
             if (x !== undefined && y !== undefined && z !== undefined) {
                 position = [x, y, z];
             } else if (x === undefined) {
-                position = find();
+                position = await find();
                 if (position === undefined) return;
             } else {
                 return command.fail('host: expected three coordinates');
             }
-            try {
-                cfg.set('position', position);
+            let at = position;
+            let hosted = await settle(() => {
+                cfg.set('position', at);
                 service.enable('gps-host');
-                service.restart('gps-host');
-            } catch (error: any) {
-                return fail('gps', error?.message ?? String(error));
-            }
+                // Inside async code: Rhino cannot block here, so the promise form.
+                return servicePromises.restart('gps-host');
+            });
+            if (hosted !== undefined) return fail('gps', hosted);
             console.log(`hosting position ${position.join(' ')}`);
             return;
         }
         case 'unhost':
-            try {
+            let stopped = await settle(() => {
                 service.disable('gps-host');
-                service.stop('gps-host');
-            } catch (error: any) {
-                return fail('gps', error?.message ?? String(error));
-            }
+                return servicePromises.stop('gps-host');
+            });
+            if (stopped !== undefined) return fail('gps', stopped);
             return;
+    }
+}
+
+/**
+ * Run `work`; the promise of its error message, or of undefined. Not a try / catch around an await: Rhino loses the
+ * catch binding in the generator Babel makes of `async` code.
+ */
+function settle(work: () => Promise<unknown>): Promise<string | undefined> {
+    let message = (error: any) => String(error?.message ?? error);
+    try {
+        return work().then(() => undefined, message);
+    } catch (error) {
+        return Promise.resolve(message(error));
     }
 }

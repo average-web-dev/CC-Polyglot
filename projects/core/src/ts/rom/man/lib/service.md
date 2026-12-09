@@ -7,6 +7,9 @@ Services: programs the service manager runs in the background, from units in `/r
 - `enable(name)` / `disable(name)` (start at boot), `register(unit)` / `unregister(name)`, `logs(name, lines?)`.
 - `ready()` tells the manager a service has started; `on('service_state', …)` follows the states.
 
+On GraalJS the manager runs in the OS's root process; `service` and `systemctl` send it requests as messages. In the
+root process itself use `service/promises`.
+
 ## See also
 
 `systemctl`.

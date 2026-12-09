@@ -236,15 +236,14 @@ const proc: Process = {
         let name = toSignalName(signal);
         // A negative pid is a process group, as on POSIX.
         if (pid < 0) {
-            if (!jobs.processes().some((job) => job.pgid === -pid && job.id !== 0)) throw systemError('ESRCH', 'kill');
+            if (!jobs.groupExists(-pid)) throw systemError('ESRCH', 'kill');
             if (name !== undefined) jobs.killGroup(-pid, name);
             return true;
         }
-        let job = jobs.processOf(pid);
-        if (job === undefined) throw systemError('ESRCH', 'kill');
+        if (!jobs.exists(pid)) throw systemError('ESRCH', 'kill');
         // Signal 0 only checks that the process exists (and may be signalled), as in Node.
         if (pid === 0) throw systemError('EPERM', 'kill');
-        if (name !== undefined) jobs.kill(job, name);
+        if (name !== undefined) jobs.killPid(pid, name);
         return true;
     },
 

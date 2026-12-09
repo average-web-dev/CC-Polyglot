@@ -36,6 +36,7 @@ import { unwrap } from 'async';
 import { validateArray, validateString } from '/rom/lib/internal/validators';
 import { Signal } from '/rom/lib/system';
 import { BASH, signalExitCode } from '/rom/lib/internal/constants';
+import { GRAAL } from '/rom/lib/internal/engine';
 
 /** Where one of a child's streams goes. */
 export type StdioEntry = 'pipe' | 'inherit' | 'ignore' | null | undefined | PipeReadStream | jobs.OutputStream;
@@ -234,7 +235,9 @@ export function spawn(program: string, args: string[] = [], options: SpawnOption
         jobs.discardJob(job);
         throw error;
     }
-    parallel.spawn(() => child._exited(jobs.wait(job)!));
+    // On GraalJS the child is a process of its own, whose end the kernel reports.
+    if (GRAAL) jobs.whenEnded(job, (result) => child._exited(result));
+    else parallel.spawn(() => child._exited(jobs.wait(job)!));
     return child;
 }
 
@@ -285,6 +288,31 @@ function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBu
     return state;
 }
 
+/** GraalJS: a stream spawnSync reads itself (readAvailable). */
+function reader(stream: PipeReadStream | null): Collected {
+    return { text: '', ended: stream === null, waiters: [] };
+}
+
+/** GraalJS: read what `stream` has now into `state`, as collect() does. */
+function readAvailable(state: Collected, stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
+    overflow: (error: Error) => void): void {
+    while (!state.ended && stream !== null) {
+        let chunk = stream.pipe.tryRead();
+        if (chunk === undefined) {
+            state.ended = true;
+            return;
+        }
+        if (chunk === '') return;
+        if (state.text.length >= maxBuffer) continue;
+        if (state.text.length + chunk.length > maxBuffer) {
+            state.text += chunk.slice(0, maxBuffer - state.text.length);
+            overflow(new ERR_CHILD_PROCESS_STDIO_MAXBUFFER(name));
+            continue;
+        }
+        state.text += chunk;
+    }
+}
+
 /** Block until the collected streams ended (the child's output pipes are closed by then). */
 function waitCollected(...streams: Collected[]): void {
     for (let state of streams) {
@@ -309,11 +337,12 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         error = e;
         jobs.kill(job, 'SIGTERM');
     };
-    let stdout: ReturnType<typeof collect>;
-    let stderr: ReturnType<typeof collect>;
+    let stdout: Collected;
+    let stderr: Collected;
     try {
-        stdout = collect(ends.stdout, 'stdout', maxBuffer, overflow);
-        stderr = collect(ends.stderr, 'stderr', maxBuffer, overflow);
+        // On GraalJS this process blocks while the child runs (no listener runs): it reads the pipes itself.
+        stdout = GRAAL ? reader(ends.stdout) : collect(ends.stdout, 'stdout', maxBuffer, overflow);
+        stderr = GRAAL ? reader(ends.stderr) : collect(ends.stderr, 'stderr', maxBuffer, overflow);
         jobs.start(job, resolved, args);
     } catch (error: unknown) {
         jobs.discardJob(job);
@@ -324,9 +353,31 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         if (options.input !== undefined) ends.stdin.write(options.input);
         ends.stdin.end();
     }
-    let result = jobs.wait(job)!;
-    for (let output of ends.outputs) output.end();
-    waitCollected(stdout, stderr);
+    let result: jobs.JobResult;
+    if (GRAAL) {
+        let streams = [{ state: stdout, stream: ends.stdout, name: 'stdout' as const }, { state: stderr, stream: ends.stderr, name: 'stderr' as const }];
+        let readAll = () => {
+            for (let { state, stream, name } of streams) readAvailable(state, stream, name, maxBuffer, overflow);
+        };
+        while (job.result === undefined) {
+            readAll();
+            // Wait for the child, or for output: a pipe that has some already is read again at once.
+            let pipes: number[] = [];
+            let ready = false;
+            for (let { state, stream } of streams) {
+                if (state.ended || stream === null) continue;
+                if (stream.pipe.notifyReadable()) pipes.push(stream.pipe.getId()); else ready = true;
+            }
+            if (!ready) jobs.waitFor(pipes);
+        }
+        result = job.result;
+        for (let output of ends.outputs) output.end();
+        readAll();
+    } else {
+        result = jobs.wait(job)!;
+        for (let output of ends.outputs) output.end();
+        waitCollected(stdout, stderr);
+    }
     return {
         pid: job.id, status: result.signal !== undefined ? null : result.code, signal: result.signal ?? null,
         stdout: stdout.text, stderr: stderr.text, ...(error !== undefined ? { error } : {}),

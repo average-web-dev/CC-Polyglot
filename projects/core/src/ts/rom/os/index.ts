@@ -20,6 +20,7 @@ import * as services from '/rom/lib/internal/services';
 import { hostname } from '/rom/lib/internal/hostname';
 import * as netd from '/rom/lib/internal/netd';
 import { BASH } from '/rom/lib/internal/constants';
+import { GRAAL } from '/rom/lib/internal/engine';
 
 // ── Kernel log ─────────────────────────────────────────────────────────────────
 // Inspired by Linux dmesg / systemd service lines. The tag colours are ANSI styles, which process.stdout maps onto the
@@ -106,14 +107,20 @@ try {
 
 // Services (units in /rom/services and /etc/services; `systemctl`) start before the first shell. A unit that fails
 // is reported and never holds up the boot.
+// On GraalJS the root (this code) cannot wait in a nested event loop: the shells start once the boot is done
+// (handOff, below).
+let booted: Promise<number> | null = null;
 try {
-    let count = services.boot(klog);
-    klog('ok', `Services: ${count} started`);
+    services.startManager();
+    if (GRAAL) {
+        booted = services.bootAsync(klog);
+    } else {
+        let count = services.boot(klog);
+        klog('ok', `Services: ${count} started`);
+    }
 } catch (error: any) {
     klog('fail', 'Cannot start the services: ' + (error?.message ?? error));
 }
-
-klog('ok', 'Kernel ready - handing off to shell');
 
 // ── Shells on the consoles ──────────────────────────────────────────────────────
 // A shell runs on every console that is shown and not used by a program, like getty: on the first console at boot,
@@ -148,19 +155,28 @@ function consoleOf(id: number): number {
     return -1;
 }
 
-system.on('console_show', (index: number) => ensureShell(index));
-system.on('tty_released', (id: number) => {
-    let index = consoleOf(id);
-    if (index < 0) return;
-    // The OS's shell holds its console as long as it runs, so the console is released when the shell ended (`exit`,
-    // or killed).
-    let shellEnded = shells.delete(id);
-    if (shellEnded && index !== FIRST_CONSOLE) {
-        jobs.console(index).stdout.write(CSI.reset + CSI.clearScreen + CSI.home);
-        if (screen.getVisible() === index) screen.show(FIRST_CONSOLE);
-        return;
-    }
-    if (index === FIRST_CONSOLE || screen.getVisible() === index) ensureShell(index);
-});
+function handOff(): void {
+    klog('ok', 'Kernel ready - handing off to shell');
+    system.on('console_show', (index: number) => ensureShell(index));
+    system.on('tty_released', (id: number) => {
+        let index = consoleOf(id);
+        if (index < 0) return;
+        // The OS's shell holds its console as long as it runs, so the console is released when the shell ended (`exit`,
+        // or killed).
+        let shellEnded = shells.delete(id);
+        if (shellEnded && index !== FIRST_CONSOLE) {
+            jobs.console(index).stdout.write(CSI.reset + CSI.clearScreen + CSI.home);
+            if (screen.getVisible() === index) screen.show(FIRST_CONSOLE);
+            return;
+        }
+        if (index === FIRST_CONSOLE || screen.getVisible() === index) ensureShell(index);
+    });
+    ensureShell(screen.getVisible());
+}
 
-ensureShell(screen.getVisible());
+if (booted !== null) {
+    booted.then((count) => klog('ok', `Services: ${count} started`),
+        (error: any) => klog('fail', 'Cannot start the services: ' + (error?.message ?? error))).then(handOff);
+} else {
+    handOff();
+}

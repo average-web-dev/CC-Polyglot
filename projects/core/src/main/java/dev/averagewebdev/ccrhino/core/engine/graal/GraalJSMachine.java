@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -62,8 +63,15 @@ public final class GraalJSMachine implements IMachine {
     static final String KERNEL_MODULE = "internal/kernel";
     /** The tick the machine asks for when work is left ({@code JSEventEmitter.SELF_TICK_EVENT}). */
     static final String TICK_EVENT = "cc:js-tick";
-    /** An internal event: a process ended (pid, code, signal); {@code waitpid} waits for it. */
-    static final String EXIT_EVENT = "cc:graal_exit";
+    /**
+     * An internal event of a process whose child changed state (ended, stopped, continued): the statuses wait in its
+     * queue ({@code internal/kernel.reap}). Names starting with {@code cc:} cannot be emitted by scripts.
+     */
+    static final String CHILD_EVENT = "cc:child";
+    /** An internal event of a process that got a message ({@code internal/kernel.send}). */
+    static final String MESSAGE_EVENT = "cc:message";
+    /** The event of a pipe that became readable ({@code PipeHandle.notifyReadable}). */
+    static final String PIPE_READABLE_EVENT = "pipe_readable";
     private static final String BIOS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/bios.js";
     private static final long SLICE_NANOS = TimeoutState.TIMEOUT / 2;
     /**
@@ -73,8 +81,10 @@ public final class GraalJSMachine implements IMachine {
      */
     private static final long RUNNING_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
     private static final long QUIET_POLL_MS = 20;
-    /** How many exit statuses wait for a {@code waitpid} at most; the oldest is dropped. */
-    private static final int MAX_EXITED = 256;
+    /** How many child statuses wait for their parent at most; the oldest is dropped. */
+    private static final int MAX_STATUSES = 256;
+    /** How many messages a process's mailbox holds at most; a send beyond that fails with {@code EAGAIN}. */
+    private static final int MAX_MESSAGES = 256;
     private static final AtomicInteger IDS = new AtomicInteger();
 
     private final MachineEnvironment environment;
@@ -96,8 +106,10 @@ public final class GraalJSMachine implements IMachine {
     private final List<Operation> ioOperations = new ArrayList<>();
     private final List<Operation> yieldOperations = new ArrayList<>();
     private final Map<Integer, GraalProcess> timerOwners = new HashMap<>();
-    /** Ended processes whose parent did not {@code waitpid} yet (oldest first, bounded). */
-    private final Map<Integer, Exited> exited = new java.util.LinkedHashMap<>();
+    /** The child statuses each process has not reaped yet, by parent pid (oldest first, bounded). */
+    private final Map<Integer, ArrayDeque<ChildStatus>> statuses = new HashMap<>();
+    /** The messages each process has not received yet, by pid. */
+    private final Map<Integer, ArrayDeque<Message>> mailboxes = new HashMap<>();
     private boolean gateOpen;
     private volatile boolean closed;
     private @Nullable String failure;
@@ -117,6 +129,7 @@ public final class GraalJSMachine implements IMachine {
         name = Integer.toString(IDS.incrementAndGet());
         watchdog = new Watchdog(kernel);
         kernel.setCaller(this::callerPid);
+        kernel.onStateChange(this::stateChanged);
         rootOut = new LogSink(name);
         for (var api : environment.apis()) {
             var moduleName = api.getModuleName();
@@ -196,7 +209,7 @@ public final class GraalJSMachine implements IMachine {
         for (Iterator<Operation> it = ioOperations.iterator(); it.hasNext(); ) {
             var operation = it.next();
             var filter = filterOf(operation.result);
-            if (filter == null ? !EXIT_EVENT.equals(event) : filter.equals(event)) {
+            if (filter == null || filter.equals(event)) {
                 out.add(operation);
                 it.remove();
             }
@@ -390,9 +403,10 @@ public final class GraalJSMachine implements IMachine {
                 case IO -> {
                     var filter = filterOf(result);
                     Object[] missed;
-                    if (result.getCallback() instanceof WaitCallback wait && exited.containsKey(wait.pid)) {
-                        // A waitpid for a process that ended already.
-                        complete(operation, new Object[]{ Objects.requireNonNull(exited.remove(wait.pid)).status() });
+                    MethodResult ready;
+                    if (result.getCallback() instanceof OwnWait wait && (ready = wait.readyLocked()) != null) {
+                        // What it waits for (a child's status, a message) is there already.
+                        complete(operation, ready.getResult());
                     } else if ((missed = operation.process.takeMissed(event -> filter == null || filter.equals(event[0]))) != null) {
                         deliver(operation, missed);
                     } else {
@@ -437,34 +451,44 @@ public final class GraalJSMachine implements IMachine {
     public record ExitStatus(int code, @Nullable String signal) {
     }
 
-    /** A status waiting for the parent's {@code waitpid}. */
-    private record Exited(int ppid, ExitStatus status) {
+    /**
+     * A change of a child's state, for its parent ({@code internal/kernel.reap}, {@code waitChild}).
+     *
+     * @param pid    The child.
+     * @param state  {@code exited}, {@code stopped} or {@code continued}.
+     * @param code   The exit code ({@code exited}; 128 + n for signal n).
+     * @param signal The signal that ended it ({@code exited}), or {@code null}.
+     */
+    public record ChildStatus(int pid, String state, int code, @Nullable String signal) {
+    }
+
+    /** A message of {@code internal/kernel.send}: who sent it, and a copy of what. */
+    public record Message(int from, @Nullable Object data) {
     }
 
     /**
-     * A process ended: its {@code waitpid} callers are woken, then it leaves the kernel and the table. It counts as
+     * A process ended: its parent gets its status (and is woken), then it leaves the kernel and the table, and what it
+     * started and left running is killed (as on Rhino, where a program's children die with its thread). It counts as
      * running until the end, so {@link #handleEvent} does not return before its parent got the news.
      */
     void ended(GraalProcess process, int code, dev.averagewebdev.ccrhino.core.kernel.@Nullable Signal signal) {
-        var status = new ExitStatus(code, signal == null ? null : signal.name());
         if (!process.isRoot()) {
+            var kernelProcess = kernel.lookup(process.pid);
+            var info = kernelProcess == null ? null : kernelProcess.info();
+            var status = new ChildStatus(process.pid, "exited", code, signal == null ? null : signal.name());
             var woken = withLock(() -> {
-                // Nobody waits for the children of an ended process any more; and the table stays bounded.
-                exited.values().removeIf(entry -> entry.ppid() == process.pid);
-                exited.put(process.pid, new Exited(process.ppid, status));
-                for (var it = exited.keySet().iterator(); exited.size() > MAX_EXITED && it.hasNext(); ) {
-                    it.next();
-                    it.remove();
-                }
-                var waiting = new ArrayList<Operation>();
-                takeIo(EXIT_EVENT, waiting);
-                for (var operation : waiting) deliver(operation, new Object[]{ EXIT_EVENT, process.pid });
-                return !waiting.isEmpty() && !gateOpen && !closed;
+                statuses.remove(process.pid);
+                mailboxes.remove(process.pid);
+                return addStatus(process.ppid, status);
             });
-            // A process may end outside the computer's slot (killed from outside, or its slice ended): its waiter
+            // A process may end outside the computer's slot (killed from outside, or its slice ended): its parent
             // runs on the next tick.
             if (woken) environment.scheduleTick().run();
-            kernel.exit(process.pid);
+            var released = kernel.exit(process.pid);
+            if (info != null) {
+                emitAll(PROCESS_END_EVENT, List.of(withState(info, "running"), (long) code));
+            }
+            if (released >= 0) emitAll(TTY_RELEASED_EVENT, List.of((long) released));
         }
         locked(() -> {
             processes.remove(process.pid);
@@ -479,25 +503,161 @@ public final class GraalJSMachine implements IMachine {
         if (process.isRoot() && !closed) fail("The bios ended");
     }
 
-    /** {@code waitpid}'s callback: done once {@link #pid} ended. */
-    private final class WaitCallback implements ICallback {
-        final int pid;
+    private static dev.averagewebdev.ccrhino.core.kernel.ProcessInfo withState(dev.averagewebdev.ccrhino.core.kernel.ProcessInfo info, String state) {
+        return new dev.averagewebdev.ccrhino.core.kernel.ProcessInfo(info.pid(), info.ppid(), info.pgid(), info.sid(),
+            info.argv(), info.cwd(), info.tty(), info.startTime(), state, info.service());
+    }
 
-        WaitCallback(int pid) {
+    /** The kernel stopped or continued {@code pid} (its lock is held): its parent learns of it. */
+    private void stateChanged(int pid) {
+        var kernelProcess = kernel.lookup(pid);
+        if (kernelProcess == null) return;
+        var status = new ChildStatus(pid, kernelProcess.stopped() ? "stopped" : "continued", 0, null);
+        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) environment.scheduleTick().run();
+    }
+
+    /**
+     * Queue {@code status} for the process {@code ppid} and wake it (under the lock): its waits for a child, and its
+     * {@value CHILD_EVENT} listener. @return Whether it needs a tick to run (the gate is closed).
+     */
+    private boolean addStatus(int ppid, ChildStatus status) {
+        var parent = processes.get(ppid);
+        if (parent == null || parent.state == GraalProcess.State.ENDED) return false;
+        var queue = statuses.computeIfAbsent(ppid, p -> new ArrayDeque<>());
+        if (queue.size() >= MAX_STATUSES) queue.poll();
+        queue.add(status);
+        return wake(parent, OwnWait.Kind.CHILD, CHILD_EVENT);
+    }
+
+    /** Wake {@code process}'s waits of {@code kind} and queue {@code event} for its listener (under the lock). */
+    private boolean wake(GraalProcess process, OwnWait.Kind kind, String event) {
+        var woken = false;
+        for (var it = ioOperations.iterator(); it.hasNext(); ) {
+            var operation = it.next();
+            // A child's status is also what a waitpid (EXIT) waits for.
+            if (operation.process == process && operation.result.getCallback() instanceof OwnWait wait
+                && (wait.kind == kind || kind == OwnWait.Kind.CHILD && wait.kind == OwnWait.Kind.EXIT)) {
+                it.remove();
+                deliver(operation, new Object[]{ event });
+                woken = true;
+            }
+        }
+        if (process.listensTo(event)) {
+            process.queueLocked(new GraalProcess.Event(event, List.of()));
+            woken = true;
+        }
+        changed.signalAll();
+        return woken && !gateOpen && !closed;
+    }
+
+    /**
+     * A host call of {@code process} waiting for its own children or mailbox: {@link Kind#CHILD} returns the statuses
+     * it had not reaped (also, with {@code pipes}, an empty list once one of those pipes is readable), {@link Kind#EXIT}
+     * the exit status of {@code pid} ({@code waitpid}), {@link Kind#MESSAGE} the next message.
+     */
+    final class OwnWait implements ICallback {
+        enum Kind { CHILD, EXIT, MESSAGE }
+
+        final GraalProcess process;
+        final Kind kind;
+        private final int pid;
+        private final java.util.Set<Integer> pipes;
+
+        OwnWait(GraalProcess process, Kind kind, int pid, java.util.Set<Integer> pipes) {
+            this.process = process;
+            this.kind = kind;
             this.pid = pid;
+            this.pipes = pipes;
+        }
+
+        /** Whether a caught signal may interrupt the wait (EINTR): not for {@code waitpid}. */
+        boolean interruptible() {
+            return kind != Kind.EXIT;
+        }
+
+        MethodResult park() {
+            var event = kind == Kind.MESSAGE ? MESSAGE_EVENT : CHILD_EVENT;
+            return MethodResult.pullEventRaw(pipes.isEmpty() ? event : null, this);
+        }
+
+        /** The result if what it waits for is there (under the lock), else {@code null}. */
+        @Nullable MethodResult readyLocked() {
+            switch (kind) {
+                case CHILD -> {
+                    var queue = statuses.get(process.pid);
+                    if (queue == null || queue.isEmpty()) return null;
+                    var taken = new ArrayList<>(queue);
+                    queue.clear();
+                    return MethodResult.of(taken);
+                }
+                case EXIT -> {
+                    var queue = statuses.get(process.pid);
+                    if (queue == null) return null;
+                    for (var it = queue.iterator(); it.hasNext(); ) {
+                        var status = it.next();
+                        if (status.pid() == pid && status.state().equals("exited")) {
+                            it.remove();
+                            return MethodResult.of(new ExitStatus(status.code(), status.signal()));
+                        }
+                    }
+                    return null;
+                }
+                case MESSAGE -> {
+                    var box = mailboxes.get(process.pid);
+                    var message = box == null ? null : box.poll();
+                    return message == null ? null : MethodResult.of(message);
+                }
+            }
+            return null;
         }
 
         @Override
         public MethodResult resume(@Nullable Object[] args) {
-            if (args.length >= 2 && args[1] instanceof Integer ended && ended == pid) {
-                var status = withLock(() -> exited.remove(pid));
-                return MethodResult.of(status == null ? null : status.status());
+            var ready = withLock(this::readyLocked);
+            if (ready != null) return ready;
+            if (args.length >= 2 && PIPE_READABLE_EVENT.equals(args[0]) && args[1] instanceof Number id && pipes.contains(id.intValue())) {
+                return MethodResult.of(List.of());
             }
-            return MethodResult.pullEventRaw(EXIT_EVENT, this);
+            if (kind == Kind.EXIT && kernel.lookup(pid) == null) return MethodResult.of((Object) null);
+            return park();
         }
     }
 
-    /** Start {@code program} as a new process, a child of {@code parent}. */
+    /**
+     * {@code spawn({ argv, cwd, session?, group?, pgid?, background? })} of {@code parent}: a child created in the
+     * kernel, not started yet ({@link #start}).
+     */
+    dev.averagewebdev.ccrhino.core.kernel.ProcessInfo create(GraalProcess parent, Kernel.Spawn request) {
+        var pid = kernel.spawn(parent.pid, request);
+        return Objects.requireNonNull(kernel.lookup(pid)).info();
+    }
+
+    /**
+     * Start the created process {@code pid}, which runs {@code program} (the runtime imports it). {@code data} is what
+     * it reads with {@code internal/kernel.startData()}.
+     */
+    void start(GraalProcess caller, int pid, String program, Map<String, String> environment, @Nullable Object data,
+               GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
+        var created = kernel.lookup(pid);
+        if (created == null || kernel.process(pid) != null) {
+            throw new ScriptException("start ESRCH: no such process waiting to start", Map.of("code", "ESRCH"));
+        }
+        if (!kernel.mayControl(caller.pid, pid)) {
+            throw new ScriptException("EPERM: operation not permitted, internal/kernel.start", Map.of("code", "EPERM"));
+        }
+        if (withLock(() -> processes.size()) >= CoreConfig.maxProcesses) {
+            kernel.exit(pid);
+            throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
+        }
+        kernel.start(pid);
+        var process = new GraalProcess(this, pid, created.ppid(), program, created.argv(), created.cwd(), environment, out, err, data);
+        locked(() -> processes.put(pid, process));
+        process.start();
+        var info = Objects.requireNonNull(kernel.lookup(pid)).info();
+        emitAll(PROCESS_START_EVENT, List.of(info));
+    }
+
+    /** Start {@code program} as a new process, a child of {@code parent} (create and start in one). */
     int spawn(GraalProcess parent, String program, List<String> argv, String cwd, Map<String, String> environment,
               boolean newSession, boolean group, @Nullable Integer pgid,
               GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
@@ -505,11 +665,84 @@ public final class GraalJSMachine implements IMachine {
             throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
         }
         var pid = kernel.spawn(parent.pid, new Kernel.Spawn(argv, cwd, newSession, null, group, pgid, null));
-        kernel.start(pid);
-        var process = new GraalProcess(this, pid, parent.pid, program, argv, cwd, environment, out, err);
-        locked(() -> processes.put(pid, process));
-        process.start();
+        start(parent, pid, program, environment, null, out, err);
         return pid;
+    }
+
+    /** The events the machine emits itself, to every process listening (the ROM's on Rhino). */
+    static final String PROCESS_START_EVENT = "process_start";
+    static final String PROCESS_END_EVENT = "process_end";
+    static final String TTY_RELEASED_EVENT = "tty_released";
+
+    /** Queue {@code event} for every process listening to it. */
+    private void emitAll(String event, List<@Nullable Object> arguments) {
+        var tick = withLock(() -> {
+            var any = false;
+            for (var process : processes.values()) {
+                if (process.state == GraalProcess.State.ENDED || !process.listensTo(event)) continue;
+                process.queueLocked(new GraalProcess.Event(event, arguments));
+                any = true;
+            }
+            if (any) changed.signalAll();
+            return any && !gateOpen && !closed;
+        });
+        if (tick) environment.scheduleTick().run();
+    }
+
+    // ── Children and messages (internal/kernel) ─────────────────────────────────────
+
+    /** The statuses of {@code process}'s children it has not reaped yet; they are taken. */
+    List<ChildStatus> reap(GraalProcess process) {
+        return withLock(() -> {
+            var queue = statuses.get(process.pid);
+            if (queue == null || queue.isEmpty()) return List.of();
+            var taken = new ArrayList<>(queue);
+            queue.clear();
+            return taken;
+        });
+    }
+
+    /**
+     * Wait until a child of {@code process} changes state (the statuses, taken), or, with {@code pipes}, one of those
+     * pipes became readable (an empty list); {@code null} when a signal the process catches interrupted the wait.
+     */
+    MethodResult waitChild(GraalProcess process, java.util.Set<Integer> pipes) {
+        var wait = new OwnWait(process, OwnWait.Kind.CHILD, -1, pipes);
+        var ready = withLock(wait::readyLocked);
+        return ready != null ? ready : wait.park();
+    }
+
+    /** Send {@code data} (a plain copy) to the process {@code pid}'s mailbox. */
+    void send(GraalProcess from, int pid, @Nullable Object data) throws ScriptException {
+        var error = withLock(() -> {
+            var target = processes.get(pid);
+            if (target == null || target.state == GraalProcess.State.ENDED) return "ESRCH";
+            var box = mailboxes.computeIfAbsent(pid, p -> new ArrayDeque<>());
+            if (box.size() >= MAX_MESSAGES) return "EAGAIN";
+            box.add(new Message(from.pid, data));
+            return wake(target, OwnWait.Kind.MESSAGE, MESSAGE_EVENT) ? "tick" : null;
+        });
+        if ("tick".equals(error)) {
+            environment.scheduleTick().run();
+        } else if (error != null) {
+            throw new ScriptException("send " + error + (error.equals("ESRCH") ? ": no such process" : ": the mailbox is full"),
+                Map.of("code", error));
+        }
+    }
+
+    /** The next message of {@code process}, without waiting; {@code null} if there is none. */
+    @Nullable Message tryReceive(GraalProcess process) {
+        return withLock(() -> {
+            var box = mailboxes.get(process.pid);
+            return box == null ? null : box.poll();
+        });
+    }
+
+    /** Wait for the next message of {@code process} ({@code null} when a caught signal interrupted the wait). */
+    MethodResult receive(GraalProcess process) {
+        var wait = new OwnWait(process, OwnWait.Kind.MESSAGE, -1, java.util.Set.of());
+        var ready = withLock(wait::readyLocked);
+        return ready != null ? ready : wait.park();
     }
 
     /** {@code system.emit} to the listeners of other processes: each gets the converted arguments as an event. */
@@ -564,16 +797,12 @@ public final class GraalJSMachine implements IMachine {
 
     /** {@code waitpid(pid)} of {@code caller}: only its own children ({@code ECHILD} otherwise). */
     MethodResult waitpid(GraalProcess caller, int pid) throws ScriptException {
-        var status = withLock(() -> {
-            var entry = exited.get(pid);
-            if (entry == null || entry.ppid() != caller.pid) return null;
-            exited.remove(pid);
-            return entry.status();
-        });
-        if (status != null) return MethodResult.of(status);
+        var wait = new OwnWait(caller, OwnWait.Kind.EXIT, pid, java.util.Set.of());
+        var ready = withLock(wait::readyLocked);
+        if (ready != null) return ready;
         var child = kernel.lookup(pid);
         if (child == null || child.ppid() != caller.pid) throw new ScriptException("waitpid ECHILD", Map.of("code", "ECHILD"));
-        return MethodResult.pullEventRaw(EXIT_EVENT, new WaitCallback(pid));
+        return wait.park();
     }
 
     /** Send the root's output to {@code sink} (the GraalJS bios's console). */

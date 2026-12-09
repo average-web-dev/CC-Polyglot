@@ -19,8 +19,9 @@ import net.minecraft.world.level.storage.LevelResource
 import java.nio.file.Files
 
 /**
- * GraalJS in the real mod (Phase 18.2): a computer boots the GraalJS bios, which runs `/startup.js` as a process of its
- * own, over GraalJS's build of the ROM (Phase 18.4). Only registered with the tag `graaljs` (the `gametestGraal` run, which also sets `-Dcc-rhino.engine=graaljs`).
+ * GraalJS in the real mod: a computer boots GraalJS's build of the bios and ROM (Phase 18.4) into bash, where every
+ * command is a process with a context of its own (Phase 18.5). Only registered with the tag `graaljs` (the
+ * `gametestGraal` run, which also sets `-Dcc-rhino.engine=graaljs`).
  */
 class GraalJS_Test {
     @GameTestGenerator
@@ -32,16 +33,29 @@ class GraalJS_Test {
         )
     }
 
-    /** Place a computer with `startup` as its `/startup.js` and turn it on. */
-    private fun start(helper: GameTestHelper, startup: String): ServerComputer {
+    /** Place a computer with `program` as its `/program.js` and turn it on. */
+    private fun start(helper: GameTestHelper, program: String): ServerComputer {
         val pos = BlockPos(2, 2, 2)
         helper.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
         val computer = (helper.getBlockEntity<ComputerBlockEntity>(pos)).createServerComputer()
         val dir = helper.level.server.getWorldPath(LevelResource(CCRhinoAPI.MOD_ID)).resolve("computer/${computer.id}")
         Files.createDirectories(dir)
-        Files.writeString(dir.resolve("startup.js"), startup)
+        Files.writeString(dir.resolve("program.js"), program)
         computer.turnOn()
         return computer
+    }
+
+    /** Type `line` into the visible console and press Enter. */
+    private fun enter(computer: ServerComputer, line: String) {
+        val input = computer.createComputerInput()
+        for (c in line) input.charTyped(c.code.toByte())
+        input.keyDown(KEY_ENTER)
+        input.keyUp(KEY_ENTER)
+    }
+
+    private fun GameTestHelper.waitForText(computer: ServerComputer, text: String) {
+        val screen = screen(computer)
+        if (!screen.contains(text)) fail("Expected '$text' on the screen:\n$screen")
     }
 
     private fun boots(helper: GameTestHelper) = helper.sequence {
@@ -55,7 +69,7 @@ class GraalJS_Test {
                 import fs from 'internal/fs';
                 // GraalJS's build of the ROM (Phase 18.4): native ES modules; a ROM module's default import is its value.
                 import EventEmitter, { once } from 'events';
-                console.log('hello from startup.js on computer', getComputerID(), 'as process', process.pid);
+                console.log('hello from computer', getComputerID(), 'as process', process.pid > 0);
                 const romIsEsm = /^export /m.test(fs.readFileSync('/rom/lib/timers.js', 'utf8'));
                 console.log('rom is esm', romIsEsm, EventEmitter.once === once);
                 await new Promise(resolve => setTimeout(resolve, 50));
@@ -64,39 +78,34 @@ class GraalJS_Test {
                 """.trimIndent(),
             )
         }
-        thenWaitUntil {
-            val screen = screen(computer)
-            if (!screen.contains("/startup.js finished") && !screen.contains("rror")) helper.fail("Still booting:\n$screen")
-        }
+        thenWaitUntil { helper.waitForText(computer, "/ $") }
+        thenExecute { enter(computer, "/program.js; echo status $?") }
+        thenWaitUntil { helper.waitForText(computer, "status 7") }
         thenExecute {
-            val screen = screen(computer)
             for (expected in listOf(
-                "CC: Rhino on GraalJS",
-                "hello from startup.js on computer ${computer.id} as process 1",
+                "hello from computer ${computer.id} as process true",
                 "rom is esm true true",
                 "top-level await done true",
-                "/startup.js finished (exit code 7)",
             )) {
-                if (!screen.contains(expected)) helper.fail("Expected '$expected' on the screen:\n$screen")
+                helper.waitForText(computer, expected)
             }
         }
     }
 
-    /** The terminate button (Ctrl+C) interrupts `/startup.js`: SIGINT, exit code 130. */
+    /** The terminate button (Ctrl+C) interrupts a program: SIGINT, exit code 130. */
     private fun interrupt(helper: GameTestHelper) = helper.sequence {
         lateinit var computer: ServerComputer
-        thenExecute {
-            computer = start(helper, "console.log('running'); setInterval(() => {}, 1000);")
-        }
-        thenWaitUntil {
-            val screen = screen(computer)
-            if (!screen.contains("running")) helper.fail("Still booting:\n$screen")
-        }
+        thenExecute { computer = start(helper, "console.log('running'); setInterval(() => {}, 1000);") }
+        thenWaitUntil { helper.waitForText(computer, "/ $") }
+        thenExecute { enter(computer, "/program.js") }
+        thenWaitUntil { helper.waitForText(computer, "running") }
         thenExecute { computer.terminate() }
         thenWaitUntil {
-            val screen = screen(computer)
-            if (!screen.contains("/startup.js finished (exit code 130, SIGINT)")) helper.fail("Not interrupted:\n$screen")
+            val prompts = screen(computer).split("/ $").size - 1
+            if (prompts < 2) helper.fail("Not interrupted:\n${screen(computer)}")
         }
+        thenExecute { enter(computer, "echo status $?") }
+        thenWaitUntil { helper.waitForText(computer, "status 130") }
     }
 
     private fun screen(computer: ServerComputer): String {
@@ -106,5 +115,6 @@ class GraalJS_Test {
 
     companion object {
         const val TAG = "graaljs"
+        private const val KEY_ENTER = 257
     }
 }

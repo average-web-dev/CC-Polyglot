@@ -35,11 +35,11 @@ public final class MachineEngines {
     /** The directory of GraalJS's build of the bios and ROM (native ES modules, types stripped only; Phase 18.4). */
     public static final String GRAALJS_ROM = "js-graal";
 
-    /** The GraalJS machine with its own bios (until the ROM runs on GraalJS, Phase 18.5), over GraalJS's ROM. */
+    /** The GraalJS machine booting GraalJS's build of the bios and ROM (Phase 18.5). */
     private static final IMachine.Factory GRAALJS_FACTORY = new IMachine.Factory() {
         @Override
         public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-            return GraalJSLoader.createWithOwnBios(environment, bios);
+            return GraalJSLoader.create(environment, bios);
         }
 
         @Override
@@ -63,7 +63,6 @@ public final class MachineEngines {
             case RHINO -> {
                 return JSMachine::new;
             }
-            // Until the ROM runs on GraalJS (Phase 18.5), a computer boots the GraalJS bios instead of the ROM's.
             case GRAALJS -> {
                 return GRAALJS_FACTORY;
             }

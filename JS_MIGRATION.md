@@ -1796,24 +1796,50 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
   GraalJS too (Babel's helpers inlined), which GraalJS loads through its CommonJS face.
 
 ### 18.5 — ROM process model
-- [ ] `internal/tty` (jobs, process table, signals), `child_process`, `services`, bash job control and `system`
-  events become kernel calls.
-- [ ] `parallel` and `async.unwrap` are removed.
-- [ ] The blocking errors inside async code / native callbacks are removed (#38, the "cannot be used inside async
-  code" checks).
-- [ ] Programs mostly unchanged (sync APIs stay).
-- [ ] **`import()` instead of `require.uncached`** (18.3 built the mechanism):
-  - The job body is the runtime's `main` (it imports the program).
-  - The shell's program metadata (`internal/shell/metadata`) and the REPL import with a query (`?v=n`), so an edited
-    program is loaded afresh within the shell's process.
-  - The REPL's `import` / top-level `await` inputs run as ES modules.
-- [ ] **Top-level await** in programs and in ROM modules: a program's process lives until its import settles (18.3).
-  ROM modules on the start path should not await, since every importer waits for them.
-- [ ] The service manager's requests (`internal/services.request`, `internal/loop.post` with a function) become
-  messages to its process; a function run in the manager's thread runs as the root (18.3 audit).
-- [ ] **ROM and OS code use the `/promises` modules and `async` / `await` more** (requested by the user, 2026-12-08).
-  With native `async` on GraalJS, independent native calls should be started together and awaited with
-  `Promise.all`, instead of one blocking call after another.
+- [x] `internal/tty` (jobs, process table, signals), `child_process`, `services`, bash job control and `system`
+  events become kernel calls. On GraalJS a job is a kernel process with a context of its own: the parent creates it
+  (`internal/kernel.spawn`, as on Rhino) and starts it with `start(pid, { program: '/rom/os/process.js', env, data })`;
+  the child (`/rom/os/process`, `internal/tty.runChild`) builds its `Job` from `data` (its streams as descriptors:
+  native TTYs and pipes pass as handles, a file by path, `ignore`, any other stream through a pipe its parent copies
+  from) and imports the program. The parent's `Job` of a child is a handle: the machine reports its children's
+  state changes (`cc:child` event, `reap()`, blocking `waitChild(pipes?)`), so `wait` / `waitAll` / `waitForeground`
+  block in the kernel instead of a nested event loop. The child runs its own `'exit'` and signal listeners and
+  reports its own failure through hooks of the runtime (`internal/process.setHooks`: `exit`, `signal`, `uncaught`);
+  the parent restores the terminal and reports a signal that ended it. `process_start` / `process_end` /
+  `tty_released` are emitted by the machine. Rhino keeps its job threads unchanged (`GRAAL` in
+  `/rom/lib/internal/engine` picks the path; `internal/kernel.engine()`).
+- [x] `parallel` and `async.unwrap` are removed — on GraalJS: `internal/parallel` / `internal/async` are stand-ins of
+  the runtime whose `spawn` / `waitFor*` / `unwrap` throw `ERR_RHINO_ONLY` ("… is not available on GraalJS: use
+  promises (await) or a child process"); `async.run` works (a promise-driven generator). The ROM's users take
+  other paths there: `child_process.spawn` (`whenEnded`), `spawnSync` (reads its pipes itself between
+  `waitChild(pipes)` calls; `PipeHandle.notifyReadable`), the shell's `wait` (`waitOnce`), the services (async
+  manager), the REPL (awaits a promise result without blocking), `readline`'s blocking `question()` (reads a cooked
+  line with `readSync`). `wget`, `curl` and `gps` became `async main` on both engines. Rhino keeps both modules.
+- [x] The blocking errors inside async code / native callbacks are removed (#38): GraalJS has none (a host call may
+  block anywhere); Rhino keeps them until 18.7.
+- [x] Programs mostly unchanged (sync APIs stay).
+- [x] **`import()` instead of `require.uncached`**:
+  - [x] The job body is the runtime's `main`: it imports `/rom/os/process`, which imports the program
+    (`internal/process.importModule`, as the ROM is compiled for Rhino too, which cannot parse `import()`).
+  - [x] The shell's program metadata (`internal/shell/metadata`) — decided during the night run (2026-12-09), to
+    review: it stays synchronous (Tab completion is), through `require.uncached`, which on GraalJS evaluates a fresh
+    instance of the ES module (`importSync` with a fresh query). Its source check also finds `export const command`.
+  - [x] The REPL's top-level `await` (GraalJS): an input with a top-level `await` runs as the body of an async
+    function (`AsyncFunction`, still inside the REPL's scope), and the REPL awaits a promise result without blocking.
+  - [ ] The REPL's `import` declarations as inputs — open (use `await import('…')` or `require`).
+- [x] **Top-level await** in programs: the child's `import()` of the program holds a keep-alive handle until it
+  settles.
+- [x] The service manager's requests become messages: on GraalJS the manager runs in the root process (pid 0); other
+  processes send `{ service: { id, op, name } }` with `internal/kernel.send(0, …)` and block in `receive()` (or wait
+  for the `cc:message` event, `service/promises`); the root answers `{ serviceReply: id, ok, value | error }`.
+  `status` / `list` ask the root there (the state is its own). The manager's work (`startUnit`, `waitReady`,
+  `stopService`, `bootAsync`) is async on both engines (promises instead of nested loops); Rhino still runs it in the
+  manager's thread. The OS boots the services with `bootAsync` on GraalJS and starts the shells once it settled.
+- [ ] **ROM and OS code use the `/promises` modules and `async` / `await` more** — decided during the night run
+  (2026-12-09), to review: deferred to its own step. The listed call sites (`turtle_work` inventory scans,
+  `peripheral` / `/dev` discovery, `df` / `du` / `find`, network lookups) are synchronous helpers of synchronous
+  programs (`tunnel`, `excavate`, …); a `Promise.all` there needs the whole call chain async, on both engines, with a
+  gametest per program. Done so far: `wget`, `curl`, `gps` (`async main`).
   - Examples: inventory scans in `internal/turtle_work.ts` (`emptySlot`, `findItem`, `refuelFor`: all 16
     `getItemCount` / `getItemDetail` at once), `peripheral` / `/dev` discovery, `df` / `du` / `find` stats, and
     network lookups.
@@ -1824,6 +1850,34 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     dig → move → retry in `move()` / `clear()`; a queued move would still run after the dig before it failed.
     Pipelining needs a check of the results and a way back, or a native "abort the rest of the queue on failure".
   - Each conversion needs a test that the order and the failure handling stay the same.
+- [x] Leftovers of 18.2–18.4: `internal/kernel` on GraalJS has Rhino's functions (`signals()`, `info`, `list`,
+  `pids`, the setters, `catchSignal`, `foreground` / `setForeground`, `inUse`, `acceptsInput`, `handleSignals`, …;
+  `onSignal` / `onStateChange` / `setCloner` / `attach` / `exiting` stay Rhino's, as they serve a shared realm);
+  `internal/loop.postRoot` is not used on GraalJS (the manager is the root's own code).
+
+**Decided during the night run (2026-12-09), to review:**
+- A process's environment is its own on GraalJS: the parent hands the child a snapshot (`env.all()` plus the job's
+  own variables), and `process.env` changes stay in the process. On Rhino the `env` module is shared by all.
+- When a job ends, its children in its own session get SIGKILL (as on Rhino, where they are threads of the job); detached
+  children and those in another session live on. The ROM does it (`internal/tty`), not the kernel: a process that a
+  plain `internal/kernel.spawn` started outlives its parent.
+- Writing to a pipe whose reader closed it sends the writer SIGPIPE on GraalJS (as on Linux), not only in a shell
+  pipeline.
+- The runtime's own output of a child (an error before its streams exist) goes to the child's stdout / stderr when
+  they are a TTY or a pipe (`start(…, { stdout, stderr })`), else to the parent's.
+- `services.boot()` blocks and is Rhino's; GraalJS's root uses `bootAsync()`. A blocking `service.start()` & co. in
+  the root process of GraalJS throws (use `service/promises`).
+- Library functions that only wrap a promise with `unwrap` (`audio.playNote` & co., `gps.locate`, the sync `rednet`
+  functions) throw `ERR_RHINO_ONLY` on GraalJS; their `/promises` forms work.
+
+**Differences between the engines that remain (GraalJS vs. Rhino):**
+- A Ctrl+C typed while a GraalJS process runs JS without pause (an endless loop) interrupts it only through the
+  kernel's signal (the TTY in cooked mode); the REPL reads in raw mode, so it cannot stop such an input there.
+- `require` of an ES module that throws while evaluating: see 18.3 (open).
+- The REPL's `import` declarations and the `/promises` conversions above are open; top-level `await` in the REPL
+  is GraalJS only (Rhino has no native `async`).
+- Error locations: GraalJS's stack frames (`at f (/path:line:col)`) are parsed by `formatError` too; the messages of
+  engine errors differ (e.g. `TypeError: Cannot read property 'x' of undefined`).
 
 ### 18.6 — Limits, tests, docs
 - [ ] Resource limits mapped onto GraalJS options (some are experimental) and `CoreConfig`.

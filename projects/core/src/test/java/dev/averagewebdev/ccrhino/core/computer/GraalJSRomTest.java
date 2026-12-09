@@ -28,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A bare ROM module name gives the same object as its path; on GraalJS that is the default import, which is also what
  * {@code require} returns, as Babel's interop makes it on Rhino.
  *
- * <p>The ROM does not run on GraalJS yet: its {@code internal/kernel} lacks most of Rhino's (e.g. {@code signals()}, which
- * {@code internal/tty} calls while loading), so modules that fail while evaluating there (not while linking) are only
- * counted.
+ * <p>Since Phase 18.5 the ROM runs on GraalJS (a context per process): every module that loads on Rhino loads there
+ * too. {@code parallel} and {@code async} exist on GraalJS as stand-ins whose blocking functions say that they are not
+ * available.
  */
 class GraalJSRomTest {
     /** Lists the modules: {@code modules}, paths without {@code .js}. Hand-written JS: runs on Rhino too. */
@@ -112,18 +112,6 @@ class GraalJSRomTest {
         function loadBare(name) { return bare.get(name); }
         """;
 
-    /**
-     * GraalJS has no {@code internal/async} / {@code internal/parallel} (Phase 18.5 removes them from the ROM), which
-     * many ROM modules import. Stand-ins on {@code require.paths} let them load; loading calls none of their functions.
-     */
-    private static final String RHINO_ONLY_STAND_IN = """
-        module.exports = new Proxy({}, {
-            get: (target, key) => typeof key !== 'string' ? undefined : () => {
-                throw new Error('Rhino only until Phase 18.5: ' + key);
-            },
-        });
-        """;
-
     /** A link error: a missing module or export, or a syntax error. */
     private static final Pattern LINK_ERROR = Pattern.compile("^ERROR (SyntaxError|.*Cannot find module)");
 
@@ -133,10 +121,7 @@ class GraalJSRomTest {
         ComputerBootstrap.run(rhino, x -> {
         }, 60);
 
-        var graal = new MemoryMount().addFile("test.mjs", "require.paths.unshift('/stand-ins');\n" + MODULES + GRAALJS_LOADER + SHAPES);
-        for (var module : List.of("async", "parallel", "parallel/promises")) {
-            graal.addFile("stand-ins/internal/" + module + ".js", RHINO_ONLY_STAND_IN);
-        }
+        var graal = new MemoryMount().addFile("test.mjs", MODULES + GRAALJS_LOADER + SHAPES);
         ComputerBootstrap.runGraal(graal, 60);
 
         var expected = read(rhino);
@@ -144,7 +129,7 @@ class GraalJSRomTest {
         assertEquals(expected.keySet(), actual.keySet(), "the same modules");
 
         var loadedOnBoth = 0;
-        var notYetOnGraal = new ArrayList<String>();
+        var notOnGraal = new ArrayList<String>();
         for (var entry : expected.entrySet()) {
             var module = entry.getKey();
             var graalLine = actual.get(module);
@@ -153,15 +138,18 @@ class GraalJSRomTest {
                 assertTrue(graalLine.startsWith("ERROR"), module + " loads on GraalJS only: " + graalLine);
             } else if (graalLine.startsWith("ERROR")) {
                 assertFalse(LINK_ERROR.matcher(graalLine).find(), module + " does not link on GraalJS: " + graalLine);
-                notYetOnGraal.add(module + " " + graalLine);
+                notOnGraal.add(module + " " + graalLine);
             } else {
                 assertEquals(entry.getValue(), graalLine, module);
                 loadedOnBoth++;
             }
         }
-        assertTrue(loadedOnBoth >= 100, "ROM modules loaded on both engines: " + loadedOnBoth + "; not yet on GraalJS: " + notYetOnGraal);
-        // Modules whose value or lazy members changed shape for native ES modules (Phase 18.4).
-        for (var module : List.of("events", "timers", "timers/promises", "readline", "readline/promises", "util", "dns", "system", "peripheral", "rednet")) {
+        assertEquals(List.of(), notOnGraal, "ROM modules that load on Rhino but not on GraalJS");
+        assertTrue(loadedOnBoth >= 100, "ROM modules loaded on both engines: " + loadedOnBoth);
+        // Modules whose value or lazy members changed shape for native ES modules (Phase 18.4), and the process model's
+        // (Phase 18.5).
+        for (var module : List.of("events", "timers", "timers/promises", "readline", "readline/promises", "util", "dns", "system",
+            "peripheral", "rednet", "internal/tty", "child_process", "process", "internal/services", "service", "parallel", "async")) {
             assertFalse(actual.get("/rom/lib/" + module).startsWith("ERROR"), module + " loads on GraalJS: " + actual.get("/rom/lib/" + module));
         }
     }

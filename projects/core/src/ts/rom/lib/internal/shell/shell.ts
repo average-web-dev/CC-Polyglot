@@ -17,7 +17,6 @@ import system from 'system';
 import * as tty from '/rom/lib/internal/tty';
 import { createPipe, fileInput, FileWriteStream, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
-import { unwrap } from 'async';
 import { commandLines, parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
 import { expandAssignment, expandWord } from '/rom/lib/internal/shell/expand';
 import { builtins, type Io } from '/rom/lib/internal/shell/builtins';
@@ -500,10 +499,10 @@ export class Shell {
             }
             while (!interrupted && this.stateOf(entry) === 'running') {
                 let live = entry.jobs.filter((job) => job.result === undefined);
-                unwrap(new Promise<void>((resolve) => {
-                    this.interruptWait = () => { interrupted = true; resolve(); };
-                    for (let job of live) job.watchers.push(resolve);
-                }));
+                let wake: (() => void) | null = null;
+                // Ctrl+C (the shell's SIGINT listener) ends the wait.
+                this.interruptWait = () => { interrupted = true; wake?.(); };
+                tty.waitOnce(live, (fn) => { wake = fn; });
                 this.interruptWait = null;
             }
             if (interrupted) return signalExitCode(system.Signal.SIGINT);

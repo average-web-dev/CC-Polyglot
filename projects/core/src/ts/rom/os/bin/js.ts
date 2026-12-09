@@ -27,6 +27,7 @@ import util from 'util';
 import { Key } from '/rom/lib/tty';
 import { resolve } from '/rom/lib/resolve';
 import { Repl, isIncomplete } from '/rom/lib/internal/repl';
+import { GRAAL } from '/rom/lib/internal/engine';
 
 export const command = util.defineCommand({
     name: 'js',
@@ -161,9 +162,49 @@ export function main(argv: string[]): void {
         return requested ? { interrupted: true } : outcome;
     };
 
-    let runInput = (code: string) => {
+    /**
+     * GraalJS: run an input; a promise result is waited for without blocking (the process cannot wait in a nested event
+     * loop), and Ctrl+C stops the waiting. `done` gets the outcome.
+     */
+    let evaluateLater = (code: string, done: (outcome: Outcome) => void) => {
+        let value: unknown;
+        try {
+            value = repl.run(code);
+        } catch (error) {
+            done({ error });
+            return;
+        }
+        if (!isThenable(value)) {
+            done({ value });
+            return;
+        }
+        let finished = false;
+        let finish = (outcome: Outcome) => {
+            if (finished) return;
+            finished = true;
+            interrupt = undefined;
+            done(outcome);
+        };
+        interrupt = () => finish({ interrupted: true });
+        value.then((result: unknown) => finish({ value: result }), (error: unknown) => finish({ error }));
+    };
+
+    /** Run an input and show its outcome, then `next()`. */
+    let runInput = (code: string, next: () => void) => {
         session.push(code);
-        let outcome = evaluate(code);
+        if (GRAAL) {
+            evaluateLater(code, (outcome) => {
+                report(outcome);
+                next();
+                drain();
+            });
+            return;
+        }
+        report(evaluate(code));
+        next();
+    };
+
+    let report = (outcome: Outcome) => {
         if ('value' in outcome) {
             repl.scope._ = outcome.value;
             console.log(show(outcome.value));
@@ -204,8 +245,8 @@ export function main(argv: string[]): void {
                     console.error(`Failed to load: ${file}: ${error?.message ?? error}`);
                     break;
                 }
-                runInput(code.replace(/\n+$/, ''));
-                break;
+                runInput(code.replace(/\n+$/, ''), prompt);
+                return;
             }
             case '.save':
                 if (file === '') {
@@ -241,8 +282,13 @@ export function main(argv: string[]): void {
 
         let code = buffer;
         buffer = '';
-        runInput(code);
-        prompt();
+        runInput(code, prompt);
+    };
+
+    /** Handle the lines typed while an input ran (GraalJS: once it is done). */
+    let drain = () => {
+        while (pending.length > 0 && interrupt === undefined) handleLine(pending.shift()!);
+        if (exitAfterRun && interrupt === undefined) process.exit();
     };
 
     rl.on('line', (line: string) => {
@@ -252,8 +298,7 @@ export function main(argv: string[]): void {
             return;
         }
         handleLine(line);
-        while (pending.length > 0) handleLine(pending.shift()!);
-        if (exitAfterRun) process.exit();
+        drain();
     });
 
     rl.on('SIGINT', () => {
@@ -280,6 +325,6 @@ export function main(argv: string[]): void {
         exitAfterRun = true;
     });
 
-    console.log(`Welcome to the JavaScript REPL (Rhino). Type ".help" for more information.`);
+    console.log(`Welcome to the JavaScript REPL (${GRAAL ? 'GraalJS' : 'Rhino'}). Type ".help" for more information.`);
     prompt();
 }

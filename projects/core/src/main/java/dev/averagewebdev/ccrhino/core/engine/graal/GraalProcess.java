@@ -86,7 +86,7 @@ final class GraalProcess implements ProcessRuntime {
     }
 
     /** Why a parked host call stopped waiting. */
-    private enum Wake { DONE, EVENT, CLOSE, SIGNAL }
+    private enum Wake { DONE, EVENT, CLOSE, SIGNAL, INTERRUPT }
 
     /** How many events a process inside a host call remembers for the operation it is about to park. */
     private static final int MAX_MISSED = 64;
@@ -120,6 +120,8 @@ final class GraalProcess implements ProcessRuntime {
     private final List<String> argv;
     private final String cwd;
     private final Map<String, String> environment;
+    /** What its parent gave it to start with ({@code internal/kernel.startData}): plain Java values and handles. */
+    private final @Nullable Object data;
     Sink out;
     Sink err;
     private final Thread thread;
@@ -171,6 +173,13 @@ final class GraalProcess implements ProcessRuntime {
         GraalJSMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
         Map<String, String> environment, Sink out, Sink err
     ) {
+        this(machine, pid, ppid, program, argv, cwd, environment, out, err, null);
+    }
+
+    GraalProcess(
+        GraalJSMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
+        Map<String, String> environment, Sink out, Sink err, @Nullable Object data
+    ) {
         this.machine = machine;
         this.pid = pid;
         this.ppid = ppid;
@@ -178,6 +187,7 @@ final class GraalProcess implements ProcessRuntime {
         this.argv = List.copyOf(argv);
         this.cwd = cwd;
         this.environment = Map.copyOf(environment);
+        this.data = data;
         this.out = out;
         this.err = err;
         guest = machine.newGuest(this);
@@ -368,11 +378,13 @@ final class GraalProcess implements ProcessRuntime {
 
     /** The process failed (exit code 1), or, for the root, the computer. */
     private void fail(String message) {
+        // An empty message: the runtime reported the failure itself (the ROM writes it to the program's stderr), and
+        // for the root (the OS) that is all: the computer goes on.
         if (isRoot()) {
-            machine.fail(message);
+            if (!message.isEmpty()) machine.fail(message);
             return;
         }
-        err.write(message + "\n");
+        if (!message.isEmpty()) err.write(message + "\n");
         machine.locked(() -> {
             if (endCode == null) endCode = 1;
         });
@@ -451,6 +463,9 @@ final class GraalProcess implements ProcessRuntime {
      */
     @Nullable Object @Nullable [] park(MethodResult result, String name) throws ScriptException {
         var operation = new GraalJSMachine.Operation(this, result, -1);
+        // A wait of the process for its own children or messages ends early when a signal it catches comes (EINTR):
+        // its listeners run here, and the call returns null.
+        var interruptible = result.getCallback() instanceof GraalJSMachine.OwnWait wait && wait.interruptible();
         machine.register(operation);
         releasePermit();
         while (true) {
@@ -459,7 +474,8 @@ final class GraalProcess implements ProcessRuntime {
                 if (!stopped && machine.gateOpen()) {
                     Wake ready = terminating != null ? Wake.SIGNAL
                         : operation.done ? Wake.DONE
-                        : operation.event != null ? Wake.EVENT : null;
+                        : operation.event != null ? Wake.EVENT
+                        : interruptible && tasks.stream().anyMatch(SignalTask.class::isInstance) ? Wake.INTERRUPT : null;
                     if (ready != null) {
                         state = State.WAITING;
                         parked = null;
@@ -491,6 +507,23 @@ final class GraalProcess implements ProcessRuntime {
                 case CLOSE -> {
                     machine.unregister(operation);
                     exitFromInside();
+                }
+                case INTERRUPT -> {
+                    machine.unregister(operation);
+                    var signals = machine.withLock(() -> {
+                        var taken = new ArrayList<Signal>();
+                        for (var it = tasks.iterator(); it.hasNext(); ) {
+                            if (it.next() instanceof SignalTask task) {
+                                taken.add(task.signal());
+                                it.remove();
+                            }
+                        }
+                        state = State.RUNNING;
+                        return taken;
+                    });
+                    acquirePermit();
+                    for (var signal : signals) guest.signal(signal);
+                    return new Object[]{ null };
                 }
                 case SIGNAL -> {
                     machine.unregister(operation);
@@ -531,6 +564,10 @@ final class GraalProcess implements ProcessRuntime {
 
     Map<String, String> environment() {
         return environment;
+    }
+
+    @Nullable Object data() {
+        return data;
     }
 
     /** Queue a task (from any thread). */

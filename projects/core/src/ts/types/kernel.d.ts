@@ -42,14 +42,44 @@ interface KernelSignalInfo {
     catchable: boolean;
 }
 
+/** How a child process changed (GraalJS: `reap`, `waitChild`). */
+interface KernelChildStatus {
+    pid: number;
+    state: 'exited' | 'stopped' | 'continued';
+    /** The exit code ('exited'). */
+    code: number;
+    /** The signal that ended it ('exited'), if one did. */
+    signal?: SignalName;
+}
+
+/** What starts a created process on GraalJS (a context of its own): the program and what it is handed. */
+interface KernelStartOptions {
+    /** The module to run (its exported main(args, cwd) is called). */
+    program: string;
+    /** Its environment variables. */
+    env?: Record<string, string>;
+    /** Data for it (`startData()`): structured-clonable, native handles (TTYs, pipes) included. */
+    data?: unknown;
+    /** Where its runtime's own output goes (an error before its program set up its streams); default: the caller's. */
+    stdout?: PipeHandle | 'inherit' | 'ignore';
+    stderr?: PipeHandle | 'inherit' | 'ignore';
+}
+
 interface KernelModule {
+    /** The engine: Rhino runs every process in one context, GraalJS each in a context of its own (Phase 18.5). */
+    engine(): 'rhino' | 'graaljs';
+    /** Whether the process catches `signal`. */
+    catches(pid: number, signal: KernelSignal): boolean;
     /**
      * Create a process as a child of the calling process (not started: not listed, cannot be signalled). Returns what
      * it is (its pid, group, session, controlling TTY).
      */
     spawn(options: KernelSpawnOptions): ProcessInfo;
-    /** The process starts: it is in the table from now on. Returns false for an unknown pid. */
-    start(pid: number): boolean;
+    /**
+     * The process starts: it is in the table from now on. Returns false for an unknown pid. On GraalJS it runs
+     * `options.program` in a context of its own (required there).
+     */
+    start(pid: number, options?: KernelStartOptions): boolean;
     /** The calling process (0: the root). */
     self(): number;
     /**
@@ -107,7 +137,49 @@ interface KernelModule {
     signals(): KernelSignalInfo[];
     /** The signal an error ended a process with, or undefined. */
     signalOf(error: unknown): SignalName | undefined;
+
+    // GraalJS only (Phase 18.5): a process of a context of its own talks to its children through the kernel.
+
+    /** The calling process's pid. */
+    pid(): number;
+    /** What the parent passed to `start` as `data`. */
+    startData(): unknown;
+    /** The state changes of the calling process's children since the last call (the `cc:child` event says when). */
+    reap(): KernelChildStatus[];
+    /**
+     * Block until a child changed (its statuses), one of the native pipes `pipes` became readable (`[]`; ask with
+     * `notifyReadable` first), or a signal ran a listener (`null`).
+     */
+    waitChild(pipes?: number[]): KernelChildStatus[] | null;
+    /** Block until the child `pid` ended. */
+    waitpid(pid: number): { code: number; signal?: SignalName };
+    /** Send a structured clone of `data` to the process `pid` (its `cc:message` event says when). */
+    send(pid: number, data: unknown): void;
+    /** The next message, waiting for one. */
+    receive(): { from: number; data: unknown };
+    /** The next message, or null. */
+    tryReceive(): { from: number; data: unknown } | null;
 }
+
+/** GraalJS's hooks of the ROM into its runtime: a process's end, its signals, its uncaught errors. */
+interface InternalProcessModule {
+    setHooks(hooks: {
+        /** The process ends with `code` (undefined: its natural end): run the 'exit' listeners, return the final code. */
+        exit?: (code: number | undefined) => number;
+        /** A signal it catches. */
+        signal?: (name: SignalName, number: number) => void;
+        /** An uncaught error: report it (the process then ends with code 1; the root goes on). */
+        uncaught?: (error: unknown) => void;
+    }): void;
+    /** End the process now with `code` (Node's process.exit). */
+    exit(code: number | undefined): never;
+    /** Report `error` as uncaught. */
+    fail(error: unknown): void;
+    /** import() the module at the absolute path `path`. */
+    importModule(path: string): Promise<unknown>;
+}
+
+declare module "internal/process" { const process: InternalProcessModule; export = process; }
 
 /** Meant for ROM library code (`/rom/lib`); programs use the public modules. */
 declare function require(id: "internal/kernel"): KernelModule;

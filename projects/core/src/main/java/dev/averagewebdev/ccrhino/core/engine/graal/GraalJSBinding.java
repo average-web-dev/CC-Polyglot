@@ -211,7 +211,11 @@ final class GraalJSBinding implements GuestRuntime {
     // ── Modules ─────────────────────────────────────────────────────────────────────
 
     /** The modules runtime.js implements itself. */
-    private static final Set<String> ENGINE_MODULES = Set.of("internal/events", "internal/events/promises", "internal/loop");
+    private static final Set<String> ENGINE_MODULES = Set.of(
+        "internal/events", "internal/events/promises", "internal/loop", "internal/process",
+        // Rhino's green threads and nested loops: stand-ins that say they are not available (Phase 18.5).
+        "internal/parallel", "internal/parallel/promises", "internal/async"
+    );
 
     private boolean isNative(String id) {
         return machine.isNativeModule(id) || ENGINE_MODULES.contains(id);
@@ -483,7 +487,9 @@ final class GraalJSBinding implements GuestRuntime {
             return null;
         }));
         host.put("uncaught", fn(args -> {
-            process.reportFailure(() -> describe(args[0]));
+            // Quiet: the ROM reported it on the program's stderr (internal/process hooks).
+            var quiet = args.length > 1 && args[1].isBoolean() && args[1].asBoolean();
+            process.reportFailure(() -> quiet ? "" : describe(args[0]));
             return null;
         }));
         host.put("unhandled", fn(args -> {

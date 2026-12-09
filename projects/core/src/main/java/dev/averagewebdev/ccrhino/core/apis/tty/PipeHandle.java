@@ -132,6 +132,18 @@ public final class PipeHandle {
     }
 
     /**
+     * Queue a {@code pipe_readable} event for this pipe once something can be read, without waiting. Returns false (and
+     * queues nothing) if something can be read already. Lets one wait cover several pipes (GraalJS's
+     * {@code internal/kernel.waitChild}).
+     *
+     * @return Whether an event will follow.
+     */
+    @ScriptFunction
+    public boolean notifyReadable() {
+        return pipe.await(() -> queue.accept(new CoreEvents.PipeReadable(pipe.id())));
+    }
+
+    /**
      * Tell the pipe that the {@code pipe_data} event it pushed last has been handled, so it pushes the next one. A
      * flowing pipe has one event outstanding at a time: while its reader falls behind, the pipe fills up and its writer
      * is held back.

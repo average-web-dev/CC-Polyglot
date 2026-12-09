@@ -571,7 +571,7 @@ export class PipeWriteStream extends WritableBase {
 }
 
 /** A writable stream that drops what is written (stdout 'ignore'). */
-class NullWriteStream extends WritableBase {
+export class NullWriteStream extends WritableBase {
     protected writeChunk(_data: string | ArrayBufferView): void {
         // Discarded.
     }
@@ -605,6 +605,8 @@ function byteLength(data: string | ArrayBufferView): number {
 /** A file as a writable stream (`>`, `>>`, a service's log): each write goes to the file at once. */
 export class FileWriteStream extends WritableBase {
     readonly path: string;
+    /** The size it rotates at (undefined: none). */
+    readonly maxSize: number | undefined;
     #maxSize: number;
     #size = 0;
 
@@ -612,6 +614,7 @@ export class FileWriteStream extends WritableBase {
         super(fd);
         this.path = path;
         this.#maxSize = options.maxSize ?? Infinity;
+        this.maxSize = options.maxSize;
         if (options.flags === 'w' || !fs.existsSync(path)) {
             fs.writeFileSync(path, '');
         } else {
