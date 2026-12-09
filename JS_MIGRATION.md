@@ -1932,8 +1932,9 @@ Rhino stays the default engine until 18.7, so its build stays as it was; GraalJS
     builtins, not frozen) with guards that throw the engine's `RangeError: Invalid string length`. `toString`: a value
     within ±2 ** (limit − 2) cannot be too long in any radix and goes straight to the builtin (one shift); above that,
     the bit length (shifts) gives a lower bound of the digit count, which throws before converting when it is past the
-    limit, and the result's length is checked in the narrow band left. `toLocaleString` checks the result (grouping,
-    options). The limit comes from the host (`stringLengthLimit`, `CoreConfig.jsMaxStringLength`). Not covered:
+    limit, and the result's length is checked in the narrow band left. `toLocaleString` without options writes every
+    decimal digit, so it uses the same bound before ICU formats (which takes seconds for 100 000 digits); with options
+    (e.g. `notation: 'compact'`) it formats, and every result is checked. The limit comes from the host (`stringLengthLimit`, `CoreConfig.jsMaxStringLength`). Not covered:
     conversions that never call a JS function — `String(big)`, `new String(big)`, property keys, `[big].join()` of one
     element, `Symbol(big)`, `encodeURIComponent(big)`, `Intl.NumberFormat#format` — still give a string past the limit
     that throws at the next concatenation; its size stays proportional to the BigInt (at most one character per bit).

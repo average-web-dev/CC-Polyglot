@@ -80,32 +80,47 @@
             return high;
         };
 
+        /** Whether `value` outside ±2 ** safeBits surely has more than maxLength characters in `radix` (2–36). */
+        const surelyTooLong = (value, radix) => {
+            const sign = value < 0n ? 1 : 0;
+            // |value| >= 2 ** (bits - 1), so it has at least this many digits; the margin absorbs rounding.
+            return floor((bitLength(sign ? -value : value, maxLength - 2) - 1) / log2(radix)) + 1 + sign > maxLength + 1;
+        };
+
+        /** The BigInt behind `self`, or null when it is none. */
+        const thisBigInt = self => {
+            if (typeof self === 'bigint') return self;
+            try {
+                return apply(bigIntValueOf, self, []);
+            } catch {
+                return null;
+            }
+        };
+
         const methods = {
             toString() {
-                let value = this;
-                if (typeof value !== 'bigint') {
-                    try {
-                        value = apply(bigIntValueOf, this, []);
-                    } catch {
-                        // Not a BigInt: the builtin throws its own TypeError.
-                        return apply(bigIntToString, this, arguments);
-                    }
-                }
+                const value = thisBigInt(this);
+                // Not a BigInt: the builtin throws its own TypeError.
+                if (value === null) return apply(bigIntToString, this, arguments);
                 const high = value >> safeBits;
                 if (high === 0n || high === -1n) return apply(bigIntToString, value, arguments);
 
                 const radix = arguments[0] === undefined ? 10 : trunc(+arguments[0]);
-                const sign = value < 0n ? 1 : 0;
-                if (radix >= 2 && radix <= 36) {
-                    // |value| >= 2 ** (bits - 1), so it has at least this many digits; the margin absorbs rounding.
-                    const fewest = floor((bitLength(sign ? -value : value, maxLength - 2) - 1) / log2(radix)) + 1 + sign;
-                    if (fewest > maxLength + 1) throw invalidLength();
-                }
+                if (radix >= 2 && radix <= 36 && surelyTooLong(value, radix)) throw invalidLength();
                 const text = apply(bigIntToString, value, [radix]);
                 if (text.length > maxLength) throw invalidLength();
                 return text;
             },
             toLocaleString() {
+                // Without options every decimal digit is written, so a value with too many fails before ICU formats it
+                // (seconds for 100 000 digits). Options may ask for a short notation: those are formatted and checked.
+                if (arguments[1] === undefined) {
+                    const value = thisBigInt(this);
+                    if (value !== null) {
+                        const high = value >> safeBits;
+                        if (high !== 0n && high !== -1n && surelyTooLong(value, 10)) throw invalidLength();
+                    }
+                }
                 const text = apply(bigIntToLocaleString, this, arguments);
                 if (text.length > maxLength) throw invalidLength();
                 return text;
