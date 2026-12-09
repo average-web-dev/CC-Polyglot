@@ -10,7 +10,7 @@
 // Differences from Node: console.table draws its borders with ASCII characters (the terminal font has no box-drawing
 // characters); inspected values break lines at the terminal width rather than at 80 columns; there is no colour mode.
 
-import * as util from '/rom/lib/util';
+import * as util from '/rom/lib/internal/util/inspect';
 import proc from 'process';
 import { callable } from '/rom/lib/internal/callable';
 import { CSI } from '/rom/lib/internal/csi';

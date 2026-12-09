@@ -18,7 +18,7 @@
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import * as tty from '/rom/lib/tty';
 import { decodeInput, InputType, isModifierKey, Key } from '/rom/lib/internal/keys';
-import * as util from '/rom/lib/util';
+import * as util from '/rom/lib/internal/util/inspect';
 import { callable } from '/rom/lib/internal/callable';
 import asyncMod from 'async';
 import { GRAAL } from '/rom/lib/internal/engine';

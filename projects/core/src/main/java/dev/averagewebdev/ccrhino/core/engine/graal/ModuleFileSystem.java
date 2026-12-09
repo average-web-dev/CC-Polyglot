@@ -9,6 +9,7 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -182,12 +184,14 @@ final class ModuleFileSystem implements org.graalvm.polyglot.io.FileSystem {
         if (resolver.generated(name) != null) return Kind.FILE;
         var fileSystem = this.fileSystem;
         if (fileSystem == null) return name.isEmpty() ? Kind.DIRECTORY : null;
-        try {
-            if (!fileSystem.exists(name)) return null;
-            return fileSystem.isDir(name) ? Kind.DIRECTORY : Kind.FILE;
-        } catch (FileSystemException e) {
-            return null;
-        }
+        return RomCache.get(fileSystem, name, "kind", () -> {
+            try {
+                if (!fileSystem.exists(name)) return null;
+                return fileSystem.isDir(name) ? Kind.DIRECTORY : Kind.FILE;
+            } catch (FileSystemException e) {
+                return null;
+            }
+        });
     }
 
     @Override
@@ -211,7 +215,18 @@ final class ModuleFileSystem implements org.graalvm.polyglot.io.FileSystem {
         var name = target.computerPath();
         var source = resolver.generated(name);
         if (source != null) return source.getBytes(StandardCharsets.UTF_8);
-        return resolver.source(name, readFile(target));
+        try {
+            var bytes = RomCache.get(fileSystem, name, "source", () -> {
+                try {
+                    return resolver.source(name, readFile(target));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            return Objects.requireNonNull(bytes);
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
 
     private byte[] readFile(ModulePath path) throws IOException {

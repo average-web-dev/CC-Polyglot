@@ -170,10 +170,12 @@ JDK; verified):
 | heap per process with its prelude | 970 KiB | 117 KiB | 117 KiB |
 | cold start: JVM → first result | 599 | 1 376 | 1 548 |
 
-In the mod (`GraalJSStartBenchmark`, stock JDK 25, interpreter only, Phase 18.6): a process starts in about 3 ms
-without modules and retains about 100 KiB while alive (174 KiB with 16 ROM modules in Phase 18.3); one that loads a
-large part of the ROM through its imports takes about 42 ms to start. See [Writing fast programs](fast_programs.md)
-for what that means for programs.
+In the mod (`GraalJSStartBenchmark` and `ProgramStartBenchmark`, `CC_RHINO_BENCHMARK=1`, stock JDK 25, interpreter
+only, Phase 18.6): a process starts in about 2.5 ms without modules and retains about 100 KiB while alive; one that
+imports `path`, `events`, `util`, `os`, `config`, `term` & co. starts in 5.5–7 ms (42 ms before the ROM's start path
+and the module loader's ROM cache were fixed) and retains about 300 KiB. A program typed into bash takes 14–17 ms from
+the shell to its end (Rhino: 2.5 ms). Pass `-PnoCoverage` to Gradle when measuring: the coverage agent slows class
+loading down. See [Writing fast programs](fast_programs.md) for what that means for programs.
 
 The JIT costs background CPU while it compiles (109 s of compiler threads in the benchmark's workloads JVM, 14 s in the
 tick JVM), and steady state is reached after 1–2 s of a workload.

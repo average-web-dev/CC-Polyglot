@@ -98,6 +98,19 @@ cwd = '/';
 eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
 eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
 
+// ── import declarations (Rhino: through require; GraalJS: GraalJSShellTest) ─────────────────────────────────────────
+
+fs.writeFileSync('/work/named.js', 'exports.x = 1; exports.y = 2;\n');
+cwd = '/work';
+eq(repl.run('import answer from "./answer"; answer'), 42, 'a default import of CommonJS is module.exports');
+eq(repl.run('import { x, y as why } from "./named.js"\nx + why'), 3, 'named imports, renamed');
+eq(repl.run('import * as named from "./named.js"; named.y'), 2, 'a namespace import');
+eq(repl.run('import def, { x as ex } from "./named.js"; def.x + ex'), 2, 'default and named together');
+eq(repl.run('import "./answer"'), undefined, 'a side-effect import');
+eq(typeof repl.run("import { readFileSync } from 'fs'; readFileSync"), 'function', 'a module on require.paths');
+eq(repl.scope.why, 2, 'imported names land in the scope');
+cwd = '/';
+
 // The REPL's require is the root one; it finds the native modules like every require (Phase 18.3 dropped #78).
 eq(repl.run('require("internal/fs")') === requireInternal('internal/fs'), true, 'require');
 eq(repl.run('require.resolve("internal/fs")'), 'internal/fs', 'resolve');

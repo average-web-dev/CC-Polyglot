@@ -147,6 +147,7 @@ public class ComputerBootstrap {
 
         setup.accept(computer);
 
+        var failed = false;
         try {
             computer.turnOn();
             var everOn = false;
@@ -196,9 +197,17 @@ public class ComputerBootstrap {
             }
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
+        } catch (AssertionError e) {
+            failed = true;
+            throw e;
         } finally {
             try {
+                // A computer that was still running (a failed test) may take longer to stop; its failure is the one to
+                // report.
                 context.ensureClosed(1, TimeUnit.SECONDS);
+            } catch (IllegalStateException e) {
+                if (!failed) throw e;
+                LOG.warn("The computer did not stop after the failed test", e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }

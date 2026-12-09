@@ -182,10 +182,16 @@ tasks.javadoc {
 
 tasks.test {
     finalizedBy("jacocoTestReport")
+    // Benchmarks measure without the coverage agent, which instruments every class as it loads: -PnoCoverage.
+    if (project.hasProperty("noCoverage")) {
+        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) { isEnabled = false }
+    }
 
     useJUnitPlatform()
     testLogging {
         events("skipped", "failed")
+        // CI keeps no test reports: the failure's message and stack trace belong in the log.
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
 

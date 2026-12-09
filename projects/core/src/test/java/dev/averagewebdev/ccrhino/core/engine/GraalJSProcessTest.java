@@ -502,6 +502,23 @@ class GraalJSProcessTest {
     }
 
     @Test
+    void events_no_other_process_listens_to_are_not_copied() throws Exception {
+        mount.addFile("child.js", """
+            const events = require('internal/events');
+            const fn = () => 1;
+            events.on('local', v => require('probe').record('own listener got the same: ' + (v === fn)));
+            require('probe').record('had listeners: ' + events.emit('local', fn));
+            require('probe').record('nobody: ' + events.emit('nobody', fn));
+            """);
+        boot(SPAWN + """
+            require('internal/events').on('other', () => {});
+            run('/child.js');
+            """);
+        run(1);
+        assertEquals(List.of("own listener got the same: true", "had listeners: true", "nobody: false", "exit 0"), rec.values);
+    }
+
+    @Test
     void events_emitted_for_other_processes_are_copies() throws Exception {
         mount.addFile("child.js", """
             const events = require('internal/events');

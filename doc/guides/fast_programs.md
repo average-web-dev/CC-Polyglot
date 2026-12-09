@@ -43,27 +43,31 @@ modules it imports.
 
 | | Start (median) | p95 |
 |---|---|---|
-| no modules | 3.1 ms | 5 ms |
-| `path`, `events`, `geometry`, `color`, `util`, `os`, `config`, `term` and everything they import | 42 ms | 45–49 ms |
+| no modules | 2.4 ms | 4 ms |
+| `path`, `events`, `geometry`, `color`, `util`, `os`, `config`, `term` and everything they import | 5.5–7 ms | 7–13 ms |
+| a program of 4000 functions | 3.9 ms | 7 ms |
+| a program typed into bash (the launcher sets up `process`, `console` and the job's streams) | 14–17 ms | |
 
-ES module imports are not lazy: importing `util` loads every module `util` imports, and so on, which today is a large
-part of the ROM (Phase 18.5 works on a smaller start path; with CommonJS in Phase 18.3, 16 modules took 7–8 ms). The
-parsed ROM code is shared between processes; what a start costs is running the module bodies again, in a fresh context.
-So:
+The parsed code of the ROM and of your programs is shared between processes, and what the loader learnt about the
+ROM's files is kept; what a start costs is running the module bodies again, in a fresh context (Phase 18.6; before, the
+same 8 modules took 42 ms). Rhino starts a program in bash in about 2.5 ms, as it needs no new context. ES module
+imports are not lazy: importing `util` loads every module `util` imports, and so on. So:
 
 - **Keep programs running** instead of starting them again and again. A loop that calls `execSync('ls')` a hundred times
   starts a hundred processes; reading the directory with `fs.readdirSync` does the same work in one.
 - **Import what you need, where you need it.** Every module your program imports — and every module those import — runs
   its top-level code at each start. A rarely used part can be loaded on demand with `await import('./helper.js')`.
 - **Keep module top levels cheap**: define functions and constants; do work when a function is called.
+- **Avoid thousands of exports in one module** that CommonJS code `require`s: building its namespace takes GraalJS time
+  that grows with the square of the number of exports (4000 exports: 45 ms; a hundred: nothing to notice).
 
 A computer runs at most `max_processes` processes at once (server config, default 64). Starting one more fails with
 `EAGAIN`.
 
 ## Memory per process
 
-A live process without modules retains about **100 KiB**; with ROM modules it was 174 KiB for 16 CommonJS modules in
-Phase 18.3 (a Rhino context cost 970 KiB). Its own data comes on top. There is no hard heap limit per process; if the server runs out of heap, a
+A live process without modules retains about **100 KiB**; with the ROM modules above about 300 KiB (a Rhino context
+cost 970 KiB). Its own data comes on top. There is no hard heap limit per process; if the server runs out of heap, a
 best-effort guard ends the process that allocated the most in the last seconds. Strings, buffers and argument lists have
 hard limits (32 Mi characters, 64 MiB, 500,000 arguments by default); going over them throws a `RangeError` you can
 catch.
@@ -72,15 +76,16 @@ catch.
 
 Nothing is shared between processes: an event sent with `system.emit` (on GraalJS `internal/events.emit`) reaches
 listeners in other processes as a **copy** — converted through the host for each listening process, as a structured
-clone. Listeners in the emitting process get the arguments themselves, but on GraalJS the copy is made at every `emit`
-(before any listener runs, so that a value that cannot be copied fails at the sender), so an emit costs about the same
-either way. Functions cannot be sent (`DataCloneError`). Binary data travels as a copy of its bytes.
+clone. Listeners in the emitting process get the arguments themselves. The copies are made at the `emit` when another
+process listens (before any listener runs, so that a value that cannot be copied fails at the sender); an event only
+the emitting process listens to costs no copy. Functions cannot be sent (`DataCloneError`). Binary data travels as a
+copy of its bytes.
 
 | `emit` of … | same process | another process |
 |---|---|---|
-| a small object (`{ a: 1, b: 'two' }`) | 45 µs | 60–70 µs |
-| a 1 KiB object (a 1000-character string and 50 numbers) | 0.6–0.7 ms | 0.8–0.9 ms |
-| a 64 KiB `Uint8Array` | — | 4.3 ms |
+| a small object (`{ a: 1, b: 'two' }`) | 20 µs | 60 µs |
+| a 1 KiB object (a 1000-character string and 50 numbers) | 7 µs | 0.45 ms |
+| a 64 KiB `Uint8Array` | — | 1.1 ms |
 
 (per event, sending in a loop to one listening process.)
 

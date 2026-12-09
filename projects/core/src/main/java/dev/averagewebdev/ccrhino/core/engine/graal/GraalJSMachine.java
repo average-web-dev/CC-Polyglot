@@ -746,6 +746,16 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** {@code system.emit} to the listeners of other processes: each gets the converted arguments as an event. */
+    /** Whether a process other than {@code from} listens to {@code event}. */
+    boolean othersListen(GraalProcess from, String event) {
+        return withLock(() -> {
+            for (var process : processes.values()) {
+                if (process != from && process.listensTo(event)) return true;
+            }
+            return false;
+        });
+    }
+
     boolean emitOthers(GraalProcess from, String event, @Nullable Object[] arguments) {
         return withLock(() -> {
             var any = false;

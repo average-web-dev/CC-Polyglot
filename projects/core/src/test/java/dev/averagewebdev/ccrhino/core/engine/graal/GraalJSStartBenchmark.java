@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -96,6 +97,10 @@ class GraalJSStartBenchmark {
     }
 
     private static GraalJSMachine boot(Probe probe, String bios, String program) throws Exception {
+        return boot(probe, bios, program, Map.of());
+    }
+
+    private static GraalJSMachine boot(Probe probe, String bios, String program, Map<String, String> files) throws Exception {
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
 
@@ -108,7 +113,9 @@ class GraalJSStartBenchmark {
             public void cancel(int id) {
             }
         };
-        var fs = new FileSystem("hdd", new MemoryMount().addFile("prog.js", program));
+        var mount = new MemoryMount().addFile("prog.js", program);
+        files.forEach(mount::addFile);
+        var fs = new FileSystem("hdd", mount);
         fs.mountRom("rom", "rom", new FileMount(ROM));
         var kernel = new Kernel();
         var environment = new MachineEnvironment(
@@ -158,6 +165,9 @@ class GraalJSStartBenchmark {
         if (process.pid === 1) probe.mark('modules required: ' + (require.cache ? require.cache.size : 'n/a'));
         """;
 
+    /** Whether the root process loads the program's modules first (as the OS does). */
+    private static final ThreadLocal<Boolean> ROOT_HOLDS = ThreadLocal.withInitial(() -> false);
+
     private static String startTimes(String label, boolean keep, boolean gc, String modules, int runs) throws Exception {
         return startTimes(label, keep, false, gc, modules, runs);
     }
@@ -167,7 +177,9 @@ class GraalJSStartBenchmark {
         ModuleSources.unshared = unshared;
         try {
             var probe = new Probe();
-            var machine = boot(probe, SEQUENTIAL.formatted(runs, gc), PROGRAM.formatted(modules));
+            // The root holds the modules too, as the OS does in a computer: their parses stay in the engine's cache.
+            var root = ROOT_HOLDS.get() ? "for (const id of " + modules + ") { try { require(id); } catch (e) {} }\n" : "";
+            var machine = boot(probe, root + SEQUENTIAL.formatted(runs, gc), PROGRAM.formatted(modules));
             try {
                 drive(machine, () -> probe.done);
             } finally {
@@ -297,6 +309,69 @@ class GraalJSStartBenchmark {
         }
         out.addAll(probe.notes);
         System.out.println("GraalJS crossings (Phase 18.6):\n  " + String.join("\n  ", out));
+    }
+
+    /** Phase 18.6: what one ROM module (with what it imports) adds to a process's start. */
+    @Test
+    void start_time_per_module() throws Exception {
+        assumeTrue(Files.isDirectory(ROM), "transpile the ROM first");
+        var processes = CoreConfig.maxProcesses;
+        CoreConfig.maxProcesses = 512;
+        try {
+            var out = new ArrayList<String>();
+            for (var module : System.getenv().getOrDefault("CC_RHINO_BENCHMARK_MODULES",
+                "internal/validators,internal/errors,util,internal/csi,internal/util/mime,internal/encoding,internal/dom,timers,"
+                    + "internal/util/parse_args,internal/util/command,geometry,color,events,path,process,internal/tty,internal/keys,"
+                    + "internal/stream,tty,system,os,config,term,/rom/lib/internal/globals").split(",")) {
+                out.add(startTimes(module, true, false, "['" + module + "']", 120));
+                // The root's copy keeps nothing for the children (Phase 18.6: no difference), so only on request.
+                if (System.getenv("CC_RHINO_BENCHMARK_ROOT") == null) continue;
+                ROOT_HOLDS.set(true);
+                try {
+                    out.add(startTimes(module + " (root holds it)", true, false, "['" + module + "']", 120));
+                } finally {
+                    ROOT_HOLDS.set(false);
+                }
+            }
+            System.out.println("GraalJS start per module (Phase 18.6):\n  " + String.join("\n  ", out));
+        } finally {
+            CoreConfig.maxProcesses = processes;
+        }
+    }
+
+    /**
+     * A program of 4000 functions (each exported, or none): started by the runtime's import(), or required (a static
+     * import) by a small one.
+     */
+    private static String bigProgramTimes(String label, boolean viaRequire, boolean exported, int runs) throws Exception {
+        var big = new StringBuilder();
+        for (var i = 0; i < 4000; i++) {
+            big.append(exported ? "export " : "").append("function f").append(i).append("(a, b) { return a * ").append(i).append(" + b; }\n");
+        }
+        big.append("export const count = 4000;\nrequire('probe').mark('ready');\n");
+        var probe = new Probe();
+        var bios = SEQUENTIAL.formatted(runs, false).replace("'/prog.js'", viaRequire ? "'/prog.js'" : "'/big.mjs'");
+        var machine = boot(probe, bios, "require('/big.mjs');\n", Map.of("big.mjs", big.toString()));
+        try {
+            drive(machine, () -> probe.done);
+        } finally {
+            machine.close();
+        }
+        var times = new ArrayList<Double>();
+        for (var i = 20; i < runs; i++) times.add((probe.ready.get(i) - probe.spawned.get(i)) / 1e6);
+        Collections.sort(times);
+        return "%-44s median %6.2f ms  p95 %6.2f ms".formatted(label, times.get(times.size() / 2), times.get((int) (times.size() * 0.95)));
+    }
+
+    /** Phase 18.6: whether a program's parse is shared between processes when the runtime starts it. */
+    @Test
+    void big_program_start() throws Exception {
+        assumeTrue(Files.isDirectory(ROM), "transpile the ROM first");
+        System.out.println("GraalJS big program start (Phase 18.6):\n  " + String.join("\n  ",
+            bigProgramTimes("4000 functions, started with import()", false, false, 80),
+            bigProgramTimes("4000 functions, required by a program", true, false, 80),
+            bigProgramTimes("4000 exports, started with import()", false, true, 80),
+            bigProgramTimes("4000 exports, required by a program", true, true, 80)));
     }
 
     @Test

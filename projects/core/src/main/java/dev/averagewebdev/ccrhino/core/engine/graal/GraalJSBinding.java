@@ -67,6 +67,8 @@ final class GraalJSBinding implements GuestRuntime {
     private final Map<String, Optional<String>> builtinFaces = new HashMap<>();
     private final Map<String, ModuleFormat.Kind> kinds = new HashMap<>();
     private int freshImports;
+    /** The errors {@link #importSync} threw, which GraalJS throws once more from a promise job. */
+    private final List<Value> requireErrors = new ArrayList<>();
     private volatile @Nullable Context context;
     private @Nullable GraalBridge bridge;
     private @Nullable Value babelHelpers;
@@ -163,7 +165,11 @@ final class GraalJSBinding implements GuestRuntime {
             }
             if (polyglot.isInterrupted()) return new Failure(FailureKind.INTERRUPTED, null);
             if (polyglot.isResourceExhausted()) return new Failure(FailureKind.EXHAUSTED, null);
-            if (polyglot.isGuestException()) return new Failure(FailureKind.GUEST, describe(polyglot));
+            if (polyglot.isGuestException()) {
+                var guest = polyglot.getGuestObject();
+                if (guest != null && requireErrors.remove(guest)) return new Failure(FailureKind.HANDLED, null);
+                return new Failure(FailureKind.GUEST, describe(polyglot));
+            }
         }
         LOG.error("Unexpected exception in GraalJS process {}", process.pid, e);
         return new Failure(FailureKind.INTERNAL, null);
@@ -361,41 +367,41 @@ final class GraalJSBinding implements GuestRuntime {
     private ModuleFormat.Kind kindOf(String path, String text) {
         var kind = ModuleFormat.byExtension(path);
         if (kind != null) return kind;
+        // Telling them apart parses the source as CommonJS, which GraalJS does not cache when it fails: about 0.5 ms
+        // per module and process. A ROM file's kind is kept for every process (Phase 18.6).
+        if (isRom(path)) return Objects.requireNonNull(RomCache.get(machine.fileSystem(), path, "format", () -> parseKind(path, text)));
         // The same file may be edited between two loads.
         var key = path + '\0' + text.length() + '\0' + text.hashCode();
-        kind = kinds.get(key);
-        if (kind == null) {
-            kind = ModuleFormat.Kind.COMMONJS;
-            if (ModuleFormat.mayBeEsm(text)) {
-                try {
-                    Objects.requireNonNull(context).parse(ModuleSources.module("/" + path, text, isRom(path)));
-                } catch (PolyglotException e) {
-                    if (!e.isSyntaxError()) throw e;
-                    kind = ModuleFormat.Kind.ESM;
-                }
-            }
+        return kinds.computeIfAbsent(key, k -> parseKind(path, text));
+    }
+
+    private ModuleFormat.Kind parseKind(String path, String text) {
+        if (!ModuleFormat.mayBeEsm(text)) return ModuleFormat.Kind.COMMONJS;
+        try {
+            Objects.requireNonNull(context).parse(ModuleSources.module("/" + path, text, isRom(path)));
+            return ModuleFormat.Kind.COMMONJS;
+        } catch (PolyglotException e) {
+            if (!e.isSyntaxError()) throw e;
+            return ModuleFormat.Kind.ESM;
         }
-        kinds.put(key, kind);
-        return kind;
     }
 
     private boolean isRom(String path) {
-        var fileSystem = machine.fileSystem();
-        try {
-            return fileSystem != null && fileSystem.isRom(path);
-        } catch (FileSystemException e) {
-            return false;
-        }
+        return RomCache.isRom(machine.fileSystem(), path);
     }
 
     private String readText(String path) {
         var fileSystem = machine.fileSystem();
         if (fileSystem == null) throw moduleNotFound(path);
-        try (var wrapper = fileSystem.openForRead(path)) {
-            return new String(Channels.newInputStream(wrapper.get()).readAllBytes(), StandardCharsets.UTF_8);
-        } catch (FileSystemException | IOException e) {
-            throw moduleNotFound("/" + path);
-        }
+        var text = RomCache.get(fileSystem, path, "text", () -> {
+            try (var wrapper = fileSystem.openForRead(path)) {
+                return new String(Channels.newInputStream(wrapper.get()).readAllBytes(), StandardCharsets.UTF_8);
+            } catch (FileSystemException | IOException e) {
+                return null;
+            }
+        });
+        if (text == null) throw moduleNotFound("/" + path);
+        return text;
     }
 
     private RuntimeException moduleNotFound(String id) {
@@ -415,9 +421,23 @@ final class GraalJSBinding implements GuestRuntime {
      */
     private Value importSync(String path, boolean fresh) {
         var specifier = fresh ? path + ModulePath.QUERY + "fresh=" + ++freshImports : path;
-        var source = Source.newBuilder("js", "import * as ns from " + ModuleFormat.quote(specifier) + ";\nexport { ns };\n", "require.mjs")
+        var source = Source.newBuilder("js", "import * as ns from " + ModuleFormat.quote(specifier) + ";\nexport { ns };\nns;\n", "require.mjs")
             .mimeType("application/javascript+module").buildLiteral();
-        return Objects.requireNonNull(context).eval(source).getMember("ns");
+        Value result;
+        try {
+            result = Objects.requireNonNull(context).eval(source);
+        } catch (PolyglotException e) {
+            // GraalJS throws the module's error again later, from the evaluation's rejected promise (a promise job):
+            // the caller got it here, so that one ends nothing (classify).
+            if (e.isGuestException() && e.getGuestObject() != null) requireErrors.add(e.getGuestObject());
+            throw e;
+        }
+        // An evaluation that waits (top-level await in the module or what it imports) returns its promise.
+        if (result.getMetaObject() != null) {
+            throw requireBridge().error("Error", "require() cannot be used on an ES module graph with top-level await: " + path
+                + ". Use import() instead.", Map.of("code", "ERR_REQUIRE_ASYNC_MODULE"));
+        }
+        return result;
     }
 
     private Value nativeModule(String name) {
@@ -471,6 +491,8 @@ final class GraalJSBinding implements GuestRuntime {
         }));
         host.put("isNativeEvent", fn(args -> Events.isNative(args[0].asString())));
         host.put("emitOthers", fn(args -> {
+            // Copies only for another process: an emit within one process costs no conversion (Phase 18.6).
+            if (!process.othersListen(args[0].asString())) return false;
             var values = requireBridge().values;
             var list = args[1];
             var converted = new Object[(int) list.getArraySize()];

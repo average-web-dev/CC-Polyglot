@@ -10,7 +10,16 @@
 //
 // Not a public module: programs check their own arguments.
 
-import { inspect } from '/rom/lib/util';
+import type * as Util from '/rom/lib/internal/util/inspect';
+
+// Not an import: util's core imports the errors itself (a cycle), and every module imports the errors. GraalJS loads
+// ES imports eagerly, so the import made every process load util (Phase 18.6); the messages need it only for an error.
+let util: typeof Util | undefined;
+
+function inspect(value: unknown, options?: InspectOptions): string {
+    util ??= require('/rom/lib/internal/util/inspect') as typeof Util;
+    return util.inspect(value, options);
+}
 
 /** The `typeof` names; other expected names are classes ("Array") or descriptions ("a TTY"). */
 const TYPE_NAMES = ['string', 'function', 'number', 'object', 'boolean', 'bigint', 'symbol'];
