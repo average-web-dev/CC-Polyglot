@@ -25,7 +25,7 @@ public final class JSModules {
     public static final Set<String> ROM_CORE_MODULES = Set.of(
         "console", "process", "util", "readline", "readline/promises", "timers", "timers/promises", "tty", "term",
         "dgram", "dns", "dns/promises", "rednet", "rednet/promises", "gps", "gps/promises",
-        "child_process", "config", "os", "events", "path", "geometry", "color", "image",
+        "child_process", "config", "os", "events", "path", "geometry", "color", "image", "canvas",
         "system", "system/promises", "peripheral", "peripheral/promises", "fs", "fs/promises",
         "redstone", "redstone/promises", "rs", "rs/promises", "screen", "screen/promises",
         "async", "service", "service/promises", "storage", "storage/promises",
