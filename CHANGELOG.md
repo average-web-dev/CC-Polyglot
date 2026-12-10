@@ -33,3 +33,12 @@ The first version of CC: Polyglot under its own name (#76).
   modules do not exist (`MODULE_NOT_FOUND`). Programs use the public modules and the web-standard globals instead,
   e.g. `TextEncoder` / `atob` / `Uint8Array.fromBase64` and `audio/dfpwm` rather than `internal/codec`, and `fetch` /
   `WebSocket` rather than `internal/http`. Nothing but the ROM can be mounted inside `/rom`.
+- **The ROM has a directory per language (19.0b):** the JavaScript part of the ROM moved to `/rom/lang/js`: `/rom/lib`
+  → `/rom/lang/js/lib`, `/rom/bin` (and `/rom/bin/<device>`) → `/rom/lang/js/bin` (`/rom/lang/js/bin/<device>`),
+  `/rom/os` → `/rom/lang/js/os`, `/rom/games` → `/rom/lang/js/games`. Language-free files stay at the top: `motd.txt`,
+  the service units in `/rom/services`, `commands.json`. Man pages are per language too (`/rom/lang/js/man`,
+  `/rom/man` for language-free topics): `man` shows a program's page from the program's language, module pages from
+  the main language and topics from the directories on the new `MANPATH` variable. `PATH` and `require.paths` changed
+  with it; there are no links or aliases from the old paths, so scripts that import or run ROM files by path
+  (`require('/rom/lib/…')`, `import … from '/rom/lib/…'`, `/rom/bin/…`) must use the new paths. Modules imported by
+  name (`require('fs')`) and programs run by name are not affected.

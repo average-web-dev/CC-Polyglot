@@ -1,6 +1,6 @@
 {
     "description": "Passes network datagrams on between modems (extends the range)",
-    "exec": ["/rom/os/sbin/rednet-repeat"],
+    "exec": ["/rom/lang/js/os/sbin/rednet-repeat"],
     "restart": "on-failure",
     "enabled": false
 }

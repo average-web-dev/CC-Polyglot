@@ -57,10 +57,10 @@ public class ComputerBootstrap {
      */
     private static final String GRAAL_SCRIPT_BIOS = """
         'use strict';
-        require('/rom/lib/internal/globals');
+        require('/rom/lang/js/lib/internal/globals');
         const assertion = require('assertion');
         globalThis.assert = (value, message) => assertion.assert(value, message);
-        globalThis.requireInternal = require('/rom/lib/test/internal');
+        globalThis.requireInternal = require('/rom/lang/js/lib/test/internal');
         const system = require('system');
         // No OS ends the boot: the test gets the watchdog's normal budget, not the boot's. It starts on the next tick,
         // as work the root began before endBoot() still counts as the boot.
@@ -125,8 +125,8 @@ public class ComputerBootstrap {
         }
 
         @Override
-        public String romDirectory() {
-            return MachineEngines.ROM_DIRECTORY;
+        public String biosDirectory() {
+            return MachineEngines.BIOS_DIRECTORY;
         }
     };
 
@@ -154,7 +154,7 @@ public class ComputerBootstrap {
     private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.Factory factory, String bios) {
         var term = new Terminal(51, 19, true);
         var mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        var biosPath = factory.romDirectory() + "/bios.js";
+        var biosPath = factory.biosDirectory() + "/bios.js";
         var environment = new BasicEnvironment(mount) {
             @Override
             public InputStream createResourceFile(String domain, String subPath) {
@@ -238,7 +238,7 @@ public class ComputerBootstrap {
         }
     }
 
-    /** Mounts {@code /rom/lib/test/internal.js}, a ROM library module that passes its {@code require} on. */
+    /** Mounts {@code /rom/lang/js/lib/test/internal.js}, a ROM library module that passes its {@code require} on. */
     private static final class TestRomApi implements IComputerAPI {
         private final Computer computer;
 
@@ -255,7 +255,7 @@ public class ComputerBootstrap {
         public void startup() {
             var mount = new MemoryMount().addFile("internal.js", "module.exports = function (id) { return require(id); };");
             try {
-                computer.getAPIEnvironment().getFileSystem().mountRom("test", "rom/lib/test", mount);
+                computer.getAPIEnvironment().getFileSystem().mountRom("test", "rom/lang/js/lib/test", mount);
             } catch (FileSystemException e) {
                 throw new IllegalStateException(e);
             }

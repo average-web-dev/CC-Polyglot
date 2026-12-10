@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `console` — Node's console (ROM module /rom/lib/console). A global, and also `require("console")` (the same object,
+// `console` — Node's console (ROM module /rom/lang/js/lib/console). A global, and also `require("console")` (the same object,
 // whose `Console` property is the class).
 
 /** A stream a Console writes to. */

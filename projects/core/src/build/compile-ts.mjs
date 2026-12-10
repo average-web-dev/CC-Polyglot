@@ -378,7 +378,7 @@ function copyJson(from, to) {
 
 /**
  * The command metadata of the project's programs (#79), for the shell's Tab completion, `help` and `man` without
- * loading every program: `{ "/rom/bin/ls": { definition: {…} }, … }`, keyed by the program's path below `outDir`
+ * loading every program: `{ "/rom/lang/js/bin/ls": { definition: {…} }, … }`, keyed by the program's path below `outDir`
  * without `.js`. A program is a module with `export const command = defineCommand({…})`; the definition is evaluated
  * statically (literals, arrays, objects, string concatenation, `as const`, and identifiers of constants initialised
  * that way). What cannot be evaluated (functions: custom completion or validation) is left out and the entry marked

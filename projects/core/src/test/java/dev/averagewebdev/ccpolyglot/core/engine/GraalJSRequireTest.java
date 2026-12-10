@@ -365,7 +365,7 @@ class GraalJSRequireTest {
     void internal_modules_are_every_modules_to_require() throws Exception {
         // Native functions that change other processes or the OS check the caller's rights instead (KernelTest).
         var rom = new MemoryMount();
-        var files = List.of("rom/lib/lib.js", "rom/os/index.js", "rom/bin/prog.js", "home/user.js");
+        var files = List.of("rom/lang/js/lib/lib.js", "rom/lang/js/os/index.js", "rom/lang/js/bin/prog.js", "home/user.js");
         var root = new MemoryMount();
         for (var file : files) {
             if (file.startsWith("rom/")) rom.addFile(file.substring("rom/".length()), tryRequire("internal/secret"));
@@ -409,8 +409,8 @@ class GraalJSRequireTest {
     @Test
     void hardware_modules_exist_only_with_their_hardware() throws Exception {
         var rom = new MemoryMount()
-            .addFile("lib/turtle.js", "module.exports = require('internal/turtle');")
-            .addFile("lib/pocket.js", "module.exports = require('internal/pocket');");
+            .addFile("lang/js/lib/turtle.js", "module.exports = require('internal/turtle');")
+            .addFile("lang/js/lib/pocket.js", "module.exports = require('internal/pocket');");
         var rec = new GraalJSMachineBuilder.Recorder();
         var machine = new GraalJSMachineBuilder()
             .api("internal/turtle", Map.of("value", (target, context, args) -> MethodResult.of("turtle")))
@@ -443,15 +443,15 @@ class GraalJSRequireTest {
 
     @Test
     void a_getter_on_object_prototype_sees_no_native_module() throws Exception {
-        var rom = new MemoryMount().addFile("lib/devices.js", ROM_MODULE);
+        var rom = new MemoryMount().addFile("lang/js/lib/devices.js", ROM_MODULE);
         var root = new MemoryMount().addFile("home/attack.js", """
             var seen = [];
             Object.defineProperty(Object.prototype, '__esModule', {
                 get: function () { seen.push(this); return undefined; }, configurable: true
             });
             try {
-                require('/rom/lib/devices');
-                require.uncached('/rom/lib/devices');
+                require('/rom/lang/js/lib/devices');
+                require.uncached('/rom/lang/js/lib/devices');
             } finally {
                 delete Object.prototype.__esModule;
             }

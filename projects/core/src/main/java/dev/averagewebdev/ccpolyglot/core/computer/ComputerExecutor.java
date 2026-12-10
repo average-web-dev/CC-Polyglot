@@ -401,9 +401,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     /**
-     * For developing the ROM: a directory holding the build ({@code js/}, see {@link IMachine.Factory#romDirectory()})
-     * with {@code bios.js} and {@code rom/} (the output of {@code :core:transpileTypeScript}: the directory is
-     * {@code projects/core/build/generated}), to load instead of the mod's
+     * For developing the ROM: a directory laid out as {@code data/cc_polyglot/} in the mod, with {@code rom/} and the
+     * bios ({@code lang/js/bios.js}, see {@link IMachine.Factory#biosDirectory()}): the output of
+     * {@code :core:transpileTypeScript}, {@code projects/core/build/generated/romData}. Loaded instead of the mod's
      * resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot of
      * the computer. Never set in production.
      */
@@ -418,9 +418,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     @Nullable
     private Mount getRomMount() {
-        var directory = machineFactory.romDirectory();
-        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(directory).resolve("rom"));
-        return computer.getGlobalEnvironment().createResourceMount("cc_polyglot", directory + "/rom");
+        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(MachineEngines.ROM_DIRECTORY));
+        return computer.getGlobalEnvironment().createResourceMount("cc_polyglot", MachineEngines.ROM_DIRECTORY);
     }
 
     @Nullable
@@ -463,7 +462,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         // Load the bios resource
         InputStream biosStream = null;
         try {
-            var directory = machineFactory.romDirectory();
+            var directory = machineFactory.biosDirectory();
             biosStream = DEV_ROM_DIR != null
                 ? Files.newInputStream(DEV_ROM_DIR.resolve(directory).resolve("bios.js"))
                 : computer.getGlobalEnvironment().createResourceFile("cc_polyglot", directory + "/bios.js");

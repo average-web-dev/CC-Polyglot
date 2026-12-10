@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Node's timers (ROM modules /rom/lib/timers and /rom/lib/timers/promises, #45). The functions are globals, and also
+// Node's timers (ROM modules /rom/lang/js/lib/timers and /rom/lang/js/lib/timers/promises, #45). The functions are globals, and also
 // `require("timers")` (the same functions).
 //
 // Timers run on game ticks: delays in milliseconds are rounded up to whole ticks (1 tick = 50 ms), with a minimum of
@@ -120,6 +120,6 @@ interface InternalLoopModule {
     handleClose(id: number): void;
 }
 
-/** Meant for ROM library code (`/rom/lib`); programs use the public modules. */
+/** Meant for ROM library code (`/rom/lang/js/lib`); programs use the public modules. */
 declare function require(id: "internal/loop"): InternalLoopModule;
 declare module "internal/loop" { const loop: InternalLoopModule; export = loop; }

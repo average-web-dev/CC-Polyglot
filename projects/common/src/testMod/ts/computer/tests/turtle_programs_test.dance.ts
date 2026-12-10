@@ -7,7 +7,7 @@ import turtle from 'turtle';
 import { spawnSync } from 'child_process';
 
 let facing = JSON.stringify(turtle.getFacing());
-let result = spawnSync('/rom/bin/turtle/dance', [], { stdio: 'pipe' });
+let result = spawnSync('/rom/lang/js/bin/turtle/dance', [], { stdio: 'pipe' });
 test.eq(0, result.status, result.stderr);
 test.eq(facing, JSON.stringify(turtle.getFacing()), 'same facing');
 

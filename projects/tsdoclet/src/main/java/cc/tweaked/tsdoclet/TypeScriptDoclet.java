@@ -247,7 +247,7 @@ public class TypeScriptDoclet implements Doclet {
         if (requireable) {
             var binding = bindingName(module);
             if (module.startsWith("internal/")) {
-                out.append("/** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */\n");
+                out.append("/** Meant for ROM library code (`/rom/lang/js/lib`); programs use the public module around it. */\n");
             }
             out.append("declare function require(id: \"").append(module).append("\"): ").append(name).append(";\n");
             out.append("declare module \"").append(module).append("\" { const ").append(binding)

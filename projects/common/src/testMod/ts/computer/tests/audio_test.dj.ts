@@ -6,7 +6,7 @@
 import { spawnSync } from 'child_process';
 
 function run(...args: string[]) {
-    let result = spawnSync('/rom/os/bin/dj', args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/lang/js/os/bin/dj', args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 

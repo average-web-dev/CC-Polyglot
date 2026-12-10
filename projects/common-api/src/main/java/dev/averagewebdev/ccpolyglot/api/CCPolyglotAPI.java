@@ -92,12 +92,12 @@ public final class CCPolyglotAPI {
      * <p>
      * The files in this mount will be a combination of files in all mod jar, and data packs that contain
      * resources with the same domain and path. For instance, CC: Polyglot's resources are stored in
-     * "/data/cc_polyglot/js/rom". We construct a mount for that with
-     * {@code createResourceMount("cc_polyglot", "js/rom")}.
+     * "/data/cc_polyglot/rom". We construct a mount for that with
+     * {@code createResourceMount("cc_polyglot", "rom")}.
      *
      * @param server  The current Minecraft server, from which to read resources from.
      * @param domain  The domain under which to look for resources. eg: "mymod".
-     * @param subPath The subPath under which to look for resources. eg: "js/myfiles".
+     * @param subPath The subPath under which to look for resources. eg: "myfiles".
      * @return The mount, or {@code null} if it could be created for some reason.
      * @see IComputerAccess#mount(String, Mount)
      * @see IComputerAccess#mountWritable(String, WritableMount)

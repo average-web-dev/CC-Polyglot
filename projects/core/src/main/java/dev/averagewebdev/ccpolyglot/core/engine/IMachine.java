@@ -71,13 +71,14 @@ public interface IMachine {
         IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException;
 
         /**
-         * The directory of the bios and ROM the machines of this factory run: {@code data/cc_polyglot/<dir>/} in the mod,
-         * {@code <dir>/} below {@code -Dcc-polyglot.rom-dir}.
+         * The directory of the bios the machines of this factory run: {@code data/cc_polyglot/<dir>/bios.js} in the mod,
+         * {@code <dir>/bios.js} below {@code -Dcc-polyglot.rom-dir}. The ROM is the same for every factory
+         * ({@link MachineEngines#ROM_DIRECTORY}).
          *
-         * @return The directory's name, {@link MachineEngines#ROM_DIRECTORY} unless the factory says otherwise.
+         * @return The directory, {@link MachineEngines#BIOS_DIRECTORY} unless the factory says otherwise.
          */
-        default String romDirectory() {
-            return MachineEngines.ROM_DIRECTORY;
+        default String biosDirectory() {
+            return MachineEngines.BIOS_DIRECTORY;
         }
 
         /**

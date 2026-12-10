@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// stripmine (/rom/lib/internal/stripmine) against a simulated world: the pattern and the routes, ores beside the
+// stripmine (/rom/lang/js/lib/internal/stripmine) against a simulated world: the pattern and the routes, ores beside the
 // tunnels and their veins, junk, sealing fluids, lava for fuel, unloading, and resuming after the computer stopped at
 // any point of the job. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 
 // ROM internals are required, not imported: an import would pull the ROM source into the test program (so no types).
-const plan = require('/rom/lib/internal/stripmine/plan') as any;
-const { Miner, newJob, DEFAULT_ORES, DEFAULT_JUNK } = require('/rom/lib/internal/stripmine/miner') as any;
+const plan = require('/rom/lang/js/lib/internal/stripmine/plan') as any;
+const { Miner, newJob, DEFAULT_ORES, DEFAULT_JUNK } = require('/rom/lang/js/lib/internal/stripmine/miner') as any;
 
 const eq = prelude.eq;
 

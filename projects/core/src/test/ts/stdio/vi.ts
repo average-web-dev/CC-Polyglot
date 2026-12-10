@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The vi editor (/rom/lib/internal/vi), driven with keys as a terminal sends them, without a TTY. Run by
+// The vi editor (/rom/lang/js/lib/internal/vi), driven with keys as a terminal sends them, without a TTY. Run by
 // StdioLibraryTest.
 
 import * as prelude from './prelude';
@@ -30,7 +30,7 @@ interface Editor {
     now: () => number;
 }
 // A plain require: an import would compile the ROM source into this test.
-const Editor: new (io: unknown, path?: string) => Editor = (require('/rom/lib/internal/vi/editor') as any).Editor;
+const Editor: new (io: unknown, path?: string) => Editor = (require('/rom/lang/js/lib/internal/vi/editor') as any).Editor;
 
 /** Files in memory. */
 const files: Record<string, string> = {};

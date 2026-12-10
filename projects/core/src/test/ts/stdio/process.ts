@@ -5,7 +5,7 @@
 import * as prelude from './prelude';
 
 const eq = prelude.eq, throws = prelude.throws;
-const env = require('/rom/lib/env');
+const env = require('/rom/lang/js/lib/env');
 import fs from 'fs';
 
 eq(require('node:process'), process);

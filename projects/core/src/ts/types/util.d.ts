@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `util` — the parts of Node's util that are meaningful here (ROM module /rom/lib/util).
+// `util` — the parts of Node's util that are meaningful here (ROM module /rom/lang/js/lib/util).
 
 interface InspectOptions {
     /** Include non-enumerable properties (default false). */

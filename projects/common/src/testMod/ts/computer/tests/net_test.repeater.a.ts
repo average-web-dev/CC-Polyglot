@@ -5,7 +5,7 @@
 // Computer 4, on its own wired network: reaches computer 5 (on another one) only through the repeater, computer 6.
 import * as dgram from 'dgram';
 
-(require('/rom/lib/internal/netd') as { start(): void }).start();
+(require('/rom/lang/js/lib/internal/netd') as { start(): void }).start();
 
 let socket = dgram.createSocket('udp4');
 await new Promise<void>((resolve) => socket.bind(5000, resolve));

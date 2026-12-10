@@ -81,7 +81,7 @@ object ManagedComputers : IMachine.Factory {
         }
     }
 
-    override fun romDirectory(): String = engine.romDirectory()
+    override fun biosDirectory(): String = engine.biosDirectory()
 
     override fun name(): String = engine.name()
 
@@ -103,7 +103,7 @@ object ManagedComputers : IMachine.Factory {
      */
     private val TEST_BIOS = """
         // Like the real bios: install the `process` and `console` globals (and the terminal driver) first.
-        require('/rom/lib/internal/globals');
+        require('/rom/lang/js/lib/internal/globals');
 
         (function () {
             var fs = require('fs');

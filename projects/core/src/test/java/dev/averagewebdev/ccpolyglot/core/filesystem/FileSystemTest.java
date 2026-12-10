@@ -82,7 +82,7 @@ public class FileSystemTest {
 
     /** Only the ROM is mounted inside /rom (#78), however the location is spelled. */
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = { "rom", "rom/lib/x", "ROM/lib/x", " rom/lib/x", ".../rom/lib/x", "ro:m/lib/x", "/Rom/" })
+    @ValueSource(strings = { "rom", "rom/lang/js/lib/x", "ROM/lib/x", " rom/lang/js/lib/x", ".../rom/lang/js/lib/x", "ro:m/lib/x", "/Rom/" })
     public void testNoMountsInsideRom(String location) throws FileSystemException {
         var fs = new FileSystem("hdd", new MemoryMount());
         assertThrows(FileSystemException.class, () -> fs.mount("disk", location, new MemoryMount()));
@@ -97,14 +97,14 @@ public class FileSystemTest {
         fs.mount("disk", "romx", new MemoryMount());
         assertThrows(FileSystemException.class, () -> fs.mountRom("rom", "home/rom", new MemoryMount()));
 
-        assertTrue(fs.isRom("rom/lib/x.js"));
+        assertTrue(fs.isRom("rom/lang/js/lib/x.js"));
         assertTrue(fs.isRom("ROM/Lib"));
         assertFalse(fs.isRom("home/x.js"));
         assertFalse(fs.isRom("romx"));
         assertFalse(FileSystem.isRomLocation("romx"));
 
         fs.unmount("rom");
-        assertFalse(fs.isRom("rom/lib/x.js"));
+        assertFalse(fs.isRom("rom/lang/js/lib/x.js"));
     }
 
     @ParameterizedTest(name = "{0}")

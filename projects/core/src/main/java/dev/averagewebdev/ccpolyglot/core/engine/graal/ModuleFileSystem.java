@@ -56,7 +56,7 @@ final class ModuleFileSystem implements org.graalvm.polyglot.io.FileSystem {
 
     /** What the binding decides. */
     interface Resolver {
-        /** The absolute path ({@code /rom/lib/fs.js}) a bare specifier names, or {@code null} if it names nothing. */
+        /** The absolute path ({@code /rom/lang/js/lib/fs.js}) a bare specifier names, or {@code null} if it names nothing. */
         @Nullable String bare(String specifier);
 
         /** The made-up source at a computer path (a native module), or {@code null} if no module is made up there. */

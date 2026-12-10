@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `config` — per-program configuration (ROM module /rom/lib/config): a program defines the keys it understands once
+// `config` — per-program configuration (ROM module /rom/lang/js/lib/config): a program defines the keys it understands once
 // (type, default, validation) and its values are stored in `/etc/<name>.json`. The `config` program lists, reads and
 // sets them as `<name>.<key>`.
 

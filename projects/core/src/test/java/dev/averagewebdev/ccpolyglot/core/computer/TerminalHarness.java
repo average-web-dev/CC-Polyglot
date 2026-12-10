@@ -63,7 +63,7 @@ public final class TerminalHarness implements AutoCloseable {
                             Consumer<Computer> setup, IMachine.@Nullable Factory factory,
                             @Nullable AtomicReference<@Nullable String> engine) {
         var machines = factory == null ? MachineEngines.selected() : factory;
-        var biosPath = machines.romDirectory() + "/bios.js";
+        var biosPath = machines.biosDirectory() + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var environment = new BasicEnvironment(mount) {
@@ -96,7 +96,7 @@ public final class TerminalHarness implements AutoCloseable {
     }
 
     /**
-     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on GraalJS and its build of the
+     * Boot the real bios (→ /rom/lang/js/os → bash) with {@code mount} as the computer's drive, on GraalJS and its build of the
      * bios and ROM.
      */
     public static TerminalHarness boot(MemoryMount mount) {
@@ -115,7 +115,7 @@ public final class TerminalHarness implements AutoCloseable {
         });
     }
 
-    /** Boot GraalJS's build of the real bios (→ /rom/os → bash) on GraalJS, a context per process (Phase 18.5). */
+    /** Boot GraalJS's build of the real bios (→ /rom/lang/js/os → bash) on GraalJS, a context per process (Phase 18.5). */
     public static TerminalHarness bootGraal(MemoryMount mount) {
         return new TerminalHarness(mount, null, 51, 19, true, x -> {
         }, MachineEngines.byName(MachineEngines.GRAALJS));

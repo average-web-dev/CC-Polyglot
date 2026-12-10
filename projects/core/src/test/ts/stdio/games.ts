@@ -8,9 +8,9 @@ import * as prelude from './prelude';
 import { parseNfp } from 'image';
 
 // ROM internals are required, not imported: an import would pull the ROM source into the test program (so no types).
-const { WormGame } = require('/rom/lib/internal/games/worm') as any;
-const { FallingGame, PIECES, rotate } = require('/rom/lib/internal/games/falling') as any;
-const { Picture, linePoints } = require('/rom/lib/internal/games/paint') as any;
+const { WormGame } = require('/rom/lang/js/lib/internal/games/worm') as any;
+const { FallingGame, PIECES, rotate } = require('/rom/lang/js/lib/internal/games/falling') as any;
+const { Picture, linePoints } = require('/rom/lang/js/lib/internal/games/paint') as any;
 
 const eq = prelude.eq;
 

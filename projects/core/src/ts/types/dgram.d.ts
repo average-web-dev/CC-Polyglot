@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `dgram` — Node's datagram sockets over modems (ROM module /rom/lib/dgram, M5): the address is a computer's id, the port
-// is independent of the modem channels. See /rom/lib/dgram.ts.
+// `dgram` — Node's datagram sockets over modems (ROM module /rom/lang/js/lib/dgram, M5): the address is a computer's id, the port
+// is independent of the modem channels. See /rom/lang/js/lib/dgram.ts.
 //
 // Trust: the sender's address and the datagram ids are plain numbers anyone on the network can forge; `rinfo.address`
 // proves nothing. Do not use the network for secrets or for anything that must be authentic.

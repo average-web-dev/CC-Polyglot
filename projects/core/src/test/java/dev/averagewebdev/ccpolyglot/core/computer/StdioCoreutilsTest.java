@@ -232,7 +232,7 @@ class StdioCoreutilsTest {
             run(h, "df /rom | grep -c rom", "1");
             run(h, "du -b /short.txt", "5       /short.txt");
             run(h, "find /short.txt -type f", "/short.txt");
-            run(h, "which ls", "/rom/os/bin/ls");
+            run(h, "which ls", "/rom/lang/js/os/bin/ls");
             run(h, "sleep 0.2; echo slept", "slept");
             run(h, "date -u -d @0 +%Y", "1970");
             run(h, "env A=b | grep -x A=b", "A=b");

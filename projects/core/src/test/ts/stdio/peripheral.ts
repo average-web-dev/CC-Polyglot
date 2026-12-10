@@ -78,7 +78,7 @@ eq((await peripheralPromises.getUuid('thing_7')), uuid7);
 
 // ── /dev (the OS's registry, started here by hand) ──────────────────────────────────────────────────────────────────
 
-const devices = require('/rom/lib/internal/devices') as { start(): number };
+const devices = require('/rom/lang/js/lib/internal/devices') as { start(): number };
 eq(devices.start(), 3, 'three devices named');
 same(fs.readdirSync('/dev'), ['by-uuid', 'hub0', 'thing0', 'thing1'], 'per type, numbered from 0 in id order');
 same(JSON.parse(fs.readFileSync('/dev/thing0', 'utf8')), { id: 'thing_7', uuid: uuid7, types: ['thing'] });

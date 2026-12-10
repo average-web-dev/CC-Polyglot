@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Phase 18.5: the ROM's process model on GraalJS, a context per process. The real bios boots the OS and bash; every
- * command is a process of its own (/rom/os/process), started and waited for through the kernel: pipes, redirects,
+ * command is a process of its own (/rom/lang/js/os/process), started and waited for through the kernel: pipes, redirects,
  * job control (Ctrl+C, Ctrl+Z, fg, bg), signals and services.
  */
 class GraalJSShellTest {

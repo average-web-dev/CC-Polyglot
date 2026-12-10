@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `image` — pixels, lines, boxes and images on a Term (ROM module /rom/lib/image; CraftOS's paintutils and
+// `image` — pixels, lines, boxes and images on a Term (ROM module /rom/lang/js/lib/image; CraftOS's paintutils and
 // cc.image.nft, #3). Positions are 0-based `{ x, y }` (a `Point` works too); drawing keeps the Term's cursor and colours.
 
 /** A pixel image (.nfp): rows of color indices, `null` for a transparent pixel. */
