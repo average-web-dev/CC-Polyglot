@@ -33,6 +33,14 @@ interface ItemDetail extends ItemBasicDetail {
     enchantments?: { name: string; level: number; displayName: string }[];
     potionEffects?: { name: string; displayName: string; potency?: number; duration: number }[];
     unbreakable?: boolean;
+    /**
+     * The components that make the item differ from a plain one of its kind, by id, as they are saved (e.g.
+     * `{ "minecraft:damage": 5, "mekanism:disassembler_mode": "VEIN" }`). Missing when the server turned them off
+     * (`item_components`); some components are never shown (item component tag `cc_polyglot:hidden_item_components`).
+     */
+    components?: Record<string, unknown>;
+    /** Components that could not be shown: too large, or no plain value. */
+    componentsOmitted?: string[];
     mapColor?: number;
     mapColour?: number;
     /** Fields added by other mods' detail providers. */

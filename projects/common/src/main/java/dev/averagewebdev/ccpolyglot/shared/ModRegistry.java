@@ -45,6 +45,7 @@ import dev.averagewebdev.ccpolyglot.shared.data.HasComputerIdLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.PlayerCreativeLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemComponentDetails;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.integration.PermissionRegistry;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock;
@@ -698,6 +699,7 @@ public final class ModRegistry {
         });
 
         VanillaDetailRegistries.ITEM_STACK.addProvider(ItemDetails::fill);
+        VanillaDetailRegistries.ITEM_STACK.addProvider(ItemComponentDetails::fill);
         VanillaDetailRegistries.BLOCK_IN_WORLD.addProvider(BlockDetails::fill);
         VanillaDetailRegistries.ENTITY.addProvider(EntityDetails::fill);
     }

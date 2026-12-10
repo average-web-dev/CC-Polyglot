@@ -261,6 +261,34 @@ A stack of Stripped Acacia Logs:
 }
 ```
 
+## Components
+The [components][item components] that make the stack differ from a plain item of its kind (another mod's tool mode,
+a shulker box's contents), as they are saved:
+
+ - `components?: { [id: string]: unknown }`: Each component's value by its id: objects, arrays, numbers, strings and
+   booleans.
+ - `componentsOmitted?: string[]`: The ids of components that could not be shown: deeper than 16 levels, more than 1024
+   values (4096 for the whole item), or not saved as plain data.
+
+Components in the item component tag `cc_polyglot:hidden_item_components` are never shown, nor named: by default keys
+(`minecraft:lock`), loot seeds, `minecraft:custom_data` and the data of an entity or block the item places. A server
+can turn components off with `item_components` in `cc_polyglot-server.toml`.
+
+### Example
+A damaged, renamed diamond sword:
+
+```js
+{
+    name: "minecraft:diamond_sword",
+    count: 1,
+    components: {
+        "minecraft:custom_name": "Edge",
+        "minecraft:damage": 5,
+    },
+}
+```
+
+[item components]: https://minecraft.wiki/w/Data_component_format "Data component format on the Minecraft Wiki"
 [item ids]: https://minecraft.wiki/w/Java_Edition_data_values#Items "Java Edition data values on the Minecraft Wiki"
 [item tags]:https://minecraft.wiki/w/Item_tag_%28Java_Edition%29 "Item tags on the Minecraft Wiki"
 [effect ids]: https://minecraft.wiki/w/Java_Edition_data_values#Effects "Java Edition data values on the Minecraft Wiki"

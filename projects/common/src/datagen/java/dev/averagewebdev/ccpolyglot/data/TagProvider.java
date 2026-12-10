@@ -9,17 +9,25 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.ExternalModTags;
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.tags.ItemTagsProvider;
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagBuilder;
+import net.minecraft.tags.TagEntry;
+import net.minecraft.tags.TagFile;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 /**
  * Generators for block and item tags.
@@ -28,6 +36,18 @@ import net.minecraft.world.level.block.Blocks;
  * argument. Instead, we write our tags to the wrapper interface {@link TagConsumer}.
  */
 class TagProvider {
+    /**
+     * Tags of item component types, written as plain tag files as both loaders' tag providers only cover blocks and
+     * items here.
+     */
+    public static void itemComponentTags(BiConsumer<ResourceLocation, TagFile> out) {
+        // Secrets and the data of what an item places: never shown in an item's components.
+        out.accept(CCPolyglotTags.ItemComponents.HIDDEN.location(), new TagFile(Stream.of(
+            DataComponents.LOCK, DataComponents.CONTAINER_LOOT, DataComponents.CUSTOM_DATA, DataComponents.DEBUG_STICK_STATE,
+            DataComponents.ENTITY_DATA, DataComponents.BUCKET_ENTITY_DATA, DataComponents.BLOCK_ENTITY_DATA
+        ).map(type -> TagEntry.element(Objects.requireNonNull(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type)))).toList(), false));
+    }
+
     public static void blockTags(TagConsumer<Block> tags) {
         tags.tag(CCPolyglotTags.Blocks.COMPUTER).add(
             ModRegistry.Blocks.COMPUTER_NORMAL.get(),

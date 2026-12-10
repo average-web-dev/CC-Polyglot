@@ -46,6 +46,12 @@ The first version of CC: Polyglot under its own name (#76).
   paid from what the turtle stores. `turtle.isMiningTool(side | slot)` tells whether a side's tool or a slot's item
   digs what a pickaxe digs;
   `excavate` and `stripmine` find their tool with it, so they work with a drill.
+- **Item components in the item details (#81):** the detailed information of an item (`getItemDetail(slot, true)`,
+  `turtle.getEquippedLeft()` / `Right()`, every inventory's `getItemDetail`) has `components`: what makes the stack
+  differ from a plain item of its kind, such as another mod's tool mode, as the component saves it. Components too
+  large to show are named in `componentsOmitted`; those in the item component tag `cc_polyglot:hidden_item_components`
+  (keys, loot seeds, `minecraft:custom_data`, the data of what an item places) are never shown. Servers can turn it off
+  (`item_components`).
 - **`turtle.dig` only breaks blocks (#81):** tilling with a hoe, making a path with a shovel and stripping a log with
   an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click, `{ success, reason? }`).
   Scripts that tilled with `dig` must call `use`.

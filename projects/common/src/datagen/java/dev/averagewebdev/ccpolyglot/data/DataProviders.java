@@ -19,12 +19,14 @@ import net.minecraft.client.renderer.texture.atlas.SpriteSources;
 import net.minecraft.client.renderer.texture.atlas.sources.SingleFile;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.registries.RegistryPatchGenerator;
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.tags.TagFile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -62,6 +64,10 @@ public final class DataProviders {
 
         var blockTags = generator.blockTags(TagProvider::blockTags);
         generator.itemTags(TagProvider::itemTags, blockTags);
+        generator.addFromCodec(
+            "Item component tags", PackType.SERVER_DATA, Registries.tagsDirPath(Registries.DATA_COMPONENT_TYPE), TagFile.CODEC,
+            TagProvider::itemComponentTags
+        );
 
         generator.add(out -> new net.minecraft.data.loot.LootTableProvider(out, Set.of(), LootTableProvider.getTables(), fullRegistries));
 

@@ -4,8 +4,10 @@
 
 package dev.averagewebdev.ccpolyglot.gametest
 
+import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries
 import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
+import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
 import dev.averagewebdev.ccpolyglot.gametest.api.assertContainerExactly
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
@@ -15,10 +17,18 @@ import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import net.minecraft.core.BlockPos
 import net.minecraft.core.NonNullList
+import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.chat.Component
+import net.minecraft.world.LockCode
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.CustomData
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 
 class Inventory_Test {
     /**
@@ -88,4 +98,28 @@ class Inventory_Test {
         thenIdle(5)
         thenComputerOk()
     }
+
+    /**
+     * The detailed information of an item shows its components, except those in
+     * `cc_polyglot:hidden_item_components` (loaded from the mod's data): custom data and a lock stay hidden.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Item_components(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val stack = ItemStack(Items.DIAMOND_SWORD)
+            stack.set(DataComponents.DAMAGE, 5)
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal("Edge"))
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(CompoundTag().also { it.putString("secret", "x") }))
+            stack.set(DataComponents.LOCK, LockCode("key"))
+
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(stack)
+            val components = details["components"] as Map<*, *>
+            assertEquals(5, components["minecraft:damage"], "The damage")
+            assertTrue(components.containsKey("minecraft:custom_name"), "The name")
+            assertFalse(components.containsKey("minecraft:custom_data"), "Custom data is hidden")
+            assertFalse(components.containsKey("minecraft:lock"), "A lock is hidden")
+            assertFalse(details.containsKey("componentsOmitted"), "Hidden components are not named")
+        }
+    }
+
 }

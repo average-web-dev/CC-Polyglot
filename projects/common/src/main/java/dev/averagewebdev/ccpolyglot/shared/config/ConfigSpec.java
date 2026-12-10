@@ -36,6 +36,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<String> defaultComputerSettings;
     public static final ConfigFile.Value<Boolean> logComputerErrors;
     public static final ConfigFile.Value<Boolean> commandRequireCreative;
+    public static final ConfigFile.Value<Boolean> itemComponents;
     public static final ConfigFile.Value<Integer> uploadMaxSize;
     public static final ConfigFile.Value<List<? extends String>> disabledGenericMethods;
 
@@ -149,6 +150,14 @@ public final class ConfigSpec {
                     Require players to be in creative mode and be opped in order to interact with
                     command computers. This is the default behaviour for vanilla's Command blocks.""")
                 .define("command_require_creative", Config.commandRequireCreative);
+
+            itemComponents = builder
+                .comment("""
+                    Show the components of an item in its detailed information (getItemDetail with
+                    detailed set, the equipped items of a turtle): the values that make it differ from
+                    a plain item of its kind, such as a tool's mode or a mod's stored data. The item
+                    component tag cc_polyglot:hidden_item_components lists the ones never shown.""")
+                .define("item_components", Config.itemComponents);
 
             disabledGenericMethods = builder
                 .comment("""
@@ -492,6 +501,7 @@ public final class ConfigSpec {
         CoreConfig.maximumFilesOpen = maximumFilesOpen.get();
         CoreConfig.defaultComputerSettings = defaultComputerSettings.get();
         Config.commandRequireCreative = commandRequireCreative.get();
+        Config.itemComponents = itemComponents.get();
 
         // Execution. The stack depth is read when a computer's JS context is created, so it applies on the next boot.
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
