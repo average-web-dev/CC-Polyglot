@@ -10,7 +10,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerArgumentType;

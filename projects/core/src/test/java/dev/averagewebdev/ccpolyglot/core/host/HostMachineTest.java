@@ -7,7 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.host;
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
-import dev.averagewebdev.ccpolyglot.core.engine.graal.GraalEngine;
+import dev.averagewebdev.ccpolyglot.lang.js.JsContexts;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -151,7 +151,7 @@ class HostMachineTest {
     @Test
     void the_engine_warms_up_with_the_sandboxs_options() {
         // Runs the warm-up script in a context built like a process's; a sandbox option it trips over would throw.
-        GraalEngine.warmUp();
+        JsContexts.warmUp();
     }
 
     @Test

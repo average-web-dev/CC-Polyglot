@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.methods.PeripheralMethod;

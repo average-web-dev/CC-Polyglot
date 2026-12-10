@@ -5,7 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest.core
 
 import dev.averagewebdev.ccpolyglot.core.apis.SystemAPI
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnComputer
@@ -89,57 +89,20 @@ object ManagedComputers : IMachine.Factory {
 
     private fun jsMachine(environment: MachineEnvironment): IMachine = engine.create(environment, testBios())
 
-    private fun testBios(): InputStream = ByteArrayInputStream(TEST_BIOS.toByteArray(Charsets.UTF_8))
+    private fun testBios(): InputStream = ByteArrayInputStream(TEST_BIOS)
 
     /**
      * A minimal bios used by every JS computer in the test world, in place of the real ROM boot sequence (see
-     * `ComputerBootstrap` for the unit-test equivalent).
+     * `ComputerBootstrap` for the unit-test equivalent): the resource `test-bios.js` next to this class.
      *
      * Like the real bios it installs the `process` and `console` globals (from the ROM), exposes the `test` API as a
-     * global (extended with the assertion helpers which were previously declared in `rom/autorun/cctest.lua`), and
-     * then runs `/startup.js` if present. The startup script
+     * global (with assertion helpers), and then runs `/startup.js` if present. The startup script
      * (compiled from `src/testMod/ts/computer/startup.ts`) runs `/tests/<label>.js` and reports back through
      * [TestAPI]. The `test` global is declared for the TypeScript test programs in `src/testMod/ts/types/test.d.ts`.
      */
-    private val TEST_BIOS = """
-        // Like the real bios: install the `process` and `console` globals (and the terminal driver) first.
-        require('/rom/lib/internal/globals');
-
-        (function () {
-            var fs = require('fs');
-            var native = require('test');
-
-            function describe(value) {
-                return typeof value === 'string' ? JSON.stringify(value) : String(value);
-            }
-
-            var test = {
-                ok: function (marker) { native.ok(marker); },
-                fail: function (message) { native.fail(String(message)); },
-                isFinished: function () { return native.isFinished(); },
-                log: function (message) { native.log(String(message)); },
-                queueEvent: function (event) { native.queueEvent(String(event)); },
-                runFaultyTurtleCommand: function (message) { return native.runFaultyTurtleCommand(String(message)); },
-                assert: function (value, message) {
-                    if (value) return value;
-                    test.fail(message !== undefined ? message : 'Assertion failed');
-                },
-                eq: function (expected, actual, message) {
-                    if (expected === actual) return;
-                    var text = 'Assertion failed:\nExpected ' + describe(expected) + ',\ngot ' + describe(actual);
-                    test.fail(message !== undefined ? message + ' - ' + text : text);
-                },
-                neq: function (expected, actual, message) {
-                    if (expected !== actual) return;
-                    var text = 'Assertion failed:\nExpected something different to ' + describe(expected);
-                    test.fail(message !== undefined ? message + ' - ' + text : text);
-                },
-            };
-            globalThis.test = test;
-
-            if (fs.existsSync('/startup.js')) require('/startup.js');
-        })();
-    """.trimIndent()
+    private val TEST_BIOS: ByteArray by lazy {
+        ManagedComputers::class.java.getResourceAsStream("test-bios.js")!!.use { it.readBytes() }
+    }
 
     private class ManagedMachine(environment: MachineEnvironment, private val label: String) :
         KotlinMachine(environment) {

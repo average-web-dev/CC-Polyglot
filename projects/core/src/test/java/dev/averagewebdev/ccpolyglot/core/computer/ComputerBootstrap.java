@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
@@ -30,8 +30,10 @@ import org.slf4j.LoggerFactory;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -97,25 +99,19 @@ public class ComputerBootstrap {
     }
 
     /**
-     * The bios of {@link #runGraal}: as the root process of a GraalJS computer it imports {@code /test.mjs} (an ES
-     * module, with GraalJS's build of the ROM mounted at {@code /rom}) and reports whether that failed.
+     * The bios of {@link #runGraal} (the resource {@code test-bios.js} next to this class): as the root process of a
+     * GraalJS computer it imports {@code /test.mjs} (an ES module, with GraalJS's build of the ROM mounted at
+     * {@code /rom}) and reports whether that failed.
      */
-    private static final String GRAAL_TEST_BIOS = """
-        'use strict';
-        const assertion = require('assertion');
-        const system = require('internal/system');
-        import('/test.mjs').then(() => {
-            assertion.assert(true);
-            system.shutdown();
-        }, e => {
-            try {
-                assertion.assert(false, e != null && e.stack !== undefined ? String(e.stack) : String(e));
-            } catch (ignored) {
-                // The failure is recorded.
-            }
-            system.shutdown();
-        });
-        """;
+    private static final String GRAAL_TEST_BIOS = testBios();
+
+    private static String testBios() {
+        try (var stream = ComputerBootstrap.class.getResourceAsStream("test-bios.js")) {
+            return new String(Objects.requireNonNull(stream, "Missing test-bios.js").readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     /** GraalJS's machine running the bios it is given (not its own), over the ROM. */
     private static final IMachine.Factory GRAALJS = new IMachine.Factory() {

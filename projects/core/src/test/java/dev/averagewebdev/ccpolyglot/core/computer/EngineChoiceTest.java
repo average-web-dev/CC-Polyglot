@@ -4,7 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;

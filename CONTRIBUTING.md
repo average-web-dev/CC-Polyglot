@@ -78,7 +78,7 @@ in their tsconfigs); `console` and `process` are the module value themselves (`m
 CC: Polyglot has several test suites, each designed to test something different:
 
  - The JavaScript engine (event loop, blocking calls, `require`, sandbox, resource limits, …) is tested by JUnit tests
-   in `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/engine/`.
+   in `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/lang/js/`.
 
  - The builtin APIs are tested by running a JavaScript program (`/test.js`) on a real computer through
    `ComputerBootstrap` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/`). These don't rely on any

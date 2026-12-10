@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.*;
  *     <li>{@code core.kernel}, {@code core.machine}, {@code core.host} (except {@code core.host.truffle}) and
  *     {@code core.apis} use no {@code org.graalvm}, no {@code core.engine} and no {@code lang.*};</li>
  *     <li>{@code core.host.truffle} uses no {@code lang.*};</li>
- *     <li>no {@code lang.<a>} uses a {@code lang.<b>}.</li>
+ *     <li>no {@code lang.<a>} uses a {@code lang.<b>};</li>
+ *     <li>only a language ({@code lang.*}) and {@code core.host.truffle} use {@code org.graalvm} (19.4).</li>
  * </ul>
  * Every type a class file names counts (fields, signatures, calls, annotations, local variables), nested classes as
  * their top-level class. Compile-time constants are inlined by javac and so do not count.
@@ -50,15 +51,10 @@ class ArchitectureTest {
     private static final String ROOT = "dev.averagewebdev.ccpolyglot.";
 
     /**
-     * Known violations, {@code "<class> -> <class>"}, names below {@link #ROOT} without it. Empty after 19.5.
-     * <p>
-     * Not seen, as they only read constants of {@code core.engine.MachineEngines}: {@code core.machine.IMachine} and
-     * {@code core.apis.IAPIEnvironment}. They go with the engine choice in 19.6.
+     * Known violations, {@code "<class> -> <class>"}, names below {@link #ROOT} without it. Empty since 19.4, when
+     * {@code core.engine} went (the engine choice, {@code MachineEngines}, waits in {@code core.computer} for 19.6).
      */
-    private static final Set<String> ALLOWED = Set.of(
-        // The engine choice (system.getEngine / setEngine), retired in 19.6.
-        "core.apis.SystemAPI -> core.engine.MachineEngines"
-    );
+    private static final Set<String> ALLOWED = Set.of();
 
     private static final Map<String, Set<String>> references = new TreeMap<>();
 
@@ -142,6 +138,9 @@ class ArchitectureTest {
             if (toLanguage != null) return "a language-neutral layer uses a language";
         }
         if (in(from, ROOT + "core.host.truffle") && toLanguage != null) return "the Truffle host uses a language";
+        if (in(to, "org.graalvm") && language(from) == null && !in(from, ROOT + "core.host.truffle")) {
+            return "only languages and the Truffle host use GraalVM";
+        }
         var fromLanguage = language(from);
         if (fromLanguage != null && toLanguage != null && !fromLanguage.equals(toLanguage)) {
             return "a language uses another language";
@@ -193,10 +192,12 @@ class ArchitectureTest {
         assertNotNull(violation(ROOT + "lang.lua.LuaGuest", ROOT + "lang.js.JsGuest"));
 
         assertNull(violation(ROOT + "core.host.truffle.TruffleEngine", "org.graalvm.polyglot.Engine"));
+        assertNotNull(violation(ROOT + "core.computer.ComputerExecutor", "org.graalvm.polyglot.Value"));
+        assertNotNull(violation(ROOT + "shared.computer.core.ServerContext", "org.graalvm.polyglot.Engine"));
         assertNull(violation(ROOT + "lang.js.JsGuest", "org.graalvm.polyglot.Value"));
         assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "core.host.HostMachine"));
         assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "lang.js.JsProvider"));
-        assertNull(violation(ROOT + "core.computer.ComputerExecutor", ROOT + "core.engine.MachineEngines"));
+        assertNull(violation(ROOT + "core.computer.ComputerExecutor", ROOT + "core.computer.MachineEngines"));
         assertNull(violation(ROOT + "core.kernel.Kernel", ROOT + "core.machine.IMachine"));
     }
 }

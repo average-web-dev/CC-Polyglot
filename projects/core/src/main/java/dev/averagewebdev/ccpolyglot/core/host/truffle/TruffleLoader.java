@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Loads the classes of a Truffle language's runtime ({@code core.engine.graal.GraalJSRuntime} for JavaScript, named
+ * Loads the classes of a Truffle language's runtime ({@code lang.js.JsRuntime} for JavaScript, named
  * by its {@link dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider}), with GraalJS in a class loader of its own
  * when the mod ships
  * the GraalJS jars as plain resources (the default build on NeoForge and Fabric: option C of
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
  * module of the boot layer has (a GraalVM JDK's {@code org.graalvm.word}, {@code com.oracle.truffle.compiler}, …) come
  * from the JDK, every other GraalJS package from the jars, even if another mod puts its own copy of GraalJS / Truffle
  * in front of the mod's loader. Other classes come from the parent. The classes that use Truffle
- * ({@code core.engine.graal} and {@code core.host.truffle}, this class aside) are defined by this loader too, from
+ * ({@code lang.js} and {@code core.host.truffle}, this class aside) are defined by this loader too, from
  * the parent's class files, so that they link against the GraalJS classes of this loader. They may therefore only use
  * public API of the rest of the mod (another loader means another runtime package), such as the language-neutral host
  * ({@code core.host}), which the parent loads.
@@ -58,9 +58,14 @@ public final class TruffleLoader {
     public static final String CLASSPATH_PROPERTY = "cc-polyglot.graaljs.classpath";
     static final String BUNDLED_DIR = "META-INF/cc-polyglot/graaljs/";
     static final String BUNDLED_INDEX = BUNDLED_DIR + "index.txt";
-    private static final List<String> ISOLATED_PACKAGES = List.of(
-        "dev.averagewebdev.ccpolyglot.core.engine.graal.", TruffleLoader.class.getPackageName() + "."
-    );
+    /** The package prefixes this loader defines itself, the runtimes' ones added by {@link #runtime}. */
+    private static final Set<String> isolatedPackages = ConcurrentHashMap.newKeySet();
+    /** The providers in those packages, which the mod's loader loads (its {@code ServiceLoader}). */
+    private static final Set<String> providers = ConcurrentHashMap.newKeySet();
+
+    static {
+        isolatedPackages.add(TruffleLoader.class.getPackageName() + ".");
+    }
     private static final List<String> GRAALJS_PREFIXES = List.of("org.graalvm.", "com.oracle.truffle.", "com.oracle.svm.");
     private static final String SERVICES = "META-INF/services/";
 
@@ -74,14 +79,17 @@ public final class TruffleLoader {
      * Create an instance of {@code className}, loaded with Truffle, through its public constructor that takes the
      * computer's environment.
      *
-     * @param className   The class, which must not be loaded by the mod's loader.
+     * @param provider    The language's provider, loaded by the mod's loader.
+     * @param className   The class, which must not be loaded by the mod's loader. Its package and subpackages, except
+     *                    {@code provider}, are loaded with Truffle.
      * @param type        What it implements (a type of the mod's loader).
      * @param environment The computer's environment.
      * @param <T>         What it implements.
      * @return The instance.
      * @throws MachineException If GraalJS cannot be loaded, or the constructor failed with one.
      */
-    public static <T> T create(String className, Class<T> type, MachineEnvironment environment) throws MachineException {
+    public static <T> T create(Class<?> provider, String className, Class<T> type, MachineEnvironment environment) throws MachineException {
+        runtime(provider, className);
         Constructor<? extends T> constructor;
         try {
             constructor = load(className).asSubclass(type).getConstructor(MachineEnvironment.class);
@@ -102,8 +110,12 @@ public final class TruffleLoader {
      * Load GraalJS and call the static {@code warmUp()} of {@code className} on a thread of its own, once per class
      * ({@link dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider#warmUp}). A failure is only logged: the
      * first computer then reports it.
+     *
+     * @param provider  The language's provider, loaded by the mod's loader.
+     * @param className The runtime class, as for {@link #create}.
      */
-    public static void warmUpInBackground(String className) {
+    public static void warmUpInBackground(Class<?> provider, String className) {
+        runtime(provider, className);
         if (!warmingUp.add(className)) return;
         var thread = new Thread(() -> {
             var start = System.nanoTime();
@@ -116,6 +128,14 @@ public final class TruffleLoader {
         }, "CC: Polyglot GraalJS warm-up");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** Define the package tree of the runtime {@code className} with Truffle, except {@code provider}. */
+    private static void runtime(Class<?> provider, String className) {
+        var dot = className.lastIndexOf('.');
+        if (dot <= 0) throw new IllegalArgumentException(className + " has no package");
+        providers.add(provider.getName());
+        isolatedPackages.add(className.substring(0, dot + 1));
     }
 
     /** The exception a reflective call failed with, to rethrow as it is. */
@@ -144,7 +164,9 @@ public final class TruffleLoader {
     /** Whether the isolating loader defines {@code name} itself from the parent's class files. */
     private static boolean isolated(String name) {
         if (name.startsWith(TruffleLoader.class.getName())) return false;
-        for (var prefix : ISOLATED_PACKAGES) {
+        var nested = name.indexOf('$');
+        if (providers.contains(nested < 0 ? name : name.substring(0, nested))) return false;
+        for (var prefix : isolatedPackages) {
             if (name.startsWith(prefix)) return true;
         }
         return false;
