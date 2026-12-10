@@ -10,6 +10,9 @@
 //   "-       the last small deletion (within a line)
 //   "a – "z  named registers; "A – "Z append to them
 //   "_       the black hole: writing to it keeps everything else as it is
+//
+// A macro (q, @) is kept in a register as text: its keys, with vim's names for the keys that type no character
+// ('<Esc>', '<CR>', '<C-r>' …) and '<lt>' for '<'.
 
 /** A register's text (lines joined with '\n'), and whether it holds whole lines or a block (a column of text). */
 export interface Register {
@@ -53,7 +56,13 @@ export class Registers {
         }
     }
 
-    #write(name: string, value: Register): void {
+    /** A recorded macro: into register `name` ("A–"Z append), the unnamed register left as it is. */
+    record(name: string, value: Register): void {
+        if (name === '_') return;
+        this.#write(name === '"' ? '0' : name, value, false);
+    }
+
+    #write(name: string, value: Register, unnamed = true): void {
         let key = name.toLowerCase();
         let entry = value;
         if (name >= 'A' && name <= 'Z') {
@@ -65,11 +74,29 @@ export class Registers {
             }
         }
         this.#registers.set(key, entry);
-        this.#unnamed = entry;
+        if (unnamed) this.#unnamed = entry;
     }
 }
 
 /** Whether `name` is a register vi knows ("x before a command). */
 export function isRegisterName(name: string): boolean {
     return /^["0-9a-zA-Z_-]$/.test(name);
+}
+
+/** Key names as vim writes them in a register (see above). */
+const KEY_NAME = /<(?:lt|Esc|CR|BS|Del|Tab|Up|Down|Left|Right|Home|End|PageUp|PageDown|Insert|[CS]-[A-Za-z]+)>|[\s\S]/gu;
+
+/** The keys of a macro as register text. */
+export function textOfKeys(keys: readonly string[]): string {
+    return keys.map((key) => (key === '<' ? '<lt>' : key)).join('');
+}
+
+/** The keys register text stands for: key names, characters; a line break is Enter. */
+export function keysOfText(text: string): string[] {
+    return (text.match(KEY_NAME) ?? []).map((key) => {
+        if (key === '<lt>') return '<';
+        if (key === '\n' || key === '\r') return '<CR>';
+        if (key === '\x1b') return '<Esc>';
+        return key;
+    });
 }

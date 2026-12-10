@@ -211,6 +211,12 @@ class StdioLibraryTest {
         run("vi.js");
     }
 
+    /** The syntax highlighter of vi and edit. */
+    @Test
+    void syntax() {
+        run("syntax.js");
+    }
+
     /** system.gameDate and the programs showing the world's time (#63), on day 3 at 18:30. */
     @Test
     void gameDate() {

@@ -88,7 +88,7 @@ Each phase in short, with what still holds. Details in the history file.
 
 ### Open from Phases 1–18
 
-- [ ] **16.10** Docs on VitePress (#51); syntax highlighting and completion in `vi` (#10); faster drawing through
+- [ ] **16.10** Docs on VitePress (#51); ~~syntax highlighting and completion in `vi` (#10)~~ (done); faster drawing through
   ANSI (#57).
 - [ ] **18.5** ROM and OS code use the `/promises` modules and `async` / `await` more (deferred to its own step):
   inventory scans in `internal/turtle_work`, `peripheral` / `/dev` discovery, `df` / `du` / `find`, network lookups.

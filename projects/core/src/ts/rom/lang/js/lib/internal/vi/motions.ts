@@ -37,11 +37,13 @@ export interface MotionContext {
     rows: number;
     /** The last f / t / F / T, for ; and ,. */
     lastFind?: { motion: string; char: string };
+    /** Where a mark is (' and `), undefined if it is not set. */
+    mark?: (name: string) => Position | undefined;
 }
 
 /** A motion: its kind and where it goes (undefined: it fails, e.g. f without the character on the line). */
 interface Motion {
-    /** Whether the motion takes a character (f, t, F, T). */
+    /** Whether the motion takes a character (f, t, F, T, and the mark of ' and `). */
     arg?: boolean;
     run(ctx: MotionContext): Target | undefined;
 }
@@ -289,6 +291,21 @@ const MOTIONS: Record<string, Motion> = {
             return find(ctx, reverse[ctx.lastFind.motion], ctx.lastFind.char, true);
         },
     },
+    "'": {
+        arg: true,
+        run: (ctx) => {
+            let pos = ctx.mark?.(ctx.arg!);
+            if (pos === undefined) return undefined;
+            return { pos: { line: pos.line, col: firstNonBlank(ctx.buffer.line(pos.line)) }, kind: 'linewise' };
+        },
+    },
+    '`': {
+        arg: true,
+        run: (ctx) => {
+            let pos = ctx.mark?.(ctx.arg!);
+            return pos === undefined ? undefined : { pos, kind: 'exclusive' };
+        },
+    },
     '%': {
         run: (ctx) => {
             if (ctx.counted) return lineTarget(ctx.buffer, Math.ceil(ctx.count * ctx.buffer.lineCount / 100) - 1);
@@ -316,7 +333,7 @@ export function motionName(key: string): string | undefined {
     return MOTIONS[name] === undefined ? undefined : name;
 }
 
-/** Whether motion `name` needs a character after it (f, t, F, T). */
+/** Whether motion `name` needs a character after it (f, t, F, T, ', `). */
 export function motionTakesArg(name: string): boolean {
     return MOTIONS[name]?.arg === true;
 }

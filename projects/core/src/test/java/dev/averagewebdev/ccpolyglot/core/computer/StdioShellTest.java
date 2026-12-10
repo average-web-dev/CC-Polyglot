@@ -324,6 +324,34 @@ class StdioShellTest {
         }
     }
 
+    /** vi colors the text by its syntax and shows the completion menu under the cursor (#10). */
+    @Test
+    void vi_highlights_syntax_and_completes() {
+        var mount = programs().addFile("a.js", "const constant = 1;\n");
+        try (var h = TerminalHarness.boot(mount)) {
+            waitForPrompt(h, "/");
+            h.enter("vi /a.js");
+            h.waitForText("const constant = 1;");
+            // Blit colours: 4 yellow (a keyword), 0 white (plain), 2 magenta (a number).
+            h.waitFor("syntax colors", x -> x.colours(0).startsWith("44444"));
+            assertEquals("4444400000000000020", h.colours(0).substring(0, 19), h.dump());
+            h.type("ocon");
+            h.ctrl('N');
+            h.waitFor("the completion menu", x -> x.line(3).startsWith(" constant"));
+            assertEquals("const", h.line(1), h.dump());
+            assertEquals(" const", h.line(2), h.dump());
+            // The selected candidate on light gray (8), the others on gray (7).
+            assertEquals("8888888888", h.backgrounds(2).substring(0, 10), h.dump());
+            assertEquals("7777777777", h.backgrounds(3).substring(0, 10), h.dump());
+            h.ctrl('Y');
+            h.waitFor("the menu closed", x -> x.line(3).startsWith("~"));
+            h.key(KEY_ESCAPE);
+            h.type(":q!");
+            h.key(KEY_ENTER);
+            waitForPrompt(h, "/");
+        }
+    }
+
     /**
      * A program that ends without switching the mouse, bracketed paste and the alternate screen off again does not
      * leave them on; an error on the alternate screen is reported on the shell's screen.
