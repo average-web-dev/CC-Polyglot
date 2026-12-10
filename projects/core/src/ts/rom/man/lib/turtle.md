@@ -13,7 +13,7 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
   items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment` device (see `man peripheral`).
 - Facing: `getFacing()` is the direction the turtle faces as a vector (north is `{ x: 0, y: 0, z: -1 }`). It needs a
   compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS` otherwise.
-- Tools: `isMiningTool(side)`.
+- Tools: `isMiningTool(side | slot)`.
 - Energy: `getEnergy()`, `getEnergyCapacity()`, `refuel(count?)`, `isEnergyNeeded()`, and the helpers
   `absorbUntil`, `transferUntil`, `chargeToFull`, `drainEmpty`.
 
@@ -42,7 +42,12 @@ to its capacity or `tool_charge` FE in the `turtle` section of `cc_polyglot-serv
 charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel.
 
 `isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in
-`c:tools/mining_tool`, or one that harvests stone. `excavate` and `stripmine` find their tool with it.
+`c:tools/mining_tool`, or one that harvests stone; `isMiningTool(slot)` asks the same of the item in an inventory slot
+(1–16). `excavate` and `stripmine` find their tool with it.
+
+Bows, crossbows, tridents, fishing rods and shields (and what other mods put in their `c:tools` sub-tags) are not
+equipped as tools, as a turtle neither aims nor blocks. Such an item that holds items, fluids or energy is equipped as
+equipment instead.
 
 Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
 Aspect, Knockback, Unbreaking and Mending. Mending repairs the tool with the experience its digging or attacking

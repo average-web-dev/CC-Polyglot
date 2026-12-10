@@ -6,6 +6,8 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
@@ -17,6 +19,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
+import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
@@ -1079,6 +1082,18 @@ public class TurtleAPI implements IComputerAPI {
     public final boolean isMiningTool(TurtleSide side) {
         var upgrade = turtle.getUpgradeWithData(side);
         return upgrade != null && upgrade.upgrade() instanceof TurtleTool && TurtleTool.isMiningTool(upgrade.getUpgradeItem());
+    }
+
+    /**
+     * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(side)} would say once it is
+     * equipped.
+     *
+     * @param slot The slot, 1 to 16.
+     * @return Whether the item there is a mining tool; {@code false} for an empty slot.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean isMiningTool(@IntegerValued @Range(min = 1, max = TurtleBlockEntity.INVENTORY_SIZE) int slot) {
+        return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot - 1));
     }
 
     /**
