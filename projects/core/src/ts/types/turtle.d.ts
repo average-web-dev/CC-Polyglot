@@ -5,6 +5,10 @@
 // `turtle` — a turtle's movement, tools, inventory and energy (ROM module /rom/lib/turtle around the native
 // `internal/turtle`; only on turtles).
 
+/**
+ * The `turtle` module. Exists only on turtles: on any other device `import` / `require('turtle')`
+ * throws an error with code `MODULE_NOT_FOUND`, so a program for any device loads it in a `try`.
+ */
 interface TurtleModule extends TurtleAPI {
     /**
      * Pull energy from the block on `side` until `amount` FE arrived or nothing moves any more (source dry, turtle
@@ -27,5 +31,13 @@ interface TurtleModulePromises extends TurtleAPIPromises {
 
 declare function require(id: "turtle"): TurtleModule;
 declare function require(id: "turtle/promises"): TurtleModulePromises;
-declare module "turtle" { const turtle: TurtleModule; export = turtle; }
-declare module "turtle/promises" { const turtlePromises: TurtleModulePromises; export = turtlePromises; }
+declare module "turtle" {
+    /** Only on turtles; elsewhere loading it throws `MODULE_NOT_FOUND`. */
+    const turtle: TurtleModule;
+    export = turtle;
+}
+declare module "turtle/promises" {
+    /** Only on turtles; elsewhere loading it throws `MODULE_NOT_FOUND`. */
+    const turtlePromises: TurtleModulePromises;
+    export = turtlePromises;
+}

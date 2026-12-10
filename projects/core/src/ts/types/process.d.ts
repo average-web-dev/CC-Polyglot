@@ -5,8 +5,6 @@
 // `process` — Node's process object, for what a computer has (ROM module /rom/lib/process). A global, and also
 // `require("process")` (the same object).
 
-declare function BigInt(value: number | string): bigint;
-
 /** Anything with a Node-style `write(chunk, [encoding], [callback])`. */
 interface Writable {
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean;

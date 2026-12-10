@@ -16,6 +16,11 @@ CC: Polyglot has its own namespace (mod id `cc_polyglot`, command `/ccpolyglot`)
 both kinds of computer work in one world. Worlds are not migrated between the two mods. See the
 [changelog](CHANGELOG.md).
 
+## Writing programs
+Programs can be written in game (`vi`, `edit`) or in your editor: the npm package `@cc-polyglot/types` gives VS Code,
+WebStorm and others the types and documentation of every module, see
+[Writing programs in your editor](doc/guides/editor.md).
+
 ## Contributing
 CC: Polyglot is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.
 Please don't open pull requests for now. Bug reports and feedback are welcome as [issues][issues]. Once things are more

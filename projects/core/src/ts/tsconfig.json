@@ -6,7 +6,7 @@
         "isolatedModules": true,
         "target": "es2022",
         "useDefineForClassFields": true,
-        "lib": ["es2017", "es2018.asyncgenerator", "es2018.asynciterable"],
+        "lib": ["es2024"],
         "strict": true,
         "noEmit": true,
         "noEmitOnError": true,
