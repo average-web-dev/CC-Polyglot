@@ -1,0 +1,62 @@
+name: Publish types
+
+# Publishes @cc-polyglot/types (projects/types-package) to the npm registry when a release tag v<mc>-<version> is
+# pushed. Prerequisites (set up once by the maintainer): the npm organisation `cc-polyglot`, and the repository secret
+# NPM_TOKEN, an npm token allowed to publish @cc-polyglot/*. Without the secret the job only builds and checks the
+# package.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    name: Publish @cc-polyglot/types
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 📥 Clone repository
+      uses: actions/checkout@v4
+
+    - name: 📥 Set up Java
+      uses: actions/setup-java@v4
+      with:
+        java-version: 25
+        distribution: 'temurin'
+
+    - name: 📥 Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        registry-url: 'https://registry.npmjs.org'
+
+    - name: 📥 Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        cache-read-only: true
+
+    - name: ⚒️ Build and check the package
+      run: ./gradlew --no-daemon :types-package:npmPack :types-package:checkTypesPackage
+
+    - name: 🔎 Check the version against the tag
+      run: |
+        version=$(sed -n 's/^modVersion=//p' gradle.properties)
+        case "$GITHUB_REF_NAME" in
+          v*-"$version") ;;
+          *) echo "::error::Tag $GITHUB_REF_NAME does not end in the mod version $version"; exit 1 ;;
+        esac
+        echo "PACKAGE=projects/types-package/build/distributions/cc-polyglot-types-$version.tgz" >> "$GITHUB_ENV"
+
+    - name: 📤 Publish to npm
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      run: |
+        if [ -z "$NODE_AUTH_TOKEN" ]; then
+          echo "::warning::NPM_TOKEN is not set, the package was not published"
+          exit 0
+        fi
+        npm publish "$PACKAGE" --access public --provenance

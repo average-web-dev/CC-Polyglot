@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "CC: Polyglot",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "target": "es2022",
+    "useDefineForClassFields": true,
+    "lib": ["es2024"],
+    "strict": true,
+    "noEmitOnError": true,
+    "types": ["@cc-polyglot/types"]
+  }
+}
