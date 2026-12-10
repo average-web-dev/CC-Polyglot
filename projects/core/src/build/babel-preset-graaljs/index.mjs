@@ -10,8 +10,8 @@
 //
 // What the preset does:
 // - It refuses CommonJS's free variables in an ES module (`module`, `exports`, `__filename`, `__dirname`): GraalJS's
-//   ES modules have none of them, so code written for Babel's ESM → CommonJS step (Rhino's build) would fail at run
-//   time. A module whose value is one object exports it as `"module.exports"` (Node's convention for require(esm)):
+//   ES modules have none of them, so code written for Babel's ESM → CommonJS step would fail at run time. A module
+//   whose value is one object exports it as `"module.exports"` (Node's convention for require(esm)):
 //   `export { proc as "module.exports" }`.
 // - It refuses runtime helpers (nothing it does needs one).
 // - With `commonJs`, for a file using TypeScript's CommonJS forms (`import x = require("m")`, `export = x`, which user

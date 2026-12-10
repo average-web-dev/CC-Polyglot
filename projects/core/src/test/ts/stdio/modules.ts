@@ -131,7 +131,7 @@ eq(typeof require('system/promises').emit, 'function');
 eq(os.EOL, '\n');
 eq(os.platform(), process.platform);
 eq(os.type(), 'CC: Rhino');
-eq(os.arch(), 'rhino');
+eq(os.arch(), 'graaljs');
 eq(os.homedir(), '/');
 eq(os.tmpdir(), '/tmp');
 eq(typeof os.uptime(), 'number');
@@ -220,9 +220,8 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// A native function checks its arguments. Rhino names the public module (not internal/<name>) where it can, but not
-// inside async code, which this module's top level is (a top-level await); GraalJS's native errors name no function.
-matches(throws(() => (system as any).startTimer('soon')).message, /^(system\.startTimer: )?bad argument #1\b/, 'native error');
+// A native function checks its arguments (its errors name no function).
+matches(throws(() => (system as any).startTimer('soon')).message, /^bad argument #1\b/, 'native error');
 
 // The promise flavours work through the wrappers.
 eq(typeof (await require('fs/promises').readFile('/test.js', 'utf8')), 'string');
@@ -230,7 +229,7 @@ eq(require('fs/promises').constants.F_OK, 0);
 eq(require('fs').constants, fs.constants);
 eq(require('node:fs'), fs);
 
-// The callback forms (Rhino: the native module's; GraalJS: built on the promise forms by the ROM's fs).
+// The callback forms (built on the promise forms by the ROM's fs).
 let calls: string[] = [];
 await new Promise<void>((resolve) => fs.mkdir('/cb', { recursive: true }, (err) => { calls.push('mkdir ' + err); resolve(); }));
 await new Promise<void>((resolve) => fs.writeFile('/cb/a.txt', 'hi', (err) => { calls.push('writeFile ' + err); resolve(); }));

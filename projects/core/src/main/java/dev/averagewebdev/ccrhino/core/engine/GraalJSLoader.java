@@ -29,11 +29,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
- * Creates the GraalJS machine (Phase 18.2; the computers' engine), with GraalJS in a class loader of its
- * own when the mod ships the GraalJS jars as plain resources (the default build on NeoForge and, since Phase 18.6, on
- * Fabric: option C of {@code benchmarks/graaljs/GATES.md}, {@code cc-tweaked.graaljs-bundle}).
+ * Creates the GraalJS machine (the computers' engine), with GraalJS in a class loader of its own when the mod ships
+ * the GraalJS jars as plain resources (the default build on NeoForge and Fabric: option C of
+ * {@code benchmarks/graaljs/GATES.md} at the git tag {@code graaljs-eval}, {@code cc-tweaked.graaljs-bundle}).
  * <p>
- * {@code :core} only compiles against GraalJS (Phase 18.6): without the jars (an embedding that does not bundle them)
+ * {@code :core} only compiles against GraalJS: without the jars (an embedding that does not bundle them)
  * computers cannot boot.
  * <p>
  * NeoForge puts jar-in-jar libraries into module layers, where a GraalVM JDK's own {@code org.graalvm.*} system modules
@@ -61,32 +61,16 @@ public final class GraalJSLoader {
     private static final String SERVICES = "META-INF/services/";
 
     private static volatile @Nullable Constructor<? extends IMachine> constructor;
-    private static volatile @Nullable Method withOwnBios;
     private static volatile @Nullable Method warmUp;
     private static final AtomicBoolean warmingUp = new AtomicBoolean();
 
     private GraalJSLoader() {
     }
 
-    /** An {@link IMachine.Factory} for the GraalJS machine, which runs {@code bios} as the root process (tests). */
+    /** An {@link IMachine.Factory} for the GraalJS machine, which runs {@code bios} as the root process. */
     public static IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
         try {
             return constructor().newInstance(environment, bios);
-        } catch (InvocationTargetException e) {
-            throw unwrap(e);
-        } catch (ReflectiveOperationException e) {
-            throw new MachineException("Cannot start GraalJS: " + e);
-        }
-    }
-
-    /**
-     * An {@link IMachine.Factory} for the GraalJS machine of a computer in the game: the ROM's bios cannot run on
-     * GraalJS before Phase 18.5, so {@code bios} is ignored and the machine boots a GraalJS bios of its own.
-     */
-    public static IMachine createWithOwnBios(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-        constructor();
-        try {
-            return (IMachine) Objects.requireNonNull(withOwnBios).invoke(null, environment);
         } catch (InvocationTargetException e) {
             throw unwrap(e);
         } catch (ReflectiveOperationException e) {
@@ -131,7 +115,6 @@ public final class GraalJSLoader {
             if (constructor == null) {
                 try {
                     var type = Class.forName(MACHINE, true, loader()).asSubclass(IMachine.class);
-                    withOwnBios = type.getMethod("withOwnBios", MachineEnvironment.class);
                     warmUp = type.getMethod("warmUp");
                     constructor = type.getConstructor(MachineEnvironment.class, InputStream.class);
                 } catch (ReflectiveOperationException | LinkageError e) {

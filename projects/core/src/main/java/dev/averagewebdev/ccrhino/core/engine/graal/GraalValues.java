@@ -23,7 +23,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Java ⇄ JS values of one GraalJS process, with the rules Rhino had: numbers as {@link Long} when
+ * Java ⇄ JS values of one GraalJS process: numbers as {@link Long} when
  * integral else {@link Double}, arrays as {@link ArrayTable}, objects as {@link JSTable} (own enumerable data
  * properties only, so no user code runs), binary data as a read-only {@link ByteBuffer} copy. Back: binary data as a
  * {@code Uint8Array}, records and maps as objects, collections as arrays, objects with script methods as plain JS
@@ -33,7 +33,7 @@ import java.util.Map;
  * context: no host object reaches a script.
  */
 final class GraalValues {
-    /** How deep a value may be nested, as on Rhino. */
+    /** How deep a value may be nested. */
     static final int MAX_DEPTH = 128;
 
     private static final int KIND_NOTHING = 0;
@@ -74,7 +74,7 @@ final class GraalValues {
 
     /**
      * An opaque JS function passed to Java (an {@link dev.averagewebdev.ccrhino.api.scripting.IArguments} value): a
-     * callable handle of its own process only. Deliberately no record, so no reflection (e.g. Rhino's conversion of
+     * callable handle of its own process only. Deliberately no record, so no reflection (e.g. the conversion of
      * records, when it reaches another computer in a modem message) can read the value; every other process gets
      * {@code undefined} for it.
      */
@@ -99,7 +99,7 @@ final class GraalValues {
 
     /**
      * Convert a JS value to Java. A function passed itself becomes an opaque {@link Function}; functions nested in
-     * objects or arrays are dropped (as on Rhino), so no JS value of this context leaves it inside data. Symbols and big
+     * objects or arrays are dropped, so no JS value of this context leaves it inside data. Symbols and big
      * integers become {@code null}.
      *
      * @throws ScriptException If the value contains a cycle or is nested too deeply.

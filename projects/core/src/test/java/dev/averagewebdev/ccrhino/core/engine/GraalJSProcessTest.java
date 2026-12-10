@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * left over.
  */
 class GraalJSProcessTest {
-    private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
+    private final GraalJSMachineBuilder.Recorder rec = new GraalJSMachineBuilder.Recorder();
     private final java.util.concurrent.ConcurrentLinkedDeque<Object[]> queue = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private final Map<Integer, Long> timers = new HashMap<>();
     private final MemoryMount mount = new MemoryMount();
@@ -88,8 +88,8 @@ class GraalJSProcessTest {
         return Map.of("wait", (target, context, args) -> TaskCompletion.await(args.getLong(0)));
     }
 
-    private JSMachineBuilder builder(String bios) throws Exception {
-        return new JSMachineBuilder()
+    private GraalJSMachineBuilder builder(String bios) throws Exception {
+        return new GraalJSMachineBuilder()
             .kernel(kernel)
             .fileSystem(new FileSystem("hdd", mount))
             .api(rec, rec.methods())
@@ -143,7 +143,7 @@ class GraalJSProcessTest {
         boot(builder(bios));
     }
 
-    private void boot(JSMachineBuilder builder) throws Exception {
+    private void boot(GraalJSMachineBuilder builder) throws Exception {
         machine = builder.build();
         deliver(null);
     }
@@ -278,7 +278,7 @@ class GraalJSProcessTest {
     }
 
     @Test
-    void values_convert_like_on_rhino() throws Exception {
+    void values_convert() throws Exception {
         boot("""
             const probe = require('probe');
             const echo = require('test').echo;

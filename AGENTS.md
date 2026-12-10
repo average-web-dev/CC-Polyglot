@@ -7,9 +7,9 @@ SPDX-License-Identifier: MPL-2.0
 # AGENTS.md — working notes for AI agents
 
 **CC: Rhino** is a fork of CC: Tweaked (Minecraft 1.21.x, Forge/NeoForge + Fabric) that replaces the Lua/Cobalt
-runtime with JavaScript, on **GraalJS** since Phase 18 (the mod's name comes from Mozilla Rhino, its first engine). In-game computers and turtles are programmed in JS/TypeScript with a
-Node.js-flavoured API and a Linux-inspired ROM (bios → os → bash). Compatibility with the old Lua API is **not** a
-goal of the core runtime.
+runtime with JavaScript on **GraalJS** (the mod's name comes from Mozilla Rhino, its first engine). In-game computers
+and turtles are programmed in JS/TypeScript with a Node.js-flavoured API and a Linux-inspired ROM (bios → os → bash).
+Compatibility with the old Lua API is **not** a goal of the core runtime.
 
 **Names (#76):** mod id `cc_rhino` (display name "CC: Rhino", version `0.1.0`), Java packages
 `dev.averagewebdev.ccrhino.*` (API: `dev.averagewebdev.ccrhino.api`, entry points `CCRhino` / `CCRhinoAPI`), Maven group
@@ -18,18 +18,20 @@ the save folder `<world>/cc_rhino/`, the configs `cc_rhino-server.toml` / `cc_rh
 with CC: Tweaked (mod id `computercraft`, packages `dan200.computercraft`), so both run in one instance; there is no
 world migration from CC: Tweaked. `process.platform` stays `'computercraft'`.
 
-- Branch: `master` (renamed from `mc-1.21.x-Rhino`; the default branch) · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
+- Branch: `master` (the default branch) · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
 - Always pass `--repo average-web-dev/CC-Rhino` to `gh` — never open issues/PRs against upstream.
 
 ## Key documents (read before larger changes)
 
 | File | Contents |
 |---|---|
-| [JS_MIGRATION.md](JS_MIGRATION.md) | Phase-by-phase migration plan + checklists, event-loop model, modern syntax on Rhino (#47) |
-| [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | Target JS API surface per module (`fs`, `system`, `os`, `turtle`, …) |
-| [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) | Feature spec for every ROM library/program to port |
+| [JS_MIGRATION.md](JS_MIGRATION.md) | Open work (Phases 19, 20) with checklists, a short record of Phases 1–18, decisions to review |
+| [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) | The full checklists of Phases 1–18 (Rhino era and the move to GraalJS) |
+| [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | JS API surface per module (`fs`, `system`, `os`, `turtle`, …) |
+| [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) | Feature spec for every ROM library and program |
 | [projects/ARCHITECTURE.md](projects/ARCHITECTURE.md) | Upstream module layout (core / common / forge / fabric) |
 | [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) | Last reviewed upstream CC: Tweaked commit, what was ported / skipped, how to review the next range |
+| `doc/guides/performance.md`, `fast_programs.md` | Running GraalJS fast (servers); writing fast programs |
 
 The checklists in `JS_MIGRATION.md` sometimes lag behind the code — verify against the source and tick items off
 when you finish them.
@@ -55,15 +57,12 @@ Developing the bios / ROM in game: the `client` / `server` run configurations (F
 (`IMachine.Factory.romDirectory()`), so `ComputerExecutor` loads `js/bios.js` and mounts `/rom` from `js/rom` (a
 `FileMount`, read on every boot) instead of the mod's resources (`data/cc_rhino/js/`). Keep
 `./gradlew :core:transpileTypeScript --continuous` running and `reboot` the computer after a change; only Java changes
-need a restart. The gametest runs and the built jar use the resources as before.
+need a restart. The gametest runs and the built jar use the resources.
 
 CI (`.github/workflows/main-ci.yml`) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
 and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulator are disabled (`TODO(rhino)`, #17);
 `:web:docWebsite` is not part of `assemble`.
 
-- GraalJS is the only engine (Phase 18.7). Rhino's Java side, its dependency and the `rhinoGit` / `rhinoBranch` /
-  `-PrhinoDir` settings left in 18.7c; its TypeScript build (`babel-preset-rhino`, the `babel-helpers` module, the
-  second outputs) in 18.7d.
 - Gradle builds and especially `runGametest` are memory-hungry. Agents build through **`tools/gradle-agent.sh`**
   (from another worktree: the main checkout's copy by absolute path) instead of `./gradlew`:
   - It allows 2 builds at a time (`CC_RHINO_GRADLE_SLOTS`) and waits for 6 GiB of free memory
@@ -76,56 +75,61 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   `buildSrc/src/main/kotlin/cc-tweaked.java-convention.gradle.kts`, otherwise `:common-api:javadoc` fails in CI.
 - The tsdoclet **fails** `generateTsTypes` when a script method's TS type would be `unknown` (an `Object`/
   `MethodResult`/`Map<?, ?>` return, an `IArguments` parameter, …) without `@cc-r.return` / `@cc-r.params` /
-  `@cc-r.overload`. Other tags: `@cc-r.options` (record used as an options bag → `@Nullable` components become
-  optional, and `ScriptUtil.toRecord` accepts them missing), `@cc-r.extends` (extra TS supertypes, e.g. a handle
-  exposing a `ReadHandle` via `ObjectSource`), `@cc-r.param <component> <type>` on records. `@cc-r.property <name> <type>` declares a read-only data property of a script object that
-  implements `ObjectProperties` (e.g. the `id` of the HTTP request handles; `GraalBridge` defines it next to the methods). `{@inheritDoc}` is
-  resolved. Item/block/entity/fluid detail shapes are hand-written in `projects/core/src/ts/types/details.d.ts`;
-  events are `@Event` records (`CoreEvents`, `PeripheralEvents`) that make up the generated `EventMap` (plus an empty,
-  augmentable `CustomEventMap` for `system.emit`). **Queue events through their record** (`computer.queueEvent(new CoreEvents.Timer(id))`; `queueEvent(Record)` exists on
-  `IComputerAccess`, `AttachedComputerSet`, `IAPIEnvironment`, `Computer`, `ServerComputer`), never with a raw name and
-  argument list, so the declaration and the queued arguments cannot drift. A varargs record
-  (`record ComputerCommand(String... args)`) spreads its last component and becomes a rest element in `EventMap`.
+  `@cc-r.overload`. Other tags:
+  - `@cc-r.options`: a record used as an options bag (`@Nullable` components become optional, and
+    `ScriptUtil.toRecord` accepts them missing);
+  - `@cc-r.extends`: extra TS supertypes (e.g. a handle exposing a `ReadHandle` via `ObjectSource`);
+  - `@cc-r.param <component> <type>` on records;
+  - `@cc-r.property <name> <type>`: a read-only data property of a script object that implements `ObjectProperties`
+    (e.g. the `id` of the HTTP request handles; `GraalBridge` defines it next to the methods).
+
+  `{@inheritDoc}` is resolved. Item/block/entity/fluid detail shapes are hand-written in
+  `projects/core/src/ts/types/details.d.ts`.
+- Events are `@Event` records (`CoreEvents`, `PeripheralEvents`) that make up the generated `EventMap` (plus an empty,
+  augmentable `CustomEventMap` for `system.emit`). **Queue events through their record**
+  (`computer.queueEvent(new CoreEvents.Timer(id))`; `queueEvent(Record)` exists on `IComputerAccess`,
+  `AttachedComputerSet`, `IAPIEnvironment`, `Computer`, `ServerComputer`), never with a raw name and argument list, so
+  the declaration and the queued arguments cannot drift. A varargs record (`record ComputerCommand(String... args)`)
+  spreads its last component and becomes a rest element in `EventMap`.
 - Every script-object type (modules and the objects their methods return) also gets a `<Name>Promises` interface;
   require-able modules additionally get `require("<module>/promises")` declarations.
 - The ROM, the TS test fixtures and user projects are compiled by `projects/core/src/build/compile-ts.mjs
-  --project <tsconfig>` (#47, #49): tsc **only type-checks** (the ROM tsconfig sets `noEmit`, `module: preserve`,
-  `esModuleInterop`, `isolatedModules`, `useDefineForClassFields`), then Babel compiles each file on its own (in a
-  worker, while tsc checks): `@babel/preset-typescript` strips the types (imports used only as types are elided, also
-  without `type`: `elideTypeOnlyImports`), then **`babel-preset-graaljs`** (`src/build/babel-preset-graaljs/`) does
-  nothing else — native ES modules, modern syntax, no lowering, no runtime helpers; it refuses `module` / `exports`
-  in an ES module. A file with TypeScript's `import = require` / `export =` becomes CommonJS (Babel's helpers
-  inlined). Source maps (`sourceMap`/`inlineSourceMap`) map straight to the `.ts` files. Output paths follow
-  `outDir`/`rootDir` like tsc's; `noEmitOnError` is honoured. Outputs: the ROM `build/generated/js` → jar
-  `data/cc_rhino/js/`, the engine fixtures `testJs` → test resources `ts-fixtures/`, the gametest programs
-  `common/build/generated/testModJs`. There is no `tslib` or `babel-helpers` module (Rhino's, 18.7c / 18.7d).
-  The `ccRhino.engine` / `graaljsOutDir` options of Rhino's build are gone: `engine: "graaljs"` is accepted,
-  `engine: "rhino"` and `graaljsOutDir` fail the build. `GraalJSFeatureTest` pins GraalJS's native features and runs
-  the compiled `features/` fixtures (checking nothing was lowered); `GraalJSRomTest` loads every ROM module;
-  `ComputerBootstrap.runGraal` runs a test ES module (`/test.mjs`) on a computer over the ROM.
-- **Module syntax (#49):** sources use ES modules. Native modules (`declare module "fs" { export = … }`):
-  `import fs from 'fs'` (canonical; `esModuleInterop` + `interopRequireDefault`), `import * as fs from 'fs'`, and
-  `import { readFileSync } from 'fs'` all work. ROM libraries have **named exports only**, so plain-JS `require('util')`
-  returns the module's namespace (no `default`; `StdioLibraryTest.exports` pins every ROM module's keys). A default
-  import of a CommonJS module is its `module.exports` (Node semantics, matching the `export =` typings). A module whose
-  value is one object exports it as `"module.exports"` (Node's `require(esm)` convention, Phase 18.4):
-  `export { proc as 'module.exports' }` (`console`, `process`, `events`); `require` and the default import return it. ROM code
-  imports them as `import proc from 'process'`, typed by the ambient declarations. A module that hands itself out
-  imports itself by name (`import self from 'system'`), never `module.exports`. Members that were lazy getters are
-  re-exports of an import (`import promises from 'timers/promises'; export { promises }`; `readline`, `dns`, `path.posix`,
-  `util.types` & co.), loaded with the module. Avoid import cycles between ROM modules: as
-  native ES modules a cycle is a temporal-dead-zone error (`readline` and `readline/promises` share
-  `internal/readline`).
-  **Rule (user, 2026-12-08):** ROM, OS, programs and test sources export with ES syntax only (`export function`,
-  `export const`, `export { … }`; one-object modules `export { x as 'module.exports' }`), never
-  `module.exports = …` / `exports.x = …` / `export =`.
-  - Where the tsconfig has `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, core tests, gametest programs; not
-    inherited through `extends`), `compile-ts.mjs` rejects TypeScript's `import x = require()` / `export =` and any
-    assignment to the global `module.exports` / `exports`.
-  - JS written as text (programs a test puts on disk to check CommonJS support) is exempt.
-  - User projects may still use the CommonJS forms (Babel compiles them to `require` / `module.exports`). ROM tests import ROM internals
-  with plain `require('/rom/lib/…')` (an `import` would pull the ROM source into the test program).
-  Babel is a build-time npm devDependency only; the jar ships compiled JS.
+  --project <tsconfig>` (#47, #49):
+  - tsc **only type-checks** (the ROM tsconfig sets `noEmit`, `module: preserve`, `esModuleInterop`,
+    `isolatedModules`, `useDefineForClassFields`), while Babel compiles each file on its own in a worker.
+  - `@babel/preset-typescript` strips the types (imports used only as types are elided, also without `type`:
+    `elideTypeOnlyImports`); **`babel-preset-graaljs`** (`src/build/babel-preset-graaljs/`) does nothing else —
+    native ES modules, modern syntax, no lowering, no runtime helpers; it refuses `module` / `exports` in an ES module.
+    A file with TypeScript's `import = require` / `export =` becomes CommonJS (Babel's helpers inlined).
+  - Source maps map straight to the `.ts` files; output paths follow `outDir` / `rootDir` like tsc's;
+    `noEmitOnError` is honoured. `ccRhino.engine: "rhino"` and `ccRhino.graaljsOutDir` fail the build.
+  - Outputs: the ROM `build/generated/js` → jar `data/cc_rhino/js/`, the engine fixtures `testJs` → test resources
+    `ts-fixtures/`, the gametest programs `common/build/generated/testModJs`.
+  - `GraalJSFeatureTest` pins GraalJS's native features and runs the compiled `features/` fixtures (checking nothing
+    was lowered); `GraalJSRomTest` loads every ROM module.
+  - Babel is a build-time npm devDependency only; the jar ships compiled JS.
+- **Module syntax (#49):** sources use ES modules.
+  - Native modules (`declare module "fs" { export = … }`): `import fs from 'fs'` (canonical; `esModuleInterop`),
+    `import * as fs from 'fs'` and `import { readFileSync } from 'fs'` all work.
+  - ROM libraries have **named exports only**, so plain-JS `require('util')` returns the module's namespace (no
+    `default`; `StdioLibraryTest.exports` pins every ROM module's keys). A default import of a CommonJS module is its
+    `module.exports` (Node semantics, matching the `export =` typings).
+  - A module whose value is one object exports it as `"module.exports"` (Node's `require(esm)` convention):
+    `export { proc as 'module.exports' }` (`console`, `process`, `events`); `require` and the default import return
+    it. ROM code imports them as `import proc from 'process'`. A module that hands itself out imports itself by name
+    (`import self from 'system'`), never `module.exports`.
+  - Sub-objects are re-exports of an import (`import promises from 'timers/promises'; export { promises }`;
+    `readline`, `dns`, `path.posix`, `util.types` & co.), loaded with the module. Avoid import cycles between ROM
+    modules: as native ES modules a cycle is a temporal-dead-zone error (`readline` and `readline/promises` share
+    `internal/readline`).
+  - **Rule (user):** ROM, OS, programs and test sources export with ES syntax only (`export function`,
+    `export const`, `export { … }`; one-object modules `export { x as 'module.exports' }`), never
+    `module.exports = …` / `exports.x = …` / `export =`. Where the tsconfig has
+    `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, core tests, gametest programs; not inherited through
+    `extends`), `compile-ts.mjs` enforces it. JS written as text (programs a test puts on disk to check CommonJS
+    support) is exempt; user projects may still use the CommonJS forms.
+  - ROM tests import ROM internals with plain `require('/rom/lib/…')` (an `import` would pull the ROM source into the
+    test program).
 - Test programs are TypeScript too, type-checked (ROM strictness) against the ROM types and the generated `.d.ts`, and
   compiled by the same pipeline. Write new ones in TS, not JS:
   - `projects/core/src/test/ts/` → `:core:transpileTestTypeScript` → `build/generated/testJs`, on the test classpath as
@@ -135,40 +139,36 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
     `:common:transpileTestModTypeScript` → `common/build/generated/testModJs/computer`, which the gametest runs copy
     onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks
     depend on the transpile task). `types/test.d.ts` declares the gametest bios's `test` global.
-  - JS snippets embedded in Java/Kotlin engine tests stay inline.
-- **The tests run on GraalJS (Phase 18.7a; the only engine since 18.7c).**
-  - Every test that boots a computer runs on GraalJS:
-    - `ComputerBootstrap.run`, which imports `/test.js` as a module of the root process;
-    - `TerminalHarness.boot`, which runs the real bios, OS and bash;
-    - `StdioLibraryTest` and `WebGlobalsHttpTest`, which read `ComputerBootstrap.fixtures()`, i.e. `ts-fixtures`.
-  - `ComputerBootstrap.runGraal` runs an ES module `/test.mjs` with the plain engine bios (no ROM globals).
-  - Test programs use top-level `await` and the `/promises` forms. On GraalJS a blocking call blocks the whole
-    process: no listener, timer or `'exit'` event runs meanwhile, so a parent must wait for its child's `'exit'`
-    rather than poll `child.exitCode`. `async.unwrap`, `parallel` and the sync `rednet` / `gps` wrappers are gone
-    (18.7b); `audio`'s sync forms call the speakers directly.
-  - A JS snippet that uses a top-level `await` needs `export {};` to be an ES module.
+  - JS snippets embedded in Java/Kotlin engine tests stay inline. A snippet that uses a top-level `await` needs
+    `export {};` to be an ES module.
+- **How the tests boot:**
+  - `ComputerBootstrap.run` imports `/test.js` as a module of the root process; `ComputerBootstrap.runGraal` runs an
+    ES module `/test.mjs` with the plain engine bios (no ROM globals); `TerminalHarness.boot` runs the real bios, OS
+    and bash; `StdioLibraryTest` and `WebGlobalsHttpTest` read `ComputerBootstrap.fixtures()`, i.e. `ts-fixtures`.
+  - Test programs use top-level `await` and the `/promises` forms. A blocking call blocks the whole process: no
+    listener, timer or `'exit'` event runs meanwhile, so a parent must wait for its child's `'exit'` rather than poll
+    `child.exitCode`.
   - The stdio tests run as the root process (pid 0). The root may not block on its own children's requests, so they
     use `service/promises` and the async `spawn` for `systemctl`.
-  - Engine tests build a `GraalJSMachine` with `JSMachineBuilder.build()` (the `JS*Test` names are older than GraalJS).
-  - `runGametest` runs every gametest with every computer on GraalJS (`runGametestGraal` was folded into it in
-    18.7b). `ManagedComputers` gives the test computers GraalJS machines over the test bios; unlabelled ones get the
-    real bios. `startup.ts` imports the test program, which may use top-level `await`.
+  - Engine tests build a `GraalJSMachine` with `GraalJSMachineBuilder.build()` (and its `Recorder` probe API).
+  - `ManagedComputers` gives the gametest computers GraalJS machines over the test bios; unlabelled ones get the real
+    bios. `startup.ts` imports the test program, which may use top-level `await`.
 
 ## Where things live
 
 | Area | Path |
 |---|---|
-| Kernel (Phase 18.1): per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-rhino.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
-| GraalJS runtime (Phase 18.2; the only engine since 18.7b): a context per process on a virtual thread from one shared `Engine`; a language-neutral host (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, watchdog, heap guard: no polyglot types) and the JS binding (`GraalJSBinding`, `GraalBridge`, `GraalValues`, `runtime.js`), see Phase 19; the computer thread lends its slot (gate + quiescence); host bridge, values, sandbox options, per-process loop, `internal/kernel` (`spawn` / `waitpid` / `setOutput`), watchdog, heap guard; the JS runtime (`require`, `process`, timers) and the in-game GraalJS bios; packaging (`GraalJSLoader`, option C) | `core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalEngine`, `GraalKernelModule`, `GraalWatchdog`, `HeapGuard`; ES modules (18.3): `ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`; `RomCache` (18.6b): what the loader learnt about the ROM's files, shared per ROM mount), resources `core/engine/graal/{runtime,bios}.js`, `core/engine/GraalJSLoader.java`; tests `engine/GraalJSProcessTest`, `GraalJSSandboxTest`, `graal/HeapGuardTest`, `graal/GraalJSMachineTest`, `graal/ModuleFileSystemTest`, `graal/GraalJSModulesTest`, engine tests parameterised over both engines (`JSMachineBuilder.build(engine)`), gametest `GraalJS_Test` (`runGametest`); process limit `CoreConfig.maxProcesses` |
+| Kernel: per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-rhino.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
+| GraalJS runtime: a context per process on a virtual thread from one shared `Engine`; a language-neutral host (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, watchdog, heap guard: no polyglot types) and the JS binding (`GraalJSBinding`, `GraalBridge`, `GraalValues`, `runtime.js`); the computer thread lends its slot (gate + quiescence); host bridge, values, sandbox options, per-process loop, `internal/kernel` (`spawn` / `waitpid` / `setOutput`), watchdog, heap guard; the JS runtime (`require`, `process`, timers); packaging (`GraalJSLoader`, option C) | `core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalEngine`, `GraalKernelModule`, `GraalWatchdog`, `HeapGuard`; ES modules: `ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`; `RomCache`: what the loader learnt about the ROM's files, shared per ROM mount), resource `core/engine/graal/runtime.js`, `core/engine/GraalJSLoader.java`; tests `engine/GraalJSProcessTest`, `GraalJSSandboxTest`, `graal/HeapGuardTest`, `graal/GraalJSMachineTest`, `graal/ModuleFileSystemTest`, `graal/GraalJSModulesTest`, gametest `GraalJS_Test` (`runGametest`); process limit `CoreConfig.maxProcesses` |
 | Event loop of a process (tasks, timers, immediates, microtasks, blocking host calls) | `core/engine/graal/GraalProcess.java` (loop, park, tasks), `GraalJSMachine.java` (routing events, quiescence), `runtime.js` (JS side) |
 | Node timers (`setTimeout` & co., #45): `internal/loop` (GraalJS `runtime.js` over `GraalProcess` timers), ROM `timers` / `timers/promises` | `core/engine/graal/runtime.js`, `GraalProcess.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
 | Job lifetime / keep-alive (#46): keep-alive handles (`internal/loop.handle`), a process ends when its loop runs out of ref'd work; jobs, `child_process` (`run`) | `core/engine/graal/runtime.js`, `GraalProcess.java`, `src/ts/rom/lib/internal/tty.ts` (`run`, `Job`), `rom/lib/child_process.ts`, `rom/bin/bash.ts`, `rom/os/index.ts` |
-| Process model (#68): job streams (TTY / pipe / file), signals, process groups, sessions, foreground per TTY, Ctrl+Z (decided by the kernel since 18.1; the jobs' JS state stays in the ROM) | `src/ts/rom/lib/internal/tty.ts` (`Job`, `kill`, `killGroup`, `runForeground`), `internal/stream.ts`, `process.ts`, `child_process.ts`, `rom/bin/bash.ts`; native pipes `PtyAPI.createPipe` (capacity `CoreConfig.pipeCapacity`; `write()` false + `'drain'` via `pipe_drain`), Ctrl+Z `LineDiscipline` → `tty_suspend` |
+| Process model (#68): job streams (TTY / pipe / file), signals, process groups, sessions, foreground per TTY, Ctrl+Z (decided by the kernel; the jobs' JS state stays in the ROM) | `src/ts/rom/lib/internal/tty.ts` (`Job`, `kill`, `killGroup`, `runForeground`), `internal/stream.ts`, `process.ts`, `child_process.ts`, `rom/bin/bash.ts`; native pipes `PtyAPI.createPipe` (capacity `CoreConfig.pipeCapacity`; `write()` false + `'drain'` via `pipe_drain`), Ctrl+Z `LineDiscipline` → `tty_suspend` |
 | Services (#68): units, manager, `service` module, `systemctl`, boot | `src/ts/rom/lib/internal/services.ts`, `rom/lib/service.ts` (+ `service/promises.ts`), `rom/os/bin/systemctl.ts`, `rom/os/index.ts`; types `src/ts/types/service.d.ts`; tests `src/test/ts/stdio/{jobs,services}.ts` |
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`), ES module loader | `core/engine/graal/GraalJSBinding.java`, `runtime.js`, `ModuleFileSystem.java`, `JSModules.java` (ROM core modules, hardware gate) |
 | Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable` / `JSTable`, binary data ⇄ `Uint8Array`, structured clones between processes) | `core/engine/graal/GraalValues.java` |
 | Wrapping returned Java objects with script methods (handles, dynamic objects), Java method → JS function, the `/promises` flavours, native errors | `core/engine/graal/GraalBridge.java`, `NativeError.java` |
-| Resource limits on GraalJS (18.6): the same `CoreConfig` limits as context options (`GraalEngine.newContext`; buffers in bytes, also resizable / shared), call depth = the thread stack (`-Xss`; Rhino's `js_max_stack_depth` left in 18.7c), watchdog (`GraalWatchdog`), heap guard, `max_processes`; tests `JSResourceLimitTest`, `GraalJSProcessTest`, `graal/GraalJSMachineTest`. Packaging: `:core` only compiles against GraalJS, the mod jars carry it as resources for `GraalJSLoader` on Forge and Fabric (`buildSrc/.../cc-tweaked.graaljs-bundle.gradle.kts`, `-PgraaljsIsolated=false` = jar-in-jar). Guides `doc/guides/performance.md` (servers), `fast_programs.md` (programs) | `core/engine/graal/GraalEngine.java`, `GraalWatchdog.java`, `HeapGuard.java`, `core/engine/GraalJSLoader.java`, benchmarks `graal/GraalJSStartBenchmark` and `computer/ProgramStartBenchmark` (a program typed into bash, both engines): `CC_RHINO_BENCHMARK=1`, measure with `-PnoCoverage` (no coverage agent) and `--rerun` |
+| Resource limits: the same `CoreConfig` limits as context options (`GraalEngine.newContext`; buffers in bytes, also resizable / shared), call depth = the thread stack (`-Xss`), watchdog (`GraalWatchdog`), heap guard, `max_processes`; tests `GraalJSResourceLimitTest`, `GraalJSProcessTest`, `graal/GraalJSMachineTest`. Packaging: `:core` only compiles against GraalJS, the mod jars carry it as resources for `GraalJSLoader` on Forge and Fabric (`buildSrc/.../cc-tweaked.graaljs-bundle.gradle.kts`, `-PgraaljsIsolated=false` = jar-in-jar). Guides `doc/guides/performance.md` (servers), `fast_programs.md` (programs) | `core/engine/graal/GraalEngine.java`, `GraalWatchdog.java`, `HeapGuard.java`, `core/engine/GraalJSLoader.java`, benchmarks `graal/GraalJSStartBenchmark` and `computer/ProgramStartBenchmark` (a program typed into bash): `CC_RHINO_BENCHMARK=1`, measure with `-PnoCoverage` (no coverage agent) and `--rerun` |
 | Node-style stdio: `process`, `console`, `util`, `readline` (+`/promises`), `tty` streams, `term` (Term), job control | `projects/core/src/ts/rom/lib/` (`tty.ts`, `term.ts`, `internal/tty.ts`, `internal/keys.ts`, `internal/globals.ts`, `internal/emitter.ts`); types in `src/ts/types/{process,console,util,readline,tty,term}.d.ts` |
 | ROM helpers: Node-style errors and argument validators (internal), escape sequences (`CSI`), `geometry` (`Point`, `Vector`), `color` (`Color`) | `rom/lib/internal/errors.ts`, `internal/validators.ts`, `internal/csi.ts`, `rom/lib/geometry.ts`, `rom/lib/color.ts`; types `src/ts/types/{geometry,color}.d.ts` |
 | Native TTYs: pipes, line discipline, terminal emulator, input encoder, screen consoles; `internal/pty`, `screen` modules | `core/tty/` (`Pipe`, `LineDiscipline`, `Tty`, `TerminalEmulator`, `InputEncoder`, `Screen`), `core/apis/tty/`, monitor: `common/.../peripheral/monitor/ServerMonitor.java` |
@@ -200,7 +200,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Legacy Lua ROM (removed in #76; reference only) | Git tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`) |
 | Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/computer/ComputerBootstrap.java` |
 | Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
-| Engine unit tests (`JSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/` |
+| Engine unit tests (`GraalJSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint,clock}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based cells, `pixel*` methods take 0-based pixels) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
 | Audio (M9, #74): `Audio` (HTML media element, global, lazy), `audio` / `audio/promises` (notes, sounds, `speakers`), `audio/dfpwm` (streaming `Encoder` / `Decoder` over `internal/codec`), programs `speaker` / `dj` | `src/ts/rom/lib/internal/audio.ts` (player: feeding with back-pressure from `speaker_audio_empty`, sessions, keep-alive + owner-dead stop), `internal/audio_track.ts` (DFPWM / WAV tracks, magic-byte rejection), `rom/lib/audio.ts`, `audio/promises.ts`, `audio/dfpwm.ts`, `rom/os/bin/{speaker,dj}.ts`; types `src/ts/types/audio.d.ts`; tests `src/test/ts/stdio/audio.ts` (`StdioLibraryTest.audio`, fakes `FakeSpeaker` / `FakeDrive`), `StdioAudioTest` (TerminalHarness: Ctrl+C, detach), gametests `Audio_Test` + `testMod/ts/computer/tests/audio_test.*` |
@@ -208,286 +208,177 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 
 ## Runtime model (short)
 
-- Globals, like Node: the engine injects only `require`; the bios adds `process`, `console`, the timer functions
+Details per module are in `JS_API_REDESIGN.md`; this is what you need to know before changing the runtime.
+
+- **Globals, like Node:** the engine injects only `require`; the bios adds `process`, `console`, the timer functions
   (`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`setImmediate`/`clearImmediate`) and `queueMicrotask`
   (`/rom/lib/internal/globals`, also `require('process')` / `require('console')` / `require('timers')`, same
-  objects; the list is pinned by `GraalJSSandboxTest.BIOS_GLOBALS`). The web-standard globals (M2, #67: `TextEncoder`,
-  `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`, `DOMException`, `Event`, `CustomEvent`, `EventTarget`,
-  `AbortController`, `AbortSignal`, `structuredClone`, `fetch`, `Request`, `Response`, `Headers`, `WebSocket`,
-  `MessageEvent`, `CloseEvent`, `Audio` and `MediaError` (M9), and the ES2026 `Uint8Array` base64 / hex methods) and, since 18.6c, `console` are installed **lazily** by the same
-  file: an accessor that `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value (add a
-  new one with `lazyGlobals(…)` there, to `GraalJSSandboxTest.BIOS_GLOBALS` and `types/web.d.ts`). They follow the web
-  standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). `fetch` and `WebSocket` sit on
-  `internal/http` (request ids; the outcome arrives as `http_*` / `websocket_*` events, which they match by id with
-  `events.on`) and hold a keep-alive handle (`internal/loop.handle`) while pending, so a program stays alive for them. There is no `print`/`write`: use `console.log` /
-  `process.stdout.write`. There is no global `sleep`: `require('system').sleep(ticks)`.
-- Module layout (#62, Phase 17.1): **every native (Java) module is `internal/<name>`** (`@cc.module internal/<name>` +
-  `getNames()`; `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/events`,
-  `internal/turtle`, `internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`;
-  the engine's `internal/async`, `internal/loop`, `internal/events`, `internal/kernel`, `internal/process` from GraalJS's
-  `runtime.js` / `GraalKernelModule`), each with an `internal/<name>/promises`
-  flavour. Programs use the **ROM module** `/rom/lib/<name>.ts` (+ `<name>/promises.ts`, a ROM core module) that
-  passes the native functions on and owns the public type (`types/<name>.d.ts`, `FsModule extends FSAPI`); the
-  doclet declares `internal/<name>` (`declare module`), the wrapper's `.d.ts` the public name. `turtle` / `pocket` /
-  `commands` only exist with their hardware (`JSModules.HARDWARE_MODULES`: `MODULE_NOT_FOUND` when
-  `internal/<name>` is missing). `http` has no public wrapper (programs will use `fetch`). Node names mean Node's modules: `events` is Node's `EventEmitter` module
-  (`/rom/lib/events.ts`: the module *is* the class, from `internal/emitter`, with `once`, `on`, `errorMonitor`, …
-  as statics), `os` is Node's `os` (`hostname`, `uptime`, `platform`, `type`, `release`, `version`, `arch`, `EOL`,
-  `homedir`, `tmpdir`, `constants.signals`), `path` is Node's POSIX `path` (pure TS). **Every module may require the native `internal/*` modules** (Phase 18.3, decided by the user
-  2026-12-08; this ended #78's ROM-only rule): they come before files on
-  `require.paths`, also for programs, `eval` and the REPL. The ROM wrappers stay the public modules, and the `.d.ts`
-  still mark `internal/<name>` as meant for ROM library code. What a native function may do is checked where it
-  acts, for the **calling process** (`Kernel.caller()`: the running `GraalProcess`;
-  `IAPIEnvironment.callingProcess()` for core APIs), failing with an `EPERM` error: `internal/kernel`'s
-  setters, `start` / `exit` / `catchSignal` only for the caller and its descendants
-  (`Kernel.mayControl`), `setForeground` only from the TTY's session and for a group of it (`mayControlTty`),
-  `handleSignals` root only (so the service manager is started by init, or without the OS by a test's root code:
-  `internal/services.startManager()`), `internal/peripheral.setDeviceFile` / `removeDeviceFile` root only (the OS). `FileSystem.mountRom` / `isRom` still
-  tell the ROM mount apart (`FileSystem.mount` / `mountWritable` refuse any location inside `/rom`). Native module
-  objects have a null prototype. The ROM's JS helpers in
-  `/rom/lib/internal` (`internal/program`, `internal/tty`, …) are plain modules: anyone can require them by path, or
-  by the bare name (`internal/program`) when `/rom/lib` is on `require.paths` (ROM programs and ROM tests use them).
-  Running and describing programs (`internal/tty`'s job body, `internal/shell/metadata`) pass absolute paths they
-  resolved themselves (`findProgram`, `resolveProgram`, `commandAt`), never a bare id. `ComputerBootstrap` tests of a
-  native module use the test bios's `requireInternal(id)` or plain `require`.
-- GraalJS modules (Phase 18.3): **native ES modules** (`import` / `export`, top-level `await`, `import()`), loaded by
-  GraalJS through a read-only polyglot file system over the computer's mounts (`graal/ModuleFileSystem`,
-  `ModulePath`: `/`-separated computer paths, `?query` = a fresh instance; no host files, no sockets, no other URI
-  schemes). Bare specifiers resolve like `require` (ROM core modules, `node:`, natives as made-up modules
-  `/@native/<id>.js`, `require.paths`); `.mjs` is ESM, `.cjs` CommonJS, a `.js` file is ESM when it has
-  `import`/`export` declarations (`ModuleFormat`, confirmed by parsing). `import` of a CommonJS file goes through a
-  made-up module whose default export is `module.exports` (or its `default` with `__esModule`) and whose named exports
-  are lexed from the source; `require` of an ES module evaluates it synchronously and returns its namespace (or its
-  `"module.exports"` export). A ROM ES module imported *by name* (`import fs from 'fs'`) is read through a builtin face
-  (`/@builtin/rom/lib/fs.js`, 18.4) whose default export is the module's namespace or `"module.exports"`, as in Node; an import by path has no default. `require` of an ES module throws its evaluation error (each time, as
-  Node; `js.esm-eval-returns-exports` is off so the nested eval throws, and the copy GraalJS throws later from a
-  promise job is dropped: `FailureKind.HANDLED`), and `ERR_REQUIRE_ASYNC_MODULE` for a graph with top-level await. The
-  runtime's `main` imports the program; `require` is `runtime.js`'s CommonJS loader.
-- `system` (`/rom/lib/system.ts`) around `internal/system` adds the process table (#60): `system.processes()` /
-  `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid, argv, cwd, tty (null without a controlling TTY), startTime,
-  state `'running' | 'stopped'`, service) and `Signal` (`SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
-  `SIGUSR2` 12, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) for `process.kill(pid | -pgid, signal)` /
-  `child.kill(signal)` (Node's names work too). Signals (#68) have Node's default
-  actions — end with 128 + number (no `'exit'` listeners after SIGKILL), stop (`SIGSTOP`/`SIGTSTP`: the process is parked,
-  `GraalProcess`), continue — unless the program listens (`process.on('SIGTERM', …)`, delivered as a task of the
-  process; not SIGKILL/SIGSTOP). It is also the computer's **event
-  bus** (`internal/events`): `system.on/once/off(event, listener)` (return the module), `system.emit`,
-  `system.listenerCount`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
-- ROM process model (Phase 18.5; GraalJS is the only engine since 18.7b, `MachineEngines` boots GraalJS's build of the
-  bios and ROM): every job is a kernel process with its own context. `internal/tty` creates it (`kernel.spawn`) and
-  starts it with `kernel.start(pid, { program: '/rom/os/process.js', env, data })`; the child (`/rom/os/process.ts` →
-  `internal/tty.runChild`) builds its `Job` from `data` (streams as descriptors: TTY / pipe handles, a file path,
-  `ignore`; other streams are bridged through a pipe the parent copies from) and imports the program
-  (`import()`). The parent
-  sees its children through the machine's statuses (`cc:child` event, `reap`, blocking `waitChild(pipes?)`), so
-  waiting blocks in the kernel, never in a nested loop. The child runs its own `'exit'` / signal listeners and reports
-  its failure through `internal/process.setHooks`. Processes talk through kernel messages (`send(pid, value)`,
-  `receive`, `tryReceive`, `cc:message`): the service manager runs in the root (pid 0) and answers
-  `{ service: { id, op, name } }` requests; its logic is async (`bootAsync`). Each process
-  has an environment snapshot of its own; a job's children in its own session get SIGTERM when it ends and SIGKILL 2 s later if still running (the ROM asks, `childExit` → `internal/kernel.terminate`; the kernel escalates, `Kernel.killOverdue` on the watchdog thread; it leaves other orphans alone); a broken pipe sends its writer SIGPIPE. The ROM has
-  no engine branches any more (18.7b removed `internal/engine`, `parallel`, `async.unwrap` and the sync `rednet` /
-  `gps` wrappers; 18.7d removed Rhino's build).
-  Tests: `GraalJSShellTest` (`TerminalHarness.bootGraal`: bash, pipes, Ctrl+C / Ctrl+Z, signals, services),
-  `GraalJSRomTest`.
-- Kernel (Phase 18.1, `core/kernel`): every computer has a Java `Kernel` that owns the process model — the process
-  table (`KernelProcess`: pid, ppid, pgid, sid, argv, cwd, tty, state, service, background, caught signals; pid 0 is
-  the root = bios + OS), the rules for new sessions / groups, each TTY's session and foreground group, `Signal` (numbers,
-  messages, default actions), `kill` / `killGroup` and Ctrl+C / Ctrl+Z (`routeInput`, once the OS called
-  `handleSignals()`). It decides; the engine delivers through a `ProcessRuntime` per process (`terminate`, `stop`,
-  `resume`, `signal`, `interrupt`, `close`). The executor drives the kernel, which wraps the engine's `IMachine` (the
-  host of the computer's processes, `MachineEnvironment.kernel()`); the engine is chosen per computer
-  (`MachineEngines`; since 18.7b only `graaljs`): the computer's own choice (`computers.json`,
-  `ComputerEnvironment.engine()`, read at every boot; `/ccrhino engine`, the `engine` program, `system.setEngine`), else
-  the server's default (`default_engine` in the server config, overridden by `-Dcc-rhino.engine`; GraalJS). A stored
-  `rhino` is ignored with a warning and boots GraalJS; `setEngine('rhino')` throws (Rhino's Java code left in 18.7c).
-  ROM library code reaches the kernel through the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`,
-  `killGroup`, `foreground`, …; types `kernel.d.ts`); `internal/tty`'s `Job` keeps the program's own JS state
-  (streams, listeners, TTY modes, waiters) and reads / writes its table fields through it. `CpuPermit` (one holder per
-  computer, fair) and `Watchdog` (on GraalJS the root's work before the OS's `endBoot()` gets 60 s instead of 7 s:
-  `GraalWatchdog.BOOT_TIMEOUT`) (soft `interrupt`, hard `close` of only the holder) run per process (the test
-  machines, which run on the caller's thread, keep `TimeoutState`). **Processes share no
-  objects:** a queued native event is converted once per listening process, and `system.emit` / `system/promises.emit`
-  hand listeners of another process a structured clone of the arguments (through Java, `GraalValues`; one clone per
-  process, made before any listener runs; uncloneable values throw `DataCloneError` at the emitter). Listeners of the emitting process get references.
-- TTYs (#50): a TTY is native (`core/tty`): a pair of pipes (`Pipe`) plus a line discipline (cooked:
-  echo, editing, Ctrl+U/D/C; raw: passed through), created virtually (`internal/pty`) or owned by a device. A
-  `TerminalEmulator` renders a TTY's output onto a `Terminal` grid (VT-style: pending wrap, scrolling, SGR colours →
-  CC colours plus the CC extension `38/48;6;i`; truecolor `38/48;2;r;g;b` (also `38:2::r:g:b`) and 256 colours take the CC
-  colour whose current palette entry is nearest; Unicode sextants U+1FB00–U+1FB3B and `█ ▌ ▐` become CC's 2×3 block
-  characters exactly, half / quadrant blocks approximately (`TerminalEmulator.mosaicPattern`, #90), cursor/erase sequences, the blit sequence `ESC P cc-blit;fg;bg;text
-  ESC \`, mouse modes, the alternate screen `?1049`, the kitty keyboard flag stack); an `InputEncoder` turns keys/chars/mouse into what a terminal
-  sends: legacy VT bytes, or the kitty keyboard protocol (`CSI code;mods:event;text u`: presses, repeats, releases)
-  when a program pushed flags (`CSI.pushKeyboardFlags`; only in raw mode). GLFW key codes: `core/tty/GlfwKeys`. Colours
-  are ANSI indices 0–15, mapped one-to-one onto the 16 CC colours (`TerminalEmulator.ANSI_COLOURS`, VGA order with
-  3 = brown, 14 = orange); the ANSI index is the `Palette` entry. Programs change what an index shows with xterm's
-  OSC 4 / OSC 104 (`CSI.setPaletteColor` / `resetPalette`; `ESC c` resets too); each console keeps its own palette
-  (`Screen.copyToDisplay` copies it), and the device reports it back through `Tty.setPaletteSource` →
-  `TtyHandle.getPaletteColor`. Every computer has a
-  `Screen` (module `screen`) with virtual consoles (1 on normal, `advanced_consoles` on advanced computers; Alt+1…9);
-  it stays inactive until a script activates it (the ROM's `internal/tty` does), then mirrors the visible console onto
-  the computer's terminal once per server tick (`Screen.tick()` from `Computer.tick()`, #57 A); keys, typed characters, pastes and the mouse reach it through `EventComputerInput` and are
-  **not** queued as events (no `key`/`key_up`/`char`/`paste`/`mouse_*` events for scripts). As in a Linux terminal the
-  client pastes with Ctrl+Shift+V / Shift+Insert / the middle button (plain Ctrl+V is a key): as typed text, or
-  bracketed (`ESC[200~ … ESC[201~`) once a program asked (`CSI.bracketedPaste`, mode 2004; readline does). The right
-  Alt key is AltGr (`InputEncoder`): it types a key's third character instead of being a modifier (#64: let the
-  client decide, layout-independently). The mouse
-  belongs to the terminal until a program asks for it (`CSI.mouse`); then clicks are reports in its input (in cells,
-  or in pixels with `CSI.mouse(true, { pixels: true })`, mode 1016) and the
-  middle button pastes only with Shift (`Terminal.mouseReporting`, synced to the client). Scrollback (#92): each
-  console's emulator keeps the rows that scroll off the top of its normal screen, with colours
-  (`TerminalEmulator.setScrollbackLimit`, `scrollback_lines` = `CoreConfig.scrollbackLines`, 500; monitors keep none);
-  `Screen` takes Shift+PageUp / PageDown (half a screen), Shift+Up / Down, Shift+Home / End and the wheel (while no
-  program has the mouse) and shows the scrolled view itself (`copyToDisplay`, server side: the client just renders),
-  with `[+n]` top right and no cursor; the view stays on its rows while output arrives (`scrolledOff` counter), any
-  other key, typed character or paste returns to the bottom. On the alternate screen there is none: the keys go to the
-  program and the wheel sends cursor keys (alternate scroll, mode 1007, on by default, `CSI.alternateScroll`; a job's
-  end turns it on again). `ESC [ 3 J` (`CSI.clearScrollback`) empties it, the screen stays; `clear` sends it, `clear -x`
-  does not. Monitors have
-  a TTY too (`monitor.getTty()`; the peripheral itself only keeps the text scale — there are no drawing or palette
-  methods on monitors any more). A TTY that changes size queues `tty_resize(tty)` (monitors, virtual TTYs), which
-  `WriteStream` turns into `'resize'`. There is no native `term` module any more: the ROM module `term` (class `Term`)
-  draws by writing ANSI into a TTY, and `tty.CSI` (source: `internal/csi`, also used by `util`/`console`) holds the
-  escape sequences (no raw `'\x1b[…'` in ROM code).
-- Devices (#61): every peripheral has an id like computers and disks (`monitor_3`), the same on every computer and
-  wherever it is attached, and a random UUID next to it (#89, `DeviceIds.Stored`; `peripheral.getUuid`, `uuid` in
-  `DeviceInfo` / wrapped devices, `/dev/by-uuid/<uuid>`, a UUID finds the device wherever an id does:
-  `PeripheralAPI.find`, `ComputerEnvironment.deviceUuid` ← `DeviceIds.uuidOf`). Both are stored with the device
-  (`DeviceIds` in `ServerContext`), made when a computer first attaches it: a block's in its block entity as a data attachment (`PlatformHelper.getDeviceIds`: NeoForge
-  `AttachmentType`, Fabric `AttachmentRegistry`; ours and other mods' blocks alike), so a broken and re-placed block
-  gets a new id; a monitor's on its origin (`MonitorBlockEntity.keepDeviceIds`: a merge keeps the biggest old
-  monitor's id, a split leaves it with the origin's part, a removed origin hands it on); a moving turtle takes its own
-  along (`DeviceIds.move`); a turtle / pocket upgrade's in the upgrade data of its side (data component
-  `cc_rhino:device_id` = id + UUID, kept in the turtle / pocket item, dropped on unequip). A device with nowhere to keep one gets a
-  server-lifetime id (`transientId`). A copied block (structure, Ctrl + pick block) whose id another loaded block holds
-  gets a new one. The counters of computer, disk and device ids are `SavedData` (`IDAssigner`, `data/cc_rhino_ids.dat`,
-  skipping ids whose `<kind>/<id>` folder exists); there is no `ids.json` / `device_ids.json` any more (no migration). `PeripheralAPI` keeps **one registry** for devices on the sides and devices a
-  peripheral attaches (`IComputerAccess.attachDevice` / `detachDevice`; wired modems attach their network's
-  peripherals — there are no `*Remote` methods or `peripheral_hub` any more); a device reached twice is attached once.
-  Events and `getAttachmentName()` carry the id; a side name still finds its device (`getDeviceOn(side)` gives the
-  id). `peripheral` is a ROM module around the native `internal/peripheral` (`list`, `get`, `wrap`, `find`,
-  `on('attach' | 'detach')`); every function takes an id, a `/dev` path or a side. The OS (`internal/devices`, started
-  in `rom/os/index.ts`) names devices in `/dev` per type with the lowest free number (`/dev/monitor0`, reused after a
-  detach): `DevMount`, read-only character devices (`isCharacterDevice()`) holding `{"id":…,"uuid":…,"types":[…]}`
-  (also as `/dev/by-uuid/<uuid>`; `DevMount` allows one directory level), filled
-  through `internal/peripheral.setDeviceFile` / `removeDeviceFile` (not passed on by `peripheral`); it emits
-  `device_attach` / `device_detach`. A BEL in a program's output (not one ending an OSC) makes `tty.WriteStream` emit
-  `tty_bell`; the OS plays it on the first speaker (`playNote('bell', 1, 12)`, at most once per tick).
-- Networking (M5, #70): `dgram` sockets send *datagrams* `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` as modem
-  messages on one channel (`internal/net` `CHANNEL`) through the computer's own side modems (`net.modems`); the address is
-  the computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters (`rednet-repeat` passes datagrams on, GPS uses ttl 0).
-  Every computer's OS (`internal/netd`, started in `rom/os/index.ts`) answers echo (port 7) and hostname queries (port 53), so
-  without the OS (engine tests, the gametest bios) a test calls `require('/rom/lib/internal/netd').start()`. `rednet` keeps
-  one reuseAddr socket per program (`WeakMap` keyed by the job context). Datagrams to the own computer go through the event
-  `net_loopback` (not through a modem). Modem methods go through `peripheral.call`, which is refused in async code and
-  in `emit()` listeners of other threads: touch a modem only from `setImmediate` / timers, native event listeners or a
-  program's own code (`dgram` opens the channel and transmits that way; `FakeModem` + `stdio/net-modem.ts` test it).
-  ROM `.json` files (service units in `rom/services/`) are copied by `compile-ts.mjs`
-  (`ccRhino.copyJson`). Gametests with several computers use ids 2–12 (CCTestCommand copies the test programs to each).
-- Node-style stdio (#34) is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline`,
-  `readline/promises`, `tty`, `term`, plus `geometry` (immutable `Point` / `Vector`) and `color` (immutable RGBA
-  `Color`; `Dye`, the 16 dye ids, e.g. for bundled cables). These "ROM core modules" resolve before `require.paths` and with a `node:`
-  prefix (`JSRequire.ROM_CORE_MODULES`). `tty` has Node's `ReadStream`/`WriteStream` over native TTYs plus the `TTY`
-  class; `process.stdin/stdout/stderr` are those of the first screen console (`/rom/lib/internal/tty.ts`). While a
-  ReadStream flows, the TTY pushes what can be read as `pipe_data` events; `stream.on(...)` registers native listeners
-  in the *calling* thread, so a program's stdin handlers may block and die with the program. Input typed while stdin
-  is paused stays in the TTY (type ahead). Keys: `ReadStream` emits browser-like `'keydown'` / `'keyup'`
-  (`TtyKeyInput`: `key`, `code`, `repeat`, `ctrlKey` …, decoded by `internal/keys`; compare `code` against the `Key`
-  constants, `KeyboardEvent.code` strings), delivered key by key in typed order across a job's listeners; there is no
-  Node `'keypress'` / `emitKeypressEvents` (readline edits on `'keydown'` too). In raw mode on a device TTY the stream
-  asks for the kitty protocol (`setKeyboardProtocol('kitty' | 'legacy')`, kitty by default, saved per job), while
-  `'data'` / `readSync` still get keys as legacy bytes (`toLegacy`, so `data === '\u0003'` works). `process` follows
-  Node's API strictly; everything beyond it (cursor, colour indices — `ColorIndex.RED` … — and the palette, blit, reading keys:
-  `readKey`/`readInput`) is on `Term` (`new Term()` uses `process.stdin/stdout`). Programs run as **jobs** (`/rom/lib/internal/tty`: `run`, `Job`): a job is the *context*
-  of the program's thread (`internal/loop.setContext(job, ttyId)`, inherited by every descendant thread, timer and
-  listener, also after a parent returns), so `process` (stdin/stdout/stderr, argv, cwd, exitCode, pid) always means
-  the calling program; a child's `chdir` does not move its shell. Programs are started through `child_process`
-  (`spawn`/`spawnSync`/`exec`/`execSync`; `stdio`: 'pipe' = native pipes, 'inherit', 'ignore', an array per stream,
-  or a TTY; `detached`, `env`, `input`) or `child_process.run(program, args, { tty?, cwd? })` (waits with the
-  caller's streams, returns the exit code; was `os.run`). A job's stdin/stdout/stderr are streams (#68: a TTY's, a
-  native pipe's, a file's — `internal/stream`; `isTTY` false for pipes and files) plus an optional controlling TTY
-  (`job.tty`), and it has its own environment, a process group and a session. Every TTY has a foreground process group
-  (`internal/tty.setForeground`): only its listeners get the TTY's input, Ctrl+C sends it SIGINT, Ctrl+Z SIGTSTP.
-  Interactive bash runs each command as a job in a new group in the foreground (`runForeground`; a stopped one is
-  reported and `fg` continues it); non-interactive bash (`bash -c`, backing `exec`) uses `spawnSync`. A failing
-  program is reported on its own stderr (not one SIGINT ended). Services (#68) are jobs of the service manager
-  (`internal/services`, started by init before the first shell): own session, no TTY, stdout/stderr appended to
-  `/var/log/<name>.log`; units in `/rom/services` / `/etc/services`, `service` module, `systemctl`. The OS layer (`rom/os/index.ts`) runs a shell on every shown console that no program uses (getty-like,
-  `console_show` / `tty_released` events; `chvt`); see job lifetime below. `readline.Interface#question` without a callback **blocks**; `readline/promises` returns a promise (hand-written —
-  the engine's generated `/promises` modules exist only for native modules).
-- Timers (#45): `setTimeout` & co. are ROM TypeScript (`/rom/lib/timers`, `timers/promises`) over the engine-internal
-  `internal/loop` module (GraalJS's `runtime.js` over the process's timers in `GraalProcess`). Delays are rounded up to
-  whole ticks (≥ 1 tick, so `setTimeout(cb, 0)` waits for the next tick); one CC timer per pending timer; timers due
-  in the same tick run in due-time/creation order (`MachineTimers.start` reports the due tick, as CC queues same-tick
-  `timer` events in hash order). Callbacks run in the creating process (a blocking call blocks the whole process);
-  they return a Node-like `Timeout` (`ref`/`unref`/`hasRef`/`refresh`/`close`, `Number(t)` = id).
-- Job lifetime (#46): a program is a process; it ends when its loop has no *ref'd* work left — pending blocking or
-  `/promises` operations, queued immediates/microtasks, ref'd timers, ref'd keep-alive handles
-  (`handle(onOwnerDead?)`/`handleRef`/`handleClose`; tty holds one per `process.stdin` listener while stdin flows).
-  `handle(onOwnerDead)` also takes a hook that runs once in the dying process when it ends before the handle was closed
-  (not after `SIGKILL`): `fetch` / `WebSocket` use it to abort the request / close the socket of a program that was
-  ended (Ctrl+C, `process.exit`, an error), which would otherwise keep its slot of `httpMaxRequests` /
-  `httpMaxWebsockets`. Plain pending promises and `system.on` listeners don't count (Node semantics). If `main()`
-  returned a thenable (`async main`, #44), its rejection is the program's error (exit code 1). `process.exit()` ends
-  the program at once, as in Node. Everything it left behind (listeners, unref'd timers, reactions) ends with its
-  context. Daemons that outlive their program are not supported yet.
-- Blocking calls look synchronous. A Java method returns a `MethodResult` with a destination (`TIMER` / `IO` /
-  `YIELD`); the calling process parks on its own thread (`GraalProcess.park`) until the machine routes the event that
-  completes it. A blocked process runs nothing else meanwhile (no listener, timer or `'exit'` event); other processes
-  of the computer keep running. Use the `/promises` forms where a program must keep reacting.
-- Main-thread work: `@ScriptFunction(mainThread = true)` or `TaskCallback`; externally-completed work (turtle
-  command queue) uses `TaskCompletion.await(taskId)` and the standard `task_complete` event.
-- Turtle command queue (`TurtleBrain`): one FIFO queue per turtle for all processes (at most 16 commands, under a
-  lock: processes queue on their own threads, the turtle's tick runs one command when the previous animation ended).
-  Each entry carries the pid of the process that queued it (`Kernel.caller()`); a `Kernel.ProcessWatcher` drops the
-  entries of a process that ended (exit, signal, error) before they started, and all entries when the kernel closes
-  (shutdown, reboot). A command that started finishes; a stopped process's commands still run. Gametests
-  `Turtle_Test.Terminate_command` (SIGINT) and `Kill_drops_queued_move` (SIGKILL).
-- Return values: one value per call. `void` / `MethodResult.of()` is `undefined` in JS, a `null` return (`@Nullable`,
-  typed `T | null`) is `null`; `@ScriptFunction(undefinedIfNull = true)` turns a `null` return into `undefined` (typed
-  `T | undefined`, for Node APIs like `fs.statSync(…, { throwIfNoEntry: false })`). Main-thread functions keep the
-  difference too (`TaskCallback` returns the function's `MethodResult`); fs callbacks get `undefined` data when there
-  is none, as in Node. Can-fail actions return a `Result` record (`{ success, reason? }`); structured data
-  should be Java **records** (converted by reflection in `GraalValues`, field names = component names).
-  Real errors are thrown (`ScriptException`).
-- Binary data (#66, decision (g): `Uint8Array`, no Node `Buffer`): `byte[]` and `ByteBuffer` (its remaining bytes)
-  become a fresh `Uint8Array`; a JS `ArrayBuffer`, typed array of any element type or `DataView` becomes a read-only
-  `ByteBuffer` holding a copy of the bytes it covers (`GraalValues`, also inside objects/arrays, e.g. modem payloads,
-  which therefore arrive as `Uint8Array`). `IArguments.getBytes` /
-  `optBytes` / `getBytesCoerced` (and `ByteBuffer` parameters) accept binary data or a string (Latin-1, one byte per
-  char). The tsdoclet types `ByteBuffer` / `byte[]` returns as `Uint8Array` and `ByteBuffer` parameters as
-  `string | ArrayBufferView | ArrayBuffer`. Text stays `String`: decode/encode explicitly where bytes are text
-  (`fs` encodings, text-mode handles, websocket text frames).
-- A failed blocking call (`task_complete` with `ok = false`) throws a normal, catchable JS `Error` at the call site.
-  `ScriptException` extra properties (e.g. fs `code`) are copied onto the error (`NativeError`).
-- Ctrl+C typed on a TTY in cooked mode (as on Linux: `Tty.setOnInterrupt` → `terminate` event carrying the TTY id;
-  the GUI's terminate button sends the visible console's; there is no Ctrl+T any more; in raw mode Ctrl+C is just the
-  key `\x03`) is SIGINT for the TTY's foreground process group; Ctrl+Z (`tty_suspend`) is SIGTSTP. The OS handles
-  `terminate` itself (init calls `internal/tty.handleSignals()`). There is deliberately **no** public
-  `pullEvent`/`queueEvent`.
-- Events: native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
-  listeners on a later tick (blocked calls waiting for the event are woken). `system.emit(name, ...args)` delivers
-  *script-defined* events synchronously (Node semantics, returns "had listeners"); native names are rejected
-  (`ERR_RESERVED_EVENT`), custom ones are typed by augmenting `CustomEventMap`. Listeners in another process get
-  structured clones (see Kernel). `@Event` holders outside core must be registered with `Events.register` (e.g.
-  `PeripheralEvents` in `ModRegistry.register`), or scripts could emit them.
-- Async model (#35): blocking stays the default. Every native module `x` also exists as `require('x/promises')` with
-  the same functions returning real `Promise`s (`fooSync` + callback `foo` pairs collapse to a promise `foo`, as in
-  Node's `fs/promises`; `GraalBridge`); objects returned through it get promise methods too. A pending operation runs
-  as a task of the process's loop. `async` / `await`, async generators and `for await` are native on GraalJS;
-  `require('async')` keeps `run(function* () {…})` (yield = await).
-- Unhandled rejections fail the process, as in Node ≥ 15 (bash prints it like any program error).
-- Programs are loaded with `require.uncached` (fresh every run); libraries use the cached `require`.
-- `fs` follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes;
-  `readFile` without an encoding returns a `Uint8Array`);
-  CC-specific calls (`getDrive`, `getFreeSpace`, …) are extensions. The callback forms are built by the ROM's `fs` on
-  the promise forms; `FSAPI`'s native callback variants only declare names and types until 19.3b.
-- Sandbox: every process is a GraalJS context of its own, without host access (`GraalEngine`); the allowed globals
-  are pinned by `GraalJSSandboxTest`. Rights are checked in Java for the calling process (see above), not by hiding
-  modules.
+  objects). The web-standard globals (`TextEncoder`, `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`,
+  `DOMException`, `Event`, `CustomEvent`, `EventTarget`, `AbortController`, `AbortSignal`, `structuredClone`, `fetch`,
+  `Request`, `Response`, `Headers`, `WebSocket`, `MessageEvent`, `CloseEvent`, `Audio`, `MediaError`, the ES2026
+  `Uint8Array` base64 / hex methods) and `console` are installed **lazily** by the same file: an accessor that
+  `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value. A new one goes into
+  `lazyGlobals(…)` there, `GraalJSSandboxTest.BIOS_GLOBALS` (which pins the list) and `types/web.d.ts`. They follow
+  the web standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). There is no
+  `print`/`write` (use `console.log` / `process.stdout.write`) and no global `sleep` (`require('system').sleep(ticks)`).
+- **Processes:** every process (a program run, the shell, a service; pid 0 is the root = bios + OS) is a GraalJS
+  context of its own from one shared `Engine`, on its own virtual thread, without host access (`GraalEngine`). Its
+  loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:** a
+  queued native event is converted once per listening process, and `system.emit` hands listeners of another process a
+  structured clone of the arguments (through Java, `GraalValues`; uncloneable values throw `DataCloneError` at the
+  emitter); listeners of the emitting process get references.
+- **Kernel** (`core/kernel`): a Java `Kernel` per computer owns the process table (`KernelProcess`: pid, ppid, pgid,
+  sid, argv, cwd, tty, state, service, background, caught signals), the rules for sessions / groups, each TTY's
+  session and foreground group, `Signal` (numbers, messages, default actions), `kill` / `killGroup` and Ctrl+C /
+  Ctrl+Z (`routeInput`, once the OS called `handleSignals()`). It decides; the engine delivers through a
+  `ProcessRuntime` per process (`terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`). `CpuPermit` (one
+  holder per computer, fair) and the watchdog (soft `interrupt`, hard `close` of only the holder; the root's work
+  before the OS's `endBoot()` gets 60 s instead of 7 s) run per process. ROM library code reaches the kernel through
+  the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`, `killGroup`, `foreground`, …; types
+  `kernel.d.ts`).
+- **Engine choice:** GraalJS is the only engine (`MachineEngines`). A computer's stored choice (`computers.json`,
+  `ComputerEnvironment.engine()`; `/ccrhino engine`, the `engine` program, `system.setEngine`) or the server's
+  `default_engine` (overridden by `-Dcc-rhino.engine`) may still say `rhino`: that logs a warning and boots GraalJS;
+  `setEngine('rhino')` throws.
+- **Rights** are checked in Java for the **calling process** (`Kernel.caller()`; `IAPIEnvironment.callingProcess()`
+  for core APIs), failing with `EPERM`: `internal/kernel`'s setters, `start` / `exit` / `catchSignal` only for the
+  caller and its descendants (`Kernel.mayControl`), `setForeground` only from the TTY's session and for a group of it
+  (`mayControlTty`), `handleSignals` root only (so the service manager is started by init, or without the OS by a
+  test's root code: `internal/services.startManager()`), `internal/peripheral.setDeviceFile` / `removeDeviceFile`
+  root only. `FileSystem.mount` / `mountWritable` refuse any location inside `/rom`.
+- **Module layout (#62):** every native (Java) module is `internal/<name>` (`@cc.module internal/<name>` +
+  `getNames()`: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/turtle`,
+  `internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`; the engine's
+  `internal/async`, `internal/loop`, `internal/events`, `internal/kernel`, `internal/process` from `runtime.js` /
+  `GraalKernelModule`), each with an `internal/<name>/promises` flavour. Programs use the **ROM module**
+  `/rom/lib/<name>.ts` (+ `<name>/promises.ts`) that passes the native functions on and owns the public type
+  (`types/<name>.d.ts`). `turtle` / `pocket` / `commands` only exist with their hardware (`JSModules.HARDWARE_MODULES`:
+  `MODULE_NOT_FOUND` when `internal/<name>` is missing). `http` has no public wrapper (programs use `fetch`). Node
+  names mean Node's modules: `events` is Node's `EventEmitter` module (the module *is* the class), `os` is Node's
+  `os`, `path` is Node's POSIX `path`. Every module may require the native `internal/*` modules (they come before
+  files on `require.paths`); the ROM wrappers stay the public modules. Native module objects have a null prototype.
+  The ROM's JS helpers in `/rom/lib/internal` are plain modules (by path, or by bare name when `/rom/lib` is on
+  `require.paths`). Running and describing programs pass absolute paths they resolved themselves (`findProgram`,
+  `resolveProgram`, `commandAt`), never a bare id.
+- **ES modules:** native ES modules (`import` / `export`, top-level `await`, `import()`), loaded through a read-only
+  polyglot file system over the computer's mounts (`ModuleFileSystem`, `ModulePath`: `/`-separated computer paths,
+  `?query` = a fresh instance; no host files, sockets or other URI schemes). Bare specifiers resolve like `require`
+  (ROM core modules, `node:`, natives as made-up modules `/@native/<id>.js`, `require.paths`). `.mjs` is ESM, `.cjs`
+  CommonJS, a `.js` file is ESM when it has `import` / `export` declarations (`ModuleFormat`). `import` of a CommonJS
+  file goes through a made-up module whose default export is `module.exports` (or its `default` with `__esModule`)
+  and whose named exports are lexed from the source; `require` of an ES module evaluates it synchronously and returns
+  its namespace (or its `"module.exports"` export), throws its evaluation error each time (as Node) and
+  `ERR_REQUIRE_ASYNC_MODULE` for a graph with top-level await. A ROM module imported *by name* is read through a
+  builtin face (`/@builtin/rom/lib/fs.js`) whose default export is the namespace or `"module.exports"`; an import by
+  path has no default. ROM core modules (`process`, `console`, `util`, `readline`, `tty`, `term`, `geometry`,
+  `color`, …) resolve before `require.paths` and with a `node:` prefix (`JSModules.ROM_CORE_MODULES`).
+- **Jobs** (`internal/tty`, `child_process`): every job is a kernel process. `internal/tty` creates it
+  (`kernel.spawn`) and starts it with `kernel.start(pid, { program: '/rom/os/process.js', env, data })`; the child
+  (`/rom/os/process.ts` → `internal/tty.runChild`) builds its `Job` from `data` (streams as descriptors: TTY / pipe
+  handles, a file path, `ignore`; other streams are bridged through a pipe the parent copies from) and imports the
+  program with `import()` (fresh every run). So `process` (stdin/stdout/stderr, argv, cwd, env, exitCode, pid) always
+  means the calling program, and a child's `chdir` does not move its shell. The parent sees its children through the
+  machine's statuses (`cc:child` event, `reap`, blocking `waitChild(pipes?)`). Processes talk through kernel messages
+  (`send(pid, value)`, `receive`, `tryReceive`, `cc:message`). A job's children in its own session get SIGTERM when it
+  ends and SIGKILL 2 s later if still running (`Kernel.killOverdue`); other orphans are left alone. A broken pipe
+  sends its writer SIGPIPE.
+- **`child_process`:** `spawn` / `spawnSync` / `exec` / `execSync` (`stdio`: `'pipe'` = native pipes, `'inherit'`,
+  `'ignore'`, an array per stream, or a TTY; `detached`, `env`, `input`) and `run(program, args, { tty?, cwd? })`
+  (waits with the caller's streams, returns the exit code). A job's streams are a TTY's, a native pipe's or a file's
+  (`internal/stream`; `isTTY` false for pipes and files), plus an optional controlling TTY.
+- **Signals and the process table:** `system.processes()` / `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid,
+  argv, cwd, tty, startTime, state `'running' | 'stopped'`, service) and `system.Signal` (`SIGHUP` 1, `SIGINT` 2,
+  `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10, `SIGUSR2` 12, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) for
+  `process.kill(pid | -pgid, signal)` / `child.kill(signal)`. Signals have Node's default actions (end with
+  128 + number, no `'exit'` listeners after SIGKILL; stop: the process is parked; continue) unless the program
+  listens (`process.on('SIGTERM', …)`; not SIGKILL / SIGSTOP). Every TTY has a foreground process group: only it gets
+  the TTY's input, Ctrl+C in cooked mode sends it SIGINT, Ctrl+Z SIGTSTP (in raw mode Ctrl+C is the key `\x03`).
+  Interactive bash runs each command as a job in a new group in the foreground; non-interactive bash uses
+  `spawnSync`. There is deliberately **no** public `pullEvent` / `queueEvent`.
+- **Services (#68):** jobs of the service manager, which runs in the root process and answers
+  `{ service: { id, op, name } }` messages (async logic); own session, no TTY, stdout/stderr appended to
+  `/var/log/<name>.log`; units in `/rom/services` / `/etc/services`; `service` module, `systemctl`. The OS
+  (`rom/os/index.ts`) runs a shell on every shown console that no program uses (`console_show` / `tty_released`;
+  `chvt`).
+- **Event bus:** `system.on/once/off(event, listener)` (return the module), `system.emit`, `system.listenerCount`
+  over `internal/events`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
+  Native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
+  listeners on a later tick. `system.emit(name, ...args)` delivers *script-defined* events synchronously to the
+  caller's listeners (Node semantics, returns "had listeners"); native names are rejected (`ERR_RESERVED_EVENT`),
+  custom ones are typed by augmenting `CustomEventMap`. `@Event` holders outside core must be registered with
+  `Events.register` (e.g. `PeripheralEvents` in `ModRegistry.register`), or scripts could emit them.
+- **Blocking calls look synchronous.** A Java method returns a `MethodResult` with a destination (`TIMER` / `IO` /
+  `YIELD`); the calling process parks on its own thread (`GraalProcess.park`) until the machine routes the event
+  that completes it. A blocked process runs nothing else meanwhile; other processes keep running. Main-thread work:
+  `@ScriptFunction(mainThread = true)` or `TaskCallback`; externally-completed work (the turtle command queue) uses
+  `TaskCompletion.await(taskId)` and the standard `task_complete` event. A failed blocking call (`task_complete` with
+  `ok = false`) throws a normal, catchable `Error`; `ScriptException` extra properties (e.g. fs `code`) are copied
+  onto it (`NativeError`).
+- **Async (#35):** blocking stays the default. Every native module `x` also exists as `require('x/promises')` with the
+  same functions returning real `Promise`s (`fooSync` + callback `foo` pairs collapse to a promise `foo`, as in Node's
+  `fs/promises`; `GraalBridge`); objects returned through it get promise methods too. `async` / `await`, async
+  generators and `for await` are native; `require('async')` keeps `run(function* () {…})` (yield = await).
+  Unhandled rejections fail the process, as in Node ≥ 15 (bash prints it like any program error).
+- **Job lifetime (#46):** a process ends when its loop has no *ref'd* work left — pending blocking or `/promises`
+  operations, queued immediates/microtasks, ref'd timers, ref'd keep-alive handles (`internal/loop.handle(onOwnerDead?)`
+  / `handleRef` / `handleClose`; tty holds one per `process.stdin` listener while stdin flows). `onOwnerDead` runs
+  once in the dying process when it ends before the handle was closed (not after SIGKILL): `fetch` / `WebSocket` use
+  it to abort the request of a program that was ended. Plain pending promises and `system.on` listeners don't count.
+  If `main()` returned a thenable, its rejection is the program's error (exit code 1). `process.exit()` ends the
+  program at once. Daemons that outlive their program are not supported; use services.
+- **Timers (#45):** `setTimeout` & co. are ROM TypeScript (`timers`, `timers/promises`) over `internal/loop`. Delays
+  are rounded up to whole ticks (≥ 1 tick, so `setTimeout(cb, 0)` waits for the next tick); timers due in the same
+  tick run in due-time/creation order (`MachineTimers`). Callbacks run in the creating process; they return a
+  Node-like `Timeout` (`ref`/`unref`/`hasRef`/`refresh`/`close`, `Number(t)` = id).
+- **Return values:** one value per call. `void` / `MethodResult.of()` is `undefined`, a `null` return (`@Nullable`,
+  typed `T | null`) is `null`; `@ScriptFunction(undefinedIfNull = true)` turns it into `undefined`. Can-fail actions
+  return a `Result` record (`{ success, reason? }`); structured data should be Java **records** (converted by
+  reflection in `GraalValues`, field names = component names). Real errors are thrown (`ScriptException`).
+- **Binary data (#66):** `Uint8Array`, no Node `Buffer`. `byte[]` and `ByteBuffer` become a fresh `Uint8Array`; any
+  `ArrayBuffer`, typed array or `DataView` from JS becomes a read-only `ByteBuffer` copy (also inside objects, e.g.
+  modem payloads). `IArguments.getBytes` / `optBytes` / `getBytesCoerced` (and `ByteBuffer` parameters) also accept
+  a string (Latin-1). Text stays `String`: decode/encode explicitly where bytes are text.
+- **`fs`** follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes;
+  `readFile` without an encoding returns a `Uint8Array`); CC-specific calls (`getDrive`, `getFreeSpace`, …) are
+  extensions. The callback forms are built by the ROM's `fs` on the promise forms; `FSAPI`'s native callback variants
+  only declare names and types until 19.3b.
+- **Stdio (#34)** is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline` (+`/promises`), `tty`,
+  `term`. `process` follows Node's API strictly; everything beyond it (cursor, colour indices, palette, blit,
+  `readKey` / `readInput`) is on `Term`. `tty` has Node's `ReadStream` / `WriteStream` over native TTYs plus the
+  `TTY` class. While a `ReadStream` flows, the TTY pushes what can be read as `pipe_data` events; input typed while
+  stdin is paused stays in the TTY. Keys: browser-like `'keydown'` / `'keyup'` (`TtyKeyInput`; compare `code`
+  against the `Key` constants); no Node `'keypress'`. In raw mode on a device TTY the stream asks for the kitty
+  protocol, while `'data'` / `readSync` still get legacy bytes. `readline.Interface#question` without a callback
+  blocks; `readline/promises` returns a promise.
+- **TTYs (#50)** are native (`core/tty`): a pair of pipes plus a line discipline (cooked: echo, editing, Ctrl+U/D/C;
+  raw: passed through), created virtually (`internal/pty`) or owned by a device (a computer's `Screen` with virtual
+  consoles, Alt+1…9; monitors through `monitor.getTty()`). A `TerminalEmulator` renders the output (VT-style, ANSI
+  colours 0–15 = the 16 CC colours, OSC 4 palette per console, the blit sequence, the alternate screen, scrollback),
+  an `InputEncoder` encodes keys, pastes and the mouse (legacy VT bytes, or the kitty protocol in raw mode; mouse in
+  cells or, with mode 1016, in pixels). Keys, characters, pastes and the mouse reach the screen through
+  `EventComputerInput` and are **not** queued as events. A TTY that changes size queues `tty_resize(tty)` →
+  `'resize'`. There is no native `term`: the ROM's `Term` draws by writing ANSI, and `tty.CSI` (`internal/csi`)
+  holds the escape sequences (no raw `'\x1b[…'` in ROM code). The table above lists the classes.
+- **Devices (#61, #89):** every peripheral has an id like computers and disks (`monitor_3`) plus a UUID, the same on
+  every computer and stored with the device (`DeviceIds`). `PeripheralAPI` keeps **one registry** for devices on the
+  sides and devices a peripheral attaches (`IComputerAccess.attachDevice`; wired modems attach their network's). The
+  ROM's `peripheral` takes an id, a `/dev` path, a UUID or a side; the OS names devices in `/dev` per type
+  (`/dev/monitor0`, `/dev/by-uuid/<uuid>`) and emits `device_attach` / `device_detach`.
+- **Networking (M5, #70):** `dgram` sockets send datagrams `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` as
+  modem messages on one channel (`internal/net` `CHANNEL`) through the computer's side modems; the address is the
+  computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answers echo (port 7) and hostname
+  queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
+  Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–12.
+- **Turtle command queue** (`TurtleBrain`): one FIFO queue per turtle for all processes (at most 16 commands). Each
+  entry carries the pid that queued it; a `Kernel.ProcessWatcher` drops the entries of a process that ended before
+  they started, and all entries when the kernel closes. A command that started finishes.
+- **Sandbox:** every process is a GraalJS context without host access (`GraalEngine`: `SandboxPolicy.TRUSTED` plus
+  own hardening); the allowed globals are pinned by `GraalJSSandboxTest`. Rights are checked in Java for the calling
+  process, not by hiding modules.
 
 ## Conventions
 
-- **Writing ROM/test TS:** modern syntax runs natively on GraalJS (#47; nothing is lowered): `class` (fields,
+- **Writing ROM/test TS:** modern syntax runs natively (#47; nothing is lowered): `class` (fields,
   `#private`, static blocks, `extends Error`/`Map`), `const`/`let`, spread, rest/default parameters, destructuring,
   `new.target`, `async`/`await`, async generators, `for await`, `import()`. ES module syntax (`import fs from 'fs'`,
   named exports; see "Module syntax" above). Type-only imports may use `import type`. Leaving a `for-of` early closes
@@ -503,8 +394,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   - **Event driven by default**, as in Node: `main` sets up state and listeners (stdin `'keydown'` / `'paste'` /
     `'mouse'` / `'data'`, stdout `'resize'`, timers, `system.on`, promises) and **returns**. The flowing stdin, ref'd
     timers and pending operations keep the job alive (#46); without them it ends.
-  - **Ending**: `process.exit(code?)`, from anywhere (a listener, a timer, another thread), or by letting the pending
-    work run out. No hand-written cleanup: the job's end drops every listener, timer and thread of the program,
+  - **Ending**: `process.exit(code?)`, from anywhere (a listener, a timer), or by letting the pending
+    work run out. No hand-written cleanup: the job's end drops every listener and timer of the program,
     restores raw mode and the keyboard protocol, switches mouse reports and bracketed paste off and leaves the
     alternate screen, before an error is reported. Other cleanup (save state, a final message) goes into
     `process.on('exit', (code) => …)`, which runs synchronously in the program's context, also after a failure or

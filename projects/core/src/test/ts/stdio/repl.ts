@@ -98,7 +98,7 @@ cwd = '/';
 eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
 eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
 
-// ── import declarations (Rhino: through require; GraalJS: a promise, as imports load asynchronously) ─────────────────
+// ── import declarations (a promise, as imports load asynchronously) ─────────────────────────────────────────────────
 
 fs.writeFileSync('/work/named.js', 'exports.x = 1; exports.y = 2;\n');
 cwd = '/work';

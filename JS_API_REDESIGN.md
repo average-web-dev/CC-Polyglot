@@ -6,7 +6,7 @@ SPDX-License-Identifier: MPL-2.0
 
 # JS API Redesign (CC: Rhino)
 
-Redesign of the `*API.java` surfaces for the Rhino/JS version — Node.js-oriented, **blocking by default**, with
+Redesign of the `*API.java` surfaces for the JavaScript version — Node.js-oriented, **blocking by default**, with
 callback variants and an engine-generated promise flavour of every module (`require('<module>/promises')`, see
 [Async model](#async-model-promises)).
 
@@ -22,10 +22,10 @@ programs or Lua file formats.
 
 ## Global design rules
 
-| Topic | Lua/CC today | JS/Rhino new |
+| Topic | Lua/CC | JavaScript |
 |---|---|---|
 | **Multiple return values** | Lua can `return x, y` | JS cannot → **object** `{x, y}` or **array** `[x, y]`. Biggest incompatibility. |
-| **Async** | Events/`pullEvent` | Thread-blocking by default; **error-first callback** `(err, result) => …` where Node has one; **Promises** via `require('<module>/promises')` |
+| **Async** | Events/`pullEvent` | Blocking the calling process by default; **error-first callback** `(err, result) => …` where Node has one; **Promises** via `require('<module>/promises')` |
 | **Errors** | `nil, "msg"` pattern | Real errors → `throw new Error()`. "Expected" failure (e.g. `turtle.forward` into a wall) → result object |
 | **Binary data** | string of bytes | `Uint8Array` (ES); no Node `Buffer` |
 | **Sync suffix** | – | Blocking variant is named `…Sync` (Node convention), callback variant without suffix |
@@ -186,7 +186,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | Function | Parameters | Return | Note |
 |---|---|---|---|
 | `sleep` | `ticks` | `void` | **blocking**; `system/promises` for a promise |
-| `yield` | – | `void` | let other threads and events run |
+| `yield` | – | `void` | let other processes and events run |
 | `getHost` | – | `string` | e.g. `CC: Rhino 0.1.0 (Minecraft 1.21.1)` |
 | `gameDate` | – | `Date` | in-game day and time in UTC, day 1 = 1970-01-01 (#63); read with `getUTCHours()` & co. |
 | `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
@@ -199,7 +199,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getComputerLabel` | – | `string \| null` | returns `null` directly instead of a `nil` array |
 | `setComputerLabel` | `label?` | `void` | kept |
 | `getEngine` | – | `{ running, selected, serverDefault }` | the engine it runs on, its choice (`null`: the server's default), the default |
-| `setEngine` | `engine` | `void` | `'graaljs' \| 'default' \| null`, from the next boot on (Rhino was removed in 18.7b) |
+| `setEngine` | `engine` | `void` | `'graaljs' \| 'default' \| null`, from the next boot on |
 | `clock` | – | `number` (seconds uptime) | like Node `process.uptime()` |
 | `time` | – | `number` (in-game 0–24) | **ingame** only; `utc`/`local` dropped |
 | `day` | – | `number` (in-game day) | **ingame** only |
@@ -223,13 +223,13 @@ their own events internally, and a program reacts to events through listeners. `
 | `system.once` | `event, cb` | `system` | EventEmitter |
 | `system.off` | `event, cb` | `system` | EventEmitter |
 | `system.listenerCount` | `event` | `number` | EventEmitter |
-| `system.emit` | `event, ...args` | `boolean` (had listeners) | EventEmitter, **synchronous** (Phase 13); `system/promises.emit` without blocking listeners |
+| `system.emit` | `event, ...args` | `boolean` (had listeners) | EventEmitter, **synchronous** for the caller's own listeners; `system/promises.emit` returns a promise |
 
 `internal/events` also has `queueMicrotask` / `setImmediate` / `clearImmediate`, which the ROM's globals use.
 
 **Native vs. custom events.** Native events come from the computer (input, timers, peripherals, `task_complete`,
 …): they are declared as `@Event` records, typed by the generated `EventMap`, queued on the computer and delivered
-on a later tick, where listeners may block. `system.emit` delivers a *script-defined* event synchronously, like
+on a later tick, as a task of every listening process. `system.emit` delivers a *script-defined* event synchronously, like
 Node's `EventEmitter.emit`: the listeners run in registration order before `emit` returns, receive the arguments
 unchanged, and `emit` returns whether there were any. Details:
 
@@ -238,21 +238,14 @@ unchanged, and `emit` returns whether there were any. Details:
   other names are free. Declare your events' arguments by augmenting `CustomEventMap`
   (`declare global { interface CustomEventMap { my_event: [count: number]; } }`), which types `emit`, `on`, `once`
   and `off`; emitting a native name is also a compile error.
-- **Own listeners may block.** Listeners of the emitting thread or of a thread it belongs to (e.g. the program that
-  started it) run as part of the caller and may block (`turtle.dig()`, `sleep`, …), which blocks the
-  caller; `emit` returns once they have all finished. An error they throw is thrown from `emit` (remaining listeners
-  are skipped, as in Node), and Ctrl+C reaches them like any blocking call of the caller. (`emit` is implemented in
-  JS for this, so that a continuation can be captured through it.)
-- **Listeners of other threads** (another program) run as their own thread and cannot block: blocking calls throw a
-  clear error — defer such work with `setImmediate` or use a `/promises` module. An error there fails that program
-  instead of the caller. Listeners of all threads run in registration order.
-- `emit` called where nothing can block — inside an `Array.prototype.forEach` callback & co. (see #38), a generator
-  or a promise callback — cannot let its listeners block either (same clear error).
-- `require('system/promises').emit(...)` calls every listener without letting it block and returns an
-  already-settled `Promise<boolean>`.
-- Java code running inside the machine (a script method) can deliver an `@Event` record synchronously with
-  `JSEventEmitter.current().fireNow(record)` (listeners cannot block there); everything else queues events on the
-  computer.
+- **Own listeners** (of the emitting process) run before `emit` returns and get the arguments themselves; they may
+  block (`turtle.dig()`, `sleep`, …), which blocks the caller. An error they throw is thrown from `emit` (remaining
+  listeners are skipped, as in Node).
+- **Listeners of other processes** (another program) get a structured clone of the arguments, made once per process
+  before any listener runs (an uncloneable value throws `DataCloneError` at the emitter). They run later, as a task of
+  their own process; an error there fails that process instead of the caller.
+- `require('system/promises').emit(...)` does the same and returns a settled `Promise<boolean>`.
+- Java code queues native events on the computer (`queueEvent(record)`); there is no synchronous delivery from Java.
 
 **CC low-level timers/alarms** (they fire events; exposed by the `system` module):
 
@@ -273,7 +266,7 @@ A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os
 | `uptime()` | seconds since the computer started (`system.clock()`) |
 | `platform()` | `'computercraft'` (as `process.platform`) |
 | `type()` / `release()` / `version()` | `'CC: Rhino'` / the mod version / the full host string (`system.getHost()`) |
-| `arch()` | `'rhino'` |
+| `arch()` | `'graaljs'` |
 | `EOL` | `'\n'` |
 | `homedir()` / `tmpdir()` | `HOME` or `/` / `TMPDIR` or `/tmp` |
 | `constants.signals` | `{ SIGINT: 2, SIGKILL: 9, SIGTERM: 15 }` (= `system.Signal`) |
@@ -298,8 +291,8 @@ native timer queue (`JSTimers` in the event loop, reached through the engine-int
   the next tick at the earliest, never synchronously. Invalid delays (NaN, negative, > 2³¹−1) become 1 ms, as in Node.
 - **Order**: timers run in due-time order, timers due in the same tick in creation (re-arm) order; each callback is
   followed by its microtasks. Every pending timer has one CC timer; an interval re-arms after each run.
-- **Threads**: like `system.on` listeners, a callback runs in the thread that created the timer, may block, and is
-  discarded when that thread is stopped (Ctrl+C, the end of a shell job).
+- **Processes**: a callback runs in the process that created the timer, may block (which blocks the whole process),
+  and is discarded when that process ends.
 - **`Timeout`**: `ref()`/`unref()`/`hasRef()` (a ref'd pending timer keeps a shell job alive, see
   [job lifetime](#job-lifetime-46)), `refresh()` (restarts the countdown; re-arms a fired timeout), `close()`,
   `[Symbol.toPrimitive]()` → numeric id. `Immediate`: `ref`/`unref`/`hasRef` (a pending immediate always runs).
@@ -314,16 +307,16 @@ native timer queue (`JSTimers` in the event loop, reached through the engine-int
 
 ### Job lifetime (#46)
 
-bash runs each program as a job in its own thread. Like a Node process, the job stays alive after `main()` (or the
-module's top-level code) returns while its thread tree has **ref'd pending work** (`EventLoop.isIdle`): a ref'd timer,
-a blocked call or pending `/promises` operation, a queued immediate/microtask, a live child thread, or stdin it reads
+bash runs each program as a job, a process of its own. Like a Node process, it stays alive after `main()` (or the
+module's top-level code) returns while its loop has **ref'd pending work**: a ref'd timer, a blocked call or pending
+`/promises` operation, a queued immediate/microtask, a ref'd keep-alive handle, or stdin it reads
 (each `process.stdin` listener holds a keep-alive handle while stdin flows and is ref'd; `stdin.unref()` releases
 it). Plain pending promises and `system.on` listeners do not keep it alive. If `main()` returns a promise
 (`async main`, #44), a rejection is the program's error (exit code 1); a fulfilment value is not an exit code (use
-`process.exitCode`). When nothing is left — or on `process.exit()` (from anywhere) — the job's thread is
-**stopped**: leftover listeners, unref'd timers, promise reactions and background threads are discarded, so nothing
-of the program runs or prints after the prompt. Ctrl+C reaches the wait like any blocking call. A program that
-should outlive its job (a daemon) is not supported; long-running programs become services (Phase 17).
+`process.exitCode`). When nothing is left — or on `process.exit()` (from anywhere) — the process **ends**: leftover
+listeners, unref'd timers and promise reactions are discarded with its context, so nothing of the program runs or
+prints after the prompt. A program that should outlive its job (a daemon) is not supported; long-running programs
+are services.
 
 ---
 
@@ -344,25 +337,24 @@ usage, CPU usage, users, …) are absent rather than faked.
 | `argv`, `argv0`, `execArgv` | `['bash', '/path/program.js', ...args]` while bash runs a program (`argv.slice(2)` = arguments) |
 | `env` | live view of the `env` module (`PATH`: the program directories, separate from `require.paths`); values are strings |
 | `cwd()`, `chdir(dir)` | the shell's working directory; Node errors (`ENOENT`, `ENOTDIR`) |
-| `exit([code])`, `exitCode` | ends the calling program at once, as in Node, also from a callback or another thread while its main code blocks; `on('exit', (code) => …)` / `once` / `off` run before it ends |
-| `pid`, `ppid`, `kill(pid, signal = SIGTERM)` | the program's job id and its parent's (#60); `kill` ends another program and its children (exit code 128 + signal). Signals are not catchable yet (Phase 17: `process.on('SIGTERM')`) |
+| `exit([code])`, `exitCode` | ends the calling program at once, as in Node, also from a callback; `on('exit', (code) => …)` / `once` / `off` run before it ends |
+| `pid`, `ppid`, `kill(pid, signal = SIGTERM)` | the program's job id and its parent's (#60); `kill` sends another program or group a signal (by default it ends with 128 + signal; `process.on('SIGTERM', …)` catches it) |
 | `platform` | `'computercraft'` |
 | `nextTick(fn, ...args)` | microtask |
 | `hrtime([prev])`, `hrtime.bigint()`, `uptime()` | `Date.now()`-based (millisecond resolution); `uptime` = `system.clock()` |
 | `emitWarning(msg[, type])` | prints `"Warning: msg"` to stderr |
 
-**Jobs and threads.** Every program runs as a **job** (`/rom/lib/internal/tty`) on its own TTY (#50): the job is
-the context of the program's thread, so `process` always means the calling program. `process.stdin.on(...)`
-registers native listeners in the calling thread: a program's stdin handlers belong to the program — they may block,
-and Ctrl+C / stopping the program discards them. After `main()` returns the job keeps running while it has ref'd
+**Jobs and processes.** Every program runs as a **job** (`/rom/lib/internal/tty`), a process with a context of its
+own, so `process` always means the calling program. A program's stdin handlers belong to the program — they may
+block, and its end discards them. After `main()` returns the job keeps running while it has ref'd
 pending work (stdin it reads, timers, …) — exactly when Node would keep the process alive — so Node-style programs
 (`rl.on('line', …)`, then return) work; they end with `rl.close()`, `process.stdin.pause()` or `process.exit()`.
 When the job ends, its TTY modes (raw, mouse, bracketed paste, alternate screen) are reset. `main(args, cwd)` stays
 supported; it receives the same values as `process.argv.slice(2)` / `process.cwd()`. Programs are started through
 `child_process` (`spawn`/`spawnSync`/`exec`/`execSync`, and `run`: wait for a program on the caller's TTY and return
 its exit code).
-On GraalJS each job is a process of its own (see [Process model](#process-model-m3)); blocking calls work from
-anywhere there, also inside `async` code and callbacks.
+Each job is a process of its own (see [Process model](#process-model-m3)); blocking calls work from
+anywhere, also inside `async` code and callbacks.
 
 ### `console`
 
@@ -385,7 +377,7 @@ own `toString`, `-0`, `[Circular]`), `inspect` (port of `lib/internal/util/inspe
 `maxArrayLength`, `maxStringLength`, `breakLength`, `compact` (incl. array grouping), `sorted`, `getters`,
 `customInspect` + `inspect.custom`, `inspect.defaultOptions`; circular references as `<ref *1>` / `[Circular *1]`;
 Maps, Sets, typed arrays, errors with stack, boxed primitives, null-prototype objects; `colors` is accepted and
-ignored; promise states cannot be read on Rhino), `inherits`, `promisify` (+ `promisify.custom`),
+ignored; promise states cannot be read by scripts), `inherits`, `promisify` (+ `promisify.custom`),
 `stripVTControlCharacters`, `styleText(format, text)` (ANSI codes, which stdout maps onto CC colours),
 `isDeepStrictEqual`.
 
@@ -417,7 +409,7 @@ history, historySize, removeHistoryDuplicates, crlfDelay, tabSize })` (or positi
   prefix, second Tab lists), Ctrl+C → `'SIGINT'` (or close without listeners), Ctrl+D on an empty line → close.
   Lines wrap over several rows. Non-terminal mode splits `'data'` into lines.
 - **`question(query[, options][, callback])`**: with a callback as in Node; **without one it blocks** the calling
-  thread and returns the answer (the blocking-by-default model). `require('readline/promises')` has the same
+  process and returns the answer (the blocking-by-default model). `require('readline/promises')` has the same
   `Interface` with a promise-returning `question`; closing the interface rejects a pending question with an
   `AbortError`. This module is hand-written like Node's: the engine generates `<module>/promises` only for native
   modules, ROM modules provide their promise flavour themselves where Node has one.
@@ -654,15 +646,14 @@ constructing these records (`queueEvent(Record)`), so the declared shape is the 
 
 ## Async model (promises)
 
-Decided in #35: **blocking stays the default**, promises are an explicit opt-in. Rhino has no `async`/`await`
-syntax, but its `Promise` is real (and its jobs run on the event loop's microtask queue), so code written against
-promises keeps working if Rhino ever gains `async`/`await`.
+Decided in #35: **blocking stays the default**, promises are an explicit opt-in. A blocking call parks only the
+calling process; `async` / `await` is native.
 
 | Style | How | Use when |
 |---|---|---|
 | **Blocking** (default) | `require('turtle').dig()` returns the result; the calling process waits | Straight-line programs; concurrency through child processes |
 | **Promises** | `require('turtle/promises').dig()` returns `Promise<Result>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
-| **Async functions** | `async`/`await` (native on GraalJS), or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
+| **Async functions** | `async`/`await`, or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
 
 - **`<module>/promises`** is generated by the engine for every native module (`internal/turtle/promises`, …) and
   passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, …): same
@@ -672,34 +663,16 @@ promises keeps working if Rhino ever gains `async`/`await`.
   `fooSync` + callback `foo` → promise-returning `foo` (`fsP.readFile(path)`). Objects returned through a
   `/promises` module get promise-returning methods too. Each has its own generated `.d.ts` (`TurtleAPIPromises`, …),
   and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`, …), which the promise
-  modules' return types use.
+  modules' return types use. A pending operation runs as a task of the process's loop.
 - **`require('async')`**: `run(genFn, ...args)` runs a generator function as an async function — `yield promise`
-  awaits it (rejections are thrown at the `yield`). Returns a `Promise` of the return value. It is the same helper as
-  tslib's `__awaiter`. (`unwrap`, which blocked until a promise settled, was Rhino's and left in 18.7b.)
-- **Blocking inside async code is an error**, never silently a promise: inside generators (and so `async`
-  functions) and promise callbacks no continuation can be captured, so `turtle.dig()` throws
-  `turtle.dig blocks and cannot be used inside async code — use require('turtle/promises') instead`. The same applies
-  to callbacks run by native code (`Array.prototype.forEach`, a `Promise` executor, …), with a slightly different
-  message. Functions that may block are rejected *before* running, so they have no effect: the engine captures the
-  continuation before calling them (and drops it if they return immediately). "May block" is known for
-  `@ScriptFunction`s (a `MethodResult` return or `mainThread = true`); functions returned as `IFunction` and methods
-  of `IDynamicObject`s count as blocking unless they declare otherwise (`IFunction.nonYielding(fn)`,
-  `IDynamicObject.isNonYielding(method)`), since the engine cannot know before calling them.
-- **Threads:** a promise reaction (`then`/`catch`/`finally`, `await`) belongs to the thread that registered it: it
-  runs as that thread, and never once that thread has been stopped. An operation started through `/promises` belongs
-  to the calling thread; if that thread is stopped, the operation is discarded and its promise rejects with
-  `Error("Terminated")` — invisible to the stopped thread itself (its reactions don't run), but other threads awaiting
-  the promise don't hang. Pending `/promises` operations are not terminated directly, but end with their thread.
-- **Unhandled rejections:** a promise rejected without a handler by the end of the microtask drain is reported, as in
-  Node. If the thread that created it is still running, it fails with `Error("Unhandled promise rejection: <msg>")`
-  (`cause` = the reason, `stack` = the reason's) — like Node ≥ 15, which exits the process: an async program that lost
-  an error would otherwise continue half-dead. A foreground program thus ends, and bash prints the error. Rejections
-  of the root thread (bios, shell) or of a thread that already returned are emitted as the `unhandled_rejection` event
-  instead, which bash prints. Promises of a stopped thread never report. Attaching any handler (`then`, `catch`,
-  `finally`, `await`, `Promise.all`, …) before the drain ends counts as handling it.
+  awaits it (rejections are thrown at the `yield`). Returns a `Promise` of the return value.
+- **Blocking works everywhere**: in callbacks, `async` functions and promise reactions. While a process is blocked it
+  runs nothing else — no listener, timer or `'exit'` event — so a program that must keep reacting uses the
+  `/promises` forms.
+- **Unhandled rejections:** a promise rejected without a handler fails the process with
+  `Unhandled promise rejection: <msg>`, as Node ≥ 15 exits; bash prints it like any program error.
 - **TypeScript:** `src/build/compile-ts.mjs` type-checks with tsc and compiles with Babel (#49), which only strips
-  the types: `async` functions, async generators and `for await` run natively on GraalJS. There is no `tslib` or
-  `babel-helpers` module (Rhino's, removed in Phase 18.7c / 18.7d).
+  the types: `async` functions, async generators and `for await` run natively.
 
 ```js
 var turtleP = require('turtle/promises');
@@ -764,7 +737,7 @@ async function mine(): Promise<number> {
 
 ## Planned: ROM completion (Phase 17)
 
-Decided 2026-12-05; milestones and acceptance criteria in `JS_MIGRATION.md` → Phase 17, program specs in
+Decided 2026-12-05; milestones and acceptance criteria in `doc/history/JS_MIGRATION_HISTORY.md` → Phase 17, program specs in
 `JS_ROM_FEATURES.md`. Not implemented yet.
 
 ### Foundations (M1)
@@ -793,25 +766,22 @@ Implemented (#68):
   program listens (`process.on('SIGTERM', …)`; not `SIGKILL` / `SIGSTOP`: `EINVAL`). `process.kill(pid | -pgid,
   signal)`. Every job has a process group and a session (`ProcessInfo.pgid` / `sid` / `state` / `service`); a TTY
   has a foreground group: Ctrl+C (and the terminate button) sends it `SIGINT`, Ctrl+Z (`tty_suspend`) `SIGTSTP`, and
-  only it gets the TTY's input. A stopped job's thread tree is suspended until `SIGCONT`.
+  only it gets the TTY's input. A stopped process is parked until `SIGCONT`.
 - The shell runs each command line in its own process group in the foreground, ignores `SIGTSTP` / `SIGQUIT`,
   reports a stopped job (`[1]+  Stopped …`) and continues it with `fg`; full job control (`bg`, `jobs`, `&`) is M7.
-- **On GraalJS (Phase 18.5)** a job is a process with a context of its own, not a thread of a shared context:
-  the API above is the same, but nothing is shared between programs. A child gets its streams as handles (TTYs,
+- A job is a process with a context of its own: nothing is shared between programs. A child gets its streams as handles (TTYs,
   native pipes) or a file path; a stream of the parent's own (e.g. a `Writable` it made) is bridged through a pipe.
   `process.env` is a snapshot per process (a child inherits the parent's at its start). When a program ends, its
   children of the same session that are still running get `SIGTERM`, then `SIGKILL` after 2 s if they have not ended (detached ones live on); writing to a pipe whose reader is gone sends `SIGPIPE`. Services run
-  as processes of the service manager in the root process; `service` / `systemctl` send it messages. Rhino's
-  `parallel` and `async.unwrap` left with Rhino (18.7b), and so did the functions built on `unwrap`: `rednet`'s
-  `send` / `broadcast` / `receive` / `lookup` and `gps.locate` are in `rednet/promises` / `gps/promises` only;
-  `audio.playNote` & co. call the speakers directly. Use promises (`await`, the `/promises` modules) or a child
-  process. A program may use top-level `await`; it lives until its import settles.
+  as processes of the service manager in the root process; `service` / `systemctl` send it messages. What waits for
+  the network is in `rednet/promises` / `gps/promises` only (`rednet`'s `send` / `broadcast` / `receive` / `lookup`,
+  `gps.locate`). For concurrency use promises (`await`, the `/promises` modules) or a child process. A program may use
+  top-level `await`; it lives until its import settles.
 
 ### Web-standard globals (M2)
 
-Installed by the bios like `console` (and pinned by `JSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
-(`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`; Rhino has none of
-them natively). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
+Installed by the bios like `console` (and pinned by `GraalJSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
+(`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
 replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lib/internal/globals`).
 There is no Node `Buffer`: bytes are `Uint8Array`s.
 
@@ -846,8 +816,8 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 - `systemctl start | stop | restart | reload | status | enable | disable | list | logs [-f]`, and the `service`
   module (`list()`, `status(name)`, `start(name)`, …) for programs.
 
-Implemented (#68): `/rom/lib/internal/services.ts` (the manager: a thread of the OS that owns the services' jobs;
-requests from programs are posted to it), `service` / `service/promises`, `/rom/os/bin/systemctl`, types
+Implemented (#68): `/rom/lib/internal/services.ts` (the manager: runs in the root process and owns the services' jobs;
+programs send it requests as kernel messages), `service` / `service/promises`, `/rom/os/bin/systemctl`, types
 `types/service.d.ts`. Beyond the above:
 
 - Unit fields also `requires` (started first; if one fails, the unit does not start), `type: 'simple' | 'notify'`
@@ -872,7 +842,7 @@ requests from programs are posted to it), `service` / `service/promises`, `/rom/
 `validate` function. Only set values are stored (defaults live in the schema); the file is read on every access, so
 edits by hand count and an invalid stored value falls back to the default. Module level: `config.get/set/unset('gps.timeout')`,
 `list(prefix?)`, `parse(path, text)`, `on('change')`. A change is announced as the custom event `config_change`
-(`system.emit`), so listeners of every program on the computer hear it and go away with their thread. Errors are
+(`system.emit`), so listeners of every program on the computer hear it and go away with their process. Errors are
 `ConfigError` (`ERR_CONFIG_UNKNOWN`, `ERR_CONFIG_INVALID`).
 
 Program `config [list [prefix] | get <key> | set <key> <value> | unset <key>] [--help]`: keys are addressed as
@@ -913,7 +883,7 @@ network reports the cable path's length), so GPS ignores answers that came over 
   else `computer-<id>` (`os.hostname()` and `hostname` agree); a hostname may not be all digits (an id), `localhost` or `broadcast`. The OS also answers echo requests on port 7 (`ping`).
 - **`rednet`** (own design, not wire-compatible with CC: Tweaked): `on('message', listener)` / `off` (take the messages
   nobody `receive`s; else they queue, the last 256), `host(protocol, name)` / `unhost`. `rednet/promises` has what
-  waits for the network (the blocking forms in `rednet` left with Rhino, 18.7b): `send(idOrHostname, message,
+  waits for the network: `send(idOrHostname, message,
   protocol?)` → whether it went out, `broadcast(message, protocol?)`, `receive({ protocol?, from?, timeout? })` →
   `{ sender, message, protocol, distance }` or `null` after the timeout, `lookup(protocol, name?, { timeout? })` (an id
   or `undefined`; without a name, an array of all), and `host` / `unhost`. One socket per program on port 1024

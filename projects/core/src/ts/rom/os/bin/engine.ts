@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// engine — the JavaScript engine this computer runs on, and the one it boots with next. GraalJS is the only one left
-// (Rhino was removed in Phase 18.7); Phase 19 replaces the choice with the operating system's.
+// engine — the JavaScript engine this computer runs on, and the one it boots with next. GraalJS is the only one;
+// Phase 19 replaces the choice with the operating system's.
 //
 //   engine                     engine graaljs [-r]          engine default
 

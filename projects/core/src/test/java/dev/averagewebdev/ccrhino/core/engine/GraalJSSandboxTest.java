@@ -28,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The sandbox of a GraalJS process (gate 1 of {@code benchmarks/graaljs/GATES.md}): the escape and limit checks of
- * {@code benchmarks/graaljs/probes/SandboxSuite.java}, now against the real context options ({@code GraalEngine}) and
- * the real host bridge.
+ * The sandbox of a GraalJS process (gate 1 of {@code benchmarks/graaljs/GATES.md} at the git tag {@code graaljs-eval}):
+ * the escape and limit checks of its {@code probes/SandboxSuite.java}, against the real context options
+ * ({@code GraalEngine}) and the real host bridge.
  */
 public class GraalJSSandboxTest {
     /** ECMAScript globals (as in SandboxSuite). */
@@ -82,7 +82,7 @@ public class GraalJSSandboxTest {
         "java\\.|javax\\.|jdk\\.|sun\\.|org\\.graalvm|com\\.oracle|averagewebdev|ccrhino|Lambda|Proxy(Object|Executable)|"
             + "HostObject|HostFunction|HostCall|<java>|@[0-9a-f]{5,}|\\.java:");
 
-    private final JSMachineBuilder.Recorder rec = new JSMachineBuilder.Recorder();
+    private final GraalJSMachineBuilder.Recorder rec = new GraalJSMachineBuilder.Recorder();
     private @Nullable IMachine machine;
 
     private final IComputerAPI handle = new IComputerAPI() {
@@ -102,7 +102,7 @@ public class GraalJSSandboxTest {
     }
 
     private List<Object> run(String bios, @Nullable FileSystem fileSystem) throws Exception {
-        var builder = new JSMachineBuilder();
+        var builder = new GraalJSMachineBuilder();
         if (fileSystem != null) builder.fileSystem(fileSystem);
         machine = builder
             .api(rec, rec.methods())

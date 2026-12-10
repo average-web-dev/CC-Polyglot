@@ -74,7 +74,6 @@ public final class GraalJSMachine implements IMachine {
     static final String MESSAGE_EVENT = "cc:message";
     /** The event of a pipe that became readable ({@code PipeHandle.notifyReadable}). */
     static final String PIPE_READABLE_EVENT = "pipe_readable";
-    private static final String BIOS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/bios.js";
     private static final long SLICE_NANOS = TimeoutState.TIMEOUT / 2;
     /**
      * How long the computer thread waits for a running task after the gate closed. A task that runs longer goes on
@@ -142,15 +141,9 @@ public final class GraalJSMachine implements IMachine {
         GraalEngine.engine();
     }
 
-    /** A machine that boots the engine's own minimal bios ({@value #BIOS_RESOURCE}) instead of the ROM's. */
     /** Create the shared engine and run a throwaway context on it ({@link GraalJSLoader#warmUpInBackground}). */
     public static void warmUp() {
         GraalEngine.warmUp();
-    }
-
-    public static GraalJSMachine withOwnBios(MachineEnvironment environment) {
-        // The mod's own bios talks to the native modules itself; it is no file of the computer.
-        return new GraalJSMachine(environment, GraalJSBinding.loadText(BIOS_RESOURCE));
     }
 
     // ── IMachine ────────────────────────────────────────────────────────────────────
@@ -208,7 +201,7 @@ public final class GraalJSMachine implements IMachine {
     private final AtomicBoolean tickQueued = new AtomicBoolean();
 
     /**
-     * Ask the computer for a {@value TICK_EVENT}, unless one is queued already (as Rhino's machine does): the
+     * Ask the computer for a {@value TICK_EVENT}, unless one is queued already: the
      * computer's queue is bounded, and a flood of ticks would make it drop real events, such as a TTY's input, whose
      * pipe then waits forever for its acknowledgement.
      */
@@ -251,7 +244,7 @@ public final class GraalJSMachine implements IMachine {
 
     /**
      * The processes that must not get a TTY's input ({@code pipe_data} of a TTY's stdin): those outside its foreground
-     * group now. Decided when the input arrives, as on Rhino: a process blocked in the kernel (a shell waiting for its
+     * group now. Decided when the input arrives: a process blocked in the kernel (a shell waiting for its
      * foreground job) handles its queue later, when it may be in the foreground again.
      */
     private Set<Integer> refusedInput(String event, @Nullable Object[] arguments) {
@@ -529,7 +522,7 @@ public final class GraalJSMachine implements IMachine {
 
     /**
      * A process ended: its parent gets its status (and is woken), then it leaves the kernel and the table, and what it
-     * started and left running is killed (as on Rhino, where a program's children die with its thread). It counts as
+     * started and left running is killed. It counts as
      * running until the end, so {@link #handleEvent} does not return before its parent got the news.
      */
     void ended(GraalProcess process, int code, dev.averagewebdev.ccrhino.core.kernel.@Nullable Signal signal) {
@@ -730,7 +723,7 @@ public final class GraalJSMachine implements IMachine {
         return pid;
     }
 
-    /** The events the machine emits itself, to every process listening (the ROM's on Rhino). */
+    /** The events the machine emits itself, to every process listening. */
     static final String PROCESS_START_EVENT = "process_start";
     static final String PROCESS_END_EVENT = "process_end";
     static final String TTY_RELEASED_EVENT = "tty_released";

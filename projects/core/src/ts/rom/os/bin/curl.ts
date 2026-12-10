@@ -46,12 +46,16 @@ export async function main(argv: string[], cwd: string): Promise<void> {
     let report = (message: string) => {
         if (!silent) fail('curl', message); else process.exitCode = 1;
     };
-    let outcome = await fetch(url, {
-        method: method ?? (body !== undefined ? 'POST' : 'GET'), headers, body, redirect: follow ? 'follow' : 'manual',
-    }).then(async (answer) => ({ response: answer, bytes: await answer.bytes() }))
-        .catch((error: any) => ({ error: `${url}: ${error?.cause?.message ?? error?.message ?? error}` }));
-    if ('error' in outcome) return report(outcome.error);
-    let { response, bytes } = outcome;
+    let response: Response, bytes: Uint8Array;
+    try {
+        response = await fetch(url, {
+            method: method ?? (body !== undefined ? 'POST' : 'GET'), headers, body,
+            redirect: follow ? 'follow' : 'manual',
+        });
+        bytes = await response.bytes();
+    } catch (error: any) {
+        return report(`${url}: ${error?.cause?.message ?? error?.message ?? error}`);
+    }
 
     // -f: an HTTP error is the failure, not an answer: no headers, no body.
     if (failOnError && !response.ok) {

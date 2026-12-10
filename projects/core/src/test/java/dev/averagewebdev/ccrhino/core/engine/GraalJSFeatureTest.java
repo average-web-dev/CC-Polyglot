@@ -122,9 +122,9 @@ class GraalJSFeatureTest {
      * of them or up to {@code "done"}.
      */
     private static List<Object> run(String module, MemoryMount mount, int count) throws Exception {
-        var rec = new JSMachineBuilder.Recorder();
+        var rec = new GraalJSMachineBuilder.Recorder();
         mount.addFile("main.mjs", module);
-        var machine = new JSMachineBuilder()
+        var machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .fileSystem(new FileSystem("hdd", mount))
             .bios("import('/main.mjs').catch(e => require('probe').record('import failed: ' + e));")

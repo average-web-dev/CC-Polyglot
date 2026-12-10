@@ -857,7 +857,7 @@ final class GraalProcess implements ProcessRuntime {
         refTimers += ref ? 1 : -1;
     }
 
-    /** The CC timer {@code ccId} fired: run every timer of this process due by then, in due order (as on Rhino). */
+    /** The CC timer {@code ccId} fired: run every timer of this process due by then, in due order. */
     private void fireTimers(int ccId) {
         JsTimer fired = null;
         for (var timer : timers.values()) {

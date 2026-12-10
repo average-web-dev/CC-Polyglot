@@ -3,7 +3,7 @@
     "id": "cc_rhino",
     "name": "CC: Rhino",
     "version": "${version}",
-    "description": "CC: Rhino is a fork of CC: Tweaked that runs in-game computers on a Rhino JavaScript engine instead of Lua.",
+    "description": "CC: Rhino is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.",
     "license": "ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)",
     "icon": "pack.png",
     "contact": {

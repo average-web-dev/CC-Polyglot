@@ -47,8 +47,8 @@ If you want to run CC: Rhino in a normal Minecraft instance, run `./gradlew asse
 ## Developing CC: Rhino
 Have a read of the following documents first:
 
- - [JS_MIGRATION.md](JS_MIGRATION.md): the migration plan from Lua to JavaScript, the event-loop model and the
-   constraints for code running on Rhino.
+ - [JS_MIGRATION.md](JS_MIGRATION.md): the migration plan from Lua to JavaScript: what is done, the open
+   phases and their checklists.
  - [JS_API_REDESIGN.md](JS_API_REDESIGN.md): the target JavaScript API of each module (`fs`, `system`, `turtle`, …).
  - [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md): the libraries and programs of the ROM.
  - [AGENTS.md](AGENTS.md): build commands, where things live and the runtime model in short.

@@ -7,7 +7,7 @@
 // module loads on first use). Not covered: streams (`Response#body`), `Blob`, `FormData`, `Headers` guards other than
 // the immutable one of fetched responses.
 
-// --- ES additions the runtime has (Rhino) but the type-checking library level does not know ---
+// --- ES additions the runtime has but the type-checking library level does not know ---
 
 interface ErrorOptions {
     cause?: unknown;

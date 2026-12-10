@@ -3,7 +3,7 @@
 > **Audience**: implementers of CC: Rhino's ROM (`projects/core/src/ts/`).
 > **Purpose**: what the ROM provides — boot, libraries and programs — implemented and planned.
 > **API details** of modules live in [JS_API_REDESIGN.md](JS_API_REDESIGN.md); milestones, order and acceptance
-> criteria of the open work in [JS_MIGRATION.md](JS_MIGRATION.md) → Phase 17.
+> criteria in [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) → Phase 17.
 
 Principles (decided 2026-12-05): **standard first** (ECMAScript / web platform, then Node, then an own design),
 breaking changes are fine and there are no Lua formats, **Linux-like** (services instead of startup scripts, config
@@ -57,7 +57,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
 | `cc.strings` | `String.prototype.*`, `Term.print` wraps | not needed |
 | `cc.require`, `cc.internal.*` | `require`, engine | not needed |
-| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
+| `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
+| `parallel` | promises, child processes | not needed |
 | `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M6 |
 | `http` wrappers | `fetch`, `WebSocket` (web standard) | M2 |
 | `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M2 |
@@ -163,23 +164,20 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 
 Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`, evaluator `rom/lib/internal/repl.ts`;
 #3, #42). Prompt `> `, `... ` for unfinished input (open brackets, strings, templates, comments). Every input runs
-as the body of a `new Function` inside `with (scope)`, so any statement may block; top-level declarations are
-rewritten into the REPL's own scope (`let` / `const` → `var`, `function f` → `f = function f` hoisted to the start),
-and globals an undeclared assignment creates during the input are moved there, so nothing leaks onto the computer's
-shared global object (assigning an existing global still changes it for everyone). `require` is the engine's root
-`require`, so the REPL has a program's rights, not a ROM library's. The value of
+as the body of a `new Function` inside `with (scope)` (an async function when it has a top-level `await` or an
+`import` declaration), so any statement may block; top-level declarations are rewritten into the REPL's own scope
+(`let` / `const` → `var`, `function f` → `f = function f` hoisted to the start), and globals an undeclared assignment
+creates during the input are moved there. `import` declarations bind their names from `await import(…)`. The value of
 the last statement (if an expression) is shown via `util.inspect` (coloured) and kept in `_`, the last error in
-`_error`; a promise result is waited for (`async.unwrap`) and its value shown. `require` resolves `./` against the
+`_error`; a promise result is waited for and its value shown. `require` and `import` resolve `./` against the
 working directory. Tab completes names, properties and module names in `require('`. `.help`, `.break`, `.clear`
 (fresh scope), `.load <file>`, `.save <file>`, `.exit`; history in `~/.js_history`. Ctrl+C clears the line (twice on
-an empty line exits) or stops a running input: it runs in a thread of its own (`parallel.waitForAny` against the
-interrupt), so a blocked call or pending promise is abandoned and the prompt comes back; programs the input started
-are ended first (SIGINT, then SIGKILL), as their supervisors live in its thread. Lines typed while an input runs are
-queued (Ctrl+C drops them); Ctrl+D or the end of piped input exits after the running input. An error thrown later by a
-callback an input left behind ends `js`.
-Limits: input is not compiled by Babel (no `class`, `async`); `const` can be reassigned; a loop that never blocks
-cannot be interrupted (keys arrive only between events; the engine would need an interrupt checked at its safepoint).
-No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
+an empty line exits) or stops waiting for an input's promise; programs the input started are ended (SIGINT, then
+SIGKILL) and the lines typed meanwhile dropped. A blocking call is not interrupted: Ctrl+C reaches the REPL once it
+returned. Ctrl+D or the end of piped input exits after the running input. An error thrown later by a callback an
+input left behind ends `js`; a loop that never ends ends `js` after a few seconds ("Too long without yielding").
+Limits: input is not compiled by Babel (it runs as GraalJS parses it); `const` can be reassigned. No `.editor`, no
+`node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
 
 #### mount, monitor
 
@@ -191,7 +189,7 @@ No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.j
 
 ### Planned (Phase 17)
 
-Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows the program conventions above.
+Acceptance criteria per milestone are in doc/history/JS_MIGRATION_HISTORY.md; every program follows the program conventions above.
 
 #### M3 — services (done, #68)
 
@@ -356,6 +354,6 @@ cell, `event.pixels`) once a program asked for xterm's SGR-Pixels (`CSI.mouse(tr
 | CC concept | CC: Rhino |
 |---|---|
 | `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
-| `parallel.waitForAny/All` | native `parallel` (green threads) or promises |
+| `parallel.waitForAny/All` | promises (`Promise.race` / `Promise.all`) or child processes |
 | background daemons (`rednet.run`) | services (M3), listeners in the program |
 | `os.startTimer` / `sleep` | `setTimeout`, `system.sleep(ticks)`, `timers/promises` |

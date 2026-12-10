@@ -258,9 +258,9 @@ public class SystemAPI implements IComputerAPI {
      * @param running       The engine the computer runs on now.
      * @param selected      The engine chosen for its next boots, or {@code null} for the server's default.
      * @param serverDefault The server's default engine.
-     * @cc-r.param running {@code 'rhino' | 'graaljs'}
-     * @cc-r.param selected {@code 'rhino' | 'graaljs' | null}
-     * @cc-r.param serverDefault {@code 'rhino' | 'graaljs'}
+     * @cc-r.param running {@code 'graaljs'}
+     * @cc-r.param selected {@code 'graaljs' | null}
+     * @cc-r.param serverDefault {@code 'graaljs'}
      */
     public record EngineInfo(String running, @Nullable String selected, String serverDefault) {
     }
@@ -281,7 +281,7 @@ public class SystemAPI implements IComputerAPI {
 
     /**
      * Choose the JavaScript engine this computer boots with from its next boot on ({@code reboot}). GraalJS is the only
-     * one left (Rhino was removed in Phase 18.7).
+     * one left; {@code "rhino"}, the engine of earlier versions, is refused.
      *
      * @param engine {@code "graaljs"}, or {@code "default"} / {@code null} for the server's default.
      * @throws ScriptException If there is no such engine, or the computer cannot keep a choice.

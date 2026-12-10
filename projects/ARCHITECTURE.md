@@ -13,7 +13,7 @@ sub-projects interact. This document provides a high-level overview of the entir
 CC: Tweaked is split into 4 primary modules (`core`, `common`, `fabric`, `forge`). These themselves are then split into
 a public API (i.e `core-api`) and the actual implementation (i.e. `core`).
 
- - `core`: This contains the core "computer" part of CC: Rhino, such as the JavaScript engine (Rhino), filesystem and
+ - `core`: This contains the core "computer" part of CC: Rhino, such as the JavaScript engine (GraalJS), filesystem and
    builtin APIs. This is also where the ROM is located (TypeScript in `projects/core/src/ts`, compiled to JavaScript at
    build time; the old Lua ROM is kept at the Git tag `lua-rom-last`). Notably this project does _not_ depend on
    Minecraft, making it possible to use it in emulators and other tooling.

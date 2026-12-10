@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The engine's event bus of a process (`internal/events`, defined by GraalJS's runtime.js), which the ROM's `system`
-// module wraps. Hand-written since Phase 18.7c (Rhino's generated EventsAPI left with it).
+// module wraps.
 
 /**
  * The engine's event bus: native events (EventMap) arrive from the computer, events of your own (CustomEventMap) are
