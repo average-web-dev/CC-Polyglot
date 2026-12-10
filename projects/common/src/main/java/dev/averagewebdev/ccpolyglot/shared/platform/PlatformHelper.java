@@ -229,7 +229,8 @@ public interface PlatformHelper {
     List<TagKey<Item>> getDyeTags();
 
     /**
-     * Get the amount of fuel an item provides.
+     * Get the amount of fuel an item provides, as a furnace asks for it (NeoForge: for {@code RecipeType.SMELTING}).
+     * Ask once per item that is burnt: some fuels change between calls.
      *
      * @param stack The item to burn.
      * @return The amount of fuel it provides.

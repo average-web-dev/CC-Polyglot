@@ -45,6 +45,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.GlobalPos
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -1021,6 +1022,23 @@ class Turtle_Test {
         thenExecute {
             helper.assertContainerExactly(turtlePos, listOf(ItemStack.EMPTY, ItemStack(Items.BLAZE_ROD, 1)))
         }
+    }
+
+    /**
+     * A fuel that stays in its slot (like Blood Magic's Lava Crystal) burns again and again: its burn time is asked as
+     * a furnace asks (NeoForge: for smelting) once per item, and the item it leaves goes back into its slot (#99).
+     */
+    @GameTest
+    fun Refuel_reusable(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        val crystal = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"))
+
+        thenOnComputer {
+            assertEquals(0, turtle.energy)
+            turtle.refuel(Optional.of(3)).awaitValue().assertResult(true)
+            assertEquals(3 * 200 * Config.turtleFuelToEnergyFactor, turtle.energy)
+        }
+        thenExecute { helper.assertContainerExactly(turtlePos, listOf(ItemStack(crystal))) }
     }
 
     /**

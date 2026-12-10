@@ -566,7 +566,7 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `getItemDetail` | `slot?, detailed?` | `ItemBasicDetail \| null` (`ItemDetail \| null` with `detailed`) |
 | `compareTo` | `slot` | `boolean` |
 | `transferTo` | `slot, count?` | `{success, reason?}` |
-| `refuel` | `count?` | `{success, reason?}` |
+| `refuel` | `count?` | `{success, reason?}`; burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
 | `equipLeft` / `equipRight` | – | `{success, reason?}` |
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
