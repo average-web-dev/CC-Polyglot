@@ -98,7 +98,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
 | `storage` (+`/promises`) | program state that survives restarts (#95): `open(name)` → JSON value replaced atomically (`get` falls back to a replacement a restart left), `journal(name, { limit })` → append-only lines cut back atomically once 25 % over the limit, `lock(name, fn)` (lock file with pid + start time); relative names under `/var/lib`. Used by `config`, the bash / js histories, `stripmine` |
-| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); the `clock` game uses it |
+| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); `on('mouse')`: clicks, drags and the wheel in canvas pixels (raw mode + SGR-Pixels while listened to); the `clock` game uses it |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned
@@ -186,7 +186,8 @@ No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.j
 - `mount` lists drives with a data disk (`<drive id> on /<path> (<label>)`); `mount <drive> <path>` moves a drive's
   mount point (`drive.setMountPath`), `mount <drive> --default` resets it. A drive is an id, a `/dev` path or a side.
 - `monitor <name> <program> [args…]` runs a program with the monitor's TTY as stdio; `monitor scale <name> <scale>`
-  (0.5–5). Touches arrive as mouse input once the program enabled it.
+  (0.5–5). Touches arrive as mouse input once the program enabled it (a press and a release; in pixels with
+  `CSI.mouse(true, { pixels: true })`). The `monitor_touch` event carries the cell and the pixel (`pixelX`, `pixelY`).
 
 ### Planned (Phase 17)
 
@@ -346,7 +347,9 @@ TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id),
 ## Coordinates
 
 Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, the printer). ANSI on the wire is
-1-indexed; `tty.CSI` and `tty.decodeInput` convert.
+1-indexed; `tty.CSI` and `tty.decodeInput` convert. Mouse events are in cells, or in pixels of the display (6 × 9 per
+cell, `event.pixels`) once a program asked for xterm's SGR-Pixels (`CSI.mouse(true, { pixels: true })`, mode 1016);
+`canvas.on('mouse')` always reports canvas pixels.
 
 ## Concurrency
 

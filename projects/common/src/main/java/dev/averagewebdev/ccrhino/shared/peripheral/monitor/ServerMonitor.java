@@ -54,10 +54,7 @@ public class ServerMonitor implements Framebuffer.Host {
             var emulator = this.emulator;
             return emulator == null ? -1 : emulator.paletteColour(index);
         });
-        tty.setModeSource(() -> {
-            var emulator = this.emulator;
-            return emulator == null ? "" : emulator.modes();
-        });
+        tty.setModeSource(() -> emulator);
         tty.setFramebufferSource(this::openFramebuffer);
     }
 
@@ -183,10 +180,11 @@ public class ServerMonitor implements Framebuffer.Host {
     }
 
     /**
-     * The monitor was touched: report a click to the TTY, if a program asked for mouse input.
+     * The monitor was touched: report a click to the TTY, if a program asked for mouse input (in cells, or in pixels
+     * if it asked for SGR-Pixels).
      *
-     * @param x The column, starting at 1.
-     * @param y The row, starting at 1.
+     * @param x The pixel column on the monitor's framebuffer grid, starting at 0.
+     * @param y The pixel row, starting at 0.
      */
     void touch(int x, int y) {
         String press, release;
@@ -194,9 +192,9 @@ public class ServerMonitor implements Framebuffer.Host {
             var emulator = this.emulator;
             if (emulator == null) return;
             var mode = emulator.mouseMode();
-            var sgr = emulator.sgrMouse();
-            press = encoder.mouse(InputEncoder.Mouse.PRESS, 1, x, y, mode, sgr);
-            release = encoder.mouse(InputEncoder.Mouse.RELEASE, 1, x, y, mode, sgr);
+            var encoding = emulator.mouseEncoding();
+            press = encoder.mouse(InputEncoder.Mouse.PRESS, 1, x, y, mode, encoding);
+            release = encoder.mouse(InputEncoder.Mouse.RELEASE, 1, x, y, mode, encoding);
         }
         if (press != null) tty.input(press);
         if (release != null) tty.input(release);

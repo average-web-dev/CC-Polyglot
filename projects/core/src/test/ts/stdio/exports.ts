@@ -57,7 +57,7 @@ const expected: Record<string, [string, string[]]> = {
     'storage': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
     'storage/promises': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
     '/rom/lib/internal/keys': ['object', ['InputType', 'Key', 'MouseAction', 'MouseButton', 'decodeFirst',
-        'decodeInput', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
+        'decodeInput', 'hasSgrMouse', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],
     '/rom/lib/internal/constants': ['object', ['BASH', 'Dir', 'ExitCode', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX',
         'signalExitCode']],

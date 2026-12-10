@@ -23,7 +23,7 @@ import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import fs from 'fs';
-import { decodeInput } from '/rom/lib/internal/keys';
+import { decodeInput, hasSgrMouse } from '/rom/lib/internal/keys';
 import { ERR_INVALID_ARG_TYPE, ERR_STREAM_WRITE_AFTER_END } from '/rom/lib/internal/errors';
 import { validateFunction } from '/rom/lib/internal/validators';
 
@@ -162,6 +162,11 @@ export class PipeReadStream {
      */
     protected get endsAtEof(): boolean {
         return true;
+    }
+
+    /** Whether the terminal reports the mouse in pixels (only a TTY's input can). */
+    isMousePixels(): boolean {
+        return false;
     }
 
     /** What a 'data' listener or readSync gets for `data` the pipe delivered ('' to skip it). */
@@ -326,7 +331,9 @@ export class PipeReadStream {
      * turn). It is delivered from the thread of the oldest such listener.
      */
     #deliverKeys(owner: number, data: string): void {
-        for (let input of decodeInput(data)) {
+        // Asked only when there is a report the answer matters for.
+        let mousePixels = hasSgrMouse(data) && this.isMousePixels();
+        for (let input of decodeInput(data, { mousePixels })) {
             for (let sub of this.#subscriptions.slice()) {
                 if (sub.owner !== owner || sub.event !== input.type || !this.#alive(sub)) continue;
                 if (sub.once) this.#unsubscribe(sub);
@@ -365,8 +372,10 @@ export class PipeReadStream {
         // A push that reached nobody (its reader was killed meanwhile) is never acknowledged: let the new reader go on.
         this.#pipe.acknowledge();
         // Like Node: adding a 'data' listener starts the flow, unless the stream was paused explicitly (so do the
-        // browser-like 'keydown' / 'keyup').
-        if ((event === 'data' || event === 'keydown' || event === 'keyup') && this.#flowing === null) this.resume();
+        // browser-like 'keydown' / 'keyup' and 'mouse').
+        if ((event === 'data' || event === 'keydown' || event === 'keyup' || event === 'mouse') && this.#flowing === null) {
+            this.resume();
+        }
         this.#syncHandles();
     }
 

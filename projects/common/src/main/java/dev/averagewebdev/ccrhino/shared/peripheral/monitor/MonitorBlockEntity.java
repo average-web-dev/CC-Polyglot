@@ -569,14 +569,17 @@ public class MonitorBlockEntity extends BlockEntity {
         Terminal originTerminal = serverTerminal.getTerminal();
         if (originTerminal == null) return;
 
-        var xCharWidth = (width - (RENDER_BORDER + RENDER_MARGIN) * 2.0) / originTerminal.getWidth();
-        var yCharHeight = (height - (RENDER_BORDER + RENDER_MARGIN) * 2.0) / originTerminal.getHeight();
+        // Where on the display (0–1 across the area inside the border and margin), then which pixel of its grid.
+        var inset = RENDER_BORDER + RENDER_MARGIN;
+        var pixelWidth = originTerminal.getWidth() * Terminal.CELL_WIDTH;
+        var pixelHeight = originTerminal.getHeight() * Terminal.CELL_HEIGHT;
+        var pixelX = Math.clamp((long) Math.floor((pair.x() - inset) / (width - inset * 2) * pixelWidth), 0, pixelWidth - 1);
+        var pixelY = Math.clamp((long) Math.floor((pair.y() - inset) / (height - inset * 2) * pixelHeight), 0, pixelHeight - 1);
+        var xCharPos = pixelX / Terminal.CELL_WIDTH + 1;
+        var yCharPos = pixelY / Terminal.CELL_HEIGHT + 1;
 
-        var xCharPos = (int) Math.min(originTerminal.getWidth(), Math.max((pair.x() - RENDER_BORDER - RENDER_MARGIN) / xCharWidth + 1.0, 1.0));
-        var yCharPos = (int) Math.min(originTerminal.getHeight(), Math.max((pair.y() - RENDER_BORDER - RENDER_MARGIN) / yCharHeight + 1.0, 1.0));
-
-        eachComputer(c -> c.queueEvent(new PeripheralEvents.MonitorTouch(c.getAttachmentName(), xCharPos, yCharPos)));
-        serverTerminal.touch(xCharPos, yCharPos);
+        eachComputer(c -> c.queueEvent(new PeripheralEvents.MonitorTouch(c.getAttachmentName(), xCharPos, yCharPos, pixelX, pixelY)));
+        serverTerminal.touch(pixelX, pixelY);
     }
 
     private void eachComputer(Consumer<IComputerAccess> fun) {

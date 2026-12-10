@@ -36,7 +36,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         var position = getMousePosition();
         if (position != null) {
-            computerInput.mouseClick(button + 1, position.x() + 1, position.y() + 1);
+            computerInput.mouseClick(button + 1, position.x(), position.y());
             return true;
         }
 
@@ -47,7 +47,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         var position = getMousePosition();
         if (position != null) {
-            computerInput.mouseDrag(button + 1, position.x() + 1, position.y() + 1);
+            computerInput.mouseDrag(button + 1, position.x(), position.y());
             return true;
         }
 
@@ -58,7 +58,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         var position = getMousePosition();
         if (position != null) {
-            computerInput.mouseUp(button + 1, position.x() + 1, position.y() + 1);
+            computerInput.mouseUp(button + 1, position.x(), position.y());
             return true;
         }
 
@@ -79,7 +79,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     /**
      * Get the position of the mouse on the pocket terminal computer.
      *
-     * @return The cursor position, or {@code null} if the mouse is out-of-bounds.
+     * @return The position in pixels of the terminal (starting at 0), or {@code null} if the mouse is out-of-bounds.
      */
     private @Nullable Vector2ic getMousePosition() {
         var minecraft = Objects.requireNonNull(this.minecraft);
@@ -117,10 +117,11 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
             transformedLookVector.mul(-transformedStartPosition.z() / transformedLookVector.z())
         );
 
-        // Then map back to actual terminal coordinates, and check we're still in bounds.
-        var positionX = (int) (intersection.x() / FONT_WIDTH);
-        var positionY = (int) (intersection.y() / FONT_HEIGHT);
-        return positionX >= 0 && positionX < terminal.getWidth() && positionY >= 0 && positionY < terminal.getHeight()
+        // Then map back to pixels of the terminal (one font unit each), and check we're still in bounds.
+        var positionX = (int) Math.floor(intersection.x());
+        var positionY = (int) Math.floor(intersection.y());
+        return positionX >= 0 && positionX < terminal.getWidth() * FONT_WIDTH
+            && positionY >= 0 && positionY < terminal.getHeight() * FONT_HEIGHT
             ? new Vector2i(positionX, positionY)
             : null;
     }

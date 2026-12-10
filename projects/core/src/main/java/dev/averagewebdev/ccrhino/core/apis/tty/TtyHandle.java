@@ -170,6 +170,17 @@ public final class TtyHandle {
     }
 
     /**
+     * Whether the device showing this TTY reports the mouse in pixels (SGR-Pixels, {@code ESC [ ? 1016 h}): the
+     * coordinates of its mouse reports are then pixels of its framebuffer grid (6 × 9 per cell), not cells.
+     *
+     * @return Whether mouse reports are in pixels; false for a virtual TTY.
+     */
+    @ScriptFunction
+    public boolean isMousePixels() {
+        return tty.mousePixels();
+    }
+
+    /**
      * The colour the device showing this TTY uses for a colour index (what {@code ESC ] 4} set, else the default).
      *
      * @param index The colour index, 0–15 (as in {@code ESC [ 38;5;n m}).

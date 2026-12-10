@@ -36,6 +36,31 @@ class StdioFramebufferTest {
                 } catch (e) {
                     console.log('code ' + e.code);
                 }
+                """)
+            // Marks where the mouse was pressed (red), dragged (blue) and released (orange), in canvas pixels; q quits.
+            .addFile("paint.js", """
+                var Canvas = require('canvas').Canvas;
+                var canvas = new Canvas();
+                var colours = { press: 1, drag: 4, release: 14 };
+                canvas.on('mouse', function (e) {
+                    if (!e.pixels) return;
+                    canvas.setPixel(e.x, e.y, colours[e.action] || 0);
+                    canvas.render();
+                });
+                // Ready once the mouse request went through the TTY: a green pixel top left.
+                setTimeout(function () { canvas.setPixel(0, 0, 13); canvas.render(); }, 200);
+                process.stdin.on('data', function (data) { if (data === 'q') process.exit(0); });
+                """)
+            // Asks for the mouse in pixels without a framebuffer and prints each report.
+            .addFile("mouse.js", """
+                var CSI = require('tty').CSI;
+                process.stdin.setRawMode(true);
+                process.stdout.write(CSI.mouse(true, { pixels: true }));
+                console.log('mouse on');
+                process.stdin.on('mouse', function (e) {
+                    console.log('mouse ' + e.action + ' ' + e.x + ',' + e.y + ' ' + e.pixels);
+                });
+                process.stdin.on('data', function (data) { if (data === 'q') process.exit(0); });
                 """);
     }
 
@@ -121,6 +146,45 @@ class StdioFramebufferTest {
             h.waitFor("the first console's framebuffer, still held", x -> x.pixel(0, 0) == RED);
             h.enter("q");
             assertShellBack(h);
+        }
+    }
+
+    @Test
+    void canvas_mouse_events_are_in_pixels() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("/paint.js");
+            h.waitFor("the canvas", x -> x.pixel(0, 0) == 13);
+            // Every pixel counts, also inside one cell.
+            h.pixelDown(1, 7, 20);
+            h.waitFor("the press", x -> x.pixel(7, 20) == RED);
+            h.pixelDrag(1, 8, 20);
+            h.waitFor("the drag", x -> x.pixel(8, 20) == BLUE);
+            h.pixelUp(1, 9, 21);
+            h.waitFor("the release", x -> x.pixel(9, 21) == MARK);
+            h.type("q");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void the_mouse_in_pixels_without_a_framebuffer() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("/mouse.js");
+            h.waitForText("mouse on");
+            h.pixelDown(1, 100, 50);
+            h.waitForText("mouse press 100,50 true");
+            h.pixelUp(1, 101, 50);
+            h.waitForText("mouse release 101,50 true");
+            h.type("q");
+            waitForPrompt(h);
+            // The program's end switched the mouse off again: nothing reaches the shell.
+            h.pixelDown(1, 100, 50);
+            h.pixelUp(1, 100, 50);
+            h.enter("echo done");
+            h.waitForText("done");
+            assertFalse(h.dump().contains("[<"), "no mouse report reached the shell\n" + h.dump());
         }
     }
 

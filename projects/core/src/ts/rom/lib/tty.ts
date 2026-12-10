@@ -292,6 +292,10 @@ export class ReadStream extends PipeReadStream {
         return toLegacy(data);
     }
 
+    override isMousePixels(): boolean {
+        return this.#tty.isMousePixels();
+    }
+
     setRawMode(mode: boolean): this {
         this.#tty.setRaw(!!mode);
         this.#syncKeyboard();

@@ -175,11 +175,30 @@ class ScreenTest {
         screen.activate();
         var console = screen.consoles().get(0);
         console.tty().setRaw(true);
-        screen.mouse(InputEncoder.Mouse.PRESS, 1, 2, 3);
+        screen.mouse(InputEncoder.Mouse.PRESS, 1, 6, 18);
         assertTrue(console.tty().stdin().read().isEmpty(), "not requested");
         console.tty().stdout().write("\u001b[?1000;1006h");
-        screen.mouse(InputEncoder.Mouse.PRESS, 1, 2, 3);
+        screen.mouse(InputEncoder.Mouse.PRESS, 1, 6, 18);
         assertEquals("\u001b[<0;2;3M", readAll(console.tty().stdin()));
+        assertFalse(console.tty().mousePixels());
+    }
+
+    @Test
+    void mouse_reports_in_pixels_when_requested() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        console.tty().stdout().write("\u001b[?1002;1016h");
+        assertTrue(console.tty().mousePixels());
+        screen.mouse(InputEncoder.Mouse.PRESS, 1, 7, 20);
+        screen.mouse(InputEncoder.Mouse.DRAG, 1, 8, 20);
+        screen.mouse(InputEncoder.Mouse.RELEASE, 1, 8, 20);
+        assertEquals("\u001b[<0;8;21M\u001b[<32;9;21M\u001b[<0;9;21m", readAll(console.tty().stdin()));
+        // With a framebuffer shown too.
+        var framebuffer = console.tty().openFramebuffer();
+        assertNotNull(framebuffer);
+        screen.mouse(InputEncoder.Mouse.PRESS, 3, 0, 0);
+        assertEquals("\u001b[<1;1;1M", readAll(console.tty().stdin()));
     }
 
     @Test
@@ -451,7 +470,7 @@ class ScreenTest {
         assertTrue(console.tty().stdin().read().isEmpty());
 
         console.tty().stdout().write("\u001b[?1000;1006h");
-        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 2, 3);
+        screen.mouse(InputEncoder.Mouse.SCROLL, -1, 6, 18);
         assertEquals(0, console.scrollOffset());
         assertEquals("\u001b[<64;2;3M", readAll(console.tty().stdin()), "reported to the program");
     }

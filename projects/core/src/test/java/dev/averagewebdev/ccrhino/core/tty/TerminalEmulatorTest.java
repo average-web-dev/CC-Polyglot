@@ -226,9 +226,22 @@ class TerminalEmulatorTest {
         emulator.writeOut("\u001b[?25l\u001b[?1002;1006h");
         assertFalse(terminal.getCursorBlink());
         assertEquals(TerminalEmulator.MouseMode.DRAG, emulator.mouseMode());
-        assertTrue(emulator.sgrMouse());
+        assertEquals(TerminalEmulator.MouseEncoding.SGR, emulator.mouseEncoding());
         emulator.writeOut("\u001b[?1002l");
         assertEquals(TerminalEmulator.MouseMode.NONE, emulator.mouseMode());
+    }
+
+    @Test
+    void sgr_pixels_mouse_mode() {
+        emulator.writeOut("\u001b[?1002;1006;1016h");
+        assertEquals(TerminalEmulator.MouseEncoding.SGR_PIXELS, emulator.mouseEncoding(), "the last encoding wins");
+        assertEquals("\u001b[?1002h\u001b[?1016h", emulator.modes());
+        emulator.writeOut("\u001b[?1006l");
+        assertEquals(TerminalEmulator.MouseEncoding.SGR_PIXELS, emulator.mouseEncoding(), "resetting another one");
+        emulator.writeOut("\u001b[?1016l");
+        assertEquals(TerminalEmulator.MouseEncoding.X10, emulator.mouseEncoding());
+        emulator.writeOut("\u001b[?1016h\u001bc");
+        assertEquals(TerminalEmulator.MouseEncoding.X10, emulator.mouseEncoding(), "a reset");
     }
 
     @Test

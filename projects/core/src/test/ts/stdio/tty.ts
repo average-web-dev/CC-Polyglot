@@ -154,6 +154,17 @@ same(wheel.type === InputType.MOUSE && [wheel.action, wheel.button, wheel.direct
 same(x10.type === InputType.MOUSE && [x10.action, x10.button, x10.x, x10.y], [MouseAction.RELEASE, null, 0, 0],
     'an X10 release names no button');
 eq(press.sequence, '\x1b[<4;3;2M');
+eq(press.type === InputType.MOUSE && press.pixels, false, 'cells');
+
+// In pixels (SGR-Pixels, mode 1016): the same reports, x / y are pixels of the display (6 x 9 per cell).
+const [pixelPress, pixelX10] = decodeInput('\x1b[<0;14;23M\x1b[M#!!', { mousePixels: true });
+same(pixelPress.type === InputType.MOUSE && [pixelPress.action, pixelPress.x, pixelPress.y, pixelPress.pixels],
+    [MouseAction.PRESS, 13, 22, true]);
+same(pixelX10.type === InputType.MOUSE && [pixelX10.x, pixelX10.pixels], [0, false], 'X10 reports are never pixels');
+eq(CSI.mouse(true), '\x1b[?1002;1006h');
+eq(CSI.mouse(true, { pixels: true }), '\x1b[?1002;1006;1016h');
+eq(CSI.mouse(false), '\x1b[?1002;1006;1016l');
+eq(t.stdin.isMousePixels(), false, 'a virtual TTY reports cells');
 
 /** A decoded key as `type code key modifiers`, for compact checks. */
 function keyOf(input: TtyInput): string {

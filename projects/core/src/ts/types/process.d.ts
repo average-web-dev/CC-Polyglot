@@ -115,6 +115,11 @@ interface TtyReadStream extends ReadableInput {
     readonly isTTY: boolean;
     readonly readable: boolean;
     readonly isRaw: boolean;
+    /**
+     * Whether the terminal reports the mouse in pixels (`CSI.mouse(true, { pixels: true })`): x / y of 'mouse' events
+     * are then pixels (`event.pixels`). False for a pipe.
+     */
+    isMousePixels(): boolean;
     /** null until someone reads, true while flowing, false once paused. */
     readonly readableFlowing: boolean | null;
     setRawMode(mode: boolean): this;

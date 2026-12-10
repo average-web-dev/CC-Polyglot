@@ -31,6 +31,25 @@ process.stdin.on('data', () => process.exit());
 - `render()` sends the rectangle around every pixel changed since the last `render()`; the display shows it on the
   next tick. `'resize'` (a monitor changed size): the canvas is cleared to the new size; draw again.
 
+## Mouse
+
+`canvas.on('mouse', (event) => …)` gets clicks, drags, releases and the wheel with `x` / `y` in canvas pixels (the
+stdin `'mouse'` event with `pixels: true`: `action` `'press' | 'release' | 'drag' | 'scroll'`, `button`, `direction`,
+`ctrlKey`, …). The first listener puts the input in raw mode and asks the terminal for mouse reports in pixels
+(`CSI.mouse(true, { pixels: true })`); removing the last one or `close()` switches them off again. The input is
+`process.stdin` (or the `input` option for a canvas on another TTY), so under `monitor right paint` a touch on the
+monitor arrives as a press and a release at the pixel touched.
+
+```js
+const canvas = new Canvas();
+canvas.on('mouse', (e) => {
+    if (e.action === 'press' || e.action === 'drag') {
+        canvas.circle(e.x, e.y, 2, ColorIndex.RED, { fill: true });
+        canvas.render();
+    }
+});
+```
+
 ## Display
 
 A canvas holds the display's framebuffer (`stream.openFramebuffer()`, see `tty`), which the display shows instead of

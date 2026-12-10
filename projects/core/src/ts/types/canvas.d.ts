@@ -19,6 +19,8 @@ declare module "canvas" {
     export interface CanvasOptions {
         /** The display to draw on: a TTY stream (default process.stdout). */
         output?: TtyWriteStream;
+        /** Where the display's mouse reports arrive, for 'mouse' listeners: its TTY's input (default process.stdin). */
+        input?: TtyReadStream;
         /** The colour of a cleared canvas (default ColorIndex.BLACK). */
         background?: CanvasColor;
     }
@@ -48,7 +50,13 @@ declare module "canvas" {
      * a file or a virtual TTY has no display: the constructor throws an `ENODEV` error (as it passes on `EPERM` for a
      * background job and `EBUSY` while another program holds the display).
      *
-     * Events: `'resize'` when the display changed size (a monitor): the canvas is cleared to the new size; draw again.
+     * Events:
+     * - `'resize'` when the display changed size (a monitor): the canvas is cleared to the new size; draw again.
+     * - `'mouse'`: clicks, drags, releases and the wheel on the display, with `x` / `y` in canvas pixels (`pixels` is
+     *   true; the stdin 'mouse' event otherwise). The first listener puts the input in raw mode and asks the terminal
+     *   for mouse reports in pixels (`CSI.mouse(true, { pixels: true })`); removing the last one or close() switches
+     *   them off again. On a monitor (`monitor right prog`) a touch is a press and a release. The input must be a
+     *   TTY (`ENOTTY` otherwise).
      */
     export class Canvas extends EventEmitter {
         /** A canvas on the display of `options.output` (default process.stdout), which it takes until close(). */
@@ -110,6 +118,12 @@ declare module "canvas" {
         render(): void;
         /** Give the display back to the TTY, with its palette; the program's end does this too. */
         close(): void;
+        on(event: "mouse", listener: (event: TtyMouseInput) => void): this;
+        on(event: "resize", listener: () => void): this;
+        on(event: string | symbol, listener: (...args: any[]) => void): this;
+        once(event: "mouse", listener: (event: TtyMouseInput) => void): this;
+        once(event: "resize", listener: () => void): this;
+        once(event: string | symbol, listener: (...args: any[]) => void): this;
     }
 }
 
