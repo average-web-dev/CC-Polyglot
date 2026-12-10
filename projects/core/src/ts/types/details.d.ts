@@ -31,7 +31,8 @@ interface ItemDetail extends ItemBasicDetail {
     itemGroups: { id?: string; displayName: string }[];
     lore?: string[];
     enchantments?: { name: string; level: number; displayName: string }[];
-    potionEffects?: { name: string; displayName: string; potency?: number; duration: number }[];
+    /** `duration` is in seconds (`Infinity` for an endless effect) and missing for an instant one. */
+    potionEffects?: { name: string; displayName: string; potency?: number; duration?: number }[];
     unbreakable?: boolean;
     /**
      * The components that make the item differ from a plain one of its kind, by id, as they are saved (e.g.
@@ -70,7 +71,7 @@ interface BlockInfo extends BlockDetail {
 interface FluidBasicDetail {
     /** The fluid id, e.g. `"minecraft:water"`. */
     name: string;
-    /** The amount of fluid, in millibuckets (Forge) or droplets (Fabric). */
+    /** The amount of fluid, in millibuckets. */
     amount: number;
 }
 
