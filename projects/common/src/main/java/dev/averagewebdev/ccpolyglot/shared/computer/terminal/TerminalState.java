@@ -19,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 public class TerminalState {
     public static final StreamCodec<FriendlyByteBuf, TerminalState> STREAM_CODEC = StreamCodec.ofMember(TerminalState::write, TerminalState::new);
 
+    private static final int MOUSE_REPORTING = 1, MOUSE_MOTION = 2;
+
     private final boolean colour;
     final int width;
     final int height;
@@ -26,6 +28,7 @@ public class TerminalState {
     final int cursorY;
     final boolean cursorBlink;
     final boolean mouseReporting;
+    final boolean mouseMotion;
     final int cursorBgColour;
     final int cursorFgColour;
     final byte[] contents;
@@ -34,7 +37,7 @@ public class TerminalState {
 
     TerminalState(
         boolean colour, int width, int height, int cursorX, int cursorY, boolean cursorBlink, boolean mouseReporting,
-        int cursorFgColour, int cursorBgColour, byte[] contents, byte @Nullable [] pixels
+        boolean mouseMotion, int cursorFgColour, int cursorBgColour, byte[] contents, byte @Nullable [] pixels
     ) {
         this.colour = colour;
         this.width = width;
@@ -43,6 +46,7 @@ public class TerminalState {
         this.cursorY = cursorY;
         this.cursorBlink = cursorBlink;
         this.mouseReporting = mouseReporting;
+        this.mouseMotion = mouseMotion;
         this.cursorFgColour = cursorFgColour;
         this.cursorBgColour = cursorBgColour;
         this.contents = contents;
@@ -61,7 +65,9 @@ public class TerminalState {
         cursorX = buf.readVarInt();
         cursorY = buf.readVarInt();
         cursorBlink = buf.readBoolean();
-        mouseReporting = buf.readBoolean();
+        var mouse = buf.readByte();
+        mouseReporting = (mouse & MOUSE_REPORTING) != 0;
+        mouseMotion = (mouse & MOUSE_MOTION) != 0;
 
         var cursorColour = buf.readByte();
         this.cursorBgColour = (cursorColour >> 4) & 0xF;
@@ -78,7 +84,7 @@ public class TerminalState {
         buf.writeVarInt(cursorX);
         buf.writeVarInt(cursorY);
         buf.writeBoolean(cursorBlink);
-        buf.writeBoolean(mouseReporting);
+        buf.writeByte((mouseReporting ? MOUSE_REPORTING : 0) | (mouseMotion ? MOUSE_MOTION : 0));
         buf.writeByte(cursorBgColour << 4 | cursorFgColour);
 
         buf.writeByteArray(contents);

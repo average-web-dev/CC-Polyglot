@@ -54,7 +54,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -321,13 +320,6 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public ServerPlayer createFakePlayer(ServerLevel world, GameProfile name) {
         return new FakePlayer(world, name);
-    }
-
-    @Override
-    public boolean hasToolUsage(ItemStack stack) {
-        var item = stack.getItem();
-        return item instanceof ShovelItem || stack.is(ItemTags.SHOVELS) ||
-            item instanceof HoeItem || stack.is(ItemTags.HOES);
     }
 
     @Override

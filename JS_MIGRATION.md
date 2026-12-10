@@ -466,18 +466,33 @@ Done 2026-12-10 (the user took every recommendation of the session's nine questi
 
 ### 19.2 — Shared engine host
 
-- [ ] Move the host into `core.host`: `GraalJSMachine` → `HostMachine` (gate, quiescence, operation routing; asks
-  the registry for the guest instead of `newGuest`), `GraalProcess` → `HostProcess` (virtual thread, loop, parking,
-  `ProcessRuntime`), `GuestRuntime` → `Guest` (public; `settle` takes a host type), `GraalWatchdog` →
-  `HostWatchdog`, `HeapGuard`, `NativeError` (19.3a moves the error structure into `core-api`).
-- [ ] Split `GraalEngine`: `core.host.truffle.TruffleEngine` (the shared `Engine`, sandbox policy, the
-  language-neutral limits) and the JS context options (`js.*`), which go to `lang.js` in 19.4. `GraalJSLoader` →
-  `core.host.truffle.TruffleLoader` (isolated loading, startup diagnostic).
-- [ ] The host is not Truffle-specific: only `core.host.truffle` is. A non-Truffle runtime (Cobalt in Phase 20) can
-  reuse `HostMachine` / `HostProcess` with its own `Guest`.
-- Risks: program start is still 6–8 ms on GraalJS (18.6c); the move must not add indirection on the hot path
-  (`ProgramStartBenchmark` before / after).
-- Accept: all tests green unchanged; the allow-list shrinks; benchmark within noise.
+Done 2026-12-10 (the user took every recommendation of the session's eight questions).
+- [x] **The host in `core.host`.** `GraalJSMachine` → `HostMachine` (gate, quiescence, operation routing), `GraalProcess`
+  → `HostProcess` (virtual thread, loop, parking, `ProcessRuntime`), `GuestRuntime` → `Guest` (public;
+  `settle(HostMachine.Operation)`), `GraalWatchdog` → `HostWatchdog`, `HeapGuard`. The machine creates the main
+  language's runtime once (`kernel.languages().mainLanguage().create(environment)`) and each process asks it for its
+  guest: `LanguageRuntime.newGuest(HostProcess)` (abstract). JS-only parts left the machine: the kernel module and
+  `/promises` names, the ES module caches (`GraalJSRuntime`). Host logs and thread names no longer say GraalJS;
+  `cc:js-tick` stays. `NativeError` stayed in `core.engine.graal` until 19.3a moved it to `core.host`.
+- [x] **`GraalEngine` split.** `core.host.truffle.TruffleEngine`: the shared `Engine` (`Engine.newBuilder()` without
+  naming a language), the sandboxed `Context.Builder` (everything but `js.*`), the startup diagnostic. Truffle's
+  language-neutral limits (`sandbox.*`) need Oracle GraalVM, so every limit stays a `js.*` option. `GraalEngine` keeps
+  only the `js.*` options and the JS warm-up (renamed when it moves to `lang.js`, 19.4).
+- [x] **`GraalJSLoader` → `core.host.truffle.TruffleLoader`**, now generic: `create(className, type, environment)`
+  and `warmUpInBackground(className)`. Its class loader defines `core.engine.graal` and `core.host.truffle` (not
+  itself); the host is in the mod's loader, so everything the binding uses of it is public. `JsProvider.create` loads
+  `core.engine.graal.GraalJSRuntime` (the JS `LanguageRuntime`: the guests, `start` throws until 19.5) through it by
+  name; `lang.js.JsRuntime` is gone. `LanguageProvider.create` throws `MachineException` ("Cannot load GraalJS"
+  reaches the computer as before) and has `warmUp()`, which `IMachine.Factory.warmUp` calls for every installed
+  language.
+- [x] **The host is not Truffle-specific:** nothing in `core.host` (outside `core.host.truffle`) names GraalVM or a
+  language; a non-Truffle runtime (Cobalt, Phase 20) can reuse `HostMachine` / `HostProcess` with its own `Guest`.
+- Tests: `GraalJSMachineTest` → `core.host.HostMachineTest`, `HeapGuardTest` → `core.host`; nothing else changed but
+  names.
+- Accept: met — every test green unchanged; the allow-list unchanged (its one entry belongs to 19.6; 19.2 adds
+  none); `ProgramStartBenchmark` within noise. Medians of five runs per side, before / after (three
+  of them alternating under an exclusive build lock; Truffle interpreted): CommonJS 8.7 / 8.8 ms, ES module 7.7 / 7.8
+  ms, nearly empty 6.3 / 6.5 ms per program. CommonJS is bimodal on both sides (about 8.6 or 10.4 ms per run).
 
 ### 19.3 — Neutral API description (with #82)
 
@@ -493,8 +508,8 @@ Done 2026-12-10 (the user took every recommendation of the session's nine questi
   `getTableUnsafe` with them): JS objects reach Java as unmodifiable `Map`s, arrays as 0-based `List`s
   (`IArguments.getList`). `ScriptValues.getType` names neutral types (`nothing`, `list`, `map`, `bytes`, …).
 - [x] The neutral error (`ScriptError`: kind, code, message, fields) in `core-api`; `ScriptException` carries one (the
-  Lua error levels and `MethodResult.adjustError` went). `NativeError` is the single `Throwable` → `ScriptError`
-  mapping; `GraalBridge.errorValue` picks the JS class (argument errors `TypeError`, range / limit `RangeError`,
+  Lua error levels and `MethodResult.adjustError` went). `NativeError` (now in `core.host`, for every binding) is the
+  single `Throwable` → `ScriptError` mapping; `GraalBridge.errorValue` picks the JS class (argument errors `TypeError`, range / limit `RangeError`,
   `ERR_DATA_CLONE` `DataCloneError`).
 - [x] `Optional` returns replace `undefinedIfNull` (7 uses): `Optional.empty()` is `undefined` (`T | undefined`), a
   `@Nullable` return `null`, `void` `undefined`.

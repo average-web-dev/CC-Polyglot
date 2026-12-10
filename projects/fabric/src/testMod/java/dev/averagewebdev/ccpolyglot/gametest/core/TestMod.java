@@ -15,6 +15,10 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
 import net.minecraft.gametest.framework.GameTestRegistry;
 import net.minecraft.resources.ResourceLocation;
 
@@ -22,6 +26,12 @@ public class TestMod implements ModInitializer, ClientModInitializer {
     @Override
     public void onInitialize() {
         TestHooks.init();
+
+        var fuelCrystal = Registry.register(
+            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"),
+            new FuelCrystalItem(new Item.Properties())
+        );
+        FuelRegistry.INSTANCE.add(fuelCrystal, FuelCrystalItem.BURN_TIME);
 
         var phase = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "test_mod");
         ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, phase);

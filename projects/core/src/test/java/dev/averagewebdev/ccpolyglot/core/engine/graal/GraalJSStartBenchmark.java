@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
@@ -96,11 +97,11 @@ class GraalJSStartBenchmark {
         };
     }
 
-    private static GraalJSMachine boot(Probe probe, String bios, String program) throws Exception {
+    private static HostMachine boot(Probe probe, String bios, String program) throws Exception {
         return boot(probe, bios, program, Map.of());
     }
 
-    private static GraalJSMachine boot(Probe probe, String bios, String program, Map<String, String> files) throws Exception {
+    private static HostMachine boot(Probe probe, String bios, String program, Map<String, String> files) throws Exception {
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
 
@@ -126,12 +127,12 @@ class GraalJSStartBenchmark {
             }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), empty("internal/pty"),
                 empty("internal/parallel"), empty("internal/async"), empty("internal/screen")), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
             }, timers, kernel);
-        var machine = new GraalJSMachine(environment, bios);
+        var machine = new HostMachine(environment, bios);
         kernel.boot(machine);
         return machine;
     }
 
-    private static void drive(GraalJSMachine machine, java.util.function.BooleanSupplier done) {
+    private static void drive(HostMachine machine, java.util.function.BooleanSupplier done) {
         var result = machine.handleEvent(null, null);
         assertFalse(result.isError(), result.getMessage());
         var deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(5);

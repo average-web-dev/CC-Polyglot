@@ -11,6 +11,8 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
+import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectProperties;
@@ -32,7 +34,7 @@ import java.util.Map;
  * no {@link ProxyExecutable} or host object ever reaches a script.
  * <p>
  * A call runs the {@link ApiMethod} on the process's thread. A {@link MethodResult} with a destination parks the
- * thread until the machine routes the event ({@link GraalProcess#park}); in the {@code /promises} flavour it returns
+ * thread until the machine routes the event ({@link HostProcess#park}); in the {@code /promises} flavour it returns
  * a promise instead, settled by a task of the process's loop. Failures are mapped once, by {@link NativeError#of}; the
  * bridge only turns the {@link ScriptError} into a JS error ({@link #errorValue}). GraalJS's own exceptions (an interrupt, a cancel, a JS error
  * from a callback) pass through unchanged.
@@ -45,7 +47,7 @@ final class GraalBridge {
     static final int MAX_HOST_DEPTH = 64;
     private static final String SYNC_SUFFIX = "Sync";
 
-    private final GraalProcess process;
+    private final HostProcess process;
     final Value runtime;
     final GraalValues values;
     private final Value makeObject;
@@ -60,7 +62,7 @@ final class GraalBridge {
     private int nextHandle;
     private int depth;
 
-    GraalBridge(GraalProcess process, Value runtime) {
+    GraalBridge(HostProcess process, Value runtime) {
         this.process = process;
         this.runtime = runtime;
         values = new GraalValues(this, runtime);
@@ -80,16 +82,16 @@ final class GraalBridge {
         var module = modules.get(name);
         if (module != null) return module;
         var machine = process.machine;
-        var promises = name.endsWith(GraalJSMachine.PROMISES_SUFFIX);
-        var base = promises ? name.substring(0, name.length() - GraalJSMachine.PROMISES_SUFFIX.length()) : name;
+        var promises = name.endsWith(GraalJSRuntime.PROMISES_SUFFIX);
+        var base = promises ? name.substring(0, name.length() - GraalJSRuntime.PROMISES_SUFFIX.length()) : name;
         var api = machine.api(base);
         if (api != null) {
             module = object(api, publicName(base), promises, -1);
             if (module == null) module = values.toJs(Map.of(), false);
             for (var constant : api.getConstants().entrySet()) module.putMember(constant.getKey(), values.toJs(constant.getValue(), false));
         } else {
-            var methods = machine.engineModule(base, process);
-            if (methods == null) return null;
+            if (!GraalJSRuntime.KERNEL_MODULE.equals(base)) return null;
+            var methods = GraalKernelModule.build(machine, process);
             module = object(methods, base, promises);
         }
         modules.put(name, module);

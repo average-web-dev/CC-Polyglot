@@ -819,6 +819,7 @@ public final class TerminalEmulator {
     private void setMouseMode(MouseMode mode) {
         mouseMode = mode;
         terminal.setMouseReporting(mode != MouseMode.NONE);
+        terminal.setMouseMotion(mode == MouseMode.ANY);
     }
 
     /** {@code ESC P … ESC \}: only the CC blit sequence is understood. */

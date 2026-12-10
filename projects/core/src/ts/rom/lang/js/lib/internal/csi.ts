@@ -103,12 +103,15 @@ export const CSI = {
     /**
      * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
      * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
-     * framebuffer.
+     * framebuffer. With `move` the mouse also reports where it moves without a button (`action: 'move'`; xterm's
+     * any-event tracking, mode 1003): once a tick at most, and only on a computer's screen or a pocket computer.
      */
     mouse(on: boolean, options: TtyMouseOptions = {}): string {
-        // The encoding set last wins (1006 after 1016 means cells again).
-        if (!on) return `${ESC}[?1002;1006;1016l`;
-        return options.pixels === true ? `${ESC}[?1002;1006;1016h` : `${ESC}[?1002;1006h`;
+        // One tracking mode at a time (1003 replaces 1002 and back); the encoding set last wins (1006 after 1016 means
+        // cells again).
+        if (!on) return `${ESC}[?1002;1003;1006;1016l`;
+        let tracking = options.move === true ? 1003 : 1002;
+        return options.pixels === true ? `${ESC}[?${tracking};1006;1016h` : `${ESC}[?${tracking};1006h`;
     },
     /**
      * Ask for the kitty keyboard protocol with these flags (KeyboardFlag, combined with `|`); the terminal keeps a

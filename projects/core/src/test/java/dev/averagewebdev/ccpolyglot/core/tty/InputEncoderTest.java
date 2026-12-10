@@ -129,6 +129,23 @@ class InputEncoderTest {
         assertEquals("\u001b[<32;9;9M", encoder.mouse(Mouse.DRAG, 1, 8, 8, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
     }
 
+    @Test
+    void move_only_with_any_event_tracking() {
+        assertNull(encoder.mouse(Mouse.MOVE, 0, px(3), py(4), MouseMode.CLICKS, MouseEncoding.SGR));
+        assertNull(encoder.mouse(Mouse.MOVE, 0, px(3), py(4), MouseMode.DRAG, MouseEncoding.SGR), "1002 is drags only");
+        assertEquals("\u001b[<35;3;4M", encoder.mouse(Mouse.MOVE, 0, px(3), py(4), MouseMode.ANY, MouseEncoding.SGR));
+        assertNull(encoder.mouse(Mouse.MOVE, 0, px(3) + 5, py(4), MouseMode.ANY, MouseEncoding.SGR), "same cell");
+        assertEquals("\u001b[<35;4;4M", encoder.mouse(Mouse.MOVE, 0, px(4), py(4), MouseMode.ANY, MouseEncoding.SGR));
+        // A drag in any-event mode is still a drag of its button.
+        assertEquals("\u001b[<32;5;4M", encoder.mouse(Mouse.DRAG, 1, px(5), py(4), MouseMode.ANY, MouseEncoding.SGR));
+        // Pixels, X10, modifiers.
+        assertEquals("\u001b[<35;8;9M", encoder.mouse(Mouse.MOVE, 0, 7, 8, MouseMode.ANY, MouseEncoding.SGR_PIXELS));
+        assertNull(encoder.mouse(Mouse.MOVE, 0, 7, 8, MouseMode.ANY, MouseEncoding.SGR_PIXELS), "same pixel");
+        assertEquals("\u001b[M" + (char) 67 + (char) 35 + (char) 36, encoder.mouse(Mouse.MOVE, 0, px(3), py(4), MouseMode.ANY, MouseEncoding.X10));
+        encoder.keyDown(KEY_LEFT_CONTROL, false, 0);
+        assertEquals("\u001b[<51;1;1M", encoder.mouse(Mouse.MOVE, 0, 0, 0, MouseMode.ANY, MouseEncoding.SGR));
+    }
+
     // ── Kitty keyboard protocol ──────────────────────────────────────────────────
 
     private static final int FULL = DISAMBIGUATE | REPORT_EVENT_TYPES | REPORT_ALL_KEYS | REPORT_TEXT;

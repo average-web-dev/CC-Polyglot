@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
@@ -125,7 +126,7 @@ class ValueBenchmark {
                 }
             }, List.of(bench), ApiMethodSupplier.create(List.of()), "bench", new FileSystem("hdd", new MemoryMount()), () -> {
             }, timers, kernel);
-        var machine = new GraalJSMachine(environment, PROGRAM);
+        var machine = new HostMachine(environment, PROGRAM);
         kernel.boot(machine);
         try {
             var result = machine.handleEvent(null, null);

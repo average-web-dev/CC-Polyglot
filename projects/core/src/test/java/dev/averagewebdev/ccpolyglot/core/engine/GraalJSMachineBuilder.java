@@ -9,10 +9,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
-import dev.averagewebdev.ccpolyglot.core.engine.graal.GraalJSMachine;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
@@ -29,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Test helper for constructing {@link GraalJSMachine}s with custom bios source, native APIs, a filesystem, a
+ * Test helper for constructing {@link HostMachine}s with custom bios source, native APIs, a filesystem, a
  * {@link IContext} (for main-thread tasks) and a {@link TimeoutState}.
  *
  * <p>APIs are registered by name with a fixed set of {@link ApiMethod}s; the generated {@link MethodSupplier}
@@ -119,9 +120,14 @@ final class GraalJSMachineBuilder {
         return this;
     }
 
-    /** A GraalJS machine (Phase 18.2): every process a context of its own; the kernel boots it. */
-    GraalJSMachine build() throws IOException {
-        var machine = new GraalJSMachine(environment(), biosStream());
+    /** A host machine running JS (Phase 18.2): every process a context of its own; the kernel boots it. */
+    HostMachine build() throws IOException {
+        HostMachine machine;
+        try {
+            machine = new HostMachine(environment(), biosStream());
+        } catch (MachineException e) {
+            throw new IllegalStateException(e);
+        }
         kernel.boot(machine);
         return machine;
     }

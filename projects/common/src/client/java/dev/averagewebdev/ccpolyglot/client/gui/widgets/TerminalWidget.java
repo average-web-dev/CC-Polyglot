@@ -51,6 +51,8 @@ public class TerminalWidget extends AbstractWidget {
     private float shutdownTimer = -1;
     /** The middle button pasted: its release and drags are not sent to the computer. */
     private boolean middlePasted;
+    /** Where the mouse is over the terminal (pixels), sent as a move on the next tick; -1 when it is outside. */
+    private int hoverX = -1, hoverY = -1;
 
     public TerminalWidget(Terminal terminal, UserComputerInput computerInput, ClientComputerActions computerActions, int x, int y) {
         super(x, y, terminal.getWidth() * FONT_WIDTH + MARGIN * 2, terminal.getHeight() * FONT_HEIGHT + MARGIN * 2, DESCRIPTION);
@@ -144,7 +146,8 @@ public class TerminalWidget extends AbstractWidget {
             middlePasted = false;
             return true;
         }
-        if (!inTermRegion(mouseX, mouseY)) return false;
+        // A release outside the terminal still ends the press (clamped to its edge), or the next motion would drag.
+        if (!active || !visible) return false;
 
         computerInput.mouseUp(button + 1, pixelX(mouseX), pixelY(mouseY));
 
@@ -158,6 +161,16 @@ public class TerminalWidget extends AbstractWidget {
 
         computerInput.mouseDrag(button + 1, pixelX(mouseX), pixelY(mouseY));
         return true;
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        if (inTermRegion(mouseX, mouseY)) {
+            hoverX = pixelX(mouseX);
+            hoverY = pixelY(mouseY);
+        } else {
+            hoverX = hoverY = -1;
+        }
     }
 
     @Override
@@ -179,11 +192,24 @@ public class TerminalWidget extends AbstractWidget {
         return (int) Math.floor(mouseY - innerY);
     }
 
+    /** Whether a mouse button is held, so the mouse drags rather than moves. */
+    public static boolean anyButtonDown() {
+        var window = Minecraft.getInstance().getWindow().getWindow();
+        for (var button = GLFW.GLFW_MOUSE_BUTTON_1; button <= GLFW.GLFW_MOUSE_BUTTON_3; button++) {
+            if (GLFW.glfwGetMouseButton(window, button) == GLFW.GLFW_PRESS) return true;
+        }
+        return false;
+    }
+
     private boolean inTermRegion(double mouseX, double mouseY) {
         return active && visible && mouseX >= innerX && mouseY >= innerY && mouseX < innerX + innerWidth && mouseY < innerY + innerHeight;
     }
 
     public void update() {
+        // At most one move per tick, only while the program asked for every motion (mode 1003). A held button
+        // reports drags instead; UserComputerInput drops a move to the same pixel.
+        if (hoverX >= 0 && terminal.getMouseMotion() && !anyButtonDown()) computerInput.mouseMove(hoverX, hoverY);
+
         if (shutdownTimer >= 0 && shutdownTimer < HOLD_TIME && (shutdownTimer += 0.05f) > HOLD_TIME) {
             computerActions.shutdown();
         }

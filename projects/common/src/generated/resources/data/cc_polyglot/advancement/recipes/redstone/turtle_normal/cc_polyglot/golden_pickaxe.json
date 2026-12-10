@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_items": {
+      "conditions": {"items": [{"items": "cc_polyglot:turtle_normal"}, {"items": "minecraft:golden_pickaxe"}]},
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {"recipe": "cc_polyglot:turtle_normal/cc_polyglot/golden_pickaxe"},
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [["has_the_recipe", "has_items"]],
+  "rewards": {"recipes": ["cc_polyglot:turtle_normal/cc_polyglot/golden_pickaxe"]}
+}

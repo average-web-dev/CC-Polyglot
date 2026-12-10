@@ -65,6 +65,11 @@ public class NoTermComputerScreen<T extends AbstractComputerMenu> extends Screen
     public final void tick() {
         super.tick();
         assertNonNull(terminal).update();
+        tickInput();
+    }
+
+    /** Called every tick after the terminal's own input. */
+    protected void tickInput() {
     }
 
     @Override

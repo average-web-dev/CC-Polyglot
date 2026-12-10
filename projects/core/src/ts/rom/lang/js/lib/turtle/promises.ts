@@ -65,6 +65,9 @@ export const transferTo = native.transferTo;
 export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
+export const use = native.use;
+export const useDown = native.useDown;
+export const useUp = native.useUp;
 
 /** The promise flavour of `turtle.absorbUntil`. */
 export async function absorbUntil(side: ComputerSide, amount: number): Promise<number> {

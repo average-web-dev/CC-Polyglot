@@ -51,11 +51,34 @@ class StdioFramebufferTest {
                 setTimeout(function () { canvas.setPixel(0, 0, 13); canvas.render(); }, 200);
                 process.stdin.on('data', function (data) { if (data === 'q') process.exit(0); });
                 """)
-            // Asks for the mouse in pixels without a framebuffer and prints each report.
+            // Marks moves (blue) from 'mousemove'; 'mouse' must never get one (red). m stops the moves, q quits.
+            .addFile("hover.js", """
+                var Canvas = require('canvas').Canvas;
+                var canvas = new Canvas();
+                canvas.on('mouse', function (e) {
+                    canvas.setPixel(e.x, e.y, e.action === 'move' ? 1 : 14);
+                    canvas.render();
+                });
+                function onMove(e) {
+                    if (e.action === 'move' && e.button === undefined && e.pixels) canvas.setPixel(e.x, e.y, 4);
+                    canvas.render();
+                }
+                canvas.on('mousemove', onMove);
+                setTimeout(function () { canvas.setPixel(0, 0, 13); canvas.render(); }, 200);
+                process.stdin.on('data', function (data) {
+                    if (data === 'm') {
+                        canvas.off('mousemove', onMove);
+                        canvas.setPixel(0, 0, 5);
+                        canvas.render();
+                    }
+                    if (data === 'q') process.exit(0);
+                });
+                """)
+            // Asks for the mouse in pixels (and with argument "move" for moves) without a framebuffer; prints each report.
             .addFile("mouse.js", """
                 var CSI = require('tty').CSI;
                 process.stdin.setRawMode(true);
-                process.stdout.write(CSI.mouse(true, { pixels: true }));
+                process.stdout.write(CSI.mouse(true, { pixels: true, move: process.argv[2] === 'move' }));
                 console.log('mouse on');
                 process.stdin.on('mouse', function (e) {
                     console.log('mouse ' + e.action + ' ' + e.x + ',' + e.y + ' ' + e.pixels);
@@ -168,11 +191,61 @@ class StdioFramebufferTest {
     }
 
     @Test
+    void canvas_mousemove_events() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("/hover.js");
+            h.waitFor("the canvas", x -> x.pixel(0, 0) == 13);
+            assertTrue(h.mouseMotion(), "a 'mousemove' listener asks for every motion");
+            h.pixelMove(10, 20);
+            h.waitFor("the move", x -> x.pixel(10, 20) == BLUE);
+            h.pixelMove(11, 20);
+            h.waitFor("the next pixel", x -> x.pixel(11, 20) == BLUE);
+            // Clicks still go to 'mouse' only.
+            h.pixelDown(1, 12, 20);
+            h.waitFor("the press", x -> x.pixel(12, 20) == MARK);
+            h.pixelUp(1, 12, 20);
+
+            h.type("m");
+            h.waitFor("the listener removed", x -> x.pixel(0, 0) == 5);
+            h.waitFor("moves off, clicks still on", x -> !x.mouseMotion() && x.mouseReporting());
+            h.pixelMove(30, 30);
+            h.pixelDown(1, 31, 30);
+            h.waitFor("the press after it", x -> x.pixel(31, 30) == MARK);
+            assertEquals(0, h.pixel(30, 30), "no move after the last 'mousemove' listener went");
+
+            h.type("q");
+            waitForPrompt(h);
+            assertFalse(h.mouseMotion());
+            assertFalse(h.mouseReporting());
+        }
+    }
+
+    @Test
+    void stdin_mouse_moves() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("/mouse.js move");
+            h.waitForText("mouse on");
+            assertTrue(h.mouseMotion());
+            h.pixelMove(100, 50);
+            h.waitForText("mouse move 100,50 true");
+            h.pixelMove(101, 50);
+            h.waitForText("mouse move 101,50 true");
+            h.type("q");
+            waitForPrompt(h);
+            assertFalse(h.mouseMotion(), "the program's end switched the moves off");
+        }
+    }
+
+    @Test
     void the_mouse_in_pixels_without_a_framebuffer() {
         try (var h = TerminalHarness.boot(programs())) {
             waitForPrompt(h);
             h.enter("/mouse.js");
             h.waitForText("mouse on");
+            assertFalse(h.mouseMotion());
+            h.pixelMove(90, 50);
             h.pixelDown(1, 100, 50);
             h.waitForText("mouse press 100,50 true");
             h.pixelUp(1, 101, 50);
@@ -185,6 +258,7 @@ class StdioFramebufferTest {
             h.enter("echo done");
             h.waitForText("done");
             assertFalse(h.dump().contains("[<"), "no mouse report reached the shell\n" + h.dump());
+            assertFalse(h.dump().contains("mouse move"), "no moves without asking\n" + h.dump());
         }
     }
 

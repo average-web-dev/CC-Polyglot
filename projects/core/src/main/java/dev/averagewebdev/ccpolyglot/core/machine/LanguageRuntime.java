@@ -4,6 +4,9 @@
 
 package dev.averagewebdev.ccpolyglot.core.machine;
 
+import dev.averagewebdev.ccpolyglot.core.host.Guest;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
+import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 
@@ -12,8 +15,9 @@ import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
  * process of that language. The kernel then talks to the process through the {@link ProcessRuntime} it gets back, and
  * the runtime reports how the process ended with {@link Kernel#exited}.
  * <p>
- * Phase 19.2 adds the guest of a host process; 19.5 makes {@link Kernel} call {@link #start} for every process it
- * starts. Until then the JS machine starts its processes itself.
+ * A runtime on the shared engine host ({@link HostMachine}) also makes the guest of each of its processes
+ * ({@link #newGuest}). Phase 19.5 makes {@link Kernel} call {@link #start} for every process it starts; until then the
+ * host machine starts its processes itself.
  */
 public interface LanguageRuntime {
     /**
@@ -24,4 +28,12 @@ public interface LanguageRuntime {
      * @throws MachineException If the process could not be started. The message is shown to the user.
      */
     ProcessRuntime start(StartRequest request) throws MachineException;
+
+    /**
+     * Make the guest of a new process of the host: the language's side of it (context, globals, the program).
+     *
+     * @param process The process; its thread calls the guest.
+     * @return The guest.
+     */
+    Guest newGuest(HostProcess process);
 }

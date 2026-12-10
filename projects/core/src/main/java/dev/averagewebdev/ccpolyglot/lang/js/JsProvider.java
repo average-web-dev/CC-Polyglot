@@ -4,15 +4,19 @@
 
 package dev.averagewebdev.ccpolyglot.lang.js;
 
+import dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleLoader;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 
 import java.util.Set;
 
 /** JavaScript on GraalJS, the main language. Registered in {@code META-INF/services}. */
 public final class JsProvider implements LanguageProvider {
     public static final String ID = "js";
+    /** The runtime, loaded with GraalJS by {@link TruffleLoader}: never linked from here. Phase 19.4 moves it here. */
+    private static final String RUNTIME = "dev.averagewebdev.ccpolyglot.core.engine.graal.GraalJSRuntime";
 
     @Override
     public String id() {
@@ -30,7 +34,12 @@ public final class JsProvider implements LanguageProvider {
     }
 
     @Override
-    public LanguageRuntime create(MachineEnvironment environment) {
-        return new JsRuntime();
+    public LanguageRuntime create(MachineEnvironment environment) throws MachineException {
+        return TruffleLoader.create(RUNTIME, LanguageRuntime.class, environment);
+    }
+
+    @Override
+    public void warmUp() {
+        TruffleLoader.warmUpInBackground(RUNTIME);
     }
 }

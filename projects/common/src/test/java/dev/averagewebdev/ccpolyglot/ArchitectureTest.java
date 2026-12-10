@@ -194,7 +194,7 @@ class ArchitectureTest {
 
         assertNull(violation(ROOT + "core.host.truffle.TruffleEngine", "org.graalvm.polyglot.Engine"));
         assertNull(violation(ROOT + "lang.js.JsGuest", "org.graalvm.polyglot.Value"));
-        assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "core.engine.graal.GraalJSMachine"));
+        assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "core.host.HostMachine"));
         assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "lang.js.JsProvider"));
         assertNull(violation(ROOT + "core.computer.ComputerExecutor", ROOT + "core.engine.MachineEngines"));
         assertNull(violation(ROOT + "core.kernel.Kernel", ROOT + "core.machine.IMachine"));

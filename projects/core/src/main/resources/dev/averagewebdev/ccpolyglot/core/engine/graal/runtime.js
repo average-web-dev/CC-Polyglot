@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The runtime of one GraalJS process (Phase 18.2): the globals (require, process, console, the timers) and the entry
-// points the process's loop (GraalProcess) calls. `host` holds the process's host functions; it never leaves this
+// points the process's loop (HostProcess) calls. `host` holds the process's host functions; it never leaves this
 // closure, and every host function a script can reach is wrapped in a JS function by makeObject.
 (function (host) {
     'use strict';

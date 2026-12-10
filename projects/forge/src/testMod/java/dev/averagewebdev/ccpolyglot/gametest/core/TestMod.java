@@ -18,11 +18,19 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod("cctest")
 public class TestMod {
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("cctest");
+
+    static {
+        ITEMS.registerItem("fuel_crystal", FuelCrystalItem::new);
+    }
+
     public TestMod(IEventBus modBus) {
         TestHooks.init();
+        ITEMS.register(modBus);
 
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.LOW, (ServerStartedEvent e) -> TestHooks.onServerStarted(e.getServer()));

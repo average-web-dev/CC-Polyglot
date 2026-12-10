@@ -52,4 +52,8 @@ public class TurtleToolCommand implements TurtleCommand {
     public static TurtleToolCommand dig(InteractDirection direction, @Nullable TurtleSide side) {
         return new TurtleToolCommand(TurtleVerb.DIG, direction, side);
     }
+
+    public static TurtleToolCommand use(InteractDirection direction, @Nullable TurtleSide side) {
+        return new TurtleToolCommand(TurtleVerb.USE, direction, side);
+    }
 }

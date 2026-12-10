@@ -12,10 +12,10 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.engine.GraalJSLoader;
 import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
@@ -121,7 +121,7 @@ public class ComputerBootstrap {
     private static final IMachine.Factory GRAALJS = new IMachine.Factory() {
         @Override
         public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-            return GraalJSLoader.create(environment, bios);
+            return new HostMachine(environment, bios);
         }
 
         @Override

@@ -66,6 +66,9 @@ export const transferTo = native.transferTo;
 export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
+export const use = native.use;
+export const useDown = native.useDown;
+export const useUp = native.useUp;
 
 /** The natives take an int. */
 const MAX_AMOUNT = JAVA_INT_MAX;

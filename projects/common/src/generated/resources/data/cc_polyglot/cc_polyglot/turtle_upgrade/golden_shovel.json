@@ -1,0 +1,7 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_shovel.adjective"},
+  "allowEnchantments": true,
+  "breakable": "cc_polyglot:turtle_shovel_harvestable",
+  "item": "minecraft:golden_shovel"
+}

@@ -10,8 +10,10 @@ import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
@@ -55,9 +57,9 @@ class GraalJSModulesTest {
 
     private final Probe probe = new Probe();
     private final AtomicInteger ticks = new AtomicInteger();
-    private @Nullable GraalJSMachine machine;
+    private @Nullable HostMachine machine;
 
-    private GraalJSMachine boot(FileSystem fileSystem, String bios) {
+    private HostMachine boot(FileSystem fileSystem, String bios) throws MachineException {
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
 
@@ -78,13 +80,13 @@ class GraalJSModulesTest {
                 }
             }, List.of(probe), ApiMethodSupplier.create(List.of()), "test", fileSystem, ticks::incrementAndGet,
             timers, kernel);
-        var machine = this.machine = new GraalJSMachine(environment, bios);
+        var machine = this.machine = new HostMachine(environment, bios);
         kernel.boot(machine);
         return machine;
     }
 
     /** Run the machine until {@code count} values are recorded. */
-    private void runUntil(GraalJSMachine machine, int count) throws InterruptedException {
+    private void runUntil(HostMachine machine, int count) throws InterruptedException {
         var result = machine.handleEvent(null, null);
         assertFalse(result.isError(), result.getMessage());
         var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);

@@ -154,7 +154,7 @@ public interface ITurtleUpgrade extends UpgradeBase {
      *
      * @param turtle    Access to the turtle that the tool resides on.
      * @param side      Which side of the turtle (left or right) the tool resides on.
-     * @param verb      Which action (dig or attack) the turtle is being called on to perform.
+     * @param verb      Which action (dig, attack or use) the turtle is being called on to perform.
      * @param direction Which world direction the action should be performed in, relative to the turtles
      *                  position. This will either be up, down, or the direction the turtle is facing, depending on
      *                  whether dig, digUp or digDown was called.

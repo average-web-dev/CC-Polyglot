@@ -137,7 +137,8 @@ interface TtyEscapes {
     /**
      * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
      * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
-     * framebuffer.
+     * framebuffer. With `move` the mouse also reports where it moves without a button (`action: 'move'`; xterm's
+     * any-event tracking, mode 1003): once a tick at most, and only on a computer's screen or a pocket computer.
      */
     mouse(on: boolean, options?: TtyMouseOptions): string;
     /**
@@ -178,6 +179,11 @@ interface TtyKeyInput {
 interface TtyMouseOptions {
     /** Report positions in pixels instead of cells (xterm's SGR-Pixels, mode 1016). */
     pixels?: boolean;
+    /**
+     * Also report motion without a button held, as `action: 'move'` (xterm's any-event tracking, mode 1003). A
+     * monitor has no pointer: it reports touches only.
+     */
+    move?: boolean;
 }
 
 interface TtyDecodeOptions {
@@ -194,6 +200,7 @@ type TtyMouseButton = "left" | "middle" | "right";
  */
 interface TtyMouseInput {
     type: "mouse";
+    /** What happened; `'move'` (no button held) only after `CSI.mouse(true, { move: true })`. */
     action: TtyMouseAction;
     /** The button pressed, released or dragged with (undefined for scroll, move and an X10 release). */
     button: TtyMouseButton | undefined;

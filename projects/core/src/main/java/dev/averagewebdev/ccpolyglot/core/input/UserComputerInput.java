@@ -153,20 +153,24 @@ public final class UserComputerInput implements ComputerInput {
     }
 
     /**
-     * Update the mouse position, and optionally report a drag to the computer.
-     * <p>
-     * This is similar to {@link #mouseDrag(int, int, int)}, but when the currently clicked button is not available.
+     * Update the mouse position and report it to the computer if it changed: as a drag of the held button, else as a
+     * move.
      *
      * @param x The X position of the mouse in pixels, starting at 0.
      * @param y The Y position of the mouse in pixels, starting at 0.
      */
+    @Override
     public void mouseMove(int x, int y) {
         if (!mouseSupport) return;
         var clampedX = clampX(x);
         var clampedY = clampY(y);
 
-        if (lastMouseDown != -1 && (clampedX != lastMouseX || clampedY != lastMouseY)) {
-            delegate.mouseDrag(lastMouseDown, clampedX, clampedY);
+        if (clampedX != lastMouseX || clampedY != lastMouseY) {
+            if (lastMouseDown != -1) {
+                delegate.mouseDrag(lastMouseDown, clampedX, clampedY);
+            } else {
+                delegate.mouseMove(clampedX, clampedY);
+            }
         }
 
         lastMouseX = clampedX;

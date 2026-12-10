@@ -23,4 +23,10 @@ public enum TurtleVerb {
      * The turtle called {@code turtle.attack()}, {@code turtle.attackUp()} or {@code turtle.attackDown()}.
      */
     ATTACK,
+
+    /**
+     * The turtle called {@code turtle.use()}, {@code turtle.useUp()} or {@code turtle.useDown()}: a right click with
+     * the tool, such as tilling dirt with a hoe or stripping a log with an axe.
+     */
+    USE,
 }

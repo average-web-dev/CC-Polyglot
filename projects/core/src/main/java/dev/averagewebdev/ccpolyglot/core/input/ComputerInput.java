@@ -80,6 +80,14 @@ public interface ComputerInput {
     void mouseDrag(int button, int x, int y);
 
     /**
+     * The mouse moved without a button held (sent to the TTY only if a program asked for every motion, mode 1003).
+     *
+     * @param x The x coordinate of the mouse in pixels of the terminal, starting at 0 (see {@link Terminal#CELL_WIDTH}).
+     * @param y The y coordinate of the mouse in pixels, starting at 0 (see {@link Terminal#CELL_HEIGHT}).
+     */
+    void mouseMove(int x, int y);
+
+    /**
      * The mouse wheel turned.
      *
      * @param direction The direction of the scroll, where negative values are up and positive ones are down.
