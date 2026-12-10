@@ -81,6 +81,17 @@ public class TestAPI extends ComputerState implements IComputerAPI {
         markers.add(actualMarker);
     }
 
+    /**
+     * Whether this computer's test has already passed or failed: the computer was booted again afterwards, and the
+     * startup program must not run the test a second time.
+     *
+     * @return Whether the test has finished.
+     */
+    @ScriptFunction
+    public final boolean isFinished() {
+        return label != null && ComputerState.isFinished(label);
+    }
+
     @ScriptFunction
     public final void log(String message) {
         LOG.info("[Computer '{}'] {}", label, message);

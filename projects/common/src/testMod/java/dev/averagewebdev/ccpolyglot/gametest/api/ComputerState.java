@@ -24,6 +24,12 @@ public class ComputerState {
 
     protected static final Map<String, ComputerState> lookup = new ConcurrentHashMap<>();
 
+    /**
+     * The tests which have passed or failed. Their computers may still boot again (the chunk is unloaded and loaded
+     * while later tests run), and must not run the test program a second time.
+     */
+    private static final Set<String> finishedTests = ConcurrentHashMap.newKeySet();
+
     // Written on the computer thread and read on the server thread.
     protected final Set<String> markers = ConcurrentHashMap.newKeySet();
     protected volatile @Nullable String error;
@@ -39,5 +45,23 @@ public class ComputerState {
 
     public static @Nullable ComputerState get(String label) {
         return lookup.get(label);
+    }
+
+    public static void setFinished(String test, boolean finished) {
+        if (finished) {
+            finishedTests.add(test);
+        } else {
+            finishedTests.remove(test);
+        }
+    }
+
+    /**
+     * Whether the test of a computer has finished.
+     *
+     * @param label The computer's label: the test's name.
+     * @return Whether that test passed or failed already.
+     */
+    public static boolean isFinished(String label) {
+        return finishedTests.contains(label);
     }
 }

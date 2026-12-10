@@ -13,6 +13,9 @@
     let label = system.getComputerLabel();
     if (label == null) return test.fail('Label a computer to use it.');
 
+    // Booted again after its test passed or failed (its chunk was loaded again): the test is not run twice.
+    if (test.isFinished()) return;
+
     let path = '/tests/' + label + '.js';
     // Not every computer in a test structure runs a test program: those without one just stay idle.
     if (!fs.existsSync(path)) return;

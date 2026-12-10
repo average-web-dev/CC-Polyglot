@@ -129,6 +129,21 @@ fun GameTestSequence.thenOnComputer(name: String? = null, action: suspend Script
  * Create a new game test sequence
  */
 fun GameTestHelper.sequence(run: GameTestSequence.() -> Unit) {
+    // A test computer whose chunk is loaded again after its test finished boots again: it must not rerun the program.
+    val info = (this as GameTestHelperAccessor).testInfo
+    ComputerState.setFinished(info.testName, false)
+    info.addListener(
+        object : GameTestListener {
+            override fun testStructureLoaded(info: GameTestInfo) {}
+
+            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.testName, true)
+
+            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.testName, true)
+
+            override fun testAddedForRerun(oldInfo: GameTestInfo, newInfo: GameTestInfo, runner: GameTestRunner) {}
+        },
+    )
+
     val sequence = startSequence()
     run(sequence)
     sequence.thenSucceed()
