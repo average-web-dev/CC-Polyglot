@@ -388,6 +388,7 @@ steps that depend on it start.
 | 19.6 Firmware, boot target, main language | 19.5 | 19.7 | L |
 | 19.7 Types and docs | 19.3b | 19.3c – 19.6 | M |
 | 19.8 Conformance suite | 19.5 (19.6 for the boot cases) | — | M |
+| 19.9 Types package for editors (user) | 19.7 | 19.4 – 19.8 | S |
 
 Critical path: 19.0a → 19.0b → 19.1 → 19.3a → 19.3b → 19.4 → 19.5 → 19.6 → 19.8, nine sessions; 19.2, 19.3c and 19.7
 run beside it. In all about twelve sessions. 19.0a and 19.0b go first because they rewrite paths that every other
@@ -700,6 +701,27 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [ ] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
 - Accept: JS and the test runtime pass; the acceptance criterion of Phase 19 holds for the test runtime (it needed
   only a contract implementation, a binding, a registry entry and the suite; no type backend).
+
+### 19.9 — Types package for editors (user, 2026-12-10)
+
+Programs written outside the game (VS Code, WebStorm) should get type checks and the documentation of every function
+without copying `.d.ts` files: the types ship as an npm package, used like an `@types/…` package. The first slice
+of #48 (the CLI, the Babel preset and `deploy` stay there).
+
+- [ ] An npm package with the generated types (`build/types/js` from 19.7: modules, `/promises`, `EventMap`) and the
+  hand-written ROM types (`projects/core/src/ts/types/`), with `types` / `typesVersions` in its `package.json` so a
+  plain `npm i -D` makes `import fs from 'fs'`, `require('turtle')` and the globals typed; the JSDoc comments carry
+  the function documentation.
+- [ ] A `tsconfig` base in the package (or a sibling package) with the ROM's settings (`module: preserve`,
+  `esModuleInterop`, `lib` without DOM, the globals), so a project only `extends` it.
+- [ ] Built by Gradle from the 19.7 output (`npm pack` in the build, a test that type-checks a small example project
+  against the packed package); version = the mod version.
+- [ ] Published to the npm registry (user) from CI on release tags.
+- Open (ask the user when the step starts): the package and scope name (`@cc-polyglot/types`?), one package or types
+  + tsconfig, how the hardware-only modules (`turtle`, `pocket`, `commands`) are typed for a program that may run on
+  any device.
+- Accept: a fresh project with only the package installed type-checks the gametest programs' style of code and shows
+  the documentation on hover in VS Code.
 
 ### Left ready for Phase 20
 
