@@ -103,6 +103,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
@@ -313,6 +314,7 @@ public final class ModRegistry {
             () -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), properties()));
 
         public static final RegistryEntry<TankItem> TANK = REGISTRY.register("tank", () -> new TankItem(properties().stacksTo(1)));
+        public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
     }
 
     public static final class DataComponents {
@@ -457,6 +459,8 @@ public final class ModRegistry {
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(TurtleEquipment::new));
 
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
+        public static final RegistryEntry<UpgradeType<TurtleHand>> HAND =
+            REGISTRY.register("hand", () -> UpgradeType.simpleWithCustomItem(TurtleHand::new));
     }
 
     public static class PocketUpgradeTypes {
@@ -608,6 +612,7 @@ public final class ModRegistry {
 
                 out.accept(Items.SPEAKER.get());
                 out.accept(Items.TANK.get());
+                out.accept(Items.MECHANICAL_HAND.get());
 
                 out.accept(Items.PRINTER.get());
                 out.accept(Items.PRINTED_PAGE.get());

@@ -413,6 +413,17 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .save(add);
 
         ShapedRecipeBuilder
+            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.MECHANICAL_HAND.get())
+            .pattern("III")
+            .pattern("IPI")
+            .pattern(" L ")
+            .define('I', Items.IRON_INGOT)
+            .define('P', Items.PISTON)
+            .define('L', Items.LEVER)
+            .unlockedBy("has_computer", inventoryChange(COMPUTER))
+            .save(add);
+
+        ShapedRecipeBuilder
             .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.SPEAKER.get())
             .pattern("###")
             .pattern("#N#")

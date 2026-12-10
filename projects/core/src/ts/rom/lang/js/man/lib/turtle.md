@@ -42,6 +42,47 @@ else breaks or replaces the block, and "The item changed" when the tool is unequ
 (or is killed) stops its dig at once, and the block heals. A server sets the pace with `dig_speed` in the `turtle`
 section of `cc_polyglot-server.toml` (percent; 0 breaks every block at once).
 
+## Mechanical hand
+
+The mechanical hand (iron ingots around a piston, a lever below; "Handy Turtle") acts with the item in the selected
+slot, as a player's hand does. Pair it with a tool on the other side, and pass the side when both could act
+(`turtle.use('left')`).
+
+- `use(side?, options?)` is a right click: on an entity in front first (shear a sheep, milk a cow, saddle a pig), then
+  on the block in front, or the one behind it when the space in front is empty (press a button, flip a lever, open a
+  door, place a block against it, fill a bucket from water, brush suspicious sand), then into the air. An empty hand
+  uses the block itself. What the item leaves (a filled or empty bucket) goes back into the
+  selected slot, else into the inventory, else onto the ground.
+- `options.sneak` clicks while sneaking: the block's own interaction is skipped, so the item is used on it (place a
+  block against a chest instead of opening it).
+- `options.ticks` (1 to 200) is how long the item is held in use, in real ticks; the call returns when the hand lets
+  go. The default is what the item needs: a brush brushes until the block is done, a shield, spyglass or goat horn is
+  held for 1 tick, anything else for its use time. The inventory stays as it is meanwhile.
+- `dig()` breaks the block in front with the item, as a left click does and as long as it takes (see "Digging takes
+  time"), but only when the item harvests it: dirt with an empty hand, stone with a pickaxe ("Cannot break block with
+  this item" otherwise). `dig(side, { force: true })` breaks anything a player could break by hand, without its drops
+  when the item does not harvest it (stone with an empty hand); only the hand digs by force. `attack()` hits with the
+  item's attack damage. Fortune, Silk Touch, Looting and the other enchantments of the item work.
+- The item wears as in a player's hand, always: `tool_durability` is about equipped tools only.
+- The hand refuses items one aims with ("Cannot aim with this item": bows, crossbows, tridents, anything thrown or
+  shot, and the item tag `cc_polyglot:turtle_hand_cannot_use`, which holds ender pearls and fishing rods), does not
+  eat or drink ("Cannot eat or drink"), does not use beds or respawn anchors (the block tag
+  `cc_polyglot:turtle_hand_cannot_use`; "Cannot use this block"), and a block that opens a screen (a chest, a
+  furnace) does nothing.
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(1);                              // a bucket
+turtle.use();                                  // fill it from the water in front
+turtle.select(2);                              // a block
+turtle.use('left', { sneak: true });           // place it against the chest behind the empty space in front
+turtle.select(3);                              // a brush, with suspicious sand in front
+turtle.use();                                  // brush until it is done
+turtle.select(4);                              // empty
+turtle.dig(undefined, { force: true });        // break the glass in front by hand, without drops
+```
+
 ## Tool durability
 
 By default plain tools never wear out, enchanted ones do. A server can change that with `tool_durability` in the

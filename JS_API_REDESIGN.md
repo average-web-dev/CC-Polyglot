@@ -552,12 +552,12 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
 | `turnLeft` / `turnRight` | – | `{success, reason?}` |
 | `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
-| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}`; only breaks blocks (#81), over 3/4 of the ticks a player with the same tool would need (Efficiency counts, at least 1; config `turtle.dig_speed`), the block cracking meanwhile; fails when the block or the tool changes, stops when the program ends |
-| `use` / `useUp` / `useDown` | `side?` | `{success, reason?}`: the tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. 19.3c moves `dig` / `place` / `use` to D9 together |
+| `dig` / `digUp` / `digDown` | `side?`, `{ force? }` | `{success, reason?}`; only breaks blocks (#81), over 3/4 of the ticks a player with the same tool would need (Efficiency counts, at least 1; config `turtle.dig_speed`), the block cracking meanwhile; fails when the block or the tool changes, stops when the program ends. `force`: only with the mechanical hand, breaks what a player could by hand, without drops when the item does not harvest it |
+| `use` / `useUp` / `useDown` | `side?`, `{ sneak?, ticks? }` | `{success, reason?}`: the tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. With the mechanical hand: a player's right click with the selected slot's item (entity, then the block in front or behind an empty space, then the air); `sneak` skips the block's own interaction, `ticks` (1–200, default per item: brush until the block is done, shield / spyglass / horn 1, else its use time) holds the item in use over real ticks; no aimed items (bows, crossbows, tridents, projectiles, item tag `cc_polyglot:turtle_hand_cannot_use`), no eating / drinking, no blocks of `cc_polyglot:turtle_hand_cannot_use` (#81). 19.3c moves `dig` / `place` / `use` to D9 together |
 | `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
 | `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
 | `suck` / `suckUp` / `suckDown` | `count?` | `{success, reason?}` |
-| `attack` / `attackUp` / `attackDown` | `side?` | `{success, reason?}` |
+| `attack` / `attackUp` / `attackDown` | `side?` | `{success, reason?}`; `dig` / `attack` with the mechanical hand act with the selected slot's item (a block only when the item harvests it; the item's attack damage; it wears always) |
 | `detect` / `detectUp` / `detectDown` | – | `boolean` |
 | `compare` / `compareUp` / `compareDown` | – | `boolean` |
 | `inspect` / `inspectUp` / `inspectDown` | – | `{success: true, data: BlockDetail} \| {success: false, reason}` |

@@ -81,3 +81,12 @@ The first version of CC: Polyglot under its own name (#76).
   a tank, `refuel --battery` charges from batteries. The item tags `cc_polyglot:turtle_equipment` and
   `cc_polyglot:turtle_equipment_excluded` add or exclude items. The turtle is named after its item ("White Shulker
   Box Turtle"), and a block item is drawn as a small block at its side.
+- **Mechanical hand (#81):** a new turtle upgrade (iron ingots around a piston, a lever below; "Handy Turtle") that
+  acts with the item in the selected slot as a player's hand does. `turtle.use(side?, { sneak?, ticks? })` is a right
+  click on an entity, a block or the air: press buttons, flip levers, open doors, fill buckets, shear sheep, brush
+  suspicious sand; an item used over time (a brush, a shield) is held over real ticks; `sneak` uses the item on a
+  block instead of the block itself. `dig` and `attack` break and hit with the item (a block only when the item
+  harvests it, or anything a player could break by hand with `dig(side, { force: true })`, without drops), and the
+  item wears as in a player's hand. The hand refuses items one aims with (bows, crossbows, tridents, anything thrown
+  or shot; item tag `cc_polyglot:turtle_hand_cannot_use`), does not eat or drink, and does not use beds or respawn
+  anchors (block tag `cc_polyglot:turtle_hand_cannot_use`).

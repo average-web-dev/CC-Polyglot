@@ -70,6 +70,12 @@ public class CCPolyglotTags {
          */
         public static final TagKey<Item> TURTLE_EQUIPMENT_EXCLUDED = make("turtle_equipment_excluded");
 
+        /**
+         * Items a turtle's mechanical hand refuses to use, as one has to aim them, in addition to bows, crossbows,
+         * tridents and anything thrown or shot (ender pearls, fishing rods).
+         */
+        public static final TagKey<Item> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
+
         private static TagKey<Item> make(String name) {
             return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
         }
@@ -119,6 +125,12 @@ public class CCPolyglotTags {
          * when calling {@code turtle.place()}.
          */
         public static final TagKey<Block> TURTLE_CAN_USE = make("turtle_can_use");
+
+        /**
+         * Blocks a turtle's mechanical hand does not interact with when calling {@code turtle.use()} (a bed, a respawn
+         * anchor): it still uses the selected item against them.
+         */
+        public static final TagKey<Block> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
 
         private static TagKey<Block> make(String name) {
             return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));

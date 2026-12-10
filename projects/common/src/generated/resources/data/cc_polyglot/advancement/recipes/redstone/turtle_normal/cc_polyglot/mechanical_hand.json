@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_items": {
+      "conditions": {
+        "items": [{"items": "cc_polyglot:turtle_normal"}, {"items": "cc_polyglot:mechanical_hand"}]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {"recipe": "cc_polyglot:turtle_normal/cc_polyglot/mechanical_hand"},
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [["has_the_recipe", "has_items"]],
+  "rewards": {"recipes": ["cc_polyglot:turtle_normal/cc_polyglot/mechanical_hand"]}
+}

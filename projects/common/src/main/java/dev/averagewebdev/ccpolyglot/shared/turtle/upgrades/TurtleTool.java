@@ -246,7 +246,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
                 if (result.consumesAction()) {
                     attacked = true;
                 } else if (result == InteractionResult.PASS && hitEntity.isAttackable() && !hitEntity.skipAttackInteraction(player)) {
-                    attacked = attack(player, direction, hitEntity);
+                    attacked = attackEntity(player, direction, hitEntity, (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * spec.damageMultiplier());
                 }
             }
 
@@ -271,14 +271,14 @@ public class TurtleTool extends AbstractTurtleUpgrade {
      * Unfortunately,that doesn't give us any feedback to whether the attack occurred or not (and we don't want to play
      * sounds/particles).
      *
-     * @param player    The fake player doing the attacking.
-     * @param direction The direction the turtle is attacking.
-     * @param entity    The entity to attack.
+     * @param player     The fake player doing the attacking.
+     * @param direction  The direction the turtle is attacking.
+     * @param entity     The entity to attack.
+     * @param baseDamage The damage before enchantments.
      * @return Whether we attacked or not.
      * @see Player#attack(Entity)
      */
-    private boolean attack(ServerPlayer player, Direction direction, Entity entity) {
-        var baseDamage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * spec.damageMultiplier();
+    static boolean attackEntity(ServerPlayer player, Direction direction, Entity entity, float baseDamage) {
         var tool = player.getWeaponItem();
         var source = player.damageSources().playerAttack(player);
         var bonusDamage = EnchantmentHelper.modifyDamage(player.serverLevel(), tool, entity, source, baseDamage) - baseDamage;

@@ -70,6 +70,9 @@ class TagProvider {
 
         tags.tag(CCPolyglotTags.Blocks.TURTLE_CAN_USE);
 
+        // A turtle's fake player must not sleep or blow itself up.
+        tags.tag(CCPolyglotTags.Blocks.TURTLE_HAND_CANNOT_USE).addTag(BlockTags.BEDS).add(Blocks.RESPAWN_ANCHOR);
+
         // Make all blocks aside from command computer mineable.
         tags.tag(BlockTags.MINEABLE_WITH_PICKAXE).add(
             ModRegistry.Blocks.COMPUTER_NORMAL.get(),
@@ -129,6 +132,9 @@ class TagProvider {
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT);
+
+        // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
+        tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);
     }
 
     /**

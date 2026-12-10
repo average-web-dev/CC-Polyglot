@@ -69,6 +69,7 @@ import net.minecraft.world.level.block.FenceBlock
 import net.minecraft.world.level.block.LeavesBlock
 import net.minecraft.world.level.block.StandingSignBlock
 import net.minecraft.world.level.block.entity.BlockEntityType
+import net.minecraft.world.level.block.state.properties.AttachFace
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.Fluids
 import org.hamcrest.MatcherAssert.assertThat
@@ -368,11 +369,11 @@ class Turtle_Test {
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.dig(Optional.empty()).awaitValue()
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue()
                 .assertResult(false, "Cannot break block with this tool", message = "dig does not till")
         }
         thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
-        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 1)) }
     }
 
@@ -383,7 +384,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Hoe_dirt_below(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.useDown(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
+        thenOnComputer { turtle.useDown(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 1, 1)) }
     }
 
@@ -393,7 +394,7 @@ class Turtle_Test {
     @GameTest
     fun Hoe_dirt_distant(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.use(Optional.empty()).awaitValue()
+            turtle.use(Optional.empty(), Optional.empty()).awaitValue()
                 .assertResult(false, "Nothing to use here", message = "Used the hoe")
         }
         thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 2)) }
@@ -404,7 +405,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Break_cable(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).await() }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
         thenExecute {
             helper.assertBlockIs(BlockPos(2, 2, 3)) {
                 it.block == ModRegistry.Blocks.CABLE.get() && !it.getValue(CableBlock.CABLE) && it.getValue(CableBlock.MODEM) == CableModemVariant.DownOff
@@ -412,7 +413,7 @@ class Turtle_Test {
 
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(ModRegistry.Items.CABLE.get())))
         }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
 
@@ -431,7 +432,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Dig_consume_durability(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).await() }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
@@ -456,7 +457,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Dig_breaks_tool(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).await() }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
@@ -481,7 +482,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Dig_enchanted_consume_durability(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).await() }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.STONE)))
@@ -516,7 +517,7 @@ class Turtle_Test {
     @GameTest(batch = "turtle_tool_durability_dig")
     fun Dig_config_consume_durability(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
@@ -540,7 +541,7 @@ class Turtle_Test {
     @GameTest(batch = "turtle_tool_durability_never")
     fun Dig_config_never(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertUpgradeItem(ItemStack(Items.DIAMOND_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
@@ -555,7 +556,7 @@ class Turtle_Test {
     @GameTest(batch = "turtle_tool_durability_datapack")
     fun Dig_config_datapack_wins(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
             helper.assertUpgradeItem(ItemStack(Items.STONE_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
@@ -573,14 +574,14 @@ class Turtle_Test {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
         thenOnComputer {
             val events = mutableListOf<List<Any?>>()
-            awaitRecording(turtle.dig(Optional.empty()), events).assertResult(true, message = "Dig with the last durability point")
+            awaitRecording(turtle.dig(Optional.empty(), Optional.empty()), events).assertResult(true, message = "Dig with the last durability point")
             assertEquals(
                 listOf(listOf("turtle_tool_broken", "left", "minecraft:diamond_pickaxe")),
                 events.filter { it[0] == "turtle_tool_broken" },
                 "Events while digging",
             )
 
-            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "No tool to dig with")
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "No tool to dig with")
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
@@ -642,7 +643,7 @@ class Turtle_Test {
     @GameTest
     fun Dig_silk_touch(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.STONE)))
             assertEquals(1, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Enchanted tool wears")
@@ -657,7 +658,7 @@ class Turtle_Test {
     fun Dig_fortune(helper: GameTestHelper) = helper.sequence {
         repeat(3) {
             thenExecute { helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE) }
-            thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+            thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         }
         thenExecute {
             val diamonds = helper.getToolTurtle().inventory.countItem(Items.DIAMOND)
@@ -671,7 +672,7 @@ class Turtle_Test {
     @GameTest
     fun Dig_unbreaking(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             assertEquals(0, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Unbreaking spares the tool")
         }
@@ -683,7 +684,7 @@ class Turtle_Test {
     @GameTest
     fun Dig_mending(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
             assertTrue(damage < 50, "Mending repaired the tool (damage $damage)")
@@ -700,7 +701,7 @@ class Turtle_Test {
             helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER)
             helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE)
         }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             assertEquals(50, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue)
             helper.assertEntityPresent(EntityType.EXPERIENCE_ORB)
@@ -714,13 +715,13 @@ class Turtle_Test {
     fun Dig_tier_too_low(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
         thenOnComputer {
-            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.OBSIDIAN, TOOL_FRONT)
             helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE)
         }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.DIAMOND))) }
     }
 
@@ -730,7 +731,7 @@ class Turtle_Test {
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Dig_netherite(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.OBSIDIAN))) }
     }
 
@@ -745,7 +746,7 @@ class Turtle_Test {
             helper.setBlock(TOOL_FRONT, Blocks.STONE)
             start = helper.level.gameTime
         }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             val elapsed = helper.level.gameTime - start
             assertTrue(elapsed in 15..24, "Digging stone with a wooden pickaxe took $elapsed ticks")
@@ -766,7 +767,7 @@ class Turtle_Test {
             helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN)
             start = helper.level.gameTime
         }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             val elapsed = helper.level.gameTime - start
             assertTrue(elapsed < 20, "Digging obsidian took $elapsed ticks")
@@ -790,7 +791,7 @@ class Turtle_Test {
     fun Dig_axe_on_stone(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
         }
         thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
     }
@@ -801,7 +802,7 @@ class Turtle_Test {
     @GameTest
     fun Use_axe_strips(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OAK_LOG) }
-        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, TOOL_FRONT)
             helper.assertContainerEmpty(TOOL_TURTLE)
@@ -875,7 +876,7 @@ class Turtle_Test {
     @GameTest
     fun Shears_dig(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)) }
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.OAK_LEAVES))) }
     }
 
@@ -1391,6 +1392,159 @@ class Turtle_Test {
     }
 
     /**
+     * The mechanical hand flips a lever with an empty hand, as a player's right click does.
+     */
+    @GameTest
+    fun Hand_uses_lever(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.setBlock(TOOL_FRONT, Blocks.LEVER.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR))
+        }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { helper.assertBlockProperty(TOOL_FRONT, BlockStateProperties.POWERED, true) }
+    }
+
+    /**
+     * A bucket in the hand fills from the water in front; the filled bucket takes its place.
+     */
+    @GameTest
+    fun Hand_fills_bucket(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.WATER) }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { assertEquals(Items.WATER_BUCKET, helper.getToolTurtle().inventory.getItem(0).item, "The filled bucket") }
+    }
+
+    /**
+     * The hand only breaks what the selected item harvests: stone needs a pickaxe, which then wears.
+     */
+    @GameTest
+    fun Hand_digs_with_item(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer {
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this item")
+        }
+        thenExecute { helper.getToolTurtle().inventory.setItem(0, ItemStack(Items.WOODEN_PICKAXE)) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+            val inventory = helper.getToolTurtle().inventory
+            assertEquals(1, inventory.getItem(0).damageValue, "The pickaxe wore")
+            assertEquals(1, inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
+        }
+    }
+
+    /**
+     * The hand hits with the selected item's attack damage: an iron sword deals 6, and wears.
+     */
+    @GameTest
+    fun Hand_attacks_with_item(helper: GameTestHelper) = helper.sequence {
+        lateinit var cow: Cow
+        thenExecute { cow = helper.spawn(EntityType.COW, TOOL_FRONT) }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            assertEquals(cow.maxHealth - 6.0f, cow.health, 0.01f, "Health after the attack")
+            assertEquals(1, helper.getToolTurtle().inventory.getItem(0).damageValue, "The sword wore")
+        }
+    }
+
+    /**
+     * The hand does not eat, and `ticks` is checked.
+     */
+    @GameTest
+    fun Hand_refuses_food(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot eat or drink")
+            assertThrows(ScriptException::class.java) {
+                turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(null, 0)))
+            }
+        }
+        thenExecute { assertEquals(4, helper.getToolTurtle().inventory.getItem(0).count, "No bread was eaten") }
+    }
+
+    /**
+     * The hand refuses what one has to aim: a bow (and its arrow stays).
+     */
+    @GameTest
+    fun Hand_refuses_aimed(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot aim with this item")
+        }
+        thenExecute { assertEquals(1, helper.getToolTurtle().inventory.getItem(1).count, "The arrow is still there") }
+    }
+
+    /**
+     * Without force the hand does not break netherrack with an empty hand; with force it does, as a player would, and
+     * the netherrack drops nothing.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Hand_force_digs(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.NETHERRACK) }
+        thenOnComputer {
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue()
+                .assertResult(false, "Cannot break block with this item")
+            turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue().assertResult(true)
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+            helper.assertContainerEmpty(TOOL_TURTLE)
+        }
+    }
+
+    /**
+     * A tool upgrade cannot dig by force.
+     */
+    @GameTest
+    fun Dig_force_needs_hand(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer {
+            turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue()
+                .assertResult(false, "Only a mechanical hand can dig by force")
+        }
+        thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
+    }
+
+    /**
+     * A brush in the hand brushes a suspicious block over real ticks until it is done.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Hand_brushes(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.SUSPICIOUS_SAND) }
+        thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { helper.assertBlockPresent(Blocks.SAND, TOOL_FRONT) }
+    }
+
+    /**
+     * A shield held up over real ticks stays in its slot meanwhile.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Hand_use_keeps_inventory(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
+    /**
+     * The hand does not use the blocks of [CCPolyglotTags.Blocks.TURTLE_HAND_CANNOT_USE].
+     */
+    @GameTest
+    fun Hand_cannot_use_denied(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.RESPAWN_ANCHOR) }
+        thenOnComputer {
+            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot use this block")
+        }
+    }
+
+    /**
+     * Sneaking skips the chest's own interaction: the dirt is placed against it, into the empty space in front.
+     */
+    @GameTest
+    fun Hand_sneak_places(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(BlockPos(2, 2, 4), Blocks.CHEST) }
+        thenOnComputer {
+            turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(true, null))).awaitValue().assertResult(true)
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.DIRT, TOOL_FRONT)
+            assertEquals(1, helper.getToolTurtle().inventory.getItem(0).count, "One dirt was placed")
+        }
+    }
+
+    /**
      * A shulker box crafted onto a turtle is equipped with its contents: the upgrade keeps the whole item.
      *
      * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
@@ -1763,7 +1917,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Breaks_exploding_block(context: GameTestHelper) = context.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()) }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()) }
         thenWaitUntil { context.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 2)) }
         thenExecute {
             context.assertItemEntityCountIs(ModRegistry.Items.TURTLE_NORMAL.get(), 1)
