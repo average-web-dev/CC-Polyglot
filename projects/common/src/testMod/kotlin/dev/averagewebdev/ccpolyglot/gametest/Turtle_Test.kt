@@ -680,14 +680,19 @@ class Turtle_Test {
     }
 
     /**
-     * Unbreaking 255 (almost) never lets a dig wear the tool.
+     * Unbreaking 255 spares the tool on 255 of 256 digs. The chance comes from the level's random source, shared with
+     * the tests running at the same time, so it cannot be seeded: the tool must not wear on every one of five digs
+     * (without Unbreaking it would; with it, that happens once in 10^12 runs).
      */
-    @GameTest
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Dig_unbreaking(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        repeat(UNBREAKING_DIGS) {
+            thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+            thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        }
         thenExecute {
-            assertEquals(0, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Unbreaking spares the tool")
+            val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
+            assertTrue(damage < UNBREAKING_DIGS, "Unbreaking spares the tool (damage $damage after $UNBREAKING_DIGS digs)")
         }
     }
 
@@ -2207,6 +2212,9 @@ private val TOOL_FRONT = BlockPos(2, 2, 3)
 
 private fun GameTestHelper.getToolTurtle() =
     getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
+/** The digs of [Turtle_Test.Dig_unbreaking]. */
+private const val UNBREAKING_DIGS = 5
 
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
