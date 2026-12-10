@@ -1,6 +1,6 @@
 {
     "description": "Answers GPS position requests (set the position first: gps host <x> <y> <z>)",
-    "exec": ["/rom/lang/js/os/sbin/gps-host"],
+    "exec": ["/rom/os/sbin/gps-host"],
     "restart": "no",
     "enabled": false
 }

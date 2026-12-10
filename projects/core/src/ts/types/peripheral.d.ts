@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `peripheral` — the computer's devices (ROM module /rom/lang/js/lib/peripheral) around the native `internal/peripheral`
+// `peripheral` — the computer's devices (ROM module /rom/lib/peripheral) around the native `internal/peripheral`
 // (#61). A device has an id (`monitor_3`) that is the same on every computer and wherever it is attached: on a side or
 // through a wired network, both alike, and a UUID kept with it (#89). Functions that take a device accept its id, its
 // UUID or its /dev path (`/dev/monitor0`, `/dev/by-uuid/<uuid>`).
@@ -15,7 +15,7 @@ interface DeviceInfo {
     readonly uuid: string;
     /** Its types: the primary type first, then any additional types. */
     readonly types: readonly string[];
-    /** Its device file (`/dev/monitor0`), once the OS named it (/rom/lang/js/lib/internal/devices). */
+    /** Its device file (`/dev/monitor0`), once the OS named it (/rom/lib/internal/devices). */
     readonly path?: string;
 }
 

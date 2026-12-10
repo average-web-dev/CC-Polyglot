@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The games in /rom/lang/js/games (M10) on the real boot: they take the screen, follow the keys and mouse, and give it back. */
+/** The games in /rom/games (M10) on the real boot: they take the screen, follow the keys and mouse, and give it back. */
 class StdioGamesTest {
     /** {@code /run.js prog args…} runs a program on the shell's TTY and records its exit code. */
     private static MemoryMount programs() {
@@ -214,10 +214,10 @@ class StdioGamesTest {
     void the_games_redraw_when_the_terminal_is_resized() {
         try (var h = TerminalHarness.boot(programs())) {
             waitForPrompt(h);
-            h.enter("/resize.js /rom/lang/js/games/worm");
+            h.enter("/resize.js /rom/games/worm");
             h.waitForProbe(1);
             assertEquals("30,44:0", h.probe().get(0));
-            h.enter("/resize.js /rom/lang/js/games/falling");
+            h.enter("/resize.js /rom/games/falling");
             h.waitForProbe(2);
             assertEquals("30,44:0", h.probe().get(1));
         }
@@ -321,10 +321,10 @@ class StdioGamesTest {
     void the_games_pause_while_the_terminal_is_too_small_and_come_back() {
         try (var h = TerminalHarness.boot(programs())) {
             waitForPrompt(h);
-            h.enter("/shrink.js /rom/lang/js/games/worm d");
+            h.enter("/shrink.js /rom/games/worm d");
             h.waitForProbe(1);
             assertEquals("true,true,true:0", h.probe().get(0));
-            h.enter("/shrink.js /rom/lang/js/games/falling x");
+            h.enter("/shrink.js /rom/games/falling x");
             h.waitForProbe(2);
             assertEquals("true,true,true:0", h.probe().get(1));
         }

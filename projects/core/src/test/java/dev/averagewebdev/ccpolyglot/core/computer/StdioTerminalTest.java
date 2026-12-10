@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class StdioTerminalTest {
     private static final String PRELUDE = """
-        require('/rom/lang/js/lib/internal/globals');
+        require('/rom/lib/internal/globals');
         var probe = require('probe');
         """;
 

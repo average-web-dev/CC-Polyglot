@@ -22,7 +22,7 @@
         "esModuleSyntaxOnly": true,
         "copyJson": true,
         "commandManifest": "rom/commands.json",
-        "assets": ["rom/lang/js/man", "rom/motd.txt"]
+        "assets": ["rom/man", "rom/motd.txt"]
     },
     "include": [".", "./../../../common/build/tsTypes"],
     "exclude": ["node_modules"]

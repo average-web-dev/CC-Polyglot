@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `events` — Node's events module (ROM module /rom/lang/js/lib/events): the EventEmitter class, which is also the module
+// `events` — Node's events module (ROM module /rom/lib/events): the EventEmitter class, which is also the module
 // itself, with Node's helpers as static members. The computer's event bus is `system.on` / `system.emit`.
 
 declare module "events" {

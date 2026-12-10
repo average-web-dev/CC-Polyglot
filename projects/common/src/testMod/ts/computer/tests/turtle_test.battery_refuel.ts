@@ -12,7 +12,7 @@ import turtle from 'turtle';
 type Battery = Device<IPeripheral & AbstractEnergyMethods & EquipmentEnergyExtras>;
 
 function refuel(...args: string[]) {
-    let result = spawnSync('/rom/lang/js/bin/turtle/refuel', args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/bin/turtle/refuel', args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 

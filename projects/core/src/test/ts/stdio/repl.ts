@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The evaluator of the js REPL (/rom/lang/js/lib/internal/repl, #42): declarations that stay in the REPL's own scope, blocking
+// The evaluator of the js REPL (/rom/lib/internal/repl, #42): declarations that stay in the REPL's own scope, blocking
 // calls in statements, the value of the last statement, `require` against the working directory, `.clear`, no globals
 // left behind, completion. Run by StdioLibraryTest; the program itself is tested by StdioReplTest.
 
@@ -11,8 +11,8 @@ import fs from 'fs';
 
 const eq = prelude.eq;
 
-// Module names are completed from require.paths, which the test bios leaves without /rom/lang/js/lib.
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+// Module names are completed from require.paths, which the test bios leaves without /rom/lib.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 /** The part of the (internal, untyped here) module the tests use. */
 interface Repl {
@@ -22,7 +22,7 @@ interface Repl {
     complete(line: string): [string[], string];
 }
 
-const replModule = require('/rom/lang/js/lib/internal/repl') as {
+const replModule = require('/rom/lib/internal/repl') as {
     Repl: new (options?: { cwd?: () => string }) => Repl;
     compile(code: string): { body: string; names: string[] };
     isIncomplete(code: string): boolean;

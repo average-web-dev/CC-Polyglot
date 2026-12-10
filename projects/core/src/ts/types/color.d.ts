@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `color` — an RGBA color (ROM module /rom/lang/js/lib/color): what a palette entry of a TTY shows (Term.getPaletteColor /
+// `color` — an RGBA color (ROM module /rom/lib/color): what a palette entry of a TTY shows (Term.getPaletteColor /
 // setPaletteColor). Immutable, no name: just its channels (r, g, b 0–255; alpha 0–1 as in CSS, 1 unless given);
 // methods return new colors.
 

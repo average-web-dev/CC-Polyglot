@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // `env` — process environment variables (PATH, etc.). Backed by the pure-JS
-// singleton at /rom/lang/js/lib/env.ts; shared across every `require('env')`.
+// singleton at /rom/lib/env.ts; shared across every `require('env')`.
 
 interface EnvModule {
     /** Get a variable's value, or `null` if it is not set. */

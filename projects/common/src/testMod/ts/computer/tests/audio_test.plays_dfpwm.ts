@@ -37,7 +37,7 @@ music.pause();
 test.eq(true, music.paused);
 
 // A program ended by Ctrl+C (SIGINT) silences the speakers.
-let child = spawn('/rom/lang/js/os/bin/speaker', ['play', '/music.dfpwm'], { stdio: 'pipe' });
+let child = spawn('/rom/os/bin/speaker', ['play', '/music.dfpwm'], { stdio: 'pipe' });
 let before = room;
 test.assert(await sleepUntil(() => room > before, 15000), 'the speaker program plays');
 let exit = await new Promise<{ code: number | null; signal: string | null }>((resolve) => {

@@ -323,7 +323,7 @@ class GraalJSStartBenchmark {
             for (var module : System.getenv().getOrDefault("CC_POLYGLOT_BENCHMARK_MODULES",
                 "internal/validators,internal/errors,util,internal/csi,internal/util/mime,internal/encoding,internal/dom,timers,"
                     + "internal/util/parse_args,internal/util/command,geometry,color,events,path,process,internal/tty,internal/keys,"
-                    + "internal/stream,tty,system,os,config,term,/rom/lang/js/lib/internal/globals").split(",")) {
+                    + "internal/stream,tty,system,os,config,term,/rom/lib/internal/globals").split(",")) {
                 out.add(startTimes(module, true, false, "['" + module + "']", 120));
                 // The root's copy keeps nothing for the children (Phase 18.6: no difference), so only on request.
                 if (System.getenv("CC_POLYGLOT_BENCHMARK_ROOT") == null) continue;

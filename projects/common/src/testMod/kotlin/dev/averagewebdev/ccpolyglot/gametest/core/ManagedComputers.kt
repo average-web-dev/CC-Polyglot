@@ -103,7 +103,7 @@ object ManagedComputers : IMachine.Factory {
      */
     private val TEST_BIOS = """
         // Like the real bios: install the `process` and `console` globals (and the terminal driver) first.
-        require('/rom/lang/js/lib/internal/globals');
+        require('/rom/lib/internal/globals');
 
         (function () {
             var fs = require('fs');

@@ -12,7 +12,7 @@ import { spawnSync } from 'child_process';
 
 fs.mkdirSync('/etc', { recursive: true });
 fs.writeFileSync('/etc/hostname', 'alpha\n');
-(require('/rom/lang/js/lib/internal/netd') as { start(): void }).start();
+(require('/rom/lib/internal/netd') as { start(): void }).start();
 
 interface Heard { message: any; rinfo: dgram.RemoteInfo }
 
@@ -68,10 +68,10 @@ test.eq('ENOTFOUND', error?.code, 'an unknown name');
 test.assert(system.clock() - started >= 0.9, 'the lookup waits for the timeout');
 
 // ping
-let ping = spawnSync('/rom/lang/js/os/bin/ping', ['-c', '2', 'beta'], { stdio: 'pipe' });
+let ping = spawnSync('/rom/os/bin/ping', ['-c', '2', 'beta'], { stdio: 'pipe' });
 test.eq(0, ping.status, ping.stderr);
 test.assert(ping.stdout.indexOf('reply from 3') >= 0 && ping.stdout.indexOf('2 sent, 2 received') >= 0, ping.stdout);
-let lost = spawnSync('/rom/lang/js/os/bin/ping', ['-c', '1', '-W', '1', '99'], { stdio: 'pipe' });
+let lost = spawnSync('/rom/os/bin/ping', ['-c', '1', '-W', '1', '99'], { stdio: 'pipe' });
 test.eq(1, lost.status, 'nobody answers on computer 99');
 
 // rednet: lookup of a hosted name, a message by hostname and its answer

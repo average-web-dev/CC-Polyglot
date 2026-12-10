@@ -2,23 +2,22 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// man's pages come from the current language only (19.0b). StdioLibraryTest mounts a second language `lua` into the
-// ROM (/rom/lang/lua: a program `hello`, pages `hello`, `ls` and the module page `fs`) and a language-free topic page
-// (/rom/man/topic.md). Run by StdioLibraryTest.
+// man's pages come from the directories on MANPATH. StdioLibraryTest mounts a second manual directory /extra/man (a
+// topic page `topic` and the module page `extra`). Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-const PATH = '/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/lua/bin';
-const ENV = { PATH, MANPATH: '/rom/man:/rom/lang/js/man' };
+const PATH = '/rom/os/bin:/rom/bin';
+const ENV = { PATH, MANPATH: '/rom/man:/extra/man' };
 
 /** Run man with `args` (output to a pipe, so plain text). */
 function man(args: string[], env: Record<string, string> = ENV): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/os/bin/man', args, { stdio: 'pipe', env });
+    let result = spawnSync('/rom/os/bin/man', args, { stdio: 'pipe', env });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -30,40 +29,28 @@ function shows(args: string[], ...parts: string[]): string {
     return result.out;
 }
 
-function lacks(out: string, part: string, what: string): void {
-    assert(!out.includes(part), `${what}: unexpected ${JSON.stringify(part)} in\n${out}`);
-}
-
 function missing(args: string[], message: string, env: Record<string, string> = ENV): void {
     let result = man(args, env);
     eq(result.status, 1, args.join(' '));
     eq(result.err, message, args.join(' '));
 }
 
-// ── Section 1: the language of the program PATH would run ──────────────────────────────────────────────────────────
-// ls is a js program: js's page (its metadata), never Lua's.
-lacks(shows(['ls'], 'Usage: ls'), "Lua's ls", 'man ls');
-// hello is a lua program: Lua's page, though Lua's directory is not on MANPATH.
-shows(['hello'], 'Greets in Lua');
-// Without the program on PATH, Lua's page is not reachable.
-missing(['hello'], 'man: no manual entry for hello\n', { PATH: '/rom/lang/js/os/bin', MANPATH: ENV.MANPATH });
-// Other languages' directories on MANPATH are not read either.
-missing(['hello'], 'man: no manual entry for hello\n',
-    { PATH: '/rom/lang/js/os/bin', MANPATH: '/rom/man:/rom/lang/js/man:/rom/lang/lua/man' });
-// The js program's page from js's directory.
+// ── Section 1: a program's metadata, then its page ─────────────────────────────────────────────────────────────────
+shows(['ls'], 'Usage: ls');
 shows(['bash'], 'Usage: bash');
+shows(['which'], 'bash builtin');
 
-// ── Language-free pages ────────────────────────────────────────────────────────────────────────────────────────────
-shows(['topic'], 'A language-free topic');
-missing(['topic'], 'man: no manual entry for topic\n', { PATH, MANPATH: '/rom/lang/js/man' });
+// ── Pages from MANPATH ─────────────────────────────────────────────────────────────────────────────────────────────
+shows(['topic'], 'A topic page');
+missing(['topic'], 'man: no manual entry for topic\n', { PATH, MANPATH: '/rom/man' });
 
-// ── Section 3: the main language's modules only ────────────────────────────────────────────────────────────────────
-lacks(shows(['-s', '3', 'fs'], 'Files and directories'), "Lua's file system", 'man -s 3 fs');
-lacks(man(['-s', '3', 'fs'], { PATH, MANPATH: '/rom/lang/lua/man:/rom/lang/js/man' }).out, "Lua's file system",
-    'lua first on MANPATH');
-missing(['-s', '3', 'fs'], 'man: no entry for fs in section 3\n', { PATH, MANPATH: '/rom/man:/rom/lang/lua/man' });
+// ── Section 3: modules ─────────────────────────────────────────────────────────────────────────────────────────────
+shows(['-s', '3', 'fs'], 'Files and directories');
+shows(['-s', '3', 'extra'], 'An extra module');
+missing(['-s', '3', 'extra'], 'man: no entry for extra in section 3\n', { PATH, MANPATH: '/rom/man' });
 // Without MANPATH: the ROM's default.
 eq(man(['-s', '3', 'fs'], { PATH }).status, 0, 'default MANPATH');
+eq(man(['-s', '3', 'extra'], { PATH }).status, 1, 'default MANPATH: only the ROM');
 
 // ── No language option ─────────────────────────────────────────────────────────────────────────────────────────────
 eq(man(['-L', 'lua', 'ls']).status, 2, 'man -L');
@@ -71,8 +58,7 @@ eq(man(['-L', 'lua', 'ls']).status, 2, 'man -L');
 // ── -k: the same pages ─────────────────────────────────────────────────────────────────────────────────────────────
 let apropos = shows(['-k', 'Files and directories']);
 assert(/^fs \(3\) - Files and directories/m.test(apropos), apropos);
-lacks(apropos, "Lua's", 'man -k');
-eq(man(['-k', "Lua's"]).status, 1, "man -k Lua's");
+assert(/^extra \(3\) - An extra module/m.test(shows(['-k', 'extra module'])), 'man -k extra module');
 assert(/^ls \(1\) - /m.test(shows(['-k', '-s', '1', 'ls'])), 'man -k ls');
 
 console.log('man: ok');

@@ -59,18 +59,10 @@ class LanguageRegistryTest {
         "#!/usr/bin/env\tlua --flag",
         "#!lua",
         "#!lua5.2 -x",
-        "#!/rom/lang/lua/bin/lua",
-        "#!/rom/lang/lua/bin/craftos",
-        "#!/rom/lang/lua/bin/anything",
         "#!/usr/bin/env lua\nprint('more lines are ignored')",
     })
     void shebangForms(String line) {
         assertEquals("lua", resolve("/bin/tool", line));
-    }
-
-    @Test
-    void shebangNameWinsOverRomDirectory() {
-        assertEquals("js", resolve("/bin/tool", "#!/rom/lang/lua/bin/node"));
     }
 
     @Test
@@ -87,8 +79,7 @@ class LanguageRegistryTest {
         "#!",
         "#!   ",
         "#!/bin/bash",
-        "#!/rom/lang/js/bin/turtle/go",
-        "#!/rom/lang/lua",
+        "#!/rom/bin/turtle/go",
         "#!/usr/local/bin/lua",
         "# !/usr/bin/env lua",
         " #!/usr/bin/env lua",
@@ -174,7 +165,7 @@ class LanguageRegistryTest {
         var languages = kernel.languages();
         assertSame(languages, kernel.languages());
         assertEquals("js", languages.mainLanguage().id());
-        assertEquals("js", languages.resolve("/rom/lang/js/bin/ls.js", null).id());
+        assertEquals("js", languages.resolve("/rom/bin/ls.js", null).id());
         assertNotSame(languages, new Kernel().languages());
     }
 }

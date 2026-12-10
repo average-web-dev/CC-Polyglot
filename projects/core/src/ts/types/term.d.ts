@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `term` — Term, a drawing and input API over a TTY (ROM module /rom/lang/js/lib/term).
+// `term` — Term, a drawing and input API over a TTY (ROM module /rom/lib/term).
 
 /** The size of a Term in characters. */
 interface TermSize {

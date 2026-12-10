@@ -124,7 +124,7 @@ The handle classes exist natively (HTTP response bodies, transferred files): a b
 
 ## `path` — Node's `path` (POSIX)
 
-A ROM module (`/rom/lang/js/lib/path`, pure TypeScript), Node's POSIX flavour: CC paths are `/`-separated.
+A ROM module (`/rom/lib/path`, pure TypeScript), Node's POSIX flavour: CC paths are `/`-separated.
 
 | Function | Parameters | Return | Replaces |
 |---|---|---|---|
@@ -152,16 +152,16 @@ A ROM module (`/rom/lang/js/lib/path`, pure TypeScript), Node's POSIX flavour: C
 Every native (Java) module is **internal**: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/turtle`,
 `internal/pocket`, `internal/commands`, `internal/http`, `internal/events`, `internal/async`,
 `internal/system`, `internal/peripheral`, `internal/pty` (plus the engine's `internal/loop`). Programs use the
-**ROM module** of the same name (`/rom/lang/js/lib/<name>`, a ROM core module in `JSRequire.ROM_CORE_MODULES`), which passes
+**ROM module** of the same name (`/rom/lib/<name>`, a ROM core module in `JSRequire.ROM_CORE_MODULES`), which passes
 the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsModule extends FSAPI`) and is the place
 for conversions and Node-style validation. Each has a `<name>/promises` flavour that wraps the engine-generated
 `internal/<name>/promises`. The generated `.d.ts` (`:common:generateTsTypes`) declare the `internal/<name>` modules.
 
-Only ROM library code (a module under `/rom/lang/js/lib`, on the ROM mount) can require the native `internal/*` modules (#78);
+Only ROM library code (a module under `/rom/lib`, on the ROM mount) can require the native `internal/*` modules (#78);
 the OS and the programs use the public modules. For programs and user modules, and for the global `require` (`eval`,
 the `js` REPL), they do not exist: `require('internal/fs')` fails with `MODULE_NOT_FOUND`, as Node's own `internal/*`
-modules do. The ROM's JS helpers under `/rom/lang/js/lib/internal` stay plain modules, requirable by path or by their bare
-name with `/rom/lang/js/lib` on `require.paths`. This keeps programs from using the native modules by accident; it is no
+modules do. The ROM's JS helpers under `/rom/lib/internal` stay plain modules, requirable by path or by their bare
+name with `/rom/lib` on `require.paths`. This keeps programs from using the native modules by accident; it is no
 security boundary while programs and the ROM share mutable built-ins.
 
 | Public module | What it is |
@@ -181,7 +181,7 @@ env, cwd and exit codes (see [Node-style stdio](#node-style-stdio-process-consol
 
 ## `system` — computer control & info
 
-A ROM module (`/rom/lang/js/lib/system`) around the native `internal/system`. Trimmed down: date/time removed
+A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed down: date/time removed
 (→ `new Date()`), only the MC-specific in-game values remain; it adds the process table (#60).
 
 | Function | Parameters | Return | Note |
@@ -260,7 +260,7 @@ unchanged, and `emit` returns whether there were any. Details:
 
 ## `os` — Node's `os`
 
-A ROM module (`/rom/lang/js/lib/os`). Running a program and waiting for it (formerly `os.run`) is `child_process.run`.
+A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os.run`) is `child_process.run`.
 
 | Member | Value |
 |---|---|
@@ -276,8 +276,8 @@ A ROM module (`/rom/lang/js/lib/os`). Running a program and waiting for it (form
 
 ## Timers: `setTimeout` & co. (Node style, #45)
 
-Like in Node these are **globals** (installed by the bios, `/rom/lang/js/lib/internal/globals`), and also
-`require('timers')` / `require('node:timers')` (the same functions). ROM TypeScript in `/rom/lang/js/lib/timers` on top of a
+Like in Node these are **globals** (installed by the bios, `/rom/lib/internal/globals`), and also
+`require('timers')` / `require('node:timers')` (the same functions). ROM TypeScript in `/rom/lib/timers` on top of a
 native timer queue (`JSTimers` in the event loop, reached through the engine-internal `internal/loop` module).
 
 | Function | Parameters | Return | Note |
@@ -326,7 +326,7 @@ are services.
 
 There are no `print`/`write` globals. Like Node, the globals are `require` (engine), `process` and `console`
 (installed by the bios); `require('process')` / `require('console')` return the same objects. All four modules are
-TypeScript in the ROM (`/rom/lang/js/lib`), ported from Node's JS sources, and resolve as "ROM core modules": before
+TypeScript in the ROM (`/rom/lib`), ported from Node's JS sources, and resolve as "ROM core modules": before
 `require.paths`, also with a `node:` prefix (`require('node:readline')`). Things a computer does not have (memory
 usage, CPU usage, users, …) are absent rather than faked.
 
@@ -346,7 +346,7 @@ usage, CPU usage, users, …) are absent rather than faked.
 | `hrtime([prev])`, `hrtime.bigint()`, `uptime()` | `Date.now()`-based (millisecond resolution); `uptime` = `system.clock()` |
 | `emitWarning(msg[, type])` | prints `"Warning: msg"` to stderr |
 
-**Jobs and processes.** Every program runs as a **job** (`/rom/lang/js/lib/internal/tty`), a process with a context of its
+**Jobs and processes.** Every program runs as a **job** (`/rom/lib/internal/tty`), a process with a context of its
 own, so `process` always means the calling program. A program's stdin handlers belong to the program — they may
 block, and its end discards them. After `main()` returns the job keeps running while it has ref'd
 pending work (stdin it reads, timers, …) — exactly when Node would keep the process alive — so Node-style programs
@@ -520,7 +520,7 @@ No tuples, no async → portable 1:1.
 
 ## `peripheral` — devices by id (#61)
 
-A ROM module (`/rom/lang/js/lib/peripheral`) around the native `internal/peripheral`. Devices have ids like computers and
+A ROM module (`/rom/lib/peripheral`) around the native `internal/peripheral`. Devices have ids like computers and
 disks (`monitor_3`), the same on a side and through a cable: one registry in `PeripheralAPI`, which wired modems fill
 through `IComputerAccess.attachDevice` / `detachDevice`. Events (`peripheral`, `peripheral_detach`, `disk`,
 `monitor_touch`, …) and `getAttachmentName()` carry the id; a side still finds its device.
@@ -826,8 +826,8 @@ Implemented (#68):
 ### Web-standard globals (M2)
 
 Installed by the bios like `console` (and pinned by `GraalJSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
-(`/rom/lang/js/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
-replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lang/js/lib/internal/globals`).
+(`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
+replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lib/internal/globals`).
 There is no Node `Buffer`: bytes are `Uint8Array`s.
 
 | Global | Standard | Notes |
@@ -852,7 +852,7 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
   `after` / `requires` (other units), `enabled`.
 - Nobody has to write a unit by hand: `systemctl enable <program> [--restart=…] [-- args…]` creates one, and an
   installer can call `service.register(unit)` / `service.unregister(name)`.
-- **Init** (`rom/lang/js/os`) starts enabled units in dependency order before the first shell; a service is a job without a
+- **Init** (`rom/os`) starts enabled units in dependency order before the first shell; a service is a job without a
   controlling TTY whose stdout / stderr are appended to `/var/log/<name>.log`. A failing unit never blocks the
   boot.
 - **Lifecycle in code:** signals become catchable as in Node — `process.on('SIGTERM')` (stop; `SIGKILL` after a
@@ -861,8 +861,8 @@ Streams (`ReadableStream`, `Response.body`) are out of scope for now.
 - `systemctl start | stop | restart | reload | status | enable | disable | list | logs [-f]`, and the `service`
   module (`list()`, `status(name)`, `start(name)`, …) for programs.
 
-Implemented (#68): `/rom/lang/js/lib/internal/services.ts` (the manager: runs in the root process and owns the services' jobs;
-programs send it requests as kernel messages), `service` / `service/promises`, `/rom/lang/js/os/bin/systemctl`, types
+Implemented (#68): `/rom/lib/internal/services.ts` (the manager: runs in the root process and owns the services' jobs;
+programs send it requests as kernel messages), `service` / `service/promises`, `/rom/os/bin/systemctl`, types
 `types/service.d.ts`. Beyond the above:
 
 - Unit fields also `requires` (started first; if one fails, the unit does not start), `type: 'simple' | 'notify'`
@@ -899,7 +899,7 @@ Program `config [list [prefix] | get <key> | set <key> <value> | unset <key>] [-
 
 Implemented (#70). All traffic of `dgram`, `dns`, `rednet` and `gps` is *datagrams* on **one modem channel**
 (`CHANNEL` 65533, kept open on every modem the computer uses, so a repeater needs a single channel); the address, the
-ports and the rest are in the message: `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` (`rom/lang/js/lib/internal/net.ts`).
+ports and the rest are in the message: `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` (`rom/lib/internal/net.ts`).
 `(src, id)` names a datagram, so copies (a repeater's, two modems on one network) are delivered once. Only modems on
 the computer's own sides send and listen (a foreign modem on a shared cable also delivers messages; they are dropped);
 `net.modems` (config, `'all'` by default) narrows them to some device ids. Listeners re-open the
@@ -937,8 +937,8 @@ network reports the cable path's length), so GPS ignores answers that came over 
   position; the client trilaterates from the modem distances (CC's algorithm: three hosts give two mirrored answers, a
   fourth decides; a client in the plane of three hosts gets one). GPS datagrams carry `ttl` 0 (a repeater would change the
   distances). Hosts are the service `gps-host` (unit `/rom/services/gps-host.json`, not enabled by default; program
-  `/rom/lang/js/os/sbin/gps-host`, position from the config key `gps.position`).
-- **`/rom/lang/js/os/sbin/`** holds the programs of services (not on `PATH`): `gps-host`, `rednet-repeat`. ROM data files
+  `/rom/os/sbin/gps-host`, position from the config key `gps.position`).
+- **`/rom/os/sbin/`** holds the programs of services (not on `PATH`): `gps-host`, `rednet-repeat`. ROM data files
   (`.json`, the units) are copied next to the compiled `.js` (`"ccPolyglot": { "copyJson": true }` in the ROM's tsconfig).
 
 ### Audio (M9)
@@ -974,7 +974,7 @@ Implemented (`src/ts/types/audio.d.ts`):
 - **`audio/dfpwm`**: `Encoder` (`encode(Int8Array)` — samples that do not fill a byte wait for the next call —,
   `flush()`), `Decoder` (`decode(Uint8Array)` → `Int8Array`), one-shot `encode` / `decode`, `SAMPLE_RATE`.
 - Programs `speaker` (`play <file|url>`, `note`, `sound`, `stop`, `list`; `-s/--speaker` repeatable, `-v`, `-p`) and
-  `dj` (`play` / `stop` for the music disc in a drive) in `/rom/lang/js/os/bin`.
+  `dj` (`play` / `stop` for the music disc in a drive) in `/rom/os/bin`.
 
 ### Program metadata and argument parsing (M7, #79)
 
@@ -998,7 +998,7 @@ Decided with the user on 2026-12-05. Everything lives in `util`, as in Node:
 - The exported definition **is** the program's metadata: `export const command = defineCommand({...})`. `main(args,
   cwd)` keeps its signature and calls `command.parse(args)` itself (top-level programs can too). bash reads the
   export through a side-effect-free require (cached; ROM programs through a manifest generated at build time) for
-  Tab completion, `--help` and the generated man page; longer texts live in `/rom/lang/js/man/<name>.md`.
+  Tab completion, `--help` and the generated man page; longer texts live in `/rom/man/<name>.md`.
 
 Implemented in M7 (17.27): number options and positionals also take `min` / `max`; `command.tryParse(argv, prefix)`
 returns the outcome instead of printing and exiting (bash's builtins use it); `command.fail(message)` reports a usage

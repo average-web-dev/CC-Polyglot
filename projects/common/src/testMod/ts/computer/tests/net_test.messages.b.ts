@@ -10,7 +10,7 @@ import fs from 'fs';
 
 fs.mkdirSync('/etc', { recursive: true });
 fs.writeFileSync('/etc/hostname', 'beta\n');
-(require('/rom/lang/js/lib/internal/netd') as { start(): void }).start();
+(require('/rom/lib/internal/netd') as { start(): void }).start();
 
 let socket = dgram.createSocket('udp4');
 socket.on('message', (message, rinfo) => {

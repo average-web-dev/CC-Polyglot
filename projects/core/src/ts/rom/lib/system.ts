@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+// /rom/lib/system.ts — `system`: the computer. Everything of the native module `internal/system` (id, label, clock,
+// time, sleep, shutdown, timers, …), plus the running programs (#60):
+//
+//   system.on('redstone', () => …)            the computer's event bus (#62): every native event (EventMap) …
+//   system.emit('my_event', …)                … and events of your own (CustomEventMap), delivered synchronously
+//   system.gameDate()                         the world's day and time as a Date in UTC (day 1 = 1970-01-01)
+//   system.processes()                        every running program (ProcessInfo: pid, ppid, argv, cwd, tty, …)
+//   system.process(pid)                       one of them, or undefined
+//   system.on('processStart', (p) => …)       a program started
+//   system.on('processEnd', (p, code) => …)   a program ended
+//   Signal.SIGTERM / SIGINT / SIGKILL / …     the signals (15, 2, 9, …) for process.kill() / child.kill()
+//
+// The bus is the native `internal/events`: a listener belongs to the thread that added it and goes away with its program;
+// `emit` calls the listeners at once (Node semantics), and those of the calling thread may block. `processStart` /
+// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table is the
+// kernel's (`internal/kernel`, Phase 18.1).
+
+import native from 'internal/system';
+import bus from 'internal/events';
+import kernel from 'internal/kernel';
+import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
+import { busName } from '/rom/lib/internal/event_names';
+// The module itself (its namespace), which the listener functions return.
+import self from 'system';
+
+export const startTimer = native.startTimer;
+export const cancelTimer = native.cancelTimer;
+export const setAlarm = native.setAlarm;
+export const cancelAlarm = native.cancelAlarm;
+export const shutdown = native.shutdown;
+export const reboot = native.reboot;
+export const getComputerID = native.getComputerID;
+export const computerID = native.computerID;
+export const getComputerLabel = native.getComputerLabel;
+export const computerLabel = native.computerLabel;
+export const setComputerLabel = native.setComputerLabel;
+export const getEngine = native.getEngine;
+export const setEngine = native.setEngine;
+export const getHost = native.getHost;
+export const clock = native.clock;
+export const time = native.time;
+export const day = native.day;
+export const epoch = native.epoch;
+export const sleep = native.sleep;
+const yield_ = native.yield;
+export { yield_ as yield };
+
+/**
+ * The world's day and time of day as a Date in UTC: day 1 (system.day()) is 1970-01-01, its time of day
+ * (system.time()) the UTC time, so `getUTCHours()` / `getUTCMinutes()` read the game clock. Computers run in UTC
+ * (GraalEngine), so the local getters and `toLocale…String` read it as well.
+ */
+export function gameDate(): Date {
+    // One read of day and time together (two calls could straddle the tick that moves them). epoch('ingame') counts
+    // day 1 from 1970-01-02.
+    return new Date(native.epoch('ingame') - 86400000);
+}
+
+export function processes(): ProcessInfo[] {
+    return kernel.list();
+}
+
+export function process(pid: number): ProcessInfo | undefined {
+    validateInteger(pid, 'pid');
+    return kernel.info(pid);
+}
+
+/** The signals, by name, with their numbers on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */
+export const Signal = Object.freeze({
+    SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGUSR1: 10, SIGUSR2: 12, SIGPIPE: 13, SIGTERM: 15, SIGCONT: 18,
+    SIGSTOP: 19, SIGTSTP: 20,
+} as const);
+export type Signal = typeof Signal[keyof typeof Signal];
+
+type BusListener = (...args: any[]) => void;
+
+export function on(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.on(name, listener);
+    return self;
+}
+
+export function once(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.once(name, listener);
+    return self;
+}
+
+export function off(event: string, listener: BusListener): SystemModule {
+    let name = busName(event);
+    validateFunction(listener, 'listener');
+    bus.off(name, listener);
+    return self;
+}
+
+export function listenerCount(event: string): number {
+    return bus.listenerCount(busName(event));
+}
+
+// The native emit (a JS function, so that the listeners it calls may block) rejects native events; the wrapper only
+// maps the friendly names, so the listeners of the calling thread still may block.
+export const emit = ((event: string, ...args: unknown[]) => (bus.emit as (...a: unknown[]) => boolean)(busName(event), ...args)) as typeof bus.emit;
+
+// The exports implement the module's public type (types/system.d.ts).
+type Exports<T extends SystemModule> = T;
+type _Exports = Exports<typeof import('/rom/lib/system')>;

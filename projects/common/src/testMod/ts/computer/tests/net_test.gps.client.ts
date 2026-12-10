@@ -7,7 +7,7 @@ import { spawnSync } from 'child_process';
 
 let output = '';
 for (let attempt = 0; attempt < 20; attempt++) {
-    let result = spawnSync('/rom/lang/js/os/bin/gps', ['locate', '-t', '1'], { stdio: 'pipe' });
+    let result = spawnSync('/rom/os/bin/gps', ['locate', '-t', '1'], { stdio: 'pipe' });
     if (result.status === 0) {
         output = result.stdout;
         break;

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `path` — Node's path module, POSIX flavour (ROM module /rom/lang/js/lib/path).
+// `path` — Node's path module, POSIX flavour (ROM module /rom/lib/path).
 
 interface PathParts {
     /** `/` for an absolute path, `''` otherwise. */

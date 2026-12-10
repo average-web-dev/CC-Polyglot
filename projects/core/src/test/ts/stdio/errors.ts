@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The ROM's Node-style errors and argument validators (/rom/lang/js/lib/internal/errors, /rom/lang/js/lib/internal/validators): codes,
+// The ROM's Node-style errors and argument validators (/rom/lib/internal/errors, /rom/lib/internal/validators): codes,
 // classes and Node's message texts. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 
 const eq = prelude.eq, throws = prelude.throws;
 // Plain requires of ROM internals (an import would pull the ROM source into the test program), so untyped.
-const errors: any = require('/rom/lang/js/lib/internal/errors');
-const v: any = require('/rom/lang/js/lib/internal/validators');
+const errors: any = require('/rom/lib/internal/errors');
+const v: any = require('/rom/lib/internal/validators');
 
 // ── Messages, as Node words them ─────────────────────────────────────────────────
 

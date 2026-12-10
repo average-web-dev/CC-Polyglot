@@ -120,14 +120,14 @@ class GraalJSModulesTest {
     private static MemoryMount romWithLibraries() {
         // As Babel compiles the ROM: CommonJS, a default export marked with __esModule (#49).
         return new MemoryMount()
-            .addFile("lang/js/lib/util.js", """
+            .addFile("lib/util.js", """
                 Object.defineProperty(exports, "__esModule", { value: true });
                 exports.default = { name: 'util default' };
                 exports.format = function (x) { return 'formatted ' + x; };
                 exports['with-dash'] = 1;
                 """)
-            .addFile("lang/js/lib/extra.js", "module.exports = function extra() { return 'extra'; }; module.exports.flag = true;")
-            .addFile("lang/js/lib/extra/index.js", "module.exports = 'shadowed';");
+            .addFile("lib/extra.js", "module.exports = function extra() { return 'extra'; }; module.exports.flag = true;")
+            .addFile("lib/extra/index.js", "module.exports = 'shadowed';");
     }
 
     @Test
@@ -152,14 +152,14 @@ class GraalJSModulesTest {
         // value, as for Node's builtins: its "module.exports" export, or else its namespace; require() returns the
         // same.
         var rom = new MemoryMount()
-            .addFile("lang/js/lib/value.js", "const value = { name: 'value' };\nexport const extra = 1;\nexport { value as 'module.exports' };")
-            .addFile("lang/js/lib/named.js", "export const a = 1; export function b() { return 2; }");
+            .addFile("lib/value.js", "const value = { name: 'value' };\nexport const extra = 1;\nexport { value as 'module.exports' };")
+            .addFile("lib/named.js", "export const a = 1; export function b() { return 2; }");
         var values = run("prog.mjs", """
             import { record } from 'probe';
             import value, { extra } from 'value';
             import named, { a } from 'named';
             import * as namedFace from 'named';
-            import * as direct from '/rom/lang/js/lib/named.js';
+            import * as direct from '/rom/lib/named.js';
             import events from 'internal/events';
             import loop from 'internal/loop';
             record(value === require('value') && value.name === 'value' && extra === 1);
@@ -286,27 +286,27 @@ class GraalJSModulesTest {
     @Test
     void rom_sources_are_kept_and_others_are_not() {
         var text = "module.exports = 1;";
-        var first = ModuleSources.module("/rom/lang/js/lib/kept.js", text, true);
-        assertSame(first, ModuleSources.module("/rom/lang/js/lib/kept.js", text, true), "a ROM module is parsed once");
+        var first = ModuleSources.module("/rom/lib/kept.js", text, true);
+        assertSame(first, ModuleSources.module("/rom/lib/kept.js", text, true), "a ROM module is parsed once");
         // A ROM directory in development may change: the new text is a new source.
-        assertNotSame(first, ModuleSources.module("/rom/lang/js/lib/kept.js", text + " ", true));
+        assertNotSame(first, ModuleSources.module("/rom/lib/kept.js", text + " ", true));
         ModuleSources.module("/home/user.js", text, false);
         assertNull(ModuleSources.kept("/home/user.js"), "other modules are left to GraalJS's own (weak) cache");
     }
 
     @Test
     void processes_share_the_rom_sources() throws Exception {
-        var rom = new MemoryMount().addFile("lang/js/lib/shared.js", "module.exports = 'shared';");
-        var root = new MemoryMount().addFile("home/prog.js", "require('probe').record(require('/rom/lang/js/lib/shared'));");
+        var rom = new MemoryMount().addFile("lib/shared.js", "module.exports = 'shared';");
+        var root = new MemoryMount().addFile("home/prog.js", "require('probe').record(require('/rom/lib/shared'));");
         var machine = boot(withRom(root, rom), """
             const kernel = require('internal/kernel');
             for (let i = 0; i < 3; i++) kernel.spawn({ program: '/home/prog.js' });
             """);
-        assertNull(ModuleSources.kept("/rom/lang/js/lib/shared.js"));
+        assertNull(ModuleSources.kept("/rom/lib/shared.js"));
         runUntil(machine, 3);
         assertEquals(List.of("shared", "shared", "shared"), probe.values);
         // The processes loaded it through the kept source (GraalJS reuses its parse while the source is reachable).
-        assertNotNull(ModuleSources.kept("/rom/lang/js/lib/shared.js"));
+        assertNotNull(ModuleSources.kept("/rom/lib/shared.js"));
         assertNull(ModuleSources.kept("/home/prog.js"));
     }
 }

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `os` — Node's os module for a CC computer (ROM module /rom/lang/js/lib/os). `os.run` is now `child_process.run`.
+// `os` — Node's os module for a CC computer (ROM module /rom/lib/os). `os.run` is now `child_process.run`.
 
 interface OsModule {
     /** The end-of-line marker (`'\n'`). */

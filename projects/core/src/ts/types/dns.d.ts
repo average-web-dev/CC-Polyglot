@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `dns` and `dns/promises` — Node's dns for a network of computers (ROM modules /rom/lang/js/lib/dns, /rom/lang/js/lib/dns/promises, M5):
-// `lookup` turns a hostname into a computer id. See /rom/lang/js/lib/dns.ts.
+// `dns` and `dns/promises` — Node's dns for a network of computers (ROM modules /rom/lib/dns, /rom/lib/dns/promises, M5):
+// `lookup` turns a hostname into a computer id. See /rom/lib/dns.ts.
 
 declare module "dns" {
     interface LookupAddress {

@@ -16,7 +16,7 @@ declare function assert(value: boolean, message?: string): asserts value;
  */
 declare function requireInternal(id: string): unknown;
 
-/** The ROM's internal EventEmitter (/rom/lang/js/lib/internal/emitter.ts, not a public module), used to fake input streams. */
+/** The ROM's internal EventEmitter (/rom/lib/internal/emitter.ts, not a public module), used to fake input streams. */
 interface InternalEventEmitter {
     on(event: string | symbol, listener: (...args: any[]) => void): this;
     once(event: string | symbol, listener: (...args: any[]) => void): this;
@@ -30,6 +30,6 @@ interface InternalEventEmitterConstructor {
     new(): InternalEventEmitter;
 }
 
-declare function require(id: "/rom/lang/js/lib/internal/emitter"): { EventEmitter: InternalEventEmitterConstructor };
+declare function require(id: "/rom/lib/internal/emitter"): { EventEmitter: InternalEventEmitterConstructor };
 /** The ROM's env library, which backs `process.env` (also the native-looking `require("env")`). */
-declare function require(id: "/rom/lang/js/lib/env"): EnvModule;
+declare function require(id: "/rom/lib/env"): EnvModule;

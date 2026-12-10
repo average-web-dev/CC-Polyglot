@@ -10,6 +10,6 @@ const POSITIONS: Record<number, [number, number, number]> = { 1: [1, 2, 1], 2: [
 
 fs.mkdirSync('/etc', { recursive: true });
 fs.writeFileSync('/etc/gps.json', JSON.stringify({ position: POSITIONS[1] }));
-spawn('/rom/lang/js/os/sbin/gps-host', [], { stdio: 'ignore' });
+spawn('/rom/os/sbin/gps-host', [], { stdio: 'ignore' });
 
 export {};

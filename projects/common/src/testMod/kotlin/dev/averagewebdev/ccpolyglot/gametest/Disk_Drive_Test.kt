@@ -131,7 +131,7 @@ class Disk_Drive_Test {
             assertEquals(null, getApi<FSAPI>().getDrive("mnt/disk"))
 
             // Nothing but the ROM is mounted inside /rom (#78), however the path is spelled.
-            for (path in listOf("rom", "rom/lang/js/lib/x", "ROM/lib/x", " rom/lang/js/lib/x", ".../rom/lang/js/lib/x", "ro:m/lib/x", "/Rom/Lib")) {
+            for (path in listOf("rom", "rom/lib/x", "ROM/lib/x", " rom/lib/x", ".../rom/lib/x", "ro:m/lib/x", "/Rom/Lib")) {
                 val error = runCatching { callPeripheral("right", "setMountPath", path) }.exceptionOrNull()
                 assertEquals(true, error?.message?.startsWith("Cannot mount a disk at /"), "$path: ${error?.message}")
             }

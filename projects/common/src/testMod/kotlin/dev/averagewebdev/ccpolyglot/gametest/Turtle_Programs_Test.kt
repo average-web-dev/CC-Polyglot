@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.Blocks
 import org.junit.jupiter.api.Assertions.assertEquals
 
 /**
- * The turtle programs of `/rom/lang/js/bin/turtle` (`go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`). The test
+ * The turtle programs of `/rom/bin/turtle` (`go`, `turn`, `refuel`, `tunnel`, `excavate`, `craft`, `dance`). The test
  * programs run them as a shell would and check the exit codes and messages, see `ts/computer/tests/turtle_programs_test.*.ts`;
  * these tests check what ended up in the world. Structure coordinates have the floor at y = 0, the world's at y = 1.
  */

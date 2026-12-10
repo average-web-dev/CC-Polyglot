@@ -139,7 +139,7 @@ class StdioLibraryTest {
         run("services.js");
     }
 
-    /** The small programs in /rom/lang/js/os/bin (#7). */
+    /** The small programs in /rom/os/bin (#7). */
     @Test
     void programs() {
         run("programs.js");
@@ -223,11 +223,7 @@ class StdioLibraryTest {
         run("game-date.js", x -> ((BasicEnvironment) x.getEnvironment().getComputerEnvironment()).setWorldTime(3, 18.5));
     }
 
-    /**
-     * man's pages come from the current language only (19.0b): a program's from its language, modules' from the main
-     * language, topics from MANPATH, also for {@code -k}; with a second language {@code lua} and a language-free page
-     * mounted into the ROM.
-     */
+    /** man's pages come from the directories on MANPATH, also for {@code -k}; with a second directory mounted. */
     @Test
     void man() {
         run("man.js", x -> x.addApi(new IComputerAPI() {
@@ -238,16 +234,11 @@ class StdioLibraryTest {
 
             @Override
             public void startup() {
-                var lua = new MemoryMount()
-                    .addFile("bin/hello.js", "")
-                    .addFile("man/hello.md", "# hello\n\nGreets in Lua.\n")
-                    .addFile("man/ls.md", "# ls\n\nLua's ls.\n")
-                    .addFile("man/lib/fs.md", "# fs\n\nFiles and directories, Lua's file system.\n");
-                var topics = new MemoryMount().addFile("topic.md", "# topic\n\nA language-free topic.\n");
+                var extra = new MemoryMount()
+                    .addFile("topic.md", "# topic\n\nA topic page.\n")
+                    .addFile("lib/extra.md", "# extra\n\nAn extra module page.\n");
                 try {
-                    var fs = x.getAPIEnvironment().getFileSystem();
-                    fs.mountRom("lua", "rom/lang/lua", lua);
-                    fs.mountRom("man", "rom/man", topics);
+                    x.getAPIEnvironment().getFileSystem().mount("extra", "extra/man", extra);
                 } catch (FileSystemException e) {
                     throw new IllegalStateException(e);
                 }

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `system` — the computer (ROM module /rom/lang/js/lib/system): everything of the native `internal/system` (id, label, clock,
+// `system` — the computer (ROM module /rom/lib/system): everything of the native `internal/system` (id, label, clock,
 // time, sleep, shutdown, timers, …) plus its running programs (#60).
 
 /** A running program, as system.processes() reports it (a snapshot). */
@@ -15,7 +15,7 @@ interface ProcessInfo {
     readonly pgid: number;
     /** Its session (a shell's, a service's, a program's on another TTY). */
     readonly sid: number;
-    /** Its arguments (process.argv): ['bash', '/rom/lang/js/os/bin/ls.js', …]. */
+    /** Its arguments (process.argv): ['bash', '/rom/os/bin/ls.js', …]. */
     readonly argv: readonly string[];
     /** Its working directory. */
     readonly cwd: string;

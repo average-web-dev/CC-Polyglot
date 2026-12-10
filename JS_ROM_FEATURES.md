@@ -15,26 +15,26 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 
 | Path | Contents |
 |---|---|
-| `lang/js/bios.ts` → `lang/js/bios.js` (mod data, not in `/rom`) | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/lang/js/os` |
-| `rom/lang/js/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
-| `rom/lang/js/os/bin/` | system programs (coreutils-like) |
-| `rom/lang/js/bin/` | bash and the editors |
-| `rom/lang/js/bin/turtle`, `rom/lang/js/bin/pocket`, `rom/lang/js/bin/command` | device programs, on `PATH` only on that device (planned) |
-| `rom/lang/js/games/` | games, on `PATH` |
-| `rom/lang/js/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here can require the native `internal/*` modules (#78): `internal/codec`, `internal/http` & co. are not reachable from programs, which use `TextEncoder` / `atob` / `fetch` / `WebSocket` / `audio/dfpwm` |
+| `lang/js/bios.ts` → `lang/js/bios.js` (mod data, not in `/rom`) | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/os` |
+| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
+| `rom/os/bin/` | system programs (coreutils-like) |
+| `rom/bin/` | bash and the editors |
+| `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
+| `rom/games/` | games, on `PATH` |
+| `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here can require the native `internal/*` modules (#78): `internal/codec`, `internal/http` & co. are not reachable from programs, which use `TextEncoder` / `atob` / `fetch` / `WebSocket` / `audio/dfpwm` |
 | `rom/services/` | system service units (read by init; none shipped yet) |
-| `rom/lang/js/man/` | the JS programs' and modules' man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3) |
-| `rom/man/` | language-free man pages (topics; none yet), first on `MANPATH`; `rom/motd.txt` the tips |
+| `rom/man/` | man pages, on `MANPATH`: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3) |
+| `rom/motd.txt` | the tips |
 | `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccPolyglot.commandManifest`) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
 ## Boot
 
 1. **bios**: resets the screen, shows the boot menu when a disk drive holds a disk with `boot.js`, sets
-   `require.paths` (`/rom/lang/js/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
-   requires `/rom/lang/js/os`.
-2. **init** (`rom/lang/js/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
-   (`[/rom/lang/js/bin/<device>:]/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/js/games`), runs a shell on every console that is shown and not used (`console_show` /
+   `require.paths` (`/rom/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
+   requires `/rom/os`.
+2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
+   (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
 3. Before the first shell, init starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
    (#68); a unit that fails is reported and never holds up the boot. `motd` is shown by the console login (M7).
@@ -138,7 +138,7 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 
 #### vi
 
-`/rom/lang/js/bin/vi.ts` (and `vim.ts`), the editor in `/rom/lang/js/lib/internal/vi/` (no terminal in it; tested by `stdio/vi.ts`).
+`/rom/bin/vi.ts` (and `vim.ts`), the editor in `/rom/lib/internal/vi/` (no terminal in it; tested by `stdio/vi.ts`).
 Event driven: stdin `'keydown'` / `'paste'` / `'mouse'` and stdout `'resize'`; the alternate screen, raw mode,
 bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: the job's end restores the TTY.
 
@@ -160,7 +160,7 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 - Insert mode: `Ctrl+W`, `Ctrl+U`, `Ctrl+Left / Right`. Mouse (`mouse=a`): click, drag, double / triple click,
   wheel; Shift+middle pastes.
 - Syntax highlighting (#10) on color screens: JavaScript, TypeScript, JSON, shell, Markdown, by extension or `#!`
-  line (`:set filetype=`, `:syntax on|off`). The tokenizer `/rom/lang/js/lib/internal/syntax/` works line by line
+  line (`:set filetype=`, `:syntax on|off`). The tokenizer `/rom/lib/internal/syntax/` works line by line
   with a state carried to the next line, re-scanning only changed lines; fixed colors (comments gray, strings red,
   constants magenta, keywords yellow, types green, regexes orange, the rest cyan). `edit` uses it too.
 - Completion (#10) in Insert mode: Ctrl+N / Ctrl+P (words of the text, nearest first; module names inside
@@ -171,7 +171,7 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 
 #### js
 
-Interactive JavaScript REPL like `node` without arguments (`/rom/lang/js/os/bin/js.ts`, evaluator `rom/lang/js/lib/internal/repl.ts`;
+Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`, evaluator `rom/lib/internal/repl.ts`;
 #3, #42). Prompt `> `, `... ` for unfinished input (open brackets, strings, templates, comments). Every input runs
 as the body of a `new Function` inside `with (scope)` (an async function when it has a top-level `await` or an
 `import` declaration), so any statement may block; top-level declarations are rewritten into the REPL's own scope
@@ -232,19 +232,19 @@ Acceptance criteria per milestone are in doc/history/JS_MIGRATION_HISTORY.md; ev
 
 #### M6 — devices (implemented)
 
-Programs of one kind of device live in `/rom/lang/js/bin/<device>` and are on `PATH` only there (`rom/lang/js/os/index.ts`: turtles
-`/rom/lang/js/bin/turtle`, command computers `/rom/lang/js/bin/command`); run by path elsewhere they refuse with
+Programs of one kind of device live in `/rom/bin/<device>` and are on `PATH` only there (`rom/os/index.ts`: turtles
+`/rom/bin/turtle`, command computers `/rom/bin/command`); run by path elsewhere they refuse with
 `<prog>: requires a turtle` (or `a command computer`), exit code 1. `--help` / `-h` as the first argument prints the usage (M7 replaces
-that with `usage` metadata); a wrong command line is exit code 2. Shared code: `/rom/lang/js/lib/internal/program.ts`
+that with `usage` metadata); a wrong command line is exit code 2. Shared code: `/rom/lib/internal/program.ts`
 (`fail`, `usageError`, `requireTurtle`, …), `internal/turtle_work.ts` (fuel from the inventory, `move` / `clear`
 that dig and fight, `Stop`), `internal/equip.ts`.
 
-- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]` (`/rom/lang/js/bin`, turtles and pocket
+- **`equip`** `[slot] [left|right|back]` / **`unequip`** `[left|right|back]` (`/rom/bin`, turtles and pocket
   computers): turtle: `equip` takes the item in `slot` (default: the selected one) and uses the free side, or asks
   `left|right` when both are free or taken; `unequip` takes the upgrade off the side that has one (asks when both
   do) into a free slot. Pocket computer: `equip` takes the first other upgrade from the player's inventory
   (`equipBack`), `unequip` removes it; no slot, only `back`.
-- Turtle (`/rom/lang/js/bin/turtle`):
+- Turtle (`/rom/bin/turtle`):
   - `go <dir> [n] …`: `forward back up down left right` (short `f b u d l r`); `left` / `right` turn on the spot.
     A blocked move stops with `go: forward: Movement obstructed (0 of 5 done)`.
   - `turn <left|right> [n]`.
@@ -284,7 +284,7 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
 - **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
-- Command computers (`/rom/lang/js/bin/command`): **`commands`** `[filter | path…]`, **`exec`** `<command…>` (prints the
+- Command computers (`/rom/bin/command`): **`commands`** `[filter | path…]`, **`exec`** `<command…>` (prints the
   output, exit code 1 when the command failed).
 - Energy helpers in `turtle` (and `turtle/promises`): `absorbUntil(side, amount)` (an integer 0 … 2³¹−1), `transferUntil`, `chargeToFull(side)`,
   `drainEmpty(side)`: loop the one-shot transfers until the amount moved or a transfer moves nothing (never hangs).
@@ -296,10 +296,8 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   `source`, `type`, `help`; completion from program metadata.
 - Job control (#59): `cmd &`, Ctrl+Z (stop), `jobs`, `fg [%n]`, `bg [%n]`, `wait`; `process.on('SIGTSTP' |
   'SIGCONT')`.
-- **`man`** `[-s 1|3] <name>` (paged; pages from the current language only. Section 1: program metadata +
-  `/rom/lang/<id>/man/<name>.md` of the program's language (the program PATH would run), other names (topics,
-  builtins) from the directories on `MANPATH`, `/rom/man:/rom/lang/js/man`; section 3: modules of the main language,
-  `/rom/lang/js/man/lib/<name>.md`; `man -k <word>` searches the same pages), **`help`** (the builtins; `help <builtin>`, else `man`).
+- **`man`** `[-s 1|3] <name>` (paged; pages from the directories on `MANPATH`, `/rom/man`. Section 1: program
+  metadata + `<dir>/<name>.md`; section 3: modules, `<dir>/lib/<name>.md`; `man -k <word>` searches the same pages), **`help`** (the builtins; `help <builtin>`, else `man`).
   Done (M7).
 - **`motd`**: `/etc/motd` (or a random tip from the ROM) shown when a console's shell starts (`motd.enabled`).
 - **`import`**: waits for files dropped onto the computer (`file_transfer`) and saves them in the working directory.
@@ -327,12 +325,12 @@ Done (#73). Filters read stdin without a file (or `-`) and pass it on as it arri
   Implemented as `Audio` over all speakers (or `--speaker` ones), ended by Ctrl+C. `speaker list` lists the speakers.
 - **`dj`** `play [drive]`, `stop [drive]`: music discs in disk drives (no drive named: the only one with a disc / every drive).
 
-#### M10 — games (`/rom/lang/js/games`)
+#### M10 — games (`/rom/games`)
 
 `hello`, `paint` (`.nfp`, mouse, palette, save), `worm` (snake), `falling` (falling-block puzzle). Original
 implementations in the spirit of CC's programs, colour terminals; they adapt to the terminal size.
-Implemented: rules are pure modules in `rom/lang/js/lib/internal/games/` (`worm`, `falling`, `paint`; `canvas` = row-diffing blit
-buffer, `app` = argument check, alternate screen, quit/direction keys); the programs in `rom/lang/js/games/` are event driven
+Implemented: rules are pure modules in `rom/lib/internal/games/` (`worm`, `falling`, `paint`; `canvas` = row-diffing blit
+buffer, `app` = argument check, alternate screen, quit/direction keys); the programs in `rom/games/` are event driven
 (stdin `'keydown'` / `'mouse'`, stdout `'resize'`, a 50 ms `setInterval`). Keys: `q` / Ctrl+C quit (`paint` warns about
 unsaved changes on `q`), `p` pauses, arrows / WASD / hjkl move. `paint [file.nfp]`: mouse left draws, right erases,
 palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / redo, `s` save, `o` open, `v` pen down.
@@ -341,7 +339,7 @@ palette click; `p l b r g e` tools, `0-9` `[` `]` colours, `u` / Ctrl+Y undo / r
 
 ## Config keys
 
-Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `motd.enabled` (`rom/lang/js/lib/internal/shell/settings.ts`), `edit.tabSize`, `net.*`, `gps.*`.
+Defined with `config.define` in the module that uses them (`config` program: `config list`). Done: `bash.*`, `motd.enabled` (`rom/lib/internal/shell/settings.ts`), `edit.tabSize`, `net.*`, `gps.*`.
 
 | Key | Type | Default | Used by |
 |---|---|---|---|

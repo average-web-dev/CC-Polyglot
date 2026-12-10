@@ -5,7 +5,7 @@
 // Computer 5, on the other wired network: collects what it hears and tells whoever asks with 'relayed'.
 import * as dgram from 'dgram';
 
-(require('/rom/lang/js/lib/internal/netd') as { start(): void }).start();
+(require('/rom/lib/internal/netd') as { start(): void }).start();
 
 let heard: string[] = [];
 let socket = dgram.createSocket('udp4');

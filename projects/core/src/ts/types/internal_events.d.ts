@@ -42,7 +42,7 @@ interface EventsAPIPromises extends Omit<EventsAPI, 'emit'> {
     emit<E extends string>(event: E extends keyof EventMap | keyof CustomEventMap ? never : E, ...args: any[]): Promise<boolean>;
 }
 
-/** Meant for ROM library code (`/rom/lang/js/lib`); programs use the public module around it. */
+/** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
 declare function require(id: "internal/events"): EventsAPI;
 declare module "internal/events" { const events: EventsAPI; export = events; }
 declare function require(id: "internal/events/promises"): EventsAPIPromises;

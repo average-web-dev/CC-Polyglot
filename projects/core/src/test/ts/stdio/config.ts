@@ -13,8 +13,8 @@ import { spawn, spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-// The programs need `env` (bash) from /rom/lang/js/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+// The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 function throwsCode(fn: () => void, code: string, message: string): void {
     try { fn(); } catch (error: any) { eq(error.code, code, message + ': code'); return; }
@@ -128,7 +128,7 @@ function succeeds(result: { status: number | null; err: string }): void {
 }
 
 function program(...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/os/bin/config', args, { stdio: 'pipe', cwd: '/' });
+    let result = spawnSync('/rom/os/bin/config', args, { stdio: 'pipe', cwd: '/' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 succeeds(program('set', 'demo.timeout', '8'));
@@ -288,12 +288,12 @@ eq(fs.existsSync('/etc/later.json'), false);
 // bash: aliases only in the interactive shell
 let setAlias = program('set', 'bash.aliases', '{"say":"echo"}');
 eq(setAlias.status, 0, setAlias.err);
-let viaC = spawnSync('/rom/lang/js/bin/bash', ['-c', 'say hi'], { stdio: 'pipe' });
+let viaC = spawnSync('/rom/bin/bash', ['-c', 'say hi'], { stdio: 'pipe' });
 assert(viaC.stderr.indexOf('bash: say: command not found') >= 0, 'bash -c does not expand aliases: ' + viaC.stderr);
 program('unset', 'bash.aliases');
 
 // The shell survives an unreadable configuration file: defaults and one warning
 fs.mkdirSync('/etc/bash.json');
-let warned = spawnSync('/rom/lang/js/bin/bash', ['-c', 'echo ok'], { stdio: 'pipe' });
+let warned = spawnSync('/rom/bin/bash', ['-c', 'echo ok'], { stdio: 'pipe' });
 eq(warned.stdout, 'ok\n');
 fs.rmSync('/etc/bash.json', { recursive: true });

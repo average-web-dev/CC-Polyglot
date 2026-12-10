@@ -11,11 +11,11 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-// bash needs `env` and `util` from /rom/lang/js/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+// bash needs `env` and `util` from /rom/lib, which the test bios does not put on require.paths.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
-const syntax = require('/rom/lang/js/lib/internal/shell/syntax') as any;
-const metadata = require('/rom/lang/js/lib/internal/shell/metadata') as any;
+const syntax = require('/rom/lib/internal/shell/syntax') as any;
+const metadata = require('/rom/lib/internal/shell/metadata') as any;
 
 fs.mkdirSync('/work', { recursive: true });
 fs.writeFileSync('/work/a.txt', 'a');
@@ -24,7 +24,7 @@ fs.writeFileSync('/work/argv.js', 'console.log(JSON.stringify(process.argv.slice
 
 /** `bash -c line args…` in /work: its status and output. */
 function bash(line: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/bin/bash', ['-c', line, ...args], { stdio: 'pipe', cwd: '/work' });
+    let result = spawnSync('/rom/bin/bash', ['-c', line, ...args], { stdio: 'pipe', cwd: '/work' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -77,11 +77,11 @@ eq(killed.out, 'next 143\n');
 
 // ── Options after a script's name are its own (finding 7) ──────────────────────────────────────────────────────────
 fs.writeFileSync('/work/s.sh', 'echo "$0" "$@"\n');
-let script = spawnSync('/rom/lang/js/bin/bash', ['s.sh', '-v', '--flag'], { stdio: 'pipe', cwd: '/work' });
+let script = spawnSync('/rom/bin/bash', ['s.sh', '-v', '--flag'], { stdio: 'pipe', cwd: '/work' });
 eq(script.stdout, 's.sh -v --flag\n');
 eq(bash('source s.sh --flag x').out, 'bash --flag x\n');
 eq(bash('. s.sh -n').out, 'bash -n\n');
-let monitor = (require('/rom/lang/js/os/bin/monitor') as any).command.tryParse(['right', 'ls', '-l', '--all']);
+let monitor = (require('/rom/os/bin/monitor') as any).command.tryParse(['right', 'ls', '-l', '--all']);
 eq(monitor.ok, true);
 eq(JSON.stringify(monitor.args.positionals.args), '["-l","--all"]');
 
@@ -101,18 +101,18 @@ assert(background.endsWith('ok zero p1\n'), background);
 eq(bash('exit -1').status, 255, 'a negative number is a positional');
 eq(bash('OLDPWD=/nope; cd -').out, '', 'cd - prints nothing before it fails');
 fs.mkdirSync('/work/tree/sub', { recursive: true });
-eq(spawnSync('/rom/lang/js/os/bin/cp', ['-R', 'tree', 'tree2'], { stdio: 'pipe', cwd: '/work' }).status, 0);
+eq(spawnSync('/rom/os/bin/cp', ['-R', 'tree', 'tree2'], { stdio: 'pipe', cwd: '/work' }).status, 0);
 eq(fs.existsSync('/work/tree2/sub'), true);
-eq(spawnSync('/rom/lang/js/os/bin/rm', ['-Rf', 'tree2'], { stdio: 'pipe', cwd: '/work' }).status, 0);
+eq(spawnSync('/rom/os/bin/rm', ['-Rf', 'tree2'], { stdio: 'pipe', cwd: '/work' }).status, 0);
 eq(fs.existsSync('/work/tree2'), false);
-eq(spawnSync('/rom/lang/js/os/bin/rm', ['-f'], { stdio: 'pipe' }).status, 0, 'rm -f without operands');
-eq(spawnSync('/rom/lang/js/os/bin/rm', [], { stdio: 'pipe' }).status, 2);
+eq(spawnSync('/rom/os/bin/rm', ['-f'], { stdio: 'pipe' }).status, 0, 'rm -f without operands');
+eq(spawnSync('/rom/os/bin/rm', [], { stdio: 'pipe' }).status, 2);
 eq(bash('echo hi | grep h - a.txt').out, '(standard input):hi\n');
 
 // ── Every ROM program has command metadata with --help and completion (#79) ────────────────────────────────────────
 let manifest = metadata.manifestEntries();
 let checked = 0;
-for (let dir of ['/rom/lang/js/os/bin', '/rom/lang/js/os/sbin', '/rom/lang/js/bin', '/rom/lang/js/bin/turtle', '/rom/lang/js/bin/command', '/rom/lang/js/games']) {
+for (let dir of ['/rom/os/bin', '/rom/os/sbin', '/rom/bin', '/rom/bin/turtle', '/rom/bin/command', '/rom/games']) {
     for (let entry of fs.readdirSync(dir)) {
         let path = `${dir}/${entry}`;
         if (!entry.endsWith('.js') || fs.statSync(path).isDirectory()) continue;

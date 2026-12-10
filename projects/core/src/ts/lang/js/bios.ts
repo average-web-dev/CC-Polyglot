@@ -6,25 +6,25 @@
 // Responsibilities (in order):
 //   1. Install the Node-style globals `process` and `console` (and with them the computer's TTY)
 //   2. Terminal reset
-//   3. Set require.paths so /rom/lang/js/lib and /rom/lang/js/bin are resolvable
+//   3. Set require.paths so /rom/lib and /rom/bin are resolvable
 //   4. Discover alternate boot entries (disk drives, local /boot.js)
 //   5. If only the default OS → boot it directly (synchronous)
 //   6. If alternates exist → register async GRUB-style selection menu,
 //      boot happens when the user picks an entry or the countdown expires
 //
 // Everything after the handoff (PATH, aliases, startup scripts, shell) is
-// the OS layer's job (/rom/lang/js/os/index.ts).
+// the OS layer's job (/rom/os/index.ts).
 //
 // The bios runs in the global scope, so everything lives in a function: the only globals it leaves behind are
 // `process` and `console` (plus the engine's `require`), like Node.
 
-// Must come first: loading `process` takes over the screen (the computer's TTY, see /rom/lang/js/lib/internal/tty.ts).
-require('/rom/lang/js/lib/internal/globals');
+// Must come first: loading `process` takes over the screen (the computer's TTY, see /rom/lib/internal/tty.ts).
+require('/rom/lib/internal/globals');
 
 (function (){
-  const { Term, ColorIndex } = require('/rom/lang/js/lib/term') as typeof import('/rom/lang/js/lib/term');
+  const { Term, ColorIndex } = require('/rom/lib/term') as typeof import('/rom/lib/term');
   const term   = new Term();
-  const Key    = (require('/rom/lang/js/lib/tty') as typeof import('/rom/lang/js/lib/tty')).Key;
+  const Key    = (require('/rom/lib/tty') as typeof import('/rom/lib/tty')).Key;
   const fs     = require('fs');
   const system = require('system');
   const peripheral = require('peripheral');
@@ -55,7 +55,7 @@ require('/rom/lang/js/lib/internal/globals');
   function discoverBootEntries(): BootEntry[] {
       const entries: BootEntry[] = [];
 
-      entries.push({ label: "CC: Polyglot", detail: "/rom/lang/js/os/index", path: "/rom/lang/js/os/index" });
+      entries.push({ label: "CC: Polyglot", detail: "/rom/os/index", path: "/rom/os/index" });
 
       if (fs.existsSync(LOCAL_BOOT_FILE)) {
           entries.push({
@@ -206,7 +206,7 @@ require('/rom/lang/js/lib/internal/globals');
   term.clear();
   term.setCursorPos({ x: 0, y: 0 });
 
-  require.paths = ["/rom/lang/js/lib", "/rom/lang/js/bin"];
+  require.paths = ["/rom/lib", "/rom/bin"];
 
   const bootEntries = discoverBootEntries();
 

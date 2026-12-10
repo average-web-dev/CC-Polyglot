@@ -65,7 +65,7 @@ The sources use ES module syntax, as in modern Node code:
 ```ts
 import fs from 'fs';                            // a native module (also `import * as fs`, `import { readFileSync }`)
 import { format } from 'util';                  // a ROM library
-import * as tty from '/rom/lang/js/lib/internal/tty';   // ROM-internal modules by path
+import * as tty from '/rom/lib/internal/tty';   // ROM-internal modules by path
 
 export function main(args: string[], cwd: string): void { /* … */ }   // a program for bash
 ```

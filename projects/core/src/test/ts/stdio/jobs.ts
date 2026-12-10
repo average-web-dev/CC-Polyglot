@@ -13,7 +13,7 @@ import { TTY } from 'tty';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 async function waitExit(child: ChildProcess): Promise<[number | null, string | null]> {
     return new Promise<[number | null, string | null]>((resolve) => {
@@ -193,7 +193,7 @@ await waitExit(starter);
 
 // ── TTY sessions ─────────────────────────────────────────────────────────────────
 
-const internalTty = require('/rom/lang/js/lib/internal/tty') as { foreground(tty: TTY): number | undefined };
+const internalTty = require('/rom/lib/internal/tty') as { foreground(tty: TTY): number | undefined };
 let vt = new TTY(20, 5);
 let firstOnTty = spawn('/jobs/sleeper.js', [], { stdio: vt });
 await prelude.sleep(1);

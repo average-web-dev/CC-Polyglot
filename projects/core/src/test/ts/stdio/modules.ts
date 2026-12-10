@@ -201,18 +201,18 @@ for (const name of natives) {
     for (const [how, globalRequire] of globalRequires) eq(globalRequire(name) === require(name), true, how + ' require ' + name);
 }
 // A ROM library module runs afresh for require.uncached like any other module.
-eq(require.uncached('/rom/lang/js/lib/path') === require('path'), false, 'uncached ROM library module');
-// The ROM's JS helpers under /rom/lang/js/lib/internal are plain modules: programs may require them by path or, with /rom/lang/js/lib
+eq(require.uncached('/rom/lib/path') === require('path'), false, 'uncached ROM library module');
+// The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path or, with /rom/lib
 // on require.paths, by their bare name, as the ROM's programs do.
-const program = require('/rom/lang/js/lib/internal/program') as { keepAlive: unknown };
+const program = require('/rom/lib/internal/program') as { keepAlive: unknown };
 eq(typeof program.keepAlive, 'function', 'internal/program');
-require.paths.push('/rom/lang/js/lib');
+require.paths.push('/rom/lib');
 eq(require('internal/program'), program, 'internal/program by its bare name');
 require.paths.pop();
 // ROM code finds programs by absolute path, also on a relative PATH: a bare `internal/loop` would be the native module.
 fs.mkdirSync('/tmp/m1/internal', { recursive: true });
 fs.writeFileSync('/tmp/m1/internal/loop.js', 'exports.command = 1;');
-const paths = require('/rom/lang/js/lib/internal/path') as {
+const paths = require('/rom/lib/internal/path') as {
     findProgram(name: string, path?: string, cwd?: string): string | undefined;
     resolveProgram(program: string, cwd: string, path?: string): string;
 };

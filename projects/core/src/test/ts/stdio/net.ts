@@ -20,12 +20,12 @@ import * as rednetPromises from 'rednet/promises';
 const eq = prelude.eq, throws = prelude.throws;
 
 // ROM internals are required, not imported (an import would pull the ROM source into this program).
-const { hostname, setHostname } = require('/rom/lang/js/lib/internal/hostname') as any;
-const { solve, trilaterate } = require('/rom/lang/js/lib/internal/gps') as any;
-const { REDNET_PORT } = require('/rom/lang/js/lib/internal/rednet') as any;
-const net = require('/rom/lang/js/lib/internal/net') as any;
+const { hostname, setHostname } = require('/rom/lib/internal/hostname') as any;
+const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
+const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
+const net = require('/rom/lib/internal/net') as any;
 
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
@@ -273,7 +273,7 @@ eq(JSON.stringify(solve(computers.map((p) => fixAt(turtle, p)))), JSON.stringify
 eq(solve([...fixes.slice(0, 3), { p: hosts[3], d: fixes[3].d + 3 }]), 'inconsistent', 'a fourth host that does not fit');
 
 // ── chat rules ──
-const { Room } = require('/rom/lang/js/lib/internal/chat') as any;
+const { Room } = require('/rom/lib/internal/chat') as any;
 let room = new Room('lobby');
 const lines = (out: any[]) => out.map((o) => `${o.to}:${o.message.t === 'line' ? o.message.text : o.message.t + (o.message.text ? ' ' + o.message.text : '')}`);
 eq(lines(room.handle(1, { t: 'join', nick: 'ann' }, 0)).join('|'), '1:* you joined lobby: ann');
@@ -300,7 +300,7 @@ eq(lines(room.handle(5, { t: 'say', text: 'hi' }, 50)).join('|'), '5:error not j
 
 // ── programs ──
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -308,7 +308,7 @@ function run(name: string, ...args: string[]): { status: number | null; out: str
 // must not block in spawnSync meanwhile.
 function runAsync(name: string, ...args: string[]): Promise<{ status: number | null; out: string; err: string }> {
     return new Promise((resolve) => {
-        let child = spawn('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe' });
+        let child = spawn('/rom/os/bin/' + name, args, { stdio: 'pipe' });
         let out = '', err = '';
         child.stdout!.on('data', (chunk: string) => { out += chunk; });
         child.stderr!.on('data', (chunk: string) => { err += chunk; });
@@ -324,7 +324,7 @@ eq(run('hostname', 'not valid').status, 1);
 eq(run('hostname', '42').status, 1);
 eq(run('hostname', 'a', 'b').status, 2);
 
-(require('/rom/lang/js/lib/internal/netd') as { start(): void }).start();
+(require('/rom/lib/internal/netd') as { start(): void }).start();
 // The echo service ignores broadcasts and senders on well-known ports (two echo services must not answer each other).
 let probe = dgram.createSocket('udp4');
 let probed: unknown[] = [];
