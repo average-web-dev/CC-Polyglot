@@ -60,12 +60,6 @@ public class CCPolyglotTags {
         public static final TagKey<Item> DYEABLE = make("dyeable");
 
         /**
-         * Items with an item, fluid or energy capability which a turtle may equip although they stack: by default only
-         * items which do not stack are turtle equipment.
-         */
-        public static final TagKey<Item> TURTLE_EQUIPMENT = make("turtle_equipment");
-
-        /**
          * Items which are never turtle equipment, although they have an item, fluid or energy capability (buckets).
          */
         public static final TagKey<Item> TURTLE_EQUIPMENT_EXCLUDED = make("turtle_equipment_excluded");

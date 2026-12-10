@@ -631,8 +631,8 @@ it is the `compass` peripheral:
 
 ### `turtle_equipment` peripheral (#81, #86)
 
-An item that holds items, fluids or energy and does not stack (or is tagged `cc_polyglot:turtle_equipment`; never
-when tagged `cc_polyglot:turtle_equipment_excluded`, as the buckets are), equipped on a turtle's side with
+An item that holds items, fluids or energy (also from a stack: the turtle takes one; never when tagged
+`cc_polyglot:turtle_equipment_excluded`, as the buckets are), equipped on a turtle's side with
 `turtle.equipLeft()` / `equipRight()`, by the upgrade slots or by crafting. The upgrade keeps the whole item, so it
 comes back with what it holds. The device's primary type is `turtle_equipment`; its additional types are what the
 item holds, and it has those generic types' methods (`inventory`, `fluid_storage`, `energy_storage`: transfers with

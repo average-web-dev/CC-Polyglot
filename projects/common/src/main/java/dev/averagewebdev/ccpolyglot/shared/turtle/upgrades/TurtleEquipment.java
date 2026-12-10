@@ -80,17 +80,16 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     }
 
     /**
-     * Whether a turtle may equip an item: not when it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED
-     * excluded} (buckets), and only when it does not stack unless it is
-     * {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT included}: a stack of cells would split its contents.
+     * Whether a turtle may equip an item: any item with an item, fluid or energy capability, from a stack too (a
+     * turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded}
+     * (buckets).
      *
      * @param stack The item.
      * @return Whether it may be equipped.
      */
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        if (stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)) return false;
-        return stack.getMaxStackSize() == 1 || stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT);
+        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED);
     }
 
     @Override

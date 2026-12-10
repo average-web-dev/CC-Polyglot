@@ -1568,6 +1568,37 @@ class Turtle_Test {
     }
 
     /**
+     * A turtle equips one item of a stack of `cctest:energy_cell`s, which then keeps its own charge.
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Equip_from_stack(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            assertEquals(500, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel, "The energy after charging the cell")
+        }
+    }
+
+    /**
+     * Crafting a turtle with a stack of capability items equips a single one.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Equipment_crafted_from_stack(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val cell = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell"))
+            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val input = CraftingInput.of(2, 1, listOf(ItemStack(cell, 2), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+            val turtle = recipe.assemble(input, helper.level.registryAccess())
+            assertFalse(turtle.isEmpty, "A turtle with an energy cell")
+
+            val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
+            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment upgrade")
+            assertEquals(1, upgrade!!.getUpgradeItem().count, "One cell is equipped")
+        }
+    }
+
+    /**
      * An exception thrown by a turtle command surfaces as a JS error, rather than hanging the program (or crashing the
      * server).
      */

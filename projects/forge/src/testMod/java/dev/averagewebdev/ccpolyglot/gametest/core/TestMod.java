@@ -49,6 +49,8 @@ public class TestMod {
     }
 
     private static final DeferredItem<Item> BATTERY = ITEMS.registerSimpleItem("battery", new Item.Properties().stacksTo(1));
+    /** A battery that stacks, as some mods' energy items do. */
+    private static final DeferredItem<Item> ENERGY_CELL = ITEMS.registerSimpleItem("energy_cell", new Item.Properties());
 
     public TestMod(IEventBus modBus) {
         TestHooks.init();
@@ -57,7 +59,7 @@ public class TestMod {
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
             StorageTestCapabilities.register(e, STORAGE_TEST_ENTITY.get());
-            e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get());
+            e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get(), ENERGY_CELL.get());
         });
 
         var bus = NeoForge.EVENT_BUS;

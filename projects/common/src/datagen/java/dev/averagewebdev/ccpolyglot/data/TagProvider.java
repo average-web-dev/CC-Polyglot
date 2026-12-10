@@ -131,7 +131,6 @@ class TagProvider {
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
-        tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT);
 
         // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
         tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);

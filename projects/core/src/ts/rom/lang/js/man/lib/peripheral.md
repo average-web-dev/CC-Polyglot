@@ -57,9 +57,9 @@ the turtle itself. "Push" always moves out of the equipped item, "pull" into it.
 item only: a block's device cannot name it yet (a chest's `pushItems('turtle_equipment_0')` fails, the box's
 `pullItems('chest_0', …)` works).
 
-The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something and
-does not stack can be equipped; a datapack adds others with the item tag `cc_polyglot:turtle_equipment` or excludes
-them with `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something can be
+equipped, also from a stack (the turtle takes one item, with what it holds); a datapack excludes items with the item
+tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
 
 ### Items: a shulker box
 
