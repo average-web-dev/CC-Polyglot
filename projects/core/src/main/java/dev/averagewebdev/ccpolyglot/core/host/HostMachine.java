@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.host;
 
+import dev.averagewebdev.ccpolyglot.api.filesystem.MountConstants;
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
@@ -14,8 +15,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.KernelAPI;
+import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
+import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.kernel.ChildStatus;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.Message;
@@ -24,11 +28,14 @@ import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.kernel.Watchdog;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
+import dev.averagewebdev.ccpolyglot.core.machine.StartRequest;
+import dev.averagewebdev.ccpolyglot.core.machine.Stdio;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import org.jspecify.annotations.Nullable;
@@ -37,6 +44,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,6 +55,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -98,7 +107,9 @@ public final class HostMachine implements IMachine {
     private final MachineEnvironment environment;
     private final Kernel kernel;
     private final String bios;
+    /** The runtime of the main language, which the root runs; it and the other languages' by id. */
     private final LanguageRuntime runtime;
+    private final Map<String, LanguageRuntime> runtimes = new ConcurrentHashMap<>();
     private final String name;
     private final Map<String, IComputerAPI> apis = new HashMap<>();
     private final Watchdog watchdog;
@@ -160,7 +171,9 @@ public final class HostMachine implements IMachine {
         }
         apis.put(KernelAPI.NAME, new KernelAPI(this));
         // Made here, so that a language that cannot start fails in the factory.
-        runtime = kernel.languages().mainLanguage().create(environment);
+        var main = kernel.languages().mainLanguage();
+        runtime = main.create(environment);
+        runtimes.put(main.id(), runtime);
     }
 
     // ── IMachine ────────────────────────────────────────────────────────────────────
@@ -183,7 +196,7 @@ public final class HostMachine implements IMachine {
         if (!started) {
             started = true;
             HostWatchdog.register(this);
-            var root = new HostProcess(this, Kernel.ROOT, Kernel.ROOT, null, List.of("bios"), "/", Map.of(), rootSink(), rootSink());
+            var root = new HostProcess(this, runtime, Kernel.ROOT, Kernel.ROOT, null, List.of("bios"), "/", Map.of(), rootSink(), rootSink());
             locked(() -> processes.put(Kernel.ROOT, root));
             root.start();
         } else if (eventName != null) {
@@ -670,48 +683,83 @@ public final class HostMachine implements IMachine {
         }
     }
 
-    /**
-     * {@code spawn({ argv, cwd, session?, group?, pgid?, background? })} of {@code parent}: a child created in the
-     * kernel, not started yet ({@link #start}).
-     */
-    public ProcessInfo create(HostProcess parent, Kernel.Spawn request) {
-        var pid = kernel.spawn(parent.pid, request);
-        return Objects.requireNonNull(kernel.lookup(pid)).info();
+    @Override
+    public LanguageRuntime runtime(LanguageProvider language) throws MachineException {
+        var found = runtimes.get(language.id());
+        if (found != null) return found;
+        synchronized (runtimes) {
+            found = runtimes.get(language.id());
+            if (found == null) runtimes.put(language.id(), found = language.create(environment));
+            return found;
+        }
+    }
+
+    @Override
+    public @Nullable String firstLine(String path) {
+        var fileSystem = fileSystem();
+        if (fileSystem == null) return null;
+        try (var file = fileSystem.openForRead(path)) {
+            var buffer = ByteBuffer.allocate(FIRST_LINE);
+            var channel = file.get();
+            while (buffer.hasRemaining() && channel.read(buffer) > 0) {
+                // Read until the buffer is full or the file ends.
+            }
+            var text = new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
+            var end = text.indexOf('\n');
+            return end >= 0 ? text.substring(0, end) : text;
+        } catch (FileSystemException | IOException e) {
+            return null;
+        }
+    }
+
+    /** How much of a program {@link #firstLine} reads. */
+    private static final int FIRST_LINE = 256;
+
+    /** The host machine running the processes of {@code kernel}'s computer (for the runtimes on it). */
+    public static HostMachine of(Kernel kernel) {
+        if (kernel.machine() instanceof HostMachine machine) return machine;
+        throw new IllegalStateException("The computer does not run on a host machine");
     }
 
     /**
-     * Start the created process {@code pid}, which runs {@code program} (the runtime imports it). {@code data} is what
-     * it reads with {@code internal/kernel.startData()}.
+     * Start the process the kernel started for {@code request} ({@link Kernel#start(int, Kernel.Exec)}) on this machine:
+     * a thread of its own and a guest of {@code language}, which runs {@code main} (the program, or a launcher of the
+     * language that runs it).
      */
-    public void start(HostProcess caller, int pid, String program, Map<String, String> environment, ScriptValue data,
-               HostProcess.Sink out, HostProcess.Sink err) throws ScriptException {
-        var created = kernel.lookup(pid);
-        if (created == null || kernel.process(pid) != null) {
-            throw new ScriptException("start ESRCH: no such process waiting to start", Map.of("code", "ESRCH"));
-        }
-        if (!kernel.mayControl(caller.pid, pid)) {
-            throw new ScriptException("EPERM: operation not permitted, internal/kernel.start", Map.of("code", "EPERM"));
-        }
-        if (withLock(() -> processes.size()) >= CoreConfig.maxProcesses) {
-            kernel.exit(pid);
-            throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
-        }
-        kernel.start(pid);
-        var process = new HostProcess(this, pid, created.ppid(), program, created.argv(), created.cwd(), environment, out, err, data);
+    public ProcessRuntime start(StartRequest request, LanguageRuntime language, String main) {
+        var pid = request.pid();
+        var created = Objects.requireNonNull(kernel.process(pid), "the kernel has not started the process");
+        var process = new HostProcess(this, language, pid, created.ppid(), main, request.argv(), request.cwd(),
+            request.environment(), sink(pid, request.stdout(), false), sink(pid, request.stderr(), true));
         locked(() -> processes.put(pid, process));
         process.start();
+        return process;
     }
 
-    /** Start {@code program} as a new process, a child of {@code parent} (create and start in one). */
-    public int spawn(HostProcess parent, String program, List<String> argv, String cwd, Map<String, String> environment,
-              boolean newSession, boolean group, @Nullable Integer pgid,
-              HostProcess.Sink out, HostProcess.Sink err) throws ScriptException {
-        if (withLock(() -> processes.size()) >= CoreConfig.maxProcesses) {
-            throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
+    /** Where the runtime itself writes a process's output or errors (its program has streams of its own). */
+    private HostProcess.Sink sink(int pid, Stdio stream, boolean error) {
+        return switch (stream) {
+            case Stdio.Tty tty -> kernel.stream(pid, tty) instanceof TtyHandle handle
+                ? sink(error ? handle.getStderr() : handle.getStdout()) : HostProcess.Sink.NONE;
+            case Stdio.Pipe pipe -> kernel.stream(pid, pipe) instanceof PipeHandle handle ? sink(handle) : HostProcess.Sink.NONE;
+            case Stdio.File file when file.mode() != Stdio.FileMode.READ -> text -> append(file.path(), text);
+            default -> HostProcess.Sink.NONE;
+        };
+    }
+
+    /** A full pipe would block: the text is dropped instead (the programs' own streams have back-pressure). */
+    private static HostProcess.Sink sink(PipeHandle pipe) {
+        return pipe::write;
+    }
+
+    private void append(String path, String text) {
+        var fileSystem = fileSystem();
+        if (fileSystem == null) return;
+        try (var file = fileSystem.openForWrite(path, MountConstants.APPEND_OPTIONS)) {
+            file.get().write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (FileSystemException | IOException e) {
+            LOG.debug("Writing to {} failed", path, e);
         }
-        var pid = kernel.spawn(parent.pid, new Kernel.Spawn(argv, cwd, newSession, null, group, pgid, null));
-        start(parent, pid, program, environment, Absent.INSTANCE, out, err);
-        return pid;
     }
 
     /** The events the machine emits itself, to every process listening. */
@@ -923,11 +971,6 @@ public final class HostMachine implements IMachine {
 
     public String name() {
         return name;
-    }
-
-    /** The guest (the language binding) of a new process. */
-    Guest newGuest(HostProcess process) {
-        return runtime.newGuest(process);
     }
 
     public String bios() {

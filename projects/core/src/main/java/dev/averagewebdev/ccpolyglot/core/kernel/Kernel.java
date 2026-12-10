@@ -4,19 +4,34 @@
 
 package dev.averagewebdev.ccpolyglot.core.kernel;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
+import dev.averagewebdev.ccpolyglot.core.machine.ExecFormatException;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRegistry;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
+import dev.averagewebdev.ccpolyglot.core.machine.ResourceLimits;
+import dev.averagewebdev.ccpolyglot.core.machine.StartRequest;
+import dev.averagewebdev.ccpolyglot.core.machine.Stdio;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntSupplier;
+import java.util.regex.Pattern;
 
 /**
  * The kernel of one computer (Phase 18.1): it owns the process model — the process table, sessions and process
@@ -36,6 +51,8 @@ import java.util.function.IntSupplier;
  * {@link ProcessRuntime} only records what to do and wakes threads, so it never waits under it.
  */
 public final class Kernel {
+    private static final Logger LOG = LoggerFactory.getLogger(Kernel.class);
+
     /** The root process: the init of the OS. It cannot be signalled. */
     public static final int ROOT = 0;
 
@@ -74,6 +91,37 @@ public final class Kernel {
     ) {
     }
 
+    /**
+     * What a created process runs (see {@link #start(int, Exec)}).
+     *
+     * @param program     The program's absolute path; the {@linkplain #languages() registry} picks its runtime.
+     * @param argv        Its command line, or {@code null} to keep the one it was {@linkplain #spawn created} with.
+     * @param cwd         Its working directory, or {@code null} to keep it.
+     * @param environment Its environment variables.
+     * @param stdin       What it reads its input from.
+     * @param stdout      Where its output goes.
+     * @param stderr      Where its errors go.
+     * @param data        What its parent hands it beyond that, opaque to the kernel (only a runtime of the parent's
+     *                    language reads it); {@link Absent} if nothing.
+     * @param streams     The native objects behind the TTYs and pipes among the streams (a runtime's handles), by
+     *                    descriptor: the kernel keeps them while a process uses them ({@link #stream}).
+     */
+    public record Exec(
+        String program, @Nullable List<String> argv, @Nullable String cwd, Map<String, String> environment,
+        Stdio stdin, Stdio stdout, Stdio stderr, ScriptValue data, Map<Stdio, Object> streams
+    ) {
+        public Exec {
+            environment = Map.copyOf(environment);
+            streams = Map.copyOf(streams);
+        }
+
+        /** Run {@code program} with the streams of nothing ({@link Stdio.None}), and no data. */
+        public static Exec of(String program) {
+            var none = new Stdio.None();
+            return new Exec(program, null, null, Map.of(), none, none, none, Absent.INSTANCE, Map.of());
+        }
+    }
+
     private final IntSupplier visibleTty;
     private final KernelProcess root;
     /** The running processes (the root included), in pid order. */
@@ -93,6 +141,8 @@ public final class Kernel {
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
     private @Nullable LanguageRegistry languages;
+    /** The native objects behind the streams of the processes (TTY and pipe handles), while one uses them. */
+    private final Map<Stdio, Object> streams = new HashMap<>();
 
     /** A kernel without a screen (tests): TTY 0 means no TTY. */
     public Kernel() {
@@ -114,6 +164,11 @@ public final class Kernel {
     /** Host the computer's processes on {@code machine}: the kernel passes events on to it from now on. */
     public void boot(IMachine machine) {
         this.machine = machine;
+    }
+
+    /** The machine hosting the computer's processes ({@link #boot}), or {@code null} before it booted. */
+    public @Nullable IMachine machine() {
+        return machine;
     }
 
     /** Deliver an event (or, with {@code null}, start the machine). The machine routes input through {@link #routeInput}. */
@@ -259,6 +314,17 @@ public final class Kernel {
 
     /** Create a process (not started yet) as a child of {@code parentPid}: by default in its group, session and TTY. */
     public synchronized int spawn(int parentPid, Spawn request) {
+        return spawn(parentPid, request, null);
+    }
+
+    /**
+     * {@link #spawn(int, Spawn)}, with the native object behind the new session's TTY ({@link Spawn#tty()}), which its
+     * processes get from {@link #stream}.
+     */
+    public synchronized int spawn(int parentPid, Spawn request, @Nullable Object ttyStream) {
+        if (request.newSession() && request.tty() != null && ttyStream != null) {
+            streams.putIfAbsent(new Stdio.Tty(request.tty()), ttyStream);
+        }
         var parent = table.getOrDefault(parentPid, root);
         var pid = nextPid++;
         var tty = parent.tty();
@@ -284,6 +350,100 @@ public final class Kernel {
             System.currentTimeMillis());
         created.put(pid, process);
         return pid;
+    }
+
+    /**
+     * Start the created process {@code pid}: the {@linkplain #languages() registry} picks the runtime of
+     * {@link Exec#program()} (from its path and first line, which the {@linkplain IMachine#firstLine machine} reads),
+     * the process enters the table, and the runtime {@linkplain LanguageRuntime#start starts} it. A process that cannot
+     * start is discarded (or, when its runtime failed, ends with {@value #FAILED_START}).
+     *
+     * @return Its runtime.
+     * @throws ScriptException {@code ESRCH} when no process {@code pid} waits to start, {@code ENOEXEC} when the
+     *                         program is in no language that can run it, {@code EAGAIN} when the computer runs as many
+     *                         processes as it may, or the runtime's failure.
+     */
+    public ProcessRuntime start(int pid, Exec exec) throws ScriptException {
+        var machine = this.machine;
+        if (machine == null) throw new IllegalStateException("The kernel has not booted");
+        synchronized (this) {
+            if (!created.containsKey(pid)) throw noProcess();
+        }
+        // Computer paths may lack the leading slash; a runtime gets the program's absolute path.
+        var program = "/" + LEADING_SLASHES.matcher(exec.program()).replaceFirst("");
+
+        LanguageRuntime runtime;
+        try {
+            runtime = machine.runtime(languages().resolve(program, machine.firstLine(program)));
+        } catch (ExecFormatException e) {
+            exit(pid);
+            throw ScriptError.of(ScriptError.Kind.UNSUPPORTED, "ENOEXEC", Objects.requireNonNull(e.getMessage()))
+                .withField("path", new Text(e.path())).exception();
+        } catch (MachineException e) {
+            exit(pid);
+            throw ScriptError.of(ScriptError.Kind.STATE, Objects.requireNonNull(e.getMessage())).exception();
+        }
+
+        var limits = ResourceLimits.fromConfig();
+        KernelProcess process;
+        synchronized (this) {
+            process = created.get(pid);
+            if (process == null) throw noProcess();
+            if (table.size() >= limits.maxProcesses()) {
+                exit(pid);
+                throw ScriptError.of(ScriptError.Kind.LIMIT, "EAGAIN", "spawn EAGAIN: too many processes").exception();
+            }
+            if (exec.argv() != null) process.setArgv(exec.argv());
+            if (exec.cwd() != null) process.setCwd(exec.cwd());
+            process.setExec(exec);
+            for (var stream : exec.streams().entrySet()) streams.putIfAbsent(stream.getKey(), stream.getValue());
+            start(pid);
+        }
+
+        var request = new StartRequest(
+            pid, program, process.argv(), process.cwd(), exec.environment(),
+            exec.stdin(), exec.stdout(), exec.stderr(), exec.data(), limits
+        );
+        try {
+            return runtime.start(request);
+        } catch (MachineException | RuntimeException e) {
+            exited(pid, FAILED_START, null);
+            if (e instanceof RuntimeException) LOG.error("Starting process {} failed", pid, e);
+            throw ScriptError.of(ScriptError.Kind.STATE, e instanceof MachineException ? Objects.requireNonNull(e.getMessage())
+                : "The process could not be started").exception();
+        }
+    }
+
+    private static final Pattern LEADING_SLASHES = Pattern.compile("^/+");
+
+    /** The exit code of a process whose runtime failed to start it (as a shell's for a program it cannot execute). */
+    public static final int FAILED_START = 126;
+
+    private static ScriptException noProcess() {
+        return ScriptError.of(ScriptError.Kind.NOT_FOUND, "ESRCH", "start ESRCH: no such process waiting to start").exception();
+    }
+
+    /**
+     * The native object behind {@code stream} (a TTY or pipe handle of a runtime), if the process {@code pid} uses it:
+     * as one of its standard streams or as its controlling TTY ({@link Stdio.Tty}). A process reaches only its own
+     * streams.
+     */
+    public synchronized @Nullable Object stream(int pid, Stdio stream) {
+        var process = table.get(pid);
+        if (process == null) process = created.get(pid);
+        if (process == null) return null;
+        var used = new HashSet<Stdio>();
+        process.collectStreams(used);
+        return used.contains(stream) ? streams.get(stream) : null;
+    }
+
+    /** Forget the native streams no process uses any more. */
+    private void collectStreams() {
+        if (streams.isEmpty()) return;
+        var used = new HashSet<Stdio>();
+        for (var process : table.values()) process.collectStreams(used);
+        for (var process : created.values()) process.collectStreams(used);
+        streams.keySet().retainAll(used);
     }
 
     /** The process is starting: it is in the table from now on, and uses its TTY. */
@@ -369,9 +529,11 @@ public final class Kernel {
             var discarded = created.remove(pid);
             var tty = discarded == null ? null : discarded.tty();
             if (tty != null && control.get(tty) instanceof TtyControl state && state.session == pid) control.remove(tty);
+            collectStreams();
             return -1;
         }
         process.markEnded();
+        collectStreams();
         for (var watcher : watchers) watcher.ended(pid);
         var tty = process.tty();
         if (tty == null) return -1;

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.kernel;
 
+import dev.averagewebdev.ccpolyglot.core.machine.Stdio;
 import org.jspecify.annotations.Nullable;
 
 import java.util.EnumSet;
@@ -15,6 +16,8 @@ import java.util.Set;
  * of the OS). Its own state in its language (streams, listeners) lives in its runtime; this is what the kernel decides with.
  */
 public final class KernelProcess {
+    private static final Stdio NONE = new Stdio.None();
+
     private final int pid;
     private final int ppid;
     private final int pgid;
@@ -35,6 +38,10 @@ public final class KernelProcess {
     private @Nullable Integer exitCode;
     private @Nullable Signal exitSignal;
     private final Inbox inbox = new Inbox();
+    private Stdio stdin = NONE;
+    private Stdio stdout = NONE;
+    private Stdio stderr = NONE;
+    private Kernel.@Nullable Exec exec;
 
     KernelProcess(int pid, int ppid, int pgid, int sid, @Nullable Integer tty, List<String> argv, String cwd,
                   boolean background, long startTime) {
@@ -134,6 +141,26 @@ public final class KernelProcess {
         return inbox;
     }
 
+    /** What it reads its input from ({@link Stdio.None} for the root and before it started). */
+    public Stdio stdin() {
+        return stdin;
+    }
+
+    /** Where its output goes. */
+    public Stdio stdout() {
+        return stdout;
+    }
+
+    /** Where its errors go. */
+    public Stdio stderr() {
+        return stderr;
+    }
+
+    /** What it was started with ({@link Kernel#start(int, Kernel.Exec)}), or {@code null} (the root, not started). */
+    public Kernel.@Nullable Exec exec() {
+        return exec;
+    }
+
     /** Its runtime, once it {@linkplain Kernel#attach attached}. */
     public @Nullable ProcessRuntime runtime() {
         return runtime;
@@ -157,6 +184,21 @@ public final class KernelProcess {
 
     void setStopped(boolean stopped) {
         this.stopped = stopped;
+    }
+
+    void setExec(Kernel.Exec exec) {
+        this.exec = exec;
+        stdin = exec.stdin();
+        stdout = exec.stdout();
+        stderr = exec.stderr();
+    }
+
+    /** The streams it uses: its standard streams and its controlling TTY. */
+    void collectStreams(Set<Stdio> used) {
+        used.add(stdin);
+        used.add(stdout);
+        used.add(stderr);
+        if (tty != null) used.add(new Stdio.Tty(tty));
     }
 
     void markStarted() {

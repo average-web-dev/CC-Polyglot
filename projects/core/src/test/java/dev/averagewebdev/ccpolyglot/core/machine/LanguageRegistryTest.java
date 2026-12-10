@@ -31,12 +31,12 @@ class LanguageRegistryTest {
         return new LanguageRegistry(List.of(JS, LUA), "js");
     }
 
-    private static String resolve(String path, @Nullable String firstLine) {
+    private static String resolve(String path, @Nullable String firstLine) throws ExecFormatException {
         return registry().resolve(path, firstLine).id();
     }
 
     @Test
-    void extension() {
+    void extension() throws ExecFormatException {
         assertEquals("lua", resolve("/bin/tool.lua", null));
         assertEquals("js", resolve("/bin/tool.mjs", null));
         assertEquals("js", resolve("/bin/tool.cjs", "console.log(1)"));
@@ -44,7 +44,7 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void extensionIsCaseSensitive() {
+    void extensionIsCaseSensitive() throws ExecFormatException {
         var registry = new LanguageRegistry(List.of(JS, LUA), "lua");
         assertEquals("lua", registry.resolve("/tool.JS", null).id());
     }
@@ -61,12 +61,12 @@ class LanguageRegistryTest {
         "#!lua5.2 -x",
         "#!/usr/bin/env lua\nprint('more lines are ignored')",
     })
-    void shebangForms(String line) {
+    void shebangForms(String line) throws ExecFormatException {
         assertEquals("lua", resolve("/bin/tool", line));
     }
 
     @Test
-    void shebangOverExtension() {
+    void shebangOverExtension() throws ExecFormatException {
         assertEquals("lua", resolve("/bin/tool.js", "#!/usr/bin/env lua"));
         assertEquals("js", resolve("/bin/tool.lua", "#!/usr/bin/env node"));
     }
@@ -81,17 +81,22 @@ class LanguageRegistryTest {
         "#!/bin/bash",
         "#!/rom/bin/turtle/go",
         "#!/usr/local/bin/lua",
-        "# !/usr/bin/env lua",
-        " #!/usr/bin/env lua",
-        "// #!/usr/bin/env lua",
     })
-    void unknownShebangFallsBackToExtension(String line) {
+    void unknownShebangCannotRun(String line) throws ExecFormatException {
+        var error = assertThrows(ExecFormatException.class, () -> resolve("/bin/tool.js", line));
+        assertEquals("/bin/tool.js", error.path());
+        assertThrows(ExecFormatException.class, () -> resolve("/bin/tool.lua", line + "\nprint(1)"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "# !/usr/bin/env lua", " #!/usr/bin/env lua", "// #!/usr/bin/env lua" })
+    void noShebangFallsBackToExtension(String line) throws ExecFormatException {
         assertEquals("js", resolve("/bin/tool.js", line));
         assertEquals("lua", resolve("/bin/tool.lua", line));
     }
 
     @Test
-    void explicitRegistrationWins() {
+    void explicitRegistrationWins() throws ExecFormatException {
         var registry = registry();
         registry.register("/bin/tool.js", "lua");
         assertEquals("lua", registry.resolve("/bin/tool.js", "#!/usr/bin/env node").id());
@@ -104,12 +109,12 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void registrationOfUnknownLanguageFails() {
+    void registrationOfUnknownLanguageFails() throws ExecFormatException {
         assertThrows(IllegalArgumentException.class, () -> registry().register("/bin/tool", "python"));
     }
 
     @Test
-    void registrationsArePerRegistry() {
+    void registrationsArePerRegistry() throws ExecFormatException {
         var one = registry();
         one.register("/bin/tool", "lua");
         assertEquals("js", registry().resolve("/bin/tool", null).id());
@@ -117,18 +122,18 @@ class LanguageRegistryTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/bin/tool", "/bin/.hidden", "/bin/tool.", "/bin/tool.py", "/bin.lua/tool", "/"})
-    void fallbackToMainLanguage(String path) {
+    void fallbackToMainLanguage(String path) throws ExecFormatException {
         assertEquals("js", resolve(path, null));
         assertEquals("lua", new LanguageRegistry(List.of(JS, LUA), "lua").resolve(path, "print(1)").id());
     }
 
     @Test
-    void unknownMainLanguageFails() {
+    void unknownMainLanguageFails() throws ExecFormatException {
         assertThrows(IllegalArgumentException.class, () -> new LanguageRegistry(List.of(JS, LUA), "python"));
     }
 
     @Test
-    void conflictsFail() {
+    void conflictsFail() throws ExecFormatException {
         assertThrows(IllegalStateException.class,
             () -> new LanguageRegistry(List.of(JS, new Fake("js", Set.of(), Set.of())), "js"));
         assertThrows(IllegalStateException.class,
@@ -140,7 +145,7 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void malformedProvidersFail() {
+    void malformedProvidersFail() throws ExecFormatException {
         assertThrows(IllegalStateException.class, () -> LanguageRegistry.check(List.of(new Fake("JS", Set.of(), Set.of()))));
         assertThrows(IllegalStateException.class, () -> LanguageRegistry.check(List.of(new Fake("js", Set.of("js"), Set.of()))));
         assertThrows(IllegalStateException.class, () -> LanguageRegistry.check(List.of(new Fake("js", Set.of(".d.ts"), Set.of()))));
@@ -160,7 +165,7 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void kernelHasTheInstalledLanguages() {
+    void kernelHasTheInstalledLanguages() throws ExecFormatException {
         var kernel = new Kernel();
         var languages = kernel.languages();
         assertSame(languages, kernel.languages());

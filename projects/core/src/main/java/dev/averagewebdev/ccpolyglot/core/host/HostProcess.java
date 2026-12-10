@@ -11,7 +11,7 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Inbox;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
@@ -128,8 +128,6 @@ public final class HostProcess implements ProcessRuntime {
     private final List<String> argv;
     private final String cwd;
     private final Map<String, String> environment;
-    /** What its parent gave it to start with ({@code internal/kernel.startData}): plain Java values and handles. */
-    private final ScriptValue data;
     /** Its inbox in the kernel (child statuses, messages); read under the machine's lock, as its lock is a leaf. */
     private final Inbox inbox;
     Sink out;
@@ -179,18 +177,12 @@ public final class HostProcess implements ProcessRuntime {
     private long timerSequence;
 
     /**
-     * @param program The program's path, or {@code null} for the root process (the machine's bios).
+     * @param runtime The runtime of its language, which makes its guest.
+     * @param program The module its guest runs, or {@code null} for the root process (the machine's bios).
      */
     HostProcess(
-        HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
-        Map<String, String> environment, Sink out, Sink err
-    ) {
-        this(machine, pid, ppid, program, argv, cwd, environment, out, err, Absent.INSTANCE);
-    }
-
-    HostProcess(
-        HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
-        Map<String, String> environment, Sink out, Sink err, ScriptValue data
+        HostMachine machine, LanguageRuntime runtime, int pid, int ppid, @Nullable String program, List<String> argv,
+        String cwd, Map<String, String> environment, Sink out, Sink err
     ) {
         this.machine = machine;
         this.pid = pid;
@@ -199,11 +191,10 @@ public final class HostProcess implements ProcessRuntime {
         this.argv = List.copyOf(argv);
         this.cwd = cwd;
         this.environment = Map.copyOf(environment);
-        this.data = data;
         this.out = out;
         this.err = err;
         inbox = Objects.requireNonNull(machine.kernel().inbox(pid), "the kernel has not started the process");
-        guest = machine.newGuest(this);
+        guest = runtime.newGuest(this);
         thread = Thread.ofVirtual().name("cc-graal-" + machine.name() + "-" + pid).unstarted(this::run);
     }
 
@@ -589,10 +580,6 @@ public final class HostProcess implements ProcessRuntime {
     @Override
     public void wake(Notice notice) {
         machine.notified(this, notice);
-    }
-
-    public ScriptValue data() {
-        return data;
     }
 
     /** Where the process's standard output goes. */

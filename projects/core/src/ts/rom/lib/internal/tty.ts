@@ -39,7 +39,7 @@ import screen from 'screen';
 import { TTY, CSI as TTY_CSI } from '/rom/lib/tty';
 import { PipeReadStream } from '/rom/lib/internal/stream';
 import { Signal } from '/rom/lib/system';
-import { signalExitCode } from '/rom/lib/internal/constants';
+import { ExitCode, signalExitCode } from '/rom/lib/internal/constants';
 import {
     createPipe, discardOutput, emptyInput, FileWriteStream, NullWriteStream, PipeWriteStream,
 } from '/rom/lib/internal/stream';
@@ -352,7 +352,7 @@ export function createJob(stdio: Stdio, argv: string[], cwd: string, options: Jo
     // terminal's modes.
     let info = kernel.spawn({
         argv, cwd,
-        ...(options.session !== undefined ? { session: { tty: tty === null ? null : tty.handle.getId() } } : {}),
+        ...(options.session !== undefined ? { session: { tty: tty === null ? null : tty.handle } } : {}),
         ...(options.group ? { group: true } : {}),
         ...(options.pgid !== undefined ? { pgid: options.pgid } : {}),
         ...(options.background !== undefined ? { background: options.background } : {}),
@@ -530,8 +530,8 @@ function resetModes(tty: TTY): void {
  * Start the program at `resolved` (a path require.resolve returned) as `job`, a process of its own, and return at once:
  * it is in the process table from now on. wait() waits for it.
  */
-export function start(job: Job, resolved: string, args: string[]): void {
-    startProcess(job, resolved, args);
+export function start(job: Job, resolved: string): void {
+    startProcess(job, resolved);
 }
 
 /** Forget `job`, created with createJob() and never started (its start failed): it gives up its group and session. */
@@ -586,8 +586,8 @@ export function waitOnce(): boolean {
 }
 
 /** Run the program at `resolved` as `job` and wait for it (start() and wait()). */
-export function run(job: Job, resolved: string, args: string[]): JobResult {
-    start(job, resolved, args);
+export function run(job: Job, resolved: string): JobResult {
+    start(job, resolved);
     return wait(job)!;
 }
 
@@ -629,9 +629,9 @@ export function waitForeground(group: Job[]): ForegroundResult {
  * foreground of its controlling TTY (so Ctrl+C / Ctrl+Z reach it, and it gets what is typed); the call returns when it
  * ends or stops, and the caller's group has the TTY again.
  */
-export function runForeground(job: Job, resolved: string, args: string[]): ForegroundResult {
+export function runForeground(job: Job, resolved: string): ForegroundResult {
     if (job.tty !== null) setForeground(job.tty, job.pgid);
-    start(job, resolved, args);
+    start(job, resolved);
     return waitForeground([job]);
 }
 
@@ -682,30 +682,6 @@ export function continueBackground(group: Job[]): void {
 
 // ── A process per context (Phase 18.5) ──────────────────────────────────
 
-/** One of the streams a parent hands a child process. */
-type StreamDescriptor =
-    | { tty: TtyHandle }
-    | { pipe: PipeHandle }
-    | { file: string; maxSize?: number }
-    | { ignore: true };
-
-/** What a parent hands its child (kernel.start's data). */
-interface ChildData {
-    /** The module to run, and its arguments. */
-    program: string;
-    args: string[];
-    /** The controlling TTY. */
-    tty: TtyHandle | null;
-    stdin: StreamDescriptor;
-    stdout: StreamDescriptor;
-    stderr: StreamDescriptor;
-    /** The environment: the parent's, with the job's own variables. */
-    env: Record<string, string>;
-}
-
-/** The module every child process runs: it makes the child's Job (childJob) and imports the program. */
-const PROCESS_MAIN = '/rom/os/process.js';
-
 function internalProcess(): InternalProcessModule {
     return require('internal/process') as InternalProcessModule;
 }
@@ -714,36 +690,39 @@ function envModule(): typeof import('/rom/lib/env') {
     return require('/rom/lib/env') as typeof import('/rom/lib/env');
 }
 
-/** The parent's stdin of a child as a descriptor. */
-function describeInput(stream: PipeReadStream): StreamDescriptor {
+/** The parent's stdin of a child, for kernel.start. */
+function describeInput(stream: PipeReadStream): KernelStreamOption {
     let tty = (stream as PipeReadStream & { nativeTty?: TtyHandle | null }).nativeTty;
-    if (tty !== undefined && tty !== null) return { tty };
-    return { pipe: stream.pipe };
+    if (tty !== undefined && tty !== null) return tty;
+    return stream.pipe;
 }
 
-/** An output stream of the parent as a descriptor; `cleanup` collects what to close once the child ended. */
-function describeOutput(stream: OutputStream, fd: 1 | 2, cleanup: (() => void)[]): StreamDescriptor {
+/** An output stream of the parent, for kernel.start; `cleanup` collects what to close once the child ended. */
+function describeOutput(stream: OutputStream, fd: 1 | 2, cleanup: (() => void)[]): KernelStreamOption {
     let tty = (stream as OutputStream & { nativeTty?: TtyHandle }).nativeTty;
-    if (tty !== undefined) return { tty };
-    if (stream instanceof PipeWriteStream) return { pipe: stream.pipe };
+    if (tty !== undefined) return tty;
+    if (stream instanceof PipeWriteStream) return stream.pipe;
     if (stream instanceof FileWriteStream) {
-        return stream.maxSize === undefined ? { file: stream.path } : { file: stream.path, maxSize: stream.maxSize };
+        return stream.maxSize === undefined
+            ? { file: stream.path, mode: 'append' }
+            : { file: stream.path, mode: 'append', maxSize: stream.maxSize };
     }
-    if (stream instanceof NullWriteStream) return { ignore: true };
+    if (stream instanceof NullWriteStream) return 'ignore';
     // Any other stream (a program's own object): the child writes to a pipe, which this process copies from.
     let pipe = createPipe({ owner: () => current().id }, fd);
     pipe.readable.on('data', (chunk: string) => { stream.write(chunk); });
     cleanup.push(() => pipe.writable.end());
-    return { pipe: pipe.writable.pipe };
+    return pipe.writable.pipe;
 }
 
-function inputFrom(descriptor: StreamDescriptor): PipeReadStream {
+function inputFrom(descriptor: KernelStream): PipeReadStream {
     if ('tty' in descriptor) return ttyOf(descriptor.tty).stdin;
     if ('pipe' in descriptor) return new PipeReadStream(descriptor.pipe, { owner: () => current().id });
+    // A file as stdin is not passed by the ROM yet: it reads as empty.
     return emptyInput({ owner: () => current().id });
 }
 
-function outputFrom(descriptor: StreamDescriptor, fd: 1 | 2): OutputStream {
+function outputFrom(descriptor: KernelStream, fd: 1 | 2): OutputStream {
     if ('tty' in descriptor) return fd === 1 ? ttyOf(descriptor.tty).stdout : ttyOf(descriptor.tty).stderr;
     if ('pipe' in descriptor) {
         let stream = new PipeWriteStream(descriptor.pipe, fd);
@@ -751,21 +730,18 @@ function outputFrom(descriptor: StreamDescriptor, fd: 1 | 2): OutputStream {
         stream.onBrokenPipe = () => { kernel.kill(kernel.pid(), 'SIGPIPE'); };
         return stream;
     }
-    if ('file' in descriptor) return new FileWriteStream(descriptor.file, { flags: 'a', maxSize: descriptor.maxSize }, fd);
+    if ('file' in descriptor && descriptor.mode !== 'read') {
+        return new FileWriteStream(descriptor.file, { flags: descriptor.mode === 'write' ? 'w' : 'a', maxSize: descriptor.maxSize }, fd);
+    }
     return discardOutput(fd);
 }
 
-/** The Job of this child process, from what its parent handed it. */
+/** The Job of this child process, from the streams the kernel started it with. */
 function childJob(): Job {
-    let data = kernel.startData() as ChildData | null | undefined;
     let info = kernel.info(kernel.pid())!;
-    if (data == null || typeof data !== 'object' || typeof data.program !== 'string') {
-        // A process started without the ROM's data (internal/kernel used directly): the first console.
-        return new Job(info, ttyStdio(terminal), null, [...info.argv], info.cwd);
-    }
-    // Nulls do not survive the trip through the kernel (they arrive as undefined).
-    let tty = data.tty == null ? null : ttyOf(data.tty);
-    let stdio: Stdio = { stdin: inputFrom(data.stdin), stdout: outputFrom(data.stdout, 1), stderr: outputFrom(data.stderr, 2) };
+    let streams = kernel.stdio();
+    let tty = streams.tty == null ? null : ttyOf(streams.tty);
+    let stdio: Stdio = { stdin: inputFrom(streams.stdin), stdout: outputFrom(streams.stdout, 1), stderr: outputFrom(streams.stderr, 2) };
     return new Job(info, stdio, tty, [...info.argv], info.cwd);
 }
 
@@ -776,18 +752,21 @@ function reapAll(): void {
     applyStatuses(kernel.reap());
 }
 
-/** Start `job` as a process of its own: the child imports `resolved` and calls its main(args, cwd). */
-function startProcess(job: Job, resolved: string, args: string[]): void {
+/**
+ * Start `job` as a process of its own, running `resolved` in the runtime of its language (a JS program's main gets the
+ * job's `argv.slice(2)`).
+ */
+function startProcess(job: Job, resolved: string): void {
     let cleanup: (() => void)[] = [];
-    let data: ChildData;
+    let options: KernelStartOptions;
     try {
         let env: Record<string, string> = {};
         for (let [name, value] of Object.entries({ ...envModule().all(), ...current().env, ...job.env })) {
             if (value !== undefined) env[name] = value;
         }
         let stdout = describeOutput(job.stdout, 1, cleanup);
-        data = {
-            program: resolved, args, tty: job.tty?.handle ?? null, env,
+        options = {
+            program: resolved, env,
             stdin: describeInput(job.stdin),
             stdout,
             stderr: job.stderr === job.stdout ? stdout : describeOutput(job.stderr, 2, cleanup),
@@ -803,17 +782,13 @@ function startProcess(job: Job, resolved: string, args: string[]): void {
             reaping = true;
             events.on('cc:child', reapAll);
         }
-        // What the child's runtime writes itself (an error before its streams exist) goes to its stdout / stderr too.
-        kernel.start(job.id, {
-            program: PROCESS_MAIN, env: data.env, data,
-            stdout: nativeSink(data.stdout, 1), stderr: nativeSink(data.stderr, 2),
-        });
+        kernel.start(job.id, options);
     } catch (error: unknown) {
         for (let fn of cleanup) fn();
         if (job.savedModes !== null && job.tty !== null) applyModes(job.tty, job.savedModes);
         table.delete(job.id);
         kernel.exit(job.id);
-        job.result = { code: 1, error };
+        job.result = { code: (error as { code?: unknown } | null)?.code === 'ENOEXEC' ? ExitCode.CANNOT_EXECUTE : 1, error };
         notify(job);
         throw error;
     }
@@ -821,13 +796,6 @@ function startProcess(job: Job, resolved: string, args: string[]): void {
     let handle = loop.handle();
     cleanup.push(() => loop.handleClose(handle));
     job.cleanup = cleanup;
-}
-
-/** The native stream behind a descriptor, for the child's runtime ('inherit': the parent's). */
-function nativeSink(descriptor: StreamDescriptor, fd: 1 | 2): PipeHandle | 'inherit' | 'ignore' {
-    if ('tty' in descriptor) return fd === 1 ? descriptor.tty.getStdout() : descriptor.tty.getStderr();
-    if ('pipe' in descriptor) return descriptor.pipe;
-    return 'ignore' in descriptor ? 'ignore' : 'inherit';
 }
 
 /** The message of a signal that ended a process ("Terminated"). */
@@ -878,11 +846,11 @@ function applyStatuses(statuses: readonly KernelChildStatus[]): void {
  */
 export async function runChild(): Promise<void> {
     let job = self;
-    let data = kernel.startData() as ChildData | null;
-    if (job === root || data == null) throw new Error('not a child process');
-    let program = data.program;
+    let info = kernel.startInfo();
+    if (job === root || info === undefined) throw new Error('not a child process');
+    let program = info.program;
     let env = envModule();
-    for (let [name, value] of Object.entries(data.env)) env.set(name, value);
+    for (let [name, value] of Object.entries(info.env)) env.set(name, value);
     internalProcess().setHooks({
         exit: (code) => childExit(job, code),
         signal: (name) => dispatchSignal(job, name),
@@ -901,7 +869,7 @@ export async function runChild(): Promise<void> {
         : mod.default !== null && (typeof mod.default === 'object' || typeof mod.default === 'function')
             ? (mod.default as { main?: unknown }).main : undefined;
     if (typeof main !== 'function') return;
-    let result: unknown = main(data.args, job.cwd);
+    let result: unknown = main(info.argv.slice(2), job.cwd);
     if (isThenable(result)) result.then(undefined, (error: unknown) => internalProcess().fail(error));
 }
 

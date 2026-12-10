@@ -483,7 +483,7 @@ function spawnService(service: Service, unit: LoadedUnit): void {
     service.since = Date.now();
     service.exitCode = null;
     service.signal = null;
-    jobs.start(job, resolved, args);
+    jobs.start(job, resolved);
     note(service, `started (pid ${job.id})`);
     setState(service, unit.type === 'notify' ? 'starting' : 'running');
     // The kernel reports the end to the root (this process).

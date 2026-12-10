@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.CodecAPI;
+import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
@@ -20,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
+import dev.averagewebdev.ccpolyglot.core.tty.Pipe;
 import dev.averagewebdev.ccpolyglot.core.tty.Tty;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -31,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -100,6 +103,20 @@ class GraalJSStartBenchmark {
         };
     }
 
+    /** {@code internal/pty} as {@code internal/tty} needs it: a child without streams reads and writes empty pipes. */
+    public static final class Pty implements IComputerAPI {
+        @Override
+        public String[] getNames() {
+            return new String[]{ "internal/pty" };
+        }
+
+        @ScriptFunction
+        public PipeHandle createPipe(Optional<Integer> capacity) {
+            return PipeHandle.of(event -> {
+            }, new Pipe());
+        }
+    }
+
     /** {@code internal/screen} as {@code internal/tty} needs it: a console is a virtual TTY. */
     public static final class Screen implements IComputerAPI {
         @Override
@@ -138,14 +155,16 @@ class GraalJSStartBenchmark {
         var mount = new MemoryMount().addFile("prog.js", program);
         files.forEach(mount::addFile);
         var fs = new FileSystem("hdd", mount);
-        fs.mountRom("rom", "rom", new FileMount(ROM));
+        // Only the libraries: without /rom/os/process.js the JS runtime starts the program itself (19.5), which is what
+        // this measures; the launcher's cost is in ProgramStartBenchmark.
+        fs.mountRom("rom", "rom/lib", new FileMount(ROM.resolve("lib")));
         var kernel = new Kernel();
         var environment = new MachineEnvironment(
             task -> 0, MetricsObserver.discard(), new TimeoutState() {
                 @Override
                 public void refresh() {
                 }
-            }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), empty("internal/pty"),
+            }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), new Pty(),
                 empty("internal/parallel"), empty("internal/async"), new Screen()), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
             }, timers, kernel);
         var machine = new HostMachine(environment, bios);
