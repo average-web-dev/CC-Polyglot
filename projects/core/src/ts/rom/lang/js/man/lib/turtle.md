@@ -16,13 +16,27 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
 
 `require('turtle/promises')` returns promises instead of blocking.
 
+## Tools
+
+Every vanilla pickaxe, axe, shovel, hoe and sword (wooden to netherite) and shears can be equipped, enchanted or
+not. A tool of too low a tier does not dig what it could not harvest (an iron pickaxe and obsidian: "Cannot break
+block with this tool"), and neither does a tool that is wrong for the block (an axe and stone). Shears harvest leaves,
+cobwebs, vines, grass and wool as themselves, and attacking with them shears a sheep, a mooshroom, a snow golem or a
+bogged instead of hurting it.
+
+Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
+Aspect, Knockback, Unbreaking and Mending. Mending repairs the tool with the experience its digging or attacking
+drops; what it does not need stays in the world. Efficiency (a turtle digs a block per command anyway), Sweeping Edge
+and curses have no effect.
+
 ## Tool durability
 
-Equipped tools do not wear out by default. A server can change that with `tool_durability` in the `[turtle]`
-section of `cc_polyglot-server.toml` (`never`, `when_enchanted`, `always`); a tool upgrade defined by a datapack may set
-its own `consumeDurability`. Then digging and attacking wear the tool as in a player's hand, `getEquippedLeft()` /
-`getEquippedRight()` report `damage` and `maxDamage`, and a tool that breaks is removed from the turtle and queues
-`turtle_tool_broken` with the side (`'left'` / `'right'`) and the tool's item id:
+By default plain tools never wear out, enchanted ones do. A server can change that with `tool_durability` in the
+`[turtle]` section of `cc_polyglot-server.toml` (`never`, `when_enchanted` (the default), `always`); a tool upgrade
+defined by a datapack may set its own `consumeDurability`. A tool that wears loses durability on digging and attacking
+as in a player's hand, `getEquippedLeft()` / `getEquippedRight()` report `damage` and `maxDamage`, and a tool that
+breaks is removed from the turtle and queues `turtle_tool_broken` with the side (`'left'` / `'right'`) and the tool's
+item id:
 
 ```ts
 import system from 'system';

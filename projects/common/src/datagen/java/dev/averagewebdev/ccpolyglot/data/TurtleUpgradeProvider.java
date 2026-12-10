@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.data;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
@@ -21,6 +22,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.List;
+
 import static dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder.tool;
 
 class TurtleUpgradeProvider {
@@ -34,11 +37,29 @@ class TurtleUpgradeProvider {
             upgrades.register(id(BuiltInRegistries.ITEM.getKey(shulker).getPath()), new TurtleStorage(new ItemStack(shulker)));
         }
 
-        tool(vanilla("diamond_axe").location(), Items.DIAMOND_AXE).adjective(adjective("diamond_axe")).damageMultiplier(6.0f).register(upgrades);
-        tool(vanilla("diamond_pickaxe"), Items.DIAMOND_PICKAXE).adjective(adjective("diamond_pickaxe")).register(upgrades);
-        tool(vanilla("diamond_hoe"), Items.DIAMOND_HOE).adjective(adjective("diamond_hoe")).breakable(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
-        tool(vanilla("diamond_shovel"), Items.DIAMOND_SHOVEL).adjective(adjective("diamond_shovel")).breakable(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
-        tool(vanilla("diamond_sword"), Items.DIAMOND_SWORD).adjective(adjective("diamond_sword")).breakable(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
+        for (var tier : TIERS) {
+            tieredTool(tier, "axe").damageMultiplier(6.0f).register(upgrades);
+            tieredTool(tier, "pickaxe").register(upgrades);
+            tieredTool(tier, "hoe").breakable(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
+            tieredTool(tier, "shovel").breakable(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
+            tieredTool(tier, "sword").breakable(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
+        }
+        tool(id("shears"), Items.SHEARS).adjective(adjective("shears")).allowEnchantments()
+            .breakable(CCPolyglotTags.Blocks.TURTLE_SHEARS_BREAKABLE).register(upgrades);
+    }
+
+    private static final List<String> TIERS = List.of("wooden", "stone", "iron", "golden", "diamond", "netherite");
+
+    /**
+     * A tool of every tier. The diamond tools keep their {@code minecraft:} ids, and every tool of a kind shares the
+     * diamond tool's adjective ("Mining").
+     */
+    private static TurtleToolBuilder tieredTool(String tier, String kind) {
+        var name = tier + "_" + kind;
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(name));
+        return tool(tier.equals("diamond") ? vanilla(name) : id(name), item)
+            .adjective(adjective("diamond_" + kind))
+            .allowEnchantments();
     }
 
     private static ResourceKey<ITurtleUpgrade> id(String id) {

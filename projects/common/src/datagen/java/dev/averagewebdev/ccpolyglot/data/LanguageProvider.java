@@ -119,6 +119,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.diamond_pickaxe.adjective", "Mining");
         add("upgrade.cc_polyglot.diamond_axe.adjective", "Felling");
         add("upgrade.cc_polyglot.diamond_hoe.adjective", "Farming");
+        add("upgrade.cc_polyglot.shears.adjective", "Shearing");
         add("upgrade.cc_polyglot.crafting_table.adjective", "Crafty");
         add("upgrade.cc_polyglot.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_polyglot.wireless_modem_advanced.adjective", "Ender");

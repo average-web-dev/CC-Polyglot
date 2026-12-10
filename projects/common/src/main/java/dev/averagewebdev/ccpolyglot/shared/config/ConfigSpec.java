@@ -416,7 +416,7 @@ public final class ConfigSpec {
             turtleToolDurability = builder
                 .comment("""
                     When tools equipped on turtles (pickaxes, swords, ...) lose durability: "never", "when_enchanted"
-                    (only enchanted tools) or "always". Digging and attacking then wear the tool as they would in a
+                    (only enchanted tools, the default) or "always". Digging and attacking then wear the tool as they would in a
                     player's hand, and a tool that breaks is removed from the turtle. A tool upgrade's own
                     "consumeDurability" (datapack) takes precedence over this default.""")
                 .defineEnum("tool_durability", Config.turtleToolDurability);
