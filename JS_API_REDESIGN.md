@@ -551,7 +551,8 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
 | `turnLeft` / `turnRight` | – | `{success, reason?}` |
 | `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
-| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}` |
+| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}`; only breaks blocks (#81) |
+| `use` / `useUp` / `useDown` | `side?` | `{success, reason?}`: the tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. 19.3c moves `dig` / `place` / `use` to D9 together |
 | `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
 | `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
 | `suck` / `suckUp` / `suckDown` | `count?` | `{success, reason?}` |

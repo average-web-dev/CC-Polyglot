@@ -187,6 +187,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return switch (verb) {
             case ATTACK -> attack(turtle, side, direction);
             case DIG -> dig(turtle, side, direction);
+            case USE -> use(turtle, side, direction);
         };
     }
 
@@ -332,14 +333,6 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var level = (ServerLevel) turtle.getLevel();
 
         return withEquippedItem(turtle, side, direction, turtlePlayer -> {
-            var stack = turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND);
-
-            // Right-click the block when using a shovel/hoe. Important that we do this before checking the block is
-            // present, as we allow doing these actions from slightly further away.
-            if (PlatformHelper.get().hasToolUsage(stack) && useTool(level, turtle, turtlePlayer, stack, direction)) {
-                return TurtleCommandResult.success();
-            }
-
             var blockPosition = turtle.getPosition().relative(direction);
             if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
                 return TurtleCommandResult.failure("Nothing to dig here");
@@ -361,7 +354,23 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     /**
-     * Attempt to use a tool against a block instead.
+     * Right-click the block in front with the tool: till with a hoe, make a path with a shovel, strip with an axe.
+     */
+    private TurtleCommandResult use(ITurtleAccess turtle, TurtleSide side, Direction direction) {
+        var level = (ServerLevel) turtle.getLevel();
+        return withEquippedItem(turtle, side, direction, turtlePlayer -> {
+            var stack = turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND);
+            if (useTool(level, turtle, turtlePlayer, stack, direction)) return TurtleCommandResult.success();
+
+            var position = turtle.getPosition().relative(direction);
+            return level.isEmptyBlock(position) && (direction != Direction.DOWN || level.isEmptyBlock(position.below()))
+                ? TurtleCommandResult.failure("Nothing to use here")
+                : TurtleCommandResult.failure("Cannot use this tool here");
+        });
+    }
+
+    /**
+     * Attempt to use a tool against a block.
      *
      * @param level        The current level.
      * @param turtle       The current turtle.
@@ -369,7 +378,6 @@ public class TurtleTool extends AbstractTurtleUpgrade {
      * @param stack        The current tool's stack.
      * @param direction    The direction this action occurs in.
      * @return Whether the tool was successfully used.
-     * @see PlatformHelper#hasToolUsage(ItemStack)
      */
     private static boolean useTool(ServerLevel level, ITurtleAccess turtle, TurtlePlayer turtlePlayer, ItemStack stack, Direction direction) {
         var position = turtle.getPosition().relative(direction);

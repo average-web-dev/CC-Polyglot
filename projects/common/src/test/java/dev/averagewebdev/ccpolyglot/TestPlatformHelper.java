@@ -144,11 +144,6 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     }
 
     @Override
-    public boolean hasToolUsage(ItemStack stack) {
-        throw new UnsupportedOperationException("Cannot query item properties inside tests");
-    }
-
-    @Override
     public InteractionResult canAttackEntity(ServerPlayer player, Entity entity) {
         throw new UnsupportedOperationException("Cannot get burn time inside tests");
     }

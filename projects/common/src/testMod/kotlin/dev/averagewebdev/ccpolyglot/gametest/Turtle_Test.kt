@@ -358,13 +358,18 @@ class Turtle_Test {
     }
 
     /**
-     * Checks turtles can hoe dirt.
+     * Checks turtles can hoe dirt with `use`, and that `dig` only breaks blocks (#81).
      *
      * @see [#258](https://github.com/cc-tweaked/CC-Tweaked/issues/258)
      */
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true, message = "Dug with hoe") }
+        thenOnComputer {
+            turtle.dig(Optional.empty()).awaitValue()
+                .assertResult(false, "Cannot break block with this tool", message = "dig does not till")
+        }
+        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
+        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 1)) }
     }
 
@@ -375,7 +380,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Hoe_dirt_below(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.digDown(Optional.empty()).awaitValue().assertResult(true, message = "Dug with hoe") }
+        thenOnComputer { turtle.useDown(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 1, 1)) }
     }
 
@@ -385,8 +390,8 @@ class Turtle_Test {
     @GameTest
     fun Hoe_dirt_distant(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.dig(Optional.empty()).awaitValue()
-                .assertResult(false, "Nothing to dig here", message = "Dug with hoe")
+            turtle.use(Optional.empty()).awaitValue()
+                .assertResult(false, "Nothing to use here", message = "Used the hoe")
         }
         thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 2)) }
     }
@@ -736,6 +741,19 @@ class Turtle_Test {
             turtle.dig(Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
         }
         thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
+    }
+
+    /**
+     * An axe strips a log with `use`; `dig` would break it.
+     */
+    @GameTest
+    fun Use_axe_strips(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OAK_LOG) }
+        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, TOOL_FRONT)
+            helper.assertContainerEmpty(TOOL_TURTLE)
+        }
     }
 
     /**

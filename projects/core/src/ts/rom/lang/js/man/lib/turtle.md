@@ -4,7 +4,9 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
 `{ success, reason? }`.
 
 - Moving: `forward()`, `back()`, `up()`, `down()`, `turnLeft()`, `turnRight()`.
-- The world: `dig()`, `place()`, `attack()`, `detect()`, `inspect()`, `compare()`, each with `Up` / `Down` variants.
+- The world: `dig()`, `use()`, `place()`, `attack()`, `detect()`, `inspect()`, `compare()`, each with `Up` / `Down`
+  variants. `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe
+  strips a log).
 - Inventory: `select(slot)`, `getSelectedSlot()`, `getItemCount(slot)`, `getItemDetail(slot)`, `transferTo(slot)`,
   `drop()`, `suck()`.
 - Upgrades: `equipLeft()`, `equipRight()`, `getEquippedLeft()`, `getEquippedRight()`. An equipped shulker box is

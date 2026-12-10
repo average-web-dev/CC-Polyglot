@@ -295,16 +295,6 @@ public interface PlatformHelper {
     }
 
     /**
-     * Check if this item is a tool and has some secondary usage.
-     * <p>
-     * In practice, this only checks if a tool is a hoe or shovel. We don't want to include things like axes,
-     *
-     * @param stack The stack to check.
-     * @return Whether this tool has a secondary usage.
-     */
-    boolean hasToolUsage(ItemStack stack);
-
-    /**
      * Check if an entity can be attacked according to platform-specific events.
      *
      * @param player The player who is attacking.
@@ -366,7 +356,6 @@ public interface PlatformHelper {
      * @return Whether any interaction occurred.
      */
     UseOnResult useOn(ServerPlayer player, ItemStack stack, BlockHitResult hit);
-
 
     final class Instance {
         static final @Nullable PlatformHelper INSTANCE;

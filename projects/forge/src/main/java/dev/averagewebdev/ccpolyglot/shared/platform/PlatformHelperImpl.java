@@ -57,7 +57,6 @@ import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.EventHooks;
@@ -267,11 +266,6 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public ServerPlayer createFakePlayer(ServerLevel world, GameProfile profile) {
         return new FakePlayerExt(world, profile);
-    }
-
-    @Override
-    public boolean hasToolUsage(ItemStack stack) {
-        return stack.canPerformAction(ItemAbilities.SHOVEL_FLATTEN) || stack.canPerformAction(ItemAbilities.HOE_TILL);
     }
 
     @Override
