@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.machine;
 
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.lang.js.JsProvider;
+import dev.averagewebdev.ccpolyglot.lang.test.TestProvider;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -154,9 +155,10 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void installedIsJavaScriptOnly() {
+    void installedAreJavaScriptAndTheTestLanguage() {
+        // The mod installs JavaScript; core's tests add the test language (lang.test, test resources).
         var installed = LanguageProviders.installed();
-        assertEquals(1, installed.size());
+        assertEquals(List.of("js", TestProvider.ID), installed.stream().map(LanguageProvider::id).toList());
         var js = installed.get(0);
         assertInstanceOf(JsProvider.class, js);
         assertEquals("js", js.id());
