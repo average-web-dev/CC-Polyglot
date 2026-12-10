@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Event;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,7 +26,7 @@ public final class PeripheralEvents {
      * @cc-r.param message unknown
      */
     @Event("modem_message")
-    public record ModemMessage(String side, int channel, int replyChannel, Object message, @Nullable Double distance) {
+    public record ModemMessage(String side, int channel, int replyChannel, ScriptValue message, @Nullable Double distance) {
     }
 
     /** A monitor changed size. */

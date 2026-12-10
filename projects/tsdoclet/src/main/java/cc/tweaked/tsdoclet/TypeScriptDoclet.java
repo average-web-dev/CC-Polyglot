@@ -616,7 +616,7 @@ public class TypeScriptDoclet implements Doclet {
                 if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
                 // `Object` parameters are deliberately "any value" (e.g. a modem payload); anything else that maps
                 // to `unknown` is a gap the Java signature cannot express.
-                if (type.contains("unknown") && !simple.equals("Object")) {
+                if (type.contains("unknown") && !simple.equals("Object") && !simple.equals("ScriptValue")) {
                     error(p, "Parameter " + name + " maps to an imprecise TS type (" + type + "); add @cc-r.param");
                 }
                 params.add(scriptParamName(name) + (optional ? "?: " : ": ") + type);
@@ -624,8 +624,8 @@ public class TypeScriptDoclet implements Doclet {
             paramStr = String.join(", ", params);
         }
 
-        // Return type: explicit @cc-r.return wins, else map the Java type (+ | null if @Nullable, | undefined with
-        // @ScriptFunction(undefinedIfNull = true)).
+        // Return type: explicit @cc-r.return wins, else map the Java type (+ | null if @Nullable, | undefined for an
+        // Optional, whose empty value is no result).
         var ret = doc.tag("cc-r.return");
         if (ret != null) {
             ret = ret.trim();
@@ -634,8 +634,10 @@ public class TypeScriptDoclet implements Doclet {
             if (ret.contains("unknown")) {
                 error(method, "Return type maps to an imprecise TS type (" + ret + "); add @cc-r.return");
             }
-            if (!ret.equals("void") && !ret.contains("null") && isNullable(method)) {
-                ret = ret + (scriptFunctionFlag(method, "undefinedIfNull") ? " | undefined" : " | null");
+            if (isDeclared(method.getReturnType(), "Optional")) {
+                if (!ret.contains("undefined")) ret = ret + " | undefined";
+            } else if (!ret.equals("void") && !ret.contains("null") && isNullable(method)) {
+                ret = ret + " | null";
             }
         }
 
@@ -742,10 +744,11 @@ public class TypeScriptDoclet implements Doclet {
                 (args.isEmpty() ? "unknown" : tsType(args.get(0))) + "[]";
             case "Map" -> "Record<" + (args.size() == 2 ? mapKeyType(args.get(0)) : "string") + ", "
                 + (args.size() == 2 ? tsType(args.get(1)) : "unknown") + ">";
-            case "Optional", "Coerced" -> args.isEmpty() ? "unknown" : tsType(args.get(0));
+            // An Outcome (D9) is its value in JS: "nothing to do" is a value too, a failure throws.
+            case "Optional", "Coerced", "Outcome" -> args.isEmpty() ? "unknown" : tsType(args.get(0));
+            case "ScriptValue" -> "unknown"; // any value of the neutral model
             case "Object", "MethodResult" -> "unknown"; // opaque/dynamic result; override with @cc-r.return
             case "ByteBuffer" -> "Uint8Array";          // binary data, see GraalValues.toJs
-            case "ScriptTable" -> "Record<string, unknown>";
             default -> {
                 // A record used as a type becomes a JS object, an enum a string union — remember
                 // either so we emit a matching declaration alongside the interface that uses it.
@@ -758,9 +761,14 @@ public class TypeScriptDoclet implements Doclet {
     }
 
     // ── Element/doc helpers ─────────────────────────────────────────────────────
+    /** The language whose {@code @ScriptName} overrides this backend uses. */
+    private static final String LANGUAGE = "js";
+
     private List<String> scriptFunctionNames(ExecutableElement method) {
         for (var am : method.getAnnotationMirrors()) {
             if (!simpleName(am.getAnnotationType()).equals("ScriptFunction")) continue;
+            var override = languageNames(am);
+            if (override != null) return override;
             for (var entry : am.getElementValues().entrySet()) {
                 if (!entry.getKey().getSimpleName().contentEquals("value")) continue;
                 var names = new ArrayList<String>();
@@ -771,15 +779,29 @@ public class TypeScriptDoclet implements Doclet {
         return List.of(method.getSimpleName().toString());
     }
 
-    /** Whether {@code @ScriptFunction(flag = true)} is set on {@code method}. */
-    private boolean scriptFunctionFlag(ExecutableElement method, String flag) {
-        for (var am : method.getAnnotationMirrors()) {
-            if (!simpleName(am.getAnnotationType()).equals("ScriptFunction")) continue;
-            for (var entry : am.getElementValues().entrySet()) {
-                if (entry.getKey().getSimpleName().contentEquals(flag)) return Boolean.TRUE.equals(entry.getValue().getValue());
+    /** The names of {@code @ScriptFunction(names = @ScriptName(language = "js", …))}, or {@code null}. */
+    private List<String> languageNames(AnnotationMirror function) {
+        for (var entry : function.getElementValues().entrySet()) {
+            if (!entry.getKey().getSimpleName().contentEquals("names")) continue;
+            if (!(entry.getValue().getValue() instanceof List<?> overrides)) continue;
+            for (var item : overrides) {
+                if (!(item instanceof javax.lang.model.element.AnnotationValue av)
+                    || !(av.getValue() instanceof AnnotationMirror name)) continue;
+                String language = null;
+                var names = new ArrayList<String>();
+                for (var member : name.getElementValues().entrySet()) {
+                    if (member.getKey().getSimpleName().contentEquals("language")) language = (String) member.getValue().getValue();
+                    if (member.getKey().getSimpleName().contentEquals("value")) collectStrings(member.getValue().getValue(), names);
+                }
+                if (LANGUAGE.equals(language) && !names.isEmpty()) return names;
             }
         }
-        return false;
+        return null;
+    }
+
+    /** Whether {@code type} is the declared type {@code simple} (by simple name). */
+    private static boolean isDeclared(TypeMirror type, String simple) {
+        return type instanceof DeclaredType d && ((TypeElement) d.asElement()).getSimpleName().contentEquals(simple);
     }
 
     @SuppressWarnings("unchecked")

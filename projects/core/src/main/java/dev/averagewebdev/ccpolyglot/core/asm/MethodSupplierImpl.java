@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.Function;
 
@@ -136,11 +137,21 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
     private void addMethod(List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance) {
         var names = annotation.value();
         var isSimple = method.getReturnType() != MethodResult.class && !annotation.mainThread();
+        var languages = new HashMap<String, List<String>>();
+        for (var override : annotation.names()) {
+            if (override.value().length == 0) {
+                LOG.error("ScriptFunction {}.{} has no names for language {}.", method.getDeclaringClass().getName(), method.getName(), override.language());
+                continue;
+            }
+            if (languages.put(override.language(), List.of(override.value())) != null) {
+                LOG.error("ScriptFunction {}.{} names language {} twice.", method.getDeclaringClass().getName(), method.getName(), override.language());
+            }
+        }
         if (names.length == 0) {
-            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType));
+            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType, languages));
         } else {
             for (var name : names) {
-                methods.add(new NamedMethod<>(name, instance, isSimple, genericType));
+                methods.add(new NamedMethod<>(name, instance, isSimple, genericType, languages));
             }
         }
     }

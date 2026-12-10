@@ -65,21 +65,21 @@ class GraalJSValuesTest {
     }
 
     @Test
-    void array_holes_and_length_survive_round_trip() throws Exception {
+    void array_length_survives_and_holes_become_null() throws Exception {
         var values = run("""
             var a = [1, undefined, 3]; a.length = 5;
             var r = e.echo(a);
             probe.record(r.length);
-            probe.record(1 in r);
+            probe.record(r[1] === null && r[4] === null);
             probe.record(r[2]);
             """);
-        assertEquals(List.of(5L, false, 3L), values);
+        assertEquals(List.of(5L, true, 3L), values);
     }
 
     @Test
-    void arrays_reach_java_as_one_based_tables() throws Exception {
+    void arrays_reach_java_as_lists() throws Exception {
         var values = run("probe.record([10, 20]); probe.record({ 1: 'a', x: 2 });");
-        assertEquals(Map.of(1L, 10L, 2L, 20L), values.get(0));
+        assertEquals(List.of(10L, 20L), values.get(0));
         // Plain-object keys stay strings (as in JS) and are not shifted.
         assertEquals(Map.of("1", "a", "x", 2L), values.get(1));
     }
@@ -188,7 +188,8 @@ class GraalJSValuesTest {
             probe.record(called);
             probe.record(r.o.plain + ',' + ('g' in r.o) + ',' + r.a.length + ',' + (1 in r.a));
             """);
-        assertEquals(List.of(false, "1,false,2,false"), values);
+        // The getter's array slot is not read: it arrives as null.
+        assertEquals(List.of(false, "1,false,2,true"), values);
     }
 
     @Test

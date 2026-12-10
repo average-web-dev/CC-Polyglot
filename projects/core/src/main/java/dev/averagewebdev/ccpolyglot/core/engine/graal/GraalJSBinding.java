@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Events;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
@@ -15,6 +16,7 @@ import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.host.Guest;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
+import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleEngine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import org.graalvm.polyglot.Context;
@@ -437,7 +439,7 @@ final class GraalJSBinding implements Guest {
     }
 
     private RuntimeException moduleNotFound(String id) {
-        return requireBridge().error("Error", "MODULE_NOT_FOUND: " + id, Map.of("code", "MODULE_NOT_FOUND"));
+        return requireBridge().error(ScriptError.of(ScriptError.Kind.NOT_FOUND, "MODULE_NOT_FOUND", "MODULE_NOT_FOUND: " + id));
     }
 
     /** A CommonJS module's function: {@code (module, exports, require, __filename, __dirname)}. */
@@ -466,8 +468,8 @@ final class GraalJSBinding implements Guest {
         }
         // An evaluation that waits (top-level await in the module or what it imports) returns its promise.
         if (result.getMetaObject() != null) {
-            throw requireBridge().error("Error", "require() cannot be used on an ES module graph with top-level await: " + path
-                + ". Use import() instead.", Map.of("code", "ERR_REQUIRE_ASYNC_MODULE"));
+            throw requireBridge().error(ScriptError.of(ScriptError.Kind.UNSUPPORTED, "ERR_REQUIRE_ASYNC_MODULE",
+                "require() cannot be used on an ES module graph with top-level await: " + path + ". Use import() instead."));
         }
         return result;
     }
@@ -515,7 +517,7 @@ final class GraalJSBinding implements Guest {
             var list = args[1];
             var converted = new Object[(int) list.getArraySize()];
             try {
-                for (var i = 0; i < converted.length; i++) converted[i] = values.toJavaForClone(list.getArrayElement(i));
+                for (var i = 0; i < converted.length; i++) converted[i] = values.toValue(list.getArrayElement(i), GraalValues.Mode.CLONE);
             } catch (ScriptException e) {
                 throw requireBridge().scriptError(e);
             }
@@ -569,9 +571,9 @@ final class GraalJSBinding implements Guest {
         host.put("kill", fn(args -> {
             var signal = args[1].isNumber() ? Signal.ofNumber(args[1].asInt()) : Signal.ofName(args[1].asString());
             if (signal == null) {
-                throw requireBridge().error("TypeError", "Unknown signal: " + args[1], Map.of("code", "ERR_UNKNOWN_SIGNAL"));
+                throw requireBridge().error(ScriptError.of(ScriptError.Kind.ARGUMENT_VALUE, "ERR_UNKNOWN_SIGNAL", "Unknown signal: " + args[1]));
             }
-            if (!process.kill(args[0].asInt(), signal)) throw requireBridge().error("Error", "kill ESRCH", Map.of("code", "ESRCH"));
+            if (!process.kill(args[0].asInt(), signal)) throw requireBridge().error(ScriptError.of(ScriptError.Kind.NOT_FOUND, "ESRCH", "kill ESRCH"));
             return true;
         }));
         host.put("exiting", fn(args -> {

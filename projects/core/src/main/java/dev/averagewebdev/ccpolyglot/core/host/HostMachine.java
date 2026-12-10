@@ -9,6 +9,8 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
@@ -310,7 +312,7 @@ public final class HostMachine implements IMachine {
             locked(() -> fail(operation, e));
         } catch (RuntimeException e) {
             LOG.error("Unexpected exception in native callback", e);
-            locked(() -> fail(operation, new ScriptException(HostMachine.INTERNAL_MESSAGE)));
+            locked(() -> fail(operation, new ScriptException(NativeError.INTERNAL)));
         }
     }
 
@@ -537,7 +539,7 @@ public final class HostMachine implements IMachine {
     }
 
     /** A message of {@code internal/kernel.send}: who sent it, and a copy of what. */
-    public record Message(int from, @Nullable Object data) {
+    public record Message(int from, ScriptValue data) {
     }
 
     /**
@@ -710,7 +712,7 @@ public final class HostMachine implements IMachine {
      * Start the created process {@code pid}, which runs {@code program} (the runtime imports it). {@code data} is what
      * it reads with {@code internal/kernel.startData()}.
      */
-    public void start(HostProcess caller, int pid, String program, Map<String, String> environment, @Nullable Object data,
+    public void start(HostProcess caller, int pid, String program, Map<String, String> environment, ScriptValue data,
                HostProcess.Sink out, HostProcess.Sink err) throws ScriptException {
         var created = kernel.lookup(pid);
         if (created == null || kernel.process(pid) != null) {
@@ -739,7 +741,7 @@ public final class HostMachine implements IMachine {
             throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
         }
         var pid = kernel.spawn(parent.pid, new Kernel.Spawn(argv, cwd, newSession, null, group, pgid, null));
-        start(parent, pid, program, environment, null, out, err);
+        start(parent, pid, program, environment, Absent.INSTANCE, out, err);
         return pid;
     }
 
@@ -787,7 +789,7 @@ public final class HostMachine implements IMachine {
     }
 
     /** Send {@code data} (a plain copy) to the process {@code pid}'s mailbox. */
-    public void send(HostProcess from, int pid, @Nullable Object data) throws ScriptException {
+    public void send(HostProcess from, int pid, ScriptValue data) throws ScriptException {
         var error = withLock(() -> {
             var target = processes.get(pid);
             if (target == null || target.state == HostProcess.State.ENDED) return "ESRCH";

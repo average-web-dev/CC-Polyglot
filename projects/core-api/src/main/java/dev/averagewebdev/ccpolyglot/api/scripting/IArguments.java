@@ -7,7 +7,10 @@ package dev.averagewebdev.ccpolyglot.api.scripting;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -29,7 +32,9 @@ public interface IArguments {
      *   <li>Script strings will be represented by a {@link String}.</li>
      *   <li>Script numbers will be represented by a {@link Number}.</li>
      *   <li>Script booleans will be represented by a {@link Boolean}.</li>
-     *   <li>Script objects and arrays will be represented by a {@link Map}.</li>
+     *   <li>Script objects will be represented by an unmodifiable {@link Map} with {@link String} keys.</li>
+     *   <li>Script arrays will be represented by an unmodifiable {@link List}, indexed from 0 (a hole is
+     *   {@code null}).</li>
      *   <li>Binary data (a JS {@code Uint8Array}, any other typed array, {@code DataView} or {@code ArrayBuffer}) will
      *   be represented by a read-only {@link ByteBuffer} holding a copy of its bytes.</li>
      *   <li>Script values of any other type will be represented by a {@code null} value.</li>
@@ -229,10 +234,7 @@ public interface IArguments {
     }
 
     /**
-     * Get an argument as a table.
-     * <p>
-     * The returned table may be converted into a {@link ScriptTable} (using {@link ObjectTable}) for easier parsing of
-     * table keys.
+     * Get an argument as a table (a script object).
      *
      * @param index The argument number.
      * @return The argument's value.
@@ -245,20 +247,44 @@ public interface IArguments {
     }
 
     /**
-     * Get an argument as a table in an unsafe manner.
-     * <p>
-     * Classes implementing this interface may choose to implement a more optimised version which does not copy the
-     * table, instead returning a wrapper version, making it more efficient. However, the caller must guarantee that
-     * they do not access the table the computer thread (and so should not be used with main-thread functions) or once
-     * the initial call has finished (for instance, in a callback to {@link MethodResult#pullEvent}).
+     * Get an argument as a list (a script array), indexed from 0.
      *
      * @param index The argument number.
      * @return The argument's value.
-     * @throws ScriptException If the value is not a table.
+     * @throws ScriptException If the value is not a list.
      */
-    default ScriptTable<?, ?> getTableUnsafe(int index) throws ScriptException {
-        return new ObjectTable(getTable(index));
+    default List<?> getList(int index) throws ScriptException {
+        var value = get(index);
+        if (!(value instanceof List)) throw ScriptValues.badArgumentOf(this, index, "array");
+        return (List<?>) value;
     }
+
+    /**
+     * Get an argument as a list (a script array), indexed from 0.
+     *
+     * @param index The argument number.
+     * @return The argument's value, or {@link Optional#empty()} if not present.
+     * @throws ScriptException If the value is not a list.
+     */
+    default Optional<List<?>> optList(int index) throws ScriptException {
+        var value = get(index);
+        if (value == null) return Optional.empty();
+        if (!(value instanceof List)) throw ScriptValues.badArgumentOf(this, index, "array");
+        return Optional.of((List<?>) value);
+    }
+
+    /**
+     * Get an argument as a neutral {@link ScriptValue}, for natives that take any value (a modem payload, an event
+     * argument). A missing argument is {@link dev.averagewebdev.ccpolyglot.api.scripting.value.Absent}.
+     *
+     * @param index The argument number.
+     * @return The argument's value.
+     * @throws ScriptException If the value cannot be converted (it is too large or nested too deeply).
+     */
+    default ScriptValue getValue(int index) throws ScriptException {
+        return ScriptValue.from(get(index));
+    }
+
 
     /**
      * Get an argument as a double.
@@ -375,28 +401,10 @@ public interface IArguments {
     default Optional<Map<?, ?>> optTable(int index) throws ScriptException {
         var value = get(index);
         if (value == null) return Optional.empty();
-        if (!(value instanceof Map)) throw ScriptValues.badArgumentOf(this, index, "map");
+        if (!(value instanceof Map)) throw ScriptValues.badArgumentOf(this, index, "object");
         return Optional.of((Map<?, ?>) value);
     }
 
-    /**
-     * Get an argument as a table in an unsafe manner.
-     * <p>
-     * Classes implementing this interface may choose to implement a more optimised version which does not copy the
-     * table, instead returning a wrapper version, making it more efficient. However, the caller must guarantee that
-     * they do not access off the computer thread (and so should not be used with main-thread functions) or once the
-     * function call has finished (for instance, in callbacks).
-     *
-     * @param index The argument number.
-     * @return The argument's value, or {@link Optional#empty()} if not present.
-     * @throws ScriptException If the value is not a table.
-     */
-    default Optional<ScriptTable<?, ?>> optTableUnsafe(int index) throws ScriptException {
-        var value = get(index);
-        if (value == null) return Optional.empty();
-        if (!(value instanceof Map)) throw ScriptValues.badArgumentOf(this, index, "map");
-        return Optional.of(new ObjectTable((Map<?, ?>) value));
-    }
 
     /**
      * Get an argument as a double.
@@ -490,7 +498,7 @@ public interface IArguments {
      * Mark these arguments as escaping the scope of the current function call.
      * <p>
      * Some {@link IArguments} implementations provide a view over the underlying script data structures, allowing for
-     * zero-copy implementations of some methods (such as {@link #getTableUnsafe(int)} or {@link #getBytes(int)}).
+     * zero-copy implementations of some methods (such as {@link #getBytes(int)}).
      * However, this means the arguments can only be accessed inside the current function call.
      * <p>
      * If the arguments escape the scope of the current call (for instance, are later accessed on the main server

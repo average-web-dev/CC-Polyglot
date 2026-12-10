@@ -60,10 +60,21 @@ system.emit('k_same', mine);
 check('seen', mine.seen === true);
 
 // To another program (the test, pid 0): a copy, made before any listener runs.
-var shared = { list: [1, 2, null], bytes: new Uint8Array([7, 8]), when: new Date(5), map: new Map([['k', 'v']]), none: null };
-shared.self = shared;
+var shared = { list: [1, 2, null], bytes: new Uint8Array([7, 8]), when: new Date(5), map: new Map([['k', 'v']]), none: null,
+    gone: undefined, holes: [1, undefined] };
+shared.again = shared.list;
 system.emit('k_cross', shared);
 check('untouched', shared.touched === undefined);
+
+// Values are trees: a cycle cannot be cloned.
+var cyclic = { name: 'c' };
+cyclic.self = cyclic;
+try {
+    system.emit('k_cross', cyclic);
+    check('cycle', 'no error');
+} catch (e) {
+    check('cycle', e.name);
+}
 
 // What cannot be cloned throws at the emitter, as postMessage does.
 try {
@@ -126,14 +137,17 @@ eq(copy.list.length, 3);
 eq(copy.list[2], null, 'null stays null in a clone');
 eq(copy.none, null, 'a property holding null stays');
 eq(copy.bytes instanceof Uint8Array && copy.bytes.join(), '7,8');
-eq(copy.self, copy, 'cycles survive the clone');
+eq('gone' in copy, false, 'a property holding undefined is left out');
+eq(copy.holes.length === 2 && copy.holes[1], null, 'undefined in an array arrives as null');
+eq(copy.again.join(), copy.list.join());
+eq(copy.again === copy.list, false, 'a shared reference arrives as a copy');
 
 let down = { value: 'hello' };
 system.emit('k_down' as any, down);
 eq((await waitExit(child)), 0);
 eq((down as any).mutated, undefined, 'the program changed its own copy');
 eq(fs.readFileSync('/progs/emitter.out', 'utf8'),
-    ['same=true', 'seen=true', 'untouched=true', 'function=DataCloneError', 'once=DataCloneError',
+    ['same=true', 'seen=true', 'untouched=true', 'cycle=DataCloneError', 'function=DataCloneError', 'once=DataCloneError',
         'promised=DataCloneError', 'ownRan=false', 'down=hello'].join('\n'));
 eq(onceGot.length, 1, 'a once listener survives a failed clone');
 eq(onceGot[0]?.n, 2);

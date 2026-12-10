@@ -35,23 +35,13 @@ public final class MethodResult {
 
     private final @Nullable Object @Nullable [] result;
     private final @Nullable ICallback callback;
-    private final int adjust;
     private final @Nullable Bucket destination;
 
     /** Immediate return — no continuation. Used by {@link #of} factories. */
     private MethodResult(@Nullable Object @Nullable [] arguments, @Nullable ICallback callback) {
         result = arguments;
         this.callback = callback;
-        adjust = 0;
         destination = null;
-    }
-
-    /** Copy of a result with an adjusted error level, keeping its destination. Used by {@link #adjustError}. */
-    private MethodResult(@Nullable Bucket destination, @Nullable Object @Nullable [] arguments, @Nullable ICallback callback, int adjust) {
-        this.destination = destination;
-        result = arguments;
-        this.callback = callback;
-        this.adjust = adjust;
     }
 
     /** Continuation with a callback (IO bucket). Used by {@link #pullEvent}, {@link #pullEventRaw}, {@link #yield}. */
@@ -59,7 +49,6 @@ public final class MethodResult {
         this.destination = destination;
         result = arguments;
         this.callback = callback;
-        adjust = 0;
     }
 
     /** Continuation without a callback (TIMER / YIELD buckets). Used by {@link #timer}, {@link #yield}. */
@@ -67,7 +56,6 @@ public final class MethodResult {
         this.destination = destination;
         result = arguments;
         callback = null;
-        adjust = 0;
     }
 
     /**
@@ -112,7 +100,7 @@ public final class MethodResult {
         Objects.requireNonNull(callback, "callback cannot be null");
         return new MethodResult(Bucket.IO, new Object[]{ filter }, results -> {
             if (results.length >= 1 && Objects.equals(results[0], "terminate")) {
-                throw new ScriptException("Terminated", 0);
+                throw new ScriptException("Terminated");
             }
             return callback.resume(results);
         });
@@ -169,22 +157,5 @@ public final class MethodResult {
     @Nullable
     public Bucket getDestination() {
         return destination;
-    }
-
-    public int getErrorAdjust() {
-        return adjust;
-    }
-
-    /**
-     * Increase the error level by a specific amount. One should never need to use this function - it largely exists for
-     * some CC internal code.
-     *
-     * @param adjust The amount to increase the level by.
-     * @return The new {@link MethodResult} with an adjusted error. This has no effect on immediate results.
-     */
-    public MethodResult adjustError(int adjust) {
-        if (adjust < 0) throw new IllegalArgumentException("cannot adjust by a negative amount");
-        if (adjust == 0 || callback == null) return this;
-        return new MethodResult(destination, result, callback, this.adjust + adjust);
     }
 }

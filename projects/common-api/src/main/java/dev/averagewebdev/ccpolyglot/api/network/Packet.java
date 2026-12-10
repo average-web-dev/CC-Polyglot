@@ -5,14 +5,15 @@
 
 package dev.averagewebdev.ccpolyglot.api.network;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+
 /**
  * Represents a packet which may be sent across a {@link PacketNetwork}.
  *
  * @param channel      The channel to send the packet along. Receiving devices should only process packets from on
  *                     channels they are listening to.
  * @param replyChannel The channel to reply on.
- * @param payload      The contents of this packet. This should be a "valid" script value, safe for queuing as an
- *                     event or returning from a peripheral call.
+ * @param payload      The contents of this packet: an immutable script value, shared by every receiver.
  * @param sender       The object which sent this packet.
  * @see PacketSender
  * @see PacketNetwork#transmitSameDimension(Packet, double)
@@ -23,7 +24,7 @@ package dev.averagewebdev.ccpolyglot.api.network;
 public record Packet(
     int channel,
     int replyChannel,
-    Object payload,
+    ScriptValue payload,
     PacketSender sender
 ) {
 }

@@ -10,6 +10,8 @@ import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -121,7 +123,7 @@ public final class HostProcess implements ProcessRuntime {
     private final String cwd;
     private final Map<String, String> environment;
     /** What its parent gave it to start with ({@code internal/kernel.startData}): plain Java values and handles. */
-    private final @Nullable Object data;
+    private final ScriptValue data;
     Sink out;
     Sink err;
     private final Thread thread;
@@ -175,12 +177,12 @@ public final class HostProcess implements ProcessRuntime {
         HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
         Map<String, String> environment, Sink out, Sink err
     ) {
-        this(machine, pid, ppid, program, argv, cwd, environment, out, err, null);
+        this(machine, pid, ppid, program, argv, cwd, environment, out, err, Absent.INSTANCE);
     }
 
     HostProcess(
         HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
-        Map<String, String> environment, Sink out, Sink err, @Nullable Object data
+        Map<String, String> environment, Sink out, Sink err, ScriptValue data
     ) {
         this.machine = machine;
         this.pid = pid;
@@ -572,7 +574,7 @@ public final class HostProcess implements ProcessRuntime {
         return environment;
     }
 
-    public @Nullable Object data() {
+    public ScriptValue data() {
         return data;
     }
 

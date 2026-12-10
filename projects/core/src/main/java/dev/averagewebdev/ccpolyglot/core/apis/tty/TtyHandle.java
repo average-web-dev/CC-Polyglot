@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.core.tty.Tty;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -151,10 +152,10 @@ public final class TtyHandle {
      *
      * @return The column, starting at 0, or {@code undefined} for a virtual TTY.
      */
-    @ScriptFunction(undefinedIfNull = true)
-    public @Nullable Integer getCursorColumn() {
+    @ScriptFunction
+    public Optional<Integer> getCursorColumn() {
         var column = tty.column();
-        return column < 0 ? null : column;
+        return column < 0 ? Optional.empty() : Optional.of(column);
     }
 
     /**
@@ -164,9 +165,9 @@ public final class TtyHandle {
      *
      * @return The sequences (empty if none is on), or {@code undefined} for a virtual TTY.
      */
-    @ScriptFunction(undefinedIfNull = true)
-    public @Nullable String getModes() {
-        return tty.modes();
+    @ScriptFunction
+    public Optional<String> getModes() {
+        return Optional.ofNullable(tty.modes());
     }
 
     /**
@@ -187,11 +188,11 @@ public final class TtyHandle {
      * @return The colour as {@code 0xRRGGBB}, or {@code undefined} for a virtual TTY.
      * @throws ScriptException If the index is out of range.
      */
-    @ScriptFunction(undefinedIfNull = true)
-    public @Nullable Integer getPaletteColor(int index) throws ScriptException {
+    @ScriptFunction
+    public Optional<Integer> getPaletteColor(int index) throws ScriptException {
         if (index < 0 || index > 15) throw new ScriptException("Color index must be 0-15, got " + index);
         var rgb = tty.paletteColour(index);
-        return rgb < 0 ? null : rgb;
+        return rgb < 0 ? Optional.empty() : Optional.of(rgb);
     }
 
     /**

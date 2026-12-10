@@ -146,7 +146,7 @@ class Pocket_Computer_Test {
             val pocket = PocketAPI(brain)
 
             val error = assertThrows(ScriptException::class.java) { pocket.facing }
-            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.properties["code"], "Error code")
+            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.error.code(), "Error code")
 
             val compass = UpgradeData.ofDefault(
                 helper.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)

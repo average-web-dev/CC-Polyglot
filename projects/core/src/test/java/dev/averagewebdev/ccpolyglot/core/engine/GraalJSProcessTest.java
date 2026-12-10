@@ -295,7 +295,7 @@ class GraalJSProcessTest {
             try { echo(cyclic); } catch (e) { probe.record(e.message); }
             probe.record(echo(undefined) === null);
             """);
-        assertEquals(List.of("1,2,255", "2,1", "3 false 3", "{\"a\":1.5,\"b\":\"x\",\"c\":[true]}",
+        assertEquals(List.of("1,2,255", "2,1", "3 true 3", "{\"a\":1.5,\"b\":\"x\",\"c\":[true]}",
             "Cannot serialise recursive object", true), rec.values);
     }
 
