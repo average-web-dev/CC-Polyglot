@@ -36,6 +36,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
@@ -89,6 +91,7 @@ import org.junit.jupiter.api.Assertions.*
 import java.util.*
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.math.ceil
 
 class Turtle_Test {
     @GameTest
@@ -747,19 +750,29 @@ class Turtle_Test {
 
     /**
      * Digging takes 3/4 of a player's time, without a minimum: a wooden pickaxe breaks stone in 17 ticks, less than
-     * the 30 of a player and more than the swing's 8.
+     * the 23 of a player and more than the swing's 8.
+     *
+     * The exact time is checked on the server's computation; the dig through the computer is only checked not to be
+     * faster, as the computer's round trip adds a varying number of ticks (on CI up to 20).
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Dig_takes_time(helper: GameTestHelper) = helper.sequence {
         var start = 0L
         thenExecute {
             helper.setBlock(TOOL_FRONT, Blocks.STONE)
+
+            val player = TurtlePlayer.get(helper.getToolTurtle())
+            player.loadInventory(ItemStack(Items.WOODEN_PICKAXE))
+            val perTick = TimedDig.progressPerTick(player, helper.level, helper.absolutePos(TOOL_FRONT))
+            player.player().inventory.clearContent()
+            assertEquals(17, ceil(1 / perTick).toInt(), "Ticks to dig stone with a wooden pickaxe")
+
             start = helper.level.gameTime
         }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             val elapsed = helper.level.gameTime - start
-            assertTrue(elapsed in 15..24, "Digging stone with a wooden pickaxe took $elapsed ticks")
+            assertTrue(elapsed >= 17, "Digging stone with a wooden pickaxe took $elapsed ticks")
             helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
             assertEquals(1, helper.getToolTurtle().inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
         }

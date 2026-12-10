@@ -13,6 +13,8 @@ interface TestGlobal {
     ok(marker?: string): void;
     /** Fail the test with `message`. Throws, so the program stops here. */
     fail(message: unknown): never;
+    /** Whether this computer's test has already passed or failed (the computer was booted again afterwards). */
+    isFinished(): boolean;
     /** Write `message` to the server log. */
     log(message: unknown): void;
     /** Queue an event on this computer, as if it came from outside (for instance `terminate` from Ctrl+C). */

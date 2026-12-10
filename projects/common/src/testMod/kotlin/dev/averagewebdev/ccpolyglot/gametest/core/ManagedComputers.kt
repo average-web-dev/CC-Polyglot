@@ -116,6 +116,7 @@ object ManagedComputers : IMachine.Factory {
             var test = {
                 ok: function (marker) { native.ok(marker); },
                 fail: function (message) { native.fail(String(message)); },
+                isFinished: function () { return native.isFinished(); },
                 log: function (message) { native.log(String(message)); },
                 queueEvent: function (event) { native.queueEvent(String(event)); },
                 runFaultyTurtleCommand: function (message) { return native.runFaultyTurtleCommand(String(message)); },
