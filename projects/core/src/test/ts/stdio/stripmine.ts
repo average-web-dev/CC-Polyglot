@@ -307,6 +307,7 @@ class World {
             getItemDetail: (slot = w.selected, detailed = false) => detail(w.slots[slot - 1], detailed),
             getEquippedLeft: () => detail(w.left, true),
             getEquippedRight: () => detail(w.right, true),
+            isMiningTool: (side: 'left' | 'right') => w[side]?.name === PICKAXE,
             equipLeft: () => equip('left'),
             equipRight: () => equip('right'),
             transferTo: (slot: number, count = 64) => w.act(() => {

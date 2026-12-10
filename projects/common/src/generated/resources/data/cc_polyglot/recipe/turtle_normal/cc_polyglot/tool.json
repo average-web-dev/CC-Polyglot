@@ -1,0 +1,14 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_normal",
+  "key": {"#": {"item": "minecraft:mace"}, "T": {"item": "cc_polyglot:turtle_normal"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:tool", "item": {"count": 1, "id": "minecraft:mace"}}
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_normal"
+  }
+}

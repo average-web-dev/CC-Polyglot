@@ -65,6 +65,13 @@ public class CCPolyglotTags {
         public static final TagKey<Item> TURTLE_EQUIPMENT_EXCLUDED = make("turtle_equipment_excluded");
 
         /**
+         * Items which a turtle never equips as a tool, although they are one (they have the {@code minecraft:tool}
+         * component or are in {@code c:tools}). An excluded item with an item, fluid or energy capability is still
+         * turtle equipment.
+         */
+        public static final TagKey<Item> TURTLE_TOOL_EXCLUDED = make("turtle_tool_excluded");
+
+        /**
          * Items a turtle's mechanical hand refuses to use, as one has to aim them, in addition to bows, crossbows,
          * tridents and anything thrown or shot (ender pearls, fishing rods).
          */

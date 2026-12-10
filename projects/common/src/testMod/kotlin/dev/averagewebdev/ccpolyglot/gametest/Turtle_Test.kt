@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.*
+import dev.averagewebdev.ccpolyglot.gametest.core.EnergyDrillItem
 import dev.averagewebdev.ccpolyglot.gametest.core.TestHooks
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestHelperAccessor
@@ -41,6 +42,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
@@ -62,6 +64,7 @@ import net.minecraft.world.entity.animal.Cow
 import net.minecraft.world.entity.animal.Sheep
 import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
+import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
@@ -1877,6 +1880,103 @@ class Turtle_Test {
     }
 
     /**
+     * Other mods' tools (anything with the `minecraft:tool` component, as `cctest:energy_drill`, and the mace) are
+     * equipped as the generic tool upgrade, named after the item, while the vanilla tools keep their own upgrades and
+     * an energy tool is no equipment. `isMiningTool` knows pickaxes and what harvests stone.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Generic_tool_upgrade(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade>? {
+                val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+                val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+                return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)
+            }
+
+            val drill = upgradeOf(ItemStack(energyDrill()))
+            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), drill?.upgrade()?.type, "The drill is a tool, not equipment")
+
+            val mace = upgradeOf(ItemStack(Items.MACE))
+            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), mace?.upgrade()?.type, "The mace is a tool")
+            assertEquals("Mace", mace!!.upgrade().getAdjective(mace.getUpgradeItem()).string, "The turtle is named after its tool")
+
+            val pickaxe = upgradeOf(ItemStack(Items.DIAMOND_PICKAXE))
+            assertEquals(ModRegistry.TurtleUpgradeTypes.TOOL.get(), pickaxe?.upgrade()?.type, "A vanilla tool keeps its upgrade")
+
+            assertTrue(TurtleTool.isMiningTool(ItemStack(Items.WOODEN_PICKAXE)), "A pickaxe is a mining tool")
+            assertTrue(TurtleTool.isMiningTool(ItemStack(energyDrill())), "The drill harvests stone")
+            assertFalse(TurtleTool.isMiningTool(ItemStack(Items.DIAMOND_AXE)), "An axe is no mining tool")
+            assertFalse(TurtleTool.isMiningTool(ItemStack(Items.MACE)), "The mace is no mining tool")
+        }
+    }
+
+    /**
+     * A turtle charges its energy tool from its own energy before digging: the drill gets all of the turtle's 1000 FE
+     * (it takes up to 10 000) and uses 100 of them for the stone.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Energy_tool_digs(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer {
+            assertTrue(isMiningTool(TurtleSide.LEFT), "The drill is a mining tool")
+            assertFalse(isMiningTool(TurtleSide.RIGHT), "Nothing on the right")
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true)
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+            assertEquals(1, helper.getToolTurtle().inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
+            assertEquals(0, helper.getToolTurtle().energyLevel, "The turtle paid for the charge")
+            assertEquals(900, helper.drillEnergy(), "The drill used 100 FE of its 1000")
+        }
+    }
+
+    /** Without energy of its own a turtle cannot charge its drill, which then harvests nothing. */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Energy_tool_turtle_empty(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer {
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT)
+            assertEquals(0, helper.drillEnergy(), "The drill is still empty")
+        }
+    }
+
+    /** With `tool_charge = 0` a turtle never charges its tool. In a batch of its own, as the option is global. */
+    @GameTest(batch = "turtle_tool_charge", timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Energy_tool_charge_off(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtleToolCharge, 0)
+            helper.setBlock(TOOL_FRONT, Blocks.STONE)
+        }
+        thenOnComputer {
+            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+        }
+        thenExecute {
+            assertEquals(1000, helper.getToolTurtle().energyLevel, "The turtle kept its energy")
+            assertEquals(0, helper.drillEnergy(), "The drill is still empty")
+        }
+    }
+
+    /**
+     * When turtles don't need fuel, the charge is still taken from the turtle's energy. In a batch of its own, as the
+     * option is global.
+     */
+    @GameTest(batch = "turtle_tool_no_fuel", timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Energy_tool_no_fuel(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtlesNeedFuel, false)
+            helper.setBlock(TOOL_FRONT, Blocks.STONE)
+        }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            assertEquals(0, helper.getToolTurtle().energyLevel, "The turtle paid for the charge")
+            assertEquals(900, helper.drillEnergy(), "The drill used 100 FE of its 1000")
+        }
+    }
+
+    /**
      * Loads a structure created on an older version of the game, and checks that data fixers have been applied.
      */
     @GameTest
@@ -2203,6 +2303,15 @@ private suspend fun ScriptTaskContext.setDischargeRate(side: ComputerSide, rate:
 }
 
 /** Call the main-thread `turtle.transferEnergy` function. */
+private suspend fun ScriptTaskContext.isMiningTool(side: TurtleSide): Boolean =
+    context.executeMainThreadTask { turtle.isMiningTool(side) }.awaitValue() as Boolean
+
+private fun energyDrill(): Item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_drill"))
+
+/** The energy of the drill on the left of the [tool turtle][getToolTurtle]. */
+private fun GameTestHelper.drillEnergy(): Int =
+    EnergyDrillItem.energy.get(getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem)
+
 private suspend fun ScriptTaskContext.transferEnergy(side: ComputerSide, amount: Int): Any? =
     context.executeMainThreadTask { turtle.transferEnergy(side, amount) }.awaitValue()
 

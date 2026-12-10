@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/turtle_stash.ts — shulker boxes as the digging programs' storage (#86). What is dug goes
+// /rom/lib/internal/turtle_stash.ts — shulker boxes as the digging programs' storage (#86). "The pickaxe" is any mining
+// tool (`turtle.isMiningTool`), another mod's drill too. What is dug goes
 // straight into a box equipped on the side without the pickaxe (a `turtle_equipment` device with an `inventory`); a full box is swapped for
 // the next one the turtle carries (partly filled ones first). Without a free side (a modem or a compass there) the
 // pickaxe comes off for a moment once the inventory is full: a box takes its place, is filled and the pickaxe goes back.
@@ -41,8 +42,10 @@ export function isShulkerBox(name: string): boolean {
     return SHULKER_BOX.test(name);
 }
 
-function isPickaxe(item: ItemDetail | null): boolean {
-    return item !== null && (item.tags?.['minecraft:pickaxes'] === true || item.name.endsWith('_pickaxe'));
+/** A mining tool lying in the inventory (`turtle.isMiningTool` only knows the equipped ones): by its tags. */
+function isMiningToolItem(item: ItemDetail | null): boolean {
+    return item !== null && (item.tags?.['minecraft:pickaxes'] === true || item.tags?.['c:tools/mining_tool'] === true
+        || item.name.endsWith('_pickaxe'));
 }
 
 function otherSide(side: Side): Side {
@@ -90,12 +93,12 @@ export class Stash {
     static create(turtle: TurtleModule, options: StashOptions = {}): Stash | undefined {
         let equipped = (side: Side) => side === 'left' ? turtle.getEquippedLeft() : turtle.getEquippedRight();
         let boxSide = (['left', 'right'] as const).find((side) => isShulkerBox(equipped(side)?.name ?? ''));
-        let tool = (['left', 'right'] as const).find((side) => isPickaxe(equipped(side)));
+        let tool = (['left', 'right'] as const).find((side) => turtle.isMiningTool(side));
 
         if (tool === undefined && boxSide !== undefined) {
             let slot = 0;
             for (let s = 1; s <= SLOTS && slot === 0; s++) {
-                if (turtle.getItemCount(s) > 0 && isPickaxe(turtle.getItemDetail(s, true))) slot = s;
+                if (turtle.getItemCount(s) > 0 && isMiningToolItem(turtle.getItemDetail(s, true))) slot = s;
             }
             if (slot !== 0) {
                 let selected = turtle.getSelectedSlot();

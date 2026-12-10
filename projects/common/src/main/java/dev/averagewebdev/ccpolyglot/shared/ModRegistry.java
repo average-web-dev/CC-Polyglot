@@ -86,25 +86,26 @@ import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeR
 import dev.averagewebdev.ccpolyglot.shared.recipe.*;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceRefuelHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentEnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentFluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentInventoryMethods;
-import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
-import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
@@ -480,6 +481,8 @@ public final class ModRegistry {
             REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(TurtleEquipment::new));
 
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
+        public static final RegistryEntry<UpgradeType<GenericTurtleTool>> GENERIC_TOOL =
+            REGISTRY.register("generic_tool", () -> UpgradeType.simpleWithCustomIngredient(GenericTurtleTool::new));
         public static final RegistryEntry<UpgradeType<TurtleHand>> HAND =
             REGISTRY.register("hand", () -> UpgradeType.simpleWithCustomItem(TurtleHand::new));
     }

@@ -11,7 +11,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
- * The energy of a {@code cctest:battery} or {@code cctest:energy_cell}, kept in the stack's custom data. Changes the stack in place, as NeoForge's
+ * The energy of a {@code cctest:battery}, {@code cctest:energy_cell} or {@code cctest:energy_drill}, kept in the stack's custom data. Changes the stack in place, as NeoForge's
  * item capabilities do.
  */
 record BatteryEnergy(ItemStack stack) implements IEnergyStorage {
@@ -21,14 +21,14 @@ record BatteryEnergy(ItemStack stack) implements IEnergyStorage {
     @Override
     public int receiveEnergy(int toReceive, boolean simulate) {
         var received = Math.min(toReceive, CAPACITY - getEnergyStored());
-        if (!simulate && received > 0) set(getEnergyStored() + received);
+        if (!simulate && received > 0) setEnergy(getEnergyStored() + received);
         return Math.max(received, 0);
     }
 
     @Override
     public int extractEnergy(int toExtract, boolean simulate) {
         var extracted = Math.min(toExtract, getEnergyStored());
-        if (!simulate && extracted > 0) set(getEnergyStored() - extracted);
+        if (!simulate && extracted > 0) setEnergy(getEnergyStored() - extracted);
         return Math.max(extracted, 0);
     }
 
@@ -52,7 +52,7 @@ record BatteryEnergy(ItemStack stack) implements IEnergyStorage {
         return true;
     }
 
-    private void set(int energy) {
+    void setEnergy(int energy) {
         var tag = new CompoundTag();
         tag.putInt(ENERGY, energy);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));

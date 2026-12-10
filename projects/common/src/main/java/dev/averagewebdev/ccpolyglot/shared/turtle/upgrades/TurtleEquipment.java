@@ -50,14 +50,26 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
      * The turtle is named after its item ("Fluid Tank Turtle"), unless the name is empty or longer than this: then it is
      * an "Equipped Turtle".
      */
-    private static final int MAX_NAME_LENGTH = 24;
+    static final int MAX_NAME_LENGTH = 24;
 
     @Override
     public Component getAdjective(ItemStack item) {
-        if (item.isEmpty()) return getAdjective();
+        return itemAdjective(item, getAdjective());
+    }
+
+    /**
+     * The adjective of an upgrade named after its item: the item's name, or {@code fallback} for an empty name or one
+     * over {@value MAX_NAME_LENGTH} characters.
+     *
+     * @param item     The upgrade's item.
+     * @param fallback The upgrade's own adjective.
+     * @return The adjective.
+     */
+    static Component itemAdjective(ItemStack item, Component fallback) {
+        if (item.isEmpty()) return fallback;
         var name = item.getHoverName();
         var text = name.getString().strip();
-        return text.isEmpty() || text.length() > MAX_NAME_LENGTH ? getAdjective() : name;
+        return text.isEmpty() || text.length() > MAX_NAME_LENGTH ? fallback : name;
     }
 
     /**
@@ -82,14 +94,14 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     /**
      * Whether a turtle may equip an item: any item with an item, fluid or energy capability, from a stack too (a
      * turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded}
-     * (buckets).
+     * (buckets) or a {@linkplain GenericTurtleTool#isTool tool} (an energy drill is equipped as a tool).
      *
      * @param stack The item.
      * @return Whether it may be equipped.
      */
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED);
+        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED) && !GenericTurtleTool.isTool(stack);
     }
 
     @Override

@@ -46,6 +46,9 @@ public final class Config {
     /** How fast turtles dig, in percent of their normal speed (4/3 of a player's); 0 digs at once. */
     public static int turtleDigSpeed = 100;
 
+    /** Up to how much energy (FE) a turtle charges an equipped energy tool from its own; 0 never charges. */
+    public static int turtleToolCharge = 10_000;
+
     public static final int DEFAULT_COMPUTER_TERM_WIDTH = 51;
     public static final int DEFAULT_COMPUTER_TERM_HEIGHT = 19;
 
