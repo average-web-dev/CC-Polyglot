@@ -22,8 +22,10 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
+import dev.averagewebdev.ccpolyglot.core.kernel.ChildStatus;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.KernelProcess;
+import dev.averagewebdev.ccpolyglot.core.kernel.Message;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.util.ScriptUtil;
@@ -151,7 +153,7 @@ public final class KernelAPI implements IComputerAPI {
     }
 
     @ScriptFunction
-    public List<HostMachine.ChildStatus> reap() {
+    public List<ChildStatus> reap() {
         return machine.reap(machine.caller());
     }
 
@@ -173,7 +175,7 @@ public final class KernelAPI implements IComputerAPI {
     }
 
     @ScriptFunction
-    public HostMachine.@Nullable Message tryReceive() {
+    public @Nullable Message tryReceive() {
         return machine.tryReceive(machine.caller());
     }
 

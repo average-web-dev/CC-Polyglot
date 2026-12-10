@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.kernel;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRegistry;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
@@ -89,7 +89,6 @@ public final class Kernel {
     private long bootEnded = -1;
     /** Processes sent SIGTERM by {@link #terminate}: pid → when ({@link System#nanoTime()}) they get SIGKILL. */
     private final Map<Integer, Long> killDeadlines = new TreeMap<>();
-    private @Nullable IntConsumer stateListener;
     private final List<ProcessWatcher> watchers = new CopyOnWriteArrayList<>();
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
@@ -159,12 +158,25 @@ public final class Kernel {
      * ends. Called with the kernel's lock held: a watcher must not call back into the kernel.
      */
     public interface ProcessWatcher {
+        /** {@code process} started: it is in the table now. */
+        default void started(ProcessInfo process) {
+        }
+
         /** {@code pid} was stopped (job control) or continues. */
         default void stopped(int pid, boolean stopped) {
         }
 
         /** {@code pid} ended. */
         default void ended(int pid) {
+        }
+
+        /**
+         * {@code process} ended with {@code code}, as its runtime {@linkplain #exited reported} (after
+         * {@link #ended}).
+         *
+         * @param releasedTty The TTY no running process uses any more because of this, or -1.
+         */
+        default void exited(ProcessInfo process, int code, int releasedTty) {
         }
 
         /** The kernel closed: every process ended. */
@@ -282,6 +294,8 @@ public final class Kernel {
         table.put(pid, process);
         var tty = process.tty();
         if (tty != null) users.merge(tty, 1, Integer::sum);
+        var info = process.info();
+        for (var watcher : watchers) watcher.started(info);
         return true;
     }
 
@@ -292,8 +306,10 @@ public final class Kernel {
      */
     public synchronized @Nullable Signal attach(int pid, ProcessRuntime runtime) {
         var process = table.get(pid);
-        if (process == null || pid == ROOT) return null;
+        if (process == null) return null;
         process.setRuntime(runtime);
+        // The root gets notices only: it is never signalled.
+        if (pid == ROOT) return null;
         if (process.stopped()) runtime.stop();
         return process.takePendingSignal();
     }
@@ -314,14 +330,29 @@ public final class Kernel {
 
     /**
      * The runtime reports that the process has ended with {@code code} (ended by {@code signal}, or {@code null}):
-     * the kernel records it on the process and takes it out of the table ({@link #exit}).
+     * the kernel records it on the process, tells its parent ({@link #reap}) and takes it out of the table
+     * ({@link #exit}).
      *
      * @return The id of the TTY no running process uses any more because of this, or -1.
      */
     public synchronized int exited(int pid, int code, @Nullable Signal signal) {
         var process = table.get(pid);
-        if (process != null && pid != ROOT) process.setExit(code, signal);
-        return exit(pid);
+        if (process == null || pid == ROOT) return exit(pid);
+        process.setExit(code, signal);
+        var info = process.info();
+        tellParent(process, new ChildStatus(pid, ChildStatus.EXITED, code, signal == null ? null : signal.name()));
+        var released = exit(pid);
+        for (var watcher : watchers) watcher.exited(info, code, released);
+        return released;
+    }
+
+    /** Queue {@code status} for the parent of {@code process}, if it still runs, and wake it. */
+    private void tellParent(KernelProcess process, ChildStatus status) {
+        var parent = table.get(process.ppid());
+        if (parent == null) return;
+        parent.inbox().addStatus(status);
+        var runtime = parent.runtime();
+        if (runtime != null) runtime.wake(ProcessRuntime.Notice.CHILD);
     }
 
     /**
@@ -361,6 +392,40 @@ public final class Kernel {
     public synchronized @Nullable KernelProcess lookup(int pid) {
         var process = table.get(pid);
         return process != null ? process : created.get(pid);
+    }
+
+    /**
+     * The inbox of the running process {@code pid} (the root included), or {@code null}. A runtime keeps it for its
+     * process: reading it needs no lock of the kernel.
+     */
+    public synchronized @Nullable Inbox inbox(int pid) {
+        var process = table.get(pid);
+        return process == null ? null : process.inbox();
+    }
+
+    /** The state changes of {@code pid}'s children it has not reaped yet; they are taken. */
+    public List<ChildStatus> reap(int pid) {
+        var inbox = inbox(pid);
+        return inbox == null ? List.of() : inbox.takeStatuses();
+    }
+
+    /** What {@link #send} did. */
+    public enum Delivery {
+        SENT,
+        /** No such running process ({@code ESRCH}). */
+        NO_PROCESS,
+        /** Its inbox is full ({@code EAGAIN}). */
+        FULL,
+    }
+
+    /** Send {@code data} from {@code from} to the process {@code to}'s inbox, and wake it. */
+    public synchronized Delivery send(int from, int to, ScriptValue data) {
+        var target = table.get(to);
+        if (target == null || target.ended()) return Delivery.NO_PROCESS;
+        if (!target.inbox().offer(new Message(from, data))) return Delivery.FULL;
+        var runtime = target.runtime();
+        if (runtime != null) runtime.wake(ProcessRuntime.Notice.MESSAGE);
+        return Delivery.SENT;
     }
 
     /** The running processes, in pid order. */
@@ -419,11 +484,6 @@ public final class Kernel {
     }
 
     // ── Signals ────────────────────────────────────────────────────────────────────
-
-    /** Called with a pid when a process stops or continues (job control waits for it). */
-    public synchronized void onStateChange(@Nullable IntConsumer listener) {
-        stateListener = listener;
-    }
 
     /** Whether the process {@code pid} listens to {@code signal}, replacing its default action. */
     public synchronized void catchSignal(int pid, Signal signal, boolean caught) {
@@ -512,10 +572,10 @@ public final class Kernel {
         if (runtime != null) runtime.signal(signal);
     }
 
+    /** {@code process} stopped or continues: its watchers and its parent learn of it. */
     private void changed(KernelProcess process) {
         for (var watcher : watchers) watcher.stopped(process.pid(), process.stopped());
-        var listener = stateListener;
-        if (listener != null) listener.accept(process.pid());
+        tellParent(process, new ChildStatus(process.pid(), process.stopped() ? ChildStatus.STOPPED : ChildStatus.CONTINUED, 0, null));
     }
 
     /**

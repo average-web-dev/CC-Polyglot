@@ -34,6 +34,7 @@ public final class KernelProcess {
     private @Nullable ProcessRuntime runtime;
     private @Nullable Integer exitCode;
     private @Nullable Signal exitSignal;
+    private final Inbox inbox = new Inbox();
 
     KernelProcess(int pid, int ppid, int pgid, int sid, @Nullable Integer tty, List<String> argv, String cwd,
                   boolean background, long startTime) {
@@ -126,6 +127,11 @@ public final class KernelProcess {
     /** The signal that ended it, if one did (its exit code is then 128 + its number). */
     public @Nullable Signal exitSignal() {
         return exitSignal;
+    }
+
+    /** Its children's state changes and its messages, waiting for it. */
+    public Inbox inbox() {
+        return inbox;
     }
 
     /** Its runtime, once it {@linkplain Kernel#attach attached}. */

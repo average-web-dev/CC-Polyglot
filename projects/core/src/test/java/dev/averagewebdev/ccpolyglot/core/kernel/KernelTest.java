@@ -6,6 +6,8 @@ package dev.averagewebdev.ccpolyglot.core.kernel;
 
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import org.jspecify.annotations.Nullable;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
+import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime.Notice;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -21,6 +23,7 @@ class KernelTest {
     static final class FakeRuntime implements ProcessRuntime {
         final List<String> calls;
         final int pid;
+        final List<Notice> wakes = new ArrayList<>();
         boolean running = true;
 
         FakeRuntime(List<String> calls, int pid) {
@@ -58,6 +61,11 @@ class KernelTest {
         public boolean close() {
             calls.add(pid + " close");
             return running;
+        }
+
+        @Override
+        public void wake(Notice notice) {
+            wakes.add(notice);
         }
     }
 
@@ -178,8 +186,6 @@ class KernelTest {
     @Test
     void defaultActions() {
         var pid = run(Kernel.ROOT, spawn("prog"));
-        var changes = new ArrayList<Integer>();
-        kernel.onStateChange(changes::add);
 
         assertTrue(kernel.kill(pid, Signal.SIGTSTP));
         assertTrue(kernel.process(pid).stopped());
@@ -188,7 +194,9 @@ class KernelTest {
         assertFalse(kernel.process(pid).stopped());
         assertTrue(kernel.kill(pid, Signal.SIGTERM));
         assertEquals(List.of(pid + " stop", pid + " resume", pid + " terminate SIGTERM"), calls);
-        assertEquals(List.of(pid, pid), changes);
+        assertEquals(List.of(
+            new ChildStatus(pid, ChildStatus.STOPPED, 0, null), new ChildStatus(pid, ChildStatus.CONTINUED, 0, null)
+        ), kernel.reap(Kernel.ROOT), "the parent learns of it");
     }
 
     @Test
@@ -341,6 +349,53 @@ class KernelTest {
     }
 
     @Test
+    void parentsLearnOfTheirChildren() {
+        var parent = run(Kernel.ROOT, spawn("shell"));
+        var parentRuntime = new FakeRuntime(calls, parent);
+        kernel.attach(parent, parentRuntime);
+        var child = run(parent, spawn("prog"));
+        var watched = new ArrayList<String>();
+        kernel.addWatcher(new Kernel.ProcessWatcher() {
+            @Override
+            public void exited(ProcessInfo process, int code, int releasedTty) {
+                watched.add(process.pid() + " " + code);
+            }
+        });
+
+        kernel.kill(child, Signal.SIGSTOP);
+        kernel.exited(child, 143, Signal.SIGTERM);
+        assertEquals(List.of(Notice.CHILD, Notice.CHILD), parentRuntime.wakes);
+        assertEquals(List.of(child + " 143"), watched);
+        var inbox = Nullability.assertNonNull(kernel.inbox(parent));
+        assertEquals(new ChildStatus(child, ChildStatus.EXITED, 143, "SIGTERM"), inbox.takeExit(child));
+        assertEquals(List.of(new ChildStatus(child, ChildStatus.STOPPED, 0, null)), kernel.reap(parent));
+        assertEquals(List.of(), kernel.reap(parent), "taken");
+        assertTrue(kernel.reap(Kernel.ROOT).isEmpty(), "not the grandparent's");
+        assertNull(kernel.inbox(child), "gone with the child");
+    }
+
+    @Test
+    void messages() {
+        var pid = run(Kernel.ROOT, spawn("prog"));
+        var runtime = new FakeRuntime(calls, pid);
+        kernel.attach(pid, runtime);
+        var value = new Text("hello");
+        assertEquals(Kernel.Delivery.SENT, kernel.send(Kernel.ROOT, pid, value));
+        assertEquals(List.of(Notice.MESSAGE), runtime.wakes);
+        var inbox = Nullability.assertNonNull(kernel.inbox(pid));
+        var message = Nullability.assertNonNull(inbox.poll());
+        assertEquals(Kernel.ROOT, message.from());
+        assertSame(value, message.data(), "shared, not copied");
+        assertNull(inbox.poll());
+
+        for (var i = 0; i < Inbox.MAX_MESSAGES; i++) assertEquals(Kernel.Delivery.SENT, kernel.send(Kernel.ROOT, pid, value));
+        assertEquals(Kernel.Delivery.FULL, kernel.send(Kernel.ROOT, pid, value));
+        assertEquals(Kernel.Delivery.NO_PROCESS, kernel.send(Kernel.ROOT, 99, value));
+        kernel.exited(pid, 0, null);
+        assertEquals(Kernel.Delivery.NO_PROCESS, kernel.send(Kernel.ROOT, pid, value));
+    }
+
+    @Test
     void createdButNeverStartedIsDiscarded() {
         var pid = kernel.spawn(Kernel.ROOT, session(5, "bash"));
         assertEquals(Integer.valueOf(pid), kernel.foreground(5), "the new session controls the TTY");
@@ -352,8 +407,6 @@ class KernelTest {
 
     @Test
     void exitingProcessesOnlyEnd() {
-        var changed = new ArrayList<Integer>();
-        kernel.onStateChange(changed::add);
         var pid = kernel.spawn(Kernel.ROOT, spawn("prog"));
         kernel.start(pid);
         var runtime = new FakeRuntime(calls, pid);
@@ -363,12 +416,12 @@ class KernelTest {
         runtime.running = false;
         kernel.kill(pid, Signal.SIGTERM);
         calls.clear();
-        changed.clear();
+        kernel.reap(Kernel.ROOT);
 
         // Its code ended (killed while stopped); it runs its exit listeners now.
         kernel.exiting(pid);
         assertEquals("running", Nullability.assertNonNull(kernel.process(pid)).info().state(), "not stopped any more");
-        assertEquals(List.of(pid), changed, "waiters see it continue");
+        assertEquals(List.of(new ChildStatus(pid, ChildStatus.CONTINUED, 0, null)), kernel.reap(Kernel.ROOT), "waiters see it continue");
         assertNull(kernel.attach(pid, runtime), "the pending signal was dropped");
         calls.clear();
 

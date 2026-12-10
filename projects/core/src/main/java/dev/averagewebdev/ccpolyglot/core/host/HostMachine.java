@@ -16,7 +16,12 @@ import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.KernelAPI;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
+import dev.averagewebdev.ccpolyglot.core.kernel.ChildStatus;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
+import dev.averagewebdev.ccpolyglot.core.kernel.Message;
+import dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo;
+import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
+import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.kernel.Watchdog;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
@@ -33,7 +38,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -89,10 +93,6 @@ public final class HostMachine implements IMachine {
      */
     private static final long RUNNING_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
     private static final long QUIET_POLL_MS = 20;
-    /** How many child statuses wait for their parent at most; the oldest is dropped. */
-    private static final int MAX_STATUSES = 256;
-    /** How many messages a process's mailbox holds at most; a send beyond that fails with {@code EAGAIN}. */
-    private static final int MAX_MESSAGES = 256;
     private static final AtomicInteger IDS = new AtomicInteger();
 
     private final MachineEnvironment environment;
@@ -115,10 +115,6 @@ public final class HostMachine implements IMachine {
     private final List<Operation> ioOperations = new ArrayList<>();
     private final List<Operation> yieldOperations = new ArrayList<>();
     private final Map<Integer, HostProcess> timerOwners = new HashMap<>();
-    /** The child statuses each process has not reaped yet, by parent pid (oldest first, bounded). */
-    private final Map<Integer, ArrayDeque<ChildStatus>> statuses = new HashMap<>();
-    /** The messages each process has not received yet, by pid. */
-    private final Map<Integer, ArrayDeque<Message>> mailboxes = new HashMap<>();
     private boolean gateOpen;
     private volatile boolean closed;
     private @Nullable String failure;
@@ -144,7 +140,18 @@ public final class HostMachine implements IMachine {
         name = Integer.toString(IDS.incrementAndGet());
         watchdog = new Watchdog(kernel);
         kernel.setCaller(this::callerPid);
-        kernel.onStateChange(this::stateChanged);
+        kernel.addWatcher(new Kernel.ProcessWatcher() {
+            @Override
+            public void started(ProcessInfo process) {
+                emitAll(PROCESS_START_EVENT, List.of(process));
+            }
+
+            @Override
+            public void exited(ProcessInfo process, int code, int releasedTty) {
+                emitAll(PROCESS_END_EVENT, List.of(withState(process, "running"), (long) code));
+                if (releasedTty >= 0) emitAll(TTY_RELEASED_EVENT, List.of((long) releasedTty));
+            }
+        });
         rootOut = new LogSink(name);
         for (var api : environment.apis()) {
             var moduleName = api.getModuleName();
@@ -547,44 +554,11 @@ public final class HostMachine implements IMachine {
     }
 
     /**
-     * A change of a child's state, for its parent ({@code internal/kernel.reap}, {@code waitChild}).
-     *
-     * @param pid    The child.
-     * @param state  {@code exited}, {@code stopped} or {@code continued}.
-     * @param code   The exit code ({@code exited}; 128 + n for signal n).
-     * @param signal The signal that ended it ({@code exited}), or {@code null}.
+     * A process ended: the kernel learns how (and tells its parent), then it leaves the table. It counts as running
+     * until the end, so {@link #handleEvent} does not return before its parent got the news.
      */
-    public record ChildStatus(int pid, String state, int code, @Nullable String signal) {
-    }
-
-    /** A message of {@code internal/kernel.send}: who sent it, and a copy of what. */
-    public record Message(int from, ScriptValue data) {
-    }
-
-    /**
-     * A process ended: its parent gets its status (and is woken), then it leaves the kernel and the table, and what it
-     * started and left running is killed. It counts as
-     * running until the end, so {@link #handleEvent} does not return before its parent got the news.
-     */
-    void ended(HostProcess process, int code, dev.averagewebdev.ccpolyglot.core.kernel.@Nullable Signal signal) {
-        if (!process.isRoot()) {
-            var kernelProcess = kernel.lookup(process.pid);
-            var info = kernelProcess == null ? null : kernelProcess.info();
-            var status = new ChildStatus(process.pid, "exited", code, signal == null ? null : signal.name());
-            var woken = withLock(() -> {
-                statuses.remove(process.pid);
-                mailboxes.remove(process.pid);
-                return addStatus(process.ppid, status);
-            });
-            // A process may end outside the computer's slot (killed from outside, or its slice ended): its parent
-            // runs on the next tick.
-            if (woken) requestTick();
-            var released = kernel.exited(process.pid, code, signal);
-            if (info != null) {
-                emitAll(PROCESS_END_EVENT, List.of(withState(info, "running"), (long) code));
-            }
-            if (released >= 0) emitAll(TTY_RELEASED_EVENT, List.of((long) released));
-        }
+    void ended(HostProcess process, int code, @Nullable Signal signal) {
+        if (!process.isRoot()) kernel.exited(process.pid, code, signal);
         locked(() -> {
             processes.remove(process.pid);
             timerOperations.values().removeIf(operation -> operation.process == process);
@@ -598,30 +572,19 @@ public final class HostMachine implements IMachine {
         if (process.isRoot() && !closed) fail("The bios ended");
     }
 
-    private static dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo withState(dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo info, String state) {
-        return new dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo(info.pid(), info.ppid(), info.pgid(), info.sid(),
+    private static ProcessInfo withState(ProcessInfo info, String state) {
+        return new ProcessInfo(info.pid(), info.ppid(), info.pgid(), info.sid(),
             info.argv(), info.cwd(), info.tty(), info.startTime(), state, info.service());
     }
 
-    /** The kernel stopped or continued {@code pid} (its lock is held): its parent learns of it. */
-    private void stateChanged(int pid) {
-        var kernelProcess = kernel.lookup(pid);
-        if (kernelProcess == null) return;
-        var status = new ChildStatus(pid, kernelProcess.stopped() ? "stopped" : "continued", 0, null);
-        if (withLock(() -> addStatus(kernelProcess.ppid(), status))) requestTick();
-    }
-
     /**
-     * Queue {@code status} for the process {@code ppid} and wake it (under the lock): its waits for a child, and its
-     * {@value CHILD_EVENT} listener. @return Whether it needs a tick to run (the gate is closed).
+     * The kernel put something into {@code process}'s inbox (its lock is held): wake the waits of {@code process} for
+     * it, and its listener, with a tick if the gate is closed.
      */
-    private boolean addStatus(int ppid, ChildStatus status) {
-        var parent = processes.get(ppid);
-        if (parent == null || parent.state == HostProcess.State.ENDED) return false;
-        var queue = statuses.computeIfAbsent(ppid, p -> new ArrayDeque<>());
-        if (queue.size() >= MAX_STATUSES) queue.poll();
-        queue.add(status);
-        return wake(parent, OwnWait.Kind.CHILD, CHILD_EVENT);
+    void notified(HostProcess process, ProcessRuntime.Notice notice) {
+        var kind = notice == ProcessRuntime.Notice.MESSAGE ? OwnWait.Kind.MESSAGE : OwnWait.Kind.CHILD;
+        var event = notice == ProcessRuntime.Notice.MESSAGE ? MESSAGE_EVENT : CHILD_EVENT;
+        if (withLock(() -> process.state != HostProcess.State.ENDED && wake(process, kind, event))) requestTick();
     }
 
     /** Wake {@code process}'s waits of {@code kind} and queue {@code event} for its listener (under the lock). */
@@ -677,29 +640,18 @@ public final class HostMachine implements IMachine {
 
         /** The result if what it waits for is there (under the lock), else {@code null}. */
         @Nullable MethodResult readyLocked() {
+            var inbox = process.inbox();
             switch (kind) {
                 case CHILD -> {
-                    var queue = statuses.get(process.pid);
-                    if (queue == null || queue.isEmpty()) return null;
-                    var taken = new ArrayList<>(queue);
-                    queue.clear();
-                    return MethodResult.of(taken);
+                    var taken = inbox.takeStatuses();
+                    return taken.isEmpty() ? null : MethodResult.of(taken);
                 }
                 case EXIT -> {
-                    var queue = statuses.get(process.pid);
-                    if (queue == null) return null;
-                    for (var it = queue.iterator(); it.hasNext(); ) {
-                        var status = it.next();
-                        if (status.pid() == pid && status.state().equals("exited")) {
-                            it.remove();
-                            return MethodResult.of(new ExitStatus(status.code(), status.signal()));
-                        }
-                    }
-                    return null;
+                    var status = inbox.takeExit(pid);
+                    return status == null ? null : MethodResult.of(new ExitStatus(status.code(), status.signal()));
                 }
                 case MESSAGE -> {
-                    var box = mailboxes.get(process.pid);
-                    var message = box == null ? null : box.poll();
+                    var message = inbox.poll();
                     return message == null ? null : MethodResult.of(message);
                 }
             }
@@ -722,7 +674,7 @@ public final class HostMachine implements IMachine {
      * {@code spawn({ argv, cwd, session?, group?, pgid?, background? })} of {@code parent}: a child created in the
      * kernel, not started yet ({@link #start}).
      */
-    public dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo create(HostProcess parent, Kernel.Spawn request) {
+    public ProcessInfo create(HostProcess parent, Kernel.Spawn request) {
         var pid = kernel.spawn(parent.pid, request);
         return Objects.requireNonNull(kernel.lookup(pid)).info();
     }
@@ -748,8 +700,6 @@ public final class HostMachine implements IMachine {
         var process = new HostProcess(this, pid, created.ppid(), program, created.argv(), created.cwd(), environment, out, err, data);
         locked(() -> processes.put(pid, process));
         process.start();
-        var info = Objects.requireNonNull(kernel.lookup(pid)).info();
-        emitAll(PROCESS_START_EVENT, List.of(info));
     }
 
     /** Start {@code program} as a new process, a child of {@code parent} (create and start in one). */
@@ -790,13 +740,7 @@ public final class HostMachine implements IMachine {
 
     /** The statuses of {@code process}'s children it has not reaped yet; they are taken. */
     public List<ChildStatus> reap(HostProcess process) {
-        return withLock(() -> {
-            var queue = statuses.get(process.pid);
-            if (queue == null || queue.isEmpty()) return List.of();
-            var taken = new ArrayList<>(queue);
-            queue.clear();
-            return taken;
-        });
+        return process.inbox().takeStatuses();
     }
 
     /**
@@ -809,30 +753,19 @@ public final class HostMachine implements IMachine {
         return ready != null ? ready : wait.park();
     }
 
-    /** Send {@code data} (a plain copy) to the process {@code pid}'s mailbox. */
+    /** Send {@code data} to the process {@code pid}'s inbox. */
     public void send(HostProcess from, int pid, ScriptValue data) throws ScriptException {
-        var error = withLock(() -> {
-            var target = processes.get(pid);
-            if (target == null || target.state == HostProcess.State.ENDED) return "ESRCH";
-            var box = mailboxes.computeIfAbsent(pid, p -> new ArrayDeque<>());
-            if (box.size() >= MAX_MESSAGES) return "EAGAIN";
-            box.add(new Message(from.pid, data));
-            return wake(target, OwnWait.Kind.MESSAGE, MESSAGE_EVENT) ? "tick" : null;
-        });
-        if ("tick".equals(error)) {
-            requestTick();
-        } else if (error != null) {
-            throw new ScriptException("send " + error + (error.equals("ESRCH") ? ": no such process" : ": the mailbox is full"),
-                Map.of("code", error));
+        switch (kernel.send(from.pid, pid, data)) {
+            case SENT -> {
+            }
+            case NO_PROCESS -> throw new ScriptException("send ESRCH: no such process", Map.of("code", "ESRCH"));
+            case FULL -> throw new ScriptException("send EAGAIN: the mailbox is full", Map.of("code", "EAGAIN"));
         }
     }
 
     /** The next message of {@code process}, without waiting; {@code null} if there is none. */
     public @Nullable Message tryReceive(HostProcess process) {
-        return withLock(() -> {
-            var box = mailboxes.get(process.pid);
-            return box == null ? null : box.poll();
-        });
+        return process.inbox().poll();
     }
 
     /** Wait for the next message of {@code process} ({@code null} when a caught signal interrupted the wait). */
