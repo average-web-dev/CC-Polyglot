@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.engine;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptTask;
@@ -79,6 +80,23 @@ class GraalJSProcessTest {
         }
     };
 
+    /** The {@code cb} module: native code keeps the callbacks it is given (#82) and calls them later. */
+    public static final class CallbackAPI implements IComputerAPI {
+        final List<ScriptCallback<Object>> callbacks = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public String[] getNames() {
+            return new String[]{ "cb" };
+        }
+
+        @ScriptFunction
+        public final void later(ScriptCallback<Object> callback) {
+            callbacks.add(callback);
+        }
+    }
+
+    private final CallbackAPI callbacks = new CallbackAPI();
+
     private static Object[] event(String name, @Nullable Object... args) {
         var out = new Object[args.length + 1];
         out[0] = name;
@@ -97,6 +115,7 @@ class GraalJSProcessTest {
             .fileSystem(new FileSystem("hdd", mount))
             .api(rec, rec.methods())
             .api("t", tasks())
+            .api(callbacks)
             .api(sink, Map.of("write", (target, context, args) -> {
                 output.add(args.getString(0));
                 return MethodResult.of(true);
@@ -387,6 +406,66 @@ class GraalJSProcessTest {
         assertEquals(List.of(), rec.values);
         run(2);
         assertEquals(List.of("late", "exit 0"), rec.values);
+    }
+
+    /** Call {@code action} on another thread, as native code finishing work elsewhere would. */
+    private static void elsewhere(Runnable action) throws InterruptedException {
+        var thread = new Thread(action, "native-worker");
+        thread.start();
+        thread.join();
+    }
+
+    @Test
+    void a_native_callback_runs_later_in_its_process_and_keeps_it_alive() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            require('cb').later(value => probe.record('called ' + JSON.stringify(value) + ' in ' + process.pid));
+            probe.record('returned');
+            """);
+        boot(SPAWN + "run('/child.js');");
+        run(3);
+        assertEquals(List.of("returned"), rec.values, "the pending callback keeps the child alive");
+
+        var callback = callbacks.callbacks.getFirst();
+        elsewhere(() -> {
+            callback.call(Map.of("a", 1));
+            callback.call("again");
+        });
+        until(() -> rec.values.contains("exit 0"), "the child to end");
+        assertEquals(List.of("returned", "called {\"a\":1} in 1", "exit 0"), rec.values, "only the first call counts");
+    }
+
+    @Test
+    void a_closed_native_callback_lets_its_process_end() throws Exception {
+        mount.addFile("child.js", "require('cb').later(() => require('probe').record('called'));");
+        boot(SPAWN + "run('/child.js');");
+        run(2);
+        assertEquals(List.of(), rec.values);
+
+        var callback = callbacks.callbacks.getFirst();
+        elsewhere(callback::close);
+        until(() -> rec.values.contains("exit 0"), "the child to end");
+        callback.call("late");
+        run(2);
+        assertEquals(List.of("exit 0"), rec.values);
+    }
+
+    @Test
+    void a_native_callback_that_throws_fails_its_process() throws Exception {
+        mount.addFile("child.js", "require('cb').later(() => { throw new Error('callback broke'); });");
+        boot(SPAWN + "run('/child.js');");
+        run(1);
+        elsewhere(() -> callbacks.callbacks.getFirst().call(null));
+        until(() -> rec.values.contains("exit 1"), "the child to fail");
+    }
+
+    @Test
+    void a_callback_parameter_takes_only_functions() throws Exception {
+        boot("""
+            const probe = require('probe');
+            try { require('cb').later(5); } catch (e) { probe.record(e.code + ': ' + e.message); }
+            """);
+        assertEquals(List.of("ERR_INVALID_ARG_TYPE: The \"callback\" argument must be of type function. Received type number (5)"), rec.values);
     }
 
     @Test

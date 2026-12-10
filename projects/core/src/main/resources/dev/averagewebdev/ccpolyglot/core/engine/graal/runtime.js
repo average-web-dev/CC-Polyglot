@@ -814,6 +814,8 @@
             entry(() => found.fn(...found.args));
         },
         settle,
+        /** A function native code was handed (a ScriptCallback): call it with one value, as a task of the loop. */
+        call(fn, value) { entry(() => fn(value)); },
         signal(name, number) {
             entry(() => {
                 if (hooks.signal !== null) hooks.signal(name, number); else emitProcess(name, [name, number]);

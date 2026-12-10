@@ -220,8 +220,11 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// A native function checks its arguments (its errors name no function).
-matches(throws(() => (system as any).startTimer('soon')).message, /^bad argument #1\b/, 'native error');
+// A native function checks its arguments, with Node's errors (#82).
+let badTimer = throws(() => (system as any).startTimer('soon')) as Error & { code?: string };
+eq(badTimer.message, 'The "time" argument must be of type number. Received type string (\'soon\')', 'native error');
+eq(badTimer.code, 'ERR_INVALID_ARG_TYPE', 'native error code');
+eq(badTimer instanceof TypeError, true, 'native error class');
 
 // The promise flavours work through the wrappers.
 eq(typeof (await require('fs/promises').readFile('/test.js', 'utf8')), 'string');

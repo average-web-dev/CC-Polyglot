@@ -99,6 +99,8 @@ sourceSets.all {
                 "-Xlint:-processing",
                 // We violate this pattern too often for it to be a helpful warning. Something to improve one day!
                 "-Xlint:-this-escape",
+                // Script functions name their parameters in argument errors (#82).
+                "-parameters",
             ),
         )
 

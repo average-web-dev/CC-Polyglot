@@ -70,8 +70,9 @@ class GraalJSScriptErrorTest {
             """, methods);
         assertEquals(List.of(
             "TypeError|TypeError|bad type|ERR_INVALID_ARG_TYPE",
-            "TypeError|TypeError|bad value|-",
-            "RangeError|RangeError|out of range|-",
+            // Argument errors get Node's codes.
+            "TypeError|TypeError|bad value|ERR_INVALID_ARG_VALUE",
+            "RangeError|RangeError|out of range|ERR_OUT_OF_RANGE",
             "RangeError|RangeError|too big|-",
             "Error|Error|no thing|ERR_NO_THING",
             "Error|DataCloneError|cannot clone|25",

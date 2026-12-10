@@ -85,9 +85,10 @@ symlinks/hard links (`symlink`/`link`/`readlink`), `utimes`, `truncate`, `watch`
 Errors are `Error`s with Node's properties and messages:
 `ENOENT: no such file or directory, open '/missing.txt'`, `code` (`ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`,
 `ENOTEMPTY`, `EROFS` for read-only mounts, `EACCES`, `ENOSPC`, `EMFILE`, `EINVAL`, `EIO`), `errno` (negative Linux
-value), `syscall`, `path` (absolute) and `dest` for two-path operations. Argument errors carry Node's `ERR_*` codes
-(`ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_UNKNOWN_ENCODING`). Implementation: `ScriptException`
-can carry extra properties, which `JSMethodBridge` / `JSErrors` copy onto the JS `Error`.
+value), `syscall`, `path` (absolute) and `dest` for two-path operations. Argument errors are Node's
+(`ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` — also for an unknown encoding —, `ERR_OUT_OF_RANGE`, with Node's
+messages): `FSAPI` declares its parameters and the generator checks them (#82). Implementation: a `ScriptError`
+carries the code and fields, which the binding copies onto the JS `Error`.
 
 ### `Stats` object (return of `stat`) — replaces `attributes`
 
@@ -701,11 +702,11 @@ calling process; `async` / `await` is native.
   passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, …): same
   function names, each returning a `Promise` of what the blocking form returns.
   Functions that never block return an already-settled promise; failures reject with the same `Error` the blocking
-  form would throw (including properties like fs `code`). Node-style pairs collapse as in Node's `fs/promises`:
-  `fooSync` + callback `foo` → promise-returning `foo` (`fsP.readFile(path)`). Objects returned through a
-  `/promises` module get promise-returning methods too. Each has its own generated `.d.ts` (`TurtleAPIPromises`, …),
-  and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`, …), which the promise
-  modules' return types use. A pending operation runs as a task of the process's loop.
+  form would throw (including properties like fs `code`). `internal/fs` defines `readFile` once (blocking), so
+  `fsP.readFile(path)` is its promise form; the ROM's `fs` adds Node's `readFileSync` and callback forms. Objects
+  returned through a `/promises` module get promise-returning methods too. Each has its own generated `.d.ts`
+  (`TurtleAPIPromises`, …), and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`,
+  …), which the promise modules' return types use. A pending operation runs as a task of the process's loop.
 - **`require('async')`**: `run(genFn, ...args)` runs a generator function as an async function — `yield promise`
   awaits it (rejections are thrown at the `yield`). Returns a `Promise` of the return value.
 - **Blocking works everywhere**: in callbacks, `async` functions and promise reactions. While a process is blocked it

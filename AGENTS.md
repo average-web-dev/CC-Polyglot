@@ -83,14 +83,18 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 - The tsdoclet **fails** `generateTsTypes` when a script method's TS type would be `unknown` (an `Object`/
   `MethodResult`/`Map<?, ?>` return, an `IArguments` parameter, …) without `@cc-r.return` / `@cc-r.params` /
   `@cc-r.overload`. Other tags:
-  - `@cc-r.options`: a record used as an options bag (`@Nullable` components become optional, and
-    `ScriptUtil.toRecord` accepts them missing);
+  - `@cc-r.options` (or the annotation `@ScriptOptions`): a record used as an options bag (`@Nullable` components
+    become optional, and `ScriptUtil.toRecord` accepts them missing);
   - `@cc-r.extends`: extra TS supertypes (e.g. a handle exposing a `ReadHandle` via `ObjectSource`);
   - `@cc-r.param <component> <type>` on records;
   - `@cc-r.property <name> <type>`: a read-only data property of a script object that implements `ObjectProperties`
     (e.g. the `id` of the HTTP request handles; `GraalBridge` defines it next to the methods).
 
-  `{@inheritDoc}` is resolved. Item/block/entity/fluid detail shapes are hand-written in
+  `{@inheritDoc}` is resolved. Declared signatures (#82) are typed from the Java method: methods sharing a script
+  name are overloads, a union is the union of its variants (a `@Wraps` record its component's type, `@OneOf` a
+  literal union), varargs a rest parameter, `ScriptCallback<T>` `(value: T) => void`, a `@Skippable` parameter one
+  overload with and one without it, an optional parameter before a required one `T | undefined`
+  (`projects/tsdoclet` has a test). Item/block/entity/fluid detail shapes are hand-written in
   `projects/core/src/ts/types/details.d.ts`.
 - Events are `@Event` records (`CoreEvents`, `PeripheralEvents`) that make up the generated `EventMap` (plus an empty,
   augmentable `CustomEventMap` for `system.emit`). **Queue events through their record**
@@ -191,7 +195,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Device programs (M6): `/rom/lang/js/bin/turtle` (`go turn refuel tunnel excavate stripmine craft dance`; stripmine's logic in `rom/lang/js/lib/internal/stripmine/`, tested against a simulated world in `src/test/ts/stdio/stripmine.ts`), `/rom/lang/js/bin/command` (`commands exec`), `equip` / `unequip` (turtle + pocket), `eject` / `umount`; device directories on `PATH` only on that device (`rom/lang/js/os/index.ts`); energy helpers `absorbUntil` & co. in `turtle` | `src/ts/rom/lang/js/bin/{turtle,command}/`, `rom/lang/js/bin/{equip,unequip}.ts`, `rom/lang/js/os/bin/{eject,umount}.ts`, `rom/lang/js/lib/internal/{program,turtle_work,equip}.ts`, `rom/lang/js/lib/turtle.ts`; tests `src/test/ts/stdio/devices.ts` (wrong device), gametests `Turtle_Programs_Test` / `Devices_Test` / `Pocket_Programs_Test` + `testMod/ts/computer/tests/*programs_test*`, `devices_test.*` |
 | Web-standard globals (M2, #67): encoding / base64 / hex, DOM events + abort, URL, structuredClone, fetch, WebSocket | `src/ts/rom/lang/js/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, installed lazily by `internal/globals.ts`; types `src/ts/types/web.d.ts`; tests `src/test/ts/stdio/{encoding,abort,url,structured-clone}.ts` (`StdioLibraryTest`) and `fetch.ts`, `websocket.ts`, `fetch-disabled.ts` against the Kotlin test server (`core/apis/http/HttpServer.kt`, `WebGlobalsHttpTest`) |
 | Devices (#61): ids (`DeviceIds`), one registry for direct and wired devices, `/dev`, ROM `peripheral`, OS registry, the bell | `core/apis/PeripheralAPI.java`, `core/filesystem/DevMount.java`, `common/.../shared/computer/core/DeviceIds.java` (`ServerComputer.deviceId`, `WiredModemLocalPeripheral`, `WiredModemPeripheral`, `MonitorBlockEntity.keepDeviceIds`, `shared/util/IDAssigner.java`, `{forge,fabric}/.../shared/platform/DeviceIdAttachment.java`; tests `DeviceIdsTest`, `IDAssignerTest`, gametest `Device_Ids_Test`), `src/ts/rom/lang/js/lib/peripheral.ts`, `internal/devices.ts`, `rom/lang/js/os/index.ts`; types `src/ts/types/peripheral.d.ts` |
-| Scripting API for addon mods (`@ScriptFunction`, `@ScriptName`, `MethodResult`, `Result`, `Outcome`, `ScriptError`, `TaskCompletion`); the value model (`ScriptValue`: `Absent`, `Bool`, `Int`, `Float`, `Text`, `Bytes`, `ListValue`, `MapValue`, `Callable`, `Handle`) | `projects/core-api/src/main/java/dev/averagewebdev/ccpolyglot/api/scripting/` (+ `value/`); tests `api/scripting/value/ScriptValueTest`, `core/engine/GraalJSScriptErrorTest`, benchmark `graal/ValueBenchmark` |
+| Scripting API for addon mods (`@ScriptFunction`, `@ScriptName`, `MethodResult`, `Result`, `Outcome`, `ScriptError`, `TaskCompletion`); the value model (`ScriptValue`: `Absent`, `Bool`, `Int`, `Float`, `Text`, `Bytes`, `ListValue`, `MapValue`, `Callable`, `Handle`); declared signatures (#82: `ArgumentError`, `ScriptCallback`, `@Skippable`, `@Wraps`, `@ScriptOptions`, `constraint/`) | `projects/core-api/src/main/java/dev/averagewebdev/ccpolyglot/api/scripting/` (+ `value/`, `constraint/`); generator `core/asm/` (`Generator`, `Signature`, `UnionParam`), `core/util/Constraints.java`, Node wording `core/engine/graal/GraalArgumentErrors.java`, callbacks `GraalCallback.java` (+ `HostProcess.post`); tests `api/scripting/value/ScriptValueTest`, `core/asm/SignatureTest`, `core/engine/GraalJSScriptErrorTest`, `GraalJSFsAPITest`, `GraalJSProcessTest` (callbacks), `projects/tsdoclet` `TypeScriptDocletTest`, benchmarks `graal/ValueBenchmark`, `graal/FsCallBenchmark` |
 | Turtle API + command queue (entries per process, dropped when it ends) | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` (`QueueWatcher`), `TurtleCommandQueueEntry` |
 | Facing and compass (#93): `turtle.getFacing()` / `pocket.getFacing()` (yaw / pitch) only with a compass or a wireless modem equipped (`ERR_NO_COMPASS` otherwise; both modem recipes contain a compass); the compass upgrade (turtle sides, pocket back; recovery compass pocket only) is the `compass` peripheral with `getTarget()` | `common/.../shared/peripheral/compass/CompassPeripheral.java`, `turtle/upgrades/TurtleCompass.java`, `pocket/peripherals/PocketCompass.java`, `pocket/apis/PocketAPI.java`, `pocket/core/PocketHolder.java` (`yaw` / `pitch`); gametests `Turtle_Test.Facing_needs_compass` / `Compass_target`, `Pocket_Computer_Test.Facing_on_lectern` |
 | Item containers (#86): `ItemContainer` (upstream's, replaces `ContainerTransfer`) over vanilla `Container`s, NeoForge `IItemHandler` and Fabric `Storage` (storages without slots, a bundle, count their views as slots); the inventory logic is shared in `AbstractInventoryMethods` (the loaders only find the container). `excavate` / `stripmine` dig into equipped or carried shulker boxes (`internal/turtle_stash`: the side without the pickaxe, full boxes swapped for the next, else the pickaxe swapped out for a moment) | `common/.../shared/platform/{ItemContainer,PlatformHelper}.java`, `peripheral/generic/methods/AbstractInventoryMethods.java`, `{forge,fabric}/.../shared/platform/{Forge,Fabric}ItemContainer.java`, `PlatformHelperImpl`; ROM `rom/lang/js/lib/internal/turtle_stash.ts`; tests `ItemContainerContract` (`ForgeItemContainerTest`, `FabricItemContainerTest`), `src/test/ts/stdio/stripmine.ts` (shulker boxes), gametest `Turtle_Programs_Test.Excavate_shulker` |
@@ -334,8 +338,7 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
   `ok = false`) throws a normal, catchable `Error`; its `ScriptError`'s code and fields (e.g. fs `code`, `path`) are
   copied onto it (`NativeError`).
 - **Async (#35):** blocking stays the default. Every native module `x` also exists as `require('x/promises')` with the
-  same functions returning real `Promise`s (`fooSync` + callback `foo` pairs collapse to a promise `foo`, as in Node's
-  `fs/promises`; `GraalBridge`); objects returned through it get promise methods too. `async` / `await`, async
+  same functions returning real `Promise`s (`GraalBridge`); objects returned through it get promise methods too. `async` / `await`, async
   generators and `for await` are native; `require('async')` keeps `run(function* () {…})` (yield = await).
   Unhandled rejections fail the process, as in Node ≥ 15 (bash prints it like any program error).
 - **Job lifetime (#46):** a process ends when its loop has no *ref'd* work left — pending blocking or `/promises`
@@ -368,14 +371,34 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
   `ScriptValues.badArgument` / `badItem` / `badField` are `ARGUMENT_TYPE`. Method names are canonical (the Java name or
   `@ScriptFunction(value)`); `@ScriptFunction(names = @ScriptName(language = "js", value = {…}))` replaces them in
   one language (`NamedMethod.namesIn`, the tsdoclet uses the `js` names).
+- **Declared signatures (19.3b, #82):** a `@ScriptFunction`'s Java parameters are its signature, so it should not
+  take `IArguments`; the generator (`core/asm`: `Generator`, `Signature`, `UnionParam`) checks the arguments and
+  raises `ArgumentError`s (kind `ARGUMENT_TYPE` / `_VALUE` / `_RANGE` with the fields `argument`, `name`, `path`,
+  `expected`, `actual`, `reason`, `min` / `max` / `integer`; parameter names come from `-parameters`, else `#n`).
+  - Several Java methods with one script name are overloads, tried most specific first; two that take the same
+    arguments, or overlap without one being narrower, are refused when the class is generated (logged, the name is
+    left out).
+  - `Optional<T>` is optional (absent, `undefined` and `null` are empty); `@Skippable Optional<T>` may also be left
+    out in the middle: the next argument then fills the next parameter when its type fits that and not this one.
+  - A union is a sealed interface of records: a `@Wraps` record is made from a bare value of its one component's
+    type, any other record (an options record, `@ScriptOptions`) from an object; the argument's type picks the
+    variant (`string | options`).
+  - Varargs are the rest of the arguments; `ScriptCallback<T>` takes a JS function that native code calls once,
+    later, from any thread (`call(value)` / `close()`; the process stays alive until then).
+  - Constraints on parameters and record components: `@Range(min, max)`, `@IntegerValued`, `@OneOf(values,
+    ignoreCase)`, `@NonEmpty`, `@MaxLength` (`api.scripting.constraint`, checked by `core.util.Constraints`).
+  - The JS binding words argument errors as Node's (`GraalArgumentErrors`: `ERR_INVALID_ARG_TYPE`,
+    `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, "Received …" from the JS value); an error without a parameter name
+    (hand-parsed `IArguments`) keeps its text, with the function's name added (`bad argument #1 to 'fn' (…)`).
 - **Binary data (#66):** `Uint8Array`, no Node `Buffer`. `byte[]` and `ByteBuffer` become a fresh `Uint8Array`; any
   `ArrayBuffer`, typed array or `DataView` from JS becomes a read-only `ByteBuffer` copy (also inside objects, e.g.
   modem payloads). `IArguments.getBytes` / `optBytes` / `getBytesCoerced` (and `ByteBuffer` parameters) also accept
   a string (Latin-1). Text stays `String`: decode/encode explicitly where bytes are text.
 - **`fs`** follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes;
   `readFile` without an encoding returns a `Uint8Array`); CC-specific calls (`getDrive`, `getFreeSpace`, …) are
-  extensions. The callback forms are built by the ROM's `fs` on the promise forms; `FSAPI`'s native callback variants
-  only declare names and types until 19.3b.
+  extensions. `FSAPI` defines every operation once, blocking, under Node's name without `Sync` (`internal/fs.readFile`,
+  `internal/fs/promises.readFile`); the ROM's `fs` exports it as `readFileSync` and builds the callback `readFile` on
+  the promise form (types: `FsSyncForms` / `FsCallbackForms` in `types/fs.d.ts`).
 - **Stdio (#34)** is ROM TypeScript in `/rom/lang/js/lib`: `process`, `console`, `util`, `readline` (+`/promises`), `tty`,
   `term`. `process` follows Node's API strictly; everything beyond it (cursor, colour indices, palette, blit,
   `readKey` / `readInput`) is on `Term`. `tty` has Node's `ReadStream` / `WriteStream` over native TTYs plus the

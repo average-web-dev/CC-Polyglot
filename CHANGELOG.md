@@ -70,6 +70,15 @@ The first version of CC: Polyglot under its own name (#76).
   value ("bad argument …", `fs`'s `ERR_INVALID_ARG_TYPE` / `ERR_INVALID_ARG_VALUE`, an unknown signal) and a
   `RangeError` for a value over a limit (binary data too large, nested too deeply, too many values), where they threw a
   plain `Error` before. Messages and `code`s are unchanged.
+- **Argument errors read like Node's (19.3b, #82):** native functions check their arguments against their declared
+  parameters and throw Node's errors, with a `code` and the value they got: `The "path" argument must be of type
+  string. Received type number (5)` (`ERR_INVALID_ARG_TYPE`), `ERR_INVALID_ARG_VALUE` for a value that is not allowed
+  and `ERR_OUT_OF_RANGE` for a number out of range (a `RangeError`), where they said `bad argument #1 (…)` before.
+  `fs` now checks its options: a `recursive`, `force`, `withFileTypes` or `throwIfNoEntry` that is not a boolean, an
+  `encoding` or `flag` that is not a string, and a `mode` outside 0–7 (`copyFile`, `access`) throw, where they were
+  ignored or taken as they were. An unknown encoding is `ERR_INVALID_ARG_VALUE` ("The argument 'encoding' is invalid
+  encoding. Received 'utf32'", was `ERR_UNKNOWN_ENCODING`), an unknown write flag "The argument 'flags' is invalid".
+  `fs.realpath` / `realpathSync` check their options argument (an encoding or `{ encoding }`).
 - **Turtle equipment (#81, #86):** any item that holds items, fluids or energy (a shulker box, the new fluid tank,
   another mod's battery or tank, also from a stack: the turtle takes one) can be equipped on a turtle. It is a `turtle_equipment` device
   with the `inventory`, `fluid_storage` and `energy_storage` methods for what it holds, plus methods for the turtle:

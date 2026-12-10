@@ -206,7 +206,7 @@ public class TypeScriptDoclet implements Doclet {
         collectScriptMethods(type, new java.util.HashSet<>(), methods);
 
         var body = new ArrayList<String>();
-        for (var method : methods) body.addAll(renderMethod(method, null));
+        for (var method : methods) body.addAll(renderMethod(method, false));
         if (body.isEmpty()) return; // nothing scriptable here
 
         var isPeripheral = isAssignableTo(type, "IPeripheral");
@@ -286,17 +286,12 @@ public class TypeScriptDoclet implements Doclet {
      * Emit {@code <Name>Promises.d.ts}: the promise flavour of a script object — for a require-able module, the
      * engine-generated {@code <module>/promises} module; otherwise an object (handle, …) as returned through such a
      * module. The same methods, each returning a {@code Promise} of the blocking form's result, in which script
-     * objects are their promise flavour too. Node-style pairs collapse as the engine does it (see
-     * {@code GraalBridge}): {@code fooSync} plus a callback {@code foo} become one promise-returning {@code foo} with
-     * {@code fooSync}'s signature.
+     * objects are their promise flavour too.
      */
     private void emitPromisesType(
         String module, String name, List<ExecutableElement> methods, List<String> supers, List<String> properties,
         boolean requireable
     ) throws IOException {
-        var names = new java.util.HashSet<String>();
-        for (var method : methods) names.addAll(scriptFunctionNames(method));
-
         var promiseName = name + "Promises";
         var out = new StringBuilder();
         if (requireable) {
@@ -311,7 +306,7 @@ public class TypeScriptDoclet implements Doclet {
         out.append(" {\n");
         for (var line : properties) out.append("    ").append(line).append("\n");
         for (var method : methods) {
-            for (var line : renderMethod(method, names)) out.append("    ").append(line).append("\n");
+            for (var line : renderMethod(method, true)) out.append("    ").append(line).append("\n");
         }
         out.append("}\n");
 
@@ -322,24 +317,6 @@ public class TypeScriptDoclet implements Doclet {
                 .append(": ").append(promiseName).append("; export = ").append(binding).append("; }\n");
         }
         Files.writeString(outputDir.resolve(promiseName + ".d.ts"), out.toString());
-    }
-
-    /**
-     * The names a method is exposed under in a {@code /promises} module, given all script names of the module: a
-     * callback form with a {@code …Sync} sibling is dropped, and a {@code …Sync} form with a callback sibling is
-     * renamed to the callback name.
-     */
-    private static List<String> promiseNames(List<String> names, java.util.Set<String> moduleNames) {
-        var out = new ArrayList<String>();
-        for (var name : names) {
-            if (moduleNames.contains(name + "Sync")) continue;
-            if (name.endsWith("Sync") && name.length() > 4 && moduleNames.contains(name.substring(0, name.length() - 4))) {
-                out.add(name.substring(0, name.length() - 4));
-            } else {
-                out.add(name);
-            }
-        }
-        return out;
     }
 
     /** {@code (params): ret} → {@code (params): Promise<ret>}, for a verbatim {@code @cc-r.overload} signature. */
@@ -362,16 +339,19 @@ public class TypeScriptDoclet implements Doclet {
     /**
      * Collect every {@code @ScriptFunction} method of {@code type}, walking up its superclass chain and
      * implemented interfaces. {@code seen} holds the exposed script names already taken; because the most
-     * derived type is visited first, an override shadows the inherited declaration.
+     * derived type is visited first, an override shadows the inherited declaration. Methods of one type that share a
+     * name are overloads of one script function (#82): all of them are kept.
      */
     private void collectScriptMethods(TypeElement type, java.util.Set<String> seen, List<ExecutableElement> out) {
+        var taken = new java.util.HashSet<String>();
         for (var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
             if (!hasAnnotation(method.getAnnotationMirrors(), "ScriptFunction")) continue;
             var names = scriptFunctionNames(method);
             if (names.stream().anyMatch(seen::contains)) continue; // already provided by a more-derived type
-            seen.addAll(names);
+            taken.addAll(names);
             out.add(method);
         }
+        seen.addAll(taken);
         for (var supertype : supertypes(type)) collectScriptMethods(supertype, seen, out);
     }
 
@@ -479,11 +459,11 @@ public class TypeScriptDoclet implements Doclet {
             out.append("type ").append(name).append(" =\n    | ").append(unionType.replace(" | ", "\n    | ")).append(";\n");
         } else {
             // `@cc-r.options` — an options bag passed *into* a method: a @Nullable component may be left out.
-            var options = !blockTags(doc, "cc-r.options").isEmpty();
+            var options = !blockTags(doc, "cc-r.options").isEmpty() || hasAnnotation(rec.getAnnotationMirrors(), "ScriptOptions");
             var overrides = componentOverrides(doc);
             out.append("interface ").append(name).append(" {\n");
             for (var comp : rec.getRecordComponents()) {
-                var type = overrides.getOrDefault(comp.getSimpleName().toString(), tsType(comp.asType()));
+                var type = overrides.getOrDefault(comp.getSimpleName().toString(), constrained(comp, tsType(comp.asType())));
                 var separator = ": ";
                 if (isNullableComponent(comp)) {
                     if (options) {
@@ -528,15 +508,12 @@ public class TypeScriptDoclet implements Doclet {
     /**
      * Render the declarations for one method — one per exposed name (annotation aliases).
      *
-     * @param promiseModule {@code null} for the blocking module; for its {@code /promises} flavour, all script names of
-     *                      the module (see {@link #promiseNames}). Every return type is then wrapped in a
-     *                      {@code Promise}.
+     * @param promise For the {@code /promises} flavour: every return type is wrapped in a {@code Promise}.
      */
-    private List<String> renderMethod(ExecutableElement method, java.util.Set<String> promiseModule) {
+    private List<String> renderMethod(ExecutableElement method, boolean promise) {
         var doc = new MethodDoc(method);
         var summary = doc.summary();
-        var promise = promiseModule != null;
-        var exposed = promise ? promiseNames(scriptFunctionNames(method), promiseModule) : scriptFunctionNames(method);
+        var exposed = scriptFunctionNames(method);
         var voidRet = promise ? "Promise<void>" : "void";
 
         // `@cc-r.eventlistener` — emit generic listeners over EventMap and CustomEventMap plus a string fallback overload.
@@ -582,26 +559,36 @@ public class TypeScriptDoclet implements Doclet {
         }
         var fullParams = doc.tag("cc-r.params");
 
-        String paramStr;
+        // Each parameter list is one overload: a `@Skippable` parameter may be left out (#82), so every combination of
+        // them taken or left out is one.
+        var paramLists = new ArrayList<String>();
         if (fullParams != null) {
-            paramStr = fullParams.trim();
+            paramLists.add(fullParams.trim());
         } else {
+            var params = new ArrayList<Param>();
             // Drop runtime-injected context; map Optional<>/Coerced<>.
-            var params = new ArrayList<String>();
-            for (var p : method.getParameters()) {
+            var parameters = method.getParameters();
+            for (var index = 0; index < parameters.size(); index++) {
+                var p = parameters.get(index);
                 var name = p.getSimpleName().toString();
                 if (hidden.contains(name)) continue;
-                if (tsParam.containsKey(name)) {
-                    params.add(name + ": " + tsParam.get(name));
-                    continue;
-                }
                 var pType = p.asType();
                 var simple = simpleName(pType);
+                if (tsParam.containsKey(name)) {
+                    params.add(new Param(name, tsParam.get(name), false, false, false));
+                    continue;
+                }
                 if (simple.equals("IComputerAccess") || simple.equals("IContext")
                     || simple.equals("IComputerSystem") || simple.equals("IAPIEnvironment")) continue;
                 if (simple.equals("IArguments")) {
                     error(method, "IArguments parameter needs @cc-r.params or @cc-r.overload to describe the TS signature");
-                    params.add("...args: unknown[]");
+                    params.add(new Param("args", "unknown[]", false, false, true));
+                    continue;
+                }
+                // A varargs parameter is the rest of the arguments.
+                if (method.isVarArgs() && index == parameters.size() - 1 && pType instanceof ArrayType array) {
+                    var element = constrained(p, tsType(array.getComponentType()));
+                    params.add(new Param(scriptParamName(name), element.contains(" ") ? "(" + element + ")[]" : element + "[]", false, false, true));
                     continue;
                 }
                 String type;
@@ -612,6 +599,7 @@ public class TypeScriptDoclet implements Doclet {
                 } else {
                     type = tsType(pType);
                 }
+                type = constrained(p, type);
                 // A ByteBuffer parameter (IArguments.getBytes) takes binary data or a string.
                 if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
                 // `Object` parameters are deliberately "any value" (e.g. a modem payload); anything else that maps
@@ -619,9 +607,19 @@ public class TypeScriptDoclet implements Doclet {
                 if (type.contains("unknown") && !simple.equals("Object") && !simple.equals("ScriptValue")) {
                     error(p, "Parameter " + name + " maps to an imprecise TS type (" + type + "); add @cc-r.param");
                 }
-                params.add(scriptParamName(name) + (optional ? "?: " : ": ") + type);
+                var skippable = hasAnnotation(p.getAnnotationMirrors(), "Skippable");
+                params.add(new Param(scriptParamName(name), type, optional, skippable, false));
             }
-            paramStr = String.join(", ", params);
+            var skippable = params.stream().filter(Param::skippable).toList();
+            if (skippable.size() > 4) error(method, "Too many @Skippable parameters to describe as overloads");
+            for (var mask = 0; mask < 1 << Math.min(skippable.size(), 4); mask++) {
+                var taken = new ArrayList<Param>();
+                for (var param : params) {
+                    var at = skippable.indexOf(param);
+                    if (at < 0 || (mask & 1 << at) == 0) taken.add(param);
+                }
+                paramLists.add(renderParams(taken));
+            }
         }
 
         // Return type: explicit @cc-r.return wins, else map the Java type (+ | null if @Nullable, | undefined for an
@@ -646,9 +644,51 @@ public class TypeScriptDoclet implements Doclet {
         var lines = new ArrayList<String>();
         for (var name : exposed) {
             if (summary != null) lines.add("/** " + summary + " */");
-            lines.add(name + "(" + paramStr + "): " + ret + ";");
+            for (var paramStr : paramLists) lines.add(name + "(" + paramStr + "): " + ret + ";");
         }
         return lines;
+    }
+
+    /** A parameter of a script function's TS signature. */
+    private record Param(String name, String type, boolean optional, boolean skippable, boolean rest) {
+    }
+
+    /**
+     * A TS parameter list. An optional parameter before a required one cannot be left out in TS, so it is written as
+     * {@code name: T | undefined} (the script passes {@code undefined} to skip it).
+     */
+    private static String renderParams(List<Param> params) {
+        var out = new ArrayList<String>();
+        for (var i = 0; i < params.size(); i++) {
+            var param = params.get(i);
+            if (param.rest()) {
+                out.add("..." + param.name() + ": " + param.type());
+                continue;
+            }
+            var laterRequired = params.subList(i + 1, params.size()).stream().anyMatch(p -> !p.optional() && !p.rest());
+            if (!param.optional()) {
+                out.add(param.name() + ": " + param.type());
+            } else if (laterRequired) {
+                out.add(param.name() + ": " + param.type() + (param.type().contains("undefined") ? "" : " | undefined"));
+            } else {
+                out.add(param.name() + "?: " + param.type());
+            }
+        }
+        return String.join(", ", out);
+    }
+
+    /** A string type narrowed by {@code @OneOf} on the element (a parameter or record component) to its values. */
+    private String constrained(Element element, String type) {
+        if (!type.equals("string")) return type;
+        for (var am : element.getAnnotationMirrors()) {
+            if (!simpleName(am.getAnnotationType()).equals("OneOf")) continue;
+            var values = new ArrayList<String>();
+            for (var entry : am.getElementValues().entrySet()) {
+                if (entry.getKey().getSimpleName().contentEquals("value")) collectStrings(entry.getValue().getValue(), values);
+            }
+            if (!values.isEmpty()) return String.join(" | ", values.stream().map(v -> "\"" + v + "\"").toList());
+        }
+        return type;
     }
 
     /**
@@ -749,7 +789,11 @@ public class TypeScriptDoclet implements Doclet {
             case "ScriptValue" -> "unknown"; // any value of the neutral model
             case "Object", "MethodResult" -> "unknown"; // opaque/dynamic result; override with @cc-r.return
             case "ByteBuffer" -> "Uint8Array";          // binary data, see GraalValues.toJs
+            // A JS function native code calls later, once, with one value.
+            case "ScriptCallback" -> "(value: " + (args.isEmpty() ? "unknown" : tsType(args.get(0))) + ") => void";
             default -> {
+                var union = unionType(d);
+                if (union != null) yield union;
                 // A record used as a type becomes a JS object, an enum a string union — remember
                 // either so we emit a matching declaration alongside the interface that uses it.
                 var el = d.asElement();
@@ -758,6 +802,34 @@ public class TypeScriptDoclet implements Doclet {
                 yield simple;
             }
         };
+    }
+
+    /**
+     * A union parameter (#82): a sealed interface of records is the union of its variants. A {@code @Wraps} record is
+     * its one component's type, any other record an object of its own interface.
+     *
+     * @return The TS type, or {@code null} if {@code d} is no union.
+     */
+    private String unionType(DeclaredType d) {
+        var el = (TypeElement) d.asElement();
+        if (el.getKind() != ElementKind.INTERFACE || !el.getModifiers().contains(javax.lang.model.element.Modifier.SEALED)) {
+            return null;
+        }
+        var variants = new java.util.LinkedHashSet<String>();
+        for (var permitted : el.getPermittedSubclasses()) {
+            if (!(permitted instanceof DeclaredType pd) || pd.asElement().getKind() != ElementKind.RECORD) return null;
+            var rec = (TypeElement) pd.asElement();
+            if (hasAnnotation(rec.getAnnotationMirrors(), "Wraps") && rec.getRecordComponents().size() == 1) {
+                var component = rec.getRecordComponents().get(0);
+                var type = constrained(component, tsType(component.asType()));
+                if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
+                variants.add(type);
+            } else {
+                referencedRecords.add(rec);
+                variants.add(rec.getSimpleName().toString());
+            }
+        }
+        return String.join(" | ", variants);
     }
 
     // ── Element/doc helpers ─────────────────────────────────────────────────────

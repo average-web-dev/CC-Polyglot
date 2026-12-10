@@ -5,12 +5,17 @@
 package dev.averagewebdev.ccpolyglot.core.util;
 
 import com.google.common.primitives.Primitives;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
+import java.nio.ByteBuffer;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 public class ScriptUtil {
@@ -30,9 +35,8 @@ public class ScriptUtil {
      * <p>
      * Numbers are coerced to the requested numeric type ({@code int}/{@link Integer}, {@code long}/{@link Long} or
      * {@code double}/{@link Double}); a nested {@code record} type is coerced from a sub-table (see
-     * {@link #toRecord(Map, Class)}); other types ({@link String}, {@link Boolean}, {@link Map}, …) must match exactly.
-     * The type is supplied as a {@link Class} token, so this can be called generically, e.g.
-     * {@code getField(pos, "x", Integer.class)}.
+     * {@link #toRecord(Map, Class)}); other types ({@link String}, {@link Boolean}, {@link Map}, {@link List},
+     * {@link ByteBuffer}) must match exactly.
      *
      * @param table The table to read from.
      * @param key   The field to read.
@@ -41,10 +45,14 @@ public class ScriptUtil {
      * @return The field's value, coerced to {@code type}.
      * @throws ScriptException If the field is missing or not of the expected type.
      */
-    @SuppressWarnings("unchecked")
     public static <T> T getField(Map<?, ?> table, String key, Class<T> type) throws ScriptException {
+        return getField(table, key, type, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T getField(Map<?, ?> table, String key, Class<T> type, ArgumentError.@Nullable Position at) throws ScriptException {
         var value = table.get(key);
-        if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type);
+        if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type, at);
 
         var wrapped = Primitives.wrap(type);
         if (value instanceof Number number) {
@@ -53,7 +61,8 @@ public class ScriptUtil {
             if (wrapped == Double.class) return (T) Double.valueOf(number.doubleValue());
         }
         if (wrapped.isInstance(value)) return (T) value;
-        throw ScriptValues.badField(key, expectedTypeName(wrapped), ScriptValues.getType(value));
+        if (at == null) throw ScriptValues.badField(key, expectedTypeName(wrapped), ScriptValues.getType(value));
+        throw ArgumentError.type(at, List.of(expectedType(wrapped)), ScriptValue.typeOf(value));
     }
 
     /**
@@ -69,30 +78,76 @@ public class ScriptUtil {
      * @throws ScriptException If any field is missing or of the wrong type.
      */
     public static <T> T toRecord(Map<?, ?> table, Class<T> type) throws ScriptException {
-        var components = type.getRecordComponents();
-        if (components == null) throw new IllegalArgumentException(type + " is not a record");
+        return toRecord(table, type, null);
+    }
 
+    /**
+     * {@link #toRecord(Map, Class)} for an argument at {@code at}: a bad field is an {@link ArgumentError} at
+     * {@code at.field(name)}, and the components' constraint annotations ({@link Constraints}) are checked.
+     */
+    public static <T> T toRecord(Map<?, ?> table, Class<T> type, ArgumentError.@Nullable Position at) throws ScriptException {
+        var shape = RECORDS.get(type);
+        var components = shape.components();
         var arguments = new Object[components.length];
-        var parameterTypes = new Class<?>[components.length];
         for (var i = 0; i < components.length; i++) {
-            parameterTypes[i] = components[i].getType();
-            arguments[i] = table.get(components[i].getName()) == null && isNullable(components[i])
-                ? null
-                : getField(table, components[i].getName(), components[i].getType());
+            var component = components[i];
+            var raw = table.get(component.name());
+            var field = at == null ? null : at.field(component.name());
+            if (field != null && component.constraints() != null) component.constraints().check(field, raw);
+            arguments[i] = raw == null && component.nullable() ? null : getField(table, component.name(), component.type(), field);
         }
 
         try {
-            var constructor = type.getDeclaredConstructor(parameterTypes);
-            constructor.setAccessible(true);
-            return constructor.newInstance(arguments);
+            return type.cast(shape.constructor().newInstance(arguments));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot construct record " + type.getName(), e);
         }
     }
 
+    /** What {@link #toRecord} needs of a record, looked up once per class. */
+    private record RecordShape(Component[] components, Constructor<?> constructor) {
+    }
+
+    private record Component(String name, Class<?> type, boolean nullable, @Nullable Constraints constraints) {
+    }
+
+    private static final ClassValue<RecordShape> RECORDS = new ClassValue<>() {
+        @Override
+        protected RecordShape computeValue(Class<?> type) {
+            var components = type.getRecordComponents();
+            if (components == null) throw new IllegalArgumentException(type + " is not a record");
+            var out = new Component[components.length];
+            var parameterTypes = new Class<?>[components.length];
+            for (var i = 0; i < components.length; i++) {
+                var component = components[i];
+                parameterTypes[i] = component.getType();
+                out[i] = new Component(component.getName(), component.getType(), isNullable(component), Constraints.of(component));
+            }
+            try {
+                var constructor = type.getDeclaredConstructor(parameterTypes);
+                constructor.setAccessible(true);
+                return new RecordShape(out, constructor);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Cannot construct record " + type.getName(), e);
+            }
+        }
+    };
+
     private static boolean isNullable(RecordComponent component) {
         return !component.getType().isPrimitive()
             && (component.isAnnotationPresent(Nullable.class) || component.getAnnotatedType().isAnnotationPresent(Nullable.class));
+    }
+
+    /** The neutral type a Java parameter or field type is read from. */
+    public static ScriptValue.Type expectedType(Class<?> type) {
+        type = Primitives.wrap(type);
+        if (Number.class.isAssignableFrom(type)) return ScriptValue.Type.NUMBER;
+        if (type == String.class || type.isEnum()) return ScriptValue.Type.STRING;
+        if (type == Boolean.class) return ScriptValue.Type.BOOLEAN;
+        if (Map.class.isAssignableFrom(type) || type.isRecord()) return ScriptValue.Type.MAP;
+        if (List.class.isAssignableFrom(type)) return ScriptValue.Type.LIST;
+        if (type == ByteBuffer.class) return ScriptValue.Type.BYTES;
+        return ScriptValue.Type.OBJECT;
     }
 
     private static String expectedTypeName(Class<?> type) {

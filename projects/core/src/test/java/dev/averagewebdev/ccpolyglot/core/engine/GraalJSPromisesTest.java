@@ -90,10 +90,6 @@ class GraalJSPromisesTest {
         }
 
         @ScriptFunction
-        public final void read(String path, Object callback) {
-        }
-
-        @ScriptFunction
         public final Handle open() {
             return new Handle();
         }
@@ -260,10 +256,10 @@ class GraalJSPromisesTest {
     }
 
     @Test
-    void sync_and_callback_pairs_collapse_like_node() throws Exception {
+    void names_are_kept_as_declared() throws Exception {
         boot("""
-            record(typeof wp.readSync);
-            wp.read('/a').then(record);
+            record(typeof wp.read);
+            wp.readSync('/a').then(record);
             """);
         assertEquals(List.of("undefined", "read /a"), rec.values);
     }

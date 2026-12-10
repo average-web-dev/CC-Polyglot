@@ -4,13 +4,17 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptOptions;
+import dev.averagewebdev.ccpolyglot.api.scripting.Wraps;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
@@ -23,15 +27,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.OpenOption;
 import java.nio.file.attribute.FileTime;
 import java.util.*;
+import java.util.regex.Pattern;
 
 import static dev.averagewebdev.ccpolyglot.api.filesystem.MountConstants.*;
 
 /**
  * Interact with the computer's filesystem. Modelled on — and, where the CC filesystem allows, signature-compatible
- * with — Node.js {@code fs}: every operation comes in a blocking {@code …Sync} variant (throws on error) and a
- * callback variant that calls {@code callback(err, result)} after the call has returned. The engine derives the
- * promise forms ({@code fs/promises}) from the pair; the ROM's {@code fs} builds the callback forms on them, so the
- * native callback variants here only declare their names and types.
+ * with — Node.js {@code fs}. Every operation is defined once, blocking (throws on error), under Node's name without
+ * {@code Sync}; the engine derives the promise forms ({@code internal/fs/promises}), and the ROM's {@code fs} makes
+ * Node's {@code fooSync} (this one) and callback {@code foo} (on the promise form) from them.
  *
  * <p>Errors are {@code Error}s with Node's {@code code} ({@code "ENOENT"}, {@code "EEXIST"}, {@code "ENOTDIR"},
  * {@code "EISDIR"}, {@code "ENOTEMPTY"}, {@code "EROFS"}, …), {@code errno}, {@code syscall} and {@code path}
@@ -44,9 +48,9 @@ import static dev.averagewebdev.ccpolyglot.api.filesystem.MountConstants.*;
  * @cc.module internal/fs
  */
 public class FSAPI implements IComputerAPI {
-    /** {@code fs.constants}: {@link #accessSync} modes and {@link #copyFileSync} flags. */
-    private static final int F_OK = 0, X_OK = 1, W_OK = 2, R_OK = 4;
-    private static final int COPYFILE_EXCL = 1, COPYFILE_FICLONE = 2, COPYFILE_FICLONE_FORCE = 4;
+    /** {@code fs.constants}: {@link #access} modes and {@link #copyFile} flags. */
+    private static final int F_OK = 0, X_OK = 1, W_OK = 2, R_OK = 4, ACCESS_ALL = 7;
+    private static final int COPYFILE_EXCL = 1, COPYFILE_FICLONE = 2, COPYFILE_FICLONE_FORCE = 4, COPYFILE_ALL = 7;
 
     private static final String IS_A_DIRECTORY = "Is a directory";
     /** Limit for recursive directory walks (readdir/cp), well beyond any sensible CC directory depth. */
@@ -101,7 +105,8 @@ public class FSAPI implements IComputerAPI {
      * {@code "binary"} / {@code "ascii"} (one char per byte), {@code "base64"} and {@code "hex"}. {@code flag} is
      * accepted but reads always use {@code "r"}.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The file to read.
+     * @param options An encoding or the options.
      * @return The file contents.
      * @throws ScriptException If the file cannot be read ({@code ENOENT}, {@code EISDIR}, …).
      * @cc-r.overload {@code (path: string, options?: { encoding?: null; flag?: string } | null): Uint8Array}
@@ -109,25 +114,12 @@ public class FSAPI implements IComputerAPI {
      * @cc-r.overload {@code (path: string, options?: FsEncoding | FsReadFileOptions | null): string | Uint8Array}
      */
     @ScriptFunction
-    public final Object readFileSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        return doReadFile(path, encoding(options(args.get(1)), Encoding.BUFFER));
-    }
-
-    /**
-     * Read the entire contents of a file, calling {@code callback(err, data)} on the next tick. See
-     * {@link #readFileSync} for the options.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, data: Uint8Array) => void): void}
-     * @cc-r.overload {@code (path: string, options: { encoding?: null; flag?: string } | null | undefined, callback: (err: FsError | null, data: Uint8Array) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions & { encoding: FsEncoding }, callback: (err: FsError | null, data: string) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReadFileOptions | null | undefined, callback: (err: FsError | null, data: string | Uint8Array) => void): void}
-     */
-    @ScriptFunction
-    public final void readFile(IArguments args) throws ScriptException {
-        throw callbackForm("readFile");
+    public final Object readFile(String path, Optional<ReadFileArg> options) throws ScriptException {
+        var encoding = options.isEmpty() ? null : switch (options.get()) {
+            case EncodingName name -> encoding(name.encoding(), encodingArgument(1), TextEncoding.BUFFER);
+            case ReadFileOptions o -> encoding(o.encoding(), encodingOption(1), TextEncoding.BUFFER);
+        };
+        return doReadFile(path, encoding == null ? TextEncoding.BUFFER : encoding);
     }
 
     /**
@@ -140,54 +132,30 @@ public class FSAPI implements IComputerAPI {
      * (default), {@code "a"}, optionally with {@code "x"} (fail with {@code EEXIST} if the file exists) and/or
      * {@code "+"}; {@code mode} is ignored. As in Node, the parent directory must already exist.
      *
-     * @param args {@code (path, data, options?)}.
+     * @param path    The file to write.
+     * @param data    The contents.
+     * @param options An encoding or the options.
      * @throws ScriptException If the file cannot be written.
      * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
      */
     @ScriptFunction
-    public final void writeFileSync(IArguments args) throws ScriptException {
-        var write = writeArgs(args, args.count(), false);
-        doWriteFile(write.path(), write.data(), write.flag());
+    public final void writeFile(String path, FileData data, Optional<WriteFileArg> options) throws ScriptException {
+        write(path, data, options, false);
     }
 
     /**
-     * Write data to a file, calling {@code callback(err)} on the next tick. See {@link #writeFileSync} for the options.
+     * Append data to a file, creating it if it does not exist. Takes the same arguments as {@link #writeFile}, but
+     * {@code flag} defaults to {@code "a"}.
      *
-     * @param args {@code (path, data, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void writeFile(IArguments args) throws ScriptException {
-        throw callbackForm("writeFile");
-    }
-
-    /**
-     * Append data to a file, creating it if it does not exist. Takes the same arguments as {@link #writeFileSync},
-     * but {@code flag} defaults to {@code "a"}.
-     *
-     * @param args {@code (path, data, options?)}.
+     * @param path    The file to append to.
+     * @param data    The contents to append.
+     * @param options An encoding or the options.
      * @throws ScriptException If the file cannot be written.
      * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options?: FsEncoding | FsWriteFileOptions | null): void}
      */
     @ScriptFunction
-    public final void appendFileSync(IArguments args) throws ScriptException {
-        var write = writeArgs(args, args.count(), true);
-        doWriteFile(write.path(), write.data(), write.flag());
-    }
-
-    /**
-     * Append data to a file, calling {@code callback(err)} on the next tick. See {@link #appendFileSync}.
-     *
-     * @param args {@code (path, data, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void appendFile(IArguments args) throws ScriptException {
-        throw callbackForm("appendFile");
+    public final void appendFile(String path, FileData data, Optional<WriteFileArg> options) throws ScriptException {
+        write(path, data, options, true);
     }
 
     // ── Directories ───────────────────────────────────────────────────────────
@@ -200,31 +168,28 @@ public class FSAPI implements IComputerAPI {
      * {@code isFile()}, {@code isDirectory()}, …) instead of names. With {@code recursive} the contents of
      * subdirectories are included, as paths relative to {@code path}.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The directory to list.
+     * @param options An encoding or the options.
      * @return The entry names, or {@code Dirent}s.
      * @throws ScriptException If the path doesn't exist ({@code ENOENT}) or is not a directory ({@code ENOTDIR}).
      * @cc-r.overload {@code (path: string, options: FsReaddirOptions & { withFileTypes: true }): FsDirent[]}
      * @cc-r.overload {@code (path: string, options?: FsEncoding | FsReaddirOptions | null): string[]}
      */
     @ScriptFunction
-    public final List<Object> readdirSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        var options = options(args.get(1));
-        return doReaddir(path, flag(options, "withFileTypes", false), flag(options, "recursive", false));
-    }
-
-    /**
-     * List a directory, calling {@code callback(err, entries)} on the next tick. See {@link #readdirSync}.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, options: FsReaddirOptions & { withFileTypes: true }, callback: (err: FsError | null, entries: FsDirent[]) => void): void}
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, entries: string[]) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsEncoding | FsReaddirOptions | null | undefined, callback: (err: FsError | null, entries: string[]) => void): void}
-     */
-    @ScriptFunction
-    public final void readdir(IArguments args) throws ScriptException {
-        throw callbackForm("readdir");
+    public final List<Object> readdir(String path, Optional<ReaddirArg> options) throws ScriptException {
+        var withFileTypes = false;
+        var recursive = false;
+        if (options.isPresent()) {
+            switch (options.get()) {
+                case EncodingName name -> encoding(name.encoding(), encodingArgument(1), TextEncoding.UTF8);
+                case ReaddirOptions o -> {
+                    encoding(o.encoding(), encodingOption(1), TextEncoding.UTF8);
+                    withFileTypes = isSet(o.withFileTypes());
+                    recursive = isSet(o.recursive());
+                }
+            }
+        }
+        return doReaddir(path, withFileTypes, recursive);
     }
 
     /**
@@ -235,55 +200,30 @@ public class FSAPI implements IComputerAPI {
      * error, and the first directory created is returned (or {@code undefined} if none was). {@code options} may also
      * be a mode number, which is ignored, as is {@code mode}.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The directory to create.
+     * @param options A mode or the options.
      * @return The first directory created when {@code recursive}, otherwise {@code undefined}.
      * @throws ScriptException If the directory could not be created.
      * @cc-r.overload {@code (path: string, options?: number | FsMkdirOptions | null): string | undefined}
      */
     @ScriptFunction
-    public final Optional<String> mkdirSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        return Optional.ofNullable(doMkdir(path, flag(options(args.get(1)), "recursive", false)));
-    }
-
-    /**
-     * Create a directory, calling {@code callback(err, path)} on the next tick. See {@link #mkdirSync}.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, path?: string) => void): void}
-     * @cc-r.overload {@code (path: string, options: number | FsMkdirOptions | null | undefined, callback: (err: FsError | null, path?: string) => void): void}
-     */
-    @ScriptFunction
-    public final void mkdir(IArguments args) throws ScriptException {
-        throw callbackForm("mkdir");
+    public final Optional<String> mkdir(String path, Optional<MkdirArg> options) throws ScriptException {
+        var recursive = options.orElse(null) instanceof MkdirOptions o && isSet(o.recursive());
+        return Optional.ofNullable(doMkdir(path, recursive));
     }
 
     /**
      * Remove an empty directory. Fails with {@code ENOTDIR} for files and {@code ENOTEMPTY} if the directory has
-     * entries. The deprecated {@code { recursive: true }} behaves like {@link #rmSync} with {@code recursive}.
+     * entries. The deprecated {@code { recursive: true }} behaves like {@link #rm} with {@code recursive}.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The directory to remove.
+     * @param options The options.
      * @throws ScriptException If the directory could not be removed.
      * @cc-r.overload {@code (path: string, options?: FsRmdirOptions | null): void}
      */
     @ScriptFunction
-    public final void rmdirSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        doRmdir(path, flag(options(args.get(1)), "recursive", false));
-    }
-
-    /**
-     * Remove an empty directory, calling {@code callback(err)} on the next tick. See {@link #rmdirSync}.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsRmdirOptions | null | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void rmdir(IArguments args) throws ScriptException {
-        throw callbackForm("rmdir");
+    public final void rmdir(String path, Optional<RmdirOptions> options) throws ScriptException {
+        doRmdir(path, options.isPresent() && isSet(options.get().recursive()));
     }
 
     // ── Removing, renaming and copying ────────────────────────────────────────
@@ -295,81 +235,41 @@ public class FSAPI implements IComputerAPI {
      * this fails with {@code EISDIR}. {@code { force: true }} ignores a path that does not exist; other errors are
      * still reported.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The path to delete.
+     * @param options The options.
      * @throws ScriptException If the path could not be deleted.
      * @cc-r.overload {@code (path: string, options?: FsRmOptions | null): void}
      */
     @ScriptFunction
-    public final void rmSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        var options = options(args.get(1));
-        doRm(path, flag(options, "recursive", false), flag(options, "force", false));
+    public final void rm(String path, Optional<RmOptions> options) throws ScriptException {
+        var o = options.orElse(RmOptions.DEFAULT);
+        doRm(path, isSet(o.recursive()), isSet(o.force()));
     }
 
     /**
-     * Delete a file or directory, calling {@code callback(err)} on the next tick. See {@link #rmSync}.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsRmOptions | null | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void rm(IArguments args) throws ScriptException {
-        throw callbackForm("rm");
-    }
-
-    /**
-     * Delete a file. Fails with {@code EISDIR} for directories (use {@link #rmdirSync} or {@link #rmSync}).
+     * Delete a file. Fails with {@code EISDIR} for directories (use {@link #rmdir} or {@link #rm}).
      *
      * @param path The file to delete.
      * @throws ScriptException If the file could not be deleted.
      */
     @ScriptFunction
-    public final void unlinkSync(String path) throws ScriptException {
+    public final void unlink(String path) throws ScriptException {
         doUnlink(path);
-    }
-
-    /**
-     * Delete a file, calling {@code callback(err)} on the next tick.
-     *
-     * @param path     The file to delete.
-     * @param callback Called with {@code (err)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.param callback {@code (err: FsError | null) => void}
-     */
-    @ScriptFunction
-    public final void unlink(String path, Object callback) throws ScriptException {
-        throw callbackForm("unlink");
     }
 
     /**
      * Rename (move) a file or directory.
      *
-     * <p>As in Node, an existing file at {@code dest} is replaced, as is an existing <em>empty</em> directory when
-     * {@code src} is a directory. The parent of {@code dest} must exist.
+     * <p>As in Node, an existing file at {@code newPath} is replaced, as is an existing <em>empty</em> directory when
+     * {@code oldPath} is a directory. The parent of {@code newPath} must exist.
      *
-     * @param src  Source path.
-     * @param dest Destination path.
+     * @param oldPath The path to move.
+     * @param newPath Where to move it.
      * @throws ScriptException If the operation fails.
      */
     @ScriptFunction
-    public final void renameSync(String src, String dest) throws ScriptException {
-        doRename(src, dest);
-    }
-
-    /**
-     * Rename (move) a file or directory, calling {@code callback(err)} on the next tick. See {@link #renameSync}.
-     *
-     * @param src      Source path.
-     * @param dest     Destination path.
-     * @param callback Called with {@code (err)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.param callback {@code (err: FsError | null) => void}
-     */
-    @ScriptFunction
-    public final void rename(String src, String dest, Object callback) throws ScriptException {
-        throw callbackForm("rename");
+    public final void rename(String oldPath, String newPath) throws ScriptException {
+        doRename(oldPath, newPath);
     }
 
     /**
@@ -383,21 +283,10 @@ public class FSAPI implements IComputerAPI {
      * @throws ScriptException If the copy fails ({@code EISDIR} if {@code src} is a directory).
      */
     @ScriptFunction
-    public final void copyFileSync(String src, String dest, Optional<Integer> mode) throws ScriptException {
+    public final void copyFile(
+        String src, String dest, @IntegerValued @Range(min = 0, max = COPYFILE_ALL) Optional<Integer> mode
+    ) throws ScriptException {
         doCopyFile(src, dest, (mode.orElse(0) & COPYFILE_EXCL) != 0);
-    }
-
-    /**
-     * Copy a single file, calling {@code callback(err)} on the next tick. See {@link #copyFileSync}.
-     *
-     * @param args {@code (src, dest, [mode,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (src: string, dest: string, callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (src: string, dest: string, mode: number | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void copyFile(IArguments args) throws ScriptException {
-        throw callbackForm("copyFile");
     }
 
     /**
@@ -407,28 +296,16 @@ public class FSAPI implements IComputerAPI {
      * into an existing {@code dest} directory. Existing files are overwritten unless {@code force} is {@code false},
      * in which case they are skipped, or reported as {@code EEXIST} with {@code errorOnExist: true}.
      *
-     * @param args {@code (src, dest, options?)}.
+     * @param src     Source path.
+     * @param dest    Destination path.
+     * @param options The options.
      * @throws ScriptException If the copy fails.
      * @cc-r.overload {@code (src: string, dest: string, options?: FsCpOptions | null): void}
      */
     @ScriptFunction
-    public final void cpSync(IArguments args) throws ScriptException {
-        var src = args.getString(0);
-        var dest = args.getString(1);
-        doCp(src, dest, cpOptions(options(args.get(2))));
-    }
-
-    /**
-     * Copy a file or directory tree, calling {@code callback(err)} on the next tick. See {@link #cpSync}.
-     *
-     * @param args {@code (src, dest, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (src: string, dest: string, callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (src: string, dest: string, options: FsCpOptions | null | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void cp(IArguments args) throws ScriptException {
-        throw callbackForm("cp");
+    public final void cp(String src, String dest, Optional<CpOptions> options) throws ScriptException {
+        var o = options.orElse(CpOptions.DEFAULT);
+        doCp(src, dest, new Copy(isSet(o.recursive()), o.force() == null || o.force(), isSet(o.errorOnExist())));
     }
 
     // ── Querying ──────────────────────────────────────────────────────────────
@@ -440,26 +317,12 @@ public class FSAPI implements IComputerAPI {
      * @return Whether the path exists.
      */
     @ScriptFunction
-    public final boolean existsSync(String path) {
+    public final boolean exists(String path) {
         try (var ignored = environment.time(Metrics.FS_OPS)) {
             return getFileSystem().exists(path);
         } catch (FileSystemException e) {
             return false;
         }
-    }
-
-    /**
-     * Check whether a path exists, calling {@code callback(exists)} on the next tick. Deprecated in Node (the
-     * callback takes no error argument); prefer {@link #existsSync} or {@link #access}.
-     *
-     * @param path     The path to check.
-     * @param callback Called with {@code (exists)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.param callback {@code (exists: boolean) => void}
-     */
-    @ScriptFunction
-    public final void exists(String path, Object callback) throws ScriptException {
-        throw callbackForm("exists");
     }
 
     /**
@@ -472,21 +335,9 @@ public class FSAPI implements IComputerAPI {
      * @throws ScriptException If the path is missing ({@code ENOENT}) or not accessible.
      */
     @ScriptFunction
-    public final void accessSync(String path, Optional<Integer> mode) throws ScriptException {
+    public final void access(String path, @IntegerValued @Range(min = 0, max = ACCESS_ALL) Optional<Integer> mode)
+        throws ScriptException {
         doAccess(path, mode.orElse(F_OK));
-    }
-
-    /**
-     * Check that a path is accessible, calling {@code callback(err)} on the next tick. See {@link #accessSync}.
-     *
-     * @param args {@code (path, [mode,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null) => void): void}
-     * @cc-r.overload {@code (path: string, mode: number | undefined, callback: (err: FsError | null) => void): void}
-     */
-    @ScriptFunction
-    public final void access(IArguments args) throws ScriptException {
-        throw callbackForm("access");
     }
 
     /**
@@ -496,59 +347,42 @@ public class FSAPI implements IComputerAPI {
      * {@code birthtimeMs}, the methods {@code isFile()}, {@code isDirectory()}, {@code isSymbolicLink()} etc., and
      * the CC extension {@code readOnly}. There are no {@code Date} fields; use {@code new Date(stats.mtimeMs)}.
      *
-     * <p>{@code lstatSync} is an alias, as CC has no symlinks. With {@code { throwIfNoEntry: false }} a missing path
+     * <p>{@code lstat} is an alias, as CC has no symlinks. With {@code { throwIfNoEntry: false }} a missing path
      * returns {@code undefined} instead of throwing {@code ENOENT}.
      *
-     * @param args {@code (path, options?)}.
+     * @param path    The path to stat.
+     * @param options The options.
      * @return The stats object.
      * @throws ScriptException If the path does not exist.
      * @cc-r.overload {@code (path: string, options: FsStatOptions & { throwIfNoEntry: false }): FsStats | undefined}
      * @cc-r.overload {@code (path: string, options?: FsStatOptions | null): FsStats}
      */
-    @ScriptFunction({ "statSync", "lstatSync" })
-    public final Optional<Stats> statSync(IArguments args) throws ScriptException {
-        var path = args.getString(0);
-        return Optional.ofNullable(doStat(path, flag(options(args.get(1)), "throwIfNoEntry", true)));
-    }
-
-    /**
-     * Stat a path, calling {@code callback(err, stats)} on the next tick. See {@link #statSync}. {@code lstat} is an
-     * alias.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, stats: FsStats) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsStatOptions | null | undefined, callback: (err: FsError | null, stats: FsStats) => void): void}
-     */
     @ScriptFunction({ "stat", "lstat" })
-    public final void stat(IArguments args) throws ScriptException {
-        throw callbackForm("stat");
+    public final Optional<Stats> stat(String path, Optional<StatOptions> options) throws ScriptException {
+        var throwIfNoEntry = options.map(StatOptions::throwIfNoEntry).orElse(null);
+        return Optional.ofNullable(doStat(path, throwIfNoEntry == null || throwIfNoEntry));
     }
 
     /**
      * Resolve a path to its canonical absolute form (removing {@code .}, {@code ..} and duplicate separators).
-     * CC has no symlinks, so this is purely lexical, but the path must exist ({@code ENOENT}).
+     * CC has no symlinks, so this is purely lexical, but the path must exist ({@code ENOENT}). {@code options} is an
+     * encoding or {@code { encoding? }}, which is checked and otherwise ignored.
      *
-     * @param path The path to resolve.
+     * @param path    The path to resolve.
+     * @param options An encoding or the options.
      * @return The absolute path, e.g. {@code "/rom/programs"}.
      * @throws ScriptException If the path does not exist.
+     * @cc-r.overload {@code (path: string, options?: FsEncoding | { encoding?: FsEncoding | null } | null): string}
      */
     @ScriptFunction
-    public final String realpathSync(String path) throws ScriptException {
+    public final String realpath(String path, Optional<RealpathArg> options) throws ScriptException {
+        if (options.isPresent()) {
+            switch (options.get()) {
+                case EncodingName name -> encoding(name.encoding(), encodingArgument(1), TextEncoding.UTF8);
+                case RealpathOptions o -> encoding(o.encoding(), encodingOption(1), TextEncoding.UTF8);
+            }
+        }
         return doRealpath(path);
-    }
-
-    /**
-     * Resolve a path, calling {@code callback(err, resolved)} on the next tick. See {@link #realpathSync}.
-     *
-     * @param args {@code (path, [options,] callback)}.
-     * @throws ScriptException On argument errors.
-     * @cc-r.overload {@code (path: string, callback: (err: FsError | null, resolved: string) => void): void}
-     * @cc-r.overload {@code (path: string, options: FsEncoding | { encoding?: FsEncoding | null } | null | undefined, callback: (err: FsError | null, resolved: string) => void): void}
-     */
-    @ScriptFunction
-    public final void realpath(IArguments args) throws ScriptException {
-        throw callbackForm("realpath");
     }
 
     // ── CC-specific extensions (no Node equivalent) ───────────────────────────
@@ -723,17 +557,6 @@ public class FSAPI implements IComputerAPI {
         return new ScriptException(message.toString(), properties);
     }
 
-    /** An argument error, with a Node {@code ERR_*} code; its kind follows the code (Node's error classes). */
-    private static ScriptException argError(String code, String message) {
-        var kind = switch (code) {
-            case "ERR_INVALID_ARG_TYPE" -> ScriptError.Kind.ARGUMENT_TYPE;
-            case "ERR_INVALID_ARG_VALUE", "ERR_UNKNOWN_ENCODING" -> ScriptError.Kind.ARGUMENT_VALUE;
-            case "ERR_METHOD_NOT_IMPLEMENTED" -> ScriptError.Kind.UNSUPPORTED;
-            default -> ScriptError.Kind.GENERAL;
-        };
-        return new ScriptException(ScriptError.of(kind, code, message));
-    }
-
     /** Translate a CC filesystem error ({@code "/path: reason"} or {@code "reason"}) into a Node-style error. */
     private ScriptException translate(FileSystemException e, String syscall, String path, @Nullable String dest) {
         var reason = e.getMessage() != null ? e.getMessage() : ACCESS_DENIED;
@@ -757,44 +580,124 @@ public class FSAPI implements IComputerAPI {
             : fsError(ErrorCode.EIO, reason, syscall, path, dest);
     }
 
-    // ── Argument helpers ──────────────────────────────────────────────────────
+    // ── Arguments ─────────────────────────────────────────────────────────────
 
-    /**
-     * Normalise an options argument: {@code null}/{@code undefined} → empty, a string → {@code { encoding }}, a
-     * number → {@code { mode }} (as accepted by {@code mkdir}), an object → itself.
-     */
-    private static Map<?, ?> options(@Nullable Object raw) throws ScriptException {
-        if (raw == null) return Map.of();
-        if (raw instanceof String encoding) return Map.of("encoding", encoding);
-        if (raw instanceof Number mode) return Map.of("mode", mode);
-        if (raw instanceof Map<?, ?> map) return map;
-        throw argError("ERR_INVALID_ARG_TYPE", "The \"options\" argument must be of type object or string");
+    /** The {@code options} of {@link #readFile}: an encoding or an options object. */
+    public sealed interface ReadFileArg permits EncodingName, ReadFileOptions {
     }
 
-    private static boolean flag(Map<?, ?> options, String name, boolean def) {
-        var value = options.get(name);
-        return value instanceof Boolean b ? b : def;
+    /** The {@code options} of {@link #writeFile} and {@link #appendFile}. */
+    public sealed interface WriteFileArg permits EncodingName, WriteFileOptions {
+    }
+
+    /** The {@code options} of {@link #readdir}. */
+    public sealed interface ReaddirArg permits EncodingName, ReaddirOptions {
+    }
+
+    /** The {@code options} of {@link #realpath}. */
+    public sealed interface RealpathArg permits EncodingName, RealpathOptions {
+    }
+
+    /** The {@code options} of {@link #mkdir}: a mode or an options object. */
+    public sealed interface MkdirArg permits Mode, MkdirOptions {
+    }
+
+    /** An encoding given in place of the options. */
+    @Wraps
+    public record EncodingName(String encoding) implements ReadFileArg, WriteFileArg, ReaddirArg, RealpathArg {
+    }
+
+    /** A mode given in place of the options of {@link #mkdir}; ignored. */
+    @Wraps
+    public record Mode(double mode) implements MkdirArg {
+    }
+
+    @ScriptOptions
+    public record ReadFileOptions(@Nullable String encoding, @Nullable String flag) implements ReadFileArg {
+    }
+
+    @ScriptOptions
+    public record WriteFileOptions(@Nullable String encoding, @Nullable String flag, @Nullable Double mode)
+        implements WriteFileArg {
+    }
+
+    @ScriptOptions
+    public record ReaddirOptions(@Nullable String encoding, @Nullable Boolean withFileTypes, @Nullable Boolean recursive)
+        implements ReaddirArg {
+    }
+
+    @ScriptOptions
+    public record RealpathOptions(@Nullable String encoding) implements RealpathArg {
+    }
+
+    @ScriptOptions
+    public record MkdirOptions(@Nullable Boolean recursive, @Nullable Double mode) implements MkdirArg {
+    }
+
+    @ScriptOptions
+    public record RmdirOptions(@Nullable Boolean recursive) {
+    }
+
+    @ScriptOptions
+    public record RmOptions(@Nullable Boolean recursive, @Nullable Boolean force) {
+        static final RmOptions DEFAULT = new RmOptions(null, null);
+    }
+
+    @ScriptOptions
+    public record CpOptions(@Nullable Boolean recursive, @Nullable Boolean force, @Nullable Boolean errorOnExist) {
+        static final CpOptions DEFAULT = new CpOptions(null, null, null);
+    }
+
+    @ScriptOptions
+    public record StatOptions(@Nullable Boolean throwIfNoEntry) {
+    }
+
+    /** The {@code data} of {@link #writeFile}: text, binary data or an array of byte values. */
+    public sealed interface FileData permits TextData, BinaryData, ByteValues {
+    }
+
+    @Wraps
+    public record TextData(String text) implements FileData {
+    }
+
+    @Wraps
+    public record BinaryData(ByteBuffer bytes) implements FileData {
+    }
+
+    @Wraps
+    public record ByteValues(List<?> values) implements FileData {
+    }
+
+    private static boolean isSet(@Nullable Boolean flag) {
+        return flag != null && flag;
+    }
+
+    /** Where a bare encoding argument is. */
+    private static ArgumentError.Position encodingArgument(int index) {
+        return new ArgumentError.Position(index, "encoding", List.of());
+    }
+
+    /** Where the {@code encoding} of an options argument is (Node names it as an argument too). */
+    private static ArgumentError.Position encodingOption(int index) {
+        return new ArgumentError.Position(index, "encoding", List.of("encoding"));
     }
 
     /** A text encoding; {@code BUFFER} (only as a default for reads) returns the raw bytes. */
-    private enum Encoding { BUFFER, UTF8, LATIN1, BASE64, HEX }
+    private enum TextEncoding { BUFFER, UTF8, LATIN1, BASE64, HEX }
 
-    private static Encoding encoding(Map<?, ?> options, Encoding def) throws ScriptException {
-        var raw = options.get("encoding");
-        if (raw == null) return def;
-        if (!(raw instanceof String name)) {
-            throw argError("ERR_INVALID_ARG_TYPE", "The \"encoding\" option must be of type string");
-        }
+    private static TextEncoding encoding(@Nullable String name, ArgumentError.Position at, TextEncoding def)
+        throws ScriptException {
+        if (name == null) return def;
         return switch (name.toLowerCase(Locale.ROOT)) {
-            case "utf8", "utf-8" -> Encoding.UTF8;
-            case "latin1", "binary", "ascii" -> Encoding.LATIN1;
-            case "base64" -> Encoding.BASE64;
-            case "hex" -> Encoding.HEX;
-            default -> throw argError("ERR_UNKNOWN_ENCODING", "Unknown encoding: " + name);
+            case "utf8", "utf-8" -> TextEncoding.UTF8;
+            case "latin1", "binary", "ascii" -> TextEncoding.LATIN1;
+            case "base64" -> TextEncoding.BASE64;
+            case "hex" -> TextEncoding.HEX;
+            default -> throw ArgumentError.value(at, "is invalid encoding");
         };
     }
 
-    private static Object decode(byte[] bytes, Encoding encoding) {
+    private static Object decode(byte[] bytes, TextEncoding encoding) {
         return switch (encoding) {
             case BUFFER -> bytes; // converted to a Uint8Array
             case UTF8 -> new String(bytes, StandardCharsets.UTF_8);
@@ -804,40 +707,40 @@ public class FSAPI implements IComputerAPI {
         };
     }
 
-    private static byte[] encode(@Nullable Object data, Encoding encoding) throws ScriptException {
-        if (data instanceof String s) {
-            try {
-                return switch (encoding) {
-                    case BUFFER, UTF8 -> s.getBytes(StandardCharsets.UTF_8);
-                    case LATIN1 -> s.getBytes(StandardCharsets.ISO_8859_1);
-                    case BASE64 -> Base64.getMimeDecoder().decode(s);
-                    case HEX -> HexFormat.of().parseHex(s);
-                };
-            } catch (IllegalArgumentException e) {
-                throw argError("ERR_INVALID_ARG_VALUE", "The \"data\" argument is not valid " + encoding.name().toLowerCase(Locale.ROOT));
-            }
-        }
-        if (data instanceof ByteBuffer buffer) {
-            var bytes = new byte[buffer.remaining()];
-            buffer.get(buffer.position(), bytes);
-            return bytes;
-        }
-        if (data instanceof List<?> array && isByteArray(array)) {
-            var bytes = new byte[array.size()];
-            for (var i = 0; i < bytes.length; i++) {
-                if (array.get(i) instanceof Number number) bytes[i] = number.byteValue();
-            }
-            return bytes;
-        }
-        throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string, Uint8Array or an array of bytes");
-    }
+    private static final ArgumentError.Position DATA = ArgumentError.Position.of(1, "data");
 
-    /** Whether a converted JS array holds only numbers (holes are 0). */
-    private static boolean isByteArray(List<?> array) {
-        for (var item : array) {
-            if (item != null && !(item instanceof Number)) return false;
-        }
-        return true;
+    private static byte[] encode(FileData data, TextEncoding encoding) throws ScriptException {
+        return switch (data) {
+            case TextData(var text) -> {
+                try {
+                    yield switch (encoding) {
+                        case BUFFER, UTF8 -> text.getBytes(StandardCharsets.UTF_8);
+                        case LATIN1 -> text.getBytes(StandardCharsets.ISO_8859_1);
+                        case BASE64 -> Base64.getMimeDecoder().decode(text);
+                        case HEX -> HexFormat.of().parseHex(text);
+                    };
+                } catch (IllegalArgumentException e) {
+                    throw ArgumentError.value(DATA, "is not valid " + encoding.name().toLowerCase(Locale.ROOT));
+                }
+            }
+            case BinaryData(var buffer) -> {
+                var bytes = new byte[buffer.remaining()];
+                buffer.get(buffer.position(), bytes);
+                yield bytes;
+            }
+            case ByteValues(var values) -> {
+                var bytes = new byte[values.size()];
+                for (var i = 0; i < bytes.length; i++) {
+                    var item = values.get(i);
+                    if (item instanceof Number number) {
+                        bytes[i] = number.byteValue();
+                    } else if (item != null) { // a hole is 0
+                        throw ArgumentError.type(DATA.item(i), List.of(ScriptValue.Type.NUMBER), ScriptValue.typeOf(item));
+                    }
+                }
+                yield bytes;
+            }
+        };
     }
 
     private record WriteFlag(boolean append, boolean exclusive) {
@@ -846,36 +749,33 @@ public class FSAPI implements IComputerAPI {
         }
     }
 
-    private static WriteFlag writeFlag(@Nullable Object raw, boolean append) throws ScriptException {
-        if (raw == null) return new WriteFlag(append, false);
-        if (raw instanceof String flag && flag.matches("(w|wx|xw|a|ax|xa|as|sa)\\+?")) {
-            return new WriteFlag(flag.indexOf('a') >= 0, flag.indexOf('x') >= 0);
+    private static final Pattern WRITE_FLAG = Pattern.compile("(w|wx|xw|a|ax|xa|as|sa)\\+?");
+
+    private static WriteFlag writeFlag(@Nullable String flag, boolean append) throws ScriptException {
+        if (flag == null) return new WriteFlag(append, false);
+        if (WRITE_FLAG.matcher(flag).matches()) return new WriteFlag(flag.indexOf('a') >= 0, flag.indexOf('x') >= 0);
+        throw ArgumentError.value(new ArgumentError.Position(2, "flags", List.of("flag")), "is invalid");
+    }
+
+    private void write(String path, FileData data, Optional<WriteFileArg> options, boolean append) throws ScriptException {
+        var encoding = TextEncoding.UTF8;
+        String flag = null;
+        if (options.isPresent()) {
+            switch (options.get()) {
+                case EncodingName name -> encoding = encoding(name.encoding(), encodingArgument(2), TextEncoding.UTF8);
+                case WriteFileOptions o -> {
+                    encoding = encoding(o.encoding(), encodingOption(2), TextEncoding.UTF8);
+                    flag = o.flag();
+                }
+            }
         }
-        throw argError("ERR_INVALID_ARG_VALUE", "The value \"" + raw + "\" is not supported for the \"flag\" option");
+        doWriteFile(path, encode(data, encoding), writeFlag(flag, append));
     }
 
-    private record WriteArgs(String path, byte[] data, WriteFlag flag) {
+    private record Copy(boolean recursive, boolean force, boolean errorOnExist) {
     }
 
-    /** Parse {@code (path, data, options?)}, where the options (if any) are at index 2 and before {@code end}. */
-    private static WriteArgs writeArgs(IArguments args, int end, boolean append) throws ScriptException {
-        var path = args.getString(0);
-        if (end < 2) throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string, Uint8Array or an array of bytes");
-        var options = options(end > 2 ? args.get(2) : null);
-        var data = encode(args.get(1), encoding(options, Encoding.UTF8));
-        return new WriteArgs(path, data, writeFlag(options.get("flag"), append));
-    }
-
-    private record CpOptions(boolean recursive, boolean force, boolean errorOnExist) {
-    }
-
-    private static CpOptions cpOptions(Map<?, ?> options) {
-        return new CpOptions(
-            flag(options, "recursive", false), flag(options, "force", true), flag(options, "errorOnExist", false)
-        );
-    }
-
-    // ── Operations shared by the sync and callback variants ───────────────────
+    // ── Operations ────────────────────────────────────────────────────────────
 
     @FunctionalInterface
     private interface FsOperation<T> {
@@ -914,7 +814,7 @@ public class FSAPI implements IComputerAPI {
         if (!fs.isDir(parent)) throw fsError(ErrorCode.ENOTDIR, syscall, path, dest);
     }
 
-    private Object doReadFile(String path, Encoding encoding) throws ScriptException {
+    private Object doReadFile(String path, TextEncoding encoding) throws ScriptException {
         return Objects.requireNonNull(fsOp("open", path, null, fs -> {
             if (fs.exists(path) && fs.isDir(path)) throw fsError(ErrorCode.EISDIR, "read", path, null);
             try (var wrapper = fs.openForRead(path)) {
@@ -1077,7 +977,7 @@ public class FSAPI implements IComputerAPI {
         });
     }
 
-    private void doCp(String src, String dest, CpOptions options) throws ScriptException {
+    private void doCp(String src, String dest, Copy options) throws ScriptException {
         fsOp("cp", src, dest, fs -> {
             if (!fs.exists(src)) throw fsError(ErrorCode.ENOENT, "cp", src, dest);
             var directory = fs.isDir(src);
@@ -1097,7 +997,7 @@ public class FSAPI implements IComputerAPI {
         });
     }
 
-    private static void copyEntry(FileSystem fs, String src, String dest, CpOptions options, int depth)
+    private static void copyEntry(FileSystem fs, String src, String dest, Copy options, int depth)
         throws FileSystemException, ScriptException {
         if (depth > MAX_DEPTH) throw fsError(ErrorCode.ELOOP, "cp", src, dest);
         if (fs.isDir(src)) {
@@ -1156,15 +1056,5 @@ public class FSAPI implements IComputerAPI {
             if (!fs.exists(path)) throw fsError(ErrorCode.ENOENT, "realpath", path, null);
             return abs(path);
         }));
-    }
-
-    // ── Callback forms ────────────────────────────────────────────────────────
-
-    /**
-     * The native callback forms only declare the names and types the ROM's {@code fs} implements on the promise forms
-     * (Phase 18.7c: the engine has no way to call a JS function later). Phase 19.3b removes them.
-     */
-    private static ScriptException callbackForm(String name) {
-        return argError("ERR_METHOD_NOT_IMPLEMENTED", "internal/fs." + name + ": use the callback form of require('fs')");
     }
 }

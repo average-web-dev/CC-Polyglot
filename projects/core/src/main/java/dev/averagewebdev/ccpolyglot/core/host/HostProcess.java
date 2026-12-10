@@ -87,6 +87,10 @@ public final class HostProcess implements ProcessRuntime {
     record Resume(HostMachine.Operation operation) implements Task {
     }
 
+    /** Work a binding posted from another thread ({@link #post}). */
+    record Posted(Runnable action) implements Task {
+    }
+
     /** Why a parked host call stopped waiting. */
     private enum Wake { DONE, EVENT, CLOSE, SIGNAL, INTERRUPT }
 
@@ -312,6 +316,7 @@ public final class HostProcess implements ProcessRuntime {
                     }
                     case SignalTask signal -> guest.signal(signal.signal());
                     case Resume resume -> machine.resumeIo(resume.operation());
+                    case Posted posted -> posted.action().run();
                 }
             } finally {
                 leave();
@@ -592,6 +597,16 @@ public final class HostProcess implements ProcessRuntime {
     public void setOutput(Sink sink) {
         out = sink;
         err = sink;
+    }
+
+    /**
+     * Run {@code action} on this process's thread, as a task of its loop (from any thread): a binding calls a guest
+     * function there that native code was handed (a {@link dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback}).
+     * Nothing runs once the process has ended.
+     */
+    public void post(Runnable action) {
+        queue(new Posted(action));
+        machine.requestTick();
     }
 
     /** Queue a task (from any thread). */
