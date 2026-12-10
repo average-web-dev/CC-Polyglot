@@ -1,0 +1,214 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.doclet;
+
+import jdk.javadoc.doclet.Doclet;
+import jdk.javadoc.doclet.DocletEnvironment;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.lang.model.util.ElementFilter;
+import javax.tools.ToolProvider;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The neutral model of the fixture, and the TS forms of declared signatures (#82): overloads, unions, {@code @Skippable} parameters, varargs, callbacks and
+ * options records. The fixture declares its own annotations: the doclet matches them by simple name.
+ */
+class ApiDocletTest {
+    private static final String FIXTURE = """
+        package fixture;
+
+        import java.util.Optional;
+
+        @interface ScriptFunction { String[] value() default {}; }
+        @interface Wraps {}
+        @interface ScriptOptions {}
+        @interface Skippable {}
+        @interface OneOf { String[] value(); }
+        @interface Nullable {}
+        interface ScriptCallback<T> {}
+
+        /**
+         * A sample module.
+         *
+         * @cc.module internal/sample
+         */
+        public class SampleAPI {
+            public sealed interface Choice permits Name, Options {}
+
+            @Wraps
+            public record Name(@OneOf({ "a", "b" }) String name) implements Choice {}
+
+            @ScriptOptions
+            public record Options(@Nullable Boolean flag) implements Choice {}
+
+            /** Pick a text. */
+            @ScriptFunction
+            public final String pick(String text) { return text; }
+
+            /** Pick a number. */
+            @ScriptFunction
+            public final String pick(double number) { return ""; }
+
+            /** Write data. */
+            @ScriptFunction
+            public final void write(String path, @Skippable Optional<Double> mode, String data) {}
+
+            /** Add numbers. */
+            @ScriptFunction
+            public final double sum(String label, double... values) { return 0; }
+
+            /** Call back later. */
+            @ScriptFunction
+            public final void later(ScriptCallback<String> done) {}
+
+            /** Choose something. */
+            @ScriptFunction
+            public final void choose(Optional<Choice> choice) {}
+
+            public sealed interface Payload permits Text, Data {}
+
+            @Wraps
+            public record Text(String text) implements Payload {}
+
+            @Wraps
+            public record Data(java.nio.ByteBuffer bytes) implements Payload {}
+
+            /** Send text or bytes. */
+            @ScriptFunction
+            public final void send(Payload payload) {}
+
+            /**
+             * Tag it.
+             *
+             * @cc-r.param mode {@code 'x' | null}
+             */
+            @ScriptFunction
+            public final void tag(Optional<String> mode) {}
+
+            /** Copy, then call back. */
+            @ScriptFunction
+            public final void copy(Optional<Double> mode, ScriptCallback<Boolean> done) {}
+        }
+        """;
+
+    /** Run a doclet over one source file of package {@code fixture}; whether it succeeded. */
+    private static boolean runDoclet(Path dir, String className, String source, Class<? extends Doclet> doclet, Path out)
+        throws IOException {
+        var file = dir.resolve("src/fixture/" + className + ".java");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, source);
+        var tool = ToolProvider.getSystemDocumentationTool();
+        var files = tool.getStandardFileManager(null, null, null);
+        var options = out == null ? List.of("-quiet") : List.of("-d", out.toString(), "-quiet");
+        return tool.getTask(null, files, null, doclet, options, files.getJavaFileObjects(file)).call();
+    }
+
+    /** A doclet that only builds the model, for the tests to look at. */
+    public static final class ModelDoclet extends ApiDoclet {
+        static ApiModel model;
+
+        @Override
+        public boolean run(DocletEnvironment env) {
+            model = new ModelBuilder(env.getDocTrees(), env.getElementUtils())
+                .build(ElementFilter.typesIn(env.getIncludedElements()));
+            return true;
+        }
+    }
+
+    @Test
+    void the_model_is_neutral(@TempDir Path dir) throws IOException {
+        assertTrue(runDoclet(dir, "SampleAPI", FIXTURE, ModelDoclet.class, null), "the doclet runs");
+        var model = ModelDoclet.model;
+
+        var module = model.modules().getFirst();
+        assertEquals("internal/sample", module.id());
+        assertEquals(ModuleDef.Kind.MODULE, module.kind());
+        assertEquals("A sample module.", module.doc().summary());
+
+        var send = module.functions().stream().filter(f -> f.names().equals(List.of("send"))).findFirst().orElseThrow();
+        assertEquals(
+            new Type.Union("Payload", List.of(Type.TEXT, Type.BYTES)), send.params().getFirst().type(),
+            "a union of @Wraps records is the union of their values"
+        );
+
+        var choose = module.functions().stream().filter(f -> f.names().equals(List.of("choose"))).findFirst().orElseThrow();
+        var choice = choose.params().getFirst();
+        assertTrue(choice.optional());
+        assertEquals(new Type.Union("Choice", List.of(
+            new Type.Literals(List.of("a", "b")), new Type.Named("Options", "fixture.SampleAPI.Options")
+        )), choice.type());
+
+        var later = module.functions().stream().filter(f -> f.names().equals(List.of("later"))).findFirst().orElseThrow();
+        assertEquals(new Type.Callback(Type.TEXT), later.params().getFirst().type());
+
+        var tag = module.functions().stream().filter(f -> f.names().equals(List.of("tag"))).findFirst().orElseThrow();
+        assertEquals(Type.TEXT, tag.params().getFirst().type(), "the model is the declaration");
+        assertEquals(List.of("'x' | null"), tag.doc().overrides("cc-r.param").stream().map(v -> v.substring(5)).toList(),
+            "the TS override is kept for the backend");
+
+        var options = model.records().get("fixture.SampleAPI.Options");
+        assertTrue(options.options());
+        assertTrue(options.components().getFirst().nullable());
+    }
+
+    private static final String IMPRECISE = """
+        package fixture;
+
+        @interface ScriptFunction {}
+
+        /** @cc.module internal/imprecise */
+        public class ImpreciseAPI {
+            /** Anything. */
+            @ScriptFunction
+            public final Object get() { return null; }
+        }
+        """;
+
+    @Test
+    void an_unknown_type_fails(@TempDir Path dir) throws IOException {
+        assertFalse(runDoclet(dir, "ImpreciseAPI", IMPRECISE, ApiDoclet.class, dir.resolve("out")),
+            "an Object return without @cc-r.return fails the run");
+    }
+
+    @Test
+    void declared_signatures_become_overloads(@TempDir Path dir) throws IOException {
+        var out = dir.resolve("out");
+        assertTrue(runDoclet(dir, "SampleAPI", FIXTURE, ApiDoclet.class, out), "the doclet runs");
+
+        var module = Files.readString(out.resolve("SampleAPI.d.ts"));
+        for (var line : List.of(
+            "pick(text: string): string;",
+            "pick(number: number): string;",
+            "write(path: string, mode: number | undefined, data: string): void;",
+            "write(path: string, data: string): void;",
+            "sum(label: string, ...values: number[]): number;",
+            "later(done: (value: string) => void): void;",
+            "choose(choice?: \"a\" | \"b\" | Options): void;",
+            "copy(mode: number | undefined, done: (value: boolean) => void): void;",
+            "send(payload: string | ArrayBufferView | ArrayBuffer): void;",
+            "tag(mode?: 'x' | null): void;"
+        )) {
+            assertTrue(module.contains("    " + line + "\n"), () -> "missing " + line + " in\n" + module);
+        }
+        assertEquals("interface Options {\n    flag?: boolean;\n}\n", Files.readString(out.resolve("Options.d.ts")));
+
+        var promises = Files.readString(out.resolve("SampleAPIPromises.d.ts"));
+        assertTrue(promises.contains("    sum(label: string, ...values: number[]): Promise<number>;\n"), promises);
+
+        var man = Files.readString(out.resolve("man/lib/internal/sample.md"));
+        assertTrue(man.startsWith("## Functions\n"), man);
+        assertTrue(man.contains("- `write(path: string, mode: number | undefined, data: string): void`, "
+            + "`write(path: string, data: string): void`: Write data.\n"), man);
+    }
+}

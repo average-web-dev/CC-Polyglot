@@ -4,14 +4,13 @@ The computer itself, the process table and the event bus: `import system from 's
 
 ## The computer
 
-- `getComputerID()`, `getComputerLabel()`, `setComputerLabel(label?)`, `getHost()`.
-- `clock()` (seconds since the computer started), `time()`, `day()`, `epoch(kind?)`.
+The computer's functions (id, label, clocks, timers, `sleep`, `shutdown`, `reboot`) are listed under "Functions"
+below. `startTimer` and `setAlarm` queue events. On top of them:
+
 - `gameDate()`: the world's day and time as a `Date` in UTC, day 1 being 1970-01-01. Read it with the UTC methods:
   `getUTCHours()`, `getUTCMinutes()`, `toISOString().slice(11, 16)` ("18:30"), `toUTCString()`. Computers run in UTC, so the local
   ones and `toLocaleTimeString()` (with `Intl` options such as `{ hour12: false }`) read the game clock as well.
   Its time is `epoch('ingame')` less one day (86400000 ms): that epoch counts day 1 from 1970-01-02.
-- `sleep(ticks)` blocks the program; `startTimer`, `setAlarm` and their `cancel…` functions queue events.
-- `shutdown()`, `reboot()`.
 
 ## Processes and signals
 

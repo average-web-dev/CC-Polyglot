@@ -661,7 +661,7 @@ same contents (kept when broken and placed again) and a plain `fluid_storage` de
 
 ## `http` handles, peripherals — tuples and booleans → records / `Result` (#12)
 
-Everything a script can call has a precise generated type (`common/build/tsTypes`, checked by `tsc` on every
+Everything a script can call has a precise generated type (`common/build/types/js`, checked by `tsc` on every
 build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
 
 | Function | Return (new) | was |

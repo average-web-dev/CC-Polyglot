@@ -170,7 +170,8 @@ tasks.javadoc {
     options {
         val stdOptions = this as StandardJavadocDocletOptions
         stdOptions.addBooleanOption("Xdoclint:all,-missing", true)
-        // Script-API tags are consumed by the TypeScript doclet (projects/tsdoclet); hide them from the HTML javadoc.
+        // Script-API tags: @cc.* are read by the type model, @cc-r.* are overrides of its TypeScript backend
+        // (projects/tsdoclet); hide them from the HTML javadoc.
         stdOptions.tags(
             listOf(
                 "cc.since", "cc.changed", "cc.module", "cc.usage", "cc.see", "cc.param", "cc.tparam", "cc.treturn",

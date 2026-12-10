@@ -365,7 +365,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | `IArguments` methods (#82) | `FSAPI` 0 (19.3b), `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
 | Engine-coupled APIs | (done in 19.3b: `FSAPI` defines each operation once; the ROM's `fs` makes the `fooSync` and callback forms.) `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
 | Boot chain (layer 8) | `ComputerExecutor` reads `<biosDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
-| Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
+| Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 (done: model + TS backend, `common/build/types/js`) |
 | Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccpolyglot engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
 
 ### Order, parallelism, size
@@ -670,12 +670,23 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### 19.7 — Types and docs
 
-- [ ] The tsdoclet builds a neutral type model (modules, functions with their declared signatures, records, events,
-  handles) from the Javadoc and the declarations of 19.3; TypeScript is its first backend.
-- [ ] The `@cc-r.*` tags become overrides of the TypeScript backend (documented as such; the hidden-tag list in
+- [x] The tsdoclet builds a neutral type model (modules, functions with their declared signatures, records, events,
+  handles) from the Javadoc and the declarations of 19.3; TypeScript is its first backend. Done 2026-12-10:
+  `dev.averagewebdev.ccpolyglot.doclet` (`ApiDoclet`, `ModelBuilder`, `ApiModel` & co.), the backend
+  `dev.averagewebdev.ccpolyglot.lang.js.types.TypeScriptBackend`; the project stays `projects/tsdoclet`.
+- [x] The `@cc-r.*` tags become overrides of the TypeScript backend (documented as such; the hidden-tag list in
   `cc-tweaked.java-convention.gradle.kts` stays); `@cc-r.params` / `@cc-r.overload` go where the declaration says
-  the same.
-- [ ] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model.
+  the same. None of today's 19 does: the fs overloads name hand-written types (`FsMkdirOptions`, `FsEncoding`) and
+  accept `null`, `readFile` / `readdir` / `stat` / `ReadHandle.read` return what their options choose,
+  `PeripheralAPI.call` / `getItemDetail` need them too. Rendering optional parameters as `?: T | null` (the
+  runtime's semantics) would let some go: open. 15 `@cc-r.return` in `TurtleAPI` equal the derived type (left to
+  19.3c B, which rewrites those returns).
+- [x] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model. The backend
+  writes the reference part (`man/lib/<native id>.md`: signatures and summaries); the ROM build inserts it into the
+  hand-written page (prose) before `## See also` (`ccPolyglot.manModules`: `commands`, `fs`, `pocket`, `redstone`,
+  `screen`, `system`, `turtle`; `peripheral` wraps its natives with other signatures and keeps its own text). The
+  output is checked in (`common/src/test/types/js`, `:common:checkTsTypes` / `:common:updateTsTypes`); no JSON export
+  of the model.
 - Risks: `.d.ts` drift; compare the generated files before / after (golden diff in the test).
 - Accept: the `.d.ts` unchanged or more precise; `generateTsTypes` still fails on `unknown`.
 

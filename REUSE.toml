@@ -97,6 +97,13 @@ path = [
 ]
 
 [[annotations]]
+# The checked-in copy of the generated types and man page references (:common:updateTsTypes), compared
+# byte for byte with the build's output.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = ["projects/common/src/test/types/**"]
+
+[[annotations]]
 # Textures drawn for CC: Polyglot.
 SPDX-FileCopyrightText = "2026 average-web-dev"
 SPDX-License-Identifier = "MPL-2.0"

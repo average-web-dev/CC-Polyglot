@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Shapes used by the `fs` module (Node `fs`-compatible). The native functions are generated from FSAPI.java
-// (common/build/tsTypes/FSAPI.d.ts); this file adds the data types, the non-function properties and the module's
+// (common/build/types/js/FSAPI.d.ts); this file adds the data types, the non-function properties and the module's
 // `fooSync` / callback forms.
 
 /** Text encodings understood by `fs` (without one, reads return a `Uint8Array`). `latin1`/`binary`/`ascii` give one char per byte. */

@@ -1,7 +1,7 @@
 # screen
 
-The computer's screen and its virtual consoles: `getConsoleCount()`, `getConsoles()`, `getVisible()`, `show(n)`
-(Alt+1…9 does the same), `isColor()`, `getConsole(n)` (its TTY).
+The computer's screen and its virtual consoles: `import screen from 'screen'`. `show(n)` shows a console (Alt+1…9
+does the same), `getConsole(n)` is its TTY.
 
 ## Scrollback
 

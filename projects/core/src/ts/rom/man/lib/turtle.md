@@ -3,19 +3,15 @@
 A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block until done and return
 `{ success, reason? }`.
 
-- Moving: `forward()`, `back()`, `up()`, `down()`, `turnLeft()`, `turnRight()`.
-- The world: `dig()`, `use()`, `place()`, `attack()`, `detect()`, `inspect()`, `compare()`, each with `Up` / `Down`
-  variants. `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe
-  strips a log).
-- Inventory: `select(slot)`, `getSelectedSlot()`, `getItemCount(slot)`, `getItemDetail(slot)`, `transferTo(slot)`,
-  `drop()`, `suck()`.
-- Upgrades: `equipLeft()`, `equipRight()`, `getEquippedLeft()`, `getEquippedRight()`. An equipped item that holds
-  items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment` device (see `man peripheral`).
-- Facing: `getFacing()` is the direction the turtle faces as a vector (north is `{ x: 0, y: 0, z: -1 }`). It needs a
-  compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS` otherwise.
-- Tools: `isMiningTool(side | slot)`.
-- Energy: `getEnergy()`, `getEnergyCapacity()`, `refuel(count?)`, `isEnergyNeeded()`, and the helpers
-  `absorbUntil`, `transferUntil`, `chargeToFull`, `drainEmpty`.
+The native functions are listed under "Functions" below. What they leave unsaid:
+
+- `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe strips a
+  log).
+- An equipped item that holds items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment`
+  device (see `man peripheral`).
+- `getFacing()` needs a compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS`
+  otherwise.
+- The module adds the energy helpers `absorbUntil`, `transferUntil`, `chargeToFull` and `drainEmpty`.
 
 `isEnergyNeeded()` is false when the server lets turtles move without fuel (`need_fuel = false`). Only moving is free
 then: the energy a turtle stores, refuels and exchanges with other blocks works as with fuel.
