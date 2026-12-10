@@ -7,10 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.filesystem;
 import com.google.common.io.Files;
 import dev.averagewebdev.ccpolyglot.api.filesystem.MountConstants;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments;
 import dev.averagewebdev.ccpolyglot.core.TestFiles;
-import dev.averagewebdev.ccpolyglot.core.apis.handles.WriteHandle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -18,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,27 +37,20 @@ public class FileSystemTest {
      * Ensures writing a file truncates it.
      *
      * @throws FileSystemException When the file system cannot be constructed.
-     * @throws ScriptException        When script functions fail.
      * @throws IOException         When reading and writing from strings
      */
     @Test
-    public void testWriteTruncates() throws FileSystemException, ScriptException, IOException {
+    public void testWriteTruncates() throws FileSystemException, IOException {
         var fs = mkFs();
 
-        {
-            var writer = fs.openForWrite("out.txt", MountConstants.WRITE_OPTIONS);
-            var handle = WriteHandle.of(writer.get(), writer, false, true);
-            handle.write(new ObjectArguments("This is a long line"));
-            handle.close();
+        try (var writer = fs.openForWrite("out.txt", MountConstants.WRITE_OPTIONS)) {
+            writer.get().write(ByteBuffer.wrap("This is a long line".getBytes(StandardCharsets.UTF_8)));
         }
 
         assertEquals("This is a long line", Files.asCharSource(new File(ROOT, "out.txt"), StandardCharsets.UTF_8).read());
 
-        {
-            var writer = fs.openForWrite("out.txt", MountConstants.WRITE_OPTIONS);
-            var handle = WriteHandle.of(writer.get(), writer, false, true);
-            handle.write(new ObjectArguments("Tiny line"));
-            handle.close();
+        try (var writer = fs.openForWrite("out.txt", MountConstants.WRITE_OPTIONS)) {
+            writer.get().write(ByteBuffer.wrap("Tiny line".getBytes(StandardCharsets.UTF_8)));
         }
 
         assertEquals("Tiny line", Files.asCharSource(new File(ROOT, "out.txt"), StandardCharsets.UTF_8).read());
@@ -72,12 +63,11 @@ public class FileSystemTest {
         fs.mountWritable("disk", "disk", mount);
 
         var writer = fs.openForWrite("disk/out.txt", MountConstants.WRITE_OPTIONS);
-        var handle = WriteHandle.of(writer.get(), writer, false, true);
+        assertTrue(writer.isOpen());
 
         fs.unmount("disk");
 
-        var err = assertThrows(ScriptException.class, () -> handle.write(new ObjectArguments("Tiny line")));
-        assertEquals("attempt to use a closed file", err.getMessage());
+        assertFalse(writer.isOpen(), "unmounting closes the files open on the mount");
     }
 
     /** Only the ROM is mounted inside /rom (#78), however the location is spelled. */

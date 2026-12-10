@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.engine.graal;
 import dev.averagewebdev.ccpolyglot.api.scripting.Events;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.apis.events.RedstoneEvent;
@@ -159,7 +160,7 @@ final class GraalJSBinding implements Guest {
     public void settle(HostMachine.Operation operation) {
         var bridge = requireBridge();
         var error = operation.error();
-        var value = error != null ? bridge.errorValue(NativeError.of(error)) : bridge.values.toJsResult(operation.values(), true);
+        var value = bridge.settled(operation.id(), error, operation.values());
         bridge.runtime.invokeMember("settle", operation.id(), error == null, value);
     }
 
@@ -515,7 +516,7 @@ final class GraalJSBinding implements Guest {
             if (!process.othersListen(args[0].asString())) return false;
             var values = requireBridge().values;
             var list = args[1];
-            var converted = new Object[(int) list.getArraySize()];
+            var converted = new ScriptValue[(int) list.getArraySize()];
             try {
                 for (var i = 0; i < converted.length; i++) converted[i] = values.toValue(list.getArrayElement(i), GraalValues.Mode.CLONE);
             } catch (ScriptException e) {

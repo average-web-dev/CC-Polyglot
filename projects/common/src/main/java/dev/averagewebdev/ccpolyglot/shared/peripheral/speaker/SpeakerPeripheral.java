@@ -7,11 +7,14 @@ package dev.averagewebdev.ccpolyglot.shared.peripheral.speaker;
 import dev.averagewebdev.ccpolyglot.api.peripheral.AttachedComputerSet;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.Result;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.MaxLength;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.network.client.SpeakerAudioClientMessage;
@@ -40,7 +43,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues.checkFinite;
 
 /**
  * The speaker peripheral allows your computer to play notes and other sounds.
@@ -213,9 +215,11 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * @throws ScriptException If the instrument doesn't exist.
      */
     @ScriptFunction
-    public final Result playNote(IContext context, String instrumentA, Optional<Double> volumeA, Optional<Double> pitchA) throws ScriptException {
-        var volume = (float) clampVolume(checkFinite(1, volumeA.orElse(1.0)));
-        var pitch = (float) checkFinite(2, pitchA.orElse(1.0));
+    public final Result playNote(
+        IContext context, String instrumentA, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
+    ) throws ScriptException {
+        var volume = (float) clampVolume(volumeA.orElse(1.0));
+        var pitch = (float) (double) pitchA.orElse(1.0);
 
         NoteBlockInstrument instrument = null;
         for (var testInstrument : NoteBlockInstrument.values()) {
@@ -258,14 +262,14 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * }</pre>
      */
     @ScriptFunction
-    public final Result playSound(IContext context, String name, Optional<Double> volumeA, Optional<Double> pitchA) throws ScriptException {
-        var volume = (float) clampVolume(checkFinite(1, volumeA.orElse(1.0)));
-        var pitch = (float) checkFinite(2, pitchA.orElse(1.0));
-
-        if (name.length() > MAX_SOUND_LENGTH) throw new ScriptException("bad argument #1 (sound name is too long)");
+    public final Result playSound(
+        IContext context, @MaxLength(MAX_SOUND_LENGTH) String name, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
+    ) throws ScriptException {
+        var volume = (float) clampVolume(volumeA.orElse(1.0));
+        var pitch = (float) (double) pitchA.orElse(1.0);
 
         var identifier = ResourceLocation.tryParse(name);
-        if (identifier == null) throw new ScriptException("bad argument #1 (malformed sound name)");
+        if (identifier == null) throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "must be a sound name (a resource location)");
 
         // Prevent playing music discs.
         var soundEvent = BuiltInRegistries.SOUND_EVENT.get(identifier);
@@ -335,8 +339,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * @cc.see speaker_audio For a more complete introduction to the {@link #playAudio} function.
      */
     @ScriptFunction
-    public final Result playAudio(IContext context, Object audio, Optional<Double> volume) throws ScriptException {
-        checkFinite(1, volume.orElse(0.0));
+    public final Result playAudio(IContext context, Object audio, @Range Optional<Double> volume) throws ScriptException {
 
         int length;
         DfpwmState.Samples samples;

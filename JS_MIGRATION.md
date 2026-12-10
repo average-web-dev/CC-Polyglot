@@ -573,15 +573,48 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
     allocation within +4 % (`writeFileSync`: the data is a union record).
 
 **19.3c — The rest of #82:**
-- [ ] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `internal/events.emit` (`runtime.js`; rest of `ScriptValue`),
-  `CommandAPI.list`, `GraalKernelModule` (with 19.4), the peripheral path (`GenericMethod`, `PeripheralMethod`,
-  `SaturatedMethod`) and the addon documentation in `core-api`.
+- [x] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `internal/events.emit` (`runtime.js`; rest of `ScriptValue`),
+  `CommandAPI.list`, the peripheral path (`GenericMethod`, `PeripheralMethod`, `SaturatedMethod`) and the addon
+  documentation in `core-api`. `GraalKernelModule` moves with 19.4 (`KernelAPI`).
 - [ ] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
   programs, `internal/turtle_work`, the gametest programs and the docs (`man`, `JS_API_REDESIGN.md`) stop reading
   `.success`.
-- [ ] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
+- [x] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
   Javadoc.
 - [ ] Close #82.
+- Part A done 2026-12-10 (part B, D9, waits for #81):
+  - `HTTPAPI`: overloads (options record / URL, body, headers, binary); the body is a union `Payload` (a string as
+    UTF-8, binary data as it is), also as the options' `body` (record components may be unions now:
+    `ScriptUtil.toRecord` → `core.util.ScriptUnion`, which `UnionParam` uses too); `timeout` is `@Range(0, 60)`
+    (`ERR_OUT_OF_RANGE` instead of "timeout out of range"). `WebsocketHandle.send(Payload, binary?)` (the ROM's
+    `WebSocket.send` already makes other values strings). `PipeHandle.write(string)` / `write(bytes)` overloads (no
+    allocation on the pipe path; `graal/PipeWriteBenchmark`: they cost the same as the hand-parsed form, about 2 µs and
+    3.9 kB per text write, 5.4 µs and 8.4 kB per byte write, interpreted). `CommandAPI.list(...path)`.
+    `WriteHandle` / `ReadWriteHandle` and the writing half of `AbstractHandle` are removed (user): no script reached
+    them since `fs` follows Node.
+  - Fixed bounds are constraint annotations (user, Q1 a): modem channels `@Range(0, 65535)`, monitor
+    `setTextScale` `@Range(0.5, 5)`, `redstone.setAnalogOutput` `@Range(0, 15)`, `system.setAlarm` `@Range(0, 24)`
+    (24 itself refused by hand: the bound is exclusive), speaker `playSound` name `@MaxLength(512)` (a malformed name
+    is an `ArgumentError.value`). `@Range` now always means a finite number, also without bounds, and replaces
+    `checkFinite` (`system.startTimer`, websocket `receive` timeout, speaker volume / pitch); out of range or not
+    finite is `ERR_OUT_OF_RANGE` instead of "Expected number in range …" / "number expected, got nan". The inventory
+    slot checks (`AbstractInventoryMethods`, #81) stay for part B; the TeaVM emulator's speaker (`projects/web`,
+    disabled, #17) keeps `checkFinite`.
+  - `internal/events.emit` stays in `runtime.js` (listeners of the emitting process get references); the copies for
+    other processes are `ScriptValue[]` through `HostProcess` / `HostMachine.emitOthers`.
+  - The peripheral path already went through the generator (19.3b). `PeripheralAPI.call` keeps `IArguments`
+    (forwarding); argument errors of the device method are `ArgumentError.forwarded` (fields `function`, `offset`),
+    so the JS binding names the method and describes the right value, also for main-thread methods (a pending
+    result's errors are forwarded too). A promise operation's argument error is worded from its call
+    (`GraalBridge.settled`; it said "Received undefined" before).
+  - `IArguments` is left in: `PeripheralAPI.call` (forwarding), the dispatch interfaces (`IDynamicObject`,
+    `IDynamicPeripheral`, `IFunction`, `GenericPeripheral` / `EquipmentPeripheral.callMethod`) and the call transport
+    (`ApiMethod`, `PeripheralMethod`, `SaturatedMethod`), `GraalKernelModule` (19.4), `GeneratorTest` (tests the
+    `IArguments` parameter itself). The test bios' `log` / `assert` / `record` take declared parameters.
+  - tsdoclet: a `@cc-r.param` override of an `Optional` parameter keeps it optional (`system.setEngine(engine?)`); a
+    union of a text and a bytes variant names `string` once. The `.d.ts`: `PipeHandle.write` has two overloads
+    (`string`; `string | ArrayBufferView | ArrayBuffer`, as before); the rest unchanged.
+  - `ScriptFunction` / `IArguments` Javadoc: the declared signature is how addons write functions.
 - Accept (19.3 as a whole): #82's acceptance; `IArguments` only in justified places; behaviour and messages unchanged
   or more Node-like; the generated `.d.ts` unchanged or more precise; tests for the parsing and error paths.
 

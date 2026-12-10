@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis.http.request;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.apis.HTTPAPI;
 import dev.averagewebdev.ccpolyglot.core.apis.handles.AbstractHandle;
@@ -20,7 +19,7 @@ import java.util.Map;
  *
  * @cc.module http.Response
  * @cc-r.extends ReadHandle
- * @see HTTPAPI#request(IArguments)  On how to make a http request.
+ * @see HTTPAPI#request(HTTPAPI.HttpRequestOptions) On how to make a http request.
  */
 public class HttpResponseHandle implements ObjectSource {
     private final Object reader;

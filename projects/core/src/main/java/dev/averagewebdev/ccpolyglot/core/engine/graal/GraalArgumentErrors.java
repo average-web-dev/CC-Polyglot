@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
  * {@code ERR_INVALID_ARG_TYPE}, {@code ERR_INVALID_ARG_VALUE} and {@code ERR_OUT_OF_RANGE}, with the same texts as the
  * ROM's {@code internal/errors}. "Received …" describes the JS value the call was given, found through the error's
  * {@code argument} and {@code path}. An error without a parameter name (raised by hand-parsed arguments) keeps its
- * neutral text, with the function's public name added.
+ * neutral text, with the function's public name added. An error forwarded from another function
+ * ({@link dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError#forwarded}) names that one and finds its values
+ * from its {@code offset} on.
  */
 final class GraalArgumentErrors {
     static final String INVALID_ARG_TYPE = "ERR_INVALID_ARG_TYPE";
@@ -67,6 +69,9 @@ final class GraalArgumentErrors {
         }
 
         var fields = error.fields();
+        // Arguments forwarded to another function (a device method through peripheral.call): its name, and its
+        // arguments from that offset of the call on.
+        if (fields.get("function") instanceof Text(var forwardedTo)) function = forwardedTo;
         if (!(fields.get("name") instanceof Text(var name))) {
             var matcher = BAD_ARGUMENT.matcher(error.message());
             var message = matcher.find()
@@ -88,6 +93,7 @@ final class GraalArgumentErrors {
     /** The value at the error's position, or {@code null} for {@code undefined}. */
     private static @Nullable Value received(java.util.Map<String, ScriptValue> fields, Value @Nullable [] arguments) {
         if (arguments == null || !(fields.get("argument") instanceof Int(var index))) return null;
+        if (fields.get("offset") instanceof Int(var offset)) index += offset;
         if (index < 0 || index >= arguments.length) return null;
         var value = arguments[(int) index];
         if (fields.get("path") instanceof ListValue path) {

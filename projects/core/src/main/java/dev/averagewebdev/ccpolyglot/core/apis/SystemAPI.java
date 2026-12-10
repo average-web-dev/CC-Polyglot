@@ -4,11 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.util.StringUtil;
@@ -18,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-import static dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues.checkFinite;
 
 /**
  * The {@link SystemAPI} API allows interacting with the current computer.
@@ -37,6 +37,7 @@ public class SystemAPI implements IComputerAPI {
 
     /** The name {@link #setEngine} takes for the server's default engine. */
     private static final String DEFAULT_ENGINE = "default";
+    private static final double HOURS_PER_DAY = 24.0;
 
     private record Alarm(double time, int day) {
     }
@@ -75,12 +76,12 @@ public class SystemAPI implements IComputerAPI {
             var day = apiEnvironment.getComputerEnvironment().getDay();
 
             if (time > previousTime || day > previousDay) {
-                var now = day * 24.0 + time;
+                var now = day * HOURS_PER_DAY + time;
                 Iterator<Int2ObjectMap.Entry<Alarm>> it = alarms.int2ObjectEntrySet().iterator();
                 while (it.hasNext()) {
                     var entry = it.next();
                     var alarm = entry.getValue();
-                    var t = alarm.day * 24.0 + alarm.time;
+                    var t = alarm.day * HOURS_PER_DAY + alarm.time;
                     if (now >= t) {
                         apiEnvironment.queueEvent(new CoreEvents.Alarm(entry.getIntKey()));
                         it.remove();
@@ -134,12 +135,11 @@ public class SystemAPI implements IComputerAPI {
      * @param time The number of seconds until the timer fires.
      * @return The ID of the new timer. This can be used to filter the [`timer`]
      * event, or {@linkplain #cancelTimer cancel the timer}.
-     * @throws ScriptException If the time is below zero.
      * @see #cancelTimer To cancel a timer.
      */
     @ScriptFunction
-    public final int startTimer(double time) throws ScriptException {
-        return apiEnvironment.startTimer(Math.round(checkFinite(0, time) / 0.05));
+    public final int startTimer(@Range double time) {
+        return apiEnvironment.startTimer(Math.round(time / 0.05));
     }
 
     /**
@@ -168,9 +168,9 @@ public class SystemAPI implements IComputerAPI {
      * @see #cancelAlarm To cancel an alarm.
      */
     @ScriptFunction
-    public final int setAlarm(double time) throws ScriptException {
-        checkFinite(0, time);
-        if (time < 0.0 || time >= 24.0) throw new ScriptException("Number out of range");
+    public final int setAlarm(@Range(min = 0, max = HOURS_PER_DAY) double time) throws ScriptException {
+        // @Range bounds are inclusive; a day has no hour 24.
+        if (time == HOURS_PER_DAY) throw ArgumentError.value(ArgumentError.Position.of(0, "time"), "must be less than " + (int) HOURS_PER_DAY);
         synchronized (alarms) {
             var day = time > this.time ? this.day : this.day + 1;
             alarms.put(nextAlarmToken, new Alarm(time, day));

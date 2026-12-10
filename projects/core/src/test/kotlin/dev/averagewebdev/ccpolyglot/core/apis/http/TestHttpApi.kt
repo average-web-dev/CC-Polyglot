@@ -4,15 +4,18 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis.http
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
-import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text
 import dev.averagewebdev.ccpolyglot.core.CoreConfig
 import dev.averagewebdev.ccpolyglot.core.apis.HTTPAPI
 import dev.averagewebdev.ccpolyglot.core.apis.handles.ReadHandle
 import dev.averagewebdev.ccpolyglot.core.apis.http.HttpServer.Companion.runServer
 import dev.averagewebdev.ccpolyglot.core.apis.http.options.Action
 import dev.averagewebdev.ccpolyglot.core.apis.http.options.AddressRule
+import dev.averagewebdev.ccpolyglot.core.apis.http.request.HttpRequestHandle
 import dev.averagewebdev.ccpolyglot.core.apis.http.request.HttpResponseHandle
+import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketRequestHandle
 import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketHandle
 import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketReceiveResult
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskRunner
@@ -58,7 +61,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}"
                 val httpApi = addApi(HTTPAPI(environment))
-                val request = httpApi.request(ObjectArguments(url))
+                val request = call(httpApi, "request", url) as HttpRequestHandle
 
                 val result = pullEvent("http_success")
                 assertThat(result, array(equalTo("http_success"), equalTo(request.id()), equalTo(url), isA(HttpResponseHandle::class.java)))
@@ -76,13 +79,13 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
 
                 val connectEvent = pullEvent()
                 assertThat(connectEvent, array(equalTo("websocket_success"), equalTo(pending.id()), equalTo(url), isA(WebsocketHandle::class.java)))
 
                 val websocket = connectEvent[3] as WebsocketHandle
-                websocket.send(ObjectArguments("Hello", false))
+                call(websocket, "send", "Hello", false)
 
                 // receive() returns a WebsocketReceiveResult record.
                 val message = websocket.receive(Optional.empty()).await()!![0] as WebsocketReceiveResult
@@ -93,7 +96,7 @@ class TestHttpApi {
 
                 websocket.close(Optional.of(1000), Optional.of("done"))
                 assertThrows<ScriptException>("Cannot send while closing") {
-                    websocket.send(ObjectArguments("late", false))
+                    call(websocket, "send", "late", false)
                 }
 
                 // The server answers our close frame with its own.
@@ -109,7 +112,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
                 val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
 
                 websocket.close(Optional.empty(), Optional.empty())
@@ -125,7 +128,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest(timeout = 10.seconds) {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
                 val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
 
                 websocket.close(Optional.of(1000), Optional.empty())
@@ -142,7 +145,7 @@ class TestHttpApi {
         runServer { server ->
             ScriptTaskRunner.runTest {
                 val httpApi = addApi(HTTPAPI(environment))
-                httpApi.websocket(ObjectArguments("ws://127.0.0.1:${server.port}/ws"))
+                call(httpApi, "websocket", "ws://127.0.0.1:${server.port}/ws") as WebsocketRequestHandle
                 val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
 
                 assertThrows<ScriptException> { websocket.close(Optional.of(1006), Optional.empty()) }
@@ -158,7 +161,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
 
                 val connectEvent = pullEvent()
                 assertThat(connectEvent, array(equalTo("websocket_success"), equalTo(pending.id()), equalTo(url), isA(WebsocketHandle::class.java)))
@@ -166,7 +169,7 @@ class TestHttpApi {
                 val websocket = connectEvent[3] as WebsocketHandle
                 val error = assertThrows<ScriptException> {
                     for (i in 0 until 10_000) {
-                        websocket.send(ObjectArguments("Hello", false))
+                        call(websocket, "send", "Hello", false)
                     }
                 }
 
@@ -183,7 +186,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
 
                 val connectEvent = pullEvent()
                 assertThat(connectEvent, array(equalTo("websocket_success"), equalTo(pending.id()), equalTo(url), isA(WebsocketHandle::class.java)))
@@ -204,7 +207,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
 
                 val connectEvent = pullEvent()
                 assertThat(connectEvent, array(equalTo("websocket_success"), equalTo(pending.id()), equalTo(url), isA(WebsocketHandle::class.java)))
@@ -221,7 +224,7 @@ class TestHttpApi {
                 )
 
                 assertThrows<ScriptException>("Throws an exception when sending") {
-                    websocket.send(ObjectArguments("hello", false))
+                    call(websocket, "send", "hello", false)
                 }
             }
         }
@@ -243,8 +246,8 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}/seq"
                 val httpApi = addApi(HTTPAPI(environment))
-                val first = httpApi.request(ObjectArguments(url))
-                val second = httpApi.request(ObjectArguments(url))
+                val first = call(httpApi, "request", url) as HttpRequestHandle
+                val second = call(httpApi, "request", url) as HttpRequestHandle
                 assertThat("Ids differ", first.id(), not(equalTo(second.id())))
 
                 val events = (0 until 2).map { pullEvent("http_success") }
@@ -256,6 +259,32 @@ class TestHttpApi {
         }
     }
 
+    @Test
+    fun `Bad arguments are argument errors`() {
+        ScriptTaskRunner.runTest {
+            val httpApi = addApi(HTTPAPI(environment))
+            fun error(vararg args: Any?): ScriptError = assertThrows<ScriptException> { call(httpApi, "request", *args) }.error
+
+            val body = error(mapOf("url" to "http://127.0.0.1/", "body" to 5))
+            assertThat(body.kind, equalTo(ScriptError.Kind.ARGUMENT_TYPE))
+            assertThat(body.fields["name"], equalTo(Text.of("options.body")))
+
+            val timeout = error(mapOf("url" to "http://127.0.0.1/", "timeout" to 61))
+            assertThat(timeout.kind, equalTo(ScriptError.Kind.ARGUMENT_RANGE))
+            assertThat(timeout.fields["name"], equalTo(Text.of("options.timeout")))
+
+            val nan = error(mapOf("url" to "http://127.0.0.1/", "timeout" to Double.NaN))
+            assertThat(nan.kind, equalTo(ScriptError.Kind.ARGUMENT_RANGE))
+
+            val positional = error("http://127.0.0.1/", true)
+            assertThat(positional.kind, equalTo(ScriptError.Kind.ARGUMENT_TYPE))
+            assertThat(positional.fields["name"], equalTo(Text.of("body")))
+
+            val url = error(5)
+            assertThat(url.kind, equalTo(ScriptError.Kind.ARGUMENT_TYPE))
+        }
+    }
+
     private fun postedBody(body: Any?, options: Boolean): ByteArray? {
         var posted: ByteArray? = null
         runServer { server ->
@@ -263,9 +292,9 @@ class TestHttpApi {
                 val url = "http://127.0.0.1:${server.port}/echo"
                 val httpApi = addApi(HTTPAPI(environment))
                 if (options) {
-                    httpApi.request(ObjectArguments(mapOf("url" to url, "body" to body)))
+                    call(httpApi, "request", mapOf("url" to url, "body" to body)) as HttpRequestHandle
                 } else {
-                    httpApi.request(ObjectArguments(url, body))
+                    call(httpApi, "request", url, body) as HttpRequestHandle
                 }
                 pullEvent("http_success")
                 posted = server.stats.lastBody.get()
@@ -296,7 +325,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}/missing"
                 val httpApi = addApi(HTTPAPI(environment))
-                val request = httpApi.request(ObjectArguments(url))
+                val request = call(httpApi, "request", url) as HttpRequestHandle
 
                 val failure = pullEvent("http_failure")
                 assertThat(failure, array(equalTo("http_failure"), equalTo(request.id()), equalTo(url), equalTo("Not Found"), isA(HttpResponseHandle::class.java)))
@@ -308,9 +337,9 @@ class TestHttpApi {
     fun `Rejected requests throw instead of returning a handle`() {
         ScriptTaskRunner.runTest {
             val httpApi = addApi(HTTPAPI(environment))
-            val error = assertThrows<ScriptException> { httpApi.request(ObjectArguments("ftp://example.com")) }
+            val error = assertThrows<ScriptException> { call(httpApi, "request", "ftp://example.com") as HttpRequestHandle }
             assertThat(error.message, equalTo("Invalid protocol 'ftp'"))
-            assertThrows<ScriptException> { httpApi.websocket(ObjectArguments("http://example.com")) }
+            assertThrows<ScriptException> { call(httpApi, "websocket", "http://example.com") as WebsocketRequestHandle }
         }
     }
 
@@ -320,7 +349,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}/hang"
                 val httpApi = addApi(HTTPAPI(environment))
-                val request = httpApi.request(ObjectArguments(url))
+                val request = call(httpApi, "request", url) as HttpRequestHandle
                 awaitCount(server.stats.hangStarted, 1)
 
                 assertThat("Abort succeeds", request.abort(), equalTo(true))
@@ -338,8 +367,8 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}/hang"
                 val httpApi = addApi(HTTPAPI(environment))
-                val first = httpApi.request(ObjectArguments(url))
-                val second = httpApi.request(ObjectArguments(url))
+                val first = call(httpApi, "request", url) as HttpRequestHandle
+                val second = call(httpApi, "request", url) as HttpRequestHandle
                 awaitCount(server.stats.hangStarted, 2)
 
                 assertThat(second.abort(), equalTo(true))
@@ -359,7 +388,7 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "http://127.0.0.1:${server.port}"
                 val httpApi = addApi(HTTPAPI(environment))
-                val request = httpApi.request(ObjectArguments(url))
+                val request = call(httpApi, "request", url) as HttpRequestHandle
                 pullEvent("http_success")
                 assertThat(request.abort(), equalTo(false))
             }
@@ -374,12 +403,12 @@ class TestHttpApi {
             runServer { server ->
                 ScriptTaskRunner.runTest {
                     val httpApi = addApi(HTTPAPI(environment))
-                    val hang = httpApi.request(ObjectArguments("http://127.0.0.1:${server.port}/hang"))
+                    val hang = call(httpApi, "request", "http://127.0.0.1:${server.port}/hang") as HttpRequestHandle
                     awaitCount(server.stats.hangStarted, 1)
 
                     // These wait for the only slot. Aborting one of them while queued must not leak a slot later.
-                    val queuedAborted = httpApi.request(ObjectArguments("http://127.0.0.1:${server.port}/seq"))
-                    val queued = httpApi.request(ObjectArguments("http://127.0.0.1:${server.port}/"))
+                    val queuedAborted = call(httpApi, "request", "http://127.0.0.1:${server.port}/seq") as HttpRequestHandle
+                    val queued = call(httpApi, "request", "http://127.0.0.1:${server.port}/") as HttpRequestHandle
                     assertThat(queuedAborted.abort(), equalTo(true))
                     assertThat("Nothing ran yet", pullEventOrTimeout(200.milliseconds), nullValue())
                     assertThat("The aborted request never ran", server.stats.sequence.get(), equalTo(0))
@@ -389,7 +418,7 @@ class TestHttpApi {
                     assertThat("The queued request took the slot", result[1], equalTo(queued.id()))
 
                     // The slot is free again, so one more request still runs.
-                    val last = httpApi.request(ObjectArguments("http://127.0.0.1:${server.port}/"))
+                    val last = call(httpApi, "request", "http://127.0.0.1:${server.port}/") as HttpRequestHandle
                     assertThat(pullEvent("http_success")[1], equalTo(last.id()))
                 }
             }
@@ -404,8 +433,8 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val first = httpApi.websocket(ObjectArguments(url))
-                val second = httpApi.websocket(ObjectArguments(url))
+                val first = call(httpApi, "websocket", url) as WebsocketRequestHandle
+                val second = call(httpApi, "websocket", url) as WebsocketRequestHandle
                 assertThat("Ids differ", first.id(), not(equalTo(second.id())))
 
                 val connected = (0 until 2).map { pullEvent("websocket_success") }.associateBy { it[1] as Int }
@@ -415,9 +444,9 @@ class TestHttpApi {
                 assertThat("Handles carry the id", firstSocket.id(), equalTo(first.id()))
 
                 // receive() only takes the messages of its own socket, though both come from one URL.
-                firstSocket.send(ObjectArguments("one", false))
+                call(firstSocket, "send", "one", false)
                 val got1 = firstSocket.receive(Optional.empty()).await()!![0] as WebsocketReceiveResult
-                secondSocket.send(ObjectArguments("two", false))
+                call(secondSocket, "send", "two", false)
                 val got2 = secondSocket.receive(Optional.empty()).await()!![0] as WebsocketReceiveResult
                 assertThat(got1.message, equalTo("ONE"))
                 assertThat(got2.message, equalTo("TWO"))
@@ -434,10 +463,10 @@ class TestHttpApi {
             ScriptTaskRunner.runTest {
                 val url = "ws://127.0.0.1:${server.port}/ws"
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments(url))
+                val pending = call(httpApi, "websocket", url) as WebsocketRequestHandle
                 val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
 
-                websocket.send(ObjectArguments("Hi", false))
+                call(websocket, "send", "Hi", false)
                 val message = pullEvent("websocket_message")
                 assertThat(message, array(equalTo("websocket_message"), equalTo(pending.id()), equalTo(url), equalTo("HI"), equalTo(false)))
                 websocket.close(Optional.empty(), Optional.empty())
@@ -450,7 +479,7 @@ class TestHttpApi {
         runServer { server ->
             ScriptTaskRunner.runTest {
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments("ws://127.0.0.1:${server.port}/hang"))
+                val pending = call(httpApi, "websocket", "ws://127.0.0.1:${server.port}/hang") as WebsocketRequestHandle
                 awaitCount(server.stats.hangStarted, 1)
 
                 pending.close()
@@ -465,12 +494,12 @@ class TestHttpApi {
         runServer { server ->
             ScriptTaskRunner.runTest {
                 val httpApi = addApi(HTTPAPI(environment))
-                val pending = httpApi.websocket(ObjectArguments("ws://127.0.0.1:${server.port}/ws"))
+                val pending = call(httpApi, "websocket", "ws://127.0.0.1:${server.port}/ws") as WebsocketRequestHandle
                 val websocket = pullEvent("websocket_success")[3] as WebsocketHandle
 
                 pending.close()
                 assertThrows<ScriptException>("The websocket is closed") {
-                    websocket.send(ObjectArguments("hello", false))
+                    call(websocket, "send", "hello", false)
                 }
                 assertThat("No event was queued", pullEventOrTimeout(300.milliseconds), nullValue())
             }

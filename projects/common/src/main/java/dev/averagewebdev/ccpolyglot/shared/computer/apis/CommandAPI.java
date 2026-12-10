@@ -156,19 +156,15 @@ public class CommandAPI implements IComputerAPI {
     /**
      * List all available commands which the computer has permission to execute.
      *
-     * @param args Arguments to this function.
+     * @param path The sub-command to complete.
      * @return A list of all available commands
-     * @throws ScriptException (hidden) On non-string arguments.
-     * @cc.tparam string ... The sub-command to complete.
-     * @cc-r.params {@code ...path: string[]}
      */
     @ScriptFunction(mainThread = true)
-    public final List<String> list(IArguments args) throws ScriptException {
+    public final List<String> list(String... path) {
         var server = computer.getLevel().getServer();
 
         CommandNode<CommandSourceStack> node = server.getCommands().getDispatcher().getRoot();
-        for (var j = 0; j < args.count(); j++) {
-            var name = args.getString(j);
+        for (var name : path) {
             node = node.getChild(name);
             if (!(node instanceof LiteralCommandNode)) return List.of();
         }

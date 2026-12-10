@@ -273,21 +273,18 @@ public class ComputerBootstrap {
         }
 
         @ScriptFunction
-        public final void log(IArguments arguments) throws ScriptException {
-            LOG.info("[Computer] {}", Arrays.toString(arguments.getAll()));
+        public final void log(Object... values) {
+            LOG.info("[Computer] {}", Arrays.toString(values));
         }
 
         @ScriptFunction("assert")
-        public final Object[] doAssert(IArguments arguments) throws ScriptException {
+        public final void doAssert(Object value, Object... message) throws ScriptException {
             didAssert = true;
 
-            var arg = arguments.get(0);
-            if (arg == null || arg == Boolean.FALSE) {
-                message = arguments.optString(1, "Assertion failed");
-                throw new ScriptException(message);
+            if (value == null || value == Boolean.FALSE) {
+                this.message = message.length > 0 && message[0] instanceof String text ? text : "Assertion failed";
+                throw new ScriptException(this.message);
             }
-
-            return arguments.getAll();
         }
     }
 }

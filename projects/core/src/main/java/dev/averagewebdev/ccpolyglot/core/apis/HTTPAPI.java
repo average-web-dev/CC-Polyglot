@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.apis;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.http.*;
 import dev.averagewebdev.ccpolyglot.core.apis.http.request.HttpRequest;
@@ -13,7 +14,6 @@ import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.Websocket;
 import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketClient;
 import dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketRequestHandle;
 import dev.averagewebdev.ccpolyglot.core.codec.Utf8;
-import dev.averagewebdev.ccpolyglot.core.util.ScriptUtil;
 import io.netty.handler.codec.http.DefaultHttpHeaders;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
@@ -25,8 +25,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-
-import static dev.averagewebdev.ccpolyglot.core.util.ArgumentHelpers.assertBetween;
 
 /**
  * Placeholder description, please ignore.
@@ -77,6 +75,28 @@ public class HTTPAPI implements IComputerAPI {
         Resource.cleanup();
     }
 
+    /** A request body or WebSocket message: a string (sent as UTF-8) or binary data (sent as it is). */
+    public sealed interface Payload permits TextPayload, BinaryPayload {
+        /** The bytes to send. */
+        ByteBuffer bytes();
+    }
+
+    @Wraps
+    public record TextPayload(String text) implements Payload {
+        @Override
+        public ByteBuffer bytes() {
+            return ByteBuffer.wrap(Utf8.encode(text)).asReadOnlyBuffer();
+        }
+    }
+
+    @Wraps
+    public record BinaryPayload(ByteBuffer data) implements Payload {
+        @Override
+        public ByteBuffer bytes() {
+            return data.asReadOnlyBuffer();
+        }
+    }
+
     /**
      * The options-object form of {@link #request}'s arguments.
      *
@@ -89,12 +109,11 @@ public class HTTPAPI implements IComputerAPI {
      * @param redirect Whether to follow redirects (default {@code true}).
      * @param timeout  The request timeout, in seconds.
      * @cc-r.interface
-     * @cc-r.options
-     * @cc-r.param body {@code string | ArrayBufferView | ArrayBuffer}
      */
+    @ScriptOptions
     public record HttpRequestOptions(
-        String url, @Nullable Object body, @Nullable Map<String, String> headers, @Nullable Boolean binary,
-        @Nullable String method, @Nullable Boolean redirect, @Nullable Double timeout
+        String url, @Nullable Payload body, @Nullable Map<String, String> headers, @Nullable Boolean binary,
+        @Nullable String method, @Nullable Boolean redirect, @Nullable @Range(min = 0, max = MAX_TIMEOUT) Double timeout
     ) {
     }
 
@@ -105,9 +124,11 @@ public class HTTPAPI implements IComputerAPI {
      * @param headers Additional headers for the handshake request.
      * @param timeout The connection timeout, in seconds.
      * @cc-r.interface
-     * @cc-r.options
      */
-    public record WebsocketOptions(String url, @Nullable Map<String, String> headers, @Nullable Double timeout) {
+    @ScriptOptions
+    public record WebsocketOptions(
+        String url, @Nullable Map<String, String> headers, @Nullable @Range(min = 0, max = MAX_TIMEOUT) Double timeout
+    ) {
     }
 
     /**
@@ -117,45 +138,45 @@ public class HTTPAPI implements IComputerAPI {
      * returned handle's {@code id}, so several requests (also to one URL) can be told apart. The handle's
      * {@code abort()} cancels a pending request.
      *
-     * @param args The request URL (or an options table), and optionally a body, headers, and binary flag. A string
-     *             body is sent as UTF-8, binary data ({@code Uint8Array} or other typed array, {@code DataView},
-     *             {@code ArrayBuffer}) as it is.
+     * @param options The request.
      * @return A handle identifying the request.
      * @throws ScriptException If the request is malformed, the URL is invalid or blocked, or too many requests are
      *                         already queued. Nothing is queued then: a rejected request has no id and no event.
-     * @cc-r.overload {@code (options: HttpRequestOptions): HttpRequestHandle}
-     * @cc-r.overload {@code (url: string, body?: string | ArrayBufferView | ArrayBuffer | null, headers?: Record<string, string> | null, binary?: boolean): HttpRequestHandle}
      */
     @ScriptFunction
-    public final HttpRequestHandle request(IArguments args) throws ScriptException {
-        String address, requestMethod;
-        ByteBuffer postBody;
-        Map<?, ?> headerTable;
-        boolean binary, redirect;
-        Optional<Double> timeoutArg;
+    public final HttpRequestHandle request(HttpRequestOptions options) throws ScriptException {
+        return request(
+            options.url(), options.body(), options.headers() == null ? Map.of() : options.headers(),
+            Boolean.TRUE.equals(options.binary()), options.method(), !Boolean.FALSE.equals(options.redirect()),
+            options.timeout() == null ? DEFAULT_TIMEOUT : options.timeout()
+        );
+    }
 
-        if (args.get(0) instanceof Map<?, ?> table) {
-            var options = ScriptUtil.toRecord(table, HttpRequestOptions.class);
-            address = options.url();
-            postBody = bodyOf(options.body());
-            headerTable = options.headers() == null ? Map.of() : options.headers();
-            binary = Boolean.TRUE.equals(options.binary());
-            requestMethod = options.method();
-            redirect = !Boolean.FALSE.equals(options.redirect());
-            timeoutArg = optFinite(options.timeout());
-        } else {
-            // Get URL and post information
-            address = args.getString(0);
-            postBody = args.get(1) instanceof String text ? utf8(text) : args.optBytes(1).orElse(null);
-            headerTable = args.optTable(2, Map.of());
-            binary = args.optBoolean(3, false);
-            requestMethod = null;
-            redirect = true;
-            timeoutArg = Optional.empty();
-        }
+    /**
+     * Make an HTTP request to a website, as {@link #request(HttpRequestOptions)} with the URL, body, headers and
+     * binary flag as arguments: {@code GET}, or {@code POST} with a body.
+     *
+     * @param url     The URL to request.
+     * @param body    The request body: a string (sent as UTF-8) or binary data ({@code Uint8Array} or other typed
+     *                array, {@code DataView}, {@code ArrayBuffer}; sent as it is).
+     * @param headers Additional request headers.
+     * @param binary  Whether to read the response in binary mode.
+     * @return A handle identifying the request.
+     * @throws ScriptException If the URL is invalid or blocked, or too many requests are already queued.
+     * @cc-r.param body {@code string | ArrayBufferView | ArrayBuffer | null}
+     * @cc-r.param headers {@code Record<string, string> | null}
+     */
+    @ScriptFunction("request")
+    public final HttpRequestHandle requestUrl(String url, Optional<Payload> body, Optional<Map<?, ?>> headers, Optional<Boolean> binary) throws ScriptException {
+        return request(url, body.orElse(null), headers.orElse(Map.of()), binary.orElse(false), null, true, DEFAULT_TIMEOUT);
+    }
 
+    private HttpRequestHandle request(
+        String address, @Nullable Payload body, Map<?, ?> headerTable, boolean binary,
+        @Nullable String requestMethod, boolean redirect, double timeout
+    ) throws ScriptException {
+        var postBody = body == null ? null : body.bytes();
         var headers = getHeaders(headerTable);
-        var timeout = getTimeout(timeoutArg);
 
         HttpMethod httpMethod;
         if (requestMethod == null) {
@@ -166,7 +187,7 @@ public class HTTPAPI implements IComputerAPI {
 
         try {
             var uri = HttpRequest.checkUri(address);
-            var request = new HttpRequest(requests, apiEnvironment, nextId.incrementAndGet(), address, postBody, headers, binary, redirect, timeout);
+            var request = new HttpRequest(requests, apiEnvironment, nextId.incrementAndGet(), address, postBody, headers, binary, redirect, millis(timeout));
 
             // Make the request
             if (!request.queue(r -> r.request(uri, httpMethod))) {
@@ -208,41 +229,42 @@ public class HTTPAPI implements IComputerAPI {
      * event, later {@code websocket_message} and {@code websocket_closed} events; their first argument is the returned
      * handle's {@code id}. The handle's {@code close()} cancels the attempt.
      *
-     * @param args The WebSocket URL (or an options table), and optionally headers.
+     * @param options The connection.
      * @return A handle identifying the connection.
      * @throws ScriptException If WebSocket connections are disabled, the URL is invalid or blocked, or too many
      *                         websockets are already open. Nothing is queued then: a rejected connection has no id
      *                         and no event.
-     * @cc-r.overload {@code (options: WebsocketOptions): WebsocketRequestHandle}
-     * @cc-r.overload {@code (url: string, headers?: Record<string, string> | null): WebsocketRequestHandle}
      */
     @ScriptFunction
-    public final WebsocketRequestHandle websocket(IArguments args) throws ScriptException {
+    public final WebsocketRequestHandle websocket(WebsocketOptions options) throws ScriptException {
+        return websocket(options.url(), options.headers() == null ? Map.of() : options.headers(),
+            options.timeout() == null ? DEFAULT_TIMEOUT : options.timeout());
+    }
+
+    /**
+     * Open a WebSocket connection, as {@link #websocket(WebsocketOptions)} with the URL and headers as arguments.
+     *
+     * @param url     The WebSocket URL to connect to.
+     * @param headers Additional headers for the handshake request.
+     * @return A handle identifying the connection.
+     * @throws ScriptException If WebSocket connections are disabled, the URL is invalid or blocked, or too many
+     *                         websockets are already open.
+     * @cc-r.param headers {@code Record<string, string> | null}
+     */
+    @ScriptFunction("websocket")
+    public final WebsocketRequestHandle websocketUrl(String url, Optional<Map<?, ?>> headers) throws ScriptException {
+        return websocket(url, headers.orElse(Map.of()), DEFAULT_TIMEOUT);
+    }
+
+    private WebsocketRequestHandle websocket(String address, Map<?, ?> headerTable, double timeout) throws ScriptException {
         if (!CoreConfig.httpWebsocketEnabled) {
             throw new ScriptException("Websocket connections are disabled");
         }
 
-        String address;
-        Map<?, ?> headerTable;
-        Optional<Double> timeoutArg;
-
-        if (args.get(0) instanceof Map<?, ?> table) {
-            var options = ScriptUtil.toRecord(table, WebsocketOptions.class);
-            address = options.url();
-            headerTable = options.headers() == null ? Map.of() : options.headers();
-            timeoutArg = optFinite(options.timeout());
-        } else {
-            address = args.getString(0);
-            headerTable = args.optTable(1, Map.of());
-            timeoutArg = Optional.empty();
-        }
-
         var headers = getHeaders(headerTable);
-        var timeout = getTimeout(timeoutArg);
-
         try {
             var uri = WebsocketClient.parseUri(address);
-            var websocket = new Websocket(websockets, apiEnvironment, nextId.incrementAndGet(), uri, address, headers, timeout);
+            var websocket = new Websocket(websockets, apiEnvironment, nextId.incrementAndGet(), uri, address, headers, millis(timeout));
             if (!websocket.queue(Websocket::connect)) {
                 throw new ScriptException("Too many websockets already open");
             }
@@ -251,17 +273,6 @@ public class HTTPAPI implements IComputerAPI {
         } catch (HTTPRequestException e) {
             throw new ScriptException(e.getMessage());
         }
-    }
-
-    private static @Nullable ByteBuffer bodyOf(@Nullable Object body) throws ScriptException {
-        if (body == null) return null;
-        if (body instanceof ByteBuffer bytes) return bytes.asReadOnlyBuffer();
-        if (body instanceof String text) return utf8(text);
-        throw ScriptValues.badField("body", "string or Uint8Array", ScriptValues.getType(body));
-    }
-
-    private static ByteBuffer utf8(String text) {
-        return ByteBuffer.wrap(Utf8.encode(text)).asReadOnlyBuffer();
     }
 
     private HttpHeaders getHeaders(Map<?, ?> headerTable) throws ScriptException {
@@ -296,22 +307,8 @@ public class HTTPAPI implements IComputerAPI {
         return HttpMethod.valueOf(method);
     }
 
-    private static Optional<Double> optFinite(@Nullable Double value) throws ScriptException {
-        if (value == null) return Optional.empty();
-        if (!Double.isFinite(value)) throw new ScriptException("bad field 'timeout' (number expected, got " + value + ")");
-        return Optional.of(value);
-    }
-
-    /**
-     * Parse the timeout value, asserting it is in range.
-     *
-     * @param timeoutArg The (optional) timeout, in seconds.
-     * @return The parsed timeout value, in milliseconds.
-     * @throws ScriptException If the timeout is in-range.
-     */
-    private static int getTimeout(Optional<Double> timeoutArg) throws ScriptException {
-        double timeout = timeoutArg.orElse(DEFAULT_TIMEOUT);
-        assertBetween(timeout, 0, MAX_TIMEOUT, "timeout out of range (%s)");
+    /** A timeout in seconds (checked by the options' {@code @Range}), in milliseconds. */
+    private static int millis(double timeout) {
         return (int) (timeout * 1000);
     }
 }

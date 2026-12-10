@@ -72,6 +72,26 @@ class TypeScriptDocletTest {
             @ScriptFunction
             public final void choose(Optional<Choice> choice) {}
 
+            public sealed interface Payload permits Text, Data {}
+
+            @Wraps
+            public record Text(String text) implements Payload {}
+
+            @Wraps
+            public record Data(java.nio.ByteBuffer bytes) implements Payload {}
+
+            /** Send text or bytes. */
+            @ScriptFunction
+            public final void send(Payload payload) {}
+
+            /**
+             * Tag it.
+             *
+             * @cc-r.param mode {@code 'x' | null}
+             */
+            @ScriptFunction
+            public final void tag(Optional<String> mode) {}
+
             /** Copy, then call back. */
             @ScriptFunction
             public final void copy(Optional<Double> mode, ScriptCallback<Boolean> done) {}
@@ -100,7 +120,9 @@ class TypeScriptDocletTest {
             "sum(label: string, ...values: number[]): number;",
             "later(done: (value: string) => void): void;",
             "choose(choice?: \"a\" | \"b\" | Options): void;",
-            "copy(mode: number | undefined, done: (value: boolean) => void): void;"
+            "copy(mode: number | undefined, done: (value: boolean) => void): void;",
+            "send(payload: string | ArrayBufferView | ArrayBuffer): void;",
+            "tag(mode?: 'x' | null): void;"
         )) {
             assertTrue(module.contains("    " + line + "\n"), () -> "missing " + line + " in\n" + module);
         }

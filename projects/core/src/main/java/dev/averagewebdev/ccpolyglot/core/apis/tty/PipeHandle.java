@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis.tty;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
@@ -79,18 +78,28 @@ public final class PipeHandle {
     }
 
     /**
-     * Write text or bytes. Bytes are taken as Latin-1, one character each (the terminal's character set). For a TTY's
-     * {@code stdin}, the data passes the line discipline as if it were typed. Never blocks: see {@link #isFull()}.
+     * Write text. For a TTY's {@code stdin}, the text passes the line discipline as if it were typed. Never blocks:
+     * see {@link #isFull()}.
      *
-     * @param args The text or bytes.
+     * @param data The text.
      * @return Whether the data was taken: false once the pipe has ended, or if it holds four times its capacity
      * already (the data is dropped).
-     * @throws ScriptException If the data is neither a string nor binary data.
-     * @cc-r.params {@code data: string | ArrayBufferView | ArrayBuffer}
      */
     @ScriptFunction
-    public boolean write(IArguments args) throws ScriptException {
-        return writer.test(args.get(0) instanceof ByteBuffer bytes ? StandardCharsets.ISO_8859_1.decode(bytes).toString() : args.getString(0));
+    public boolean write(String data) {
+        return writer.test(data);
+    }
+
+    /**
+     * Write bytes, taken as Latin-1, one character each (the terminal's character set); as {@link #write(String)}
+     * otherwise.
+     *
+     * @param data The bytes.
+     * @return Whether the data was taken.
+     */
+    @ScriptFunction("write")
+    public boolean writeBytes(ByteBuffer data) {
+        return writer.test(StandardCharsets.ISO_8859_1.decode(data).toString());
     }
 
     /**
