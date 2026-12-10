@@ -52,7 +52,7 @@ export { yield_ as yield };
 /**
  * The world's day and time of day as a Date in UTC: day 1 (system.day()) is 1970-01-01, its time of day
  * (system.time()) the UTC time, so `getUTCHours()` / `getUTCMinutes()` read the game clock. Computers run in UTC
- * (GraalEngine), so the local getters and `toLocale…String` read it as well.
+ * (JsContexts), so the local getters and `toLocale…String` read it as well.
  */
 export function gameDate(): Date {
     // One read of day and time together (two calls could straddle the tick that moves them). epoch('ingame') counts

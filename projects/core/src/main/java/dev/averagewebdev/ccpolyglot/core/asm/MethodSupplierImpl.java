@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -103,7 +105,7 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
     }
 
     /** A {@link ScriptFunction} method found on a class: an instance method, or a generic one. */
-    private record Found<T>(Method method, ScriptFunction annotation, @Nullable PeripheralType genericType,
+    private record Found<T>(Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, boolean generic,
                             Generator.Candidate candidate, Supplier<Optional<T>> single) {
     }
 
@@ -124,7 +126,7 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             var candidate = generator.getInstanceCandidate(method).orElse(null);
             if (candidate == null) continue;
             groups.computeIfAbsent(canonicalName(method, annotation), k -> new ArrayList<>())
-                .add(new Found<>(method, annotation, null, candidate, () -> generator.getInstanceMethod(method)));
+                .add(new Found<>(method, annotation, null, false, candidate, () -> generator.getInstanceMethod(method)));
         }
 
         // Inject generic methods
@@ -134,7 +136,7 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             var candidate = generator.getGenericCandidate(method).orElse(null);
             if (candidate == null) continue;
             groups.computeIfAbsent(canonicalName(method.method, method.annotation), k -> new ArrayList<>())
-                .add(new Found<>(method.method, method.annotation, method.peripheralType, candidate, () -> generator.getGenericMethod(method)));
+                .add(new Found<>(method.method, method.annotation, method.peripheralType, true, candidate, () -> generator.getGenericMethod(method)));
         }
 
         if (groups.isEmpty()) return List.of();
@@ -152,7 +154,9 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
 
             var simple = !first.annotation().mainThread();
             for (var f : found) if (f.method().getReturnType() == MethodResult.class) simple = false;
-            addMethod(methods, first.method(), first.annotation(), first.genericType(), instance, simple);
+            var cloned = new TreeSet<Integer>();
+            for (var f : found) cloned.addAll(generator.clonedArguments(f.method(), f.generic()));
+            addMethod(methods, first.method(), first.annotation(), first.genericType(), instance, simple, cloned);
         }
 
         methods.trimToSize();
@@ -186,7 +190,10 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
         return annotation.value().length == 0 ? method.getName() : annotation.value()[0];
     }
 
-    private void addMethod(List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance, boolean isSimple) {
+    private void addMethod(
+        List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance, boolean isSimple,
+        Set<Integer> cloned
+    ) {
         var names = annotation.value();
         var languages = new HashMap<String, List<String>>();
         for (var override : annotation.names()) {
@@ -199,10 +206,10 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             }
         }
         if (names.length == 0) {
-            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType, languages));
+            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType, languages, cloned));
         } else {
             for (var name : names) {
-                methods.add(new NamedMethod<>(name, instance, isSimple, genericType, languages));
+                methods.add(new NamedMethod<>(name, instance, isSimple, genericType, languages, cloned));
             }
         }
     }

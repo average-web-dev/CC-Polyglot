@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
+import dev.averagewebdev.ccpolyglot.core.apis.KernelAPI;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -149,6 +150,7 @@ public final class HostMachine implements IMachine {
             if (moduleName != null) apis.put(moduleName, api);
             for (var alias : api.getNames()) apis.putIfAbsent(alias, api);
         }
+        apis.put(KernelAPI.NAME, new KernelAPI(this));
         // Made here, so that a language that cannot start fails in the factory.
         runtime = kernel.languages().mainLanguage().create(environment);
     }
@@ -987,6 +989,13 @@ public final class HostMachine implements IMachine {
      * The process calling a native function: the one whose thread this is. Other threads (the computer thread, the
      * server's main thread) run the host's own code, which counts as the root.
      */
+    /** The process calling a native method of this machine ({@link Kernel#caller()}). */
+    public HostProcess caller() {
+        var process = process(kernel.caller());
+        if (process == null) throw new IllegalStateException("No process of machine " + name + " is calling");
+        return process;
+    }
+
     private int callerPid() {
         var process = HostProcess.current();
         return process != null && process.machine == this ? process.pid : Kernel.ROOT;

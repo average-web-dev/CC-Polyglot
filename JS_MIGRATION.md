@@ -651,14 +651,43 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### 19.4 — JS binding on the model
 
-- [ ] `lang.js` gets the JS code from `engine/graal`: `GraalJSBinding` → `JsGuest`, `GraalBridge` → `JsBridge`,
+- [x] `lang.js` gets the JS code from `engine/graal`: `GraalJSBinding` → `JsGuest`, `GraalBridge` → `JsBridge`,
   `GraalValues` → `JsValues` (`ScriptValue` ⇄ polyglot `Value`, converted eagerly on the process's thread, by the
   declared signature), the module loader → `lang.js.modules`, the `js.*` context options, `runtime.js` →
   `lang/js/runtime.js`, the test bios → test resources. `JsProvider` registers it.
-- [ ] `internal/kernel` becomes a declared API in `core.apis` (`KernelAPI`), without polyglot types.
-- [ ] Node terms live only here: `Uint8Array` for `Bytes`, `ERR_*` and the error classes from the kinds, the
+- [x] `internal/kernel` becomes a declared API in `core.apis` (`KernelAPI`), without polyglot types.
+- [x] Node terms live only here: `Uint8Array` for `Bytes`, `ERR_*` and the error classes from the kinds, the
   `/promises` form, `undefined` vs `null`, getter properties of handles.
-- [ ] `core.engine` is gone.
+- [x] `core.engine` is gone.
+- Done 2026-12-10, in three commits (the move, the eager conversion, `KernelAPI`). Decisions (user):
+  - Names: `GraalEngine` → `JsContexts`, `GraalJSRuntime` → `JsRuntime`, `GraalArgumentErrors` → `JsArgumentErrors`,
+    `GraalCallback` → `JsCallback`, `JSModules` → `lang.js.modules.JsModules`; the tests keep their `GraalJS*` names
+    in `lang.js`. `runtime.js` is a class-path resource next to `JsGuest` (in the jar, not replaceable through
+    `rom-dir`). The test bioses are test resources (`core/computer/test-bios.js`, the testMod's
+    `gametest/core/test-bios.js`). `MachineEngines` waits in `core.computer` for 19.6, so the architecture test's
+    allow-list is empty already (a new rule: only `lang.*` and `core.host.truffle` use `org.graalvm`).
+  - `TruffleLoader.create(provider, runtimeClass, …)`: the runtime's package is isolated, the provider class (the mod
+    loader's) is not.
+  - Every argument is converted eagerly into a `ScriptValue` (`core.methods.ValueArguments`, the neutral
+    `IArguments`; `get` is the value's `toJava()`, made once). A parameter marked `@Cloned` (core-api) is converted as
+    a structured clone (functions → `DataCloneError`); `NamedMethod.cloned` carries the positions. Results go through
+    `ScriptValue.from` (`Outcome` and `Optional` render as their value); a returned Java object is a `Handle` in both
+    directions, so a handle can be passed on (`kernel.send`, `system.emit`). Extra arguments are converted too; -0
+    stays -0.
+  - Values are trees (D2): a shared reference arrives as a copy (it was the same object before), a cyclic result is
+    refused ("Cannot convert a recursive value"). A JS object met twice in one conversion is converted once and
+    counted again, so a DAG reaches the value limit at once instead of being walked per path.
+  - `KernelAPI` is an `IComputerAPI` made by `HostMachine`, which registers it as `internal/kernel`; the caller is
+    `Kernel.caller()` (`HostMachine.caller()`). `spawn` stays one method (with `program` it also starts); `start` /
+    `send` take `@Cloned` values; no `@cc.module` (`kernel.d.ts` stays hand-written); argument errors are Node's.
+  - `GraalJSStartBenchmark` (phase19 → 19.4, two runs each, medians; the first pair's differences did not repeat):
+    a process without modules 0.56 → 0.53 ms, with the ROM modules 3.18 → 2.96 ms (GraalJS's cache 2.92 → 2.94 ms),
+    a host call 0.90 → 0.85 µs sync, 4.80 → 4.55 µs awaited, `system.emit` to another process 34.7 → 32.8 µs
+    (small object) and 422 → 427 µs (1 KiB), 354 → 351 KiB per live process. Not worse.
+  - The benchmark's `internal/screen` was an empty module, so `process`, `internal/tty` and `config` failed to load
+    ("getConsole is not a function") and the ROM-module rows measured less than they say. With a screen whose
+    consoles are virtual TTYs every module loads: with the ROM modules 3.40 ms (GraalJS's cache 3.36 ms), 383 KiB per
+    live process; `process` 2.84 ms, `internal/tty` 2.33 ms, `config` 2.62 ms on their own.
 - Risks: the eager conversion changes when arguments are read (a main-thread call already escapes them today);
   `GraalJSSandboxTest`'s "conversion ignores what scripts patch" must stay green.
 - Accept: all tests green; only `lang.js` and `core.host.truffle` import `org.graalvm`; `.d.ts` unchanged.

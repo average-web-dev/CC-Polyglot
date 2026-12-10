@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.core.Logging;
 import dev.averagewebdev.ccpolyglot.core.apis.http.NetworkUtils;
 import dev.averagewebdev.ccpolyglot.core.apis.http.options.ProxyType;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;

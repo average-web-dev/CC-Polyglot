@@ -13,7 +13,7 @@ import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerSchedul
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadScheduler;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.NoWorkMainThreadScheduler;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;

@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * A method generated from a {@link ScriptFunction}.
@@ -24,13 +25,21 @@ import java.util.Map;
  *                    {@link GenericPeripheral}.
  * @param languages   The method's names in particular languages ({@link ScriptFunction#names()}), by language id,
  *                    which replace {@link #name()} and the other aliases there.
+ * @param cloned      The positions of the arguments a binding converts as a structured clone
+ *                    ({@link dev.averagewebdev.ccpolyglot.api.scripting.Cloned}), counted from 0.
  * @param <T>         The type of method, either a {@link ApiMethod} or {@link PeripheralMethod}.
  */
 public record NamedMethod<T>(
-    String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages
+    String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages,
+    Set<Integer> cloned
 ) {
     public NamedMethod {
         languages = Map.copyOf(languages);
+        cloned = Set.copyOf(cloned);
+    }
+
+    public NamedMethod(String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages) {
+        this(name, method, nonYielding, genericType, languages, Set.of());
     }
 
     public NamedMethod(String name, T method, boolean nonYielding, @Nullable PeripheralType genericType) {

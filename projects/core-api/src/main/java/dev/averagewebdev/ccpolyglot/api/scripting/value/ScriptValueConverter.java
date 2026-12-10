@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.api.scripting.value;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import org.jspecify.annotations.Nullable;
@@ -71,6 +72,7 @@ final class ScriptValueConverter {
         if (value == null) return ScriptValue.Type.NOTHING;
         if (value instanceof ScriptValue v) return v.type();
         if (value instanceof Optional<?> optional) return optional.isPresent() ? typeOf(optional.get()) : ScriptValue.Type.NOTHING;
+        if (value instanceof Outcome<?> outcome) return typeOf(outcome.value());
         if (value instanceof Boolean) return ScriptValue.Type.BOOLEAN;
         if (value instanceof Number) return ScriptValue.Type.NUMBER;
         if (value instanceof CharSequence || value instanceof Character || value instanceof Enum<?>) return ScriptValue.Type.STRING;
@@ -89,6 +91,11 @@ final class ScriptValueConverter {
         if (value instanceof Optional<?> optional) {
             count--;
             return optional.isPresent() ? convert(optional.get(), depth) : Absent.INSTANCE;
+        }
+        // An outcome renders as its value (D9).
+        if (value instanceof Outcome<?> outcome) {
+            count--;
+            return convert(outcome.value(), depth);
         }
 
         if (value instanceof Map<?, ?> || value instanceof Collection<?> || value.getClass().isArray() || value instanceof Record) {

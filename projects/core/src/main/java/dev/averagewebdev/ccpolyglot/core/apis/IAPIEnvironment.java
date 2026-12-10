@@ -52,14 +52,14 @@ public interface IAPIEnvironment {
         queueEvent(Events.name(event), Events.arguments(event));
     }
 
-    /** The engine the computer runs on ({@link dev.averagewebdev.ccpolyglot.core.engine.MachineEngines#NAMES}). */
+    /** The engine the computer runs on ({@link dev.averagewebdev.ccpolyglot.core.computer.MachineEngines#NAMES}). */
     default String engine() {
-        return dev.averagewebdev.ccpolyglot.core.engine.MachineEngines.DEFAULT;
+        return dev.averagewebdev.ccpolyglot.core.computer.MachineEngines.DEFAULT;
     }
 
     /** The server's default engine, which computers without a choice of their own boot with. */
     default String defaultEngine() {
-        return dev.averagewebdev.ccpolyglot.core.engine.MachineEngines.DEFAULT;
+        return dev.averagewebdev.ccpolyglot.core.computer.MachineEngines.DEFAULT;
     }
 
     /**

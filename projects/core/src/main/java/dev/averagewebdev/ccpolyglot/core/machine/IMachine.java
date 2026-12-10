@@ -4,7 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.machine;
 
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import org.jspecify.annotations.Nullable;

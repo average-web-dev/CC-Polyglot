@@ -6,7 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.computer;
 
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;

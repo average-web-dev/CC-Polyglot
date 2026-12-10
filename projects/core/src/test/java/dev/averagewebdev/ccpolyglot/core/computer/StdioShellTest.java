@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.apis.events.RedstoneEvent;
-import dev.averagewebdev.ccpolyglot.core.engine.GraalJSSandboxTest;
+import dev.averagewebdev.ccpolyglot.lang.js.GraalJSSandboxTest;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
