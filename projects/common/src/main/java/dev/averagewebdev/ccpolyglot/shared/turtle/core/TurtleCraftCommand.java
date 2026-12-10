@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleInventoryCrafting;
 
@@ -22,7 +23,7 @@ public class TurtleCraftCommand implements TurtleCommand {
     public TurtleCommandResult execute(ITurtleAccess turtle) {
         // Craft the item
         var results = TurtleInventoryCrafting.craft(turtle, limit);
-        if (results == null) return TurtleCommandResult.failure("No matching recipes");
+        if (results == null) return TurtleCommandResult.failure(TurtleErrorCodes.NO_RECIPE, "No matching recipes");
 
         // Store or drop any remainders
         for (var stack : results) TurtleUtil.storeItemOrDrop(turtle, stack);

@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -205,20 +206,21 @@ public class HTTPAPI implements IComputerAPI {
      * {@code http_check} event; this only reports whether the check could be queued.
      *
      * @param address The URL to check.
-     * @return Whether the check was queued, or why the URL is invalid or blocked.
-     * @throws ScriptException If too many checks are already running.
+     * @return {@code true} once the check is queued.
+     * @throws ScriptException {@code ERR_INVALID_URL} if the URL is invalid or blocked, or if too many checks are
+     *                         already running.
      */
     @ScriptFunction
-    public final Result checkURL(String address) throws ScriptException {
+    public final boolean checkURL(String address) throws ScriptException {
         try {
             var uri = HttpRequest.checkUri(address);
             if (!new CheckUrl(checkUrls, apiEnvironment, address, uri).queue(CheckUrl::run)) {
                 throw new ScriptException("Too many ongoing checkUrl calls");
             }
 
-            return Result.succeed();
+            return true;
         } catch (HTTPRequestException e) {
-            return Result.fail(e.getMessage());
+            throw ScriptError.state("ERR_INVALID_URL", Objects.requireNonNullElse(e.getMessage(), "Invalid URL")).exception();
         }
     }
 

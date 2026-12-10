@@ -7,7 +7,7 @@
 
 import peripheral from 'peripheral';
 import { defineCommand } from 'util';
-import { fail, requireTurtle } from '/rom/lib/internal/program';
+import { actionFailed, fail, requireTurtle } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'craft',
@@ -21,7 +21,10 @@ export function main(argv: string[]): void {
     if (requireTurtle('craft') === undefined) return;
     let table = peripheral.find('workbench')[0];
     if (table === undefined) return fail('craft', 'no crafting table equipped');
-    let result = table.craft(count);
-    if (!result.success) return fail('craft', result.reason);
+    try {
+        table.craft(count);
+    } catch (e) {
+        return actionFailed('craft', e);
+    }
     console.log('Crafted');
 }

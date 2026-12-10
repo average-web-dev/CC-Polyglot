@@ -68,8 +68,8 @@ import java.util.function.Function;
 public class TurtleTool extends AbstractTurtleUpgrade {
     public static final MapCodec<TurtleTool> CODEC = TurtleToolSpec.CODEC.xmap(TurtleTool::new, x -> x.spec);
 
-    private static final TurtleCommandResult UNBREAKABLE = TurtleCommandResult.failure("Cannot break unbreakable block");
-    private static final TurtleCommandResult INEFFECTIVE = TurtleCommandResult.failure("Cannot break block with this tool");
+    private static final TurtleCommandResult UNBREAKABLE = TurtleCommandResult.failure(TurtleErrorCodes.UNBREAKABLE, "Cannot break unbreakable block");
+    private static final TurtleCommandResult INEFFECTIVE = TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot break block with this tool");
     private static final TagKey<Item> MINING_TOOLS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/mining_tool"));
 
     final TurtleToolSpec spec;
@@ -365,7 +365,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             player.getInventory().clearContent();
         }
 
-        return attacked ? TurtleCommandResult.success() : TurtleCommandResult.failure("Nothing to attack here");
+        return attacked ? TurtleCommandResult.success() : TurtleCommandResult.nothing("Nothing to attack here");
     }
 
     /**
@@ -442,7 +442,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var level = (ServerLevel) turtle.getLevel();
         var blockPosition = turtle.getPosition().relative(direction);
         if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
-            return TurtleCommandResult.failure("Nothing to dig here");
+            return TurtleCommandResult.nothing("Nothing to dig here");
         }
 
         record Check(TurtleCommandResult result, float perTick) {
@@ -465,7 +465,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var level = (ServerLevel) turtle.getLevel();
         return withEquippedItem(turtle, side, direction, turtlePlayer -> {
             if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
-                return TurtleCommandResult.failure("Nothing to dig here");
+                return TurtleCommandResult.nothing("Nothing to dig here");
             }
 
             // Check if we can break the block
@@ -475,11 +475,14 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             // And break it!
             DropConsumer.set(level, blockPosition, TurtleUtil.dropConsumer(turtle));
             DropConsumer.captureExperience();
+            var before = level.getBlockState(blockPosition);
             var broken = !turtlePlayer.isBlockProtected(level, blockPosition) && turtlePlayer.player().gameMode.destroyBlock(blockPosition);
+            // A block broken in parts (a cable and its modem) cancels the break on Fabric once it removed one part.
+            if (!broken && level.getBlockState(blockPosition) != before) broken = true;
             repairWithExperience(level, turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND));
             TurtleUtil.stopConsuming(turtle);
 
-            return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure("Cannot break protected block");
+            return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
         });
     }
 
@@ -494,8 +497,8 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
             var position = turtle.getPosition().relative(direction);
             return level.isEmptyBlock(position) && (direction != Direction.DOWN || level.isEmptyBlock(position.below()))
-                ? TurtleCommandResult.failure("Nothing to use here")
-                : TurtleCommandResult.failure("Cannot use this tool here");
+                ? TurtleCommandResult.nothing("Nothing to use here")
+                : TurtleCommandResult.nothing("Cannot use this tool here");
         });
     }
 

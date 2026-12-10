@@ -5,7 +5,7 @@
 // Shapes of the item / block / fluid / entity "detail" tables returned by inventory, turtle, command and fluid
 // methods. They are built by detail providers (common/.../shared/details) rather than records, because other mods
 // may register providers that add their own fields — hence the index signature on the detailed forms.
-// The generated API declarations (common/build/tsTypes) refer to these by name.
+// The generated API declarations (common/build/types/js) refer to these by name.
 
 /** A tag set: every tag id the object has, mapped to `true`. */
 type TagSet = Record<string, boolean>;

@@ -1,21 +1,47 @@
 # turtle
 
-A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block until done and return
-`{ success, reason? }`.
+A turtle's body (only on turtles): `import turtle from 'turtle'`. Actions block until done.
 
-- Moving: `forward()`, `back()`, `up()`, `down()`, `turnLeft()`, `turnRight()`.
-- The world: `dig()`, `use()`, `place()`, `attack()`, `detect()`, `inspect()`, `compare()`, each with `Up` / `Down`
-  variants. `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe
-  strips a log).
-- Inventory: `select(slot)`, `getSelectedSlot()`, `getItemCount(slot)`, `getItemDetail(slot)`, `transferTo(slot)`,
-  `drop()`, `suck()`.
-- Upgrades: `equipLeft()`, `equipRight()`, `getEquippedLeft()`, `getEquippedRight()`. An equipped item that holds
-  items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment` device (see `man peripheral`).
-- Facing: `getFacing()` is the direction the turtle faces as a vector (north is `{ x: 0, y: 0, z: -1 }`). It needs a
-  compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS` otherwise.
-- Tools: `isMiningTool(side | slot)`.
-- Energy: `getEnergy()`, `getEnergyCapacity()`, `refuel(count?)`, `isEnergyNeeded()`, and the helpers
-  `absorbUntil`, `transferUntil`, `chargeToFull`, `drainEmpty`.
+An action has three outcomes. When there is nothing to do, it returns a value: `dig()`, `attack()`, `use()` and
+`place()` return `false` (and `true` when they did something), `drop()`, `suck()` and `transferTo()` the number of
+items moved (`0`), `inspect()` `null`. When the world refuses an action, it throws an `Error` whose `code` says why
+and whose message is the reason ("Movement obstructed"):
+
+| Code | Why |
+|---|---|
+| `ERR_TURTLE_OBSTRUCTED` | Something is in the way (a move, a block to place) |
+| `ERR_TURTLE_NO_FUEL` | No fuel to move |
+| `ERR_TURTLE_WORLD_LIMIT` | Too high or low, out of the loaded world, the world border |
+| `ERR_TURTLE_PROTECTED` | A protected block or area |
+| `ERR_TURTLE_UNBREAKABLE` | A block that cannot be broken (bedrock) |
+| `ERR_TURTLE_TOOL` | No tool, or a tool or item that cannot do it |
+| `ERR_TURTLE_NO_SPACE` | No room for the items |
+| `ERR_TURTLE_NO_RECIPE` | No recipe (`craft`) |
+| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that do not burn (`refuel`) |
+| `ERR_TURTLE_UPGRADE` | The item is no upgrade (`equipLeft`, `equipRight`) |
+| `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
+| `ERR_TURTLE_BUSY` | More than 16 commands are waiting |
+
+A program that does not catch the error stops with it. Catch only what the program can handle:
+
+```js
+try {
+    turtle.forward();
+} catch (e) {
+    if (e.code !== 'ERR_TURTLE_OBSTRUCTED') throw e;
+    turtle.attack();
+}
+```
+
+The native functions are listed under "Functions" below. What they leave unsaid:
+
+- `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe strips a
+  log).
+- An equipped item that holds items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment`
+  device (see `man peripheral`).
+- `getFacing()` needs a compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS`
+  otherwise.
+- The module adds the energy helpers `absorbUntil`, `transferUntil`, `chargeToFull` and `drainEmpty`.
 
 `isEnergyNeeded()` is false when the server lets turtles move without fuel (`need_fuel = false`). Only moving is free
 then: the energy a turtle stores, refuels and exchanges with other blocks works as with fuel.
@@ -23,7 +49,7 @@ then: the energy a turtle stores, refuels and exchanges with other blocks works 
 `refuel` burns items as a furnace does, one at a time, so other mods' fuels work: what an item leaves (an empty
 bucket, or the item itself for a fuel that is not used up) goes back into its slot.
 
-`require('turtle/promises')` returns promises instead of blocking.
+`require('turtle/promises')` returns promises instead of blocking; a failure rejects the promise.
 
 ## Tools
 

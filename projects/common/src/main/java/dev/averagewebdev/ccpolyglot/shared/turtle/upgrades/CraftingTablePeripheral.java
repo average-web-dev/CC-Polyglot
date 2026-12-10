@@ -7,6 +7,8 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.upgrades;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand;
@@ -36,15 +38,15 @@ public class CraftingTablePeripheral implements IPeripheral {
     /**
      * Craft items using the recipe in the turtle's inventory.
      *
-     * @param count The maximum number of crafts to perform.
-     * @cc-r.return Result
-     * @throws ScriptException If the count is out of range.
+     * @param count The maximum number of crafts to perform; {@code 0} only checks that there is a recipe.
+     * @return {@code true} once crafted.
+     * @throws ScriptException If the count is out of range; with code {@code ERR_TURTLE_NO_RECIPE} if no recipe matches
+     *                         the items in the inventory.
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult craft(Optional<Integer> count) throws ScriptException {
-        int limit = count.orElse(64);
-        if (limit < 0 || limit > 64) throw new ScriptException("Crafting count " + limit + " out of range");
-        return turtle.executeCommand(new TurtleCraftCommand(limit));
+    public final MethodResult craft(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return turtle.executeCommand(new TurtleCraftCommand(count.orElse(64)));
     }
 
     @Override

@@ -17,7 +17,7 @@ function findCell(): Cell | undefined {
 }
 
 turtle.select(1);
-test.eq(true, turtle.equipLeft().success, 'equip one cell of the stack');
+test.eq(true, turtle.equipLeft(), 'equip one cell of the stack');
 test.eq(1, turtle.getItemCount(1), 'the other cell stays in the slot');
 
 let cell = findCell()!;
@@ -29,12 +29,12 @@ test.eq(1500, cell.getEnergy());
 
 // Unequip into slot 2: the charged cell does not stack with the empty one.
 turtle.select(2);
-test.eq(true, turtle.equipLeft().success, 'unequip');
+test.eq(true, turtle.equipLeft(), 'unequip');
 test.eq(1, turtle.getItemCount(1), 'the empty cell is still alone');
 test.eq(1, turtle.getItemCount(2), 'one cell came back');
 test.eq('cctest:energy_cell', turtle.getItemDetail(2)?.name);
 
-test.eq(true, turtle.equipLeft().success, 'equip it again');
+test.eq(true, turtle.equipLeft(), 'equip it again');
 let again = findCell();
 test.assert(again !== undefined, 'a turtle_equipment device again');
 test.eq(1500, again.getEnergy(), 'the charge came back');

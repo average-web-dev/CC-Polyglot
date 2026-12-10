@@ -11,8 +11,7 @@ import systemPromises from 'system/promises';
 // Test computers share id 0 and with it their files: a name no other test uses.
 fs.writeFileSync('/kill_mover.js', [
     "const turtle = require('turtle/promises');",
-    "turtle.forward().then((first) => {",
-    "    if (!first.success) process.exit(3);",
+    "turtle.forward().then(() => {",
     "    turtle.forward().then(() => process.exit(4));",
     "    console.log('queued');",
     "});",

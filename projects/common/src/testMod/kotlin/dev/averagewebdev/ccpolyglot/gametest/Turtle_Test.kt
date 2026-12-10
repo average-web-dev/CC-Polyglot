@@ -9,7 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags
 import dev.averagewebdev.ccpolyglot.api.detail.ComponentDetailProvider
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult
-import dev.averagewebdev.ccpolyglot.api.scripting.Result as ScriptResult
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
@@ -320,8 +320,7 @@ class Turtle_Test {
     @GameTest
     fun Place_does_not_use(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.place(Optional.empty()).awaitValue()
-                .assertResult(false, "Cannot place block here", message = "Failed to place item")
+            assertFails("ERR_TURTLE_OBSTRUCTED", "Cannot place block here") { turtle.place(Optional.empty()).awaitValue() }
         }
     }
 
@@ -385,8 +384,7 @@ class Turtle_Test {
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue()
-                .assertResult(false, "Cannot break block with this tool", message = "dig does not till")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
         thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
@@ -421,7 +419,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Break_cable(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).await() }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockIs(BlockPos(2, 2, 3)) {
                 it.block == ModRegistry.Blocks.CABLE.get() && !it.getValue(CableBlock.CABLE) && it.getValue(CableBlock.MODEM) == CableModemVariant.DownOff
@@ -597,7 +595,7 @@ class Turtle_Test {
                 "Events while digging",
             )
 
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "No tool to dig with")
+            assertFails("ERR_TURTLE_TOOL", "No tool to dig with") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
@@ -647,7 +645,7 @@ class Turtle_Test {
     @GameTest(batch = "turtle_tool_durability_equip_never")
     fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
-        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(false, "Not a valid upgrade") }
+        thenOnComputer { assertFails("ERR_TURTLE_UPGRADE", "Not a valid upgrade") { turtle.equipLeft().awaitValue() } }
         thenExecute { assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)) }
     }
 
@@ -736,7 +734,7 @@ class Turtle_Test {
     fun Dig_tier_too_low(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.OBSIDIAN, TOOL_FRONT)
@@ -822,7 +820,7 @@ class Turtle_Test {
     fun Dig_axe_on_stone(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
     }
@@ -1133,7 +1131,7 @@ class Turtle_Test {
 
         thenOnComputer {
             assertEquals(0, turtle.energy)
-            turtle.refuel(Optional.empty()).awaitValue().assertResult(false, "Items not combustible")
+            assertFails("ERR_TURTLE_NOT_FUEL", "Items not combustible") { turtle.refuel(Optional.empty()).awaitValue() }
             assertEquals(0, turtle.energy)
         }
         thenExecute {
@@ -1211,7 +1209,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Move_obstruct(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.forward().awaitValue().assertResult(false, "Movement obstructed") }
+        thenOnComputer { assertFails("ERR_TURTLE_OBSTRUCTED", "Movement obstructed") { turtle.forward().awaitValue() } }
         thenExecute {
             helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 2))
             helper.assertBlockPresent(Blocks.DIRT, BlockPos(2, 2, 3))
@@ -1528,7 +1526,7 @@ class Turtle_Test {
     fun Hand_digs_with_item(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this item")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { helper.getToolTurtle().inventory.setItem(0, ItemStack(Items.WOODEN_PICKAXE)) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
@@ -1555,15 +1553,12 @@ class Turtle_Test {
     }
 
     /**
-     * The hand does not eat, and `ticks` is checked.
+     * The hand does not eat.
      */
     @GameTest
     fun Hand_refuses_food(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot eat or drink")
-            assertThrows(ScriptException::class.java) {
-                turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(null, 0)))
-            }
+            assertFails("ERR_TURTLE_TOOL", "Cannot eat or drink") { turtle.use(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { assertEquals(4, helper.getToolTurtle().inventory.getItem(0).count, "No bread was eaten") }
     }
@@ -1574,7 +1569,7 @@ class Turtle_Test {
     @GameTest
     fun Hand_refuses_aimed(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot aim with this item")
+            assertFails("ERR_TURTLE_TOOL", "Cannot aim with this item") { turtle.use(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute { assertEquals(1, helper.getToolTurtle().inventory.getItem(1).count, "The arrow is still there") }
     }
@@ -1587,8 +1582,7 @@ class Turtle_Test {
     fun Hand_force_digs(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.NETHERRACK) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue()
-                .assertResult(false, "Cannot break block with this item")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this item") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
             turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue().assertResult(true)
         }
         thenExecute {
@@ -1604,8 +1598,7 @@ class Turtle_Test {
     fun Dig_force_needs_hand(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue()
-                .assertResult(false, "Only a mechanical hand can dig by force")
+            assertFails("ERR_TURTLE_TOOL", "Only a mechanical hand can dig by force") { turtle.dig(Optional.empty(), Optional.of(TurtleAPI.DigOptions(true))).awaitValue() }
         }
         thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
     }
@@ -1949,7 +1942,7 @@ class Turtle_Test {
     fun Energy_tool_turtle_empty(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT)
@@ -1965,7 +1958,7 @@ class Turtle_Test {
             helper.setBlock(TOOL_FRONT, Blocks.STONE)
         }
         thenOnComputer {
-            turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+            assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
             assertEquals(1000, helper.getToolTurtle().energyLevel, "The turtle kept its energy")
@@ -2037,7 +2030,7 @@ class Turtle_Test {
                 mapOf("name" to "minecraft:coal", "count" to 8),
             )
 
-            turtle.dropDown(Optional.empty()).awaitValue().assertResult(false, "No space for items")
+            assertFails("ERR_TURTLE_NO_SPACE", "No space for items") { turtle.dropDown(Optional.empty()).awaitValue() }
         }
     }
 
@@ -2047,7 +2040,7 @@ class Turtle_Test {
     @GameTest
     fun Craft(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            callPeripheral("left", "craft", 1).assertArrayEquals(ScriptResult.succeed())
+            callPeripheral("left", "craft", 1).assertArrayEquals(Outcome.done(true))
         }
         thenExecute {
             helper.assertContainerExactly(
@@ -2359,7 +2352,6 @@ private val COAL_ENERGY get() = 1600 * Config.turtleFuelToEnergyFactor
 private val BLAZE_POWDER_ENERGY get() = 2400 * Config.turtleFuelToEnergyFactor
 private val LAVA_BUCKET_ENERGY get() = 20000 * Config.turtleFuelToEnergyFactor
 
-/** Assert a turtle command returned the given [ScriptResult]. */
 /**
  * Like [ScriptTaskContext.awaitValue], but collects the events (name first) that arrive before the one the call waits
  * for, instead of dropping them.
@@ -2381,8 +2373,25 @@ private suspend fun ScriptTaskContext.awaitRecording(result: MethodResult, event
     return current.result?.firstOrNull()
 }
 
-private fun Any?.assertResult(success: Boolean, reason: String? = null, message: String? = null) =
-    assertEquals(ScriptResult(success, reason), this, message)
+private fun Any?.assertResult(success: Boolean, reason: String? = null, message: String? = null) {
+    if (success) {
+        assertThat(message ?: "Done", this, instanceOf(Outcome.Done::class.java))
+    } else {
+        assertThat(message ?: "Nothing to do", this, instanceOf(Outcome.Nothing::class.java))
+        assertEquals(reason, (this as Outcome.Nothing<*>).reason(), message)
+    }
+}
+
+/** Assert [call] fails in the world (D9): a [ScriptException] with [code] and CC's [message]. */
+private suspend fun assertFails(code: String, message: String, call: suspend () -> Any?) {
+    val error = try {
+        call()
+        null
+    } catch (e: ScriptException) {
+        e.error
+    }
+    assertEquals(code to message, error?.let { it.code() to it.message() }, "Fails with $code")
+}
 
 private suspend fun ScriptTaskContext.getTurtleItemDetail(slot: Int = 1, detailed: Boolean = false): Map<String, *> {
     val item = turtle.getItemDetail(context, Optional.of(slot), Optional.of(detailed)).await()

@@ -53,7 +53,7 @@ function slotOf(name: string): number {
 }
 
 turtle.select(1);
-test.eq(true, turtle.equipLeft().success, 'equip the tank');
+test.eq(true, turtle.equipLeft(), 'equip the tank');
 
 let tank = findTank()!;
 test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
@@ -115,9 +115,9 @@ test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.refuel()), 'water is no fuel
 
 // Unequip into the empty slot 4: the tank keeps its water, and has it again once equipped.
 turtle.select(4);
-test.eq(true, turtle.equipLeft().success, 'unequip');
+test.eq(true, turtle.equipLeft(), 'unequip');
 test.eq('cc_polyglot:tank', turtle.getItemDetail(4)?.name);
-test.eq(true, turtle.equipLeft().success, 'equip again');
+test.eq(true, turtle.equipLeft(), 'equip again');
 let again = findTank();
 test.assert(again !== undefined, 'a turtle_equipment device again');
 test.eq('minecraft:water 1000', fluid(again), 'the water came back');

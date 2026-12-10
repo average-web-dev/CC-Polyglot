@@ -5,7 +5,8 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.printer;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Coerced;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
@@ -24,6 +25,10 @@ import java.util.Optional;
  * #write(Coerced) text can be written}, and {@linkplain #setCursorPos(int, int) the cursor moved}. Once all text has
  * been printed, {@link #endPage()} should be called to finally print the page.
  * <p>
+ * A printer that cannot do what it is asked throws an {@code Error} with a {@code code}: {@code ERR_PRINTER_NO_INK},
+ * {@code ERR_PRINTER_NO_PAPER}, {@code ERR_PRINTER_FULL} (the output tray is full) or {@code ERR_PRINTER_NO_PAGE} (no
+ * page was started).
+ * <p>
  * ## Recipes
  * <div class="recipe-container">
  *     <mc-recipe recipe="cc_polyglot:printer"></mc-recipe>
@@ -34,28 +39,35 @@ import java.util.Optional;
  * @cc.usage Print a page titled "Hello" with a small message on it.
  *
  * <pre>{@code
- * local printer = peripheral.find("printer")
+ * import peripheral from 'peripheral';
  *
- * -- Start a new page, or print an error.
- * if not printer.newPage() then
- *   error("Cannot start a new page. Do you have ink and paper?")
- * end
+ * const [printer] = peripheral.find('printer');
  *
- * -- Write to the page
- * printer.setPageTitle("Hello")
- * printer.write("This is my first page")
- * printer.setCursorPos(1, 3)
- * printer.write("This is two lines below.")
+ * // Start a new page: throws ERR_PRINTER_NO_INK, ERR_PRINTER_NO_PAPER or ERR_PRINTER_FULL.
+ * printer.newPage();
  *
- * -- And finally print the page!
- * if not printer.endPage() then
- *   error("Cannot end the page. Is there enough space?")
- * end
+ * // Write to the page
+ * printer.setPageTitle('Hello');
+ * printer.write('This is my first page');
+ * printer.setCursorPos(0, 2);
+ * printer.write('This is two lines below.');
+ *
+ * // And finally print the page! Throws ERR_PRINTER_FULL if the output tray is full.
+ * printer.endPage();
  * }</pre>
  * @cc.module printer
  * @cc.see cc.strings.wrap To wrap text before printing it.
  */
 public class PrinterPeripheral implements IPeripheral {
+    /** The printer has no ink. */
+    public static final String NO_INK = "ERR_PRINTER_NO_INK";
+    /** The printer has no paper. */
+    public static final String NO_PAPER = "ERR_PRINTER_NO_PAPER";
+    /** The output tray is full. */
+    public static final String FULL = "ERR_PRINTER_FULL";
+    /** No page has been started. */
+    public static final String NO_PAGE = "ERR_PRINTER_NO_PAGE";
+
     /** A cursor position on a page. Coordinates are 0-based, so {@code (0, 0)} is the top-left cell. */
     public record CursorPosition(int x, int y) {
     }
@@ -134,24 +146,27 @@ public class PrinterPeripheral implements IPeripheral {
     /**
      * Starts printing a new page.
      *
-     * @return Whether a new page could be started, or why not ({@code "No ink"}, {@code "No paper"} or
-     * {@code "Output tray is full"}).
+     * @return {@code true} once the page is started.
+     * @throws ScriptException {@code ERR_PRINTER_NO_INK}, {@code ERR_PRINTER_NO_PAPER}, or {@code ERR_PRINTER_FULL}
+     *                         if the page being printed could not be output first.
      */
     @ScriptFunction(mainThread = true)
-    public final Result newPage() {
-        return printer.startNewPage();
+    public final Outcome<Boolean> newPage() throws ScriptException {
+        printer.startNewPage();
+        return Outcome.done(true);
     }
 
     /**
      * Finalizes printing of the current page and outputs it to the tray.
      *
-     * @return Whether the page could be output, or why not ({@code "Output tray is full"}).
-     * @throws ScriptException If a page isn't being printed.
+     * @return {@code true} once the page is output.
+     * @throws ScriptException {@code ERR_PRINTER_NO_PAGE} if a page isn't being printed, {@code ERR_PRINTER_FULL} if
+     *                         the output tray is full.
      */
     @ScriptFunction(mainThread = true)
-    public final Result endPage() throws ScriptException {
-        getCurrentPage();
-        return printer.endCurrentPage();
+    public final Outcome<Boolean> endPage() throws ScriptException {
+        printer.endCurrentPage();
+        return Outcome.done(true);
     }
 
     /**
@@ -198,7 +213,7 @@ public class PrinterPeripheral implements IPeripheral {
 
     private Terminal getCurrentPage() throws ScriptException {
         var currentPage = printer.getCurrentPage();
-        if (currentPage == null) throw new ScriptException("Page not started");
+        if (currentPage == null) throw ScriptError.state(NO_PAGE, "Page not started").exception();
         return currentPage;
     }
 }

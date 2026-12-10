@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.util.WorldUtil;
 import net.minecraft.core.BlockPos;
@@ -41,24 +42,24 @@ public class TurtleMoveCommand implements TurtleCommand {
         // Check existing block is air or replaceable.
         var existingState = level.getBlockState(newPosition);
         if (!(WorldUtil.isEmptyBlock(existingState) || existingState.canBeReplaced())) {
-            return TurtleCommandResult.failure("Movement obstructed");
+            return TurtleCommandResult.failure(TurtleErrorCodes.OBSTRUCTED, "Movement obstructed");
         }
 
         // Check there isn't an entity in the way.
         var turtleShape = level.getBlockState(oldPosition).getCollisionShape(level, oldPosition)
             .move(newPosition.getX(), newPosition.getY(), newPosition.getZ());
         if (!level.isUnobstructed(null, turtleShape) && !canPushEntities(level, turtleShape.bounds())) {
-            return TurtleCommandResult.failure("Movement obstructed");
+            return TurtleCommandResult.failure(TurtleErrorCodes.OBSTRUCTED, "Movement obstructed");
         }
 
         // Check fuel level
         var energyPerMovement = Config.turtleEnergyPerMovement;
         if (turtle.isEnergyNeeded() && turtle.getEnergyLevel() < energyPerMovement) {
-            return TurtleCommandResult.failure("Out of fuel");
+            return TurtleCommandResult.failure(TurtleErrorCodes.NO_FUEL, "Out of fuel");
         }
 
         // Move
-        if (!turtle.teleportTo(level, newPosition)) return TurtleCommandResult.failure("Movement failed");
+        if (!turtle.teleportTo(level, newPosition)) return TurtleCommandResult.failure(TurtleErrorCodes.OBSTRUCTED, "Movement failed");
 
         // Consume fuel
         turtle.consumeEnergy(energyPerMovement);
@@ -75,18 +76,18 @@ public class TurtleMoveCommand implements TurtleCommand {
 
     private static TurtleCommandResult canEnter(TurtlePlayer turtlePlayer, ServerLevel world, BlockPos position) {
         if (world.isOutsideBuildHeight(position)) {
-            return TurtleCommandResult.failure(position.getY() < 0 ? "Too low to move" : "Too high to move");
+            return TurtleCommandResult.failure(TurtleErrorCodes.WORLD_LIMIT, position.getY() < 0 ? "Too low to move" : "Too high to move");
         }
-        if (!world.isInWorldBounds(position)) return TurtleCommandResult.failure("Cannot leave the world");
+        if (!world.isInWorldBounds(position)) return TurtleCommandResult.failure(TurtleErrorCodes.WORLD_LIMIT, "Cannot leave the world");
 
         // Check spawn protection
         if (turtlePlayer.isBlockProtected(world, position)) {
-            return TurtleCommandResult.failure("Cannot enter protected area");
+            return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot enter protected area");
         }
 
-        if (!world.isLoaded(position)) return TurtleCommandResult.failure("Cannot leave loaded world");
+        if (!world.isLoaded(position)) return TurtleCommandResult.failure(TurtleErrorCodes.WORLD_LIMIT, "Cannot leave loaded world");
         if (!world.getWorldBorder().isWithinBounds(position)) {
-            return TurtleCommandResult.failure("Cannot pass the world border");
+            return TurtleCommandResult.failure(TurtleErrorCodes.WORLD_LIMIT, "Cannot pass the world border");
         }
 
         return TurtleCommandResult.success();

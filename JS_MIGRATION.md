@@ -365,7 +365,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | `IArguments` methods (#82) | `FSAPI` 0 (19.3b), `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
 | Engine-coupled APIs | (done in 19.3b: `FSAPI` defines each operation once; the ROM's `fs` makes the `fooSync` and callback forms.) `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
 | Boot chain (layer 8) | `ComputerExecutor` reads `<biosDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
-| Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
+| Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 (done: model + TS backend, `common/build/types/js`) |
 | Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccpolyglot engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
 
 ### Order, parallelism, size
@@ -388,6 +388,7 @@ steps that depend on it start.
 | 19.6 Firmware, boot target, main language | 19.5 | 19.7 | L |
 | 19.7 Types and docs | 19.3b | 19.3c – 19.6 | M |
 | 19.8 Conformance suite | 19.5 (19.6 for the boot cases) | — | M |
+| 19.9 Types package for editors (user) | 19.7 | 19.4 – 19.8 | S |
 
 Critical path: 19.0a → 19.0b → 19.1 → 19.3a → 19.3b → 19.4 → 19.5 → 19.6 → 19.8, nine sessions; 19.2, 19.3c and 19.7
 run beside it. In all about twelve sessions. 19.0a and 19.0b go first because they rewrite paths that every other
@@ -576,7 +577,7 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [x] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `internal/events.emit` (`runtime.js`; rest of `ScriptValue`),
   `CommandAPI.list`, the peripheral path (`GenericMethod`, `PeripheralMethod`, `SaturatedMethod`) and the addon
   documentation in `core-api`. `GraalKernelModule` moves with 19.4 (`KernelAPI`).
-- [ ] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
+- [x] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
   programs, `internal/turtle_work`, the gametest programs and the docs (`man`, `JS_API_REDESIGN.md`) stop reading
   `.success`.
 - [x] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
@@ -615,6 +616,36 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
     union of a text and a bytes variant names `string` once. The `.d.ts`: `PipeHandle.write` has two overloads
     (`string`; `string | ArrayBufferView | ArrayBuffer`, as before); the rest unchanged.
   - `ScriptFunction` / `IArguments` Javadoc: the declared signature is how addons write functions.
+- Part B done 2026-12-10 (D9, decisions by the user, Q1–Q9):
+  - Turtle: `TurtleCommandResult` is `success(…)`, `nothing(value?, reason)` or `failure(code, message)`; the code-less
+    `failure()` only means "this upgrade cannot do this verb" (the tool command then tries the next one, else
+    `ERR_TURTLE_TOOL`). The codes are `TurtleErrorCodes` (core-api): `OBSTRUCTED`, `NO_FUEL`, `WORLD_LIMIT`,
+    `PROTECTED`, `UNBREAKABLE`, `TOOL`, `NO_SPACE`, `NO_RECIPE`, `NOT_FUEL`, `UPGRADE`, plus `INTERRUPTED` (a timed dig
+    stopped: the turtle moved, the block or item changed) and `BUSY` (the queue is full). `TurtleBrain` completes the
+    task with an `Outcome` or a `ScriptError`, which `TaskCompletion` throws. Moves, turns, equip, `refuel` and `craft`
+    return `true`; `refuel(0)` / `craft(0)` throw `NOT_FUEL` / `NO_RECIPE` (the ROM's `isFuel` in
+    `internal/turtle_work` tries `refuel(0)`; no `isFuel` API); `drop` / `suck` / `transferTo` the count moved (0:
+    nothing); `inspect` the block or `null`; `dig` / `attack` / `use` / `place` `false` for nothing to do. Placing a
+    block where it cannot go is `OBSTRUCTED`, an item that cannot be used there `false`.
+  - Slots and counts are constraints (`@IntegerValued @Range`, `ERR_OUT_OF_RANGE`): `TurtleAPI` (1–16, counts 0–64),
+    the crafting table, `AbstractInventoryMethods` (`@Range(min = 1)` plus the container's size checked by hand as an
+    `ArgumentError.range` with the bound), the equipment's inventory extras; the hand's `ticks` too. They are checked
+    for script calls only, not for direct Java calls.
+  - `pocket.equipBack` → `true`, throws `ERR_POCKET_NO_PLAYER` / `ERR_POCKET_UPGRADE`; `unequipBack` → `false` for
+    nothing to unequip. Speaker `playNote` / `playSound` / `playAudio` → `false` for too many notes, another sound, a
+    full buffer; a music disc is `ERR_INVALID_ARG_VALUE` (`audio.playNote` / `playSound` → whether every speaker
+    played). Printer `newPage` / `endPage` → `true`, throw `ERR_PRINTER_NO_INK` / `NO_PAPER` / `FULL` / `NO_PAGE` (also
+    the page methods without a page). Command block `runCommand` → `true`, throws `ERR_COMMAND_FAILED`.
+    `http.checkURL` → `true`, throws `ERR_INVALID_URL`. `Result` and `InspectResult` are removed from core-api.
+  - The 15 `@cc-r.return` of `TurtleAPI` that equal the declared type are gone (19.7), as are the `boolean` ones of
+    the pocket, speaker, printer and command block methods (`Outcome<Boolean>` is typed `boolean`); the turtle
+    commands, which return a `MethodResult`, keep theirs. A dig that removes part of a block (a cable and its modem,
+    whose break Fabric then cancels) counts as dug, not as `ERR_TURTLE_PROTECTED`.
+  - ROM: `internal/program.actionFailed(program, error)` reports a coded error as the program's failure (exit 1) and
+    rethrows any other; `internal/turtle_work` has `turtleErrorCode`, `isFuel`, `dropAll`; stripmine's simulated world
+    throws like the real turtle.
+  - Open (user): `commands.exec` still returns `{ success, output, affected }`. It should come back like Node's
+    (`stdout` / `stderr`), maybe with a `commands.spawn`; an issue is to be filed.
 - Accept (19.3 as a whole): #82's acceptance; `IArguments` only in justified places; behaviour and messages unchanged
   or more Node-like; the generated `.d.ts` unchanged or more precise; tests for the parsing and error paths.
 
@@ -670,12 +701,23 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### 19.7 — Types and docs
 
-- [ ] The tsdoclet builds a neutral type model (modules, functions with their declared signatures, records, events,
-  handles) from the Javadoc and the declarations of 19.3; TypeScript is its first backend.
-- [ ] The `@cc-r.*` tags become overrides of the TypeScript backend (documented as such; the hidden-tag list in
+- [x] The tsdoclet builds a neutral type model (modules, functions with their declared signatures, records, events,
+  handles) from the Javadoc and the declarations of 19.3; TypeScript is its first backend. Done 2026-12-10:
+  `dev.averagewebdev.ccpolyglot.doclet` (`ApiDoclet`, `ModelBuilder`, `ApiModel` & co.), the backend
+  `dev.averagewebdev.ccpolyglot.lang.js.types.TypeScriptBackend`; the project stays `projects/tsdoclet`.
+- [x] The `@cc-r.*` tags become overrides of the TypeScript backend (documented as such; the hidden-tag list in
   `cc-tweaked.java-convention.gradle.kts` stays); `@cc-r.params` / `@cc-r.overload` go where the declaration says
-  the same.
-- [ ] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model.
+  the same. None of today's 19 does: the fs overloads name hand-written types (`FsMkdirOptions`, `FsEncoding`) and
+  accept `null`, `readFile` / `readdir` / `stat` / `ReadHandle.read` return what their options choose,
+  `PeripheralAPI.call` / `getItemDetail` need them too. Rendering optional parameters as `?: T | null` (the
+  runtime's semantics) would let some go: open. 15 `@cc-r.return` in `TurtleAPI` equal the derived type (removed in
+  19.3c B).
+- [x] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model. The backend
+  writes the reference part (`man/lib/<native id>.md`: signatures and summaries); the ROM build inserts it into the
+  hand-written page (prose) before `## See also` (`ccPolyglot.manModules`: `commands`, `fs`, `pocket`, `redstone`,
+  `screen`, `system`, `turtle`; `peripheral` wraps its natives with other signatures and keeps its own text). The
+  output is checked in (`common/src/test/types/js`, `:common:checkTsTypes` / `:common:updateTsTypes`); no JSON export
+  of the model.
 - Risks: `.d.ts` drift; compare the generated files before / after (golden diff in the test).
 - Accept: the `.d.ts` unchanged or more precise; `generateTsTypes` still fails on `unknown`.
 
@@ -689,6 +731,27 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [ ] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
 - Accept: JS and the test runtime pass; the acceptance criterion of Phase 19 holds for the test runtime (it needed
   only a contract implementation, a binding, a registry entry and the suite; no type backend).
+
+### 19.9 — Types package for editors (user, 2026-12-10)
+
+Programs written outside the game (VS Code, WebStorm) should get type checks and the documentation of every function
+without copying `.d.ts` files: the types ship as an npm package, used like an `@types/…` package. The first slice
+of #48 (the CLI, the Babel preset and `deploy` stay there).
+
+- [ ] An npm package with the generated types (`build/types/js` from 19.7: modules, `/promises`, `EventMap`) and the
+  hand-written ROM types (`projects/core/src/ts/types/`), with `types` / `typesVersions` in its `package.json` so a
+  plain `npm i -D` makes `import fs from 'fs'`, `require('turtle')` and the globals typed; the JSDoc comments carry
+  the function documentation.
+- [ ] A `tsconfig` base in the package (or a sibling package) with the ROM's settings (`module: preserve`,
+  `esModuleInterop`, `lib` without DOM, the globals), so a project only `extends` it.
+- [ ] Built by Gradle from the 19.7 output (`npm pack` in the build, a test that type-checks a small example project
+  against the packed package); version = the mod version.
+- [ ] Published to the npm registry (user) from CI on release tags.
+- Open (ask the user when the step starts): the package and scope name (`@cc-polyglot/types`?), one package or types
+  + tsconfig, how the hardware-only modules (`turtle`, `pocket`, `commands`) are typed for a program that may run on
+  any device.
+- Accept: a fresh project with only the package installed type-checks the gametest programs' style of code and shows
+  the documentation on hover in VS Code.
 
 ### Left ready for Phase 20
 

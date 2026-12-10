@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
@@ -33,7 +34,7 @@ public class TurtleSuckCommand implements TurtleCommand {
         // Sucking nothing is easy
         if (quantity == 0) {
             turtle.playAnimation(TurtleAnimation.WAIT);
-            return TurtleCommandResult.success();
+            return TurtleCommandResult.success(new Object[]{ 0 });
         }
 
         // Get world direction from direction
@@ -51,11 +52,11 @@ public class TurtleSuckCommand implements TurtleCommand {
             // Take from inventory of thing in front
             var transferred = inventory.moveTo(TurtleUtil.getOffsetInventory(turtle), quantity);
             return switch (transferred) {
-                case ItemContainer.NO_SPACE -> TurtleCommandResult.failure("No space for items");
-                case ItemContainer.NO_ITEMS -> TurtleCommandResult.failure("No items to take");
+                case ItemContainer.NO_SPACE -> TurtleCommandResult.failure(TurtleErrorCodes.NO_SPACE, "No space for items");
+                case ItemContainer.NO_ITEMS -> TurtleCommandResult.nothing(0, "No items to take");
                 default -> {
                     turtle.playAnimation(TurtleAnimation.WAIT);
-                    yield TurtleCommandResult.success();
+                    yield TurtleCommandResult.success(new Object[]{ transferred });
                 }
             };
         } else {
@@ -65,7 +66,7 @@ public class TurtleSuckCommand implements TurtleCommand {
                 blockPosition.getX() + 1.0, blockPosition.getY() + 1.0, blockPosition.getZ() + 1.0
             );
             var list = world.getEntitiesOfClass(ItemEntity.class, aabb, EntitySelector.ENTITY_STILL_ALIVE);
-            if (list.isEmpty()) return TurtleCommandResult.failure("No items to take");
+            if (list.isEmpty()) return TurtleCommandResult.nothing(0, "No items to take");
 
             for (var entity : list) {
                 // Suck up the item
@@ -99,12 +100,12 @@ public class TurtleSuckCommand implements TurtleCommand {
                     // Play fx
                     world.globalLevelEvent(LevelEvent.SOUND_DISPENSER_DISPENSE, turtlePosition, 0);
                     turtle.playAnimation(TurtleAnimation.WAIT);
-                    return TurtleCommandResult.success();
+                    return TurtleCommandResult.success(new Object[]{ oldCount - remainder.getCount() });
                 }
             }
 
 
-            return TurtleCommandResult.failure("No space for items");
+            return TurtleCommandResult.failure(TurtleErrorCodes.NO_SPACE, "No space for items");
         }
     }
 }

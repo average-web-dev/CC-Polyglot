@@ -53,7 +53,7 @@ The first version of CC: Polyglot under its own name (#76).
   (keys, loot seeds, `minecraft:custom_data`, the data of what an item places) are never shown. Servers can turn it off
   (`item_components`).
 - **`turtle.dig` only breaks blocks (#81):** tilling with a hoe, making a path with a shovel and stripping a log with
-  an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click, `{ success, reason? }`).
+  an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click).
   Scripts that tilled with `dig` must call `use`.
 - **Digging takes time (#81):** a turtle breaks a block in 3/4 of the time a player with the same tool would need
   (Efficiency counts): a diamond pickaxe breaks stone in 5 ticks and obsidian in 141. A dig no longer waits for the
@@ -89,6 +89,25 @@ The first version of CC: Polyglot under its own name (#76).
   ignored or taken as they were. An unknown encoding is `ERR_INVALID_ARG_VALUE` ("The argument 'encoding' is invalid
   encoding. Received 'utf32'", was `ERR_UNKNOWN_ENCODING`), an unknown write flag "The argument 'flags' is invalid".
   `fs.realpath` / `realpathSync` check their options argument (an encoding or `{ encoding }`).
+- **Turtle actions return values or throw (D9, 19.3c):** turtle actions no longer return `{ success, reason? }`. When
+  there is nothing to do they return a value: `dig`, `attack`, `use` and `place` `true` or `false`, `drop`, `suck` and
+  `transferTo` the number of items moved, `inspect` the block or `null`; moves, turns, `equipLeft` / `equipRight`,
+  `refuel` and `craft` return `true`. When the world refuses an action, it throws an `Error` with CC's message and a
+  `code` (`ERR_TURTLE_OBSTRUCTED`, `ERR_TURTLE_NO_FUEL`, `ERR_TURTLE_WORLD_LIMIT`, `ERR_TURTLE_PROTECTED`,
+  `ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_TOOL`, `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_NO_RECIPE`, `ERR_TURTLE_NOT_FUEL`,
+  `ERR_TURTLE_UPGRADE`, `ERR_TURTLE_INTERRUPTED`, `ERR_TURTLE_BUSY`); the promise forms reject with it. Slots and
+  item counts out of range are `ERR_OUT_OF_RANGE` (`RangeError`), also the slots of inventories (`getItemDetail`,
+  `getItemLimit`, `pushItems`, `pullItems`), where they said "Slot out of range" before. Addons' turtle commands say
+  which outcome they had: `TurtleCommandResult.nothing(reason)` or `failure(code, message)`.
+- **Pocket computers and peripherals return values or throw (D9, 19.3c):** the rest of the `{ success, reason? }`
+  results are gone too. `pocket.equipBack()` returns `true` and throws `ERR_POCKET_NO_PLAYER` /
+  `ERR_POCKET_UPGRADE`, `unequipBack()` returns `false` when there is nothing to unequip. The speaker's `playNote`,
+  `playSound` and `playAudio` (and `audio.playNote` / `playSound`) return `false` when they play nothing (too many
+  notes, another sound playing, a full buffer); a music disc is `ERR_INVALID_ARG_VALUE`. The printer's `newPage` /
+  `endPage` return `true` and throw `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER`, `ERR_PRINTER_FULL` or
+  `ERR_PRINTER_NO_PAGE` (also the page methods without a page). The command block's `runCommand` throws
+  `ERR_COMMAND_FAILED`, `http.checkURL` `ERR_INVALID_URL`. Addons: `Result` and `InspectResult` are removed from the
+  API; actions return `Outcome<T>`.
 - **Turtle equipment (#81, #86):** any item that holds items, fluids or energy (a shulker box, the new fluid tank,
   another mod's battery or tank, also from a stack: the turtle takes one) can be equipped on a turtle. It is a `turtle_equipment` device
   with the `inventory`, `fluid_storage` and `energy_storage` methods for what it holds, plus methods for the turtle:

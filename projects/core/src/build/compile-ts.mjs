@@ -25,7 +25,11 @@
 //
 // Two more `ccPolyglot` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
-// (paths below `rootDir`) copies those files or directories unchanged to `outDir`.
+// (paths below `rootDir`) copies those files or directories unchanged to `outDir`. `manModules`
+// (`{ "references": <dir>, "pages": { <page below rootDir>: <native module id> } }`) completes the hand-written man
+// pages of ROM modules among the assets: each named page gets the reference part generated from its native module's
+// declarations (`<references>/<id>.md`, written by :common:generateTsTypes), before its `## See also` section if it
+// has one, else at its end.
 //
 // Usage: npx tsx src/build/compile-ts.mjs --project <tsconfig.json>
 
@@ -251,15 +255,30 @@ async function main() {
     if (Array.isArray(ccPolyglot.assets)) {
         const rootDir = options.rootDir ?? path.dirname(process.argv[projectIndex + 1]);
         const outDir = options.outDir ?? rootDir;
+        const manPages = manModulePages(ccPolyglot.manModules, path.dirname(path.resolve(process.argv[projectIndex + 1])));
         const copy = (from) => {
             const stat = fs.statSync(from);
             if (stat.isDirectory()) {
                 for (const name of fs.readdirSync(from)) copy(path.join(from, name));
-            } else {
-                extraOutputs.push([path.join(outDir, path.relative(rootDir, from)), fs.readFileSync(from)]);
+                return;
             }
+            const relative = path.relative(rootDir, from).split(path.sep).join("/");
+            let contents = fs.readFileSync(from);
+            const reference = manPages.get(relative);
+            if (reference !== undefined) {
+                manPages.delete(relative);
+                if (!fs.existsSync(reference)) {
+                    diagnostics.push(error(undefined, undefined, `manModules: no generated reference ${reference} for ${relative}`));
+                } else {
+                    contents = withReference(contents.toString("utf8"), fs.readFileSync(reference, "utf8"));
+                }
+            }
+            extraOutputs.push([path.join(outDir, relative), contents]);
         };
         for (const asset of ccPolyglot.assets) copy(path.join(rootDir, asset));
+        for (const page of manPages.keys()) {
+            diagnostics.push(error(undefined, undefined, `manModules: the page ${page} is not among the assets`));
+        }
     }
 
     const result = await babelResult;
@@ -279,6 +298,38 @@ async function main() {
         }
     }
     process.exit(failed ? 1 : 0);
+}
+
+/**
+ * The pages of `ccPolyglot.manModules`: page (below `rootDir`, `/`-separated) → the path of its generated reference.
+ *
+ * @param {unknown} manModules The option's value.
+ * @param {string} configDir The tsconfig's directory, which `references` is relative to.
+ * @returns {Map<string, string>}
+ */
+function manModulePages(manModules, configDir) {
+    const pages = new Map();
+    if (manModules === undefined) return pages;
+    if (typeof manModules?.references !== "string" || typeof manModules?.pages !== "object") {
+        throw new Error("ccPolyglot.manModules needs { references: <dir>, pages: { <page>: <module id> } }");
+    }
+    for (const [page, id] of Object.entries(manModules.pages)) {
+        pages.set(page, path.join(configDir, manModules.references, `${id}.md`));
+    }
+    return pages;
+}
+
+/**
+ * A hand-written man page with the generated reference part: before its `## See also` section, else at the end.
+ *
+ * @param {string} page The hand-written Markdown.
+ * @param {string} reference The generated Markdown.
+ * @returns {string}
+ */
+function withReference(page, reference) {
+    const seeAlso = /^## See also\s*$/m.exec(page);
+    if (seeAlso === null) return page.trimEnd() + "\n\n" + reference.trimEnd() + "\n";
+    return page.slice(0, seeAlso.index).trimEnd() + "\n\n" + reference.trimEnd() + "\n\n" + page.slice(seeAlso.index);
 }
 
 /**

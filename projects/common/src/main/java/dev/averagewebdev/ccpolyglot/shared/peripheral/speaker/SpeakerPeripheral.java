@@ -9,7 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
@@ -196,8 +196,8 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * number of clicks on a note block. For reference, 0, 12, and 24 map to F#,
      * and 6 and 18 map to C.
      * <p>
-     * A maximum of 8 notes can be played in a single tick. If this limit is hit, this function fails with
-     * {@code "Too many notes"}.
+     * A maximum of 8 notes can be played in a single tick. If this limit is hit, nothing is played and this function
+     * returns {@code false}.
      * <p>
      * ### Valid instruments
      * The speaker supports [all of Minecraft's noteblock instruments](https://minecraft.wiki/w/Note_Block#Instruments).
@@ -211,11 +211,11 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * @param instrumentA The instrument to use to play this note.
      * @param volumeA     The volume to play the note at, from 0.0 to 3.0. Defaults to 1.0.
      * @param pitchA      The pitch to play the note at in semitones, from 0 to 24. Defaults to 12.
-     * @return Whether the note could be played, or why not.
+     * @return Whether the note could be played: {@code false} if too many notes were played this tick.
      * @throws ScriptException If the instrument doesn't exist.
      */
     @ScriptFunction
-    public final Result playNote(
+    public final Outcome<Boolean> playNote(
         IContext context, String instrumentA, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
     ) throws ScriptException {
         var volume = (float) clampVolume(volumeA.orElse(1.0));
@@ -233,10 +233,10 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         if (instrument == null) throw new ScriptException("Invalid instrument, \"" + instrumentA + "\"!");
 
         synchronized (pendingNotes) {
-            if (pendingNotes.size() >= Config.maxNotesPerTick) return Result.fail("Too many notes");
+            if (pendingNotes.size() >= Config.maxNotesPerTick) return Outcome.nothing(false, "Too many notes");
             pendingNotes.add(new PendingSound<>(instrument.getSoundEvent(), volume, (float) Math.pow(2.0, (pitch - 12.0) / 12.0)));
         }
-        return Result.succeed();
+        return Outcome.done(true);
     }
 
     /**
@@ -245,24 +245,26 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * This takes the name of a [vanilla Minecraft](https://minecraft.wiki/w/Sounds.json) or modded sound, such as
      * {@code "minecraft:block.note_block.harp"}, as well as an optional volume and pitch.
      * <p>
-     * Only one sound can be played at once. This function fails if another sound was started this tick, or if some
-     * {@link #playAudio audio} is still playing. Music discs cannot be played.
+     * Only one sound can be played at once. This function returns {@code false} if another sound was started this tick,
+     * or if some {@link #playAudio audio} is still playing. Music discs cannot be played.
      *
      * @param context The script context
      * @param name    The name of the sound to play.
      * @param volumeA The volume to play the sound at, from 0.0 to 3.0. Defaults to 1.0.
      * @param pitchA  The speed to play the sound at, from 0.5 to 2.0. Defaults to 1.0.
-     * @return Whether the sound could be played, or why not.
-     * @throws ScriptException If the sound name was invalid.
+     * @return Whether the sound could be played: {@code false} if another sound is already playing.
+     * @throws ScriptException If the sound name was invalid, or names a music disc.
      * @cc.usage Play a creeper hiss with the speaker.
      *
      * <pre data-peripheral="speaker">{@code
-     * local speaker = peripheral.find("speaker")
-     * speaker.playSound("entity.creeper.primed")
+     * import peripheral from 'peripheral';
+     *
+     * const [speaker] = peripheral.find('speaker');
+     * speaker.playSound('entity.creeper.primed');
      * }</pre>
      */
     @ScriptFunction
-    public final Result playSound(
+    public final Outcome<Boolean> playSound(
         IContext context, @MaxLength(MAX_SOUND_LENGTH) String name, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
     ) throws ScriptException {
         var volume = (float) clampVolume(volumeA.orElse(1.0));
@@ -276,16 +278,16 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         // TODO: Build a set of sound events at server startup, and cache this.
         var level = getLevel();
         if (soundEvent != null && level.registryAccess().registryOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
-            return Result.fail("Cannot play music discs");
+            throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "cannot be a music disc");
         }
 
         synchronized (lock) {
             if (pendingSound != null || (dfpwmState != null && dfpwmState.isPlaying())) {
-                return Result.fail("Another sound is already playing");
+                return Outcome.nothing(false, "Another sound is already playing");
             }
             dfpwmState = null;
             pendingSound = new PendingSound<>(identifier, volume, pitch);
-            return Result.succeed();
+            return Outcome.done(true);
         }
     }
 
@@ -294,7 +296,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * <p>
      * This accepts audio samples as amplitudes between -128 and 127: an {@code Int8Array} (or other binary data, whose
      * bytes are taken as signed samples) or an array of numbers. These are stored in an internal buffer
-     * and played back at 48kHz. If this buffer is full, this function fails with {@code "Audio buffer is full"}.
+     * and played back at 48kHz. If this buffer is full, this function returns {@code false}.
      * Programs should wait for a {@code speaker_audio_empty} event before trying to play audio again.
      * <p>
      * The speaker only buffers a single call to {@link #playAudio} at once. This means if you try to play a small
@@ -331,7 +333,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * for (let i = 0; i < data.length; i += 16 * 1024) {
      *     const buffer = decoder.decode(data.subarray(i, i + 16 * 1024));
      *     // Wait until the speaker has room for more audio.
-     *     while (!speaker.playAudio(buffer).success) system.sleep(1);
+     *     while (!speaker.playAudio(buffer)) system.sleep(1);
      * }
      * }</pre>
      * @cc.see audio/dfpwm Provides utilities for decoding DFPWM audio files into a format which can be played by
@@ -339,7 +341,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * @cc.see speaker_audio For a more complete introduction to the {@link #playAudio} function.
      */
     @ScriptFunction
-    public final Result playAudio(IContext context, Object audio, @Range Optional<Double> volume) throws ScriptException {
+    public final Outcome<Boolean> playAudio(IContext context, Object audio, @Range Optional<Double> volume) throws ScriptException {
 
         int length;
         DfpwmState.Samples samples;
@@ -370,7 +372,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
             pendingSound = null;
         }
 
-        return state.pushBuffer(samples, length, volume) ? Result.succeed() : Result.fail("Audio buffer is full");
+        return state.pushBuffer(samples, length, volume) ? Outcome.done(true) : Outcome.nothing(false, "Audio buffer is full");
     }
 
     /**

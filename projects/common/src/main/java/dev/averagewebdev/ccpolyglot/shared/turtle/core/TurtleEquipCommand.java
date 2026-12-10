@@ -26,7 +26,7 @@ public class TurtleEquipCommand implements TurtleCommand {
         var selectedStack = turtle.getInventory().getItem(turtle.getSelectedSlot());
         if (!selectedStack.isEmpty()) {
             newUpgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), selectedStack);
-            if (newUpgrade == null) return TurtleCommandResult.failure("Not a valid upgrade");
+            if (newUpgrade == null) return TurtleCommandResult.failure(TurtleErrorCodes.UPGRADE, "Not a valid upgrade");
         } else {
             newUpgrade = null;
         }

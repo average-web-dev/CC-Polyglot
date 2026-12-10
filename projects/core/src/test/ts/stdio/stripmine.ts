@@ -192,57 +192,58 @@ class World {
 
     turtle(): TurtleModule {
         let w = this;
-        let ok = { success: true } as const;
-        let no = (reason: string) => ({ success: false, reason }) as const;
+        // A failure in the world (D9): an Error with the code, as the native turtle throws it.
+        let fail = (code: string, message: string): never => { throw Object.assign(new Error(message), { code }); };
         let solid = (name: string | undefined) => name !== undefined && !BLOCKS[name].fluid;
         let moveTo = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let [x, y, z] = w.target(dir);
-            if (solid(w.get(x, y, z))) return no('Movement obstructed');
-            if (w.energy < 1) return no('Out of fuel');
+            if (solid(w.get(x, y, z))) return fail('ERR_TURTLE_OBSTRUCTED', 'Movement obstructed');
+            if (w.energy < 1) return fail('ERR_TURTLE_NO_FUEL', 'Out of fuel');
             w.energy--;
             w.set(x, y, z, null);
             w.pos = { x, y, z };
-            return ok;
+            return true;
         });
         let dig = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let [x, y, z] = w.target(dir);
             let name = w.get(x, y, z);
-            if (!solid(name)) return no('Nothing to dig here');
-            if (BLOCKS[name!].unbreakable) return no('Cannot break unbreakable block');
+            if (!solid(name)) return false;
+            if (BLOCKS[name!].unbreakable) return fail('ERR_TURTLE_UNBREAKABLE', 'Cannot break unbreakable block');
             w.set(x, y, z, null);
             if (BLOCKS[name!].drop) w.store(BLOCKS[name!].drop!);
-            return ok;
+            return true;
         });
-        let inspect = (dir: 'f' | 'u' | 'd'): InspectResult => {
+        let inspect = (dir: 'f' | 'u' | 'd'): BlockDetail | null => {
             let name = w.get(...w.target(dir));
-            if (name === undefined) return { success: false, reason: 'No block to inspect' };
+            if (name === undefined) return null;
             let block: Block = {
                 name, state: BLOCKS[name].fluid ? { level: 0 } : {},
                 tags: tagSet(BLOCKS[name].tags),
             };
-            return { success: true, data: block as BlockDetail };
+            return block as BlockDetail;
         };
         let place = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let [x, y, z] = w.target(dir);
             let stack = w.slots[w.selected - 1];
             let name = w.get(x, y, z);
-            if (stack === null || solid(name)) return no('Cannot place block here');
+            if (stack === null) return false;
+            if (solid(name)) return fail('ERR_TURTLE_OBSTRUCTED', 'Cannot place block here');
             if (stack.name === 'minecraft:bucket') {
-                if (name !== 'minecraft:lava') return no('Cannot place item here');
+                if (name !== 'minecraft:lava') return false;
                 w.set(x, y, z, null);
                 stack.name = 'minecraft:lava_bucket';
-                return ok;
+                return true;
             }
             w.set(x, y, z, stack.name);
             if (--stack.count === 0) w.slots[w.selected - 1] = null;
-            return ok;
+            return true;
         });
         let drop = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let stack = w.slots[w.selected - 1];
-            if (stack === null) return no('No items to drop');
+            if (stack === null) return 0;
             let [x, y, z] = w.target(dir);
             if (w.get(x, y, z) === 'minecraft:chest') {
-                if (w.chestFull) return no('No space for items');
+                if (w.chestFull) return fail('ERR_TURTLE_NO_SPACE', 'No space for items');
                 let existing = w.chest.find((s) => s.name === stack!.name);
                 if (existing) existing.count += stack.count;
                 else w.chest.push({ ...stack });
@@ -250,7 +251,7 @@ class World {
                 w.dropped.set(stack.name, (w.dropped.get(stack.name) ?? 0) + stack.count);
             }
             w.slots[w.selected - 1] = null;
-            return ok;
+            return stack.count;
         });
         let detail = (stack: Stack | null, detailed: boolean) => {
             if (stack === null) return null;
@@ -263,12 +264,12 @@ class World {
             w.slots[w.selected - 1] = w[side];
             w[side] = stack;
             w.equips++;
-            return ok;
+            return true;
         });
         let turn = (right: boolean) => w.act(() => {
             let { x, z } = w.facing;
             w.facing = right ? { x: -z, z: x } : { x: z, z: -x };
-            return ok;
+            return true;
         });
         let api = {
             isEnergyNeeded: () => true,
@@ -277,13 +278,13 @@ class World {
             getEnergyPerMovement: () => 1,
             refuel: (count = 64) => w.act(() => {
                 let stack = w.slots[w.selected - 1];
-                if (stack === null || FUEL[stack.name] === undefined) return no('Items not combustible');
+                if (stack === null || FUEL[stack.name] === undefined) return fail('ERR_TURTLE_NOT_FUEL', 'Items not combustible');
                 let n = Math.min(count, stack.count);
                 w.energy += n * FUEL[stack.name];
                 stack.count -= n;
                 if (stack.count === 0) w.slots[w.selected - 1] = null;
                 if (stack.name === 'minecraft:lava_bucket' && n > 0) w.store('minecraft:bucket');
-                return ok;
+                return true;
             }),
             turnLeft: () => turn(false),
             turnRight: () => turn(true),
@@ -295,8 +296,7 @@ class World {
             inspect: () => inspect('f'), inspectUp: () => inspect('u'), inspectDown: () => inspect('d'),
             place: () => place('f'), placeUp: () => place('u'), placeDown: () => place('d'),
             drop: () => drop('f'),
-            attack: () => no('Nothing to attack here'), attackUp: () => no('Nothing to attack here'),
-            attackDown: () => no('Nothing to attack here'),
+            attack: () => false, attackUp: () => false, attackDown: () => false,
             select: (slot: number) => { w.selected = slot; },
             getSelectedSlot: () => w.selected,
             getItemCount: (slot = w.selected) => w.slots[slot - 1]?.count ?? 0,
@@ -313,15 +313,15 @@ class World {
             equipRight: () => equip('right'),
             transferTo: (slot: number, count = 64) => w.act(() => {
                 let from = w.slots[w.selected - 1];
-                if (from === null) return ok;
+                if (from === null) return 0;
                 let to = w.slots[slot - 1];
-                if (to !== null && to.name !== from.name) return no('Not the same item');
+                if (to !== null && to.name !== from.name) return fail('ERR_TURTLE_NO_SPACE', 'No space for items');
                 let n = Math.min(count, from.count, MAX_STACK(from.name) - (to?.count ?? 0));
                 if (to === null) w.slots[slot - 1] = { name: from.name, count: n };
                 else to.count += n;
                 from.count -= n;
                 if (from.count === 0) w.slots[w.selected - 1] = null;
-                return ok;
+                return n;
             }),
         };
         return api as unknown as TurtleModule;
