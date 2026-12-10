@@ -28,6 +28,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
@@ -455,7 +456,6 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     /** Push energy out of every side with a discharge rate into the neighbouring block, up to that side's FE/t. */
     private void pushEnergy(Level world) {
-        if (!isEnergyNeeded()) return;
         var facing = getDirection();
         var pos = getPosition();
         for (var side : ComputerSide.values()) {
@@ -466,7 +466,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             var handle = PlatformHelper.get().getEnergyStorage(world, pos.relative(dir), dir.getOpposite());
             if (handle == null) continue;
             var moved = handle.receiveEnergy(available, false);
-            if (moved > 0) consumeEnergy(moved);
+            if (moved > 0) TurtleUtil.withdrawEnergy(this, Math.min(moved, available));
         }
     }
 

@@ -1846,8 +1846,9 @@ class Turtle_Test {
     }
 
     /**
-     * When turtles don't need fuel, they never exchange energy with their neighbours, as their energy is never
-     * consumed.
+     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, and what
+     * leaves a turtle is taken from its energy, so a turtle is no source of free energy. In a batch of its own, as the
+     * option applies to every turtle.
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
      */
@@ -1855,19 +1856,23 @@ class Turtle_Test {
     fun Energy_no_fuel(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             helper.overrideConfig(Config::turtlesNeedFuel, false)
+            // The neighbour may be pulled from (absorbEnergy), but does not push into the test turtle on its own.
+            helper.getTestTurtle().setChargeRate(ComputerSide.FRONT, 0)
             helper.getNeighbourTurtle().setDischargeRate(ComputerSide.BACK, 1000)
         }
         thenOnComputer {
             assertFalse(turtle.isEnergyNeeded)
-            assertEquals(0, transferEnergy(ComputerSide.FRONT, 100), "transferEnergy moves nothing")
-            assertEquals(0, absorbEnergy(ComputerSide.FRONT, 100), "absorbEnergy moves nothing")
-
-            setDischargeRate(ComputerSide.FRONT, 1000)
-            sleep(200.milliseconds)
+            assertEquals(100, transferEnergy(ComputerSide.FRONT, 100), "transferEnergy moves energy")
+            assertEquals(50, absorbEnergy(ComputerSide.FRONT, 50), "absorbEnergy moves energy")
+            assertEquals(950, turtle.energy, "The transfers changed the turtle's energy")
         }
         thenExecute {
-            assertEquals(1000, helper.getTestTurtle().energyLevel, "Turtle neither pushed nor received energy")
-            assertEquals(1000, helper.getNeighbourTurtle().energyLevel, "Neighbour neither pushed nor received energy")
+            assertEquals(950, helper.getTestTurtle().energyLevel)
+            assertEquals(1050, helper.getNeighbourTurtle().energyLevel, "The energy arrived in the neighbour")
+        }
+        thenOnComputer {
+            turtle.up().awaitValue().assertResult(true, message = "Turtle moved up")
+            assertEquals(950, turtle.energy, "Moving is free")
         }
     }
 

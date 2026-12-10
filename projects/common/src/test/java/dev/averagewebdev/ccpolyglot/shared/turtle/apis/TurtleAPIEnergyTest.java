@@ -72,12 +72,13 @@ public class TurtleAPIEnergyTest {
     }
 
     @Test
-    public void transferDoesNothingWithoutFuelRequirement() {
+    public void transferDrainsEnergyWithoutFuelRequirement() {
         Config.turtlesNeedFuel = false;
         turtle.energy = 80;
+        assertEquals(80, api.transferEnergy(ComputerSide.FRONT, 80));
         for (var i = 0; i < 10; i++) assertEquals(0, api.transferEnergy(ComputerSide.FRONT, 80));
-        assertEquals(80, turtle.energy);
-        assertEquals(0, neighbour.stored);
+        assertEquals(0, turtle.energy);
+        assertEquals(80, neighbour.stored);
     }
 
     @Test
@@ -130,12 +131,12 @@ public class TurtleAPIEnergyTest {
     }
 
     @Test
-    public void absorbDoesNothingWithoutFuelRequirement() {
+    public void absorbMovesEnergyWithoutFuelRequirement() {
         Config.turtlesNeedFuel = false;
         neighbour.stored = 500;
-        assertEquals(0, api.absorbEnergy(ComputerSide.BACK, 200));
-        assertEquals(0, turtle.energy);
-        assertEquals(500, neighbour.stored);
+        assertEquals(200, api.absorbEnergy(ComputerSide.BACK, 200));
+        assertEquals(200, turtle.energy);
+        assertEquals(300, neighbour.stored);
     }
 
     @Test
@@ -167,6 +168,10 @@ public class TurtleAPIEnergyTest {
                     case "isEnergyNeeded" -> Config.turtlesNeedFuel;
                     case "getEnergyLevel" -> energy;
                     case "getEnergyCapacity" -> CAPACITY;
+                    case "setEnergyLevel" -> {
+                        energy = Math.min((Integer) args[0], CAPACITY);
+                        yield null;
+                    }
                     case "consumeEnergy" -> consume((Integer) args[0]);
                     case "addEnergy" -> {
                         energy = Math.min(energy + Math.max((Integer) args[0], 0), CAPACITY);

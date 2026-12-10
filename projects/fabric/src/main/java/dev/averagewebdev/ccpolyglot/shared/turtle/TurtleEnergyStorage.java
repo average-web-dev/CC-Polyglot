@@ -32,7 +32,7 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
     }
 
     /**
-     * FE/t this face accepts, capped by the server max; a turtle which doesn't need energy accepts none.
+     * FE/t this face accepts, capped by the server max.
      * <p>
      * A {@code null} (unsided) query has no turtle-relative side whose charge rate could apply, so it may charge at the
      * server-configured {@code turtleMaxChargeRate}. This is deliberate: it lets mods which query the capability
@@ -40,14 +40,13 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
      * never allowed (see {@link #dischargeRate()}). Both platform implementations behave identically.
      */
     private int chargeRate() {
-        if (!turtle.isEnergyNeeded()) return 0;
         var requested = side == null ? Integer.MAX_VALUE : turtle.getChargeRate(DirectionUtil.toLocal(turtle.getDirection(), side));
         return Math.min(requested, Config.turtleMaxChargeRate);
     }
 
-    /** FE/t this face emits when pulled. A {@code null} (unsided) query, or a turtle without fuel, emits none. */
+    /** FE/t this face emits when pulled. A {@code null} (unsided) query emits none. */
     private int dischargeRate() {
-        if (!turtle.isEnergyNeeded() || side == null) return 0;
+        if (side == null) return 0;
         return Math.min(turtle.getDischargeRate(DirectionUtil.toLocal(turtle.getDirection(), side)), Config.turtleMaxDischargeRate);
     }
 
@@ -65,7 +64,7 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
         var extracted = Math.min(Math.min(maxAmount, dischargeRate()), (long) turtle.getEnergyLevel());
         if (extracted <= 0) return 0;
         updateSnapshots(transaction);
-        turtle.consumeEnergy((int) extracted);
+        TurtleUtil.withdrawEnergy(turtle, (int) extracted);
         return extracted;
     }
 

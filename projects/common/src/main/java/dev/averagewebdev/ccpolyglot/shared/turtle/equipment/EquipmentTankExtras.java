@@ -181,7 +181,7 @@ public final class EquipmentTankExtras {
         if (energyPerBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
 
         var space = item.turtle().getEnergyCapacity() - item.turtle().getEnergyLevel();
-        if (!item.turtle().isEnergyNeeded() || space <= 0) return 0;
+        if (space <= 0) return 0;
 
         var wanted = Math.min(max, (long) Math.ceil(space * (double) FluidContainer.BUCKET / energyPerBucket));
         var burnt = tank.extract(contents.fluid(), wanted, false);

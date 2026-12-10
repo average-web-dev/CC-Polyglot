@@ -108,7 +108,6 @@ export function main(argv: string[]): void {
     if (!all && amount !== undefined && count === undefined) return command.fail(`${amount}: Not a count`);
     let turtle = requireTurtle('refuel');
     if (turtle === undefined) return;
-    if (!turtle.isEnergyNeeded()) return void console.log('Turtle does not need fuel');
     let capacity = turtle.getEnergyCapacity();
     if (until !== undefined && until > capacity) return fail('refuel', `${until}: More than the capacity (${capacity})`);
 
