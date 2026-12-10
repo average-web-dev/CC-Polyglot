@@ -160,7 +160,9 @@ export function mouseReportAt(data: string, i: number, report?: (mouse: MouseRep
         let code = data.charCodeAt(i + 3) - 32;
         if (report !== undefined) {
             report({
-                code, x: data.charCodeAt(i + 4) - 32, y: data.charCodeAt(i + 5) - 32, release: (code & 3) === 3,
+                // Button 3 is a release, or with the motion bit a move without a button.
+                code, x: data.charCodeAt(i + 4) - 32, y: data.charCodeAt(i + 5) - 32,
+                release: (code & 3) === 3 && (code & MOUSE_MOTION) === 0,
                 sgr: false,
             });
         }

@@ -202,6 +202,32 @@ class ScreenTest {
     }
 
     @Test
+    void mouse_moves_only_with_any_event_tracking() {
+        screen.activate();
+        var console = screen.consoles().get(0);
+        console.tty().setRaw(true);
+        console.tty().stdout().write("\u001b[?1002;1006h");
+        screen.mouse(InputEncoder.Mouse.MOVE, 0, 6, 9); // 1002 reports no moves
+        console.tty().stdout().write("\u001b[?1003;1016h");
+        screen.mouse(InputEncoder.Mouse.MOVE, 0, 6, 9);
+        screen.mouse(InputEncoder.Mouse.MOVE, 0, 6, 9);
+        screen.mouse(InputEncoder.Mouse.MOVE, 0, 7, 9);
+        assertEquals("\u001b[<35;7;10M\u001b[<35;8;10M", readAll(console.tty().stdin()), "one report per pixel");
+    }
+
+    @Test
+    void mouse_motion_is_shown_with_the_console() {
+        screen.activate();
+        screen.consoles().get(1).tty().stdout().write("\u001b[?1003h");
+        assertFalse(display.getMouseMotion(), "console 1 is not shown");
+        assertTrue(screen.show(1));
+        assertTrue(display.getMouseMotion());
+        assertTrue(display.getMouseReporting());
+        assertTrue(screen.show(0));
+        assertFalse(display.getMouseMotion());
+    }
+
+    @Test
     void reset_recreates_and_deactivates() {
         screen.activate();
         var before = screen.consoles().get(0);

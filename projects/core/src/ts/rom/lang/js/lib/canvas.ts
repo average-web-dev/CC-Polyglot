@@ -20,7 +20,7 @@
 //   canvas.on('mouse', (e) => { if (e.action === 'press') canvas.setPixel(e.x, e.y, ColorIndex.RED); });
 //
 // A 'mouse' listener turns mouse reports in pixels on (raw mode, CSI.mouse(true, { pixels: true })) until the last one
-// is removed or the canvas closed.
+// is removed or the canvas closed; a 'mousemove' listener also motion without a button (mode 1003).
 
 import { Color, type ColorLike } from '/rom/lang/js/lib/color';
 import { CSI } from '/rom/lang/js/lib/internal/csi';
@@ -37,6 +37,8 @@ export const CHAR_HEIGHT = 9;
 const PALETTE_SIZE = 16;
 const RESIZE = 'resize';
 const MOUSE = 'mouse';
+const MOUSE_MOVE = 'mousemove';
+const MOVE = 'move';
 
 /** A colour to draw with: a palette index (ColorIndex, 0–15), or an RGB colour that becomes the nearest index. */
 export type CanvasColor = number | Exclude<ColorLike, number>;
@@ -93,8 +95,10 @@ export class Canvas extends EventEmitter {
     readonly #onResize = (): void => this.#resized();
     readonly #onExit = (): void => this.close();
     readonly #input: TtyReadStream;
-    // Whether the mouse is on for 'mouse' listeners, and whether the input was in raw mode before.
+    // Whether the mouse is on for 'mouse' / 'mousemove' listeners (and with moves), and whether the input was in raw
+    // mode before.
     #mouse = false;
+    #mouseMove = false;
     #wasRaw = false;
     readonly #onMouse = (event: TtyMouseInput): void => this.#mouseInput(event);
 
@@ -112,11 +116,12 @@ export class Canvas extends EventEmitter {
         this.#resize();
         output.on(RESIZE, this.#onResize);
         process.on('exit', this.#onExit);
+        // 'newListener' comes before the listener is added, 'removeListener' after it was removed.
         this.on('newListener', (event: string | symbol) => {
-            if (event === MOUSE) this.#startMouse();
+            if (event === MOUSE || event === MOUSE_MOVE) this.#updateMouse(event);
         });
         this.on('removeListener', (event: string | symbol) => {
-            if (event === MOUSE && this.listenerCount(MOUSE) === 0) this.#stopMouse();
+            if (event === MOUSE || event === MOUSE_MOVE) this.#updateMouse();
         });
     }
 
@@ -372,25 +377,37 @@ export class Canvas extends EventEmitter {
         this.#framebuffer.close();
     }
 
-    #startMouse(): void {
-        if (this.#mouse || this.#closed) return;
-        let input = this.#input;
-        if (input.isTTY !== true) {
-            let error = new Error('ENOTTY: canvas mouse events need a TTY as input; this input is not one') as Error
-                & { code: string };
-            error.code = 'ENOTTY';
-            throw error;
+    /** Switch the mouse reports on, over to moves and back, or off, as the listeners need (`adding`: one comes). */
+    #updateMouse(adding?: string): void {
+        if (this.#closed) return;
+        let move = adding === MOUSE_MOVE || this.listenerCount(MOUSE_MOVE) > 0;
+        let on = move || adding === MOUSE || this.listenerCount(MOUSE) > 0;
+        if (!on) {
+            this.#stopMouse();
+            return;
         }
-        this.#mouse = true;
-        this.#wasRaw = input.isRaw;
-        input.setRawMode(true);
-        this.#output.write(CSI.mouse(true, { pixels: true }));
-        input.on(MOUSE, this.#onMouse);
+        if (this.#mouse && move === this.#mouseMove) return;
+        let input = this.#input;
+        if (!this.#mouse) {
+            if (input.isTTY !== true) {
+                let error = new Error('ENOTTY: canvas mouse events need a TTY as input; this input is not one') as Error
+                    & { code: string };
+                error.code = 'ENOTTY';
+                throw error;
+            }
+            this.#mouse = true;
+            this.#wasRaw = input.isRaw;
+            input.setRawMode(true);
+            input.on(MOUSE, this.#onMouse);
+        }
+        this.#mouseMove = move;
+        this.#output.write(CSI.mouse(true, { pixels: true, move }));
     }
 
     #stopMouse(): void {
         if (!this.#mouse) return;
         this.#mouse = false;
+        this.#mouseMove = false;
         this.#input.off(MOUSE, this.#onMouse);
         this.#output.write(CSI.mouse(false));
         if (!this.#wasRaw) this.#input.setRawMode(false);
@@ -399,7 +416,8 @@ export class Canvas extends EventEmitter {
     #mouseInput(event: TtyMouseInput): void {
         if (this.#closed) return;
         // A report sent before pixels were switched on is in cells: its cell's top left pixel.
-        this.emit(MOUSE, event.pixels ? event : { ...event, x: event.x * CHAR_WIDTH, y: event.y * CHAR_HEIGHT, pixels: true });
+        let pixelEvent = event.pixels ? event : { ...event, x: event.x * CHAR_WIDTH, y: event.y * CHAR_HEIGHT, pixels: true };
+        this.emit(event.action === MOVE ? MOUSE_MOVE : MOUSE, pixelEvent);
     }
 
     #set(x: number, y: number, index: number): void {

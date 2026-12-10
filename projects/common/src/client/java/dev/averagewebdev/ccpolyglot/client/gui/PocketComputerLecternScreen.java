@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.client.gui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
 import dev.averagewebdev.ccpolyglot.shared.lectern.PocketComputerLecternMenu;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,15 @@ import static dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRend
 public final class PocketComputerLecternScreen extends NoTermComputerScreen<PocketComputerLecternMenu> {
     public PocketComputerLecternScreen(PocketComputerLecternMenu menu, Inventory player, Component title) {
         super(menu, player, title);
+    }
+
+    @Override
+    protected void tickInput() {
+        // The crosshair is the pointer: its position is sent as a move once a tick while the program asked for every
+        // motion (mode 1003); UserComputerInput drops a move to the same pixel.
+        if (!getMenu().getTerminal().getMouseMotion() || TerminalWidget.anyButtonDown()) return;
+        var position = getMousePosition();
+        if (position != null) computerInput.mouseMove(position.x(), position.y());
     }
 
     @Override
@@ -61,6 +71,8 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
             computerInput.mouseUp(button + 1, position.x(), position.y());
             return true;
         }
+        // Released away from the terminal: still end the press there, or the next motion would drag.
+        computerInput.mouseUp(button + 1);
 
         return super.mouseReleased(mouseX, mouseY, button);
     }

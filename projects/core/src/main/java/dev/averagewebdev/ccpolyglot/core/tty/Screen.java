@@ -541,6 +541,7 @@ public final class Screen {
         // The cursor is not in the rows shown while scrolled back.
         display.setCursorBlink(offset == 0 && buffer.getCursorBlink());
         display.setMouseReporting(buffer.getMouseReporting());
+        display.setMouseMotion(buffer.getMouseMotion());
         display.setTextColour(buffer.getTextColour());
         display.setBackgroundColour(buffer.getBackgroundColour());
         DisplayCopy.copyPalette(buffer, display);
@@ -551,6 +552,7 @@ public final class Screen {
     /** Show a framebuffer: its pixels and palette, no cursor; mouse reports as the TTY's program asked for them. */
     private void copyFramebuffer(Console console, Framebuffer framebuffer) {
         display.setMouseReporting(console.buffer.getMouseReporting());
+        display.setMouseMotion(console.buffer.getMouseMotion());
         DisplayCopy.copy(framebuffer.grid(), display, false);
     }
 

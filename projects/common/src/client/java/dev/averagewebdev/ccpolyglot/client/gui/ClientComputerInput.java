@@ -62,6 +62,11 @@ public final class ClientComputerInput implements ComputerInput {
     }
 
     @Override
+    public void mouseMove(int x, int y) {
+        ClientNetworking.sendToServer(new MouseEventServerMessage(menu, MouseEventServerMessage.Action.MOVE, 0, x, y));
+    }
+
+    @Override
     public void mouseScroll(int direction, int x, int y) {
         ClientNetworking.sendToServer(new MouseEventServerMessage(menu, MouseEventServerMessage.Action.SCROLL, direction, x, y));
     }

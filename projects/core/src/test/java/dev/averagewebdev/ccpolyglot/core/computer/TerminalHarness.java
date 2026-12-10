@@ -267,6 +267,11 @@ public final class TerminalHarness implements AutoCloseable {
         input.mouseUp(button, x, y);
     }
 
+    /** Move the mouse without a button to a pixel (reported only after {@code CSI ? 1003 h}). */
+    public void pixelMove(int x, int y) {
+        input.mouseMove(x, y);
+    }
+
     public void pixelScroll(int direction, int x, int y) {
         input.mouseScroll(direction, x, y);
     }
@@ -352,6 +357,11 @@ public final class TerminalHarness implements AutoCloseable {
     /** Whether a program on the shown console asked for mouse reports. */
     public boolean mouseReporting() {
         return shown().getMouseReporting();
+    }
+
+    /** Whether that program also asked for every motion (mode 1003), so the client would send moves. */
+    public boolean mouseMotion() {
+        return shown().getMouseMotion();
     }
 
     public boolean cursorBlink() {

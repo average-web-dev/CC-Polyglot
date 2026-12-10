@@ -26,6 +26,8 @@ public class Terminal {
     protected boolean cursorBlink = false;
     /** Whether a program on this terminal asked for mouse reports, so clicks belong to it (see TerminalEmulator). */
     protected boolean mouseReporting = false;
+    /** Whether that program also asked for motion without a button (mode 1003), so the client sends moves. */
+    protected boolean mouseMotion = false;
     protected int cursorColour = 0;
     protected int cursorBackgroundColour = 15;
 
@@ -72,6 +74,7 @@ public class Terminal {
         cursorY = 0;
         cursorBlink = false;
         mouseReporting = false;
+        mouseMotion = false;
         pixels = null;
         pixelVersion++;
         clear();
@@ -151,6 +154,23 @@ public class Terminal {
     public void setMouseReporting(boolean reporting) {
         if (mouseReporting != reporting) {
             mouseReporting = reporting;
+            setChanged();
+        }
+    }
+
+    public boolean getMouseMotion() {
+        return mouseMotion;
+    }
+
+    /**
+     * Whether a program asked for every mouse motion, also without a button held (xterm's any-event tracking, mode
+     * 1003): the client then sends where the mouse moves.
+     *
+     * @param motion Whether the program wants plain motion.
+     */
+    public void setMouseMotion(boolean motion) {
+        if (mouseMotion != motion) {
+            mouseMotion = motion;
             setChanged();
         }
     }

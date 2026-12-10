@@ -117,12 +117,19 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     }
 
     @Override
+    public void mouseMoved(double x, double y) {
+        super.mouseMoved(x, y);
+        getTerminal().mouseMoved(x, y);
+    }
+
+    @Override
     public boolean mouseReleased(double x, double y, int button) {
         // Reimplement ContainerEventHandler.mouseReleased, as it's not called in vanilla (it is in Forge, but that
         // shouldn't matter).
         setDragging(false);
         var child = getChildAt(x, y);
         if (child.isPresent() && child.get().mouseReleased(x, y, button)) return true;
+        if (child.isEmpty() || child.get() != terminal) getTerminal().mouseReleased(x, y, button);
 
         return super.mouseReleased(x, y, button);
     }

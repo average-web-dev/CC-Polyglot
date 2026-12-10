@@ -161,9 +161,17 @@ const [pixelPress, pixelX10] = decodeInput('\x1b[<0;14;23M\x1b[M#!!', { mousePix
 same(pixelPress.type === InputType.MOUSE && [pixelPress.action, pixelPress.x, pixelPress.y, pixelPress.pixels],
     [MouseAction.PRESS, 13, 22, true]);
 same(pixelX10.type === InputType.MOUSE && [pixelX10.x, pixelX10.pixels], [0, false], 'X10 reports are never pixels');
+// Motion without a button (any-event tracking, mode 1003): code 3 + 32, in SGR and X10.
+const [move, moveX10, ctrlMove] = decodeInput('\x1b[<35;8;9M\x1b[MC#$\x1b[<51;1;1M', { mousePixels: true });
+same(move.type === InputType.MOUSE && [move.action, move.button, move.x, move.y, move.pixels],
+    [MouseAction.MOVE, undefined, 7, 8, true]);
+same(moveX10.type === InputType.MOUSE && [moveX10.action, moveX10.button, moveX10.x, moveX10.y], [MouseAction.MOVE, undefined, 2, 3]);
+same(ctrlMove.type === InputType.MOUSE && [ctrlMove.action, ctrlMove.ctrlKey], [MouseAction.MOVE, true]);
 eq(CSI.mouse(true), '\x1b[?1002;1006h');
 eq(CSI.mouse(true, { pixels: true }), '\x1b[?1002;1006;1016h');
-eq(CSI.mouse(false), '\x1b[?1002;1006;1016l');
+eq(CSI.mouse(false), '\x1b[?1002;1003;1006;1016l');
+eq(CSI.mouse(true, { move: true }), '\x1b[?1003;1006h');
+eq(CSI.mouse(true, { pixels: true, move: true }), '\x1b[?1003;1006;1016h');
 eq(t.stdin.isMousePixels(), false, 'a virtual TTY reports cells');
 
 /** A decoded key as `type code key modifiers`, for compact checks. */

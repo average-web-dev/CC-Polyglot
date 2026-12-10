@@ -59,6 +59,11 @@ public final class EventComputerInput implements ComputerInput {
     }
 
     @Override
+    public void mouseMove(int x, int y) {
+        screen.mouse(InputEncoder.Mouse.MOVE, 0, x, y);
+    }
+
+    @Override
     public void mouseScroll(int direction, int x, int y) {
         screen.mouse(InputEncoder.Mouse.SCROLL, direction, x, y);
     }

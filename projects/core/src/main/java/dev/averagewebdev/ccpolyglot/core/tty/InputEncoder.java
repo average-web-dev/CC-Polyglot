@@ -24,7 +24,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
  *   also see repeats, releases, the keypad and each modifier key (left and right) — see the flag constants.</li>
  *   <li>Mouse events, only if the program asked for them (see {@link TerminalEmulator#mouseMode()}), as X10 ({@code ESC
  *   [ M b x y}) or SGR ({@code ESC [ < b ; x ; y M/m}) reports in cells, or SGR reports in pixels (SGR-Pixels, see
- *   {@link TerminalEmulator#mouseEncoding()}). A drag that stays in the same cell (pixel) is not reported.</li>
+ *   {@link TerminalEmulator#mouseEncoding()}). A drag or move that stays in the same cell (pixel) is not reported.</li>
  * </ul>
  * Not thread-safe; used from the thread that delivers input.
  */
@@ -58,6 +58,8 @@ public final class InputEncoder {
     /** The kind of a mouse event. */
     public enum Mouse {
         PRESS, RELEASE, DRAG, SCROLL,
+        /** The mouse moved without a button held, only reported for any-event tracking (mode 1003). */
+        MOVE,
     }
 
     // The position of the last mouse report, in its unit (1-based), so a drag within it is not reported again.
@@ -200,7 +202,7 @@ public final class InputEncoder {
      *
      * @param kind   What happened.
      * @param button The button (1 = left, 2 = right, 3 = middle), or for {@link Mouse#SCROLL} the direction (-1 = up,
-     *               1 = down).
+     *               1 = down); ignored for {@link Mouse#MOVE}.
      * @param x        The pixel column on the display, starting at 0 ({@link Terminal#CELL_WIDTH} pixels per cell).
      * @param y        The pixel row, starting at 0 ({@link Terminal#CELL_HEIGHT} pixels per cell).
      * @param mode     The mouse events the program asked for.
@@ -219,11 +221,13 @@ public final class InputEncoder {
     ) {
         if (mode == TerminalEmulator.MouseMode.NONE) return null;
         if (kind == Mouse.DRAG && mode == TerminalEmulator.MouseMode.CLICKS) return null;
+        if (kind == Mouse.MOVE && mode != TerminalEmulator.MouseMode.ANY) return null;
+        var motion = kind == Mouse.DRAG || kind == Mouse.MOVE;
 
         var pixels = encoding == TerminalEmulator.MouseEncoding.SGR_PIXELS;
         var x = (pixels ? pixelX : pixelX / Terminal.CELL_WIDTH) + 1;
         var y = (pixels ? pixelY : pixelY / Terminal.CELL_HEIGHT) + 1;
-        if (kind == Mouse.DRAG && x == lastMouseX && y == lastMouseY && pixels == lastMousePixels) return null;
+        if (motion && x == lastMouseX && y == lastMouseY && pixels == lastMousePixels) return null;
         lastMouseX = x;
         lastMouseY = y;
         lastMousePixels = pixels;
@@ -231,6 +235,8 @@ public final class InputEncoder {
         int code;
         if (kind == Mouse.SCROLL) {
             code = button < 0 ? 64 : 65;
+        } else if (kind == Mouse.MOVE) {
+            code = 3 + 32; // "No button" plus motion.
         } else {
             code = switch (button) {
                 case 2 -> 2;
