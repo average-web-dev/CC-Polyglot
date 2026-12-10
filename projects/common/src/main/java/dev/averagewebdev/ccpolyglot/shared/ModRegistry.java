@@ -96,6 +96,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
@@ -435,6 +436,9 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
             REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(TurtleCompass::new));
 
+        public static final RegistryEntry<UpgradeType<TurtleStorage>> STORAGE =
+            REGISTRY.register("storage", () -> UpgradeType.simpleWithCustomItem(TurtleStorage::new));
+
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
     }
 
@@ -727,6 +731,7 @@ public final class ModRegistry {
         out.accept(new ItemStack(turtle));
         registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements()
             .filter(ModRegistry::isOurUpgrade)
+            .filter(x -> !TurtleStorage.isStorage(x.value()))
             .map(x -> DataComponentUtil.createStack(turtle, DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(x)))
             .forEach(out::accept);
     }

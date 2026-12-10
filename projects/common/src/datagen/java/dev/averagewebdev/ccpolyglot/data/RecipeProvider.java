@@ -31,6 +31,7 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import dev.averagewebdev.ccpolyglot.shared.util.ColourUtils;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
@@ -142,6 +143,7 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
 
             registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements().forEach(upgradeHolder -> {
                 var upgrade = upgradeHolder.value();
+                if (TurtleStorage.isStorage(upgrade)) return;
                 ShapedSpecBuilder
                     .shaped(RecipeCategory.REDSTONE, DataComponentUtil.createStack(turtleItem, ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(upgradeHolder)))
                     .group(name.toString())

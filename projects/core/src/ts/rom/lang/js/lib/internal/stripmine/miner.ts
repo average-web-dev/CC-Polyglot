@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lang/js/lib/internal/stripmine/miner.ts — what a stripmine turtle does: walk to a tunnel, dig it while looking at the
-// blocks around it, follow ore veins, throw junk away, collect lava for fuel, seal fluids, walk home, unload.
+// blocks around it, follow ore veins, throw junk away, collect lava for fuel, seal fluids, walk home, unload. With shulker
+// boxes (internal/turtle_stash) what it mines goes into them, and it walks home to unload once they are full.
 //
 // Everything is driven by a state (JobState) saved after every move, so a job carries on where it stopped after the
 // computer restarted (a server restart, the chunk unloaded):
@@ -18,6 +19,7 @@
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
 import { SLOTS, Stop, type Wait, findItem, move, refuelFor } from '/rom/lang/js/lib/internal/turtle_work';
+import { Stash, type StashOptions, isShulkerBox } from '/rom/lang/js/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
 } from '/rom/lang/js/lib/internal/stripmine/plan';
@@ -131,6 +133,8 @@ export type Outcome = { kind: 'done' | 'paused' | 'stuck'; message: string };
 export interface MinerHooks {
     log?: (message: string) => void;
     wait?: Wait;
+    /** The shulker box devices (tests pass fakes). */
+    device?: StashOptions['device'];
 }
 
 /**
@@ -168,6 +172,8 @@ export class Miner {
     private readonly pattern: Pattern;
     private readonly log: (message: string) => void;
     private readonly wait: Wait | undefined;
+    private readonly device: StashOptions['device'];
+    private stash: Stash | undefined;
 
     constructor(
         private readonly turtle: TurtleModule,
@@ -177,6 +183,7 @@ export class Miner {
     ) {
         this.log = hooks.log ?? ((message) => console.log(message));
         this.wait = hooks.wait;
+        this.device = hooks.device;
         this.pattern = state.options.pattern;
         this.heading = state.heading;
     }
@@ -186,6 +193,14 @@ export class Miner {
     /** Work until the job is done, paused (fuel, a full chest) or stuck away from the start. */
     run(): Outcome {
         let state = this.state;
+        // Fuel found is burnt for the way home and another tunnel; the rest goes into the boxes with the ores.
+        this.stash = Stash.create(this.turtle, {
+            keep: (name) => name === BUCKET || name === LAVA_BUCKET || name === state.sealItem,
+            refuel: () => void refuelFor(this.turtle, routeLength(this.pattern, this.tunnelCell(), START)
+                + state.frames.length + 2 * state.options.length + VEIN_RESERVE),
+            device: this.device,
+            wait: this.wait,
+        });
         if (state.phase === 'paused') {
             state.phase = state.resumeAt;
             state.stop = null;
@@ -314,6 +329,7 @@ export class Miner {
         this.tidy();
         let used = SLOTS - this.emptySlots() - state.slotsAtStart;
         state.slotsPerTunnel = Math.max(state.slotsPerTunnel, used);
+        this.stash?.stow(Math.max(MIN_FREE, state.slotsPerTunnel) + 1);
         let found = state.ores - state.oresAtStart;
         this.log(`${this.tunnelName()} done: ${found} ore block${found === 1 ? '' : 's'}`);
         state.tunnel++;
@@ -485,9 +501,13 @@ export class Miner {
             if (this.heading === 2 && this.atStart()) this.face(0);
             this.withSlot(slot, () => turtle.drop());
         }
+        this.stash?.stow(MIN_FREE);
     }
 
-    /** At the start: empty the inventory into the chest behind (keeping buckets and the sealing stack). */
+    /**
+     * At the start: empty the inventory into the chest behind (keeping buckets, the sealing stack and shulker boxes),
+     * then the shulker boxes.
+     */
     private unload(): void {
         let turtle = this.turtle;
         let state = this.state;
@@ -495,14 +515,18 @@ export class Miner {
         if (!turtle.inspect().success) throw new Stop('there is no chest behind the start');
         // Fuel for the next tunnel first, from what was found.
         let next = entrance(this.pattern, state.tunnel);
-        refuelFor(turtle, 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE);
+        let reserve = 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE;
+        refuelFor(turtle, reserve);
         let sealSlot = state.sealItem === null ? 0 : findItem(turtle, state.sealItem);
         for (let slot = 1; slot <= SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
             let name = turtle.getItemDetail(slot)!.name;
-            if (name === BUCKET || name === LAVA_BUCKET) continue;
+            if (name === BUCKET || name === LAVA_BUCKET || isShulkerBox(name)) continue;
             this.withSlot(slot, () => turtle.drop());
             if (turtle.getItemCount(slot) > 0) throw new Stop('the chest behind the start is full');
+        }
+        if (this.stash !== undefined && !this.stash.emptyAll(() => void refuelFor(turtle, reserve))) {
+            throw new Stop('the chest behind the start is full');
         }
         this.face(0);
     }
@@ -692,7 +716,7 @@ export class Miner {
     }
 
     private ensureFuel(moves: number): void {
-        if (!refuelFor(this.turtle, moves)) throw new Stop('low fuel');
+        if (!refuelFor(this.turtle, moves) && !(this.stash?.fuelFor(moves) ?? false)) throw new Stop('low fuel');
     }
 
     /** Walk to `target` along the job's routes, digging what is in the way. */

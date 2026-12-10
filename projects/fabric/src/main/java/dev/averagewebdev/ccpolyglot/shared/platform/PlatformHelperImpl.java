@@ -21,6 +21,11 @@ import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.transfer.v1.item.base.SingleStackStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedSlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.EnergyStorage;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -32,8 +37,10 @@ import net.fabricmc.fabric.api.registry.FuelRegistry;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.core.BlockPos;
@@ -131,18 +138,100 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-    public ContainerTransfer.Slotted wrapContainer(Container container) {
-        return FabricContainerTransfer.of(InventoryStorage.of(container, null));
+    public ItemContainer wrapContainer(Container container) {
+        return new FabricItemContainer(InventoryStorage.of(container, null));
     }
 
     @Override
-    @SuppressWarnings("UnstableApiUsage")
-    public @Nullable ContainerTransfer getContainer(ServerLevel level, BlockPos pos, Direction side) {
+    public ItemContainer wrapContainerRotated(Container container, int offset) {
+        return FabricItemContainer.rotated(InventoryStorage.of(container, null), offset);
+    }
+
+    @Override
+    public @Nullable ItemContainer getContainer(ServerLevel level, BlockPos pos, Direction side) {
         var storage = ItemStorage.SIDED.find(level, pos, side);
-        if (storage != null) return FabricContainerTransfer.of(storage);
+        if (storage != null) return new FabricItemContainer(storage);
 
         var entity = InventoryUtil.getEntityContainer(level, pos, side);
-        return entity == null ? null : FabricContainerTransfer.of(InventoryStorage.of(entity, side));
+        return entity == null ? null : new FabricItemContainer(InventoryStorage.of(entity, side));
+    }
+
+    @Override
+    public @Nullable ItemContainer getContainer(ItemReference item) {
+        var stackStorage = new ItemReferenceStorage(item);
+        var storage = ItemStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
+        if (storage == null) return null;
+        if (storage instanceof SlottedStorage<?> slotted) {
+            @SuppressWarnings("unchecked")
+            var slots = ((SlottedStorage<ItemVariant>) slotted).getSlots().stream().map(EmptySlotCapacity::new).toList();
+            return new FabricItemContainer(new CombinedSlottedStorage<>(slots));
+        }
+        return new FabricItemContainer(storage);
+    }
+
+    /**
+     * Fabric's item container storage (a shulker box) gives an empty slot the capacity of the empty stack (1), so an
+     * insert into it moves one item. This inserts the rest once the slot holds the item.
+     */
+    private record EmptySlotCapacity(SingleSlotStorage<ItemVariant> slot) implements SingleSlotStorage<ItemVariant> {
+        @Override
+        public long insert(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+            var inserted = slot.insert(resource, maxAmount, transaction);
+            if (inserted > 0 && inserted < maxAmount) inserted += slot.insert(resource, maxAmount - inserted, transaction);
+            return inserted;
+        }
+
+        @Override
+        public long extract(ItemVariant resource, long maxAmount, TransactionContext transaction) {
+            return slot.extract(resource, maxAmount, transaction);
+        }
+
+        @Override
+        public boolean isResourceBlank() {
+            return slot.isResourceBlank();
+        }
+
+        @Override
+        public ItemVariant getResource() {
+            return slot.getResource();
+        }
+
+        @Override
+        public long getAmount() {
+            return slot.getAmount();
+        }
+
+        @Override
+        public long getCapacity() {
+            return slot.isResourceBlank() ? Item.DEFAULT_MAX_STACK_SIZE : slot.getCapacity();
+        }
+    }
+
+    private static final class ItemReferenceStorage extends SingleStackStorage {
+        private final ItemReference reference;
+        private ItemStack stack;
+
+        private ItemReferenceStorage(ItemReference reference) {
+            this.reference = reference;
+            this.stack = reference.get();
+        }
+
+        @Override
+        protected ItemStack getStack() {
+            return stack;
+        }
+
+        @Override
+        protected void setStack(ItemStack stack) {
+            this.stack = stack;
+        }
+
+        @Override
+        protected void onFinalCommit() {
+            // The current stack may be temporarily set to invalid values (e.g. the empty stack when swapping the item).
+            // We only update the reference after a final commit.
+            reference.set(stack);
+        }
     }
 
     @Override

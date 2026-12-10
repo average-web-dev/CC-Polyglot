@@ -23,6 +23,9 @@ import net.minecraft.data.models.BlockModelGenerators;
 import net.minecraft.data.models.blockstates.*;
 import net.minecraft.data.models.model.*;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleStorageModeller;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -101,6 +104,10 @@ class BlockModelProvider {
 
         registerTurtleUpgrade(generators, "block/turtle_crafting_table", "block/turtle_crafty_face");
         registerTurtleUpgrade(generators, "block/turtle_speaker", "block/turtle_speaker_face");
+        for (var shulker : TurtleStorage.SHULKER_BOXES) {
+            var id = BuiltInRegistries.ITEM.getKey(shulker);
+            registerTurtleUpgrade(generators, TurtleStorageModeller.modelName(shulker), id.withPrefix("block/"));
+        }
         registerTurtleModem(generators, "block/turtle_modem_normal", "block/wireless_modem_normal_face");
         registerTurtleModem(generators, "block/turtle_modem_advanced", "block/wireless_modem_advanced_face");
 
@@ -379,16 +386,13 @@ class BlockModelProvider {
     }
 
     private static void registerTurtleUpgrade(BlockModelGenerators generators, String name, String texture) {
-        TURTLE_UPGRADE_LEFT.create(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_left"),
-            TextureMapping.defaultTexture(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, texture)),
-            generators.modelOutput
-        );
-        TURTLE_UPGRADE_RIGHT.create(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_right"),
-            TextureMapping.defaultTexture(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, texture)),
-            generators.modelOutput
-        );
+        registerTurtleUpgrade(generators, name, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, texture));
+    }
+
+    private static void registerTurtleUpgrade(BlockModelGenerators generators, String name, ResourceLocation texture) {
+        var mapping = TextureMapping.defaultTexture(texture);
+        TURTLE_UPGRADE_LEFT.create(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_left"), mapping, generators.modelOutput);
+        TURTLE_UPGRADE_RIGHT.create(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name + "_right"), mapping, generators.modelOutput);
     }
 
     private static void registerTurtleModem(BlockModelGenerators generators, String name, String texture) {

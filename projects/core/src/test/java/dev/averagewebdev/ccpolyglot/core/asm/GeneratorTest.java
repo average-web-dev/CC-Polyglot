@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class GeneratorTest {
     private static final MethodSupplierImpl<ApiMethod> GENERATOR = (MethodSupplierImpl<ApiMethod>) ApiMethodSupplier.create(
-        Stream.of(new StaticGeneric(), new InstanceGeneric()).flatMap(GenericMethod::getMethods).toList()
+        Stream.of(new StaticGeneric(), new InstanceGeneric(), new ConcreteAbstractGeneric()).flatMap(GenericMethod::getMethods).toList()
     );
 
     @Test
@@ -91,6 +91,13 @@ public class GeneratorTest {
         var methods = GENERATOR.getMethods(GenericMethodTarget.class);
         assertThat(methods, hasItem(named("goInstance")));
         assertThat(apply(methods, new GenericMethodTarget(), "goInstance", "Hello", 123), is(MethodResult.of()));
+    }
+
+    @Test
+    public void testAbstractGenericMethod() throws ScriptException {
+        var methods = GENERATOR.getMethods(GenericMethodTarget.class);
+        assertThat(methods, hasItem(named("goAbstract")));
+        assertThat(apply(methods, new GenericMethodTarget(), "goAbstract"), is(MethodResult.of()));
     }
 
     @Test
@@ -227,6 +234,20 @@ public class GeneratorTest {
         @ScriptFunction
         public void goInstance(GenericMethodTarget target, String arg1, int arg2, IContext context) {
         }
+    }
+
+    public abstract static class AbstractGeneric<T> implements GenericSource {
+        @Override
+        public String id() {
+            return "abstract";
+        }
+
+        @ScriptFunction
+        public final void goAbstract(T target) {
+        }
+    }
+
+    public static final class ConcreteAbstractGeneric extends AbstractGeneric<GenericMethodTarget> {
     }
 
     public static class IllegalThrows {

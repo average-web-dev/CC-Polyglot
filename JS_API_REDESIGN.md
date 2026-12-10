@@ -612,6 +612,22 @@ it is the `compass` peripheral:
 |---|---|---|
 | `getTarget` | – | `DirectionVector \| null`: where the needle points, length 1, never a position or distance. Compass → world spawn and recovery compass → last death point, horizontal (`y` = 0); lodestone compass → straight at the lodestone (3D). `null` where the needle spins (no spawn in this dimension, target in another dimension, lodestone destroyed — the compass then forgets it, as in an inventory) |
 
+### `turtle_storage` peripheral (#86)
+
+A shulker box (any of the 17) equipped on a turtle's side, with `turtle.equipLeft()` / `equipRight()` (or in the
+turtle's upgrade slots; there is no crafting recipe). Its contents live in the upgrade data and come back with the
+item. The methods are an `inventory`'s, but the transfers go between the box and the turtle (upstream's 1.121.0 shape):
+
+| Function | Parameters | Return |
+|---|---|---|
+| `size` | – | `number` (27) |
+| `list` | – | `Record<number, ItemBasicDetail>`, 1-based, non-empty slots only |
+| `getItemDetail` | `slot` | `ItemDetail \| null` |
+| `pushItems` | `fromSlot, limit?, toSlot?` | items moved box → turtle, `0` when none (D9: nothing to do is a value) |
+| `pullItems` | `fromSlot? = selected, limit?, toSlot?` | items moved turtle → box, `0` when none |
+
+A slot out of range throws, as with any `inventory`.
+
 ---
 
 ## `http` handles, peripherals — tuples and booleans → records / `Result` (#12)
