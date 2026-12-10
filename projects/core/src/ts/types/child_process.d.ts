@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `child_process` — run programs as children (ROM module /rom/lang/js/lib/child_process), and `run`.
+// `child_process` — run programs as children (ROM module /rom/lib/child_process), and `run`.
 
 /** The reading end of a pipe (a piped child's stdout / stderr): Node's Readable, as strings. */
 interface PipeReadable extends ReadableInput {

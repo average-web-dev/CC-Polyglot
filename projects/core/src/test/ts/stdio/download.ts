@@ -11,13 +11,13 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 const { port } = require('/server.js') as { port: number };
 const base = 'http://127.0.0.1:' + port;
 
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work' });
+    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -105,8 +105,8 @@ eq(run('curl', '-f', '-i', base + '/status/404').out, '', '-f: no headers either
 let binary = [0, 255, 128, 10, 200, 65];
 eq(run('curl', '-o', 'curl.bin', base + '/binary').status, 0);
 eq(Array.from(fs.readFileSync('/work/curl.bin') as Uint8Array).join(), binary.join());
-let { FileWriteStream } = require('/rom/lang/js/lib/internal/stream') as any;
-let toFile = spawnSync('/rom/lang/js/os/bin/curl', [base + '/binary'], { stdio: ['ignore', new FileWriteStream('/work/stdout.bin', { flags: 'w' }), 'pipe'], cwd: '/work' });
+let { FileWriteStream } = require('/rom/lib/internal/stream') as any;
+let toFile = spawnSync('/rom/os/bin/curl', [base + '/binary'], { stdio: ['ignore', new FileWriteStream('/work/stdout.bin', { flags: 'w' }), 'pipe'], cwd: '/work' });
 eq(toFile.status, 0, toFile.stderr);
 eq(Array.from(fs.readFileSync('/work/stdout.bin') as Uint8Array).join(), binary.join(), 'raw bytes on stdout');
 let refused = run('curl', 'http://127.0.0.1:1/');

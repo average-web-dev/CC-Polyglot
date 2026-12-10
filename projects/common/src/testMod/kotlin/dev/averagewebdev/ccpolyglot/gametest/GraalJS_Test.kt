@@ -78,7 +78,7 @@ class GraalJS_Test {
                 // GraalJS's build of the ROM (Phase 18.4): native ES modules; a ROM module's default import is its value.
                 import EventEmitter, { once } from 'events';
                 console.log('hello from computer', getComputerID(), 'as process', process.pid > 0);
-                const romIsEsm = /^export /m.test(fs.readFile('/rom/lang/js/lib/timers.js', 'utf8'));
+                const romIsEsm = /^export /m.test(fs.readFile('/rom/lib/timers.js', 'utf8'));
                 console.log('rom is esm', romIsEsm, EventEmitter.once === once);
                 await new Promise(resolve => setTimeout(resolve, 50));
                 console.log('top-level await done', getComputerID === system.getComputerID);

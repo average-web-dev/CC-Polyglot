@@ -14,8 +14,7 @@ import java.util.Set;
 public interface LanguageProvider {
     /**
      * The language's id ({@code js}): lower case letters, digits, {@code _} and {@code -}, starting with a letter. It
-     * names the language in the registry, in shebang lines and in the configuration, and its ROM directory
-     * ({@code /rom/lang/<id>}).
+     * names the language in the registry, in shebang lines and in the configuration.
      *
      * @return The id.
      */

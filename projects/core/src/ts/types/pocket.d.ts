@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `pocket` — a pocket computer's upgrade and facing (ROM module /rom/lang/js/lib/pocket around the native `internal/pocket`;
+// `pocket` — a pocket computer's upgrade and facing (ROM module /rom/lib/pocket around the native `internal/pocket`;
 // only on pocket computers).
 
 interface PocketModule extends PocketAPI {}

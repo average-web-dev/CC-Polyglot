@@ -197,7 +197,7 @@ interface FsCallbackForms {
     writeFile(path: string, data: string | ArrayBufferView | ArrayBuffer | number[], options: FsEncoding | FsWriteFileOptions | null | undefined, callback: (err: FsError | null) => void): void;
 }
 
-/** The `fs` module (ROM module /rom/lang/js/lib/fs around the native `internal/fs`). */
+/** The `fs` module (ROM module /rom/lib/fs around the native `internal/fs`). */
 interface FsModule extends FsSyncForms, FsCallbackForms, Omit<FSAPI, FsOperation> {}
 /** The `fs/promises` module. */
 interface FsModulePromises extends FSAPIPromises {}

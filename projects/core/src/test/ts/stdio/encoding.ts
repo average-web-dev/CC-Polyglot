@@ -205,7 +205,7 @@ same(hexTarget, [0x41, 0x42, 0, 0], 'the valid bytes before the error were writt
 throws(function () { new Uint8Array(2).setFromHex('414'); });
 
 // errors live in internal/errors
-eq((require('/rom/lang/js/lib/internal/errors') as any).ERR_ENCODING_NOT_SUPPORTED.name, 'ERR_ENCODING_NOT_SUPPORTED');
+eq((require('/rom/lib/internal/errors') as any).ERR_ENCODING_NOT_SUPPORTED.name, 'ERR_ENCODING_NOT_SUPPORTED');
 
 eq(new Uint8Array([72]).toBase64(), 'SA==', 'other arrays have the real method');
 eq(typeof Uint8Array.fromBase64, 'function');

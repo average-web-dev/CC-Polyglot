@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * Which language runs a program, on one computer (D7). {@link #resolve} decides in this order:
  * <ol>
  *     <li>an explicit {@linkplain #register registration} of the program's path;</li>
- *     <li>the shebang line: {@code #!/usr/bin/env <name>}, {@code #!<name>} or {@code #!/rom/lang/<id>/bin/<name>},
+ *     <li>the shebang line: {@code #!/usr/bin/env <name>} or {@code #!<name>},
  *     where {@code <name>} is a language's {@linkplain LanguageProvider#id() id} or one of its
  *     {@linkplain LanguageProvider#interpreterNames() interpreter names};</li>
  *     <li>the file extension;</li>
@@ -35,7 +35,6 @@ public final class LanguageRegistry {
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_-]*");
     private static final Pattern WHITESPACE = Pattern.compile("[ \t]+");
     private static final String ENV = "/usr/bin/env";
-    private static final String ROM_LANG = "/rom/lang/";
     private static final Splitter PATH = Splitter.on('/');
 
     private final Map<String, LanguageProvider> byId = new LinkedHashMap<>();
@@ -173,16 +172,7 @@ public final class LanguageRegistry {
             }
             return null;
         }
-        if (interpreter.indexOf('/') < 0) return byName.get(interpreter);
-        if (interpreter.startsWith(ROM_LANG)) {
-            // /rom/lang/<id>/bin/<name>
-            var parts = PATH.splitToList(interpreter.substring(ROM_LANG.length()));
-            if (parts.size() == 3 && parts.get(1).equals("bin") && !parts.get(2).isEmpty()) {
-                var named = byName.get(parts.get(2));
-                return named != null ? named : byId.get(parts.get(0));
-            }
-        }
-        return null;
+        return interpreter.indexOf('/') < 0 ? byName.get(interpreter) : null;
     }
 
     /** The extension of the path's file name with its dot, or {@code null}; a leading dot does not start one. */

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `geometry` — points and vectors in the world (ROM module /rom/lang/js/lib/geometry): a Point is a place, a Vector a displacement
+// `geometry` — points and vectors in the world (ROM module /rom/lib/geometry): a Point is a place, a Vector a displacement
 // or direction. Both are immutable. Methods only take what makes sense (a point moves by a vector, two points give a
 // vector, points are never added); Point.from / Vector.from convert anything with x, y and z. Directions follow
 // Minecraft: y is up, north is -z, east +x.

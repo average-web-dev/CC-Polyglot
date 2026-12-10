@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `commands` — commands and the world on a command computer (ROM module /rom/lang/js/lib/commands around the native
+// `commands` — commands and the world on a command computer (ROM module /rom/lib/commands around the native
 // `internal/commands`; only on command computers).
 
 interface CommandsModule extends CommandAPI {}

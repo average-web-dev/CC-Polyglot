@@ -106,7 +106,7 @@ class StdioShellTest {
                 };
                 """)
             .addFile("exitcode.js", """
-                var bash = require('/rom/lang/js/bin/bash');
+                var bash = require('/rom/bin/bash');
                 exports.main = function (args) {
                     bash.run(args[0]);
                     require('probe').record(args[0] + ' ' + bash.getExitCode());

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `readline` and `readline/promises` — Node's readline (ROM modules /rom/lang/js/lib/readline, /rom/lang/js/lib/readline/promises).
+// `readline` and `readline/promises` — Node's readline (ROM modules /rom/lib/readline, /rom/lib/readline/promises).
 
 /** `[completions, the substring they complete]`. */
 type CompleterResult = [string[], string];

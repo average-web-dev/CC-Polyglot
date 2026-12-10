@@ -12,8 +12,8 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process';
 
 const eq = prelude.eq;
 
-// bash (for the programs) needs `env` from /rom/lang/js/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+// bash (for the programs) needs `env` from /rom/lib, which the test bios does not put on require.paths.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 /** Whether calling `fn` throws an error with `code`. */
 function throwsCode(fn: () => unknown, code: string): boolean {
@@ -99,18 +99,18 @@ eq(throwsCode(() => process.kill(0, 'SIGFOO' as any), 'ERR_UNKNOWN_SIGNAL'), tru
 // ps and kill.
 let sleeper = spawn('/progs/sleeper.js', [], { stdio: 'pipe' });
 await prelude.sleep(2);
-let ps = spawnSync('/rom/lang/js/os/bin/ps', [], { stdio: 'pipe' }).stdout;
+let ps = spawnSync('/rom/os/bin/ps', [], { stdio: 'pipe' }).stdout;
 eq(/^\s*PID\s+PPID\s+PGID\s+TTY\s+STAT\s+TIME\s+CMD\n/.test(ps), true, ps);
 eq(new RegExp('\\n\\s*' + sleeper.pid + '\\s+0\\s+0\\s+\\?\\s+R\\s+0:0\\d\\s+sleeper\\n').test(ps), true, ps);
 eq(/\n\s*0\s+0\s+0\s+\S+\s+R\s+\S+\s+\[os\]\n/.test(ps), true, 'the root process: ' + ps);
-let killRun = spawnSync('/rom/lang/js/os/bin/kill', ['-9', String(sleeper.pid)], { stdio: 'pipe' });
+let killRun = spawnSync('/rom/os/bin/kill', ['-9', String(sleeper.pid)], { stdio: 'pipe' });
 eq(killRun.status, 0, killRun.stderr);
 eq((await waitExit(sleeper)).join(), ',SIGKILL');
-eq(spawnSync('/rom/lang/js/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (12345) - No such process\n');
-eq(spawnSync('/rom/lang/js/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
+eq(spawnSync('/rom/os/bin/kill', ['12345'], { stdio: 'pipe' }).stderr, 'kill: (12345) - No such process\n');
+eq(spawnSync('/rom/os/bin/kill', ['-l'], { stdio: 'pipe' }).stdout, '1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  '
     + '10) SIGUSR1  12) SIGUSR2  13) SIGPIPE  15) SIGTERM  18) SIGCONT  19) SIGSTOP  20) SIGTSTP\n');
 
 // ── system.gameDate (#63; the rest in game-date.ts): day 0 at midnight is the day before 1970-01-01 ────────────────
 
 eq(system.gameDate().toISOString(), '1969-12-31T00:00:00.000Z');
-eq(spawnSync('/rom/lang/js/os/bin/time', [], { stdio: 'pipe' }).stdout, 'The time is 12:00 AM on Day 0\n');
+eq(spawnSync('/rom/os/bin/time', [], { stdio: 'pipe' }).stdout, 'The time is 12:00 AM on Day 0\n');

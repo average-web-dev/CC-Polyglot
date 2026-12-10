@@ -48,7 +48,7 @@ Each phase in short, with what still holds. Details in the history file.
   - Runaway code is stopped (Phase 4: Rhino's instruction observer, now the GraalJS watchdog), and scripts reach no
     Java class (Phase 7).
 - **Phase 11 — the ROM.** `JS_ROM_FEATURES.md` as the spec, a Linux-like layout (`bios`, `os`, `bin`, `lib`,
-  under `/rom/lang/js` since 19.0b; `PATH` apart from `require.paths`). Tiers 0–5: keys and colours on the TTY, `geometry`, `image`,
+  directly under `/rom` again since 19.0c; `PATH` apart from `require.paths`). Tiers 0–5: keys and colours on the TTY, `geometry`, `image`,
   `util.inspect` colours, the bios and init, bash, `peripheral`, Node-style stdio (#34), the file and info programs,
   `edit`, `js`, `monitor`, `redstone`. Lua libraries without a JS need (`window`, `io`, `disk`, `multishell`,
   `textutils`) were dropped; networking, settings, help and the device programs moved to Phase 17.
@@ -182,7 +182,7 @@ stay unchanged:
    - apply resource limits.
 
    The kernel talks only through it. *Today:* `ProcessRuntime` has `terminate`, `stop` / `resume`, `signal`,
-   `interrupt` and `close`. Missing: start (today the ROM's `internal/tty` names the JS launcher `/rom/lang/js/os/process.js`
+   `interrupt` and `close`. Missing: start (today the ROM's `internal/tty` names the JS launcher `/rom/os/process.js`
    and passes its stream descriptors in JS-shaped `data`), the exit code report (today `exit(pid)` from the ROM) and
    limits (today GraalJS context options).
 3. **Shared engine host** (language-neutral). It holds:
@@ -246,11 +246,10 @@ stay unchanged:
   - No language imports another one.
 - **Resources:** a language's guest helpers (today `runtime.js`) are under `lang/<language>/` next to its Java
   package; its ROM is in the mod's data under `lang/<language>/` (see the ROM below).
-- **ROM (decided 2026-12-09, D5):** every language has a directory of its own, also the main one:
-  `/rom/lang/<id>/` with `lib/` (its standard library, on its module path), `bin/` (its programs, on `PATH`),
-  `os/` (the OS written in it, if any) and `games/`. Language-free data stays directly under `/rom`: the programs' man
-  pages, `motd.txt`, the service units in `/rom/services`. `PATH` lists the `bin` directories of every language;
-  the registry still decides the runtime per file, so a program's directory does not decide its language.
+- **ROM (D5, revised 2026-12-10):** the one language's ROM lies directly under `/rom` (`lib/`, `bin[/<device>]`,
+  `os/`, `games/`, `man/`) next to the language-free files (`motd.txt`, the service units in `/rom/services`,
+  `commands.json`). 19.0b had moved it to `/rom/lang/js/`; after testing in game the user undid that (19.0c). How a
+  second language's ROM is laid out, and which programs are language-independent and shared, is decided in Phase 20.
 - **Types and docs:** each backend writes into a directory of its own (`build/types/<language>`).
 - **Configuration and the registry:** a language is named by its id (`js`), and its own settings are under that id.
 - **Tests:** a language's binding tests are in its namespace. The conformance cases are shared.
@@ -297,14 +296,15 @@ by the user:
 - **D4 — #82 entirely in 19.3.** The mechanism (overloads, unions, optional middle arguments, rest, callbacks,
   constraints, errors) and the migration of every `IArguments` method; 19.3c closes #82.
 - **D5 — ROM per language:** `/rom/lang/<id>/{lib,bin,os,games}` (see Namespaces). This replaces the earlier
-  "program directories on `PATH` stay shared".
+  "program directories on `PATH` stay shared". **Revised 2026-12-10 (user, 19.0c):** the ROM is flat again
+  (`/rom/{lib,bin,os,games,man}`); the layout for more languages is left to Phase 20.
 - **D6 — Boot target: the mechanism in 19.6, the controls in 20.8.** 19.6 adds the key `os` to `computers.json`
   (`ComputerSettings`), the server default `default_os` (`cc_polyglot-server.toml`) and the firmware
   that picks the init through it. The server command (`/ccpolyglot os`) and the program (`bootos`) come with CraftOS in
   20.8, when there is a second value.
 - **D7 — Program resolution order:** an explicit registration, then the shebang line, then the file extension, then
-  the main language (a file with neither). Shebang forms: `#!/usr/bin/env <name>`, `#!<name>` and
-  `#!/rom/lang/<id>/bin/<name>`, where `<name>` is a language id or an interpreter name a provider declares (JS and Lua
+  the main language (a file with neither). Shebang forms: `#!/usr/bin/env <name>` and `#!<name>` (the form
+  `#!/rom/lang/<id>/bin/<name>` went with 19.0c), where `<name>` is a language id or an interpreter name a provider declares (JS and Lua
   both skip a first line starting with `#!`). A shebang wins over the extension: `tool.js` with `#!/usr/bin/env lua`
   runs as Lua.
 - **D8 — Java firmware with the boot menu.** The firmware is language-free Java: it reads the boot target, offers
@@ -356,7 +356,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | Kernel language-free (layer 1) | `core.kernel` imports no engine or polyglot type, but `Kernel` imports `core.engine.IMachine` / `MachineEnvironment` / `MachineResult`, `Watchdog` imports `core.computer.TimeoutState`, and the Javadoc speaks of JS | 19.1 moves the machine interfaces to a neutral package and cleans the Javadoc (done: `core.machine`) |
 | One `internal/kernel` | After 18.7c only `GraalKernelModule` is left; it takes raw `IArguments` and reads options as polyglot `Value`s | 19.4 makes it a declared, neutral API (`KernelAPI` in `core.apis`) |
 | Cross-process copies | GraalJS copies through Java (`GraalValues.toJava(…, clone)` → `JSTable` / `ArrayTable`) | 19.5 switches to `ScriptValue` (immutable, so shared instead of copied per process) |
-| `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/lang/js/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's spawn request |
+| `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's spawn request |
 | Host vs binding split (18.2 rules) | Done in spirit: `GraalJSMachine` (1025 lines), `GraalProcess` (961), `GraalWatchdog`, `HeapGuard`, `GuestRuntime` and `NativeError` import no polyglot type; the machine names its binding only in `newGuest` and `bios()`. JS side: `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalKernelModule`, the module loader (`ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`, `RomCache`), `runtime.js`. Truffle platform: `GraalEngine` (shared `Engine` *plus* the `js.*` options), `GraalJSLoader` (in `core.engine`) | 19.2 is a move plus the `GraalEngine` split, as hoped |
 | Errors, one mapping point | `NativeError` exists (name, message, fields), but its names are JS classes (`TypeError`, `RangeError`) | 19.3a: a neutral kind; the class names move to the JS binding |
 | Arguments converted on the process thread | `GraalArguments` keeps the guest `Value`s and converts lazily; `escape()` copies them before a main-thread call | 19.4: eager conversion into `ScriptValue` / declared parameters |
@@ -364,7 +364,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | Value model | Implicit: `JSTable` / `ArrayTable` (a `Map` with 1-based `Long` keys) in `core.engine`, `ScriptTable` (Lua heritage, `double` keys) in `core-api`, `ScriptValues.getType` answers with JS names (`"Uint8Array"`) | 19.3a: `ScriptValue`; `ListValue` is a real list (0-based in Java; a Lua binding maps to 1-based tables) |
 | `IArguments` methods (#82) | `FSAPI` 0 (19.3b), `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
 | Engine-coupled APIs | (done in 19.3b: `FSAPI` defines each operation once; the ROM's `fs` makes the `fooSync` and callback forms.) `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
-| Boot chain (layer 8) | `ComputerExecutor` reads `<biosDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/lang/js/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
+| Boot chain (layer 8) | `ComputerExecutor` reads `<biosDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
 | Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
 | Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccpolyglot engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
 
@@ -377,6 +377,7 @@ steps that depend on it start.
 |---|---|---|---|
 | 19.0a Rename the mod | the user's name choice, 18.7 merged | — (touches everything) | M (mechanical, huge diff) |
 | 19.0b ROM per language | 19.0a | — (touches every ROM import) | M |
+| 19.0c Flat ROM again (user) | 19.0b | #81, 19.3c (a pure move) | S |
 | 19.1 Contracts and boundaries | 19.0b | — | M |
 | 19.2 Shared engine host | 19.1 | 19.3a | M |
 | 19.3a Value model, errors, names | 19.1 | 19.2 | L |
@@ -404,7 +405,7 @@ step touches; nothing else may be in flight while they run.
 - What still says "rhino": the history docs, the stored engine name `rhino` (`MachineEngines.RHINO`), mentions of
   Rhino the engine, and `compile-ts.mjs`'s check for the old tsconfig key.
 
-**19.0b — ROM per language** (D5): done 2026-12-10.
+**19.0b — ROM per language** (D5): done 2026-12-10, undone by 19.0c the same day.
 - [x] Moved `projects/core/src/ts/rom/{lib,bin,os,games}` to `rom/lang/js/…` (source and output): the old `lib`,
   `bin[/<device>]`, `os` and `games` directories under `/rom` are now `/rom/lang/js/{lib,bin[/<device>],os,games}`.
   Language-free files stay at the top (`motd.txt`, `services/`, `commands.json` for now; `/rom/man` for language-free
@@ -426,6 +427,23 @@ step touches; nothing else may be in flight while they run.
   `StdioLibraryTest.man` (`src/test/ts/stdio/man.ts`).
 - Accept: every test green; `grep` finds the old paths only in the history docs, this entry and the CHANGELOG note.
 
+**19.0c — Flat ROM again** (user, 2026-12-10): done 2026-12-10. After testing 19.0b in game the user undid the
+per-language layout for now.
+- [x] `projects/core/src/ts/rom/lang/js/{lib,bin,os,games,man}` moved back to `rom/{lib,bin,os,games,man}` (source
+  and output): `/rom/lib`, `/rom/bin[/<device>]`, `/rom/os` (`index`, `process`, `bin`, `sbin`), `/rom/games`,
+  `/rom/man`. Programs keep their extension (`/rom/games/worm.js`). `motd.txt`, `services/` and `commands.json` stay
+  where they were. Imports, `require.paths`, `PATH`, the service units, the loader (`JSModules`, `runtime.js`,
+  `GraalJSBinding`), the launcher `/rom/os/process.js`, tests and docs follow; the CHANGELOG note of 19.0b is gone
+  (nothing changed against the last release).
+- [x] The bios stays at `data/cc_polyglot/lang/js/bios.js` (source `src/ts/lang/js/bios.ts`; user, Q1): it is not in
+  `/rom`, and a second language adds its bios beside it.
+- [x] `man` has no language logic any more (user, Q2): pages from the directories on `MANPATH` (`/rom/man`), modules'
+  in `<dir>/lib/`; `internal/path` lost `MAIN_LANGUAGE`, `languageOf`, `manDirOf`. Test `StdioLibraryTest.man`
+  mounts a second directory instead of a fake Lua ROM.
+- [x] `LanguageRegistry` no longer knows the shebang form `#!/rom/lang/<id>/bin/<name>` (user, Q3).
+- [x] Check: `StdioCoreutilsTest.rom_layout` (`ls -1 /rom`, `which worm`, `man ls`, `man which` typed into bash).
+- Later (Phase 20): language-independent programs and merging the languages' trees; nothing is built for it now.
+
 ### 19.1 — Contracts and boundaries
 
 Done 2026-12-10 (the user took every recommendation of the session's nine questions).
@@ -445,8 +463,8 @@ Done 2026-12-10 (the user took every recommendation of the session's nine questi
   class loader by `LanguageProviders.installed()`): `id()`, `extensions()`, `interpreterNames()`,
   `create(MachineEnvironment)`; duplicate or malformed ids, extensions and names fail. `LanguageRegistry` per
   computer (`Kernel.languages()`, made on first use; main language `js` until 19.6): `register(path, id)` /
-  `unregister`, `resolve(path, firstLine)` by D7. Shebang forms: `#!/usr/bin/env [-opts] <name>`, `#!<name>`,
-  `#!/rom/lang/<id>/bin/<name>` (the name if known, else `<id>`); spaces after `#!` and a trailing `\r` are fine; a
+  `unregister`, `resolve(path, firstLine)` by D7. Shebang forms: `#!/usr/bin/env [-opts] <name>`, `#!<name>`
+  (and `#!/rom/lang/<id>/bin/<name>` until 19.0c removed it); spaces after `#!` and a trailing `\r` are fine; a
   shebang naming nothing known is ignored (19.5 may make it `ENOEXEC`); extensions are case-sensitive, a leading dot
   starts none. The JS provider `lang.js.JsProvider` (id `js`, `.js` `.mjs` `.cjs`, names `js` `node`; in core's
   `META-INF/services`, which the Forge jar now keeps) is the only one; its runtime's `start` throws until 19.5, as
@@ -586,7 +604,7 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [ ] `Kernel.spawn` takes the program and the stdio descriptors (`Stdio`); `Kernel.start(pid)` resolves the runtime
   through the registry and calls `LanguageRuntime.start`; the runtime reports the exit code (`Kernel.exited`).
 - [ ] The ROM: `internal/tty` passes `{ program, argv, cwd, env, stdio, data }` to `internal/kernel.start`; the JS
-  launcher (`/rom/lang/js/os/process.ts`) is chosen by the JS runtime, not named by the ROM; `data` keeps only JS
+  launcher (`/rom/os/process.ts`) is chosen by the JS runtime, not named by the ROM; `data` keeps only JS
   state (an opaque `ScriptValue`).
 - [ ] Events, `system.emit`, messages (`send` / `receive`) and modem payloads cross processes as `ScriptValue`s:
   immutable, so shared instead of cloned per listening process; functions are refused (`DataCloneError` in JS).
@@ -608,8 +626,8 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [ ] **Boot target** (D6): `os` in `computers.json` (`ComputerSettings`), `default_os` in the server config
   (`ConfigSpec`, `CoreConfig`); the only value is the JS OS. The engine choice is retired (see Defaults).
 - [ ] **The JS OS's init**: what is left of `bios.ts` (globals, module paths) becomes
-  `/rom/lang/js/os/init.ts`, followed by today's `os/index.ts`.
-- [ ] **Thin standard library**: each `/rom/lang/js/lib` module that only passes a native API on stays a thin
+  `/rom/os/init.ts`, followed by today's `os/index.ts`.
+- [ ] **Thin standard library**: each `/rom/lib` module that only passes a native API on stays a thin
   wrapper; OS services (service manager, jobs, `/dev` names, `netd`, config) belong to the JS *OS*, not to what
   another language must rebuild. Documented in `JS_API_REDESIGN.md`.
 - Risks: the boot menu in Java must match today's (gametest `boot_menu_lists_bootable_disks`); `-Dcc-polyglot.rom-dir`
@@ -641,16 +659,17 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### Left ready for Phase 20
 
-- The provider SPI and the registry: Lua registers `lua`, `.lua` and the shebang names; `lang.lua`,
-  `/rom/lang/lua/`.
+- The provider SPI and the registry: Lua registers `lua`, `.lua` and the shebang names; `lang.lua`. Where its ROM
+  goes is open (the ROM is flat since 19.0c).
 - `core.host` without Truffle assumptions: Cobalt can reuse `HostMachine` / `HostProcess` with its own `Guest`
   (Phase 20 decides; its text so far assumes a host of its own).
 - `ScriptValue` with `Int` vs `Float` and `ListValue` vs `MapValue`: the Lua binding maps lists to 1-based tables,
   `Result` records to `true` / `false, reason`, errors to CC-style messages; canonical names are camelCase, as in CC.
 - The boot target (`os`, `default_os`) and the Java firmware with its menu: 20.8 adds `craftos` as a value, the
   server command and `bootos`, and uses the menu as the way back.
-- The ROM layout: CraftOS's ROM can live under `/rom/lang/lua/` and be shown to the CraftOS process as `/rom`
-  (Phase 20's open question, per-process view vs a path of its own).
+- The ROM layout (open since 19.0c made the ROM flat again): where CraftOS's ROM lives (a directory of its own shown
+  to the CraftOS process as `/rom`, or a path of its own), which programs are language-independent and shared, and
+  how the languages' trees merge (`PATH`, `man`) are Phase 20's to decide.
 - The conformance suite takes Lua as its next parameter.
 
 ---
@@ -660,7 +679,7 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 Requested by the user on 2026-12-08. Builds on Phase 19 and starts after it. This is the second language. It is
 also the first check of the Phase 19 acceptance criterion, with one deviation: a Lua type backend is not needed.
 What Phase 19 leaves ready for it (registry, host, value model, boot target `os` / `default_os`, the Java firmware
-and its menu, `/rom/lang/<id>/`) is listed in Phase 19's "Left ready for Phase 20" (2026-12-09).
+and its menu) is listed in Phase 19's "Left ready for Phase 20" (2026-12-09).
 
 **Goal.** Scripts and programs from CC: Tweaked run unchanged in a CraftOS environment. That environment starts as a
 normal program in our OS. It works like DOSBox: the whole CraftOS world runs in one process.

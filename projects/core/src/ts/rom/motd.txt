@@ -1,13 +1,13 @@
 Tip: `man <program>` explains a program; `help` lists the shell's builtins.
 Tip: Tab completes program names, options and file names.
-Tip: Pipe one program into another: `ls /rom/lang/js/bin | grep e`.
+Tip: Pipe one program into another: `ls /rom/bin | grep e`.
 Tip: Save a program's output: `ps > /processes.txt`, or append with `>>`.
 Tip: Run a program in the background with `&`; `jobs` lists it and `fg` brings it back.
 Tip: Ctrl+Z stops the program in the foreground; `bg` lets it continue in the background.
 Tip: `alias ll='ls -l'` makes a shortcut; `unalias ll` removes it again.
 Tip: `history` shows the lines you typed; the Up arrow brings them back.
 Tip: `cmd1 && cmd2` runs cmd2 only if cmd1 succeeded; `cmd1 || cmd2` only if it failed.
-Tip: Globs pick files: `ls /rom/lang/js/bin/*.js`.
+Tip: Globs pick files: `ls /rom/bin/*.js`.
 Tip: Drop a file on the computer's screen and run `import` to save it in the current directory.
 Tip: `config list` shows the settings of the shell and the programs.
 Tip: `motd.enabled` switches these tips off: `config set motd.enabled false`.

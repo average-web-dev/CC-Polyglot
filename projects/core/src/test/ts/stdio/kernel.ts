@@ -13,7 +13,7 @@ import type { TTY } from 'tty';
 
 const { eq, throws } = prelude;
 
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 const kernel = requireInternal('internal/kernel') as KernelModule;
 
@@ -191,7 +191,7 @@ eq(system.process(stoppedChild.pid!), undefined);
 // ── A job that never started gives up what it took ────────────────────────────────────────────────────────────
 
 interface UnstartedJob { id: number; pgid: number }
-const jobs = require('/rom/lang/js/lib/internal/tty') as {
+const jobs = require('/rom/lib/internal/tty') as {
     createVirtual(): TTY;
     ttyStdio(tty: TTY): unknown;
     createJob(stdio: unknown, argv: string[], cwd: string, options: { session: { tty: TTY } }): UnstartedJob;

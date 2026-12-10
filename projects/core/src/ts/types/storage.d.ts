@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `storage` — program state that survives restarts (ROM module /rom/lang/js/lib/storage, #95): JSON values replaced
+// `storage` — program state that survives restarts (ROM module /rom/lib/storage, #95): JSON values replaced
 // atomically, append-only journals with a size limit, and the lock both take. `storage/promises` has the same shapes
 // with promises.
 

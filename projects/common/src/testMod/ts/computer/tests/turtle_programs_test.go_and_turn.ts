@@ -7,7 +7,7 @@ import turtle from 'turtle';
 import { spawnSync } from 'child_process';
 
 function run(name: string, ...args: string[]) {
-    let result = spawnSync('/rom/lang/js/bin/turtle/' + name, args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/bin/turtle/' + name, args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -32,6 +32,6 @@ test.eq(1, blocked.status, 'blocked');
 test.eq('go: forward: Movement obstructed (0 of 5 done)\n', blocked.err);
 
 // Never on the wrong device: the pocket / command programs refuse.
-test.eq('exec: requires a command computer\n', spawnSync('/rom/lang/js/bin/command/exec', ['say', 'x'], { stdio: 'pipe' }).stderr);
+test.eq('exec: requires a command computer\n', spawnSync('/rom/bin/command/exec', ['say', 'x'], { stdio: 'pipe' }).stderr);
 
 export {};

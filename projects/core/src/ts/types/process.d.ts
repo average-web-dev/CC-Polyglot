@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `process` — Node's process object, for what a computer has (ROM module /rom/lang/js/lib/process). A global, and also
+// `process` — Node's process object, for what a computer has (ROM module /rom/lib/process). A global, and also
 // `require("process")` (the same object).
 
 declare function BigInt(value: number | string): bigint;

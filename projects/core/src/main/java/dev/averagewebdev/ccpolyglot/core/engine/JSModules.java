@@ -17,7 +17,7 @@ import java.util.function.Predicate;
  */
 public final class JSModules {
     /**
-     * Node-style core modules implemented in the ROM (TypeScript under {@code /rom/lang/js/lib}). Like Node's core modules they
+     * Node-style core modules implemented in the ROM (TypeScript under {@code /rom/lib}). Like Node's core modules they
      * resolve before {@code require.paths}, so they cannot be shadowed and work whatever it says; they can also be
      * required with a {@code node:} prefix ({@code require('node:util')}). Every native module is
      * {@code internal/<name>}; the public module of that name is one of these, a ROM wrapper around it (#62).
@@ -49,7 +49,7 @@ public final class JSModules {
     /** The absolute path of a ROM core module, or {@code null} if {@code id} does not name one. */
     public static @Nullable String romCoreModule(String id) {
         var name = id.startsWith(NODE_PREFIX) ? id.substring(NODE_PREFIX.length()) : id;
-        return ROM_CORE_MODULES.contains(name) ? "/rom/lang/js/lib/" + name : null;
+        return ROM_CORE_MODULES.contains(name) ? "/rom/lib/" + name : null;
     }
 
     /**

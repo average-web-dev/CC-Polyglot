@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `rednet` and `rednet/promises` — message-style networking over `dgram` (ROM modules /rom/lang/js/lib/rednet,
-// /rom/lang/js/lib/rednet/promises, M5). Not wire-compatible with CC: Tweaked. Sending, receiving and lookups wait for the
+// `rednet` and `rednet/promises` — message-style networking over `dgram` (ROM modules /rom/lib/rednet,
+// /rom/lib/rednet/promises, M5). Not wire-compatible with CC: Tweaked. Sending, receiving and lookups wait for the
 // network, so they are in `rednet/promises`; `rednet` has the listeners and hosting.
 
 declare module "rednet" {

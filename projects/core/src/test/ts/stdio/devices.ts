@@ -17,43 +17,43 @@ function run(path: string, ...args: string[]): { status: number | null; err: str
 
 for (let name of ['go', 'turn', 'refuel', 'tunnel', 'excavate', 'craft', 'dance']) {
     let args = ({ go: ['forward'], turn: ['left'], tunnel: ['3'], excavate: ['3'] } as Record<string, string[]>)[name] ?? [];
-    let result = run('/rom/lang/js/bin/turtle/' + name, ...args);
+    let result = run('/rom/bin/turtle/' + name, ...args);
     eq(result.err, `${name}: requires a turtle\n`, name);
     eq(result.status, 1, name + ' exit code');
 }
 for (let name of ['commands', 'exec']) {
-    let result = run('/rom/lang/js/bin/command/' + name, 'say', 'x');
+    let result = run('/rom/bin/command/' + name, 'say', 'x');
     eq(result.err, `${name}: requires a command computer\n`, name);
     eq(result.status, 1, name + ' exit code');
 }
 for (let name of ['equip', 'unequip']) {
-    let result = run('/rom/lang/js/bin/' + name);
+    let result = run('/rom/bin/' + name);
     eq(result.err, `${name}: requires a turtle or a pocket computer\n`, name);
     eq(result.status, 1, name + ' exit code');
 }
 
 // Usage errors are exit code 2, --help is exit code 0 (before the device is looked at).
-eq(run('/rom/lang/js/bin/turtle/go').status, 2, 'go without arguments');
-eq(run('/rom/lang/js/bin/turtle/go', 'sideways').status, 2, 'go with a wrong direction');
-eq(run('/rom/lang/js/bin/turtle/tunnel', 'x').status, 2, 'tunnel with a wrong length');
-eq(run('/rom/lang/js/bin/turtle/turn', '--help').status, 0, 'turn --help');
-eq(run('/rom/lang/js/bin/turtle/turn', '--help').out.split('\n')[0], 'Usage: turn <direction> [count]');
-eq(run('/rom/lang/js/bin/command/exec').status, 2, 'exec without a command');
+eq(run('/rom/bin/turtle/go').status, 2, 'go without arguments');
+eq(run('/rom/bin/turtle/go', 'sideways').status, 2, 'go with a wrong direction');
+eq(run('/rom/bin/turtle/tunnel', 'x').status, 2, 'tunnel with a wrong length');
+eq(run('/rom/bin/turtle/turn', '--help').status, 0, 'turn --help');
+eq(run('/rom/bin/turtle/turn', '--help').out.split('\n')[0], 'Usage: turn <direction> [count]');
+eq(run('/rom/bin/command/exec').status, 2, 'exec without a command');
 // Only a first argument asks for help: the rest belongs to the command.
-eq(run('/rom/lang/js/bin/command/exec', 'say', '-h').err, 'exec: requires a command computer\n', 'exec say -h is no help request');
+eq(run('/rom/bin/command/exec', 'say', '-h').err, 'exec: requires a command computer\n', 'exec say -h is no help request');
 
 // Neither on the default PATH of a standard computer.
 eq(spawnSync('go', ['forward'], { stdio: 'pipe' }).error?.message, 'spawn go ENOENT', 'go is not on PATH');
 
 // eject / umount: no drive
-eq(run('/rom/lang/js/os/bin/eject').err, 'eject: no disk drive\n');
-eq(run('/rom/lang/js/os/bin/eject', 'left').err, 'eject: left: No disk drive\n');
-eq(run('/rom/lang/js/os/bin/umount', 'left').err, 'umount: left: Not a drive or a mount point\n');
-eq(run('/rom/lang/js/os/bin/umount').status, 2, 'umount usage');
+eq(run('/rom/os/bin/eject').err, 'eject: no disk drive\n');
+eq(run('/rom/os/bin/eject', 'left').err, 'eject: left: No disk drive\n');
+eq(run('/rom/os/bin/umount', 'left').err, 'umount: left: Not a drive or a mount point\n');
+eq(run('/rom/os/bin/umount').status, 2, 'umount usage');
 
 // PATH: the device directory only on its device, the games everywhere.
-const { pathFor } = require('/rom/lang/js/lib/internal/path') as { pathFor(device: string): string };
-eq(pathFor('turtle'), '/rom/lang/js/bin/turtle:/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/js/games');
-eq(pathFor('command'), '/rom/lang/js/bin/command:/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/js/games');
-eq(pathFor('standard'), '/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/js/games');
-eq(pathFor('pocket'), '/rom/lang/js/os/bin:/rom/lang/js/bin:/rom/lang/js/games');
+const { pathFor } = require('/rom/lib/internal/path') as { pathFor(device: string): string };
+eq(pathFor('turtle'), '/rom/bin/turtle:/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('command'), '/rom/bin/command:/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('standard'), '/rom/os/bin:/rom/bin:/rom/games');
+eq(pathFor('pocket'), '/rom/os/bin:/rom/bin:/rom/games');

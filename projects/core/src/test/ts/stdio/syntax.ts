@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The syntax highlighter of vi and edit (/rom/lang/js/lib/internal/syntax). Run by StdioLibraryTest.
+// The syntax highlighter of vi and edit (/rom/lib/internal/syntax). Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 
@@ -13,7 +13,7 @@ interface Language { name: string; line(text: string, state: string): { spans: S
 interface Highlighter { spans(first: number, last: number, line: (i: number) => string): Span[][] }
 
 // A plain require: an import would compile the ROM source into this test.
-const syntax = require('/rom/lang/js/lib/internal/syntax/index') as {
+const syntax = require('/rom/lib/internal/syntax/index') as {
     languageNamed(name: string): Language | undefined;
     detectLanguage(path: string | undefined, firstLine?: string): Language | undefined;
     Highlighter: new (language: Language) => Highlighter;

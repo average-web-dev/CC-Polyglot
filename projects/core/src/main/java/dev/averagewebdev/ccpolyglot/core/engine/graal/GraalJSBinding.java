@@ -69,7 +69,7 @@ final class GraalJSBinding implements Guest {
 
     /** Where the ES module faces of the native modules live ({@code /@native/internal/fs.js}). */
     private static final String NATIVE_DIR = "@native/";
-    /** Where the faces of ROM modules imported by name live ({@code /@builtin/rom/lang/js/lib/fs.js}, Phase 18.4). */
+    /** Where the faces of ROM modules imported by name live ({@code /@builtin/rom/lib/fs.js}, Phase 18.4). */
     private static final String BUILTIN_DIR = "@builtin/";
 
     private final HostProcess process;
@@ -310,7 +310,7 @@ final class GraalJSBinding implements Guest {
         return resolved.toString();
     }
 
-    /** The face at {@code path} ({@code @builtin/rom/lang/js/lib/fs.js}) of a ROM ES module imported by name, or {@code null}. */
+    /** The face at {@code path} ({@code @builtin/rom/lib/fs.js}) of a ROM ES module imported by name, or {@code null}. */
     private @Nullable String builtinFace(String path) {
         return path.startsWith(BUILTIN_DIR) ? romEsmFace(path.substring(BUILTIN_DIR.length())) : null;
     }
@@ -342,7 +342,7 @@ final class GraalJSBinding implements Guest {
     /** {@code require.paths} as it is now. */
     private List<String> modulePaths() {
         var bridge = this.bridge;
-        return bridge == null ? List.of("/rom/lang/js/lib") : strings(bridge.runtime.getMember("paths").execute());
+        return bridge == null ? List.of("/rom/lib") : strings(bridge.runtime.getMember("paths").execute());
     }
 
     private static List<String> strings(Value array) {

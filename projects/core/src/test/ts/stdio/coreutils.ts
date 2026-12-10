@@ -11,8 +11,8 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-// bash needs `env` and `util` from /rom/lang/js/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
+// bash needs `env` and `util` from /rom/lib, which the test bios does not put on require.paths.
+if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
 
 fs.mkdirSync('/work', { recursive: true });
 const file = (name: string, text: string) => fs.writeFileSync('/work/' + name, text);
@@ -20,7 +20,7 @@ const read = (name: string) => fs.readFileSync('/work/' + name, 'utf8') as strin
 
 /** `bash -c line` in /work: its status and output. */
 function bash(line: string): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/lang/js/bin/bash', ['-c', line], { stdio: 'pipe', cwd: '/work' });
+    let result = spawnSync('/rom/bin/bash', ['-c', line], { stdio: 'pipe', cwd: '/work' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -74,7 +74,7 @@ prints('head -c -3 open', '');
 prints('head -n 5 open', 'a\nb');
 prints('head -n 1 open numbers', '==> open <==\na\n\n==> numbers <==\n1\n');
 prints('head -q -n 1 - numbers < open', 'a\n1\n');
-prints('ls /rom/lang/js/os/bin | head -n 2 | wc -l', '2\n');
+prints('ls /rom/os/bin | head -n 2 | wc -l', '2\n');
 failsWith('head -n x numbers', 2, "head: invalid number of lines: 'x'");
 failsWith('head nope', 1, 'head: nope: No such file or directory');
 
@@ -190,7 +190,7 @@ eq(df.status, 0, df.err);
 assert(/^Filesystem +1K-blocks +Used +Avail +Use% +Mounted on\n/.test(df.out), df.out);
 assert(/\nhdd +\d+ +\d+ +\d+ +\d+% \/\n/.test(df.out), df.out);
 assert(/\nrom +- +- +- +- \/rom\n/.test(df.out), df.out);
-assert(/^[^\n]+\nrom[^\n]+\/rom\n$/.test(bash('df /rom/lang/js/os').out), 'df of a file: its file system only');
+assert(/^[^\n]+\nrom[^\n]+\/rom\n$/.test(bash('df /rom/os').out), 'df of a file: its file system only');
 assert(/\nhdd[^\n]+ \/\n$/.test(bash('df -h .').out), bash('df -h .').out);
 failsWith('df nope', 1, 'df: nope: No such file or directory');
 
@@ -228,10 +228,10 @@ failsWith('find . -bogus', 2, "find: unknown predicate '-bogus'");
 failsWith('find . -name', 2, "find: missing argument to '-name'");
 
 // ── which ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-prints('which ls', '/rom/lang/js/os/bin/ls\n');
+prints('which ls', '/rom/os/bin/ls\n');
 prints('which cd', 'cd: shell built-in command\n');
 prints('which dir', 'dir: aliased to ls\n');
-prints('which -a kill', 'kill: shell built-in command\n/rom/lang/js/os/bin/kill\n');
+prints('which -a kill', 'kill: shell built-in command\n/rom/os/bin/kill\n');
 failsWith('which nope', 1, 'which: no nope in (');
 
 // ── sleep ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -312,7 +312,7 @@ fs.mkdirSync('/work/bin', { recursive: true });
 file('bin/hi.js', 'console.log("hi from", process.env.PATH);\n');
 prints('env PATH=/work/bin hi', 'hi from /work/bin\n');
 prints('PATH=/work/bin hi', 'hi from /work/bin\n');
-prints('env PATH=/work/bin:/rom/lang/js/os/bin which hi', '/work/bin/hi\n');
+prints('env PATH=/work/bin:/rom/os/bin which hi', '/work/bin/hi\n');
 
 // A subshell's unset of its own variable leaves the computer's one alone.
 prints('export A=shared; A=mine bash -c \'unset A; echo "[$A]"; env | grep -c ^A=; true\'; echo $A; unset A', '[]\n0\nshared\n');

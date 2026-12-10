@@ -6,7 +6,7 @@
 import turtle from 'turtle';
 import { spawnSync } from 'child_process';
 
-let result = spawnSync('/rom/lang/js/bin/turtle/craft', [], { stdio: 'pipe' });
+let result = spawnSync('/rom/bin/turtle/craft', [], { stdio: 'pipe' });
 test.eq(0, result.status, result.stderr);
 let sticks = 0;
 for (let slot = 1; slot <= 16; slot++) {

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `service` — programs as systemd-like services (ROM module /rom/lang/js/lib/service, #68); `systemctl` is its command line.
+// `service` — programs as systemd-like services (ROM module /rom/lib/service, #68); `systemctl` is its command line.
 
 /**
  * A service unit: `/rom/services/<name>.json` (system units) or `/etc/services/<name>.json` (own units; one with a
