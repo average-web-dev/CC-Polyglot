@@ -1041,14 +1041,27 @@ class Turtle_Test {
     fun Command_error(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
 
     /**
-     * Terminating (Ctrl+C) a program while a turtle command is in flight makes that call throw `Terminated`. The
-     * queued command still runs.
+     * Ctrl+C (SIGINT) ends a program while a turtle command it queued waits for the animation of the one before: the
+     * queued command is dropped with the program.
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Terminate_command(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
-        // Moved forward twice (the second move was terminated, but still ran), then back once.
-        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 1)) }
+        // Moved forward once (the second move was dropped), then back once.
+        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 0)) }
+    }
+
+    /**
+     * A process killed with SIGKILL leaves no queued turtle command behind: its second move, queued behind the first
+     * move's animation, never happens.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Kill_drops_queued_move(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 1))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 2))
+        }
     }
 
     /**

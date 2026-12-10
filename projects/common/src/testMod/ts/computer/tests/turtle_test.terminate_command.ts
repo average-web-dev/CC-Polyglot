@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Ctrl+C while a turtle command is in flight ends the program; the queued move still runs and the turtle keeps
+// Ctrl+C while a turtle command is in flight ends the program; its queued move is dropped and the turtle keeps
 // working. The program is a child process that gets SIGINT.
 import fs from 'fs';
 import { spawn } from 'child_process';
@@ -27,7 +27,7 @@ child.kill('SIGINT');
 let code = await new Promise<number | null>((resolve) => child.on('exit', (status: number | null) => resolve(status)));
 test.eq('SIGINT', child.signalCode, 'the program ended by SIGINT (exit ' + code + ')');
 
-// Terminating doesn't cancel the queued move (it still runs), and the turtle keeps working afterwards.
+// The queued move of the ended program never runs, and the turtle keeps working for others.
 test.eq(true, (await turtleP.back()).success, 'Turtle still runs commands');
 
 export {};
