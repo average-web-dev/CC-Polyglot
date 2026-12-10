@@ -214,6 +214,28 @@ public interface PlatformHelper {
     ItemContainer getContainer(ItemReference item);
 
     /**
+     * Get the fluids of an item that holds them (a bucket, a tank), as a {@link FluidContainer}. Changes are written
+     * back through {@link ItemReference#set(ItemStack)}: a filled bucket becomes a water bucket. The item should be a
+     * single item, not a stack.
+     *
+     * @param item The item to look into.
+     * @return The item's fluids, or {@code null} if it holds none.
+     */
+    @Nullable
+    FluidContainer getFluidContainer(ItemReference item);
+
+    /**
+     * Get the fluid storage of a block (a tank, a cauldron).
+     *
+     * @param level The current level.
+     * @param pos   The block's position.
+     * @param side  The side of the block it is accessed from.
+     * @return The block's fluid storage, or {@code null} if it has none.
+     */
+    @Nullable
+    FluidContainer getFluidContainer(ServerLevel level, BlockPos pos, Direction side);
+
+    /**
      * Get the {@link RecipeIngredients} for this loader.
      *
      * @return The loader-specific recipe ingredients.
@@ -247,6 +269,45 @@ public interface PlatformHelper {
      */
     @Nullable
     EnergyHandle getEnergyStorage(Level level, BlockPos pos, Direction side);
+
+    /**
+     * Get the energy storage of an item that holds energy (a battery). Changes are written back through
+     * {@link ItemReference#set(ItemStack)}. The item should be a single item, not a stack.
+     *
+     * @param item The item to look into.
+     * @return The item's energy storage, or {@code null} if it holds no energy.
+     */
+    @Nullable
+    EnergyHandle getEnergyStorage(ItemReference item);
+
+    /**
+     * Get the items of another device of a computer: a block with an inventory, or an item equipped on a turtle.
+     *
+     * @param peripheral The device.
+     * @return Its items, or {@code null} if it holds none.
+     */
+    @Nullable
+    ItemContainer getContainer(IPeripheral peripheral);
+
+    /**
+     * Get the fluids of another device of a computer.
+     *
+     * @param peripheral The device.
+     * @return Its fluids, or {@code null} if it holds none.
+     * @see #getContainer(IPeripheral)
+     */
+    @Nullable
+    FluidContainer getFluidContainer(IPeripheral peripheral);
+
+    /**
+     * Get the energy storage of another device of a computer.
+     *
+     * @param peripheral The device.
+     * @return Its energy storage, or {@code null} if it holds no energy.
+     * @see #getContainer(IPeripheral)
+     */
+    @Nullable
+    EnergyHandle getEnergyStorage(IPeripheral peripheral);
 
     /**
      * Create a builder for a new creative tab.

@@ -52,6 +52,31 @@ public interface FluidContainer {
     long capacity();
 
     /**
+     * The capacity of every tank, in the order of {@link #tanks()}, in millibuckets.
+     *
+     * @return The capacities.
+     */
+    List<Long> tankCapacities();
+
+    /**
+     * Whether this container accepts fluids at all.
+     *
+     * @return Whether fluids may be inserted.
+     */
+    default boolean supportsInsertion() {
+        return true;
+    }
+
+    /**
+     * Whether this container gives fluids out at all.
+     *
+     * @return Whether fluids may be extracted.
+     */
+    default boolean supportsExtraction() {
+        return true;
+    }
+
+    /**
      * Insert a fluid.
      *
      * @param fluid    The fluid.

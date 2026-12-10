@@ -18,7 +18,7 @@ import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleStorageModeller;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
@@ -132,7 +132,7 @@ public final class ClientRegistry {
         register.register(ModRegistry.TurtleUpgradeTypes.WIRELESS_MODEM.get(), new TurtleModemModeller());
         register.register(ModRegistry.TurtleUpgradeTypes.TOOL.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.COMPASS.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.STORAGE.get(), new TurtleStorageModeller());
+        register.register(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), new TurtleEquipmentModeller());
     }
 
     @SafeVarargs

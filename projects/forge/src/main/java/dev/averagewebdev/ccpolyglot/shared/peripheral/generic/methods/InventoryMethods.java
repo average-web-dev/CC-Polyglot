@@ -27,12 +27,12 @@ public final class InventoryMethods extends AbstractInventoryMethods<IItemHandle
     }
 
     @Override
-    protected @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+    public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
         var handler = extractHandler(peripheral);
         return handler == null ? null : new ForgeItemContainer(handler);
     }
 
-    private static @Nullable IItemHandler extractHandler(IPeripheral peripheral) {
+    public static @Nullable IItemHandler extractHandler(IPeripheral peripheral) {
         var object = peripheral.getTarget();
         var direction = peripheral instanceof GenericPeripheral sided ? sided.side() : null;
 

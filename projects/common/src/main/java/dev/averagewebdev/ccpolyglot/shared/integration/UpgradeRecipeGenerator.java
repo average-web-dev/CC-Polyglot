@@ -9,7 +9,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
@@ -60,23 +59,29 @@ public class UpgradeRecipeGenerator<T> {
 
         forEachRegistry(registries, ITurtleUpgrade.REGISTRY, holder -> {
             var upgrade = holder.value();
-            var stack = upgrade.getCraftingItem();
-            if (stack.isEmpty() || TurtleStorage.isStorage(upgrade)) return;
+            var ingredient = upgrade.getCraftingIngredient();
+            if (ingredient.isEmpty()) return;
 
-            var info = new UpgradeInfo(stack, upgrade, holder, null);
-            upgradeItemLookup.computeIfAbsent(stack.getItem(), k -> new ArrayList<>(1)).add(info);
+            var info = new UpgradeInfo(ingredient, upgrade, holder, null);
+            addUpgradeInfo(info);
             turtleUpgrades.add(info);
         });
 
         forEachRegistry(registries, IPocketUpgrade.REGISTRY, holder -> {
             var upgrade = holder.value();
-            var stack = upgrade.getCraftingItem();
+            var stack = upgrade.getCraftingIngredient();
             if (stack.isEmpty()) return;
 
             var info = new UpgradeInfo(stack, upgrade, null, holder);
-            upgradeItemLookup.computeIfAbsent(stack.getItem(), k -> new ArrayList<>(1)).add(info);
+            addUpgradeInfo(info);
             pocketUpgrades.add(info);
         });
+    }
+
+    private void addUpgradeInfo(UpgradeInfo info) {
+        for (var stack : info.ingredient.getItems()) {
+            upgradeItemLookup.computeIfAbsent(stack.getItem(), k -> new ArrayList<>(1)).add(info);
+        }
     }
 
     /**
@@ -93,10 +98,7 @@ public class UpgradeRecipeGenerator<T> {
         if (upgrades == null) return false;
 
         for (var upgrade : upgrades) {
-            var craftingStack = upgrade.stack;
-            if (!craftingStack.isEmpty() && craftingStack.getItem() == stack.getItem() && upgrade.upgrade.isItemSuitable(stack)) {
-                return true;
-            }
+            if (upgrade.ingredient.test(stack) && upgrade.upgrade.isItemSuitable(stack)) return true;
         }
 
         return false;
@@ -154,10 +156,7 @@ public class UpgradeRecipeGenerator<T> {
             List<T> recipes = null;
             var multiple = false;
             for (var upgrade : upgrades) {
-                var craftingStack = upgrade.stack;
-                if (craftingStack.isEmpty() || craftingStack.getItem() != stack.getItem() || !upgrade.upgrade.isItemSuitable(stack)) {
-                    continue;
-                }
+                if (!upgrade.ingredient.test(stack) || !upgrade.upgrade.isItemSuitable(stack)) continue;
 
                 if (recipes == null) {
                     recipes = upgrade.getRecipes();
@@ -250,16 +249,14 @@ public class UpgradeRecipeGenerator<T> {
     }
 
     private class UpgradeInfo {
-        final ItemStack stack;
         final Ingredient ingredient;
         final Holder.@Nullable Reference<ITurtleUpgrade> turtle;
         final Holder.@Nullable Reference<IPocketUpgrade> pocket;
         final UpgradeBase upgrade;
         private @Nullable ArrayList<T> recipes;
 
-        UpgradeInfo(ItemStack stack, UpgradeBase upgrade, Holder.@Nullable Reference<ITurtleUpgrade> turtle, Holder.@Nullable Reference<IPocketUpgrade> pocket) {
-            this.stack = stack;
-            ingredient = Ingredient.of(stack);
+        UpgradeInfo(Ingredient ingredient, UpgradeBase upgrade, Holder.@Nullable Reference<ITurtleUpgrade> turtle, Holder.@Nullable Reference<IPocketUpgrade> pocket) {
+            this.ingredient = ingredient;
             this.turtle = turtle;
             this.pocket = pocket;
             this.upgrade = upgrade;

@@ -629,21 +629,30 @@ it is the `compass` peripheral:
 |---|---|---|
 | `getTarget` | – | `DirectionVector \| null`: where the needle points, length 1, never a position or distance. Compass → world spawn and recovery compass → last death point, horizontal (`y` = 0); lodestone compass → straight at the lodestone (3D). `null` where the needle spins (no spawn in this dimension, target in another dimension, lodestone destroyed — the compass then forgets it, as in an inventory) |
 
-### `turtle_storage` peripheral (#86)
+### `turtle_equipment` peripheral (#81, #86)
 
-A shulker box (any of the 17) equipped on a turtle's side, with `turtle.equipLeft()` / `equipRight()` (or in the
-turtle's upgrade slots; there is no crafting recipe). Its contents live in the upgrade data and come back with the
-item. The methods are an `inventory`'s, but the transfers go between the box and the turtle (upstream's 1.121.0 shape):
+An item that holds items, fluids or energy and does not stack (or is tagged `cc_polyglot:turtle_equipment`; never
+when tagged `cc_polyglot:turtle_equipment_excluded`, as the buckets are), equipped on a turtle's side with
+`turtle.equipLeft()` / `equipRight()`, by the upgrade slots or by crafting. The upgrade keeps the whole item, so it
+comes back with what it holds. The device's primary type is `turtle_equipment`; its additional types are what the
+item holds, and it has those generic types' methods (`inventory`, `fluid_storage`, `energy_storage`: transfers with
+other devices by name; "push" out of the item, "pull" into it), plus the turtle's own:
 
-| Function | Parameters | Return |
-|---|---|---|
-| `size` | – | `number` (27) |
-| `list` | – | `Record<number, ItemBasicDetail>`, 1-based, non-empty slots only |
-| `getItemDetail` | `slot` | `ItemDetail \| null` |
-| `pushItems` | `fromSlot, limit?, toSlot?` | items moved box → turtle, `0` when none (D9: nothing to do is a value) |
-| `pullItems` | `fromSlot? = selected, limit?, toSlot?` | items moved turtle → box, `0` when none |
+| Function | Type | Parameters | Return |
+|---|---|---|---|
+| `pushItemsToTurtle` | `inventory` | `fromSlot, limit?, toSlot?` | items moved item → turtle, `0` when none (D9: nothing to do is a value) |
+| `pullItemsFromTurtle` | `inventory` | `fromSlot? = selected, limit?, toSlot?` | items moved turtle → item, `0` when none |
+| `pushEnergyToTurtle` | `energy_storage` | `limit?` | energy moved item → turtle, `0` when the turtle needs none |
+| `pullEnergyFromTurtle` | `energy_storage` | `limit?` | energy moved turtle → item, `0` when the turtle needs none |
+| `pump` / `pumpUp` / `pumpDown` | `fluid_storage` | `limit?` | mB taken from a fluid storage, or a source block (whole buckets only), `0` when none; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` |
+| `pour` / `pourUp` / `pourDown` | `fluid_storage` | `limit?` | mB put into a fluid storage, or placed as a source block (whole buckets), `0` when the item is empty; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` |
+| `fill` / `drain` | `fluid_storage` | `slot? = selected, limit?` | mB moved item → slot / slot → item (one item of a stack; the result back into the slot or the inventory), `0` for an empty slot; throws when the slot's item is no fluid container or out of range |
+| `refuel` | `fluid_storage` | `limit?` | mB burnt as energy (a fluid is fuel when its bucket is: 1000 mB = one bucket's burn time), at most what the turtle has room for; throws `ERR_TURTLE_NOT_FUEL` |
 
-A slot out of range throws, as with any `inventory`.
+Energy moves only when a program asks (no charging on its own). Slots count from 1; a slot out of range throws, as
+with any `inventory`. Amounts in mB (Fabric's droplets are converted, 81 per mB). The mod's fluid tank
+(`cc_polyglot:tank`: 8000 mB of one fluid, the item component `cc_polyglot:tank_contents`) is a fluid container for
+other mods through NeoForge's `IFluidHandlerItem` / Fabric's `FluidStorage.ITEM`.
 
 ---
 

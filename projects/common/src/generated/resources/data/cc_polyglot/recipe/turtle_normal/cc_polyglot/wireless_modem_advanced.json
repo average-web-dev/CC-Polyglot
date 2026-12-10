@@ -5,7 +5,12 @@
   "key": {"#": {"item": "cc_polyglot:wireless_modem_advanced"}, "T": {"item": "cc_polyglot:turtle_normal"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:wireless_modem_advanced"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:wireless_modem_advanced",
+        "item": {"count": 1, "id": "cc_polyglot:wireless_modem_advanced"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"
   }

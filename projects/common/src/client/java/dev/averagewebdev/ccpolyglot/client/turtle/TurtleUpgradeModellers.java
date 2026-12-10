@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModeller;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
 import net.minecraft.client.Minecraft;
@@ -50,8 +51,8 @@ public final class TurtleUpgradeModellers {
         return getModeller(upgrade).getModel(upgrade, access, side, access.getUpgradeData(side));
     }
 
-    public static TransformedModel getModel(ITurtleUpgrade upgrade, DataComponentPatch data, TurtleSide side) {
-        return getModeller(upgrade).getModel(upgrade, null, side, data);
+    public static TransformedModel getModel(UpgradeData<ITurtleUpgrade> upgrade, TurtleSide side) {
+        return getModeller(upgrade.upgrade()).getModel(upgrade.upgrade(), upgrade, side);
     }
 
     @SuppressWarnings("unchecked")

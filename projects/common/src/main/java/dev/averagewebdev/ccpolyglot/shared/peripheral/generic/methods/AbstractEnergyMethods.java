@@ -45,7 +45,7 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      * @cc-r.hide energy
      */
     @ScriptFunction(mainThread = true)
-    public abstract int getEnergy(T energy);
+    public abstract int getEnergy(T energy) throws ScriptException;
 
     /**
      * Get the maximum amount of energy this block can store.
@@ -55,7 +55,7 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      * @cc-r.hide energy
      */
     @ScriptFunction(mainThread = true)
-    public abstract int getEnergyCapacity(T energy);
+    public abstract int getEnergyCapacity(T energy) throws ScriptException;
 
     /**
      * Get what this storage allows: whether energy may go in and out at all, and how much one transfer would move
@@ -66,7 +66,7 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      * @cc-r.hide energy
      */
     @ScriptFunction(mainThread = true)
-    public abstract EnergyLimits getEnergyLimits(T energy);
+    public abstract EnergyLimits getEnergyLimits(T energy) throws ScriptException;
 
     /**
      * The limits of an energy storage.

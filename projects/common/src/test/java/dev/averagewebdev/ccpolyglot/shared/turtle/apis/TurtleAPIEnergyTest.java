@@ -206,5 +206,25 @@ public class TurtleAPIEnergyTest {
             if (!simulate) stored -= extracted;
             return overReport ? extracted * 2 : extracted;
         }
+
+        @Override
+        public long getEnergyStored() {
+            return stored;
+        }
+
+        @Override
+        public long getMaxEnergyStored() {
+            return Long.MAX_VALUE;
+        }
+
+        @Override
+        public boolean canReceive() {
+            return true;
+        }
+
+        @Override
+        public boolean canExtract() {
+            return true;
+        }
     }
 }

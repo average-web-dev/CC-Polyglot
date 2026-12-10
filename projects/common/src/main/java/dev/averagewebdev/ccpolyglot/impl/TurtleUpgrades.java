@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 
 public final class TurtleUpgrades {
     private static final UpgradeManager<ITurtleUpgrade> registry = new UpgradeManager<>(
-        ITurtleUpgrade.typeRegistry(), ITurtleUpgrade.REGISTRY, ITurtleUpgrade::getType
+        ITurtleUpgrade.typeRegistry(), ITurtleUpgrade.REGISTRY, ITurtleUpgrade::getType, new LegacyTurtleUpgrades()
     );
 
     private TurtleUpgrades() {

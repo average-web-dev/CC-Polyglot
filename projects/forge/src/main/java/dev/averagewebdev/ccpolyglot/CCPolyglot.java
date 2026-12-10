@@ -53,6 +53,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.BlockCapability;
+import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -182,6 +183,8 @@ public final class CCPolyglot {
             Capabilities.ItemHandler.BLOCK, ModRegistry.BlockEntities.PRINTER.get(),
             (be, side) -> side == null ? new InvWrapper(be) : new SidedInvWrapper(be, side)
         );
+
+        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler(stack), ModRegistry.Items.TANK.get());
     }
 
     private record BlockComponentImpl<T, C extends @Nullable Object>(

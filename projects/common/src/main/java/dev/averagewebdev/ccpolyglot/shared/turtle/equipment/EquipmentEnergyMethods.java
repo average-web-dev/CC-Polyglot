@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
+
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractEnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+
+import java.util.Optional;
+
+/**
+ * The {@code energy_storage} methods of an item equipped on a turtle.
+ */
+public final class EquipmentEnergyMethods extends AbstractEnergyMethods<EquippedItem> {
+    @Override
+    @ScriptFunction(mainThread = true)
+    public int getEnergy(EquippedItem energy) throws ScriptException {
+        return (int) Math.min(Integer.MAX_VALUE, energy.energy().getEnergyStored());
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public int getEnergyCapacity(EquippedItem energy) throws ScriptException {
+        return (int) Math.min(Integer.MAX_VALUE, energy.energy().getMaxEnergyStored());
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public EnergyLimits getEnergyLimits(EquippedItem energy) throws ScriptException {
+        var storage = energy.energy();
+        return new EnergyLimits(
+            storage.canReceive(), storage.canExtract(),
+            storage.receiveEnergy(Integer.MAX_VALUE, true), storage.extractEnergy(Integer.MAX_VALUE, true)
+        );
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public int pushEnergy(EquippedItem from, IComputerAccess computer, String toName, Optional<Integer> limit) throws ScriptException {
+        var max = checkLimit(limit);
+        return EnergyHandle.move(from.energy(), find(computer, toName), max);
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public int pullEnergy(EquippedItem to, IComputerAccess computer, String fromName, Optional<Integer> limit) throws ScriptException {
+        var max = checkLimit(limit);
+        return EnergyHandle.move(find(computer, fromName), to.energy(), max);
+    }
+
+    private static EnergyHandle find(IComputerAccess computer, String name) throws ScriptException {
+        var location = computer.getAvailablePeripheral(name);
+        if (location == null) throw new ScriptException("Target '" + name + "' does not exist");
+
+        var storage = PlatformHelper.get().getEnergyStorage(location);
+        if (storage == null) throw new ScriptException("Target '" + name + "' is not an energy storage");
+        return storage;
+    }
+}

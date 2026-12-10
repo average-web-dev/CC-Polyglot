@@ -24,8 +24,8 @@ import net.minecraft.data.models.blockstates.*;
 import net.minecraft.data.models.model.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleStorageModeller;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -104,10 +104,11 @@ class BlockModelProvider {
 
         registerTurtleUpgrade(generators, "block/turtle_crafting_table", "block/turtle_crafty_face");
         registerTurtleUpgrade(generators, "block/turtle_speaker", "block/turtle_speaker_face");
-        for (var shulker : TurtleStorage.SHULKER_BOXES) {
+        for (var shulker : TurtleEquipment.SHULKER_BOXES) {
             var id = BuiltInRegistries.ITEM.getKey(shulker);
-            registerTurtleUpgrade(generators, TurtleStorageModeller.modelName(shulker), id.withPrefix("block/"));
+            registerTurtleUpgrade(generators, TurtleEquipmentModeller.shulkerModel(shulker), id.withPrefix("block/"));
         }
+        registerTurtleUpgrade(generators, TurtleEquipmentModeller.TANK_MODEL, ResourceLocation.withDefaultNamespace("block/copper_block"));
         registerTurtleModem(generators, "block/turtle_modem_normal", "block/wireless_modem_normal_face");
         registerTurtleModem(generators, "block/turtle_modem_advanced", "block/wireless_modem_advanced_face");
 

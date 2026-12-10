@@ -13,7 +13,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
@@ -21,7 +21,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.ItemLike;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder.tool;
@@ -33,9 +36,11 @@ class TurtleUpgradeProvider {
         upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
         upgrades.register(id("compass"), new TurtleCompass(new ItemStack(Items.COMPASS)));
-        for (var shulker : TurtleStorage.SHULKER_BOXES) {
-            upgrades.register(id(BuiltInRegistries.ITEM.getKey(shulker).getPath()), new TurtleStorage(new ItemStack(shulker)));
-        }
+        // Any item with an item, fluid or energy capability; the ingredient is what recipe viewers show.
+        var equipment = new ArrayList<ItemLike>();
+        equipment.add(ModRegistry.Items.TANK.get());
+        equipment.addAll(TurtleEquipment.SHULKER_BOXES);
+        upgrades.register(id("equipment"), new TurtleEquipment(Ingredient.of(equipment.toArray(ItemLike[]::new))));
 
         for (var tier : TIERS) {
             tieredTool(tier, "axe").damageMultiplier(6.0f).register(upgrades);

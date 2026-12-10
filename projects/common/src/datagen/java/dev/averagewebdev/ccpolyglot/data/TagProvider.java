@@ -12,6 +12,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.data.tags.ItemTagsProvider;
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagBuilder;
 import net.minecraft.tags.TagKey;
@@ -122,6 +123,12 @@ class TagProvider {
         tags.tag(CCPolyglotTags.Items.TURTLE_CAN_PLACE)
             .add(Items.GLASS_BOTTLE)
             .addTag(ItemTags.BOATS);
+
+        // A bucket is a fluid container, but a turtle places and fills buckets with turtle.place().
+        tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
+            .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
+        tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT);
     }
 
     /**
@@ -147,6 +154,11 @@ class TagProvider {
 
         public TagAppender<T> addTag(TagKey<T> tag) {
             builder.addTag(tag.location());
+            return this;
+        }
+
+        public TagAppender<T> addOptionalTag(ResourceLocation tag) {
+            builder.addOptionalTag(tag);
             return this;
         }
     }

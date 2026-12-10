@@ -66,3 +66,14 @@ The first version of CC: Polyglot under its own name (#76).
   value ("bad argument …", `fs`'s `ERR_INVALID_ARG_TYPE` / `ERR_INVALID_ARG_VALUE`, an unknown signal) and a
   `RangeError` for a value over a limit (binary data too large, nested too deeply, too many values), where they threw a
   plain `Error` before. Messages and `code`s are unchanged.
+- **Turtle equipment (#81, #86):** any item that holds items, fluids or energy and does not stack (a shulker box,
+  the new fluid tank, another mod's battery or tank) can be equipped on a turtle. It is a `turtle_equipment` device
+  with the `inventory`, `fluid_storage` and `energy_storage` methods for what it holds, plus methods for the turtle:
+  `pushItemsToTurtle` / `pullItemsFromTurtle`, `pushEnergyToTurtle` / `pullEnergyFromTurtle`, and the tank's `pump*` /
+  `pour*` / `fill` / `drain` / `refuel`. The equipped item is kept whole, so a box, tank or battery keeps what it holds
+  when it is unequipped, crafted onto a turtle or the turtle is broken. The `turtle_storage` device of the shulker
+  boxes is gone: scripts use `turtle_equipment` and the new method names (`pushItems` → `pushItemsToTurtle`,
+  `pullItems` → `pullItemsFromTurtle`). Turtles of earlier builds keep their boxes. `refuel --tank` burns lava from
+  a tank, `refuel --battery` charges from batteries. The item tags `cc_polyglot:turtle_equipment` and
+  `cc_polyglot:turtle_equipment_excluded` add or exclude items. The turtle is named after its item ("White Shulker
+  Box Turtle"), and a block item is drawn as a small block at its side.

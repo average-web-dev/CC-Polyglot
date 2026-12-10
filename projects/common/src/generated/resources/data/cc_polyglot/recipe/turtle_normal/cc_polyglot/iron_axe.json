@@ -5,7 +5,12 @@
   "key": {"#": {"item": "minecraft:iron_axe"}, "T": {"item": "cc_polyglot:turtle_normal"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:iron_axe"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:iron_axe",
+        "item": {"count": 1, "id": "minecraft:iron_axe"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"
   }

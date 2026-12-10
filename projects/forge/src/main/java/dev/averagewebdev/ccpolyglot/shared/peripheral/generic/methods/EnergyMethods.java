@@ -84,7 +84,7 @@ public final class EnergyMethods extends AbstractEnergyMethods<IEnergyStorage> {
         return storage;
     }
 
-    private static @Nullable IEnergyStorage extractHandler(IPeripheral peripheral) {
+    public static @Nullable IEnergyStorage extractHandler(IPeripheral peripheral) {
         var object = peripheral.getTarget();
         if (object instanceof IEnergyStorage storage) return storage;
 

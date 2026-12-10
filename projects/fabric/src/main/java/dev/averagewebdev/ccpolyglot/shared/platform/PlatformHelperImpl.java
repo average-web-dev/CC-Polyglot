@@ -13,6 +13,10 @@ import dev.averagewebdev.ccpolyglot.api.media.MediaLookup;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementLookup;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.mixin.ArgumentTypeInfosAccessor;
@@ -38,6 +42,7 @@ import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -206,6 +211,19 @@ public class PlatformHelperImpl implements PlatformHelper {
         }
     }
 
+    @Override
+    public @Nullable FluidContainer getFluidContainer(ItemReference item) {
+        var stackStorage = new ItemReferenceStorage(item);
+        var storage = FluidStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
+        return storage == null ? null : new FabricFluidContainer(storage);
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(ServerLevel level, BlockPos pos, Direction side) {
+        var storage = FluidStorage.SIDED.find(level, pos, side);
+        return storage == null ? null : new FabricFluidContainer(storage);
+    }
+
     private static final class ItemReferenceStorage extends SingleStackStorage {
         private final ItemReference reference;
         private ItemStack stack;
@@ -280,26 +298,77 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public @Nullable EnergyHandle getEnergyStorage(Level level, BlockPos pos, Direction side) {
         var storage = EnergyStorage.SIDED.find(level, pos, side);
-        if (storage == null) return null;
-        return new EnergyHandle() {
-            @Override
-            public int receiveEnergy(int amount, boolean simulate) {
-                try (var tx = Transaction.openOuter()) {
-                    var inserted = storage.insert(amount, tx);
-                    if (!simulate) tx.commit();
-                    return (int) inserted;
-                }
-            }
+        return storage == null ? null : new FabricEnergyHandle(storage);
+    }
 
-            @Override
-            public int extractEnergy(int amount, boolean simulate) {
-                try (var tx = Transaction.openOuter()) {
-                    var extracted = storage.extract(amount, tx);
-                    if (!simulate) tx.commit();
-                    return (int) extracted;
-                }
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(ItemReference item) {
+        var stackStorage = new ItemReferenceStorage(item);
+        var storage = EnergyStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
+        return storage == null ? null : new FabricEnergyHandle(storage);
+    }
+
+    @Override
+    public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.items();
+        return new InventoryMethods().getContainer(peripheral);
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.fluids();
+        var storage = FluidMethods.extractHandler(peripheral);
+        return storage == null ? null : storage.container();
+    }
+
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.energy();
+        var storage = EnergyMethods.extractHandler(peripheral);
+        return storage == null ? null : new FabricEnergyHandle(storage);
+    }
+
+    /**
+     * A Tech Reborn {@link EnergyStorage} as an {@link EnergyHandle}.
+     */
+    private record FabricEnergyHandle(EnergyStorage storage) implements EnergyHandle {
+        @Override
+        public int receiveEnergy(int amount, boolean simulate) {
+            try (var tx = Transaction.openOuter()) {
+                var inserted = storage.insert(amount, tx);
+                if (!simulate) tx.commit();
+                return (int) inserted;
             }
-        };
+        }
+
+        @Override
+        public int extractEnergy(int amount, boolean simulate) {
+            try (var tx = Transaction.openOuter()) {
+                var extracted = storage.extract(amount, tx);
+                if (!simulate) tx.commit();
+                return (int) extracted;
+            }
+        }
+
+        @Override
+        public long getEnergyStored() {
+            return storage.getAmount();
+        }
+
+        @Override
+        public long getMaxEnergyStored() {
+            return storage.getCapacity();
+        }
+
+        @Override
+        public boolean canReceive() {
+            return storage.supportsInsertion();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return storage.supportsExtraction();
+        }
     }
 
     @Override

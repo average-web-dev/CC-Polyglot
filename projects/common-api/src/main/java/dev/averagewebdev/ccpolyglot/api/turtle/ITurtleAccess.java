@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
@@ -234,16 +235,26 @@ public interface ITurtleAccess {
     ITurtleUpgrade getUpgrade(TurtleSide side);
 
     /**
-     * Returns the upgrade on the specified side of the turtle, along with its {@linkplain #getUpgradeData(TurtleSide)
-     * update data}.
+     * Returns the upgrade on the specified side of the turtle, along with its {@linkplain UpgradeHandle#getItem() item}
+     * and {@linkplain UpgradeHandle#getData() data}.
      *
      * @param side The side to get the upgrade from.
      * @return The upgrade on the specified side of the turtle, along with its upgrade data, if there is one.
-     * @see #getUpgradeWithData(TurtleSide)
+     * @see #getUpgradeHandle(TurtleSide)
      * @see #setUpgrade(TurtleSide, UpgradeData)
      */
-    @Nullable
-    UpgradeData<ITurtleUpgrade> getUpgradeWithData(TurtleSide side);
+    @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(TurtleSide side);
+
+    /**
+     * Get a handle to the equipped upgrade.
+     * <p>
+     * This function is not thread safe and must be called from the server thread.
+     *
+     * @param side The side to get the upgrade from.
+     * @return The currently equipped upgrade.
+     * @see #setUpgrade(TurtleSide, UpgradeData)
+     */
+    @Nullable UpgradeHandle<ITurtleUpgrade> getUpgradeHandle(TurtleSide side);
 
     /**
      * Set the upgrade for a given side and its upgrade data.
@@ -260,8 +271,7 @@ public interface ITurtleAccess {
      * @param side The side to get the peripheral from.
      * @return The peripheral created by the upgrade on the specified side of the turtle, {@code null} if none exists.
      */
-    @Nullable
-    IPeripheral getPeripheral(TurtleSide side);
+    @Nullable IPeripheral getPeripheral(TurtleSide side);
 
     /**
      * Get an upgrade-specific NBT compound, which can be used to store arbitrary data.
@@ -272,6 +282,7 @@ public interface ITurtleAccess {
      * @param side The side to get the upgrade data for.
      * @return The upgrade-specific data.
      * @see #setUpgradeData(TurtleSide, DataComponentPatch)
+     * @see #getUpgradeHandle(TurtleSide)
      * @see UpgradeBase#getUpgradeItem(DataComponentPatch)
      * @see UpgradeBase#getUpgradeData(ItemStack)
      */
@@ -283,6 +294,7 @@ public interface ITurtleAccess {
      * @param side The side to set the upgrade data for.
      * @param data The new upgrade data.
      * @see #getUpgradeData(TurtleSide)
+     * @see #getUpgradeHandle(TurtleSide)
      */
     void setUpgradeData(TurtleSide side, DataComponentPatch data);
 }

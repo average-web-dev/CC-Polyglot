@@ -17,6 +17,8 @@ import net.minecraft.world.level.material.Fluids;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -32,6 +34,9 @@ public final class StorageTestBlockEntity extends BlockEntity {
     public Fluid fluid = Fluids.EMPTY;
     public long fluidAmount;
     public long energy;
+
+    /** The loader's storages of this block (Fabric's), made once: a new one on each lookup would be another device. */
+    public final Map<String, Object> storages = new HashMap<>();
 
     public StorageTestBlockEntity(BlockPos pos, BlockState state) {
         super(Objects.requireNonNull(type, "Block entity type not registered"), pos, state);

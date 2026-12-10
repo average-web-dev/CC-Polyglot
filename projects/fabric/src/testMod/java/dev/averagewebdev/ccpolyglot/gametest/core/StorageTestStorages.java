@@ -25,8 +25,10 @@ final class StorageTestStorages {
     }
 
     static void register(BlockEntityType<StorageTestBlockEntity> type) {
-        FluidStorage.SIDED.registerForBlockEntity((block, side) -> new Tank(block), type);
-        EnergyStorage.SIDED.registerForBlockEntity((block, side) -> new Energy(block), type);
+        // One storage per block entity, as the Transfer API asks: a new one on each lookup would make the computer see
+        // a different device whenever it looks again, and detach and reattach it.
+        FluidStorage.SIDED.registerForBlockEntity((block, side) -> (Tank) block.storages.computeIfAbsent("fluid", k -> new Tank(block)), type);
+        EnergyStorage.SIDED.registerForBlockEntity((block, side) -> (Energy) block.storages.computeIfAbsent("energy", k -> new Energy(block)), type);
     }
 
     private record FluidState(Fluid fluid, long amount) {

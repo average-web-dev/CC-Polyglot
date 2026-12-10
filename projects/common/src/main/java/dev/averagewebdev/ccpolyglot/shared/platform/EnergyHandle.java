@@ -5,9 +5,9 @@
 package dev.averagewebdev.ccpolyglot.shared.platform;
 
 /**
- * A loader-neutral view of a neighbouring block's energy storage, used by turtles to actively push/pull
- * Forge Energy. Backed by NeoForge's {@code IEnergyStorage}; on loaders without Forge Energy there is no
- * implementation and {@link PlatformHelper#getEnergyStorage} returns {@code null}.
+ * A loader-neutral view of an energy storage: a neighbouring block's, for turtles to push / pull energy, or an
+ * equipped item's. Backed by NeoForge's {@code IEnergyStorage} and Tech Reborn Energy's {@code EnergyStorage} on
+ * Fabric (the same unit).
  */
 public interface EnergyHandle {
     /**
@@ -27,4 +27,49 @@ public interface EnergyHandle {
      * @return The amount actually (or that would be) extracted.
      */
     int extractEnergy(int amount, boolean simulate);
+
+    /**
+     * The energy stored.
+     *
+     * @return The energy stored.
+     */
+    long getEnergyStored();
+
+    /**
+     * How much energy the storage holds at most.
+     *
+     * @return The capacity.
+     */
+    long getMaxEnergyStored();
+
+    /**
+     * Whether the storage accepts energy at all.
+     *
+     * @return Whether energy may be inserted.
+     */
+    boolean canReceive();
+
+    /**
+     * Whether the storage gives energy out at all.
+     *
+     * @return Whether energy may be extracted.
+     */
+    boolean canExtract();
+
+    /**
+     * Move energy from one storage to another, as much as both allow.
+     *
+     * @param from  The storage to take energy from.
+     * @param to    The storage to put energy into.
+     * @param limit The most to move.
+     * @return The energy moved.
+     */
+    static int move(EnergyHandle from, EnergyHandle to, int limit) {
+        var available = from.extractEnergy(limit, true);
+        if (available <= 0) return 0;
+        var accepted = to.receiveEnergy(available, true);
+        if (accepted <= 0) return 0;
+        var extracted = from.extractEnergy(accepted, false);
+        return to.receiveEnergy(extracted, false);
+    }
 }

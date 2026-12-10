@@ -26,6 +26,8 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FabricConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import team.reborn.energy.api.EnergyStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -97,6 +99,8 @@ public class CCPolyglot {
                 (be, dir) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), dir), turtle.get()
             );
         }
+
+        FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
 
         // Register commands
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> CommandCCPolyglot.register(dispatcher));

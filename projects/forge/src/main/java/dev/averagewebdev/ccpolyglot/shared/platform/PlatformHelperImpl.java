@@ -16,6 +16,10 @@ import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementCapability;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralCapability;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
@@ -61,6 +65,7 @@ import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -150,14 +155,27 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public @Nullable ItemContainer getContainer(ItemReference item) {
         var handler = item.get().getCapability(Capabilities.ItemHandler.ITEM);
-        return handler == null ? null : new ForgeItemContainer(new ExtractCountLimit(handler));
+        return handler == null ? null : new ForgeItemContainer(new ExtractCountLimit(handler, () -> item.set(item.get())));
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(ItemReference item) {
+        var handler = item.get().getCapability(Capabilities.FluidHandler.ITEM);
+        return handler == null ? null : new ForgeFluidContainer(handler, () -> item.set(handler.getContainer()));
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(ServerLevel level, BlockPos pos, Direction side) {
+        var handler = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
+        return handler == null ? null : new ForgeFluidContainer(handler, () -> {
+        });
     }
 
     /**
      * NeoForge's item container handler (a shulker box) extracts up to the item's maximum stack size, not the count in
      * the slot, so moving "everything" out of a slot of 27 would hand out 64. This extracts what the slot holds.
      */
-    private record ExtractCountLimit(IItemHandler handler) implements IItemHandler {
+    private record ExtractCountLimit(IItemHandler handler, Runnable onChange) implements IItemHandler {
         @Override
         public int getSlots() {
             return handler.getSlots();
@@ -170,12 +188,16 @@ public class PlatformHelperImpl implements PlatformHelper {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return handler.insertItem(slot, stack, simulate);
+            var rest = handler.insertItem(slot, stack, simulate);
+            if (!simulate && rest.getCount() != stack.getCount()) onChange.run();
+            return rest;
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return handler.extractItem(slot, Math.min(amount, handler.getStackInSlot(slot).getCount()), simulate);
+            var extracted = handler.extractItem(slot, Math.min(amount, handler.getStackInSlot(slot).getCount()), simulate);
+            if (!simulate && !extracted.isEmpty()) onChange.run();
+            return extracted;
         }
 
         @Override
@@ -235,18 +257,76 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public @Nullable EnergyHandle getEnergyStorage(Level level, BlockPos pos, Direction side) {
         var storage = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
-        if (storage == null) return null;
-        return new EnergyHandle() {
-            @Override
-            public int receiveEnergy(int amount, boolean simulate) {
-                return storage.receiveEnergy(amount, simulate);
-            }
+        return storage == null ? null : new ForgeEnergyHandle(storage, () -> {
+        });
+    }
 
-            @Override
-            public int extractEnergy(int amount, boolean simulate) {
-                return storage.extractEnergy(amount, simulate);
-            }
-        };
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(ItemReference item) {
+        var storage = item.get().getCapability(Capabilities.EnergyStorage.ITEM);
+        return storage == null ? null : new ForgeEnergyHandle(storage, () -> item.set(item.get()));
+    }
+
+    @Override
+    public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.items();
+        return new InventoryMethods().getContainer(peripheral);
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.fluids();
+        var handler = FluidMethods.extractHandler(peripheral);
+        return handler == null ? null : new ForgeFluidContainer(handler, () -> {
+        });
+    }
+
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.energy();
+        var storage = EnergyMethods.extractHandler(peripheral);
+        return storage == null ? null : new ForgeEnergyHandle(storage, () -> {
+        });
+    }
+
+    /**
+     * An {@link IEnergyStorage} as an {@link EnergyHandle}, calling {@code onChange} after energy moved (to store an
+     * item that NeoForge changed in place).
+     */
+    private record ForgeEnergyHandle(IEnergyStorage storage, Runnable onChange) implements EnergyHandle {
+        @Override
+        public int receiveEnergy(int amount, boolean simulate) {
+            var received = storage.receiveEnergy(amount, simulate);
+            if (!simulate && received > 0) onChange.run();
+            return received;
+        }
+
+        @Override
+        public int extractEnergy(int amount, boolean simulate) {
+            var extracted = storage.extractEnergy(amount, simulate);
+            if (!simulate && extracted > 0) onChange.run();
+            return extracted;
+        }
+
+        @Override
+        public long getEnergyStored() {
+            return storage.getEnergyStored();
+        }
+
+        @Override
+        public long getMaxEnergyStored() {
+            return storage.getMaxEnergyStored();
+        }
+
+        @Override
+        public boolean canReceive() {
+            return storage.canReceive();
+        }
+
+        @Override
+        public boolean canExtract() {
+            return storage.canExtract();
+        }
     }
 
     @Override

@@ -5,7 +5,12 @@
   "key": {"#": {"item": "minecraft:golden_shovel"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:golden_shovel"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:golden_shovel",
+        "item": {"count": 1, "id": "minecraft:golden_shovel"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_advanced"
   }

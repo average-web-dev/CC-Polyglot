@@ -5,7 +5,12 @@
   "key": {"#": {"item": "minecraft:netherite_axe"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:netherite_axe"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:netherite_axe",
+        "item": {"count": 1, "id": "minecraft:netherite_axe"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_advanced"
   }

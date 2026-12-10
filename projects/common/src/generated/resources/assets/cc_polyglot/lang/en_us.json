@@ -231,6 +231,9 @@
   "item.cc_polyglot.printed_book": "Printed Book",
   "item.cc_polyglot.printed_page": "Printed Page",
   "item.cc_polyglot.printed_pages": "Printed Pages",
+  "item.cc_polyglot.tank": "Fluid Tank",
+  "item.cc_polyglot.tank.contents": "%s: %s / %s mB",
+  "item.cc_polyglot.tank.empty": "Empty (holds %s mB)",
   "itemGroup.cc_polyglot": "CC: Polyglot",
   "tag.item.cc_polyglot.computer": "Computers",
   "tag.item.cc_polyglot.disks": "Disks",
@@ -260,10 +263,10 @@
   "upgrade.cc_polyglot.diamond_pickaxe.adjective": "Mining",
   "upgrade.cc_polyglot.diamond_shovel.adjective": "Digging",
   "upgrade.cc_polyglot.diamond_sword.adjective": "Melee",
+  "upgrade.cc_polyglot.equipment.adjective": "Equipped",
   "upgrade.cc_polyglot.recovery_compass.adjective": "Recovering",
   "upgrade.cc_polyglot.shears.adjective": "Shearing",
   "upgrade.cc_polyglot.speaker.adjective": "Noisy",
-  "upgrade.cc_polyglot.storage.adjective": "Storage",
   "upgrade.cc_polyglot.wireless_modem_advanced.adjective": "Ender",
   "upgrade.cc_polyglot.wireless_modem_normal.adjective": "Wireless"
 }
