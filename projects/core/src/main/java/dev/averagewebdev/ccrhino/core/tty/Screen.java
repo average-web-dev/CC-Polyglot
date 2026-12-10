@@ -87,7 +87,7 @@ public final class Screen {
             emulator.setReplyTo(tty::input);
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
-            tty.setModeSource(emulator::modes);
+            tty.setModeSource(() -> emulator);
             tty.setFramebufferSource(this::openFramebuffer);
             tty.setOnInterrupt(() -> interrupted(tty.id()));
             tty.setOnSuspend(() -> suspended(tty.id()));
@@ -382,6 +382,14 @@ public final class Screen {
         if (data != null) tty.input(data);
     }
 
+    /**
+     * A mouse event on the visible console, reported to its program if it asked for the mouse.
+     *
+     * @param kind   What happened.
+     * @param button The button (1 = left, 2 = right, 3 = middle), or for a scroll the direction (-1 = up, 1 = down).
+     * @param x      The pixel column on the display, starting at 0 ({@link Terminal#CELL_WIDTH} pixels per cell).
+     * @param y      The pixel row, starting at 0.
+     */
     public void mouse(InputEncoder.Mouse kind, int button, int x, int y) {
         String data;
         Tty tty;
@@ -400,7 +408,7 @@ public final class Screen {
                 if (!emulator.alternateScroll()) return;
                 data = (button < 0 ? "\u001b[A" : "\u001b[B").repeat(WHEEL_ROWS);
             } else {
-                data = encoder.mouse(kind, button, x, y, emulator.mouseMode(), emulator.sgrMouse());
+                data = encoder.mouse(kind, button, x, y, emulator.mouseMode(), emulator.mouseEncoding());
             }
         }
         if (data != null) tty.input(data);

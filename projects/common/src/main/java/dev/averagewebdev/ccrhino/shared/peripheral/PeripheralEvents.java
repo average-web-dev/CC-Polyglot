@@ -33,9 +33,17 @@ public final class PeripheralEvents {
     public record MonitorResize(String side) {
     }
 
-    /** An advanced monitor was right-clicked. */
+    /**
+     * An advanced monitor was right-clicked.
+     *
+     * @param side   The monitor's id.
+     * @param x      The column touched, starting at 1.
+     * @param y      The row touched, starting at 1.
+     * @param pixelX The pixel column touched on the monitor's framebuffer grid (6 pixels per cell), starting at 0.
+     * @param pixelY The pixel row touched (9 pixels per cell), starting at 0.
+     */
     @Event("monitor_touch")
-    public record MonitorTouch(String side, int x, int y) {
+    public record MonitorTouch(String side, int x, int y, int pixelX, int pixelY) {
     }
 
     /** A disk was inserted into a disk drive. */

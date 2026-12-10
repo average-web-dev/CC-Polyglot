@@ -36,8 +36,9 @@ import java.util.function.Consumer;
  *   CUP ({@code H f}), ED ({@code J}; {@code ESC [ 3 J} erases the scrollback only, as in xterm), EL ({@code K}),
  *   SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7}, {@code ESC 8}), full reset ({@code ESC c}, which
  *   empties the scrollback too);</li>
- *   <li>DEC private modes ({@code ESC [ ? n h/l}): 25 (cursor blink), 1000/1002/1003 (mouse reporting) and 1006 (SGR
- *   mouse encoding), which {@link #mouseMode()} reports to the input side (and {@link Terminal#getMouseReporting()} to
+ *   <li>DEC private modes ({@code ESC [ ? n h/l}): 25 (cursor blink), 1000/1002/1003 (mouse reporting), 1006 (SGR
+ *   mouse encoding) and 1016 (SGR-Pixels: the same reports in pixels, {@link #mouseEncoding()}), which
+ *   {@link #mouseMode()} reports to the input side (and {@link Terminal#getMouseReporting()} to
  *   the client), 2004 (bracketed paste, {@link #bracketedPaste()}) and 1049 (the alternate screen, as in xterm: the
  *   cursor, colours and cursor blink are saved and a cleared screen is shown; leaving it shows the saved screen again,
  *   so a full-screen program leaves the shell's output as it was) and 1007 (alternate scroll,
@@ -97,6 +98,16 @@ public final class TerminalEmulator {
         ANY,
     }
 
+    /** How mouse reports are encoded ({@code ESC [ ? 1006 / 1016 h}). */
+    public enum MouseEncoding {
+        /** {@code ESC [ M b x y}, in cells (the default). */
+        X10,
+        /** {@code ESC [ < b ; x ; y M/m}, in cells (1006). */
+        SGR,
+        /** {@code ESC [ < b ; x ; y M/m}, in pixels of the display's framebuffer grid (1016, SGR-Pixels). */
+        SGR_PIXELS,
+    }
+
     private final Terminal terminal;
     private final Stream out = new Stream(DEFAULT_FG);
     private final Stream err = new Stream(ERROR_FG);
@@ -104,7 +115,7 @@ public final class TerminalEmulator {
     private int savedX = -1;
     private int savedY = -1;
     private MouseMode mouseMode = MouseMode.NONE;
-    private boolean sgrMouse;
+    private MouseEncoding mouseEncoding = MouseEncoding.X10;
     private boolean bracketedPaste;
     /** The normal screen while the alternate one is shown ({@code ESC [ ? 1049 h}), or {@code null}. */
     private @Nullable SavedScreen normalScreen;
@@ -172,9 +183,9 @@ public final class TerminalEmulator {
         return mouseMode;
     }
 
-    /** Whether mouse events should use the SGR encoding ({@code ESC [ < … M/m}) rather than the X10 one. */
-    public synchronized boolean sgrMouse() {
-        return sgrMouse;
+    /** How mouse events are encoded: X10, SGR ({@code ESC [ < … M/m}) in cells, or SGR in pixels. */
+    public synchronized MouseEncoding mouseEncoding() {
+        return mouseEncoding;
     }
 
     /** Whether the alternate screen is shown ({@code ESC [ ? 1049 h}). */
@@ -235,7 +246,14 @@ public final class TerminalEmulator {
             case NONE -> {
             }
         }
-        if (mouseMode != MouseMode.NONE && sgrMouse) out.append("\u001b[?1006h");
+        if (mouseMode != MouseMode.NONE) {
+            switch (mouseEncoding) {
+                case SGR -> out.append("\u001b[?1006h");
+                case SGR_PIXELS -> out.append("\u001b[?1016h");
+                case X10 -> {
+                }
+            }
+        }
         if (bracketedPaste) out.append("\u001b[?2004h");
         if (!alternateScroll) out.append("\u001b[?1007l");
         return out.toString();
@@ -576,7 +594,7 @@ public final class TerminalEmulator {
         terminal.clear();
         terminal.setCursorPos(0, 0);
         setMouseMode(MouseMode.NONE);
-        sgrMouse = false;
+        mouseEncoding = MouseEncoding.X10;
         bracketedPaste = false;
         normalScreen = null;
         alternateScroll = true;
@@ -741,7 +759,8 @@ public final class TerminalEmulator {
                 case 1000 -> setMouseMode(set ? MouseMode.CLICKS : MouseMode.NONE);
                 case 1002 -> setMouseMode(set ? MouseMode.DRAG : MouseMode.NONE);
                 case 1003 -> setMouseMode(set ? MouseMode.ANY : MouseMode.NONE);
-                case 1006 -> sgrMouse = set;
+                case 1006 -> setMouseEncoding(MouseEncoding.SGR, set);
+                case 1016 -> setMouseEncoding(MouseEncoding.SGR_PIXELS, set);
                 case 1007 -> alternateScroll = set;
                 case 2004 -> bracketedPaste = set;
                 case 1049 -> {
@@ -786,6 +805,15 @@ public final class TerminalEmulator {
             clamp(saved.cursorX(), 0, terminal.getWidth()), clamp(saved.cursorY(), 0, terminal.getHeight() - 1)
         );
         terminal.setCursorBlink(saved.cursorBlink());
+    }
+
+    /** As in xterm, the encoding set last wins; resetting it goes back to X10, resetting another one does nothing. */
+    private void setMouseEncoding(MouseEncoding encoding, boolean set) {
+        if (set) {
+            mouseEncoding = encoding;
+        } else if (mouseEncoding == encoding) {
+            mouseEncoding = MouseEncoding.X10;
+        }
     }
 
     private void setMouseMode(MouseMode mode) {

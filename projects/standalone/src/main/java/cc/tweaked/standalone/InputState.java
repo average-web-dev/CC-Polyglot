@@ -102,7 +102,7 @@ public class InputState {
     }
 
     public void onMouseMove(int mouseX, int mouseY) {
-        input.mouseMove(mouseX + 1, mouseY + 1);
+        input.mouseMove(mouseX, mouseY);
     }
 
     public void onMouseScroll(double yOffset) {

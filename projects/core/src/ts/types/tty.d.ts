@@ -134,8 +134,12 @@ interface TtyEscapes {
      * it on again.
      */
     alternateScroll(on: boolean): string;
-    /** Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. */
-    mouse(on: boolean): string;
+    /**
+     * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
+     * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
+     * framebuffer.
+     */
+    mouse(on: boolean, options?: TtyMouseOptions): string;
     /**
      * Ask for the kitty keyboard protocol with these flags (KeyboardFlag, combined with `|`); the terminal keeps a
      * stack, so popKeyboardFlags() restores what was asked for before.
@@ -171,10 +175,23 @@ interface TtyKeyInput {
     sequence: string;
 }
 
+interface TtyMouseOptions {
+    /** Report positions in pixels instead of cells (xterm's SGR-Pixels, mode 1016). */
+    pixels?: boolean;
+}
+
+interface TtyDecodeOptions {
+    /** The terminal reports the mouse in pixels. */
+    mousePixels?: boolean;
+}
+
 type TtyMouseAction = "press" | "release" | "drag" | "move" | "scroll";
 type TtyMouseButton = "left" | "middle" | "right";
 
-/** A mouse report from tty.decodeInput() / Term.readInput() (only sent after `CSI.mouse(true)`). */
+/**
+ * A mouse report from tty.decodeInput() / Term.readInput() / stdin's 'mouse' event (only sent after `CSI.mouse(true)`):
+ * in cells, or in pixels after `CSI.mouse(true, { pixels: true })` (then `pixels` is true).
+ */
 interface TtyMouseInput {
     type: "mouse";
     action: TtyMouseAction;
@@ -182,10 +199,15 @@ interface TtyMouseInput {
     button: TtyMouseButton | undefined;
     /** For scroll: -1 up, 1 down; otherwise 0. */
     direction: -1 | 0 | 1;
-    /** Column, starting at 0 (as Term's cursor). */
+    /**
+     * Column, starting at 0 (as Term's cursor); with `pixels`, the pixel column of the display's framebuffer grid
+     * (6 pixels per cell, as canvas / Framebuffer).
+     */
     x: number;
-    /** Row, starting at 0. */
+    /** Row, starting at 0; with `pixels`, the pixel row (9 pixels per cell). */
     y: number;
+    /** Whether x / y are pixels (the terminal reports the mouse in pixels: xterm's SGR-Pixels, `CSI ? 1016 h`). */
+    pixels: boolean;
     ctrlKey: boolean;
     shiftKey: boolean;
     altKey: boolean;
@@ -278,8 +300,11 @@ interface TtyModule {
     ReadStream: { new (tty: TtyHandle, options?: TtyReadStreamOptions): TtyStdin; readonly prototype: TtyStdin };
     WriteStream: { new (tty: TtyHandle, pipe: PipeHandle, fd: number): TtyWriteStream; readonly prototype: TtyWriteStream };
     CSI: TtyEscapes;
-    /** The other direction of CSI: split terminal input into keys and mouse events, in order. */
-    decodeInput(data: string): TtyInput[];
+    /**
+     * The other direction of CSI: split terminal input into keys and mouse events, in order. `mousePixels`: the
+     * terminal reports the mouse in pixels (`stdin.isMousePixels()`); the mouse events then have `pixels: true`.
+     */
+    decodeInput(data: string, options?: TtyDecodeOptions): TtyInput[];
     InputType: TtyInputTypes;
     MouseAction: TtyMouseActions;
     MouseButton: TtyMouseButtons;

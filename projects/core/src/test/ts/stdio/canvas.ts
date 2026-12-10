@@ -77,6 +77,40 @@ canvas.close();
 canvas.render(); // closed: nothing happens
 screen.getConsole(1).openFramebuffer().close();
 
+// Mouse events in canvas pixels: the first listener switches raw mode and SGR-Pixels on, the last one off.
+{
+    let tty = TTY.from(screen.getConsole(1));
+    let mouseCanvas = new Canvas({ output: tty.stdout, input: tty.stdin });
+    let seen: string[] = [];
+    let onMouse = (e: TtyMouseInput) => { seen.push(`${e.action} ${e.x},${e.y} ${e.pixels}`); };
+    eq(tty.isRaw, false);
+    mouseCanvas.on('mouse', onMouse);
+    eq(tty.isRaw, true, 'raw mode for the mouse');
+    eq(tty.stdin.isMousePixels(), true, 'reports in pixels');
+    // Reports reach the canvas through its input. A virtual TTY as input reports cells (no device to ask for
+    // pixels): the canvas turns them into the cell's top left pixel. Pixel reports on a display: StdioFramebufferTest.
+    let virtual = new TTY();
+    let virtualCanvas = new Canvas({ output: TTY.from(screen.getConsole(2)).stdout, input: virtual.stdin });
+    virtualCanvas.on('mouse', onMouse);
+    eq(virtual.isRaw, true);
+    eq(virtual.stdin.readableFlowing, true, "a 'mouse' listener starts the flow");
+    virtual.input('\x1b[<0;3;2M\x1b[<0;3;2m');
+    await new Promise<void>((resolve) => setTimeout(resolve, 1));
+    eq(seen.join('|'), 'press 12,9 true|release 12,9 true');
+    virtualCanvas.close();
+    eq(virtual.isRaw, false);
+    mouseCanvas.off('mouse', onMouse);
+    eq(tty.isRaw, false, 'raw mode as before');
+    eq(tty.stdin.isMousePixels(), false);
+    eq(/\[\?100[0-3]h/.test(tty.handle.getModes() ?? ''), false, 'no mouse reports');
+
+    mouseCanvas.once('mouse', onMouse);
+    eq(tty.stdin.isMousePixels(), true);
+    mouseCanvas.close();
+    eq(tty.stdin.isMousePixels(), false, 'close() switches the mouse off');
+    eq(tty.isRaw, false);
+}
+
 // No display: a virtual TTY, a pipe.
 throws(() => new Canvas({ output: new TTY().stdout }), 'ENODEV');
 throws(() => new Canvas({ output: { isTTY: false } as unknown as TtyWriteStream }), 'ENODEV');

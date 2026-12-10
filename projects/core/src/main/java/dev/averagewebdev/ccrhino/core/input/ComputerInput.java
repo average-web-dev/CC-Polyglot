@@ -4,12 +4,15 @@
 
 package dev.averagewebdev.ccrhino.core.input;
 
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import dev.averagewebdev.ccrhino.core.util.StringUtil;
 
 import java.nio.ByteBuffer;
 
 /**
- * Input events that can be performed on a computer.
+ * Input events that can be performed on a computer. Mouse positions are pixels of the terminal ({@link
+ * Terminal#CELL_WIDTH} × {@link Terminal#CELL_HEIGHT} per cell), starting at 0; programs get cells or pixels, as
+ * they asked.
  *
  * @see EventComputerInput
  * @see UserComputerInput
@@ -50,8 +53,9 @@ public interface ComputerInput {
      * A mouse button was pressed (sent to the TTY if a program asked for the mouse).
      *
      * @param button The mouse button that was pressed, between 1 and 3 (inclusive).
-     * @param x      The x coordinate of the mouse, between 1 and the terminal width (inclusive).
-     * @param y      The y coordinate of the mouse, between 1 and the terminal height (inclusive).
+     * @param x      The x coordinate of the mouse in pixels of the terminal, starting at 0 (see
+     *               {@link Terminal#CELL_WIDTH}).
+     * @param y      The y coordinate of the mouse in pixels, starting at 0 (see {@link Terminal#CELL_HEIGHT}).
      */
     void mouseClick(int button, int x, int y);
 
@@ -59,8 +63,9 @@ public interface ComputerInput {
      * A mouse button was released.
      *
      * @param button The mouse button that was released, between 1 and 3 (inclusive).
-     * @param x      The x coordinate of the mouse, between 1 and the terminal width (inclusive).
-     * @param y      The y coordinate of the mouse, between 1 and the terminal height (inclusive).
+     * @param x      The x coordinate of the mouse in pixels of the terminal, starting at 0 (see
+     *               {@link Terminal#CELL_WIDTH}).
+     * @param y      The y coordinate of the mouse in pixels, starting at 0 (see {@link Terminal#CELL_HEIGHT}).
      */
     void mouseUp(int button, int x, int y);
 
@@ -68,8 +73,9 @@ public interface ComputerInput {
      * The mouse moved while a button was held.
      *
      * @param button The mouse button that is being pressed, between 1 and 3 (inclusive).
-     * @param x      The x coordinate of the mouse, between 1 and the terminal width (inclusive).
-     * @param y      The y coordinate of the mouse, between 1 and the terminal height (inclusive).
+     * @param x      The x coordinate of the mouse in pixels of the terminal, starting at 0 (see
+     *               {@link Terminal#CELL_WIDTH}).
+     * @param y      The y coordinate of the mouse in pixels, starting at 0 (see {@link Terminal#CELL_HEIGHT}).
      */
     void mouseDrag(int button, int x, int y);
 
@@ -77,8 +83,8 @@ public interface ComputerInput {
      * The mouse wheel turned.
      *
      * @param direction The direction of the scroll, where negative values are up and positive ones are down.
-     * @param x         The x coordinate of the mouse, between 1 and the terminal width (inclusive).
-     * @param y         The y coordinate of the mouse, between 1 and the terminal height (inclusive).
+     * @param x         The x coordinate of the mouse in pixels, starting at 0.
+     * @param y         The y coordinate of the mouse in pixels, starting at 0.
      */
     void mouseScroll(int direction, int x, int y);
 }

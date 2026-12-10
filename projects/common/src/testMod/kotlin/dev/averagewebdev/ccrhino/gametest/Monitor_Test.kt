@@ -19,7 +19,10 @@ import net.minecraft.gametest.framework.TestFunction
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.*
 
 class Monitor_Test {
@@ -159,6 +162,41 @@ class Monitor_Test {
         thenIdle(2)
         thenExecute {
             assertNull(server().terminal!!.pixels, "text again once it is closed")
+        }
+    }
+
+    /**
+     * A touch on a monitor reaches its TTY as a mouse press and release: in pixels (6 × 9 per cell) once the program
+     * asked for SGR-Pixels ({@code ESC [ ? 1016 h}), in cells otherwise.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Touch_reports_pixels(helper: GameTestHelper) = helper.sequence {
+        val pos = BlockPos(2, 2, 2)
+        fun monitor() = helper.getBlockEntity(pos, ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+        fun touch() {
+            // The middle of the middle block of the 3 × 1 monitor: the middle of its display.
+            val absolute = helper.absolutePos(pos)
+            val hit = BlockHitResult(Vec3.atCenterOf(absolute), monitor().front, absolute, false)
+            helper.getBlockState(pos).useWithoutItem(helper.level, helper.makeMockPlayer(GameType.SURVIVAL), hit)
+        }
+
+        thenExecute {
+            monitor().peripheral()
+            val tty = monitor().cachedServerMonitor!!.tty
+            val terminal = monitor().cachedServerMonitor!!.terminal!!
+            tty.setRaw(true)
+            val x = terminal.width * 6 / 2 + 1
+            val y = terminal.height * 9 / 2 + 1
+
+            tty.stdout().write("\u001b[?1000;1016h")
+            touch()
+            assertEquals("\u001b[<0;$x;${y}M\u001b[<0;$x;${y}m", tty.stdin().read().data(), "pixels, starting at 1")
+
+            tty.stdout().write("\u001b[?1006h")
+            touch()
+            val column = (x - 1) / 6 + 1
+            val row = (y - 1) / 9 + 1
+            assertEquals("\u001b[<0;$column;${row}M\u001b[<0;$column;${row}m", tty.stdin().read().data(), "cells")
         }
     }
 

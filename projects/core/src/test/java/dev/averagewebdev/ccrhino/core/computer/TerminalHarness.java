@@ -234,22 +234,49 @@ public final class TerminalHarness implements AutoCloseable {
         input.keyUp(GlfwKeys.KEY_LEFT_SHIFT);
     }
 
+    // The mouse methods take cells starting at 1 (the cell's top left pixel is used), the pixel ones pixels from 0.
+
     /** Turn the mouse wheel by one notch over a cell: -1 up, 1 down. */
     public void mouseScroll(int direction, int x, int y) {
-        input.mouseScroll(direction, x, y);
+        input.mouseScroll(direction, cellX(x), cellY(y));
     }
 
     /** Press a mouse button (1 = left, 2 = right, 3 = middle) at a cell. */
     public void mouseDown(int button, int x, int y) {
-        input.mouseClick(button, x, y);
+        input.mouseClick(button, cellX(x), cellY(y));
     }
 
     public void mouseDrag(int button, int x, int y) {
-        input.mouseDrag(button, x, y);
+        input.mouseDrag(button, cellX(x), cellY(y));
     }
 
     public void mouseUp(int button, int x, int y) {
+        input.mouseUp(button, cellX(x), cellY(y));
+    }
+
+    /** Press a mouse button at a pixel of the display (6 × 9 per cell), starting at 0. */
+    public void pixelDown(int button, int x, int y) {
+        input.mouseClick(button, x, y);
+    }
+
+    public void pixelDrag(int button, int x, int y) {
+        input.mouseDrag(button, x, y);
+    }
+
+    public void pixelUp(int button, int x, int y) {
         input.mouseUp(button, x, y);
+    }
+
+    public void pixelScroll(int direction, int x, int y) {
+        input.mouseScroll(direction, x, y);
+    }
+
+    private static int cellX(int x) {
+        return (x - 1) * Terminal.CELL_WIDTH;
+    }
+
+    private static int cellY(int y) {
+        return (y - 1) * Terminal.CELL_HEIGHT;
     }
 
     /** Type a line and press Enter. */

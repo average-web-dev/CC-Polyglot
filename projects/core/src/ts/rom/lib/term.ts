@@ -31,7 +31,7 @@
 //   fire monitor_touch.
 
 import { TTY, CSI } from '/rom/lib/tty';
-import { decodeFirst, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton } from '/rom/lib/internal/keys';
+import { decodeFirst, hasSgrMouse, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton } from '/rom/lib/internal/keys';
 import { Color } from '/rom/lib/color';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateString } from '/rom/lib/internal/validators';
@@ -366,7 +366,8 @@ export class Term {
         while (this.#text.length === 0) {
             if (!this.#fill()) return undefined;
         }
-        let [input, length] = decodeFirst(this.#text)!;
+        let mousePixels = hasSgrMouse(this.#text) && this.#input.isMousePixels();
+        let [input, length] = decodeFirst(this.#text, { mousePixels })!;
         this.#text = this.#text.slice(length);
         return input;
     }

@@ -16,8 +16,14 @@
 // colour is nearest. The canvas draws into its own buffer; render() copies the changed rectangle onto the display.
 // Only displays have a framebuffer (screen consoles, pocket computers, monitors): on a pipe, a file or a virtual TTY
 // creating a canvas fails with ENODEV.
+//
+//   canvas.on('mouse', (e) => { if (e.action === 'press') canvas.setPixel(e.x, e.y, ColorIndex.RED); });
+//
+// A 'mouse' listener turns mouse reports in pixels on (raw mode, CSI.mouse(true, { pixels: true })) until the last one
+// is removed or the canvas closed.
 
 import { Color, type ColorLike } from '/rom/lib/color';
+import { CSI } from '/rom/lib/internal/csi';
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateObject, validateString } from '/rom/lib/internal/validators';
@@ -30,6 +36,7 @@ export const CHAR_HEIGHT = 9;
 
 const PALETTE_SIZE = 16;
 const RESIZE = 'resize';
+const MOUSE = 'mouse';
 
 /** A colour to draw with: a palette index (ColorIndex, 0–15), or an RGB colour that becomes the nearest index. */
 export type CanvasColor = number | Exclude<ColorLike, number>;
@@ -37,6 +44,8 @@ export type CanvasColor = number | Exclude<ColorLike, number>;
 export interface CanvasOptions {
     /** The display to draw on: a TTY stream (default process.stdout). */
     output?: TtyWriteStream;
+    /** Where the display's mouse reports arrive, for 'mouse' listeners: its TTY's input (default process.stdin). */
+    input?: TtyReadStream;
     /** The colour of a cleared canvas (default ColorIndex.BLACK). */
     background?: CanvasColor;
 }
@@ -83,6 +92,11 @@ export class Canvas extends EventEmitter {
     #closed = false;
     readonly #onResize = (): void => this.#resized();
     readonly #onExit = (): void => this.close();
+    readonly #input: TtyReadStream;
+    // Whether the mouse is on for 'mouse' listeners, and whether the input was in raw mode before.
+    #mouse = false;
+    #wasRaw = false;
+    readonly #onMouse = (event: TtyMouseInput): void => this.#mouseInput(event);
 
     /** A canvas on the display of `options.output` (default process.stdout), which it takes until close(). */
     constructor(options: CanvasOptions = {}) {
@@ -90,6 +104,7 @@ export class Canvas extends EventEmitter {
         validateObject(options, 'options');
         let output = options.output ?? process.stdout;
         this.#output = output;
+        this.#input = options.input ?? process.stdin;
         this.#framebuffer = openFramebuffer(output);
         for (let i = 0; i < PALETTE_SIZE; i++) this.#palette.push(this.#framebuffer.getPaletteColor(i));
         this.#background = 0;
@@ -97,6 +112,12 @@ export class Canvas extends EventEmitter {
         this.#resize();
         output.on(RESIZE, this.#onResize);
         process.on('exit', this.#onExit);
+        this.on('newListener', (event: string | symbol) => {
+            if (event === MOUSE) this.#startMouse();
+        });
+        this.on('removeListener', (event: string | symbol) => {
+            if (event === MOUSE && this.listenerCount(MOUSE) === 0) this.#stopMouse();
+        });
     }
 
     /** The colour of a cleared canvas, a palette index. */
@@ -347,7 +368,38 @@ export class Canvas extends EventEmitter {
         this.#closed = true;
         process.off('exit', this.#onExit);
         this.#output.off(RESIZE, this.#onResize);
+        this.#stopMouse();
         this.#framebuffer.close();
+    }
+
+    #startMouse(): void {
+        if (this.#mouse || this.#closed) return;
+        let input = this.#input;
+        if (input.isTTY !== true) {
+            let error = new Error('ENOTTY: canvas mouse events need a TTY as input; this input is not one') as Error
+                & { code: string };
+            error.code = 'ENOTTY';
+            throw error;
+        }
+        this.#mouse = true;
+        this.#wasRaw = input.isRaw;
+        input.setRawMode(true);
+        this.#output.write(CSI.mouse(true, { pixels: true }));
+        input.on(MOUSE, this.#onMouse);
+    }
+
+    #stopMouse(): void {
+        if (!this.#mouse) return;
+        this.#mouse = false;
+        this.#input.off(MOUSE, this.#onMouse);
+        this.#output.write(CSI.mouse(false));
+        if (!this.#wasRaw) this.#input.setRawMode(false);
+    }
+
+    #mouseInput(event: TtyMouseInput): void {
+        if (this.#closed) return;
+        // A report sent before pixels were switched on is in cells: its cell's top left pixel.
+        this.emit(MOUSE, event.pixels ? event : { ...event, x: event.x * CHAR_WIDTH, y: event.y * CHAR_HEIGHT, pixels: true });
     }
 
     #set(x: number, y: number, index: number): void {

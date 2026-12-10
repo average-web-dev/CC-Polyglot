@@ -100,9 +100,15 @@ export const CSI = {
     alternateScroll(on: boolean): string {
         return on ? `${ESC}[?1007h` : `${ESC}[?1007l`;
     },
-    /** Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. */
-    mouse(on: boolean): string {
-        return on ? `${ESC}[?1002;1006h` : `${ESC}[?1002;1006l`;
+    /**
+     * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
+     * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
+     * framebuffer.
+     */
+    mouse(on: boolean, options: TtyMouseOptions = {}): string {
+        // The encoding set last wins (1006 after 1016 means cells again).
+        if (!on) return `${ESC}[?1002;1006;1016l`;
+        return options.pixels === true ? `${ESC}[?1002;1006;1016h` : `${ESC}[?1002;1006h`;
     },
     /**
      * Ask for the kitty keyboard protocol with these flags (KeyboardFlag, combined with `|`); the terminal keeps a
