@@ -791,6 +791,10 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
 
 ### Left ready for Phase 20
 
+- Languages beyond JS and Lua are **addon mods** (user, 2026-12-11): only JS and Lua ship with CC: Polyglot; any
+  other language is a mod of its own that registers its `LanguageProvider` through a public mod API (core-api), so
+  the registration must work across mod jars on Forge and Fabric, not only through `ServiceLoader` in our jar. The
+  docs (#51) stay language-neutral; a language contributes its own signatures and examples (its type backend).
 - The provider SPI and the registry: Lua registers `lua`, `.lua` and the shebang names; `lang.lua`. Where its ROM
   goes is open (the ROM is flat since 19.0c).
 - `core.host` without Truffle assumptions: Cobalt can reuse `HostMachine` / `HostProcess` with its own `Guest`
