@@ -1,0 +1,64 @@
+## Functions
+
+Generated from the declarations of the native module `internal/turtle`.
+
+- `forward(): Result`: Move the turtle forward one block.
+- `back(): Result`: Move the turtle backwards one block.
+- `up(): Result`: Move the turtle up one block.
+- `down(): Result`: Move the turtle down one block.
+- `turnLeft(): Result`: Rotate the turtle 90 degrees to the left.
+- `turnRight(): Result`: Rotate the turtle 90 degrees to the right.
+- `getFacing(): DirectionVector`: The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north).
+- `dig(side?: TurtleSide, options?: DigOptions): Result`: Attempt to break the block in front of the turtle.
+- `digUp(side?: TurtleSide, options?: DigOptions): Result`: Attempt to break the block above the turtle.
+- `digDown(side?: TurtleSide, options?: DigOptions): Result`: Attempt to break the block below the turtle.
+- `use(side?: TurtleSide, options?: UseOptions): Result`: Right-click the block in front of the turtle, as a player does.
+- `useUp(side?: TurtleSide, options?: UseOptions): Result`: Right-click the block above the turtle.
+- `useDown(side?: TurtleSide, options?: UseOptions): Result`: Right-click the block below the turtle.
+- `place(options?: PlaceOptions): Result`: Place a block or item into the world in front of the turtle.
+- `placeUp(options?: PlaceOptions): Result`: Place a block or item into the world above the turtle.
+- `placeDown(options?: PlaceOptions): Result`: Place a block or item into the world below the turtle.
+- `drop(count?: number): Result`: Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory.
+- `dropUp(count?: number): Result`: Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory.
+- `dropDown(count?: number): Result`: Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory.
+- `select(slot: number): void`: Change the currently selected slot.
+- `getItemCount(slot?: number): number`: Get the number of items in the given slot.
+- `getItemSpace(slot?: number): number`: Get the remaining number of items which may be stored in this stack.
+- `detect(): boolean`: Check if there is a solid block in front of the turtle.
+- `detectUp(): boolean`: Check if there is a solid block above the turtle.
+- `detectDown(): boolean`: Check if there is a solid block below the turtle.
+- `compare(): boolean`: Check if the block in front of the turtle is equal to the item in the currently selected slot.
+- `compareUp(): boolean`: Check if the block above the turtle is equal to the item in the currently selected slot.
+- `compareDown(): boolean`: Check if the block below the turtle is equal to the item in the currently selected slot.
+- `attack(side?: TurtleSide): Result`: Attack the entity in front of the turtle.
+- `attackUp(side?: TurtleSide): Result`: Attack the entity above the turtle.
+- `attackDown(side?: TurtleSide): Result`: Attack the entity below the turtle.
+- `suck(count?: number): Result`: Suck an item from the inventory in front of the turtle, or from an item floating in the world.
+- `suckUp(count?: number): Result`: Suck an item from the inventory above the turtle, or from an item floating in the world.
+- `suckDown(count?: number): Result`: Suck an item from the inventory below the turtle, or from an item floating in the world.
+- `getEnergy(): number`: Get the amount of energy (Forge Energy) this turtle currently holds.
+- `isEnergyNeeded(): boolean`: Determine whether this turtle consumes energy to move.
+- `refuel(count?: number): Result`: Refuel this turtle.
+- `compareTo(slot: number): boolean`: Compare the item in the currently selected slot to the item in another slot.
+- `transferTo(slot: number, count?: number): Result`: Move an item from the selected slot to another one.
+- `getSelectedSlot(): number`: Get the currently selected slot.
+- `getEnergyCapacity(): number`: Get the maximum amount of energy (Forge Energy) this turtle can hold.
+- `getEnergyPerMovement(): number`: Get the amount of fuel (Forge Energy) a single movement consumes.
+- `setChargeRate(side: ComputerSide, rate: number): void`: Set how much Forge Energy (FE/t) this turtle accepts from the given side when charged by an adjacent block.
+- `getChargeRate(side: ComputerSide): number`: Get how much Forge Energy (FE/t) this turtle accepts from the given side.
+- `setDischargeRate(side: ComputerSide, rate: number): void`: Set how much Forge Energy (FE/t) this turtle emits to the given side when discharged by an adjacent block.
+- `getDischargeRate(side: ComputerSide): number`: Get how much Forge Energy (FE/t) this turtle emits to the given side.
+- `getMaxChargeRate(): number`: Get the server-configured maximum charge rate (FE/t).
+- `getMaxDischargeRate(): number`: Get the server-configured maximum discharge rate (FE/t).
+- `transferEnergy(side: ComputerSide, amount: number): number`: Push energy out of this turtle into the energy store of the block on the given side.
+- `absorbEnergy(side: ComputerSide, amount: number): number`: Pull energy from the energy store of the block on the given side into this turtle.
+- `equipLeft(): Result`: Equip (or unequip) an item on the left side of this turtle.
+- `equipRight(): Result`: Equip (or unequip) an item on the right side of this turtle.
+- `getEquippedLeft(): ItemDetail | null`: Get the upgrade currently equipped on the left of the turtle.
+- `getEquippedRight(): ItemDetail | null`: Get the upgrade currently equipped on the right of the turtle.
+- `isMiningTool(side: TurtleSide): boolean`: Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+- `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+- `inspect(): InspectResult`: Get information about the block in front of the turtle.
+- `inspectUp(): InspectResult`: Get information about the block above the turtle.
+- `inspectDown(): InspectResult`: Get information about the block below the turtle.
+- `getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null`, `getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null`: Get information about the items in the given slot.

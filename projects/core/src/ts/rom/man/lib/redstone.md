@@ -1,10 +1,7 @@
 # redstone
 
-The computer's redstone signals (also `rs`): `import redstone from 'redstone'`.
-
-- `getSides()`; `getInput(side)`, `getAnalogInput(side)` (0-15).
-- `setOutput(side, on)`, `setAnalogOutput(side, strength)`, `getOutput`, `getAnalogOutput`.
-- Bundled cables: `getBundledInput(side)`, `setBundledOutput(side, { [dye]: on })` (dyes from `color.Dye`).
+The computer's redstone signals (also `rs`): `import redstone from 'redstone'`. Analogue strengths are 0-15; bundled
+cables take and give `{ [dye]: on }` (dyes from `color.Dye`).
 
 A change of an input queues a `redstone` event on the `system` bus.
 

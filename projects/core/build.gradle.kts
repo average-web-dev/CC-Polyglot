@@ -47,7 +47,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
     dependsOn(":common:generateTsTypes")
-    inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
+    inputs.dir(project(":common").layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
     // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom) and lang/js/bios.js.
     output = layout.buildDirectory.dir("generated/romData")
@@ -70,7 +70,7 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
     inputs.file("src/ts/tsconfig.json").withPropertyName("baseTsconfig")
     inputs.files(fileTree("src/ts/types") { include("**/*.ts") }).withPropertyName("romTypes")
     dependsOn(":common:generateTsTypes")
-    inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
+    inputs.dir(project(":common").layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
     output = layout.buildDirectory.dir("generated/testJs")
 

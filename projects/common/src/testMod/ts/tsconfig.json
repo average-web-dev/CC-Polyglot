@@ -5,5 +5,5 @@
         "rootDir": "."
     },
     "ccPolyglot": { "esModuleSyntaxOnly": true },
-    "include": [".", "../../../../core/src/ts/types", "../../../build/tsTypes"]
+    "include": [".", "../../../../core/src/ts/types", "../../../build/types/js"]
 }
