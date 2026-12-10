@@ -61,6 +61,11 @@ final class GraalBridge {
     private final Value handleOf;
     private final Map<String, Value> modules = new HashMap<>();
     private final Map<Integer, WeakReference<Object>> handles = new HashMap<>();
+    /** The calls of pending promise operations, by operation id: their argument errors are worded from them. */
+    private final Map<Integer, PendingCall> pendingCalls = new HashMap<>();
+
+    private record PendingCall(String name, Value[] arguments) {
+    }
     private int nextHandle;
     private int depth;
 
@@ -232,12 +237,24 @@ final class GraalBridge {
             var result = call.method().apply(call.target(), call.context(), new GraalArguments(this, arguments));
             if (result.getDestination() == null) return resolved.execute(values.toJsResult(result.getResult(), true));
             var id = process.parkPromise(result);
+            pendingCalls.put(id, new PendingCall(call.name(), arguments));
             return deferred.execute(id);
         } catch (Throwable e) {
             var error = NativeError.of(e, "native method " + call.name());
             if (error == null) throw NativeError.sneaky(e);
             return rejected.execute(errorValue(error, call.name(), arguments));
         }
+    }
+
+    /**
+     * The JS value a settled promise operation hands its promise: its result, or the error, worded (for an argument
+     * error) from the call that started it.
+     */
+    Value settled(int id, @Nullable ScriptException error, @Nullable Object @Nullable [] result) {
+        var call = pendingCalls.remove(id);
+        if (error == null) return values.toJsResult(result, true);
+        var scriptError = NativeError.of(error);
+        return call == null ? errorValue(scriptError) : errorValue(scriptError, call.name(), call.arguments());
     }
 
     /** Throw {@code e} into the guest: as its {@link ScriptError}, or unchanged if it is the engine's own. */

@@ -35,7 +35,7 @@ public class ScriptUtil {
      * <p>
      * Numbers are coerced to the requested numeric type ({@code int}/{@link Integer}, {@code long}/{@link Long} or
      * {@code double}/{@link Double}); a nested {@code record} type is coerced from a sub-table (see
-     * {@link #toRecord(Map, Class)}); other types ({@link String}, {@link Boolean}, {@link Map}, {@link List},
+     * {@link #toRecord(Map, Class)}), a union ({@link ScriptUnion}) from the value its variants take; other types ({@link String}, {@link Boolean}, {@link Map}, {@link List},
      * {@link ByteBuffer}) must match exactly.
      *
      * @param table The table to read from.
@@ -53,6 +53,17 @@ public class ScriptUtil {
     private static <T> T getField(Map<?, ?> table, String key, Class<T> type, ArgumentError.@Nullable Position at) throws ScriptException {
         var value = table.get(key);
         if (type.isRecord() && value instanceof Map<?, ?> sub) return toRecord(sub, type, at);
+        if (ScriptUnion.isUnion(type)) {
+            var union = ScriptUnion.of(type);
+            var actual = ScriptValue.typeOf(value);
+            if (at != null) {
+                if (actual == ScriptValue.Type.NOTHING) throw ArgumentError.type(at, union.shape(), actual);
+                return (T) union.convert(value, actual, at);
+            }
+            if (union.shape().contains(actual)) return (T) union.convert(value, actual, ArgumentError.Position.of(0, key));
+            throw ScriptValues.badField(key, union.shape().stream().map(ScriptValue.Type::displayName)
+                .collect(java.util.stream.Collectors.joining(" or ")), ScriptValues.getType(value));
+        }
 
         var wrapped = Primitives.wrap(type);
         if (value instanceof Number number) {

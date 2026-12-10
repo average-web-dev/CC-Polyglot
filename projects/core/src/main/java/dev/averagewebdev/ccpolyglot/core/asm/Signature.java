@@ -116,6 +116,14 @@ final class Signature {
         return rest != null ? rest.accepts : ANY;
     }
 
+    /**
+     * The fixed parameter that argument {@code index} fills, or {@code null} where that depends on the arguments
+     * ({@link Skippable} parameters) or the index is past them.
+     */
+    @Nullable Param fixedAt(int index) {
+        return !remaps && index < fixed.size() ? fixed.get(index) : null;
+    }
+
     /** The number of positions {@link #shapeAt} describes. */
     int width() {
         return fixed.size() + (rest != null ? 1 : 0);

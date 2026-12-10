@@ -160,10 +160,11 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
     }
 
     private @Nullable T overloads(Class<?> klass, String name, List<Found<T>> found) {
-        var first = found.getFirst().annotation();
+        var first = found.getFirst();
         for (var f : found) {
             var annotation = f.annotation();
-            if (!Arrays.equals(annotation.value(), first.value()) || !Arrays.equals(annotation.names(), first.names())) {
+            if (!Arrays.equals(scriptNames(f.method(), annotation), scriptNames(first.method(), first.annotation()))
+                || !Arrays.equals(annotation.names(), first.annotation().names())) {
                 LOG.error("Overloads of {}.{} disagree on their names.", klass.getName(), name);
                 return null;
             }
@@ -174,6 +175,11 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             LOG.error("Cannot generate the overloads of {}.{}: {}", klass.getName(), name, e.getMessage());
             return null;
         }
+    }
+
+    /** The names (canonical name, then aliases) of a function: the method's own name when none are given. */
+    private static String[] scriptNames(Method method, ScriptFunction annotation) {
+        return annotation.value().length == 0 ? new String[]{ method.getName() } : annotation.value();
     }
 
     private static String canonicalName(Method method, ScriptFunction annotation) {

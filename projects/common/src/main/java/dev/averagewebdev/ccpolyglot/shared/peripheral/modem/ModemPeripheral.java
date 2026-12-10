@@ -14,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import org.jspecify.annotations.Nullable;
 
@@ -36,7 +37,7 @@ import java.util.Set;
  * though some APIs or programs will assign a meaning to them. For instance, the [`gps`] module sends all its messages on
  * channel 65534 ([`gps.CHANNEL_GPS`]), while [`rednet`] uses channels equal to the computer's ID.
  * <p>
- * - Sending messages is done with the {@link #transmit(int, int, Object)} message.
+ * - Sending messages is done with the {@link #transmit(int, int, ScriptValue)} message.
  * - Receiving messages is done by listening to the [`modem_message`] event.
  * <p>
  * ## Types of modem
@@ -153,22 +154,18 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
         return "modem";
     }
 
-    private static int parseChannel(int channel) throws ScriptException {
-        if (channel < 0 || channel > 65535) throw new ScriptException("Expected number in range 0-65535");
-        return channel;
-    }
+    private static final int MAX_CHANNEL = 65535;
 
     /**
      * Open a channel on a modem. A channel must be open in order to receive messages. Modems can have up to 128
      * channels open at one time.
      *
      * @param channel The channel to open. This must be a number between 0 and 65535.
-     * @throws ScriptException If the channel is out of range.
      * @throws ScriptException If there are too many open channels.
      */
     @ScriptFunction
-    public final void open(int channel) throws ScriptException {
-        state.open(parseChannel(channel));
+    public final void open(@Range(min = 0, max = MAX_CHANNEL) int channel) throws ScriptException {
+        state.open(channel);
     }
 
     /**
@@ -176,22 +173,20 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      *
      * @param channel The channel to check.
      * @return Whether the channel is open.
-     * @throws ScriptException If the channel is out of range.
      */
     @ScriptFunction
-    public final boolean isOpen(int channel) throws ScriptException {
-        return state.isOpen(parseChannel(channel));
+    public final boolean isOpen(@Range(min = 0, max = MAX_CHANNEL) int channel) {
+        return state.isOpen(channel);
     }
 
     /**
      * Close an open channel, meaning it will no longer receive messages.
      *
      * @param channel The channel to close.
-     * @throws ScriptException If the channel is out of range.
      */
     @ScriptFunction
-    public final void close(int channel) throws ScriptException {
-        state.close(parseChannel(channel));
+    public final void close(@Range(min = 0, max = MAX_CHANNEL) int channel) {
+        state.close(channel);
     }
 
     /**
@@ -217,7 +212,6 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      *                     (any typed array, {@code DataView} or {@code ArrayBuffer}; received as a {@code Uint8Array} of
      *                     its bytes) as well as arrays and objects. Other types (like functions) will not be
      *                     transmitted.
-     * @throws ScriptException If the channel is out of range.
      * @cc.usage Wrap a modem and a message on channel 15, requesting a response on channel 43.
      *
      * <pre>{@code
@@ -226,10 +220,9 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      * }</pre>
      */
     @ScriptFunction
-    public final void transmit(int channel, int replyChannel, ScriptValue payload) throws ScriptException {
-        parseChannel(channel);
-        parseChannel(replyChannel);
-
+    public final void transmit(
+        @Range(min = 0, max = MAX_CHANNEL) int channel, @Range(min = 0, max = MAX_CHANNEL) int replyChannel, ScriptValue payload
+    ) {
         var world = getLevel();
         var position = getPosition();
         var network = this.network;

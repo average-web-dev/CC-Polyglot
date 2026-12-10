@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.apis.http.websocket;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.apis.HTTPAPI;
 import dev.averagewebdev.ccpolyglot.core.apis.IAPIEnvironment;
 import dev.averagewebdev.ccpolyglot.core.apis.http.options.Options;
@@ -20,7 +21,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import static dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues.checkFinite;
 import static dev.averagewebdev.ccpolyglot.core.apis.IAPIEnvironment.TIMER_EVENT;
 import static dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketClient.CLOSE_EVENT;
 import static dev.averagewebdev.ccpolyglot.core.apis.http.websocket.WebsocketClient.MESSAGE_EVENT;
@@ -83,10 +83,10 @@ public class WebsocketHandle implements ObjectProperties {
      * @cc-r.return WebsocketReceiveResult
      */
     @ScriptFunction
-    public final MethodResult receive(Optional<Double> timeout) throws ScriptException {
+    public final MethodResult receive(@Range Optional<Double> timeout) throws ScriptException {
         checkOpen();
         var timeoutId = timeout.isPresent()
-            ? environment.startTimer(Math.round(checkFinite(0, timeout.get()) / 0.05))
+            ? environment.startTimer(Math.round(timeout.get() / 0.05))
             : -1;
 
         return new ReceiveCallback(environment, timeoutId).pull;
@@ -100,35 +100,32 @@ public class WebsocketHandle implements ObjectProperties {
      * otherwise). A string sent as a binary frame is encoded as UTF-8; binary data sent as a text frame must be valid
      * UTF-8.
      *
-     * @param arguments The message to send, and whether to send it as a binary frame.
+     * @param message The message to send.
+     * @param binary  Whether to send it as a binary frame.
      * @throws ScriptException If the message is too large, or is not valid UTF-8 for a text frame.
      * @throws ScriptException If the websocket has been closed.
-     * @cc-r.params {@code message: string | ArrayBufferView | ArrayBuffer, binary?: boolean}
      * @cc.changed 1.81.0 Added argument for binary mode.
      */
     @ScriptFunction
-    public final void send(IArguments arguments) throws ScriptException {
+    public final void send(HTTPAPI.Payload message, Optional<Boolean> binary) throws ScriptException {
         checkOpen();
 
-        var isBytes = arguments.get(0) instanceof ByteBuffer;
-        var binary = arguments.optBoolean(1).orElse(isBytes);
-        var bytes = isBytes
-            ? arguments.getBytes(0)
-            : ByteBuffer.wrap(arguments.getStringCoerced(0).getBytes(StandardCharsets.UTF_8));
+        var isBytes = message instanceof HTTPAPI.BinaryPayload;
+        var bytes = message.bytes();
         if (options.websocketMessage() != 0 && bytes.remaining() > options.websocketMessage()) {
             throw new ScriptException("Message is too large");
         }
 
-        if (binary) {
+        if (binary.orElse(isBytes)) {
             websocket.sendBinary(bytes);
-        } else if (isBytes) {
+        } else if (message instanceof HTTPAPI.TextPayload(var text)) {
+            websocket.sendText(text);
+        } else {
             try {
                 websocket.sendText(DECODER.get().decode(bytes).toString());
             } catch (CharacterCodingException e) {
                 throw new ScriptException("Message is not valid UTF8");
             }
-        } else {
-            websocket.sendText(arguments.getStringCoerced(0));
         }
     }
 

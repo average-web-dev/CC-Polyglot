@@ -5,6 +5,7 @@ package dev.averagewebdev.ccpolyglot.core.apis;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.redstone.RedstoneAccess;
 
@@ -15,6 +16,8 @@ import java.util.Map;
  * A base class for all blocks with redstone integration.
  */
 public class RedstoneMethods {
+    private static final int MAX_STRENGTH = 15;
+
     private final RedstoneAccess redstone;
 
     public RedstoneMethods(RedstoneAccess redstone) {
@@ -60,12 +63,10 @@ public class RedstoneMethods {
      *
      * @param side  The side to set.
      * @param value The signal strength between 0 and 15.
-     * @throws ScriptException If {@code value} is not between 0 and 15.
      * @cc.since 1.51
      */
     @ScriptFunction({ "setAnalogOutput", "setAnalogueOutput" })
-    public final void setAnalogOutput(ComputerSide side, int value) throws ScriptException {
-        if (value < 0 || value > 15) throw new ScriptException("Expected number in range 0-15");
+    public final void setAnalogOutput(ComputerSide side, @Range(min = 0, max = MAX_STRENGTH) int value) {
         redstone.setOutput(side, value);
     }
 

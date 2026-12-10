@@ -217,15 +217,40 @@ final class Generator<T> {
     private static MethodHandle choose(Signature[] signatures, MethodHandle[] handles, IArguments args) throws ScriptException {
         var best = 0;
         var depth = -1;
+        var mismatches = new int[signatures.length];
         for (var i = 0; i < signatures.length; i++) {
-            var mismatch = signatures[i].mismatch(args);
+            var mismatch = mismatches[i] = signatures[i].mismatch(args);
             if (mismatch < 0) return handles[i];
             if (mismatch > depth) {
                 depth = mismatch;
                 best = i;
             }
         }
+        var merged = mergedTypeError(signatures, mismatches, depth, args);
+        if (merged != null) throw merged;
         return handles[best];
+    }
+
+    /**
+     * The type error for arguments no overload takes, when every overload that got furthest stops at the same
+     * parameter (by name): what any of them takes there is expected. {@code null} where they disagree, so the furthest
+     * overload reports the error itself.
+     */
+    private static @Nullable ScriptException mergedTypeError(Signature[] signatures, int[] mismatches, int depth, IArguments args) throws ScriptException {
+        String name = null;
+        var expected = EnumSet.noneOf(ScriptValue.Type.class);
+        var any = false;
+        for (var i = 0; i < signatures.length; i++) {
+            if (mismatches[i] != depth) continue;
+            var param = signatures[i].fixedAt(depth);
+            if (param == null) return null;
+            if (any && !Objects.equals(name, param.name)) return null;
+            name = param.name;
+            any = true;
+            expected.addAll(param.expected());
+        }
+        if (!any) return null;
+        return ArgumentError.type(ArgumentError.Position.of(depth, name), expected, args.typeOf(depth));
     }
 
     /** Order overloads by specificity (see {@link #overloads}); refuse ambiguous ones. */

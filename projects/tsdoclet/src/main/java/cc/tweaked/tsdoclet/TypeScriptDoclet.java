@@ -575,7 +575,8 @@ public class TypeScriptDoclet implements Doclet {
                 var pType = p.asType();
                 var simple = simpleName(pType);
                 if (tsParam.containsKey(name)) {
-                    params.add(new Param(name, tsParam.get(name), false, false, false));
+                    // The override is the type; an Optional parameter stays optional.
+                    params.add(new Param(name, tsParam.get(name), simple.equals("Optional"), false, false));
                     continue;
                 }
                 if (simple.equals("IComputerAccess") || simple.equals("IContext")
@@ -823,7 +824,8 @@ public class TypeScriptDoclet implements Doclet {
                 var component = rec.getRecordComponents().get(0);
                 var type = constrained(component, tsType(component.asType()));
                 if (type.equals("Uint8Array")) type = "string | ArrayBufferView | ArrayBuffer";
-                variants.add(type);
+                // A bytes variant accepts strings too: next to a text variant, name `string` once.
+                variants.addAll(List.of(type.split(" \\| ")));
             } else {
                 referencedRecords.add(rec);
                 variants.add(rec.getSimpleName().toString());

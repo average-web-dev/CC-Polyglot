@@ -934,7 +934,13 @@ public final class HostProcess implements ProcessRuntime {
         return machine.othersListen(this, event);
     }
 
-    public boolean emitOthers(String event, @Nullable Object[] arguments) {
+    /**
+     * Deliver a script-defined event to the listeners of the other processes: structured clones of the emitter's
+     * arguments, made once in the value model.
+     *
+     * @return Whether another process listens.
+     */
+    public boolean emitOthers(String event, ScriptValue[] arguments) {
         return machine.emitOthers(this, event, arguments);
     }
 

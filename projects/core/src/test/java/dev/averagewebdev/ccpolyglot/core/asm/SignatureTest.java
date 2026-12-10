@@ -81,6 +81,34 @@ class SignatureTest {
         assertEquals(Text.of("boolean"), error.fields().get("actual"));
     }
 
+    /** Overloads under the method's own name and an explicit one, taking one parameter of one name. */
+    public static final class Aliased {
+        @ScriptFunction
+        public final String label(String value) {
+            return "text " + value;
+        }
+
+        @ScriptFunction("label")
+        public final String labelNumber(double value) {
+            return "number " + value;
+        }
+    }
+
+    @Test
+    void overloads_by_method_and_explicit_name_are_one_function() throws ScriptException {
+        var target = new Aliased();
+        assertEquals(List.of("label"), methods(Aliased.class).stream().map(NamedMethod::name).toList());
+        assertEquals("text a", call(target, "label", "a"));
+        assertEquals("number 2.0", call(target, "label", 2));
+
+        // Every overload stops at "value": the error expects what any of them takes there.
+        var error = fail(target, "label", true);
+        assertEquals(ScriptError.Kind.ARGUMENT_TYPE, error.kind());
+        assertEquals(Text.of("value"), error.fields().get("name"));
+        assertEquals(java.util.Set.of("number", "string"), java.util.Set.copyOf(names(error.fields().get("expected"))));
+        assertEquals(Text.of("boolean"), error.fields().get("actual"));
+    }
+
     public static final class Ambiguous {
         @ScriptFunction("go")
         public final void goNumber(String text, Optional<Double> number) {
@@ -152,6 +180,33 @@ class SignatureTest {
         var range = fail(target, "choose", Map.of("size", 0));
         assertEquals(ScriptError.Kind.ARGUMENT_RANGE, range.kind());
         assertEquals(Int.of(1), range.fields().get("min"));
+    }
+
+    @ScriptOptions
+    public record Upload(String url, @Nullable Choice body) {
+    }
+
+    public static final class Uploads {
+        @ScriptFunction
+        public final String upload(Upload upload) {
+            return upload.url() + " " + upload.body();
+        }
+    }
+
+    @Test
+    void record_components_may_be_unions() throws ScriptException {
+        var target = new Uploads();
+        assertEquals("u Name[name=x]", call(target, "upload", Map.of("url", "u", "body", "x")));
+        assertEquals("u null", call(target, "upload", Map.of("url", "u")));
+
+        var error = fail(target, "upload", Map.of("url", "u", "body", 5));
+        assertEquals(ScriptError.Kind.ARGUMENT_TYPE, error.kind());
+        assertEquals(Text.of("upload.body"), error.fields().get("name"));
+        assertEquals(List.of("string", "map"), names(error.fields().get("expected")));
+
+        var value = fail(target, "upload", Map.of("url", "u", "body", "z"));
+        assertEquals(ScriptError.Kind.ARGUMENT_VALUE, value.kind());
+        assertEquals(Text.of("upload.body"), value.fields().get("name"));
     }
 
     @Test
@@ -227,6 +282,16 @@ class SignatureTest {
         public final String text(@NonEmpty @MaxLength(3) Optional<String> text) {
             return text.orElse("-");
         }
+
+        @ScriptFunction
+        public final double finite(@Range Optional<Double> value) {
+            return value.orElse(-1.0);
+        }
+
+        @ScriptFunction
+        public final double positive(@Range(min = 0) double value) {
+            return value;
+        }
     }
 
     @Test
@@ -251,6 +316,18 @@ class SignatureTest {
         assertEquals("-", call(target, "text"));
         assertEquals(Text.of("must be a non-empty string"), fail(target, "text", "").fields().get("reason"));
         assertEquals(Text.of("must be at most 3 characters long"), fail(target, "text", "abcd").fields().get("reason"));
+
+        // @Range is a finite number, with or without bounds.
+        assertEquals(-2.5, call(target, "finite", -2.5));
+        assertEquals(-1.0, call(target, "finite"));
+        for (var value : List.of(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            var notFinite = fail(target, "finite", value);
+            assertEquals(ScriptError.Kind.ARGUMENT_RANGE, notFinite.kind());
+            assertEquals("bad argument #1 'value' (must be a finite number)", notFinite.message());
+            assertFalse(notFinite.fields().containsKey("min"));
+        }
+        assertEquals(ScriptError.Kind.ARGUMENT_RANGE, fail(target, "positive", Double.POSITIVE_INFINITY).kind());
+        assertEquals(ScriptError.Kind.ARGUMENT_RANGE, fail(target, "positive", Double.NaN).kind());
     }
 
     public enum Colour { RED, GREEN }

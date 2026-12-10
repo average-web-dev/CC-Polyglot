@@ -22,7 +22,8 @@ public interface ApiMethod {
      *
      * @param target  The object instance that this method targets.
      * @param context The script context for this function call.
-     * @param args    Arguments to this function.
+     * @param args    The call's arguments, as they came: the generated method checks and converts them by its
+     *                declared signature (the transport of a call, not something a method reads itself).
      * @return The return call of this function.
      * @throws ScriptException Thrown by the underlying method call.
      * @see IDynamicObject#callMethod(IContext, int, IArguments)

@@ -106,10 +106,38 @@ public final class ArgumentError {
             reason = "must be >= " + format(min) + " and <= " + format(max);
         } else if (min != Double.NEGATIVE_INFINITY) {
             reason = "must be >= " + format(min);
-        } else {
+        } else if (max != Double.POSITIVE_INFINITY) {
             reason = "must be <= " + format(max);
+        } else {
+            reason = "must be a finite number";
         }
         return error(ScriptError.Kind.ARGUMENT_RANGE, at, reason, fields);
+    }
+
+    /**
+     * An argument error of a function whose arguments were forwarded to it from a call with others in front (a device
+     * method reached through {@code peripheral.call(device, method, ...args)}). Its positions stay those of the
+     * function; the fields {@code function} (its name) and {@code offset} (where its arguments start in the call)
+     * let a binding name the function and find the values in the call. Other errors are returned unchanged.
+     *
+     * @param e        The error the function raised.
+     * @param function The function's name.
+     * @param offset   The index in the call of the function's first argument.
+     * @return The error to throw.
+     */
+    public static ScriptException forwarded(ScriptException e, String function, int offset) {
+        var error = e.getError();
+        if (error.code() != null || error.fields().containsKey("function")) return e;
+        switch (error.kind()) {
+            case ARGUMENT_TYPE, ARGUMENT_VALUE, ARGUMENT_RANGE -> {
+                var forwarded = new ScriptException(error.withField("function", Text.of(function)).withField("offset", Int.of(offset)));
+                forwarded.initCause(e);
+                return forwarded;
+            }
+            default -> {
+                return e;
+            }
+        }
     }
 
     private static Map<String, ScriptValue> fields(Position at) {

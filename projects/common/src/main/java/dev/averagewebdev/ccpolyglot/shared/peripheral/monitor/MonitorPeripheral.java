@@ -7,7 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.peripheral.monitor;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.apis.ComputerAccess;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
@@ -60,15 +60,14 @@ public class MonitorPeripheral implements IPeripheral {
      * Set the scale of this monitor. A larger scale will result in the monitor having a lower resolution, but display
      * text much larger.
      *
-     * @param scaleArg The monitor's scale. This must be a multiple of 0.5 between 0.5 and 5.
-     * @throws ScriptException If the scale is out of range.
+     * @param scale The monitor's scale. This must be a multiple of 0.5 between 0.5 and 5.
+     * @throws ScriptException If the monitor cannot be found.
      * @see #getTextScale()
      */
     @ScriptFunction
-    public final void setTextScale(double scaleArg) throws ScriptException {
-        var scale = (int) (ScriptValues.checkFinite(0, scaleArg) * 2.0);
-        if (scale < 1 || scale > 10) throw new ScriptException("Expected number in range 0.5-5");
-        getMonitor().setTextScale(scale);
+    public final void setTextScale(@Range(min = 0.5, max = 5) double scale) throws ScriptException {
+        // The monitor counts in half steps.
+        getMonitor().setTextScale((int) (scale * 2.0));
     }
 
     /**

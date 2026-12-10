@@ -832,12 +832,12 @@ public final class HostMachine implements IMachine {
         });
     }
 
-    boolean emitOthers(HostProcess from, String event, @Nullable Object[] arguments) {
+    boolean emitOthers(HostProcess from, String event, ScriptValue[] arguments) {
         return withLock(() -> {
             var any = false;
             for (var process : processes.values()) {
                 if (process == from || !process.listensTo(event)) continue;
-                process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList(arguments)));
+                process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList((Object[]) arguments)));
                 any = true;
             }
             if (any) changed.signalAll();

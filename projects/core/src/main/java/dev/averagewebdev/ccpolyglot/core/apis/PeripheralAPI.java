@@ -36,6 +36,8 @@ import java.util.*;
  */
 public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralChangeListener {
     private static final Logger LOG = LoggerFactory.getLogger(PeripheralAPI.class);
+    /** Where a device method's arguments start in {@link #call}'s. */
+    private static final int FORWARDED_OFFSET = 2;
 
     private final class PeripheralWrapper extends ComputerAccess implements GuardedContext.Guard {
         private final String id;
@@ -492,6 +494,10 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
 
     /**
      * Call a method of a device.
+     * <p>
+     * This is the one script function that keeps {@link IArguments}: it forwards the method's arguments unchanged to
+     * the device's method, which declares (and checks) them itself. Argument errors of that method name it and point
+     * past the device and method names ({@link ArgumentError#forwarded}).
      *
      * @param context The calling context.
      * @param args    The device's id (or a side), the method name, and the method's arguments.
@@ -504,11 +510,34 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     public final MethodResult call(IContext context, IArguments args) throws ScriptException {
         var name = args.getString(0);
         var methodName = args.getString(1);
-        var methodArgs = args.drop(2);
+        var methodArgs = args.drop(FORWARDED_OFFSET);
 
         var device = find(name);
         if (device == null) throw new ScriptException("No such device: " + name);
 
-        return device.call(context, methodName, methodArgs);
+        try {
+            return forwardErrors(device.call(context, methodName, methodArgs), methodName);
+        } catch (ScriptException e) {
+            throw ArgumentError.forwarded(e, methodName, FORWARDED_OFFSET);
+        }
+    }
+
+    /**
+     * A pending result whose errors (a main-thread method parses its arguments on the main thread) are forwarded
+     * from {@code method}, as {@link #call}'s own.
+     */
+    private static MethodResult forwardErrors(MethodResult result, String method) {
+        var callback = result.getCallback();
+        var pending = result.getResult();
+        if (callback == null || result.getDestination() != MethodResult.Bucket.IO || pending == null || pending.length == 0) {
+            return result;
+        }
+        return MethodResult.pullEventRaw((String) pending[0], event -> {
+            try {
+                return forwardErrors(callback.resume(event), method);
+            } catch (ScriptException e) {
+                throw ArgumentError.forwarded(e, method, FORWARDED_OFFSET);
+            }
+        });
     }
 }

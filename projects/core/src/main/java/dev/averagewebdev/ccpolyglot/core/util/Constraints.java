@@ -24,15 +24,17 @@ import java.util.stream.Collectors;
 public final class Constraints {
     private final double min;
     private final double max;
+    private final boolean finite;
     private final boolean integer;
     private final String @Nullable [] oneOf;
     private final boolean ignoreCase;
     private final boolean nonEmpty;
     private final int maxLength;
 
-    private Constraints(double min, double max, boolean integer, String @Nullable [] oneOf, boolean ignoreCase, boolean nonEmpty, int maxLength) {
+    private Constraints(double min, double max, boolean finite, boolean integer, String @Nullable [] oneOf, boolean ignoreCase, boolean nonEmpty, int maxLength) {
         this.min = min;
         this.max = max;
+        this.finite = finite;
         this.integer = integer;
         this.oneOf = oneOf;
         this.ignoreCase = ignoreCase;
@@ -50,14 +52,14 @@ public final class Constraints {
         if (range == null && !integer && oneOf == null && !nonEmpty && maxLength == null) return null;
         return new Constraints(
             range == null ? Double.NEGATIVE_INFINITY : range.min(), range == null ? Double.POSITIVE_INFINITY : range.max(),
-            integer, oneOf == null ? null : oneOf.value(), oneOf != null && oneOf.ignoreCase(), nonEmpty,
+            range != null, integer, oneOf == null ? null : oneOf.value(), oneOf != null && oneOf.ignoreCase(), nonEmpty,
             maxLength == null ? -1 : maxLength.value()
         );
     }
 
     /** Whether a number must be checked before it is converted to an {@code int} or {@code long}. */
     public boolean numeric() {
-        return integer || min != Double.NEGATIVE_INFINITY || max != Double.POSITIVE_INFINITY;
+        return integer || finite;
     }
 
     /** The values {@link OneOf} allows, or {@code null}. */
@@ -78,7 +80,7 @@ public final class Constraints {
             case Number number -> {
                 var d = number.doubleValue();
                 if (integer && (d != Math.rint(d) || Double.isInfinite(d))) throw ArgumentError.range(at, min, max, true);
-                if (d < min || d > max || (Double.isNaN(d) && (integer || min != Double.NEGATIVE_INFINITY || max != Double.POSITIVE_INFINITY))) {
+                if (d < min || d > max || (finite && !Double.isFinite(d)) || (integer && Double.isNaN(d))) {
                     throw ArgumentError.range(at, min, max, false);
                 }
             }

@@ -405,8 +405,8 @@ public final class TerminalHarness implements AutoCloseable {
         }
 
         @ScriptFunction
-        public final void record(IArguments arguments) throws ScriptException {
-            values.add(arguments.get(0));
+        public final void record(Object value) {
+            values.add(value);
         }
     }
 }

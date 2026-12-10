@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.core.apis.handles;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.filesystem.TrackingCloseable;
@@ -14,7 +13,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -261,72 +259,5 @@ public abstract class AbstractHandle {
 
     private Object lineOf(ByteArrayOutputStream stream) {
         return binary ? stream.toByteArray() : stream.toString(StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Write a string, bytes or a single byte to the file.
-     *
-     * @param arguments The value to write: a string (encoded as UTF-8, or one byte per character on a binary-mode
-     *                  handle), a {@code Uint8Array} (or other binary data), or a byte value on a binary-mode handle.
-     * @throws ScriptException If the file has been closed.
-     * @cc.changed 1.80pr1 Now accepts a string to write multiple bytes.
-     */
-    public void write(IArguments arguments) throws ScriptException {
-        checkOpen();
-        try {
-            var arg = arguments.get(0);
-            if (binary && arg instanceof Number n) {
-                var number = n.intValue();
-                writeSingle((byte) number);
-            } else {
-                channel.write(bytesToWrite(arguments));
-            }
-        } catch (IOException e) {
-            throw new ScriptException(e.getMessage());
-        }
-    }
-
-    /**
-     * Write a string or bytes to the file (as {@link #write(IArguments)} does), following them with a new line
-     * character.
-     *
-     * @param arguments The text to write to the file.
-     * @throws ScriptException If the file has been closed.
-     */
-    public void writeLine(IArguments arguments) throws ScriptException {
-        checkOpen();
-        try {
-            channel.write(bytesToWrite(arguments));
-            writeSingle((byte) '\n');
-        } catch (IOException e) {
-            throw new ScriptException(e.getMessage());
-        }
-    }
-
-    private ByteBuffer bytesToWrite(IArguments arguments) throws ScriptException {
-        if (binary || arguments.get(0) instanceof ByteBuffer) return arguments.getBytesCoerced(0);
-        return ByteBuffer.wrap(arguments.getStringCoerced(0).getBytes(StandardCharsets.UTF_8));
-    }
-
-    private void writeSingle(byte value) throws IOException {
-        single.clear();
-        single.put(value);
-        single.flip();
-        channel.write(single);
-    }
-
-    /**
-     * Save the current file without closing it.
-     *
-     * @throws ScriptException If the file has been closed.
-     */
-    public void flush() throws ScriptException {
-        checkOpen();
-        try {
-            // Technically this is not needed
-            if (channel instanceof FileChannel channel) channel.force(false);
-        } catch (IOException e) {
-            throw new ScriptException(e.getMessage());
-        }
     }
 }

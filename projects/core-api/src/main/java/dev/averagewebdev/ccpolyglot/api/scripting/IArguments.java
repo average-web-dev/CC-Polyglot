@@ -15,7 +15,13 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The arguments passed to a function.
+ * The arguments passed to a function, as the generated argument parsing of a {@link ScriptFunction} reads them.
+ * <p>
+ * A {@link ScriptFunction} declares its parameters instead of taking these (see there). A function receives them only
+ * where it passes a call on unchanged: {@code peripheral.call} forwards a device method's arguments,
+ * {@link IDynamicObject} and {@link dev.averagewebdev.ccpolyglot.api.peripheral.IDynamicPeripheral} receive the
+ * arguments of a method chosen at run time. Code that reads them by hand gets no named argument errors; throw an
+ * {@link ArgumentError} to report a bad one.
  */
 public interface IArguments {
     /**
