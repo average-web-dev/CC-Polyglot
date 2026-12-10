@@ -48,7 +48,7 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
      * @cc-r.hide fluids
      */
     @ScriptFunction(mainThread = true)
-    public abstract Map<Integer, Map<String, ?>> tanks(T fluids);
+    public abstract Map<Integer, Map<String, ?>> tanks(T fluids) throws ScriptException;
 
     /**
      * Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of
@@ -59,7 +59,7 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
      * @cc-r.hide fluids
      */
     @ScriptFunction(mainThread = true)
-    public abstract List<TankInfo> getTanks(T fluids);
+    public abstract List<TankInfo> getTanks(T fluids) throws ScriptException;
 
     /**
      * Get the capacity of all tanks together.
@@ -69,7 +69,7 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
      * @cc-r.hide fluids
      */
     @ScriptFunction(mainThread = true)
-    public abstract long getCapacity(T fluids);
+    public abstract long getCapacity(T fluids) throws ScriptException;
 
     /**
      * Get what this storage allows for a fluid: whether fluids may go in and out at all, and how much of the fluid one

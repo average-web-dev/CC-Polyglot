@@ -124,9 +124,9 @@ class Turtle_Programs_Test {
         thenExecute {
             helper.assertContainerExactly(at(4, 5, 0), listOf(ItemStack(Items.COBBLESTONE, 27)))
             val access = helper.getBlockEntity(at(4, 5, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
-            val data = access.getUpgradeData(TurtleSide.RIGHT)
-            assertEquals(Items.WHITE_SHULKER_BOX, access.getUpgrade(TurtleSide.RIGHT)?.getUpgradeItem(data)?.item, "The box is equipped")
-            val contents = data.get(DataComponents.CONTAINER)?.orElse(null)
+            val box = access.getUpgradeHandle(TurtleSide.RIGHT)?.item
+            assertEquals(Items.WHITE_SHULKER_BOX, box?.item, "The box is equipped")
+            val contents = box?.get(DataComponents.CONTAINER)
             assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
     }

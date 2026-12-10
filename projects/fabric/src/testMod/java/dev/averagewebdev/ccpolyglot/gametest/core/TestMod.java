@@ -23,8 +23,12 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.gametest.framework.GameTestRegistry;
 import net.minecraft.resources.ResourceLocation;
+import team.reborn.energy.api.EnergyStorage;
+import team.reborn.energy.api.base.SimpleEnergyItem;
 
 public class TestMod implements ModInitializer, ClientModInitializer {
+    private static final long BATTERY_CAPACITY = 10_000;
+
     @Override
     public void onInitialize() {
         TestHooks.init();
@@ -34,6 +38,14 @@ public class TestMod implements ModInitializer, ClientModInitializer {
             new FuelCrystalItem(new Item.Properties())
         );
         FuelRegistry.INSTANCE.add(fuelCrystal, FuelCrystalItem.BURN_TIME);
+
+        var battery = Registry.register(
+            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "battery"),
+            new Item(new Item.Properties().stacksTo(1))
+        );
+        EnergyStorage.ITEM.registerForItems(
+            (stack, context) -> SimpleEnergyItem.createStorage(context, BATTERY_CAPACITY, BATTERY_CAPACITY, BATTERY_CAPACITY), battery
+        );
 
         var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");
         var storageTest = Registry.register(BuiltInRegistries.BLOCK, storageTestId, new StorageTestBlock(BlockBehaviour.Properties.of()));

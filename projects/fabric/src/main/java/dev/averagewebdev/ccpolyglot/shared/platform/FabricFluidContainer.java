@@ -40,6 +40,23 @@ public record FabricFluidContainer(Storage<FluidVariant> storage) implements Flu
     }
 
     @Override
+    public List<Long> tankCapacities() {
+        var capacities = new ArrayList<Long>();
+        for (var view : storage) capacities.add(view.getCapacity() / DROPLETS_PER_MB);
+        return capacities;
+    }
+
+    @Override
+    public boolean supportsInsertion() {
+        return storage.supportsInsertion();
+    }
+
+    @Override
+    public boolean supportsExtraction() {
+        return storage.supportsExtraction();
+    }
+
+    @Override
     public long insert(Fluid fluid, long amount, boolean simulate) {
         if (amount <= 0 || !storage.supportsInsertion()) return 0;
         var variant = FluidVariant.of(fluid);

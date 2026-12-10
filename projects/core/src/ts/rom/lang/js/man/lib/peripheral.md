@@ -47,25 +47,74 @@ points, as a direction of length 1 (never a position or a distance), or `null` w
 
 Two readings at different places, with `gps`, give the target's position.
 
-## A shulker box on a turtle
+## Items equipped on a turtle
 
-A shulker box (any colour) equipped on a turtle is a `turtle_storage` device. It has an inventory's methods, but moves
-items between the box and the turtle's own inventory; slots count from 1, as in the turtle:
+An item that holds items, fluids or energy (a shulker box, a fluid tank, another mod's battery or tank item) can be
+equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a `turtle_equipment` device whose other
+types say what it holds: `inventory`, `fluid_storage`, `energy_storage`. It has those types' methods, which move things
+between the item and other devices (`pushItems`, `pullFluid`, `pushEnergy`, … with a device's id), plus methods for
+the turtle itself. "Push" always moves out of the equipped item, "pull" into it. The transfers go from the equipped
+item only: a block's device cannot name it yet (a chest's `pushItems('turtle_equipment_0')` fails, the box's
+`pullItems('chest_0', …)` works).
+
+The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something and
+does not stack can be equipped; a datapack adds others with the item tag `cc_polyglot:turtle_equipment` or excludes
+them with `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+
+### Items: a shulker box
+
+Slots count from 1, as in the turtle:
 
 - `size()` (27), `list()` (the non-empty slots), `getItemDetail(slot)`;
-- `pullItems(fromSlot?, limit?, toSlot?)` moves items from the turtle (default: its selected slot) into the box,
-  `pushItems(fromSlot, limit?, toSlot?)` from the box into the turtle. Both return how many items moved, `0` when none
-  did (an empty slot, no room; a shulker box does not take another one).
+- `pullItemsFromTurtle(fromSlot?, limit?, toSlot?)` moves items from the turtle (default: its selected slot) into the
+  box, `pushItemsToTurtle(fromSlot, limit?, toSlot?)` from the box into the turtle. Both return how many items moved,
+  `0` when none did (an empty slot, no room; a shulker box does not take another one).
 
 ```ts
 import peripheral from 'peripheral';
 
-let [box] = peripheral.find('turtle_storage');
-for (let slot = 1; slot <= 16; slot++) box?.pullItems(slot);
+let [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));
+for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ```
 
-The box keeps its contents when it is unequipped, and when the turtle is broken. It is equipped with `equipLeft()` /
-`equipRight()` (or `equip`); there is no crafting recipe for a turtle with a shulker box.
+### Fluids: a tank
+
+The fluid tank (crafted from copper, glass and a bucket) holds 8000 mB of one fluid. Amounts are in millibuckets (mB),
+a bucket is 1000:
+
+- `tanks()` (`{ 1: { name, amount } }`, empty when the tank is), `getTanks()`, `getCapacity()` (8000);
+- `pump(limit?)` / `pumpUp` / `pumpDown` take fluid from the block in front (above, below): a source block as a whole
+  bucket (it is gone afterwards), or from a block that holds fluid (a cauldron, a modded tank);
+- `pour(limit?)` / `pourUp` / `pourDown` put it back: into a block that holds fluid, or as a source block where a
+  bucket could place one;
+- `fill(slot?, limit?)` fills the fluid container in the turtle's slot (default: the selected one) from the tank,
+  `drain(slot?, limit?)` empties it into the tank. Of a stack of buckets one is filled; it goes back into the
+  inventory (or is dropped when there is no room);
+- `refuel(limit?)` burns fuel fluid (lava: 1000 mB give as much as a lava bucket) as the turtle's energy, no more than
+  it has room for. `refuel --tank` does the same from the shell.
+
+Each returns the amount moved, `0` when there was nothing to do (an empty tank or slot, a source block and a limit
+below 1000). A world that refuses throws an error with a `code`: `ERR_TURTLE_NO_SPACE` (the tank or the target holds
+another fluid or is full), `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` (no fluid can be placed there),
+`ERR_TURTLE_NOT_FUEL` (`refuel` with a fluid that does not burn).
+
+```ts
+import peripheral from 'peripheral';
+
+let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));
+if (tank && tank.pumpDown!() > 0) console.log(tank.tanks!()[1]);
+```
+
+Other mods' fluid pipes and tanks see the tank item as a fluid container.
+
+### Energy: a battery
+
+- `getEnergy()`, `getEnergyCapacity()`, `getEnergyLimits()`;
+- `pushEnergyToTurtle(limit?)` charges the turtle from the item, `pullEnergyFromTurtle(limit?)` charges the item from
+  the turtle's energy. Both return the energy moved, `0` when the turtle needs no energy. `refuel --battery` charges
+  the turtle from every equipped battery.
+
+Nothing is charged on its own: energy moves only when a program asks.
 
 ## See also
 

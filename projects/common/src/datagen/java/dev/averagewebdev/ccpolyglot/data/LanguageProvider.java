@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metric;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerSelector;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.Aggregate;
 import dev.averagewebdev.ccpolyglot.shared.computer.metrics.basic.AggregatedMetric;
@@ -75,6 +75,9 @@ public final class LanguageProvider implements DataProvider {
 
         add(ModRegistry.Items.DISK_DRIVE.get(), "Disk Drive");
         add(ModRegistry.Items.PRINTER.get(), "Printer");
+        add(ModRegistry.Items.TANK.get(), "Fluid Tank");
+        add(ModRegistry.Items.TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB)");
+        add(ModRegistry.Items.TANK.get().getDescriptionId() + ".contents", "%s: %s / %s mB");
         add(ModRegistry.Items.SPEAKER.get(), "Speaker");
         add(ModRegistry.Items.MONITOR_NORMAL.get(), "Monitor");
         add(ModRegistry.Items.MONITOR_ADVANCED.get(), "Advanced Monitor");
@@ -126,7 +129,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.speaker.adjective", "Noisy");
         add("upgrade.cc_polyglot.compass.adjective", "Navigating");
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
-        add(TurtleStorage.ADJECTIVE, "Storage");
+        add(TurtleEquipment.ADJECTIVE, "Equipped");
 
         add("chat.cc_polyglot.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_polyglot.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");

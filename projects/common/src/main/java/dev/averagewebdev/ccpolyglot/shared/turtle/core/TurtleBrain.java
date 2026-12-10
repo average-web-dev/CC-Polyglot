@@ -9,16 +9,18 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Result;
 import dev.averagewebdev.ccpolyglot.api.scripting.TaskCompletion;
+import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
-import dev.averagewebdev.ccpolyglot.core.util.PeripheralHelpers;
+import dev.averagewebdev.ccpolyglot.impl.AbstractUpgradeHolder;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
@@ -86,7 +88,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final Queue<TurtleCommandQueueEntry> commandQueue = new ArrayDeque<>();
     private @Nullable Kernel watchedKernel;
 
-    private final UpgradeInstance[] upgrades = { new UpgradeInstance(), new UpgradeInstance() };
+    private final Map<TurtleSide, UpgradeHolder> upgrades = new EnumMap<>(TurtleSide.class);
 
     private int selectedSlot = 0;
     private int fuelLevel = 0;
@@ -121,7 +123,9 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     public void setupComputer(ServerComputer computer) {
-        updatePeripherals(computer);
+        for (var side : TurtleSide.values()) {
+            computer.setPeripheral(toDirection(side), getPeripheral(side));
+        }
     }
 
     public void update() {
@@ -143,8 +147,8 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         // Advance upgrades
         for (var side : TurtleSide.values()) {
-            var upgrade = upgrades[side.ordinal()].upgrade;
-            if (upgrade != null) upgrade.value().update(this, side);
+            var upgrade = upgrades.get(side);
+            if (upgrade != null) upgrade.getUpgrade().update(this, side);
         }
     }
 
@@ -573,13 +577,14 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     @Override
     public @Nullable ITurtleUpgrade getUpgrade(TurtleSide side) {
-        var upgrade = upgrades[side.ordinal()].upgrade;
-        return upgrade == null ? null : upgrade.value();
+        var upgrade = upgrades.get(side);
+        return upgrade == null ? null : upgrade.getUpgrade();
     }
 
     @Override
     public @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(TurtleSide side) {
-        return upgrades[side.ordinal()].getUpgrade();
+        var upgrade = upgrades.get(side);
+        return upgrade == null ? null : upgrade.getUpgradeData();
     }
 
     @Override
@@ -597,36 +602,68 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     private boolean setUpgradeDirect(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-        // Remove old upgrade
-        var instance = upgrades[side.ordinal()];
-        if (instance.upgrade == null && upgrade == null) return false;
+        var oldUpgrade = upgrades.get(side);
+        if (Objects.equals(oldUpgrade == null ? null : oldUpgrade.getUpgradeData(), upgrade)) return false;
 
         // Set new upgrade
-        instance.setUpgrade(upgrade);
+        UpgradeHolder holder;
+        if (upgrade != null) {
+            upgrades.put(side, holder = new UpgradeHolder(side, upgrade));
+        } else {
+            upgrades.remove(side);
+            holder = null;
+        }
 
-        // Create peripherals
-        if (owner.getLevel() != null && !owner.getLevel().isClientSide) updatePeripherals(owner.createServerComputer());
+        // Create peripheral and update the computer. We *always* create a peripheral, even if the computer is not
+        // active, so that getPeripheral doesn't return null.
+        if (owner.getLevel() != null && !owner.getLevel().isClientSide) {
+            var peripheral = holder == null ? null : (holder.peripheral = holder.getUpgrade().createPeripheral(this, side));
+
+            var computer = owner.getServerComputer();
+            if (computer != null) computer.setPeripheral(toDirection(side), peripheral);
+        }
 
         return true;
     }
 
     @Override
     public @Nullable IPeripheral getPeripheral(TurtleSide side) {
-        return upgrades[side.ordinal()].peripheral;
+        var upgrade = upgrades.get(side);
+        return upgrade == null ? null : upgrade.peripheral;
+    }
+
+    private void requirePresent() {
+        // This function may be called from the client (i.e. within a turtle modeller), in which case we always allow
+        // it.
+        var server = getLevel().getServer();
+        if (server == null) return;
+
+        if (!server.isSameThread()) throw new IllegalStateException("Must be called from the main thread");
+        if (isRemoved()) throw new IllegalStateException("Turtle has been removed");
+    }
+
+    @Override
+    public @Nullable UpgradeHandle<ITurtleUpgrade> getUpgradeHandle(TurtleSide side) {
+        requirePresent();
+        var upgrade = upgrades.get(side);
+        return upgrade == null ? null : upgrade.getHandle();
     }
 
     @Override
     public DataComponentPatch getUpgradeData(TurtleSide side) {
-        return upgrades[side.ordinal()].data;
+        var upgrade = upgrades.get(side);
+        return upgrade == null ? DataComponentPatch.EMPTY : upgrade.getData();
     }
 
     @Override
     public void setUpgradeData(TurtleSide side, DataComponentPatch data) {
-        var upgrade = upgrades[side.ordinal()];
-        if (Objects.equals(upgrade.data, data)) return;
+        var upgrade = upgrades.get(side);
+        if (upgrade == null || Objects.equals(upgrade.getData(), data)) return;
 
-        upgrade.data = data;
-        upgrade.cachedUpgradeData = null;
+        upgrade.setData(data);
+        // A stack-aware upgrade keeps the item it was equipped with: its data (a device id) is stored beside it.
+        if (!(upgrade.getUpgrade() instanceof AbstractTurtleUpgrade.StackAware)) upgrade.recomputeItem();
+
         BlockEntityHelpers.updateBlock(owner);
     }
 
@@ -667,31 +704,6 @@ public class TurtleBrain implements TurtleAccessInternal {
             case LEFT -> ComputerSide.LEFT;
             case RIGHT -> ComputerSide.RIGHT;
         };
-    }
-
-    private void updatePeripherals(ServerComputer serverComputer) {
-        if (serverComputer == null) return;
-
-        // Update peripherals
-        for (var side : TurtleSide.values()) {
-            var upgrade = getUpgrade(side);
-            IPeripheral peripheral = null;
-            if (upgrade != null && upgrade.getUpgradeType().isPeripheral()) {
-                peripheral = upgrade.createPeripheral(this, side);
-            }
-
-            var instance = upgrades[side.ordinal()];
-            if (PeripheralHelpers.equals(instance.peripheral, peripheral)) {
-                // If the peripheral is the same, just use that.
-                peripheral = instance.peripheral;
-            } else {
-                // Otherwise update our map
-                instance.peripheral = peripheral;
-            }
-
-            // Always update the computer: it may not be the same computer as before!
-            serverComputer.setPeripheral(toDirection(side), peripheral);
-        }
     }
 
     private void updateCommands() {
@@ -809,17 +821,15 @@ public class TurtleBrain implements TurtleAccessInternal {
                 var currentHoliday = Holiday.getCurrent();
                 if (currentHoliday == Holiday.VALENTINES) {
                     var position = getVisualPosition(1.0f);
-                    if (position != null) {
-                        var x = position.x + world.random.nextGaussian() * 0.1;
-                        var y = position.y + 0.5 + world.random.nextGaussian() * 0.1;
-                        var z = position.z + world.random.nextGaussian() * 0.1;
-                        world.addParticle(
-                            ParticleTypes.HEART, x, y, z,
-                            world.random.nextGaussian() * 0.02,
-                            world.random.nextGaussian() * 0.02,
-                            world.random.nextGaussian() * 0.02
-                        );
-                    }
+                    var x = position.x + world.random.nextGaussian() * 0.1;
+                    var y = position.y + 0.5 + world.random.nextGaussian() * 0.1;
+                    var z = position.z + world.random.nextGaussian() * 0.1;
+                    world.addParticle(
+                        ParticleTypes.HEART, x, y, z,
+                        world.random.nextGaussian() * 0.02,
+                        world.random.nextGaussian() * 0.02,
+                        world.random.nextGaussian() * 0.02
+                    );
                 }
             }
 
@@ -848,32 +858,29 @@ public class TurtleBrain implements TurtleAccessInternal {
         return owner.getItemSnapshot(slot);
     }
 
-    private static final class UpgradeInstance {
-        private Holder.@Nullable Reference<ITurtleUpgrade> upgrade;
-        private DataComponentPatch data = DataComponentPatch.EMPTY;
+    private final class UpgradeHolder extends AbstractUpgradeHolder<ITurtleUpgrade> {
+        private final TurtleSide side;
         private @Nullable IPeripheral peripheral;
 
-        private @Nullable UpgradeData<ITurtleUpgrade> cachedUpgradeData;
-
-        public void setUpgrade(@Nullable UpgradeData<ITurtleUpgrade> upgrade) {
-            if (upgrade == null) {
-                this.upgrade = null;
-                data = DataComponentPatch.EMPTY;
-                cachedUpgradeData = null;
-            } else {
-                this.upgrade = upgrade.holder();
-                this.data = upgrade.data();
-                this.cachedUpgradeData = upgrade;
-            }
+        private UpgradeHolder(TurtleSide side, UpgradeData<ITurtleUpgrade> upgrade) {
+            super(upgrade);
+            this.side = side;
         }
 
-        public @Nullable UpgradeData<ITurtleUpgrade> getUpgrade() {
-            if (upgrade == null) return null;
+        @Override
+        protected void requireValid() {
+            if (upgrades.get(side) != this) throw new IllegalStateException("Upgrade is no longer present");
+            requirePresent();
+        }
 
-            var cached = cachedUpgradeData;
-            if (cached != null) return cached;
+        @Override
+        protected void setChanged() {
+            BlockEntityHelpers.updateBlock(owner);
+        }
 
-            return cachedUpgradeData = UpgradeData.of(upgrade, data);
+        @Override
+        protected void remove() {
+            setUpgrade(side, null);
         }
     }
 }

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lang/js/lib/internal/turtle_stash.ts — shulker boxes as the digging programs' storage (#86). What is dug goes
-// straight into a box equipped on the side without the pickaxe (the `turtle_storage` device); a full box is swapped for
+// straight into a box equipped on the side without the pickaxe (a `turtle_equipment` device with an `inventory`); a full box is swapped for
 // the next one the turtle carries (partly filled ones first). Without a free side (a modem or a compass there) the
 // pickaxe comes off for a moment once the inventory is full: a box takes its place, is filled and the pickaxe goes back.
 // At the start the programs empty every box into their chest.
@@ -14,12 +14,12 @@ import { SLOTS, type Wait, canAfford, emptySlot } from '/rom/lang/js/lib/interna
 
 export type Side = 'left' | 'right';
 
-/** What the stash needs of a `turtle_storage` device. */
+/** What the stash needs of an equipped box's device. */
 export interface StorageDevice {
     size(): number;
     list(): Record<number, ItemBasicDetail>;
-    pushItems(fromSlot: number, limit?: number, toSlot?: number): number;
-    pullItems(fromSlot?: number, limit?: number, toSlot?: number): number;
+    pushItemsToTurtle(fromSlot: number, limit?: number, toSlot?: number): number;
+    pullItemsFromTurtle(fromSlot?: number, limit?: number, toSlot?: number): number;
 }
 
 export interface StashOptions {
@@ -50,8 +50,9 @@ function otherSide(side: Side): Side {
 }
 
 function defaultDevice(side: Side): StorageDevice | undefined {
-    let device = peripheral.wrap(side) as (StorageDevice & { type?: string }) | undefined;
-    return device?.type === 'turtle_storage' ? device : undefined;
+    let device = peripheral.wrap(side);
+    if (device === undefined || !device.types.includes('turtle_equipment') || !device.types.includes('inventory')) return undefined;
+    return device as unknown as StorageDevice;
 }
 
 export class Stash {
@@ -150,12 +151,12 @@ export class Stash {
                 if (item === null || this.fuel.get(item.name) !== true) continue;
                 let slot = emptySlot(turtle);
                 if (slot === 0) break;
-                let moved = this.box!.pushItems(i + 1, undefined, slot);
+                let moved = this.box!.pushItemsToTurtle(i + 1, undefined, slot);
                 this.took(i, moved);
                 turtle.select(slot);
                 turtle.refuel();
                 if (turtle.getItemCount(slot) > 0) {
-                    this.box!.pullItems(slot, undefined, i + 1);
+                    this.box!.pullItemsFromTurtle(slot, undefined, i + 1);
                     this.reload();
                 }
             }
@@ -230,7 +231,7 @@ export class Stash {
         for (let i = 0; i < this.contents.length; i++) {
             let stack = this.contents[i];
             if (stack === null || stack.name !== item.name || stack.nbt !== item.nbt || stack.count >= max) continue;
-            let moved = this.box!.pullItems(slot, max - stack.count, i + 1);
+            let moved = this.box!.pullItemsFromTurtle(slot, max - stack.count, i + 1);
             if (moved > 0) {
                 stack.count += moved;
                 return true;
@@ -238,7 +239,7 @@ export class Stash {
         }
         let empty = this.contents.indexOf(null);
         if (empty < 0) return false;
-        let moved = this.box!.pullItems(slot, undefined, empty + 1);
+        let moved = this.box!.pullItemsFromTurtle(slot, undefined, empty + 1);
         if (moved === 0) return false;
         this.contents[empty] = { name: item.name, count: moved, ...(item.nbt === undefined ? {} : { nbt: item.nbt }) };
         return true;
@@ -263,11 +264,11 @@ export class Stash {
             if (this.contents[i] === null) continue;
             let slot = emptySlot(turtle);
             if (slot === 0) return false;
-            this.took(i, this.box!.pushItems(i + 1, undefined, slot));
+            this.took(i, this.box!.pushItemsToTurtle(i + 1, undefined, slot));
             turtle.select(slot);
             beforeDrop?.();
             if (turtle.getItemCount(slot) > 0 && !turtle.drop().success) {
-                this.box!.pullItems(slot, undefined, i + 1);
+                this.box!.pullItemsFromTurtle(slot, undefined, i + 1);
                 this.reload();
                 return false;
             }

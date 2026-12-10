@@ -31,17 +31,21 @@ public class TurtleItem extends BlockItem {
     @Override
     public Component getName(ItemStack stack) {
         var baseString = getDescriptionId(stack);
-        var left = getUpgrade(stack, TurtleSide.LEFT);
-        var right = getUpgrade(stack, TurtleSide.RIGHT);
+        var left = getUpgradeWithData(stack, TurtleSide.LEFT);
+        var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
         if (left != null && right != null) {
-            return Component.translatable(baseString + ".upgraded_twice", right.getAdjective(), left.getAdjective());
+            return Component.translatable(baseString + ".upgraded_twice", adjective(right), adjective(left));
         } else if (left != null) {
-            return Component.translatable(baseString + ".upgraded", left.getAdjective());
+            return Component.translatable(baseString + ".upgraded", adjective(left));
         } else if (right != null) {
-            return Component.translatable(baseString + ".upgraded", right.getAdjective());
+            return Component.translatable(baseString + ".upgraded", adjective(right));
         } else {
             return Component.translatable(baseString);
         }
+    }
+
+    private static Component adjective(UpgradeData<ITurtleUpgrade> upgrade) {
+        return upgrade.upgrade().getAdjective(upgrade.getUpgradeItem());
     }
 
     @ForgeOverride

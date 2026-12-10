@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.client.TransformedModel;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.ResourceLocation;
@@ -46,6 +47,19 @@ public interface TurtleUpgradeModeller<T extends ITurtleUpgrade> {
      * @return The model that you wish to be used to render your upgrade.
      */
     TransformedModel getModel(T upgrade, @Nullable ITurtleAccess turtle, TurtleSide side, DataComponentPatch data);
+
+    /**
+     * Obtain the model to be used when rendering a turtle peripheral in an item (a turtle in an inventory), where the
+     * whole upgrade, its item included, is known.
+     *
+     * @param upgrade The upgrade that you're getting the model for.
+     * @param data    The upgrade with its data and item.
+     * @param side    Which side of the turtle (left or right) the upgrade resides on.
+     * @return The model that you wish to be used to render your upgrade.
+     */
+    default TransformedModel getModel(T upgrade, UpgradeData<ITurtleUpgrade> data, TurtleSide side) {
+        return getModel(upgrade, null, side, data.data());
+    }
 
     /**
      * Get the models that this turtle modeller depends on.

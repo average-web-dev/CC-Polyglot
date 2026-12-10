@@ -185,6 +185,38 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
         throw new UnsupportedOperationException("Cannot interact with the world inside tests");
     }
 
+    @Nullable
+    @Override
+    public FluidContainer getFluidContainer(ItemReference item) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Nullable
+    @Override
+    public FluidContainer getFluidContainer(ServerLevel level, BlockPos pos, Direction side) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(ItemReference item) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Override
+    public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Override
+    public @Nullable FluidContainer getFluidContainer(IPeripheral peripheral) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Override
+    public @Nullable EnergyHandle getEnergyStorage(IPeripheral peripheral) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
     @Override
     public void registerMediaProvider(MediaProvider provider) {
         throw new UnsupportedOperationException("Cannot register media providers inside tests");

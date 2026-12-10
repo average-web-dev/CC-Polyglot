@@ -4,7 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.impl;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
@@ -23,6 +27,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -38,10 +44,41 @@ public final class UpgradeManager<T extends UpgradeBase> {
     private final Codec<UpgradeData<T>> dataCodec;
     private final StreamCodec<RegistryFriendlyByteBuf, UpgradeData<T>> dataStreamCodec;
 
+    /**
+     * Rewrites saved upgrade data from older versions before it is decoded.
+     */
+    interface LegacyData {
+        LegacyData NONE = new LegacyData() {
+            @Override
+            public <D> Dynamic<D> fix(Dynamic<D> data) {
+                return data;
+            }
+        };
+
+        /**
+         * Rewrite saved upgrade data: an upgrade id alone, or a map with {@code id}, {@code item} and
+         * {@code components}.
+         *
+         * @param data The saved data.
+         * @param <D>  The type of the serialised data.
+         * @return The data as the current version saves it.
+         */
+        <D> Dynamic<D> fix(Dynamic<D> data);
+    }
+
     UpgradeManager(
         ResourceKey<Registry<UpgradeType<? extends T>>> typeRegistry,
         ResourceKey<Registry<T>> registry,
         Function<T, UpgradeType<? extends T>> getType
+    ) {
+        this(typeRegistry, registry, getType, LegacyData.NONE);
+    }
+
+    UpgradeManager(
+        ResourceKey<Registry<UpgradeType<? extends T>>> typeRegistry,
+        ResourceKey<Registry<T>> registry,
+        Function<T, UpgradeType<? extends T>> getType,
+        LegacyData legacy
     ) {
         this.registry = registry;
 
@@ -50,15 +87,32 @@ public final class UpgradeManager<T extends UpgradeBase> {
         var holderCodec = RegistryFixedCodec.create(registry).xmap(x -> (Holder.Reference<T>) x, x -> x);
         Codec<UpgradeData<T>> fullCodec = RecordCodecBuilder.create(i -> i.group(
             holderCodec.fieldOf("id").forGetter(UpgradeData::holder),
+            ItemStack.CODEC.optionalFieldOf("item").forGetter(x -> Optional.of(x.getUpgradeItem())),
             DataComponentPatch.CODEC.optionalFieldOf("components", DataComponentPatch.EMPTY).forGetter(UpgradeData::data)
-        ).apply(i, UpgradeData::new));
-        dataCodec = Codec.withAlternative(fullCodec, holderCodec, UpgradeData::ofDefault);
+        ).apply(i, (u, s, c) -> s.isPresent() ? UpgradeData.of(u, s.get(), c) : UpgradeData.of(u, c)));
+        dataCodec = fixing(Codec.withAlternative(fullCodec, holderCodec, UpgradeData::ofDefault), legacy);
 
         dataStreamCodec = StreamCodec.composite(
             ByteBufCodecs.holderRegistry(registry).map(x -> (Holder.Reference<T>) x, x -> x), UpgradeData::holder,
+            ItemStack.STREAM_CODEC, UpgradeData::getUpgradeItem,
             DataComponentPatch.STREAM_CODEC, UpgradeData::data,
-            UpgradeData::new
+            UpgradeData::of
         );
+    }
+
+    private static <U> Codec<U> fixing(Codec<U> codec, LegacyData legacy) {
+        if (legacy == LegacyData.NONE) return codec;
+        return new Codec<>() {
+            @Override
+            public <D> DataResult<Pair<U, D>> decode(DynamicOps<D> ops, D input) {
+                return codec.decode(ops, legacy.fix(new Dynamic<>(ops, input)).getValue());
+            }
+
+            @Override
+            public <D> DataResult<D> encode(U input, DynamicOps<D> ops, D prefix) {
+                return codec.encode(input, ops, prefix);
+            }
+        };
     }
 
     /**
@@ -102,11 +156,11 @@ public final class UpgradeManager<T extends UpgradeBase> {
         return registries.lookupOrThrow(registry).listElements()
             .filter(holder -> {
                 var upgrade = holder.value();
-                var craftingStack = upgrade.getCraftingItem();
-                return !craftingStack.isEmpty() && craftingStack.getItem() == stack.getItem() && upgrade.isItemSuitable(stack);
+                return upgrade.isUpgradeItem(stack) && upgrade.isItemSuitable(stack);
             })
-            .findAny()
-            .map(x -> UpgradeData.of(x, x.value().getUpgradeData(stack)))
+            // An upgrade whose crafting ingredient names the item wins over one that takes any suitable item.
+            .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(stack)))
+            .map(x -> UpgradeData.of(x, stack, x.value().getUpgradeData(stack)))
             .orElse(null);
     }
 }

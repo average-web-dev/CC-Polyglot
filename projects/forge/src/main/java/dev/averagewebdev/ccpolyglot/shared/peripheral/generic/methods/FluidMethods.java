@@ -142,7 +142,7 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
     }
 
     @Nullable
-    private static IFluidHandler extractHandler(IPeripheral peripheral) {
+    public static IFluidHandler extractHandler(IPeripheral peripheral) {
         var object = peripheral.getTarget();
         var direction = peripheral instanceof dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral sided ? sided.side() : null;
 

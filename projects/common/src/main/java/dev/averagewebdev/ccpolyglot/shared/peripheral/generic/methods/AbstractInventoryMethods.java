@@ -45,7 +45,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @param inventory The inventory to get our {@link ItemContainer} from.
      * @return The resulting {@link ItemContainer}.
      */
-    protected abstract ItemContainer getContainer(T inventory);
+    protected abstract ItemContainer getContainer(T inventory) throws ScriptException;
 
     /**
      * Try to extract a {@link ItemContainer} from a peripheral.
@@ -63,7 +63,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc-r.hide inventory
      */
     @ScriptFunction(mainThread = true)
-    public final int size(T inventory) {
+    public final int size(T inventory) throws ScriptException {
         return getContainer(inventory).size();
     }
 
@@ -92,7 +92,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final Map<Integer, Map<String, ?>> list(T inventory) {
+    public final Map<Integer, Map<String, ?>> list(T inventory) throws ScriptException {
         var container = getContainer(inventory);
         Map<Integer, Map<String, ?>> result = new HashMap<>();
         var i = 0;

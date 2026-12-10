@@ -77,7 +77,7 @@ public final class InventoryMethods extends AbstractInventoryMethods<InventoryMe
     }
 
     @Override
-    protected @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+    public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
         var storage = extractHandler(peripheral);
         return storage == null ? null : new FabricItemContainer(storage);
     }
@@ -95,7 +95,7 @@ public final class InventoryMethods extends AbstractInventoryMethods<InventoryMe
         return direction != null ? ItemStorage.SIDED.find(level, pos, state, blockEntity, direction) : null;
     }
 
-    private static @Nullable Storage<ItemVariant> extractHandler(IPeripheral peripheral) {
+    public static @Nullable Storage<ItemVariant> extractHandler(IPeripheral peripheral) {
         var direction = peripheral instanceof GenericPeripheral sided ? sided.side() : null;
         if (!(peripheral.getTarget() instanceof BlockEntity blockEntity) || blockEntity.isRemoved()) return null;
 

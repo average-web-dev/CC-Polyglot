@@ -45,7 +45,7 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
      * @param storage The fluid storage.
      */
     public record StorageWrapper(Storage<FluidVariant> storage) {
-        FluidContainer container() {
+        public FluidContainer container() {
             return new FabricFluidContainer(storage);
         }
     }
@@ -142,7 +142,7 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
         return storage == null ? null : new StorageWrapper(storage);
     }
 
-    private static @Nullable StorageWrapper extractHandler(IPeripheral peripheral) {
+    public static @Nullable StorageWrapper extractHandler(IPeripheral peripheral) {
         var target = peripheral.getTarget();
         if (target instanceof StorageWrapper wrapper) return wrapper;
 

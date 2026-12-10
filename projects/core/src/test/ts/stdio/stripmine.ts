@@ -150,7 +150,7 @@ class World {
         if (count > 0) this.dropped.set(name, (this.dropped.get(name) ?? 0) + count);
     }
 
-    /** The `turtle_storage` device of a box equipped on `side`. */
+    /** The `turtle_equipment` device of a box equipped on `side`. */
     device(side: 'left' | 'right'): unknown {
         let w = this;
         let box = () => {
@@ -185,8 +185,8 @@ class World {
                 box().forEach((stack, i) => { if (stack !== null) list[i + 1] = { name: stack.name, count: stack.count }; });
                 return list;
             },
-            pushItems: (from: number, limit = 64, to?: number) => move(box(), from - 1, w.slots, to === undefined ? undefined : to - 1, limit),
-            pullItems: (from = w.selected, limit = 64, to?: number) => move(w.slots, from - 1, box(), to === undefined ? undefined : to - 1, limit),
+            pushItemsToTurtle: (from: number, limit = 64, to?: number) => move(box(), from - 1, w.slots, to === undefined ? undefined : to - 1, limit),
+            pullItemsFromTurtle: (from = w.selected, limit = 64, to?: number) => move(w.slots, from - 1, box(), to === undefined ? undefined : to - 1, limit),
         };
     }
 

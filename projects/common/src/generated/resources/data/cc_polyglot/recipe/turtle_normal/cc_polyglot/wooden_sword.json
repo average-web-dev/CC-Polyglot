@@ -5,7 +5,12 @@
   "key": {"#": {"item": "minecraft:wooden_sword"}, "T": {"item": "cc_polyglot:turtle_normal"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:wooden_sword"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:wooden_sword",
+        "item": {"count": 1, "id": "minecraft:wooden_sword"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_normal"
   }

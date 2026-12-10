@@ -14,6 +14,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 
 /**
  * Common functionality between {@link ITurtleUpgrade} and {@link IPocketUpgrade}.
@@ -39,6 +40,17 @@ public interface UpgradeBase {
     Component getAdjective();
 
     /**
+     * A description of this upgrade, equipped with a specific item, for use in item names. By default this is
+     * {@link #getAdjective()}; an upgrade that takes many items may name the item instead.
+     *
+     * @param item The {@linkplain UpgradeData#getUpgradeItem() item} the upgrade was equipped with.
+     * @return The text component for this upgrade's adjective.
+     */
+    default Component getAdjective(ItemStack item) {
+        return getAdjective();
+    }
+
+    /**
      * Return an item stack representing the type of item that a computer must be crafted
      * with to create a version which holds this upgrade. This item stack is also used
      * to determine the upgrade given by {@code turtle.equipLeft()} or {@code pocket.equipBack()}
@@ -52,17 +64,39 @@ public interface UpgradeBase {
     ItemStack getCraftingItem();
 
     /**
+     * Returns an ingredient representing the item(s) that a computer must be crafted with to create a version which
+     * holds this upgrade.
+     * <p>
+     * This should be constant over a session (or at least a datapack reload).
+     *
+     * @return The ingredient for this upgrade.
+     */
+    default Ingredient getCraftingIngredient() {
+        return Ingredient.of(getCraftingItem());
+    }
+
+    /**
+     * Whether an item can be this upgrade's item at all: checked whenever an {@link UpgradeData} is created, including
+     * when a saved turtle is loaded. Unlike {@link #isItemSuitable(ItemStack)} (checked when equipping), this must not
+     * depend on anything that can change while the item is equipped, such as a config option or a tag.
+     *
+     * @param stack The stack to check.
+     * @return Whether the stack may be the item of this upgrade.
+     */
+    default boolean isUpgradeItem(ItemStack stack) {
+        return getCraftingIngredient().test(stack);
+    }
+
+    /**
      * Returns the item stack representing a currently equipped turtle upgrade.
      * <p>
-     * While upgrades can store upgrade data ({@link ITurtleAccess#getUpgradeData(TurtleSide)} and
-     * {@link IPocketAccess#getUpgradeData()}}, by default this data is discarded when an upgrade is unequipped,
-     * and the original item stack is returned.
+     * Historically, upgrades did not store the item they were equipped with. Instead, {@link #getUpgradeData(ItemStack)}
+     * could be used to extract data from the equipped item, then {@link #getUpgradeItem(CompoundTag)} could be used to
+     * reconstruct it.
      * <p>
-     * By overriding this method, you can create a new {@link ItemStack} which contains enough data to
-     * {@linkplain #getUpgradeData(ItemStack) re-create the upgrade data} if the item is re-equipped.
-     * <p>
-     * When overriding this, you should override {@link #getUpgradeData(ItemStack)} and {@link #isItemSuitable(ItemStack)}
-     * at the same time,
+     * Upgrades now store the item they were originally equipped with. This function is
+     * used to reconstruct the item from older saves, or if the upgrade still uses the legacy
+     * {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)}/{@link IPocketAccess#setUpgradeData(DataComponentPatch)} API.
      *
      * @param upgradeData The current upgrade data. This should <strong>NOT</strong> be mutated.
      * @return The item stack returned when unequipping.
@@ -74,7 +108,7 @@ public interface UpgradeBase {
     /**
      * Extract upgrade data from an {@link ItemStack}.
      * <p>
-     * This upgrade data will be available with {@link ITurtleAccess#getUpgradeData(TurtleSide)} or
+     * This upgrade data will be available with {@link UpgradeHandle#getData()} or
      * {@link IPocketAccess#getUpgradeData()}.
      * <p>
      * This should be an inverse to {@link #getUpgradeItem(DataComponentPatch)}.

@@ -57,6 +57,7 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.component.LodestoneTracker
@@ -69,6 +70,7 @@ import net.minecraft.world.level.block.LeavesBlock
 import net.minecraft.world.level.block.StandingSignBlock
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
+import net.minecraft.world.level.material.Fluids
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.array
 import org.hamcrest.Matchers.instanceOf
@@ -1282,8 +1284,8 @@ class Turtle_Test {
     }
 
     /**
-     * A shulker box equipped on a turtle is a `turtle_storage` device that moves items between the box and the turtle,
-     * and keeps its contents (the upgrade data) when it is unequipped and equipped again
+     * A shulker box equipped on a turtle is a `turtle_equipment` device (an `inventory`) that moves items between the box
+     * and the turtle, and keeps its contents (the equipped item) when it is unequipped and equipped again
      * (`turtle_test.storage_push_pull.ts`).
      *
      * @see [#86](https://github.com/average-web-dev/CC-Polyglot/issues/86)
@@ -1296,26 +1298,69 @@ class Turtle_Test {
             assertThat("Pushed into slot 5", turtle.inventory.getItem(4), isStack(Items.DIRT, 10))
             assertThat("Pushed into slot 6", turtle.inventory.getItem(5), isStack(Items.DIRT, 22))
 
-            val contents = turtle.getUpgradeData(TurtleSide.LEFT).get(DataComponents.CONTAINER)?.orElse(null)
+            val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(DataComponents.CONTAINER)
             assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
     }
 
     /**
-     * Shulker boxes are equipped by the turtle only: placing one next to a turtle in a crafting grid crafts nothing, so
-     * a full box is not crafted into a turtle by accident.
+     * A tank equipped on a turtle is a `turtle_equipment` device (a `fluid_storage`) that pumps and pours fluids from and into the world, a
+     * cauldron and buckets, burns lava as fuel, and keeps its fluid (the equipped item) when it is unequipped and
+     * equipped again (`turtle_test.tank_pump_pour.ts`).
      *
-     * @see [#86](https://github.com/average-web-dev/CC-Polyglot/issues/86)
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Tank_pump_pour(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            assertEquals(Fluids.WATER, contents?.fluid(), "The tank holds water")
+            assertEquals(1000, contents?.amount(), "The tank holds a bucket")
+
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 1))
+            helper.assertBlockPresent(Blocks.CAULDRON, BlockPos(2, 3, 2))
+            assertTrue(turtle.energyLevel > 0, "The lava was burnt")
+        }
+    }
+
+    /**
+     * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`): it is charged from the
+     * turtle, charges it back with `refuel --battery` and keeps its charge when it is unequipped and equipped again
+     * (`turtle_test.battery_refuel.ts`).
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Battery_refuel(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            assertEquals(1700, turtle.energyLevel, "The energy after charging the battery twice")
+        }
+    }
+
+    /**
+     * A shulker box crafted onto a turtle is equipped with its contents: the upgrade keeps the whole item.
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
      */
     @GameTest(template = Structures.DEFAULT)
-    fun Storage_not_craftable(helper: GameTestHelper) = helper.sequence {
+    fun Equipment_crafted_keeps_contents(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
-            val input = CraftingInput.of(2, 1, listOf(ItemStack(Items.WHITE_SHULKER_BOX), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            assertTrue(recipe.assemble(input, helper.level.registryAccess()).isEmpty, "No turtle with a shulker box")
+            val box = ItemStack(Items.WHITE_SHULKER_BOX)
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(listOf(ItemStack(Items.DIRT, 12))))
 
-            val compass = CraftingInput.of(2, 1, listOf(ItemStack(Items.COMPASS), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            assertFalse(recipe.assemble(compass, helper.level.registryAccess()).isEmpty, "Other upgrades still craft")
+            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val input = CraftingInput.of(2, 1, listOf(box, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+            val turtle = recipe.assemble(input, helper.level.registryAccess())
+            assertFalse(turtle.isEmpty, "A turtle with a shulker box")
+
+            val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
+            assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "The equipment upgrade")
+            val contents = upgrade!!.getUpgradeItem().get(DataComponents.CONTAINER)
+            assertEquals(12, contents?.nonEmptyItems()?.sumOf { it.count }, "The box keeps its dirt")
         }
     }
 

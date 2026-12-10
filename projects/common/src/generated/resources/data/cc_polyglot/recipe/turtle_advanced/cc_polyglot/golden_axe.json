@@ -5,7 +5,12 @@
   "key": {"#": {"item": "minecraft:golden_axe"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
   "pattern": ["#T"],
   "result": {
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:golden_axe"}},
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:golden_axe",
+        "item": {"count": 1, "id": "minecraft:golden_axe"}
+      }
+    },
     "count": 1,
     "id": "cc_polyglot:turtle_advanced"
   }

@@ -93,10 +93,15 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentEnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentFluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentInventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
@@ -306,6 +311,8 @@ public final class ModRegistry {
             () -> new CableBlockItem.Cable(Blocks.CABLE.get(), properties()));
         public static final RegistryEntry<CableBlockItem.WiredModem> WIRED_MODEM = REGISTRY.register("wired_modem",
             () -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), properties()));
+
+        public static final RegistryEntry<TankItem> TANK = REGISTRY.register("tank", () -> new TankItem(properties().stacksTo(1)));
     }
 
     public static final class DataComponents {
@@ -422,6 +429,16 @@ public final class ModRegistry {
         public static final RegistryEntry<DataComponentType<PrintoutData>> PRINTOUT = register("printout", b -> b
             .persistent(PrintoutData.CODEC).networkSynchronized(PrintoutData.STREAM_CODEC)
         );
+
+        /**
+         * The fluid in a tank.
+         *
+         * @see TankItem
+         * @see TankContents
+         */
+        public static final RegistryEntry<DataComponentType<TankContents>> TANK_CONTENTS = register("tank_contents", b -> b
+            .persistent(TankContents.CODEC).networkSynchronized(TankContents.STREAM_CODEC)
+        );
     }
 
     public static class TurtleUpgradeTypes {
@@ -436,8 +453,8 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
             REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(TurtleCompass::new));
 
-        public static final RegistryEntry<UpgradeType<TurtleStorage>> STORAGE =
-            REGISTRY.register("storage", () -> UpgradeType.simpleWithCustomItem(TurtleStorage::new));
+        public static final RegistryEntry<UpgradeType<TurtleEquipment>> EQUIPMENT =
+            REGISTRY.register("equipment", () -> UpgradeType.simpleWithCustomIngredient(TurtleEquipment::new));
 
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
     }
@@ -590,6 +607,7 @@ public final class ModRegistry {
                 out.accept(Items.MONITOR_ADVANCED.get());
 
                 out.accept(Items.SPEAKER.get());
+                out.accept(Items.TANK.get());
 
                 out.accept(Items.PRINTER.get());
                 out.accept(Items.PRINTED_PAGE.get());
@@ -628,6 +646,11 @@ public final class ModRegistry {
         // Register bundled power providers
         CCPolyglotAPI.registerBundledRedstoneProvider(new DefaultBundledRedstoneProvider());
         CCPolyglotAPI.registerRefuelHandler(new FurnaceRefuelHandler());
+
+        // The storage methods of items equipped on turtles.
+        CCPolyglotAPI.registerGenericSource(new EquipmentInventoryMethods());
+        CCPolyglotAPI.registerGenericSource(new EquipmentFluidMethods());
+        CCPolyglotAPI.registerGenericSource(new EquipmentEnergyMethods());
 
         CCPolyglotAPI.registerAPIFactory(computer -> {
             var turtle = computer.getComponent(ComputerComponents.TURTLE);
@@ -731,7 +754,6 @@ public final class ModRegistry {
         out.accept(new ItemStack(turtle));
         registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements()
             .filter(ModRegistry::isOurUpgrade)
-            .filter(x -> !TurtleStorage.isStorage(x.value()))
             .map(x -> DataComponentUtil.createStack(turtle, DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(x)))
             .forEach(out::accept);
     }
