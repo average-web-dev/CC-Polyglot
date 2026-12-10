@@ -384,6 +384,19 @@ public interface PlatformHelper {
     boolean interactWithEntity(ServerPlayer player, Entity entity, Vec3 hitPos);
 
     /**
+     * Fill or empty the item in a player's hand (a bucket) from or into a block's fluid storage, as the loader's own
+     * fluid blocks do, sounds included.
+     *
+     * @param player The player.
+     * @param hand   The hand holding the item.
+     * @param level  The level.
+     * @param pos    The block's position.
+     * @param side   The side of the block that was clicked.
+     * @return Whether any fluid moved.
+     */
+    boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side);
+
+    /**
      * The result of attempting to use an item on a block.
      */
     sealed interface UseOnResult {

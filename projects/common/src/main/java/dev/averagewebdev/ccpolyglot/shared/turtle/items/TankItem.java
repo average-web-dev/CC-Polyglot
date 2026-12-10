@@ -6,20 +6,22 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.items;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 
 import java.util.List;
 
 /**
- * A fluid tank: equipped on a turtle it is a {@code turtle_equipment} device with a {@code fluid_storage}. Its fluid is the {@link TankContents}
- * component, and the loaders' fluid APIs see it as an item fluid container.
+ * A fluid tank: equipped on a turtle it is a {@code turtle_equipment} device with a {@code fluid_storage}, placed it
+ * is a {@link dev.averagewebdev.ccpolyglot.shared.tank.TankBlock}. Its fluid is the {@link TankContents} component,
+ * and the loaders' fluid APIs see it as an item fluid container.
  */
-public class TankItem extends Item {
-    public TankItem(Properties settings) {
-        super(settings);
+public class TankItem extends BlockItem {
+    public TankItem(Block block, Properties settings) {
+        super(block, settings);
     }
 
     @Override

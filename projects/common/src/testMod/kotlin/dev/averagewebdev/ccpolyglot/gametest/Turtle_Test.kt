@@ -30,10 +30,13 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableModemVariant
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorEdgeState
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
+import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers
@@ -42,6 +45,7 @@ import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import dev.averagewebdev.ccpolyglot.test.shared.ItemStackMatcher.isStack
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.core.GlobalPos
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
@@ -50,6 +54,7 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.animal.Cow
 import net.minecraft.world.entity.animal.Sheep
@@ -62,16 +67,21 @@ import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.component.LodestoneTracker
 import net.minecraft.world.item.enchantment.Enchantments
+import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.BeehiveBlock
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.ComparatorBlock
 import net.minecraft.world.level.block.ComposterBlock
 import net.minecraft.world.level.block.FenceBlock
 import net.minecraft.world.level.block.LeavesBlock
 import net.minecraft.world.level.block.StandingSignBlock
 import net.minecraft.world.level.block.entity.BlockEntityType
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity
 import net.minecraft.world.level.block.state.properties.AttachFace
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.array
 import org.hamcrest.Matchers.instanceOf
@@ -1372,6 +1382,83 @@ class Turtle_Test {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 1))
             helper.assertBlockPresent(Blocks.CAULDRON, BlockPos(2, 3, 2))
             assertTrue(turtle.energyLevel > 0, "The lava was burnt")
+        }
+    }
+
+    /**
+     * A turtle places a tank like any block item and digs it back: the tank keeps its water both ways, and placed it is
+     * a fluid storage.
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest
+    fun Tank_place_and_dig(helper: GameTestHelper) = helper.sequence {
+        val water = TankContents.of(Fluids.WATER, 3000)
+        thenExecute {
+            val tank = ItemStack(ModRegistry.Items.TANK.get())
+            TankContents.set(tank, water)
+            helper.getToolTurtle().inventory.setItem(0, tank)
+        }
+        thenOnComputer { turtle.place(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            assertEquals(water, helper.getBlockEntity(TOOL_FRONT, ModRegistry.BlockEntities.TANK.get()).contents, "The placed tank keeps its water")
+            val fluids = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(TOOL_FRONT), Direction.UP)
+            assertEquals(listOf(FluidContainer.Amount(Fluids.WATER, 3000)), fluids?.tanks(), "The placed tank is a fluid storage")
+            assertTrue(helper.getToolTurtle().inventory.getItem(0).isEmpty, "The tank left the inventory")
+        }
+        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+            val item = helper.getToolTurtle().inventory.getItem(0)
+            assertEquals(ModRegistry.Items.TANK.get(), item.item, "The tank was dug")
+            assertEquals(water, TankContents.get(item), "The dug tank keeps its water")
+        }
+    }
+
+    /**
+     * A bucket fills a placed tank and empties it again, and a comparator reads how full it is.
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Tank_bucket_and_comparator(helper: GameTestHelper) = helper.sequence {
+        val tankPos = BlockPos(2, 2, 2)
+        val comparatorPos = BlockPos(2, 2, 3)
+        val player by lazy { helper.makeMockPlayer(GameType.SURVIVAL) }
+        fun useBucket(bucket: ItemStack) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, bucket)
+            val pos = helper.absolutePos(tankPos)
+            helper.getBlockState(tankPos).useItemOn(bucket, helper.level, player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))
+        }
+        fun comparatorOutput() = helper.getBlockEntity<ComparatorBlockEntity>(comparatorPos).outputSignal
+
+        thenExecute {
+            helper.setBlock(tankPos, ModRegistry.Blocks.TANK.get())
+            helper.setBlock(comparatorPos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.NORTH))
+            useBucket(ItemStack(Items.WATER_BUCKET))
+            assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
+            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(tankPos, ModRegistry.BlockEntities.TANK.get()).contents, "The tank holds a bucket")
+        }
+        thenWaitUntil { helper.assertValueEqual(comparatorOutput(), 2, "comparator signal of a tank holding a bucket") }
+        thenExecute {
+            useBucket(ItemStack(Items.BUCKET))
+            assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
+            assertTrue(helper.getBlockEntity(tankPos, ModRegistry.BlockEntities.TANK.get()).contents.isEmpty, "The tank is empty")
+        }
+        thenWaitUntil { helper.assertValueEqual(comparatorOutput(), 0, "comparator signal of an empty tank") }
+    }
+
+    /**
+     * Placed tanks are `fluid_storage` devices of 8000 mB that move water between them (`turtle_test.tank_fluid_storage.ts`).
+     *
+     * @see [#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Tank_fluid_storage(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            assertEquals(TankContents.of(Fluids.WATER, 2000), helper.getBlockEntity(BlockPos(1, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
+            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(BlockPos(3, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
         }
     }
 

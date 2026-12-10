@@ -80,7 +80,8 @@ for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ### Fluids: a tank
 
 The fluid tank (crafted from copper, glass and a bucket) holds 8000 mB of one fluid. Amounts are in millibuckets (mB),
-a bucket is 1000:
+a bucket is 1000. Placed as a block it keeps its fluid and is a `fluid_storage` device of its own; equipped on a
+turtle it has these methods:
 
 - `tanks()` (`{ 1: { name, amount } }`, empty when the tank is), `getTanks()`, `getCapacity()` (8000);
 - `pump(limit?)` / `pumpUp` / `pumpDown` take fluid from the block in front (above, below): a source block as a whole

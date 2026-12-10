@@ -90,6 +90,10 @@ The first version of CC: Polyglot under its own name (#76).
   a tank, `refuel --battery` charges from batteries. The item tag
   `cc_polyglot:turtle_equipment_excluded` excludes items (buckets). The turtle is named after its item ("White Shulker
   Box Turtle"), and a block item is drawn as a small block at its side.
+- **Placeable fluid tank (#81):** the fluid tank is also a block: glass in a copper frame that shows how full it is. It
+  keeps its fluid when it is broken (with any tool or none) and placed again, by a player or a turtle, takes and gives
+  fluids on every side (a `fluid_storage` device, pipes of other mods), fills and empties buckets, and gives a
+  comparator 0 when empty, else 1 to 15 with the fill.
 - **Mechanical hand (#81):** a new turtle upgrade (iron ingots around a piston, a lever below; "Handy Turtle") that
   acts with the item in the selected slot as a player's hand does. `turtle.use(side?, { sneak?, ticks? })` is a right
   click on an entity, a block or the air: press buttons, flip levers, open doors, fill buckets, shear sheep, brush

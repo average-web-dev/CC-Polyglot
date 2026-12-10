@@ -66,6 +66,7 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -352,6 +353,11 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public InteractionResult canAttackEntity(ServerPlayer player, Entity entity) {
         return CommonHooks.onPlayerAttackTarget(player, entity) ? InteractionResult.PASS : InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
+        return FluidUtil.interactWithFluidHandler(player, hand, level, pos, side);
     }
 
     @Override

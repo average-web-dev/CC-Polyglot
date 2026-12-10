@@ -96,6 +96,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentEnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentFluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentInventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
@@ -134,6 +136,10 @@ import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -191,6 +197,19 @@ public final class ModRegistry {
             () -> new TurtleBlock(turtleProperties().mapColor(MapColor.GOLD).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE), BlockEntities.TURTLE_ADVANCED));
 
         public static final RegistryEntry<SpeakerBlock> SPEAKER = REGISTRY.register("speaker", () -> new SpeakerBlock(properties().mapColor(MapColor.STONE)));
+
+        public static final RegistryEntry<TankBlock> TANK = REGISTRY.register("tank", () -> new TankBlock(BlockBehaviour.Properties.of()
+            .mapColor(MapColor.COLOR_ORANGE).strength(0.3f).sound(SoundType.GLASS).noOcclusion()
+            .isValidSpawn(Blocks::never).isRedstoneConductor(Blocks::never).isSuffocating(Blocks::never).isViewBlocking(Blocks::never)
+        ));
+
+        private static boolean never(BlockState state, BlockGetter level, BlockPos pos) {
+            return false;
+        }
+
+        private static boolean never(BlockState state, BlockGetter level, BlockPos pos, EntityType<?> type) {
+            return false;
+        }
         public static final RegistryEntry<DiskDriveBlock> DISK_DRIVE = REGISTRY.register("disk_drive", () -> new DiskDriveBlock(properties().mapColor(MapColor.STONE)));
         public static final RegistryEntry<PrinterBlock> PRINTER = REGISTRY.register("printer", () -> new PrinterBlock(properties().mapColor(MapColor.STONE)));
 
@@ -242,6 +261,8 @@ public final class ModRegistry {
 
         public static final RegistryEntry<BlockEntityType<SpeakerBlockEntity>> SPEAKER =
             ofBlock(Blocks.SPEAKER, (p, s) -> new SpeakerBlockEntity(BlockEntities.SPEAKER.get(), p, s));
+        public static final RegistryEntry<BlockEntityType<TankBlockEntity>> TANK =
+            ofBlock(Blocks.TANK, (p, s) -> new TankBlockEntity(BlockEntities.TANK.get(), p, s));
         public static final RegistryEntry<BlockEntityType<DiskDriveBlockEntity>> DISK_DRIVE =
             ofBlock(Blocks.DISK_DRIVE, (p, s) -> new DiskDriveBlockEntity(BlockEntities.DISK_DRIVE.get(), p, s));
         public static final RegistryEntry<BlockEntityType<PrinterBlockEntity>> PRINTER =
@@ -313,7 +334,7 @@ public final class ModRegistry {
         public static final RegistryEntry<CableBlockItem.WiredModem> WIRED_MODEM = REGISTRY.register("wired_modem",
             () -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), properties()));
 
-        public static final RegistryEntry<TankItem> TANK = REGISTRY.register("tank", () -> new TankItem(properties().stacksTo(1)));
+        public static final RegistryEntry<TankItem> TANK = ofBlock(Blocks.TANK, (block, properties) -> new TankItem(block, properties.stacksTo(1)));
         public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
     }
 

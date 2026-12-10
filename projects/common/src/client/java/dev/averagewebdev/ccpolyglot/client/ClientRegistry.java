@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.client.gui.*;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
+import dev.averagewebdev.ccpolyglot.client.render.TankBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
@@ -84,6 +85,7 @@ public final class ClientRegistry {
         BlockEntityRenderers.register(ModRegistry.BlockEntities.TURTLE_NORMAL.get(), TurtleBlockEntityRenderer::new);
         BlockEntityRenderers.register(ModRegistry.BlockEntities.TURTLE_ADVANCED.get(), TurtleBlockEntityRenderer::new);
         BlockEntityRenderers.register(ModRegistry.BlockEntities.LECTERN.get(), CustomLecternRenderer::new);
+        BlockEntityRenderers.register(ModRegistry.BlockEntities.TANK.get(), TankBlockEntityRenderer::new);
     }
 
     /**

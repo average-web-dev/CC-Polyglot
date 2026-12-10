@@ -29,6 +29,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -146,6 +147,11 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     @Override
     public InteractionResult canAttackEntity(ServerPlayer player, Entity entity) {
         throw new UnsupportedOperationException("Cannot get burn time inside tests");
+    }
+
+    @Override
+    public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
     }
 
     @Override
