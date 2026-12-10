@@ -26,6 +26,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -51,15 +52,27 @@ public class TestMod {
     private static final DeferredItem<Item> BATTERY = ITEMS.registerSimpleItem("battery", new Item.Properties().stacksTo(1));
     /** A battery that stacks, as some mods' energy items do. */
     private static final DeferredItem<Item> ENERGY_CELL = ITEMS.registerSimpleItem("energy_cell", new Item.Properties());
+    private static final DeferredItem<EnergyDrillItem> ENERGY_DRILL = ITEMS.registerItem("energy_drill", EnergyDrillItem::new);
 
     public TestMod(IEventBus modBus) {
         TestHooks.init();
+        EnergyDrillItem.energy = new EnergyDrillItem.Energy() {
+            @Override
+            public int get(ItemStack stack) {
+                return new BatteryEnergy(stack).getEnergyStored();
+            }
+
+            @Override
+            public void set(ItemStack stack, int energy) {
+                new BatteryEnergy(stack).setEnergy(energy);
+            }
+        };
         ITEMS.register(modBus);
         BLOCKS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
             StorageTestCapabilities.register(e, STORAGE_TEST_ENTITY.get());
-            e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get(), ENERGY_CELL.get());
+            e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get(), ENERGY_CELL.get(), ENERGY_DRILL.get());
         });
 
         var bus = NeoForge.EVENT_BUS;

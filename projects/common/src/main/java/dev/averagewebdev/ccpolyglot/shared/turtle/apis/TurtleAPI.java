@@ -21,6 +21,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -1064,6 +1065,20 @@ public class TurtleAPI implements IComputerAPI {
     public final @Nullable Map<?, ?> getEquippedRight() {
         var upgrade = turtle.getUpgradeWithData(TurtleSide.RIGHT);
         return upgrade == null ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.getUpgradeItem());
+    }
+
+    /**
+     * Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe ({@code minecraft:pickaxes}), a mining
+     * tool ({@code c:tools/mining_tool}), or another tool that harvests stone (another mod's drill). Programs that dig
+     * (`excavate`, `stripmine`) look for their tool with this.
+     *
+     * @param side The side, {@code "left"} or {@code "right"}.
+     * @return Whether a mining tool is equipped there; {@code false} for no tool or another upgrade.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean isMiningTool(TurtleSide side) {
+        var upgrade = turtle.getUpgradeWithData(side);
+        return upgrade != null && upgrade.upgrade() instanceof TurtleTool && TurtleTool.isMiningTool(upgrade.getUpgradeItem());
     }
 
     /**

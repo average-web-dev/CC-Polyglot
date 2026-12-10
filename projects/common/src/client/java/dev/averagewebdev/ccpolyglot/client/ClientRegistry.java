@@ -133,6 +133,7 @@ public final class ClientRegistry {
         ));
         register.register(ModRegistry.TurtleUpgradeTypes.WIRELESS_MODEM.get(), new TurtleModemModeller());
         register.register(ModRegistry.TurtleUpgradeTypes.TOOL.get(), TurtleUpgradeModeller.flatItem());
+        register.register(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.COMPASS.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.HAND.get(), TurtleUpgradeModeller.flatItem());
         register.register(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), new TurtleEquipmentModeller());

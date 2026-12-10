@@ -9,12 +9,13 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
-import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
@@ -43,6 +44,8 @@ class TurtleUpgradeProvider {
         equipment.add(ModRegistry.Items.TANK.get());
         equipment.addAll(TurtleEquipment.SHULKER_BOXES);
         upgrades.register(id("equipment"), new TurtleEquipment(Ingredient.of(equipment.toArray(ItemLike[]::new))));
+        // Any other tool (with the minecraft:tool component or in c:tools); the ingredient is what recipe viewers show.
+        upgrades.register(id("tool"), new GenericTurtleTool(Ingredient.of(Items.MACE)));
 
         for (var tier : TIERS) {
             tieredTool(tier, "axe").damageMultiplier(6.0f).register(upgrades);

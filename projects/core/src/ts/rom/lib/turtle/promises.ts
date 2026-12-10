@@ -50,6 +50,7 @@ export const inspect = native.inspect;
 export const inspectDown = native.inspectDown;
 export const inspectUp = native.inspectUp;
 export const isEnergyNeeded = native.isEnergyNeeded;
+export const isMiningTool = native.isMiningTool;
 export const place = native.place;
 export const placeDown = native.placeDown;
 export const placeUp = native.placeUp;

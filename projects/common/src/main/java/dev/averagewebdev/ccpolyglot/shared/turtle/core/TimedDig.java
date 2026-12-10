@@ -44,6 +44,7 @@ public final class TimedDig implements ActiveCommand {
     private final float perTick;
     private final @Nullable TurtleAnimation swing;
     private final BooleanSupplier holdsItem;
+    private final Runnable eachTick;
     private final Supplier<TurtleCommandResult> breakBlock;
     private final int breakerId = BREAKER_IDS.decrementAndGet();
 
@@ -53,7 +54,7 @@ public final class TimedDig implements ActiveCommand {
 
     private TimedDig(
         ITurtleAccess turtle, BlockPos position, float perTick, @Nullable TurtleAnimation swing, BooleanSupplier holdsItem,
-        Supplier<TurtleCommandResult> breakBlock
+        Runnable eachTick, Supplier<TurtleCommandResult> breakBlock
     ) {
         this.turtle = turtle;
         level = (ServerLevel) turtle.getLevel();
@@ -63,6 +64,7 @@ public final class TimedDig implements ActiveCommand {
         this.perTick = perTick;
         this.swing = swing;
         this.holdsItem = holdsItem;
+        this.eachTick = eachTick;
         this.breakBlock = breakBlock;
     }
 
@@ -95,8 +97,30 @@ public final class TimedDig implements ActiveCommand {
         ITurtleAccess turtle, BlockPos position, float perTick, @Nullable TurtleAnimation swing, BooleanSupplier holdsItem,
         Supplier<TurtleCommandResult> breakBlock
     ) {
+        return dig(turtle, position, perTick, swing, holdsItem, () -> {
+        }, breakBlock);
+    }
+
+    /**
+     * Break a block, as {@link #dig(ITurtleAccess, BlockPos, float, TurtleAnimation, BooleanSupplier, Supplier)}, and
+     * run {@code eachTick} on every tick of a dig that takes time, before its progress (a tool charging from the
+     * turtle).
+     *
+     * @param turtle     The turtle.
+     * @param position   The block.
+     * @param perTick    The progress per tick, from {@link #progressPerTick}.
+     * @param swing      The animation to repeat while digging, or {@code null}.
+     * @param holdsItem  Whether the turtle still holds the item it digs with.
+     * @param eachTick   Run on every tick of the dig.
+     * @param breakBlock Break the block, once it is time to.
+     * @return The command's result, or a placeholder when the dig continues.
+     */
+    public static TurtleCommandResult dig(
+        ITurtleAccess turtle, BlockPos position, float perTick, @Nullable TurtleAnimation swing, BooleanSupplier holdsItem,
+        Runnable eachTick, Supplier<TurtleCommandResult> breakBlock
+    ) {
         if (perTick >= 1 || !(turtle instanceof TurtleBrain brain)) return breakBlock.get();
-        brain.continueOver(new TimedDig(turtle, position, perTick, swing, holdsItem, breakBlock));
+        brain.continueOver(new TimedDig(turtle, position, perTick, swing, holdsItem, eachTick, breakBlock));
         return TurtleCommandResult.success();
     }
 
@@ -117,6 +141,7 @@ public final class TimedDig implements ActiveCommand {
         if (level.getBlockState(position).getBlock() != block) return stop("The block changed");
         if (!holdsItem.getAsBoolean()) return stop("The item changed");
 
+        eachTick.run();
         progress += perTick;
         ticks++;
         if (progress >= 1) {

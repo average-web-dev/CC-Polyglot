@@ -13,6 +13,7 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
   items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment` device (see `man peripheral`).
 - Facing: `getFacing()` is the direction the turtle faces as a vector (north is `{ x: 0, y: 0, z: -1 }`). It needs a
   compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS` otherwise.
+- Tools: `isMiningTool(side)`.
 - Energy: `getEnergy()`, `getEnergyCapacity()`, `refuel(count?)`, `isEnergyNeeded()`, and the helpers
   `absorbUntil`, `transferUntil`, `chargeToFull`, `drainEmpty`.
 
@@ -31,6 +32,17 @@ not. A tool of too low a tier does not dig what it could not harvest (an iron pi
 block with this tool"), and neither does a tool that is wrong for the block (an axe and stone). Shears harvest leaves,
 cobwebs, vines, grass and wool as themselves, and attacking with them shears a sheep, a mooshroom, a snow golem or a
 bogged instead of hurting it.
+
+Other tools are equipped too: any item with the `minecraft:tool` component or in the `c:tools` tag, such as another
+mod's drill or the mace (not those in the item tag `cc_polyglot:turtle_tool_excluded`). Such a turtle is named after
+its tool ("Mace Turtle"; "Tooled Turtle" for a long name). It digs, attacks and uses like the built-in tools; `use()`
+right-clicks the block in front with it (to switch a tool's mode, sneak with the mechanical hand instead). A tool
+that holds energy is charged from the turtle's energy before every dig, attack and use and on every tick of a dig, up
+to its capacity or `tool_charge` FE in the `turtle` section of `cc_polyglot-server.toml` (10 000 by default; 0 never
+charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel.
+
+`isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in
+`c:tools/mining_tool`, or one that harvests stone. `excavate` and `stripmine` find their tool with it.
 
 Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
 Aspect, Knockback, Unbreaking and Mending. Mending repairs the tool with the experience its digging or attacking

@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.registry.FuelRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.gametest.framework.GameTestRegistry;
@@ -47,9 +48,24 @@ public class TestMod implements ModInitializer, ClientModInitializer {
         var energyCell = Registry.register(
             BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell"), new Item(new Item.Properties())
         );
+        var energyDrill = Registry.register(
+            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "energy_drill"),
+            new EnergyDrillItem(new Item.Properties())
+        );
+        EnergyDrillItem.energy = new EnergyDrillItem.Energy() {
+            @Override
+            public int get(ItemStack stack) {
+                return (int) SimpleEnergyItem.getStoredEnergyUnchecked(stack);
+            }
+
+            @Override
+            public void set(ItemStack stack, int energy) {
+                SimpleEnergyItem.setStoredEnergyUnchecked(stack, energy);
+            }
+        };
         EnergyStorage.ITEM.registerForItems(
             (stack, context) -> SimpleEnergyItem.createStorage(context, BATTERY_CAPACITY, BATTERY_CAPACITY, BATTERY_CAPACITY),
-            battery, energyCell
+            battery, energyCell, energyDrill
         );
 
         var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");

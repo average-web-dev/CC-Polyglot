@@ -26,12 +26,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -43,14 +46,17 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
@@ -64,12 +70,25 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
     private static final TurtleCommandResult UNBREAKABLE = TurtleCommandResult.failure("Cannot break unbreakable block");
     private static final TurtleCommandResult INEFFECTIVE = TurtleCommandResult.failure("Cannot break block with this tool");
+    private static final TagKey<Item> MINING_TOOLS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/mining_tool"));
 
     final TurtleToolSpec spec;
     final @Nullable TagKey<Block> breakable;
 
     public TurtleTool(TurtleToolSpec spec) {
         super(TurtleUpgradeType.TOOL, spec.adjective(), new ItemStack(spec.item()));
+        this.spec = spec;
+        this.breakable = spec.breakable().orElse(null);
+    }
+
+    /**
+     * A tool upgrade for many items, which keeps the item it was equipped with ({@link GenericTurtleTool}).
+     *
+     * @param spec       The tool's template; its {@link TurtleToolSpec#item()} is not used.
+     * @param ingredient The items shown in recipe viewers.
+     */
+    protected TurtleTool(TurtleToolSpec spec, Ingredient ingredient) {
+        super(TurtleUpgradeType.TOOL, spec.adjective(), ingredient);
         this.spec = spec;
         this.breakable = spec.breakable().orElse(null);
     }
@@ -105,8 +124,26 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return item;
     }
 
-    private ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
+    /**
+     * The tool equipped on a side, as it is now.
+     *
+     * @param turtle The turtle.
+     * @param side   The side of this upgrade.
+     * @return A copy of the tool.
+     */
+    protected ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
         return getUpgradeItem(turtle.getUpgradeData(side));
+    }
+
+    /**
+     * Keep a changed tool (worn, repaired, charged) in the turtle.
+     *
+     * @param turtle The turtle.
+     * @param side   The side of this upgrade.
+     * @param stack  The tool, of the same item as before.
+     */
+    protected void storeToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack stack) {
+        turtle.setUpgradeData(side, stack.getComponentsPatch());
     }
 
     private boolean usesDurability(ItemStack stack) {
@@ -118,19 +155,86 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     private void setToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack oldStack, ItemStack stack) {
-        if (!usesDurability(oldStack)) return;
-
-        // If the tool has broken, remove the upgrade!
-        if (stack.isEmpty()) {
+        if (!usesDurability(oldStack)) {
+            // The wear is thrown away, but not what else the action changed (an energy tool's charge).
+            if (stack.isEmpty() || stack.getItem() != oldStack.getItem()) return;
+            if (stack.getDamageValue() != oldStack.getDamageValue()) {
+                stack = stack.copy();
+                stack.setDamageValue(oldStack.getDamageValue());
+            }
+        } else if (stack.isEmpty()) {
+            // If the tool has broken, remove the upgrade!
             turtle.setUpgrade(side, null);
-            onBroken(turtle, side);
+            onBroken(turtle, side, oldStack);
             return;
         }
 
         // If the tool has changed, no clue what's going on.
-        if (stack.getItem() != spec.item()) return;
+        if (stack.getItem() != oldStack.getItem()) return;
 
-        turtle.setUpgradeData(side, stack.getComponentsPatch());
+        if (!ItemStack.matches(oldStack, stack)) storeToolStack(turtle, side, stack);
+    }
+
+    /**
+     * Charge a tool that holds energy from the turtle's energy, up to its capacity or {@link Config#turtleToolCharge},
+     * whichever is less. The turtle pays for every FE, also when it does not need fuel.
+     *
+     * @param turtle The turtle.
+     * @param side   The side of this upgrade.
+     */
+    private void charge(ITurtleAccess turtle, TurtleSide side) {
+        var limit = Config.turtleToolCharge;
+        if (limit <= 0 || turtle.getEnergyLevel() <= 0) return;
+
+        var tool = new ToolReference(turtle, side);
+        if (tool.get().isEmpty()) return;
+        var energy = PlatformHelper.get().getEnergyStorage(tool);
+        if (energy == null || !energy.canReceive()) return;
+
+        var wanted = Math.min(Math.min(energy.getMaxEnergyStored(), limit) - energy.getEnergyStored(), turtle.getEnergyLevel());
+        if (wanted <= 0) return;
+        var accepted = energy.receiveEnergy((int) wanted, true);
+        if (accepted <= 0 || !TurtleUtil.withdrawEnergy(turtle, accepted)) return;
+
+        var received = energy.receiveEnergy(accepted, false);
+        if (received < accepted) turtle.addEnergy(accepted - received);
+    }
+
+    /** The tool on a side, read once and written back into the turtle when the platform changes it. */
+    private final class ToolReference implements PlatformHelper.ItemReference {
+        private final ITurtleAccess turtle;
+        private final TurtleSide side;
+        private ItemStack stack;
+
+        private ToolReference(ITurtleAccess turtle, TurtleSide side) {
+            this.turtle = turtle;
+            this.side = side;
+            stack = getToolStack(turtle, side);
+        }
+
+        @Override
+        public ItemStack get() {
+            return stack;
+        }
+
+        @Override
+        public void set(ItemStack stack) {
+            this.stack = stack;
+            if (!stack.isEmpty() && turtle.getUpgrade(side) == TurtleTool.this) storeToolStack(turtle, side, stack);
+        }
+    }
+
+    /**
+     * Whether a tool digs what a pickaxe digs: it is a pickaxe ({@code minecraft:pickaxes}), a mining tool
+     * ({@code c:tools/mining_tool}), or its {@code minecraft:tool} component harvests stone.
+     *
+     * @param stack The tool.
+     * @return Whether it is a mining tool.
+     */
+    public static boolean isMiningTool(ItemStack stack) {
+        if (stack.is(ItemTags.PICKAXES) || stack.is(MINING_TOOLS)) return true;
+        var tool = stack.get(DataComponents.TOOL);
+        return tool != null && tool.isCorrectForDrops(Blocks.STONE.defaultBlockState());
     }
 
     /**
@@ -157,14 +261,14 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         });
     }
 
-    private void onBroken(ITurtleAccess turtle, TurtleSide side) {
+    private void onBroken(ITurtleAccess turtle, TurtleSide side, ItemStack tool) {
         var level = turtle.getLevel();
         level.playSound(null, turtle.getPosition(), SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 0.8f, 0.8f + level.random.nextFloat() * 0.4f);
 
         var computer = turtle instanceof TurtleBrain brain ? brain.getOwner().getServerComputer() : null;
         if (computer != null) {
             computer.queueEvent(new PeripheralEvents.TurtleToolBroken(
-                side.name().toLowerCase(Locale.ROOT), BuiltInRegistries.ITEM.getKey(spec.item()).toString()
+                side.name().toLowerCase(Locale.ROOT), BuiltInRegistries.ITEM.getKey(tool.getItem()).toString()
             ));
         }
     }
@@ -185,6 +289,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
     @Override
     public TurtleCommandResult useTool(ITurtleAccess turtle, TurtleSide side, TurtleVerb verb, Direction direction) {
+        charge(turtle, side);
         return switch (verb) {
             case ATTACK -> attack(turtle, side, direction);
             case DIG -> dig(turtle, side, direction);
@@ -351,6 +456,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return TimedDig.dig(
             turtle, blockPosition, check.perTick(), TimedDig.swing(side),
             () -> turtle.getUpgrade(side) == this,
+            () -> charge(turtle, side),
             () -> breakBlock(turtle, side, direction, blockPosition)
         );
     }
@@ -429,7 +535,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     @Override
-    public UpgradeType<TurtleTool> getType() {
+    public UpgradeType<? extends TurtleTool> getType() {
         return ModRegistry.TurtleUpgradeTypes.TOOL.get();
     }
 }

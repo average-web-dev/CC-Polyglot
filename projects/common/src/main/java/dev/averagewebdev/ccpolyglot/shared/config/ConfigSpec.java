@@ -82,6 +82,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
     public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
     public static final ConfigFile.Value<Integer> turtleDigSpeed;
+    public static final ConfigFile.Value<Integer> turtleToolCharge;
 
     public static final ConfigFile.Value<Integer> computerTermWidth;
     public static final ConfigFile.Value<Integer> computerTermHeight;
@@ -429,6 +430,13 @@ public final class ConfigSpec {
                     as fast, and 0 breaks every block at once.""")
                 .defineInRange("dig_speed", Config.turtleDigSpeed, 0, 10000);
 
+            turtleToolCharge = builder
+                .comment("""
+                    Up to how much energy (FE) a turtle charges a tool that holds energy (another mod's drill) from its
+                    own energy, before it digs, attacks or uses it and on every tick of a dig: to the tool's capacity
+                    or this, whichever is less. 0 never charges.""")
+                .defineInRange("tool_charge", Config.turtleToolCharge, 0, Integer.MAX_VALUE);
+
             builder.pop();
         }
 
@@ -543,6 +551,7 @@ public final class ConfigSpec {
         Config.turtlesCanPush = turtlesCanPush.get();
         Config.turtleToolDurability = turtleToolDurability.get();
         Config.turtleDigSpeed = turtleDigSpeed.get();
+        Config.turtleToolCharge = turtleToolCharge.get();
 
         // Terminal size
         Config.monitorWidth = monitorWidth.get();

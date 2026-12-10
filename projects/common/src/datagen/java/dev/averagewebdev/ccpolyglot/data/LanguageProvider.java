@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metric;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerSelector;
@@ -133,6 +134,7 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_polyglot.recovery_compass.adjective", "Recovering");
         add(TurtleEquipment.ADJECTIVE, "Equipped");
         add(TurtleHand.ADJECTIVE, "Handy");
+        add(GenericTurtleTool.ADJECTIVE, "Tooled");
 
         add("chat.cc_polyglot.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_polyglot.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");
@@ -295,6 +297,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtlesCanPush, "Turtles can push entities");
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");
+        addConfigEntry(ConfigSpec.turtleToolCharge, "Energy tool charge (FE)");
 
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes", "Terminal sizes");
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes.computer", "Computer");

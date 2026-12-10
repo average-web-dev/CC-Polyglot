@@ -132,6 +132,9 @@ class TagProvider {
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
 
+        // Tools a turtle never equips as a tool (the generic tool upgrade): none by default.
+        tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED);
+
         // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
         tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);
     }
