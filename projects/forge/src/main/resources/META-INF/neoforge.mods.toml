@@ -5,7 +5,7 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 
-issueTrackerURL="https://github.com/average-web-dev/CC-Rhino/issues"
+issueTrackerURL="https://github.com/average-web-dev/CC-Polyglot/issues"
 logoFile="pack.png"
 
 license="ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)"
@@ -14,7 +14,7 @@ license="ComputerCraft Public License (https://raw.githubusercontent.com/dan200/
 modId="cc_polyglot"
 version="${file.jarVersion}"
 displayName="CC: Polyglot"
-displayURL="https://github.com/average-web-dev/CC-Rhino"
+displayURL="https://github.com/average-web-dev/CC-Polyglot"
 
 credits="Created by Daniel Ratcliffe (@DanTwoHundred)"
 authors="Daniel Ratcliffe, Aaron Mills, SquidDev, average-web-dev"

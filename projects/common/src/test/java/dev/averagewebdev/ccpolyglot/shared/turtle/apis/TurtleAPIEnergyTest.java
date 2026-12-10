@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Tests {@link TurtleAPI#transferEnergy} and {@link TurtleAPI#absorbEnergy}.
  *
- * @see <a href="https://github.com/average-web-dev/CC-Rhino/issues/21">#21</a>
+ * @see <a href="https://github.com/average-web-dev/CC-Polyglot/issues/21">#21</a>
  */
 public class TurtleAPIEnergyTest {
     private static final int CAPACITY = 1000;

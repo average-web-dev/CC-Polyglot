@@ -127,7 +127,7 @@ class Pocket_Computer_Test {
      * A pocket computer on a lectern faces the way someone reading it looks, but only knows it with a compass or a
      * wireless modem on its back; the compass then points horizontally towards the world spawn.
      *
-     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     * @see [#93](https://github.com/average-web-dev/CC-Polyglot/issues/93)
      */
     @GameTest(template = Structures.DEFAULT)
     fun Facing_on_lectern(helper: GameTestHelper) = helper.sequence {

@@ -19,8 +19,8 @@ Java packages `dev.averagewebdev.ccpolyglot.*` (API: `dev.averagewebdev.ccpolygl
 packages `dan200.computercraft`), so both run in one instance; there is no world migration from CC: Tweaked.
 `process.platform` stays `'computercraft'`.
 
-- Branch: `master` (the default branch) · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
-- Always pass `--repo average-web-dev/CC-Rhino` to `gh` — never open issues/PRs against upstream.
+- Branch: `master` (the default branch) · GitHub: `average-web-dev/CC-Polyglot` (fork of `cc-tweaked/CC-Tweaked`)
+- Always pass `--repo average-web-dev/CC-Polyglot` to `gh` — never open issues/PRs against upstream.
 
 ## Key documents (read before larger changes)
 
@@ -464,5 +464,5 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
 
 ## Known open problems
 
-Tracked as GitHub issues on `average-web-dev/CC-Rhino` (labels `security`, `bug`, `todo`, `enhancement`).
-Check `gh issue list --repo average-web-dev/CC-Rhino` before starting work so you don't duplicate effort.
+Tracked as GitHub issues on `average-web-dev/CC-Polyglot` (labels `security`, `bug`, `todo`, `enhancement`).
+Check `gh issue list --repo average-web-dev/CC-Polyglot` before starting work so you don't duplicate effort.

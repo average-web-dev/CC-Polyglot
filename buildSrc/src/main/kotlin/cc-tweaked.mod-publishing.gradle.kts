@@ -33,7 +33,7 @@ modrinth {
     versionType = if (isUnstable) "alpha" else "release"
     uploadFile.setProvider(modPublishing.output)
     gameVersions.add(mcVersion)
-    changelog = "Release notes can be found on the [GitHub repository](https://github.com/average-web-dev/CC-Rhino/releases/tag/v$mcVersion-$modVersion)."
+    changelog = "Release notes can be found on the [GitHub repository](https://github.com/average-web-dev/CC-Polyglot/releases/tag/v$mcVersion-$modVersion)."
 
     syncBodyFrom = provider { rootProject.file("doc/mod-page.md").readText() }
 }
