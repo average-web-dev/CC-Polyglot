@@ -185,9 +185,12 @@ tasks.javadoc {
 
 tasks.test {
     finalizedBy("jacocoTestReport")
-    // Benchmarks measure without the coverage agent, which instruments every class as it loads: -PnoCoverage.
-    if (project.hasProperty("noCoverage")) {
-        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) { isEnabled = false }
+    // Benchmarks measure without the coverage agent, which instruments our classes as they load: -PnoCoverage.
+    extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+        if (project.hasProperty("noCoverage")) isEnabled = false
+        // Only our classes are reported. Instrumenting Truffle and GraalJS too made scripts run about three times
+        // slower, and timing-sensitive tests (the watchdog's budget, a machine's slice) flaky on CI.
+        includes = listOf("dev.averagewebdev.*", "cc.tweaked.*", "com.example.*")
     }
 
     useJUnitPlatform()
