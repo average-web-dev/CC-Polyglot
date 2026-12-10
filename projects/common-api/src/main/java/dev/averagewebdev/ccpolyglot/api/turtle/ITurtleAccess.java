@@ -145,6 +145,12 @@ public interface ITurtleAccess {
 
     /**
      * Determine whether this turtle will require fuel when performing actions.
+     * <p>
+     * This is the server's {@code turtle.need_fuel} option. When it is {@code false}, {@link #consumeEnergy(int)}
+     * succeeds without taking anything, so actions which charge fuel through it (movement, and an addon upgrade's own
+     * actions) are free. The turtle still has a real energy level, though: energy which leaves the turtle (pushed into
+     * a neighbouring block or an equipped item, used to charge a tool) is taken from it in either case, and fails when
+     * the turtle does not hold enough.
      *
      * @return Whether this turtle needs fuel.
      * @see #getEnergyLevel()
@@ -181,17 +187,25 @@ public interface ITurtleAccess {
     int getEnergyCapacity();
 
     /**
-     * Removes some fuel from the turtles fuel supply. Negative numbers can be passed in to INCREASE the fuel level of the turtle.
+     * Charge the turtle fuel for an action it performs. A negative amount consumes nothing.
+     * <p>
+     * When the turtle does not {@linkplain #isEnergyNeeded() need fuel}, this always succeeds and takes nothing, as in
+     * CC: Tweaked: actions are free then. Use it for the cost of an action, not for energy which leaves the turtle (an
+     * upgrade storing it in an item or handing it to a block). Such energy must have been in the turtle even without
+     * fuel: check {@link #getEnergyLevel()} and lower it with {@link #setEnergyLevel(int)}, as the turtle's own
+     * transfers do.
      *
      * @param fuel The amount of fuel to consume.
-     * @return Whether the turtle was able to consume the amount of fuel specified. Will return false if you supply a number
-     * greater than the current fuel level of the turtle. No fuel will be consumed if {@code false} is returned.
+     * @return Whether the turtle was able to consume the amount of fuel specified: {@code false} if it needs fuel and
+     * holds less than that, in which case nothing is consumed; always {@code true} if it does not need fuel.
      * @throws UnsupportedOperationException When attempting to consume fuel on the client side.
      */
     boolean consumeEnergy(int fuel);
 
     /**
-     * Increase the turtle's fuel level by the given amount.
+     * Increase the turtle's fuel level by the given amount, up to its {@linkplain #getEnergyCapacity() capacity}. This
+     * stores real energy also when the turtle does not {@linkplain #isEnergyNeeded() need fuel}: it can be moved out of
+     * the turtle again. A negative amount adds nothing.
      *
      * @param fuel The amount to refuel with.
      * @throws UnsupportedOperationException When attempting to refuel on the client side.

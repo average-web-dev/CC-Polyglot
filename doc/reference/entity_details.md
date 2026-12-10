@@ -1,17 +1,27 @@
 ---
 module: [kind=reference] entity_details
-since: 1.118.0
 ---
 
 <!--
 SPDX-FileCopyrightText: 2026 The CC: Tweaked Developers
+SPDX-FileCopyrightText: 2026 average-web-dev
 
 SPDX-License-Identifier: MPL-2.0
 -->
 
 # Entity details
-Some functions in CC: Tweaked (such as [`commands.getEntities`]) provide a way to get information about an entity.
-This page details information about entities that CC: Tweaked may return.
+Some functions in CC: Polyglot (such as `commands.getEntities()` on command computers) describe an entity as a plain
+object. This page lists the fields those objects may have. The TypeScript type is `EntityDetail`.
+
+Other mods can add their own fields, so a program should not assume that a field it does not know about is missing.
+
+```js
+import commands from 'commands';
+
+for (let entity of commands.getEntities('@e[type=minecraft:creeper,distance=..32]')) {
+    console.log(`${entity.displayName}: ${entity.health} / ${entity.maxHealth}`);
+}
+```
 
 ## Basic information
 Entity information will *always* contain:
@@ -21,10 +31,9 @@ Entity information will *always* contain:
 ### Example
 A creeper:
 
-```lua {data-no-run=1}
+```js
 {
-    name = "minecraft:creeper",
-    count = 32,
+    name: "minecraft:creeper",
 }
 ```
 
@@ -37,35 +46,35 @@ The display name of the entity.
 ### Example
 A creeper:
 
-```lua {data-no-run=1}
+```js
 {
-    name = "minecraft:creeper",
-    displayName = "Creeper",
+    name: "minecraft:creeper",
+    displayName: "Creeper",
 }
 ```
 
 ## Health
-The health of an entity.
+The health of a living entity (a mob or a player; missing for other entities, such as items or minecarts).
 
- - `health: number`: The current health of the entity.
- - `maxHealth: number`: The maximum health of an entity.
+ - `health?: number`: The current health of the entity.
+ - `maxHealth?: number`: The maximum health of the entity.
 
 ### Example
-A player at max health.
+A player at max health:
 
-```lua {data-no-run=1}
+```js
 {
-    name = "minecraft:player",
-    displayName = "Alex",
-    health = 20,
-    maxHealth = 20,
+    name: "minecraft:player",
+    displayName: "Alex",
+    health: 20,
+    maxHealth: 20,
 }
 ```
 
 ## Entity tags
 The [tags][entity tags] an entity of this type has.
 
- - `tags: { [string] = boolean }`: The set of tags for this entity. This is a mapping of tag name to `true`.
+ - `tags: { [tag: string]: boolean }`: The set of tags for this entity. This is a mapping of tag name to `true`.
 
 [entity ids]: https://minecraft.wiki/w/Java_Edition_data_values#Entities "Java Edition data values on the Minecraft Wiki"
 [entity tags]: https://minecraft.wiki/w/Entity_type_tag_%28Java_Edition%29 "Entity type tags on the Minecraft Wiki"

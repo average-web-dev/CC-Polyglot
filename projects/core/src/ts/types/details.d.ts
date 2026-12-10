@@ -31,7 +31,8 @@ interface ItemDetail extends ItemBasicDetail {
     itemGroups: { id?: string; displayName: string }[];
     lore?: string[];
     enchantments?: { name: string; level: number; displayName: string }[];
-    potionEffects?: { name: string; displayName: string; potency?: number; duration: number }[];
+    /** `duration` is in seconds (`Infinity` for an endless effect) and missing for an instant one. */
+    potionEffects?: { name: string; displayName: string; potency?: number; duration?: number }[];
     unbreakable?: boolean;
     /**
      * The components that make the item differ from a plain one of its kind, by id, as they are saved (e.g.
