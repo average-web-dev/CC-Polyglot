@@ -23,7 +23,7 @@ interface TestGlobal {
      * Run a turtle command whose `execute()` throws `message`, as a buggy addon command might. The call throws instead
      * of returning; throws "Not a turtle" on other computers.
      */
-    runFaultyTurtleCommand(message: string): Result;
+    runFaultyTurtleCommand(message: string): boolean;
     /** Fail the test with `message` (default "Assertion failed") unless `value` is truthy. */
     assert(value: unknown, message?: string): asserts value;
     /** Fail the test unless `expected === actual`. */

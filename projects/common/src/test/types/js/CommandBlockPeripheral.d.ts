@@ -5,5 +5,5 @@ interface CommandBlockPeripheral extends IPeripheral {
     /** Set the command block's command. */
     setCommand(command: string): void;
     /** Execute the command block once. */
-    runCommand(): Result;
+    runCommand(): boolean;
 }

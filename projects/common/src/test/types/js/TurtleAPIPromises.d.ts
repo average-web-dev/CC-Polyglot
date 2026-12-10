@@ -1,43 +1,43 @@
 /** The `internal/turtle/promises` module: `internal/turtle` with every function returning a promise instead of blocking. */
 interface TurtleAPIPromises {
     /** Move the turtle forward one block. */
-    forward(): Promise<Result>;
+    forward(): Promise<boolean>;
     /** Move the turtle backwards one block. */
-    back(): Promise<Result>;
+    back(): Promise<boolean>;
     /** Move the turtle up one block. */
-    up(): Promise<Result>;
+    up(): Promise<boolean>;
     /** Move the turtle down one block. */
-    down(): Promise<Result>;
+    down(): Promise<boolean>;
     /** Rotate the turtle 90 degrees to the left. */
-    turnLeft(): Promise<Result>;
+    turnLeft(): Promise<boolean>;
     /** Rotate the turtle 90 degrees to the right. */
-    turnRight(): Promise<Result>;
+    turnRight(): Promise<boolean>;
     /** The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north). */
     getFacing(): Promise<DirectionVector>;
     /** Attempt to break the block in front of the turtle. */
-    dig(side?: TurtleSide, options?: DigOptions): Promise<Result>;
+    dig(side?: TurtleSide, options?: DigOptions): Promise<boolean>;
     /** Attempt to break the block above the turtle. */
-    digUp(side?: TurtleSide, options?: DigOptions): Promise<Result>;
+    digUp(side?: TurtleSide, options?: DigOptions): Promise<boolean>;
     /** Attempt to break the block below the turtle. */
-    digDown(side?: TurtleSide, options?: DigOptions): Promise<Result>;
+    digDown(side?: TurtleSide, options?: DigOptions): Promise<boolean>;
     /** Right-click the block in front of the turtle, as a player does. */
-    use(side?: TurtleSide, options?: UseOptions): Promise<Result>;
+    use(side?: TurtleSide, options?: UseOptions): Promise<boolean>;
     /** Right-click the block above the turtle. */
-    useUp(side?: TurtleSide, options?: UseOptions): Promise<Result>;
+    useUp(side?: TurtleSide, options?: UseOptions): Promise<boolean>;
     /** Right-click the block below the turtle. */
-    useDown(side?: TurtleSide, options?: UseOptions): Promise<Result>;
+    useDown(side?: TurtleSide, options?: UseOptions): Promise<boolean>;
     /** Place a block or item into the world in front of the turtle. */
-    place(options?: PlaceOptions): Promise<Result>;
+    place(options?: PlaceOptions): Promise<boolean>;
     /** Place a block or item into the world above the turtle. */
-    placeUp(options?: PlaceOptions): Promise<Result>;
+    placeUp(options?: PlaceOptions): Promise<boolean>;
     /** Place a block or item into the world below the turtle. */
-    placeDown(options?: PlaceOptions): Promise<Result>;
+    placeDown(options?: PlaceOptions): Promise<boolean>;
     /** Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory. */
-    drop(count?: number): Promise<Result>;
+    drop(count?: number): Promise<number>;
     /** Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory. */
-    dropUp(count?: number): Promise<Result>;
+    dropUp(count?: number): Promise<number>;
     /** Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory. */
-    dropDown(count?: number): Promise<Result>;
+    dropDown(count?: number): Promise<number>;
     /** Change the currently selected slot. */
     select(slot: number): Promise<void>;
     /** Get the number of items in the given slot. */
@@ -57,27 +57,27 @@ interface TurtleAPIPromises {
     /** Check if the block below the turtle is equal to the item in the currently selected slot. */
     compareDown(): Promise<boolean>;
     /** Attack the entity in front of the turtle. */
-    attack(side?: TurtleSide): Promise<Result>;
+    attack(side?: TurtleSide): Promise<boolean>;
     /** Attack the entity above the turtle. */
-    attackUp(side?: TurtleSide): Promise<Result>;
+    attackUp(side?: TurtleSide): Promise<boolean>;
     /** Attack the entity below the turtle. */
-    attackDown(side?: TurtleSide): Promise<Result>;
+    attackDown(side?: TurtleSide): Promise<boolean>;
     /** Suck an item from the inventory in front of the turtle, or from an item floating in the world. */
-    suck(count?: number): Promise<Result>;
+    suck(count?: number): Promise<number>;
     /** Suck an item from the inventory above the turtle, or from an item floating in the world. */
-    suckUp(count?: number): Promise<Result>;
+    suckUp(count?: number): Promise<number>;
     /** Suck an item from the inventory below the turtle, or from an item floating in the world. */
-    suckDown(count?: number): Promise<Result>;
+    suckDown(count?: number): Promise<number>;
     /** Get the amount of energy (Forge Energy) this turtle currently holds. */
     getEnergy(): Promise<number>;
     /** Determine whether this turtle consumes energy to move. */
     isEnergyNeeded(): Promise<boolean>;
     /** Refuel this turtle. */
-    refuel(count?: number): Promise<Result>;
+    refuel(count?: number): Promise<boolean>;
     /** Compare the item in the currently selected slot to the item in another slot. */
     compareTo(slot: number): Promise<boolean>;
     /** Move an item from the selected slot to another one. */
-    transferTo(slot: number, count?: number): Promise<Result>;
+    transferTo(slot: number, count?: number): Promise<number>;
     /** Get the currently selected slot. */
     getSelectedSlot(): Promise<number>;
     /** Get the maximum amount of energy (Forge Energy) this turtle can hold. */
@@ -101,9 +101,9 @@ interface TurtleAPIPromises {
     /** Pull energy from the energy store of the block on the given side into this turtle. */
     absorbEnergy(side: ComputerSide, amount: number): Promise<number>;
     /** Equip (or unequip) an item on the left side of this turtle. */
-    equipLeft(): Promise<Result>;
+    equipLeft(): Promise<boolean>;
     /** Equip (or unequip) an item on the right side of this turtle. */
-    equipRight(): Promise<Result>;
+    equipRight(): Promise<boolean>;
     /** Get the upgrade currently equipped on the left of the turtle. */
     getEquippedLeft(): Promise<ItemDetail | null>;
     /** Get the upgrade currently equipped on the right of the turtle. */
@@ -113,11 +113,11 @@ interface TurtleAPIPromises {
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
     isMiningTool(slot: number): Promise<boolean>;
     /** Get information about the block in front of the turtle. */
-    inspect(): Promise<InspectResult>;
+    inspect(): Promise<BlockDetail | null>;
     /** Get information about the block above the turtle. */
-    inspectUp(): Promise<InspectResult>;
+    inspectUp(): Promise<BlockDetail | null>;
     /** Get information about the block below the turtle. */
-    inspectDown(): Promise<InspectResult>;
+    inspectDown(): Promise<BlockDetail | null>;
     /** Get information about the items in the given slot. */
     getItemDetail(slot?: number, detailed?: false): Promise<ItemBasicDetail | null>;
     getItemDetail(slot: number | undefined, detailed: boolean): Promise<ItemDetail | null>;

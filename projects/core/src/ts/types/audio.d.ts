@@ -153,9 +153,9 @@ interface PlaySoundOptions extends AudioTargetOptions {
 
 /**
  * The computer's speakers. `playNote` and `playSound` go to every selected speaker in the same tick (so several
- * speakers stay in sync) and report the first failure (`"Too many notes"`, `"Another sound is already playing"`,
- * `"Cannot play music discs"`) or success. They throw if there is no speaker (`code: "ERR_NO_SPEAKER"`) or the
- * instrument is unknown.
+ * speakers stay in sync) and return whether every speaker played: `false` if one had too many notes this tick or
+ * already plays another sound. They throw if there is no speaker (`code: "ERR_NO_SPEAKER"`), the instrument is unknown
+ * or the sound is a music disc (`code: "ERR_INVALID_ARG_VALUE"`).
  */
 interface AudioModule {
     /** The global `Audio`. */
@@ -163,16 +163,16 @@ interface AudioModule {
     readonly MediaError: typeof MediaError;
     /** The ids of the speakers `spec` names (default: all); throws if there is none, or one is no speaker. */
     speakers(spec?: string | readonly string[]): string[];
-    playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): Result;
-    playSound(name: string, options?: PlaySoundOptions): Result;
+    playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): boolean;
+    playSound(name: string, options?: PlaySoundOptions): boolean;
     /** Stop everything the speakers play (also what an `Audio` streams: that one then goes silent). */
     stop(options?: AudioTargetOptions): void;
 }
 
 interface AudioModulePromises {
     speakers(spec?: string | readonly string[]): string[];
-    playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): Promise<Result>;
-    playSound(name: string, options?: PlaySoundOptions): Promise<Result>;
+    playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): Promise<boolean>;
+    playSound(name: string, options?: PlaySoundOptions): Promise<boolean>;
     stop(options?: AudioTargetOptions): Promise<void>;
 }
 

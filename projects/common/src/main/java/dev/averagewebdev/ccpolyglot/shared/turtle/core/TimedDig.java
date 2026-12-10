@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import net.minecraft.core.BlockPos;
@@ -165,7 +166,7 @@ public final class TimedDig implements ActiveCommand {
 
     private TurtleCommandResult stop(String reason) {
         clearProgress();
-        return TurtleCommandResult.failure(reason);
+        return TurtleCommandResult.failure(TurtleErrorCodes.INTERRUPTED, reason);
     }
 
     private void clearProgress() {

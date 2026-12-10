@@ -7,7 +7,7 @@
 import system from 'system';
 import { defineCommand } from 'util';
 import { requireTurtle } from '/rom/lib/internal/program';
-import { canAfford } from '/rom/lib/internal/turtle_work';
+import { canAfford, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 import { CSI } from '/rom/lib/tty';
 
 export const command = defineCommand({
@@ -26,11 +26,21 @@ export function main(argv: string[]): void {
     }
     // A hop needs energy and room; a turtle that cannot hop just spins.
     for (let i = 0; i < 2; i++) {
-        if (!canAfford(turtle, 2) || !turtle.up().success) break;
+        if (!canAfford(turtle, 2) || !hop(turtle)) break;
         turtle.turnRight();
         turtle.down();
         turtle.turnLeft();
         system.sleep(2);
     }
     console.log('Ta-da!');
+}
+
+/** Move up; false when something is in the way. */
+function hop(turtle: TurtleModule): boolean {
+    try {
+        return turtle.up();
+    } catch (e) {
+        if (turtleErrorCode(e) === undefined) throw e;
+        return false;
+    }
 }

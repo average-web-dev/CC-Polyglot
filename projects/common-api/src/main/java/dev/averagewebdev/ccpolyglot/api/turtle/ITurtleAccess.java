@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.api.turtle;
 import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
@@ -205,13 +206,15 @@ public interface ITurtleAccess {
      * this rides the same {@code task_complete} continuation as a regular main-thread task.
      *
      * @param command An object which will execute the custom command when its point in the queue is reached
-     * @return The objects the command returned when executed. you should probably return these to the player
-     * unchanged if called from a peripheral method.
+     * @return The command's outcome when executed: its value if it was done or had nothing to do, an error with a code
+     * if it failed (see {@link TurtleCommandResult}). You should probably return it to the caller unchanged if called
+     * from a peripheral method.
+     * @throws ScriptException               If the turtle's command queue is full ({@code ERR_TURTLE_BUSY}).
      * @throws UnsupportedOperationException When attempting to execute a command on the client side.
      * @see TurtleCommand
      * @see MethodResult#pullEvent(String, ICallback)
      */
-    MethodResult executeCommand(TurtleCommand command);
+    MethodResult executeCommand(TurtleCommand command) throws ScriptException;
 
     /**
      * Start playing a specific animation. This will prevent other turtle commands from executing until

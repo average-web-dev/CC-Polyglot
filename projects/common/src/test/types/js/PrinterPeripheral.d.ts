@@ -9,9 +9,9 @@ interface PrinterPeripheral extends IPeripheral {
     /** Returns the size of the current page. */
     getPageSize(): PageSize;
     /** Starts printing a new page. */
-    newPage(): Result;
+    newPage(): boolean;
     /** Finalizes printing of the current page and outputs it to the tray. */
-    endPage(): Result;
+    endPage(): boolean;
     /** Sets the title of the current page. */
     setPageTitle(title?: string): void;
     /** Returns the amount of ink left in the printer. */

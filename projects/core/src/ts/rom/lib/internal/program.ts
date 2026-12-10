@@ -39,6 +39,17 @@ export function fail(
     process.exitCode = code;
 }
 
+/**
+ * Report an action that failed in the world (an error with a `code`, such as a turtle that cannot move) as
+ * `prog: message` (exit code 1). Anything else is thrown on, so that it ends the program.
+ */
+export function actionFailed(
+    program: string, error: unknown, describe: (message: string) => string = (message) => message,
+): void {
+    if (typeof (error as { code?: unknown } | null)?.code !== 'string') throw error;
+    fail(program, describe((error as Error).message));
+}
+
 /** The `turtle` module, or undefined (reported as `prog: requires a turtle`) on any other device. */
 export function requireTurtle(program: string): TurtleModule | undefined {
     try {

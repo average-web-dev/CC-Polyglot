@@ -49,9 +49,9 @@ public class TurtleHand extends AbstractTurtleUpgrade {
     /** The hand swings again after this many ticks while it holds an item in use, as a tool does while digging. */
     private static final int SWING_TICKS = 8;
 
-    private static final TurtleCommandResult NOTHING_TO_USE = TurtleCommandResult.failure("Nothing to use here");
-    private static final TurtleCommandResult NOTHING_TO_ATTACK = TurtleCommandResult.failure("Nothing to attack here");
-    private static final TurtleCommandResult NOTHING_TO_DIG = TurtleCommandResult.failure("Nothing to dig here");
+    private static final TurtleCommandResult NOTHING_TO_USE = TurtleCommandResult.nothing("Nothing to use here");
+    private static final TurtleCommandResult NOTHING_TO_ATTACK = TurtleCommandResult.nothing("Nothing to attack here");
+    private static final TurtleCommandResult NOTHING_TO_DIG = TurtleCommandResult.nothing("Nothing to dig here");
 
     /**
      * How the hand acts.
@@ -140,7 +140,7 @@ public class TurtleHand extends AbstractTurtleUpgrade {
     private static TurtleCommandResult click(ServerLevel level, ITurtleAccess turtle, TurtlePlayer turtlePlayer, Direction direction, boolean sneak) {
         var player = turtlePlayer.player();
         var stack = player.getMainHandItem();
-        if (needsAiming(stack)) return TurtleCommandResult.failure("Cannot aim with this item");
+        if (needsAiming(stack)) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot aim with this item");
 
         var hit = WorldUtil.clip(level, player.position(), player.getViewVector(1.0f), 1.5, null);
         if (hit instanceof EntityHitResult entityHit) {
@@ -153,11 +153,11 @@ public class TurtleHand extends AbstractTurtleUpgrade {
 
         var target = target(level, turtle.getPosition(), direction);
         if (target != null) {
-            if (turtlePlayer.isBlockProtected(level, target)) return TurtleCommandResult.failure("Cannot use protected block");
+            if (turtlePlayer.isBlockProtected(level, target)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot use protected block");
 
             // A block the hand may not use: sneaking skips its own interaction, while the item is still used on it.
             var denied = level.getBlockState(target).is(CCPolyglotTags.Blocks.TURTLE_HAND_CANNOT_USE);
-            if (denied && stack.isEmpty()) return TurtleCommandResult.failure("Cannot use this block");
+            if (denied && stack.isEmpty()) return TurtleCommandResult.nothing("Cannot use this block");
             if (denied) player.setShiftKeyDown(true);
 
             var blockHit = TurtlePlaceCommand.getHitResult(target, direction.getOpposite());
@@ -172,11 +172,11 @@ public class TurtleHand extends AbstractTurtleUpgrade {
 
         // A turtle has no hunger, and eating would only waste the item.
         var animation = stack.getUseAnimation();
-        if (animation == UseAnim.EAT || animation == UseAnim.DRINK) return TurtleCommandResult.failure("Cannot eat or drink");
+        if (animation == UseAnim.EAT || animation == UseAnim.DRINK) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot eat or drink");
 
         var result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND);
         return result.consumesAction() || result == InteractionResult.CONSUME_PARTIAL
-            ? TurtleCommandResult.success() : TurtleCommandResult.failure("Cannot use this item here");
+            ? TurtleCommandResult.success() : TurtleCommandResult.nothing("Cannot use this item here");
     }
 
     /**
@@ -310,11 +310,11 @@ public class TurtleHand extends AbstractTurtleUpgrade {
         try {
             var state = level.getBlockState(position);
             if (state.getBlock() instanceof GameMasterBlock || state.getDestroyProgress(player, level, position) <= 0) {
-                return TurtleCommandResult.failure("Cannot break unbreakable block");
+                return TurtleCommandResult.failure(TurtleErrorCodes.UNBREAKABLE, "Cannot break unbreakable block");
             }
             // Nothing is broken without its drops, unless forced: stone needs a pickaxe in the selected slot.
-            if (!force && !player.hasCorrectToolForDrops(state)) return TurtleCommandResult.failure("Cannot break block with this item");
-            if (turtlePlayer.isBlockProtected(level, position)) return TurtleCommandResult.failure("Cannot break protected block");
+            if (!force && !player.hasCorrectToolForDrops(state)) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot break block with this item");
+            if (turtlePlayer.isBlockProtected(level, position)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
             perTick = TimedDig.progressPerTick(turtlePlayer, level, position);
         } finally {
             turtlePlayer.unloadInventory(turtle);
@@ -333,13 +333,15 @@ public class TurtleHand extends AbstractTurtleUpgrade {
         var player = turtlePlayer.player();
         turtlePlayer.loadInventory(turtle);
         try {
-            if (turtlePlayer.isBlockProtected(level, position)) return TurtleCommandResult.failure("Cannot break protected block");
+            if (turtlePlayer.isBlockProtected(level, position)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
 
             // The block drops what it would for a player holding this item: nothing when the item does not harvest it.
             DropConsumer.set(level, position, collect(player));
-            var broken = player.gameMode.destroyBlock(position);
+            var before = level.getBlockState(position);
+            // A block broken in parts (a cable and its modem) cancels the break on Fabric once it removed one part.
+            var broken = player.gameMode.destroyBlock(position) || level.getBlockState(position) != before;
             TurtleUtil.stopConsuming(turtle);
-            return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure("Cannot break protected block");
+            return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
         } finally {
             turtlePlayer.unloadInventory(turtle);
         }

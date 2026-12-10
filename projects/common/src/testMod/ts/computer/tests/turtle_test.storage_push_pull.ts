@@ -9,7 +9,7 @@ import peripheral from 'peripheral';
 import turtle from 'turtle';
 
 turtle.select(1);
-test.eq(true, turtle.equipLeft().success, 'equip the white shulker box');
+test.eq(true, turtle.equipLeft(), 'equip the white shulker box');
 test.eq('minecraft:white_shulker_box', turtle.getEquippedLeft()?.name);
 
 type Box = Device<IPeripheral & AbstractInventoryMethods & EquipmentInventoryExtras>;
@@ -52,11 +52,11 @@ test.assert(error instanceof Error && /out of range/.test(error.message), `slot 
 
 // Unequip into the empty slot 4: the box keeps its 22 dirt, and has them again once equipped.
 turtle.select(4);
-test.eq(true, turtle.equipLeft().success, 'unequip');
+test.eq(true, turtle.equipLeft(), 'unequip');
 test.eq(null, turtle.getEquippedLeft());
 test.eq('minecraft:white_shulker_box', turtle.getItemDetail(4)?.name);
 
-test.eq(true, turtle.equipLeft().success, 'equip again');
+test.eq(true, turtle.equipLeft(), 'equip again');
 let again = findBox()!;
 test.assert(again !== undefined, 'a turtle_equipment device again');
 test.eq(22, again.getItemDetail(1)?.count, 'the contents came back');

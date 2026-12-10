@@ -1,8 +1,8 @@
 interface PocketAPI {
     /** Search the player's inventory for another upgrade, replacing the existing one with that item if found. */
-    equipBack(): Result;
+    equipBack(): boolean;
     /** Remove the pocket computer's current upgrade. */
-    unequipBack(): Result;
+    unequipBack(): boolean;
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): PocketFacing;
 }

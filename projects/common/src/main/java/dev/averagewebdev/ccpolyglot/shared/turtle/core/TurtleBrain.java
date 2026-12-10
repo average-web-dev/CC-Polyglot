@@ -7,13 +7,16 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 import com.mojang.authlib.GameProfile;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.TaskCompletion;
 import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
@@ -484,11 +487,11 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
-    public MethodResult executeCommand(TurtleCommand command) {
+    public MethodResult executeCommand(TurtleCommand command) throws ScriptException {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot run commands on the client");
 
         var computer = owner.getServerComputer();
-        if (computer == null) return MethodResult.of(Result.fail("Turtle is not running"));
+        if (computer == null) throw new ScriptException("Turtle is not running");
 
         var kernel = computer.kernel();
         var pid = kernel == null ? Kernel.ROOT : kernel.caller();
@@ -496,7 +499,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         // turtle's update tick runs the command and fires task_complete for this id (see updateCommands).
         var taskId = computer.getUniqueTaskId();
         synchronized (queueLock) {
-            if (commandQueue.size() > 16) return MethodResult.of(Result.fail("Too many ongoing turtle commands"));
+            if (commandQueue.size() > 16) throw ScriptError.state(TurtleErrorCodes.BUSY, "Too many ongoing turtle commands").exception();
             if (kernel != null && kernel != watchedKernel) {
                 watchedKernel = kernel;
                 kernel.addWatcher(new QueueWatcher(kernel));
@@ -845,15 +848,30 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     private static void complete(@Nullable ServerComputer computer, TurtleCommandQueueEntry entry, @Nullable TurtleCommandResult result) {
-        // Resume the awaiting continuation through the standard task_complete event. The command always
-        // *completes* (task ok = true); the action's own success/failure is encoded in the returned Result.
+        // Resume the awaiting continuation through the standard task_complete event: the outcome's value, or the
+        // failure as a ScriptError that TaskCompletion throws with its code (D9).
         if (computer == null) return;
+        if (result == null || result.isFailure()) {
+            computer.queueEvent(new CoreEvents.TaskComplete(entry.taskId(), false, toError(result)));
+        } else {
+            computer.queueEvent(new CoreEvents.TaskComplete(entry.taskId(), true, toOutcome(result)));
+        }
+    }
 
-        var msg = result != null ? result.getErrorMessage() : null;
-        var value = result != null && result.isSuccess()
-            ? Result.succeed()
-            : Result.fail(msg != null ? msg : "error");
-        computer.queueEvent(new CoreEvents.TaskComplete(entry.taskId(), true, value));
+    /** The outcome a script gets for a command that was done or had nothing to do: its first value, else {@code true}. */
+    public static Outcome<?> toOutcome(TurtleCommandResult result) {
+        var values = result.getResults();
+        var value = values != null && values.length > 0 ? values[0] : Boolean.TRUE;
+        var reason = result.getErrorMessage();
+        return result.isNothing() ? Outcome.nothing(value, reason != null ? reason : "Nothing to do") : Outcome.done(value);
+    }
+
+    /** The error a script gets for a failed command. */
+    public static ScriptError toError(@Nullable TurtleCommandResult result) {
+        var message = result == null ? null : result.getErrorMessage();
+        var code = result == null ? null : result.getErrorCode();
+        if (message == null) message = "Turtle command failed";
+        return code == null ? ScriptError.of(ScriptError.Kind.STATE, message) : ScriptError.state(code, message);
     }
 
     private void updateAnimation() {

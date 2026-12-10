@@ -30,7 +30,7 @@ public class TurtleTurnCommand implements TurtleCommand {
                 return TurtleCommandResult.success();
             }
             default -> {
-                return TurtleCommandResult.failure("Unknown direction");
+                return TurtleCommandResult.failure();
             }
         }
     }

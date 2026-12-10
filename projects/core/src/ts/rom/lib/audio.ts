@@ -14,7 +14,7 @@
 
 import peripheral from 'peripheral';
 import {
-    Audio as AudioClass, MediaError as MediaErrorClass, firstFailure, noteCall, resolveSpeakers, soundCall, speakersOf,
+    Audio as AudioClass, MediaError as MediaErrorClass, allPlayed, noteCall, resolveSpeakers, soundCall, speakersOf,
 } from '/rom/lib/internal/audio';
 import type { SpeakerCall } from '/rom/lib/internal/audio';
 
@@ -29,15 +29,15 @@ export function speakers(spec?: string | readonly string[]): string[] {
     return resolveSpeakers(spec);
 }
 
-function playOn({ ids, method, args }: SpeakerCall): Result {
-    return firstFailure(ids.map((id) => peripheral.call(id, method, ...args) as Result));
+function playOn({ ids, method, args }: SpeakerCall): boolean {
+    return allPlayed(ids.map((id) => peripheral.call(id, method, ...args)));
 }
 
-export function playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): Result {
+export function playNote(instrument: Instrument | (string & {}), options?: PlayNoteOptions): boolean {
     return playOn(noteCall(instrument, options));
 }
 
-export function playSound(name: string, options?: PlaySoundOptions): Result {
+export function playSound(name: string, options?: PlaySoundOptions): boolean {
     return playOn(soundCall(name, options));
 }
 

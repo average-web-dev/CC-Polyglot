@@ -28,7 +28,7 @@ public class TurtleInspectCommand implements TurtleCommand {
         var newPosition = oldPosition.relative(direction);
 
         var block = new BlockReference(world, newPosition);
-        if (block.state().isAir()) return TurtleCommandResult.failure("No block to inspect");
+        if (block.state().isAir()) return TurtleCommandResult.nothing(null, "No block to inspect");
 
         var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block);
 

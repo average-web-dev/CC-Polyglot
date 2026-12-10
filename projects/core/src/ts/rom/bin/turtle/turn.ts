@@ -5,7 +5,7 @@
 // turn — turn the turtle on the spot: `turn left`, `turn right 3`.
 
 import { defineCommand } from 'util';
-import { fail, requireTurtle } from '/rom/lib/internal/program';
+import { actionFailed, requireTurtle } from '/rom/lib/internal/program';
 
 export const command = defineCommand({
     name: 'turn',
@@ -23,7 +23,10 @@ export function main(argv: string[]): void {
     if (turtle === undefined) return;
     let turn = direction === 'left' ? turtle.turnLeft : turtle.turnRight;
     for (let done = 0; done < count; done++) {
-        let result = turn();
-        if (!result.success) return fail('turn', `${result.reason} (${done} of ${count} done)`);
+        try {
+            turn();
+        } catch (e) {
+            return actionFailed('turn', e, (message) => `${message} (${done} of ${count} done)`);
+        }
     }
 }

@@ -11,7 +11,7 @@ import systemPromises from 'system/promises';
 
 fs.writeFileSync('/mover.js', [
     "const turtle = require('turtle');",
-    "if (!turtle.forward().success) process.exit(3);",
+    "turtle.forward();",
     "console.log('moved');",
     "turtle.forward();",
     "process.exit(4);",
@@ -28,6 +28,6 @@ let code = await new Promise<number | null>((resolve) => child.on('exit', (statu
 test.eq('SIGINT', child.signalCode, 'the program ended by SIGINT (exit ' + code + ')');
 
 // The queued move of the ended program never runs, and the turtle keeps working for others.
-test.eq(true, (await turtleP.back()).success, 'Turtle still runs commands');
+test.eq(true, await turtleP.back(), 'Turtle still runs commands');
 
 export {};

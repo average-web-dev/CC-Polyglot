@@ -577,7 +577,7 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 - [x] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `internal/events.emit` (`runtime.js`; rest of `ScriptValue`),
   `CommandAPI.list`, the peripheral path (`GenericMethod`, `PeripheralMethod`, `SaturatedMethod`) and the addon
   documentation in `core-api`. `GraalKernelModule` moves with 19.4 (`KernelAPI`).
-- [ ] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
+- [x] D9 across the APIs: turtle (`TurtleAPI`, the codes), `pocket`, peripherals returning `Result`; the ROM
   programs, `internal/turtle_work`, the gametest programs and the docs (`man`, `JS_API_REDESIGN.md`) stop reading
   `.success`.
 - [x] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
@@ -616,6 +616,36 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
     union of a text and a bytes variant names `string` once. The `.d.ts`: `PipeHandle.write` has two overloads
     (`string`; `string | ArrayBufferView | ArrayBuffer`, as before); the rest unchanged.
   - `ScriptFunction` / `IArguments` Javadoc: the declared signature is how addons write functions.
+- Part B done 2026-12-10 (D9, decisions by the user, Q1–Q9):
+  - Turtle: `TurtleCommandResult` is `success(…)`, `nothing(value?, reason)` or `failure(code, message)`; the code-less
+    `failure()` only means "this upgrade cannot do this verb" (the tool command then tries the next one, else
+    `ERR_TURTLE_TOOL`). The codes are `TurtleErrorCodes` (core-api): `OBSTRUCTED`, `NO_FUEL`, `WORLD_LIMIT`,
+    `PROTECTED`, `UNBREAKABLE`, `TOOL`, `NO_SPACE`, `NO_RECIPE`, `NOT_FUEL`, `UPGRADE`, plus `INTERRUPTED` (a timed dig
+    stopped: the turtle moved, the block or item changed) and `BUSY` (the queue is full). `TurtleBrain` completes the
+    task with an `Outcome` or a `ScriptError`, which `TaskCompletion` throws. Moves, turns, equip, `refuel` and `craft`
+    return `true`; `refuel(0)` / `craft(0)` throw `NOT_FUEL` / `NO_RECIPE` (the ROM's `isFuel` in
+    `internal/turtle_work` tries `refuel(0)`; no `isFuel` API); `drop` / `suck` / `transferTo` the count moved (0:
+    nothing); `inspect` the block or `null`; `dig` / `attack` / `use` / `place` `false` for nothing to do. Placing a
+    block where it cannot go is `OBSTRUCTED`, an item that cannot be used there `false`.
+  - Slots and counts are constraints (`@IntegerValued @Range`, `ERR_OUT_OF_RANGE`): `TurtleAPI` (1–16, counts 0–64),
+    the crafting table, `AbstractInventoryMethods` (`@Range(min = 1)` plus the container's size checked by hand as an
+    `ArgumentError.range` with the bound), the equipment's inventory extras; the hand's `ticks` too. They are checked
+    for script calls only, not for direct Java calls.
+  - `pocket.equipBack` → `true`, throws `ERR_POCKET_NO_PLAYER` / `ERR_POCKET_UPGRADE`; `unequipBack` → `false` for
+    nothing to unequip. Speaker `playNote` / `playSound` / `playAudio` → `false` for too many notes, another sound, a
+    full buffer; a music disc is `ERR_INVALID_ARG_VALUE` (`audio.playNote` / `playSound` → whether every speaker
+    played). Printer `newPage` / `endPage` → `true`, throw `ERR_PRINTER_NO_INK` / `NO_PAPER` / `FULL` / `NO_PAGE` (also
+    the page methods without a page). Command block `runCommand` → `true`, throws `ERR_COMMAND_FAILED`.
+    `http.checkURL` → `true`, throws `ERR_INVALID_URL`. `Result` and `InspectResult` are removed from core-api.
+  - The 15 `@cc-r.return` of `TurtleAPI` that equal the declared type are gone (19.7), as are the `boolean` ones of
+    the pocket, speaker, printer and command block methods (`Outcome<Boolean>` is typed `boolean`); the turtle
+    commands, which return a `MethodResult`, keep theirs. A dig that removes part of a block (a cable and its modem,
+    whose break Fabric then cancels) counts as dug, not as `ERR_TURTLE_PROTECTED`.
+  - ROM: `internal/program.actionFailed(program, error)` reports a coded error as the program's failure (exit 1) and
+    rethrows any other; `internal/turtle_work` has `turtleErrorCode`, `isFuel`, `dropAll`; stripmine's simulated world
+    throws like the real turtle.
+  - Open (user): `commands.exec` still returns `{ success, output, affected }`. It should come back like Node's
+    (`stdout` / `stderr`), maybe with a `commands.spawn`; an issue is to be filed.
 - Accept (19.3 as a whole): #82's acceptance; `IArguments` only in justified places; behaviour and messages unchanged
   or more Node-like; the generated `.d.ts` unchanged or more precise; tests for the parsing and error paths.
 
@@ -680,8 +710,8 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   the same. None of today's 19 does: the fs overloads name hand-written types (`FsMkdirOptions`, `FsEncoding`) and
   accept `null`, `readFile` / `readdir` / `stat` / `ReadHandle.read` return what their options choose,
   `PeripheralAPI.call` / `getItemDetail` need them too. Rendering optional parameters as `?: T | null` (the
-  runtime's semantics) would let some go: open. 15 `@cc-r.return` in `TurtleAPI` equal the derived type (left to
-  19.3c B, which rewrites those returns).
+  runtime's semantics) would let some go: open. 15 `@cc-r.return` in `TurtleAPI` equal the derived type (removed in
+  19.3c B).
 - [x] Output in `build/types/js`; the module man pages (`man/lib/<module>.md`) come from the same model. The backend
   writes the reference part (`man/lib/<native id>.md`: signatures and summaries); the ROM build inserts it into the
   hand-written page (prose) before `## See also` (`ccPolyglot.manModules`: `commands`, `fs`, `pocket`, `redstone`,

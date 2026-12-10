@@ -1,9 +1,9 @@
 /** The `internal/pocket/promises` module: `internal/pocket` with every function returning a promise instead of blocking. */
 interface PocketAPIPromises {
     /** Search the player's inventory for another upgrade, replacing the existing one with that item if found. */
-    equipBack(): Promise<Result>;
+    equipBack(): Promise<boolean>;
     /** Remove the pocket computer's current upgrade. */
-    unequipBack(): Promise<Result>;
+    unequipBack(): Promise<boolean>;
     /** Which way the pocket computer faces: the way its holder looks. */
     getFacing(): Promise<PocketFacing>;
 }

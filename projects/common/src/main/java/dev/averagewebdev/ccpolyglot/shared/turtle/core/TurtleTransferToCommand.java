@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 
 public class TurtleTransferToCommand implements TurtleCommand {
@@ -25,10 +26,11 @@ public class TurtleTransferToCommand implements TurtleCommand {
         var stack = turtle.getInventory().removeItem(turtle.getSelectedSlot(), quantity);
         if (stack.isEmpty()) {
             turtle.playAnimation(TurtleAnimation.WAIT);
-            return TurtleCommandResult.success();
+            return TurtleCommandResult.nothing(0, "No items to transfer");
         }
 
         // Store stack
+        var taken = stack.getCount();
         var remainder = InventoryUtil.storeItemsIntoSlot(turtle.getInventory(), stack, slot);
         if (!remainder.isEmpty()) {
             // Put the remainder back
@@ -38,9 +40,9 @@ public class TurtleTransferToCommand implements TurtleCommand {
         // Return true if we moved anything
         if (remainder != stack) {
             turtle.playAnimation(TurtleAnimation.WAIT);
-            return TurtleCommandResult.success();
+            return TurtleCommandResult.success(new Object[]{ taken - remainder.getCount() });
         } else {
-            return TurtleCommandResult.failure("No space for items");
+            return TurtleCommandResult.failure(TurtleErrorCodes.NO_SPACE, "No space for items");
         }
     }
 }

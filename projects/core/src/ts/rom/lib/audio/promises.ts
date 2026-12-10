@@ -6,22 +6,22 @@
 // speakers are called together, so all of them play in the same tick.
 
 import peripheralPromises from 'peripheral/promises';
-import { firstFailure, noteCall, resolveSpeakers, soundCall, speakersOf } from '/rom/lib/internal/audio';
+import { allPlayed, noteCall, resolveSpeakers, soundCall, speakersOf } from '/rom/lib/internal/audio';
 
 /** Ids of the speakers `spec` names (default: every speaker of the computer); throws if there is none. */
 export function speakers(spec?: string | readonly string[]): string[] {
     return resolveSpeakers(spec);
 }
 
-async function playOn({ ids, method, args }: ReturnType<typeof noteCall>): Promise<Result> {
-    return firstFailure(await Promise.all(ids.map((id) => peripheralPromises.call(id, method, ...args) as Promise<Result>)));
+async function playOn({ ids, method, args }: ReturnType<typeof noteCall>): Promise<boolean> {
+    return allPlayed(await Promise.all(ids.map((id) => peripheralPromises.call(id, method, ...args))));
 }
 
-export async function playNote(instrument: string, options?: PlayNoteOptions): Promise<Result> {
+export async function playNote(instrument: string, options?: PlayNoteOptions): Promise<boolean> {
     return playOn(noteCall(instrument, options));
 }
 
-export async function playSound(name: string, options?: PlaySoundOptions): Promise<Result> {
+export async function playSound(name: string, options?: PlaySoundOptions): Promise<boolean> {
     return playOn(soundCall(name, options));
 }
 

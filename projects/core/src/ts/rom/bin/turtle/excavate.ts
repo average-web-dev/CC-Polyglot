@@ -15,7 +15,7 @@
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
 import { Stash, isShulkerBox } from '/rom/lib/internal/turtle_stash';
-import { SLOTS, Stop, canAfford, emptySlot, move, refuelFor } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'excavate',
@@ -118,7 +118,7 @@ class Pit {
         for (let slot = 1; slot <= SLOTS && ok; slot++) {
             if (this.turtle.getItemCount(slot) === 0 || isShulkerBox(this.turtle.getItemDetail(slot)!.name)) continue;
             this.turtle.select(slot);
-            ok = this.turtle.drop().success;
+            ok = dropAll(this.turtle);
         }
         if (ok && this.stash !== undefined) ok = this.stash.emptyAll(burn);
         this.turtle.select(selected);

@@ -32,7 +32,8 @@ programs or Lua file formats.
 | **Which API?** | – | **Standard first:** an ECMAScript or web-platform API if one exists (`fetch`, `TextEncoder`, `URL`, `Audio`, …), otherwise Node's, only otherwise an own design |
 
 Chosen default conventions (overridable):
-- Result of "can-fail" actions = `{success: boolean, reason?: string}`
+- Actions in the world (D9, 19.3c): "nothing to do" is a value (`false`, `0`, `null`), a failure throws an `Error`
+  with a `code` (`ERR_TURTLE_*`, `ERR_POCKET_*`, `ERR_PRINTER_*`, …); there is no `{success, reason}` result object
 - Coordinates/sizes = object instead of tuple
 
 ---
@@ -456,7 +457,8 @@ them has the handle's `id` as its first argument** (then the URL, as before), so
 `websocket_failure(id, url, reason)`, `websocket_closed(id, url, reason?, code?)`, `websocket_message(id, url,
 message, binary)`. `HttpResponseHandle` is a `ReadHandle` plus `getResponseCode()` → `HttpStatus`,
 `getResponseHeaders()`; `WebsocketHandle` (`id`, `send`, `receive(timeout?)` — matches by id —, `close`).
-`checkURL(url)` → `Result`, answered by `http_check(url, success, reason?)` (no id, unchanged).
+`checkURL(url)` → `true`, throws `ERR_INVALID_URL` for an invalid or blocked URL; answered by
+`http_check(url, success, reason?)` (no id, unchanged).
 
 **Aborting:** `HttpRequestHandle.abort()` cancels a pending request — the Netty work (connect, redirects, response) is
 closed, its slot in the request limiter is freed (a request still waiting in the queue never starts) and **no event is
@@ -544,33 +546,41 @@ through `IComputerAccess.attachDevice` / `detachDevice`. Events (`peripheral`, `
 
 ---
 
-## `turtle` — result object instead of `(bool, string)` tuple
+## `turtle` — outcomes of world actions (D9)
 
-All functions **block** (world interaction). "Can-fail" return → `{success: boolean, reason?: string}`.
+All functions **block** (world interaction); `turtle/promises` returns promises. An action has three outcomes (D9,
+19.3c): *nothing to do* is a value (`false`, `0`, `null`), *a failure in the world* throws an `Error` with a `code`
+and CC's message (the promise rejects with it), a programming error (bad arguments) throws as everywhere. The codes:
+`ERR_TURTLE_OBSTRUCTED` (Movement obstructed / failed, a block in the way of `place`), `ERR_TURTLE_NO_FUEL`,
+`ERR_TURTLE_WORLD_LIMIT` (too high / low, the loaded world, the world border), `ERR_TURTLE_PROTECTED`,
+`ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_TOOL` (no tool, a tool or item that cannot do it), `ERR_TURTLE_NO_SPACE`,
+`ERR_TURTLE_NO_RECIPE`, `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_UPGRADE`, `ERR_TURTLE_INTERRUPTED` (a dig over several
+ticks stopped: the turtle moved, the block or the tool changed), `ERR_TURTLE_BUSY` (more than 16 queued commands).
+Java declares the kind (`TurtleCommandResult.nothing` / `failure(code, message)`, `Outcome<T>`).
 
 | Function | Parameters | Return |
 |---|---|---|
-| `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
-| `turnLeft` / `turnRight` | – | `{success, reason?}` |
+| `forward` / `back` / `up` / `down` | – | `true`; throws `OBSTRUCTED`, `NO_FUEL`, `WORLD_LIMIT`, `PROTECTED` |
+| `turnLeft` / `turnRight` | – | `true` |
 | `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
-| `dig` / `digUp` / `digDown` | `side?`, `{ force? }` | `{success, reason?}`; only breaks blocks (#81), over 3/4 of the ticks a player with the same tool would need (Efficiency counts, at least 1; config `turtle.dig_speed`), the block cracking meanwhile; fails when the block or the tool changes, stops when the program ends. `force`: only with the mechanical hand, breaks what a player could by hand, without drops when the item does not harvest it |
-| `use` / `useUp` / `useDown` | `side?`, `{ sneak?, ticks? }` | `{success, reason?}`: the tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. With the mechanical hand: a player's right click with the selected slot's item (entity, then the block in front or behind an empty space, then the air); `sneak` skips the block's own interaction, `ticks` (1–200, default per item: brush until the block is done, shield / spyglass / horn 1, else its use time) holds the item in use over real ticks; no aimed items (bows, crossbows, tridents, projectiles, item tag `cc_polyglot:turtle_hand_cannot_use`), no eating / drinking, no blocks of `cc_polyglot:turtle_hand_cannot_use` (#81). 19.3c moves `dig` / `place` / `use` to D9 together |
-| `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
-| `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
-| `suck` / `suckUp` / `suckDown` | `count?` | `{success, reason?}` |
-| `attack` / `attackUp` / `attackDown` | `side?` | `{success, reason?}`; `dig` / `attack` with the mechanical hand act with the selected slot's item (a block only when the item harvests it; the item's attack damage; it wears always) |
+| `dig` / `digUp` / `digDown` | `side?`, `{ force? }` | `true`, `false` when there is no block (or a fluid); throws `TOOL`, `UNBREAKABLE`, `PROTECTED`, `INTERRUPTED`. Only breaks blocks (#81), over 3/4 of the ticks a player with the same tool would need (Efficiency counts, at least 1; config `turtle.dig_speed`), the block cracking meanwhile; fails (`INTERRUPTED`) when the block or the tool changes, stops when the program ends. `force`: only with the mechanical hand, breaks what a player could by hand, without drops when the item does not harvest it |
+| `use` / `useUp` / `useDown` | `side?`, `{ sneak?, ticks? }` | `true`, `false` when there is nothing to use or nothing happened; throws `TOOL` (no tool, an item to aim with, food / drink), `PROTECTED`. The tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. With the mechanical hand: a player's right click with the selected slot's item (entity, then the block in front or behind an empty space, then the air); `sneak` skips the block's own interaction, `ticks` (1–200, default per item: brush until the block is done, shield / spyglass / horn 1, else its use time) holds the item in use over real ticks; no aimed items (bows, crossbows, tridents, projectiles, item tag `cc_polyglot:turtle_hand_cannot_use`), no eating / drinking, no blocks of `cc_polyglot:turtle_hand_cannot_use` (#81) |
+| `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `true`, `false` for an empty slot or an item that did nothing; throws `OBSTRUCTED` (no room for the block), `PROTECTED` |
+| `drop` / `dropUp` / `dropDown` | `count?` (0–64) | the number of items dropped, `0` for an empty slot; throws `NO_SPACE` |
+| `suck` / `suckUp` / `suckDown` | `count?` (0–64) | the number of items taken, `0` when there are none; throws `NO_SPACE` |
+| `attack` / `attackUp` / `attackDown` | `side?` | `true`, `false` when there is nothing to attack; throws `TOOL`. `dig` / `attack` with the mechanical hand act with the selected slot's item (a block only when the item harvests it; the item's attack damage; it wears always) |
 | `detect` / `detectUp` / `detectDown` | – | `boolean` |
 | `compare` / `compareUp` / `compareDown` | – | `boolean` |
-| `inspect` / `inspectUp` / `inspectDown` | – | `{success: true, data: BlockDetail} \| {success: false, reason}` |
-| `select` | `slot` | `void` (or throws) |
+| `inspect` / `inspectUp` / `inspectDown` | – | `BlockDetail \| null` |
+| `select` | `slot` (1–16) | `void` |
 | `getSelectedSlot` | – | `number` |
 | `getItemCount` / `getItemSpace` | `slot?` | `number` |
 | `getItemDetail` | `slot?, detailed?` | `ItemBasicDetail \| null` (`ItemDetail \| null` with `detailed`) |
 | `compareTo` | `slot` | `boolean` |
-| `transferTo` | `slot, count?` | `{success, reason?}` |
-| `refuel` | `count?` | `{success, reason?}`; burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
+| `transferTo` | `slot, count?` | the number of items moved, `0` for an empty slot; throws `NO_SPACE` |
+| `refuel` | `count?` | `true`; throws `NOT_FUEL` (an empty slot, items that do not burn; `refuel(0)` only checks). Burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
-| `equipLeft` / `equipRight` | – | `{success, reason?}` |
+| `equipLeft` / `equipRight` | – | `true`; throws `UPGRADE` |
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
@@ -578,7 +588,7 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `chargeToFull` / `drainEmpty` (ROM) | `side` | `absorbUntil(side, capacity − energy)` / `transferUntil(side, energy)` |
 | `getChargeRate` / `setChargeRate`, `getDischargeRate` / `setDischargeRate`, `getMaxChargeRate` / `getMaxDischargeRate` | – / `rate` | `number` / `void` |
 
-`if (turtle.forward())` is always truthy: test `.success`.
+Slots and counts are checked as declared constraints (`ERR_OUT_OF_RANGE`).
 
 ---
 
@@ -597,12 +607,12 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 
 ---
 
-## `pocket` — result object
+## `pocket`
 
 | Function | Parameters | Return |
 |---|---|---|
-| `equipBack` | – | `{success: boolean, reason?: string}` |
-| `unequipBack` | – | `{success: boolean, reason?: string}` |
+| `equipBack` | – | `true`; throws `ERR_POCKET_NO_PLAYER` (no player holds it) or `ERR_POCKET_UPGRADE` (no upgrade to equip) |
+| `unequipBack` | – | `boolean` (`false`: nothing to unequip); throws `ERR_POCKET_NO_PLAYER` |
 | `getFacing` | – | `PocketFacing` `{x, y, z, yaw, pitch}`: the holder's nearest cardinal direction as a vector plus Minecraft's yaw / pitch in degrees (0 = south, 90 = west; pitch -90 = up); on a lectern, the reader's view. Needs a compass or a wireless modem on the back, else throws `ERR_NO_COMPASS` (#93) |
 
 ### Generic storages: `inventory`, `fluid_storage`, `energy_storage` (#81)
@@ -659,7 +669,7 @@ same contents (kept when broken and placed again) and a plain `fluid_storage` de
 
 ---
 
-## `http` handles, peripherals — tuples and booleans → records / `Result` (#12)
+## `http` handles, peripherals — tuples and booleans → records, outcomes (#12, D9)
 
 Everything a script can call has a precise generated type (`common/build/types/js`, checked by `tsc` on every
 build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
@@ -675,9 +685,9 @@ build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
 | `peripheral.hasType` / `getMethods` | `boolean \| null` / `string[] \| null` | `unknown` |
 | `printer.getCursorPos()` / `setCursorPos(pos)` | `{x, y}` **0-based** like `term` | `[x, y]` 1-based / `(x, y)` |
 | `printer.getPageSize()` | `{width, height}` | `[width, height]` |
-| `printer.newPage()` / `endPage()` | `Result` (`"No ink"`, `"No paper"`, `"Output tray is full"`) | `boolean` |
-| `speaker.playNote/playSound/playAudio` | `Result` (`"Too many notes"`, `"Another sound is already playing"`, `"Cannot play music discs"`, `"Audio buffer is full"`) | `boolean` |
-| `command.runCommand()` (command block) | `Result` (`"Command failed"`) | `boolean` |
+| `printer.newPage()` / `endPage()` | `true`; throws `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER`, `ERR_PRINTER_FULL` (output tray), `ERR_PRINTER_NO_PAGE` (also every page method without a page) | `boolean` |
+| `speaker.playNote/playSound/playAudio` | `boolean`: `false` for too many notes this tick, another sound playing, a full audio buffer; a music disc throws `ERR_INVALID_ARG_VALUE` | `boolean` |
+| `command.runCommand()` (command block) | `true`; throws `ERR_COMMAND_FAILED` | `boolean` |
 | inventory `list()` / `getItemDetail(slot)` | `Record<number, ItemBasicDetail>` / `ItemDetail \| null` | `Record<string, unknown>` |
 | fluid `tanks()` | `Record<number, FluidBasicDetail>` | `Record<string, unknown>` |
 | `system.time()` | `number` | `Object` |
@@ -697,7 +707,7 @@ calling process; `async` / `await` is native.
 | Style | How | Use when |
 |---|---|---|
 | **Blocking** (default) | `require('turtle').dig()` returns the result; the calling process waits | Straight-line programs; concurrency through child processes |
-| **Promises** | `require('turtle/promises').dig()` returns `Promise<Result>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
+| **Promises** | `require('turtle/promises').dig()` returns `Promise<boolean>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
 | **Async functions** | `async`/`await`, or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
 
 - **`<module>/promises`** is generated by the engine for every native module (`internal/turtle/promises`, …) and
@@ -724,12 +734,12 @@ var turtleP = require('turtle/promises');
 var async = require('async');
 
 // Promise style: start two moves at once, continue when both are done.
-Promise.all([turtleP.dig(), turtleP.digUp()]).then(function (r) { console.log(r[0].success && r[1].success); });
+Promise.all([turtleP.dig(), turtleP.digUp()]).then(function (r) { console.log(r[0] && r[1]); });
 
 // Generator style: a promise of the result.
 var mined = async.run(function* () {
     var n = 0;
-    while ((yield turtleP.dig()).success) n++;
+    while (yield turtleP.dig()) n++;
     return n;
 });
 ```
@@ -739,7 +749,7 @@ import turtleP from "turtle/promises";
 
 async function mine(): Promise<number> {
     let n = 0;
-    while ((await turtleP.dig()).success) n++;
+    while (await turtleP.dig()) n++;
     return n;
 }
 ```
@@ -755,14 +765,14 @@ async function mine(): Promise<number> {
 3. **`http`:** the low-level native module is `internal/http`; programs use the web-standard `fetch` / `WebSocket`
    (Phase 17).
 4. **Tuples → objects everywhere:** `getCursorPos`→`{x,y}`, `getBlockPosition`→`{x,y,z}`,
-   turtle/pocket→`{success, reason}`.
+   turtle/pocket: *nothing to do* is a value, a failure throws with a `code` (D9).
 5. **`term` coordinates 0-based** (JS-idiomatic, diverging from CC).
 6. **No native `term`:** TTYs, a terminal emulator and the ROM `Term` over ANSI (#50).
 7. **Devices by id** and `/dev` instead of sides (#61); **processes** with pids and signals (#60).
 
 ## Decisions
 
-- **(a)** turtle/pocket result as **`{success, reason}`** ✅ (tuple `[ok, reason]` rejected)
+- **(a)** turtle/pocket result as **`{success, reason}`** ✅ (tuple `[ok, reason]` rejected); replaced by D9 in 19.3c (a value, or an error with a `code`)
 - **(b)** `term` coordinates **0-based** ✅
 - **(c)** path helpers in a **dedicated `path` module** ✅
 - **(d)** computer control named **`system`** ✅ (`process` is Node's process object, see #34)
@@ -969,7 +979,7 @@ Implemented (`src/ts/types/audio.d.ts`):
   the other plays. Ctrl+Z (SIGTSTP) does not stop the speakers: they play their buffer out and go silent, and the sound
   goes on from the next chunk after `fg`; `paused` stays false.
 - **`audio`** module (`audio/promises` too): `speakers(spec?)` (ids), `playNote(instrument, { pitch = 12, volume = 1,
-  speakers })`, `playSound(name, { pitch, volume, speakers })` → `Result` (the first failure of the speakers, all
+  speakers })`, `playSound(name, { pitch, volume, speakers })` → `boolean` (whether every speaker played, all
   called in the same tick), `stop({ speakers })`; `Audio`, `MediaError`. Throws `ERR_NO_SPEAKER` for no / a wrong speaker.
 - **`audio/dfpwm`**: `Encoder` (`encode(Int8Array)` — samples that do not fill a byte wait for the next call —,
   `flush()`), `Decoder` (`decode(Uint8Array)` → `Int8Array`), one-shot `encode` / `decode`, `SAMPLE_RATE`.

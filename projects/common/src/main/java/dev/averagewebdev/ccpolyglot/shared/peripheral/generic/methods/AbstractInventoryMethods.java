@@ -6,7 +6,10 @@ package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
@@ -19,7 +22,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import static dev.averagewebdev.ccpolyglot.core.util.ArgumentHelpers.assertBetween;
 
 /**
  * Methods for interacting with inventories.
@@ -131,9 +133,9 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @Nullable
     @ScriptFunction(mainThread = true)
-    public final Map<?, ?> getItemDetail(T inventory, int slot) throws ScriptException {
+    public final Map<?, ?> getItemDetail(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
         var container = getContainer(inventory);
-        assertBetween(slot, 1, container.size(), "Slot out of range (%s)");
+        checkSlot(slot, container, 0, "slot");
 
         var stack = container.getItem(slot - 1);
         return stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
@@ -162,9 +164,9 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.since 1.96.0
      */
     @ScriptFunction(mainThread = true)
-    public final long getItemLimit(T inventory, int slot) throws ScriptException {
+    public final long getItemLimit(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
         var container = getContainer(inventory);
-        assertBetween(slot, 1, container.size(), "Slot out of range (%s)");
+        checkSlot(slot, container, 0, "slot");
         return container.getCapacity(slot - 1);
     }
 
@@ -196,7 +198,8 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @ScriptFunction(mainThread = true)
     public final int pushItems(
-        T from, IComputerAccess computer, String toName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot
+        T from, IComputerAccess computer, String toName, @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit,
+        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
     ) throws ScriptException {
         // Find location to transfer to
         var location = computer.getAvailablePeripheral(toName);
@@ -205,7 +208,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var to = getContainer(location);
         if (to == null) throw new ScriptException("Target '" + toName + "' is not an inventory");
 
-        return move(getContainer(from), fromSlot, to, toSlot, limit);
+        return move(getContainer(from), fromSlot, to, toSlot, limit, 1, 3);
     }
 
     /**
@@ -236,7 +239,8 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @ScriptFunction(mainThread = true)
     public final int pullItems(
-        T to, IComputerAccess computer, String fromName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot
+        T to, IComputerAccess computer, String fromName, @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit,
+        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
     ) throws ScriptException {
         // Find location to transfer to
         var location = computer.getAvailablePeripheral(fromName);
@@ -245,14 +249,31 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var from = getContainer(location);
         if (from == null) throw new ScriptException("Source '" + fromName + "' is not an inventory");
 
-        return move(from, fromSlot, getContainer(to), toSlot, limit);
+        return move(from, fromSlot, getContainer(to), toSlot, limit, 1, 3);
     }
 
-    public static int move(ItemContainer from, int fromSlot, ItemContainer to, Optional<Integer> toSlot, Optional<Integer> limit) throws ScriptException {
-        assertBetween(fromSlot, 1, from.size(), "From slot out of range (%s)");
+    /**
+     * Move items between two containers, checking the slots against their sizes. The slots' lower bound (1) is the
+     * caller's constraint annotation; their upper bound depends on the container.
+     *
+     * @param from             The container to move from.
+     * @param fromSlot         The slot to move from, from 1.
+     * @param to               The container to move to.
+     * @param toSlot           The slot to move to, from 1, or any.
+     * @param limit            The most items to move.
+     * @param fromSlotArgument The index of {@code fromSlot} among the script's arguments, for errors.
+     * @param toSlotArgument   The index of {@code toSlot} among the script's arguments, for errors.
+     * @return The number of items moved.
+     * @throws ScriptException If a slot is out of range, or {@code to} has no single slots.
+     */
+    public static int move(
+        ItemContainer from, int fromSlot, ItemContainer to, Optional<Integer> toSlot, Optional<Integer> limit,
+        int fromSlotArgument, int toSlotArgument
+    ) throws ScriptException {
+        checkSlot(fromSlot, from, fromSlotArgument, "fromSlot");
 
         if (toSlot.isPresent()) {
-            assertBetween(toSlot.get(), 1, to.size(), "To slot out of range (%s)");
+            checkSlot(toSlot.get(), to, toSlotArgument, "toSlot");
             to = to.singleSlot(toSlot.get() - 1);
             if (to == null) throw new ScriptException("Cannot specify toSlot for this inventory");
         }
@@ -261,5 +282,12 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         if (actualLimit <= 0) return 0;
 
         return Math.max(0, from.moveTo(fromSlot - 1, to, actualLimit));
+    }
+
+    /** The upper bound of a slot, which depends on the container (the lower bound is a {@link Range} annotation). */
+    private static void checkSlot(int slot, ItemContainer container, int argument, String name) throws ScriptException {
+        if (slot < 1 || slot > container.size()) {
+            throw ArgumentError.range(ArgumentError.Position.of(argument, name), 1, container.size(), false);
+        }
     }
 }
