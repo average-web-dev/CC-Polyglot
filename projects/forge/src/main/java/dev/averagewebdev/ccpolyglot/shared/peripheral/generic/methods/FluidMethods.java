@@ -19,7 +19,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -40,6 +42,53 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
         }
 
         return result;
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public List<TankInfo> getTanks(IFluidHandler fluids) {
+        var size = fluids.getTanks();
+        var result = new ArrayList<TankInfo>(size);
+        for (var i = 0; i < size; i++) {
+            var stack = fluids.getFluidInTank(i);
+            result.add(new TankInfo(
+                stack.isEmpty() ? null : BuiltInRegistries.FLUID.getKey(stack.getFluid()).toString(),
+                stack.getAmount(), fluids.getTankCapacity(i)
+            ));
+        }
+        return result;
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public long getCapacity(IFluidHandler fluids) {
+        long capacity = 0;
+        for (var i = 0; i < fluids.getTanks(); i++) capacity += fluids.getTankCapacity(i);
+        return capacity;
+    }
+
+    @Override
+    @ScriptFunction(mainThread = true)
+    public FluidLimits getFluidLimits(IFluidHandler fluids, Optional<String> fluidName) throws ScriptException {
+        Fluid fluid = fluidName.isPresent() ? getRegistryEntry(fluidName.get(), "fluid", BuiltInRegistries.FLUID) : null;
+        if (fluid == null) {
+            for (var i = 0; i < fluids.getTanks() && fluid == null; i++) {
+                var stack = fluids.getFluidInTank(i);
+                if (!stack.isEmpty()) fluid = stack.getFluid();
+            }
+        }
+        if (fluid == null) return new FluidLimits(null, true, true, 0, 0);
+
+        var maxInsert = fluids.fill(new FluidStack(fluid, Integer.MAX_VALUE), IFluidHandler.FluidAction.SIMULATE);
+        long maxExtract = 0;
+        for (var i = 0; i < fluids.getTanks(); i++) {
+            var stack = fluids.getFluidInTank(i);
+            if (stack.getFluid() != fluid) continue;
+            maxExtract = fluids.drain(stack.copyWithAmount(Integer.MAX_VALUE), IFluidHandler.FluidAction.SIMULATE).getAmount();
+            break;
+        }
+        // NeoForge's fluid handlers do not say whether they accept fluids at all.
+        return new FluidLimits(BuiltInRegistries.FLUID.getKey(fluid).toString(), true, true, maxInsert, maxExtract);
     }
 
     @Override

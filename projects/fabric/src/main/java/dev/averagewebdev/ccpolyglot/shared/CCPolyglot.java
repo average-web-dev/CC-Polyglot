@@ -18,6 +18,8 @@ import dev.averagewebdev.ccpolyglot.shared.command.CommandCCPolyglot;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidDetails;
 import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessages;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricConfigFile;
@@ -132,8 +134,12 @@ public class CCPolyglot {
         FabricDetailRegistries.FLUID_VARIANT.addProvider(FluidDetails::fill);
 
         CCPolyglotAPI.registerGenericSource(new InventoryMethods());
+        CCPolyglotAPI.registerGenericSource(new FluidMethods());
+        CCPolyglotAPI.registerGenericSource(new EnergyMethods());
 
         Peripherals.addGenericLookup(InventoryMethods::extractContainer);
+        Peripherals.addGenericLookup(FluidMethods::extractContainer);
+        Peripherals.addGenericLookup(EnergyMethods::extractStorage);
     }
 
     private static <B extends FriendlyByteBuf, T extends CustomPacketPayload> void registerPayloadType(PayloadTypeRegistry<B> registry, CustomPacketPayload.TypeAndCodec<B, T> type) {

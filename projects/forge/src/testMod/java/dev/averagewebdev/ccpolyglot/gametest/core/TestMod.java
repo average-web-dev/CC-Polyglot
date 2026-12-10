@@ -18,11 +18,28 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 
 @Mod("cctest")
 public class TestMod {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("cctest");
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("cctest");
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "cctest");
+
+    private static final DeferredBlock<StorageTestBlock> STORAGE_TEST = BLOCKS.registerBlock("storage_test", StorageTestBlock::new, BlockBehaviour.Properties.of());
+    private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageTestBlockEntity>> STORAGE_TEST_ENTITY = BLOCK_ENTITIES.register(
+        "storage_test", () -> {
+            var type = BlockEntityType.Builder.of(StorageTestBlockEntity::new, STORAGE_TEST.get()).build(null);
+            StorageTestBlockEntity.setType(type);
+            return type;
+        }
+    );
 
     static {
         ITEMS.registerItem("fuel_crystal", FuelCrystalItem::new);
@@ -31,6 +48,9 @@ public class TestMod {
     public TestMod(IEventBus modBus) {
         TestHooks.init();
         ITEMS.register(modBus);
+        BLOCKS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
+        modBus.addListener((RegisterCapabilitiesEvent e) -> StorageTestCapabilities.register(e, STORAGE_TEST_ENTITY.get()));
 
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.LOW, (ServerStartedEvent e) -> TestHooks.onServerStarted(e.getServer()));

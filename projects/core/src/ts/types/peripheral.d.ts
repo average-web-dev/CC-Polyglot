@@ -25,6 +25,9 @@ interface PeripheralTypeMap {
     compass: CompassPeripheral;
     computer: ComputerPeripheral;
     drive: DiskDrivePeripheral;
+    energy_storage: IPeripheral & AbstractEnergyMethods;
+    fluid_storage: IPeripheral & AbstractFluidMethods;
+    inventory: IPeripheral & AbstractInventoryMethods;
     modem: ModemPeripheral;
     monitor: MonitorPeripheral;
     printer: PrinterPeripheral;

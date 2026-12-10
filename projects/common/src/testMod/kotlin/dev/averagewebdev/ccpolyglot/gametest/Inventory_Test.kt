@@ -6,8 +6,10 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
+import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
 import dev.averagewebdev.ccpolyglot.gametest.api.assertContainerExactly
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnComputer
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
@@ -75,5 +77,15 @@ class Inventory_Test {
             getApi<PeripheralAPI>().call(context, ObjectArguments("left", "pushItems", getApi<PeripheralAPI>().getDeviceOn("right")!!, 1)).await()
                 .assertArrayEquals(32, message = "Moved 32 items into a double chest")
         }
+    }
+
+    /**
+     * The generic fluid_storage and energy_storage devices work on both loaders and move any amount of fluid (#81).
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Fluid_and_energy_storage(helper: GameTestHelper) = helper.sequence {
+        // As in Double_chest_size: wait for the block updates which recreate the peripherals.
+        thenIdle(5)
+        thenComputerOk()
     }
 }
