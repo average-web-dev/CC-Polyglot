@@ -1,0 +1,11 @@
+{
+  "values": [
+    "minecraft:lock",
+    "minecraft:container_loot",
+    "minecraft:custom_data",
+    "minecraft:debug_stick_state",
+    "minecraft:entity_data",
+    "minecraft:bucket_entity_data",
+    "minecraft:block_entity_data"
+  ]
+}

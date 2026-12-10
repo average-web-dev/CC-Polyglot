@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.api;
 
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
@@ -135,6 +136,18 @@ public class CCPolyglotTags {
 
         private static TagKey<Block> make(String name) {
             return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
+        }
+    }
+
+    public static class ItemComponents {
+        /**
+         * Item components that scripts never see in an item's {@code components} (keys, loot seeds, custom data, the
+         * data of an entity or block an item places): the detailed item information leaves them out.
+         */
+        public static final TagKey<DataComponentType<?>> HIDDEN = make("hidden_item_components");
+
+        private static TagKey<DataComponentType<?>> make(String name) {
+            return TagKey.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
         }
     }
 }

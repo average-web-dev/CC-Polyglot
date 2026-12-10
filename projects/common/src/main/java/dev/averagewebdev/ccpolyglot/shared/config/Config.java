@@ -16,6 +16,11 @@ public final class Config {
     public static int uploadMaxSize = 512 * 1024; // 512 KB
     public static boolean commandRequireCreative = true;
 
+    /**
+     * Whether the detailed information of an item shows its components ({@code components}, {@code componentsOmitted}).
+     */
+    public static boolean itemComponents = true;
+
     public static boolean enableCommandBlock = false;
     public static int modemRange = 64;
     public static int modemHighAltitudeRange = 384;
