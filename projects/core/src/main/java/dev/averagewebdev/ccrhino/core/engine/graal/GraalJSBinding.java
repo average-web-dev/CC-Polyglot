@@ -263,8 +263,8 @@ final class GraalJSBinding implements GuestRuntime {
 
     /**
      * The module file {@code id} names for a module in {@code dir}: a ROM core module, a path relative to {@code dir}
-     * or absolute, or a name on {@code paths} ({@code require.paths}); with {@code rootFallback} (CommonJS, as on
-     * Rhino) a bare name nowhere on them is looked up at the root.
+     * or absolute, or a name on {@code paths} ({@code require.paths}); with {@code rootFallback} (CommonJS) a bare name
+     * nowhere on them is looked up at the root.
      */
     private @Nullable ModulePath resolveFile(String id, String dir, Supplier<List<String>> paths, boolean rootFallback) {
         var core = JSModules.romCoreModule(id);
@@ -309,8 +309,7 @@ final class GraalJSBinding implements GuestRuntime {
 
     /**
      * The face of the ROM file {@code file} when imported by name, or {@code null} if it is no ROM ES module. ROM modules
-     * have named exports only (#49), and on Rhino a default import of one is the module object: the face keeps that
-     * meaning (Phase 18.4). Its default export is the module's namespace (the object {@code require} gives too), or its
+     * have named exports only (#49), and a default import of one is the module object, as in Node. Its default export is the module's namespace (the object {@code require} gives too), or its
      * {@code "module.exports"} export (a module whose value is one object, such as {@code console}); its other exports
      * are the module's.
      */

@@ -97,11 +97,11 @@ export async function main(argv: string[]): Promise<void> {
 }
 
 /** Run `work`; the promise of its error message, or of undefined. */
-function settle(work: () => Promise<unknown>): Promise<string | undefined> {
-    let message = (error: any) => String(error?.message ?? error);
+async function settle(work: () => Promise<unknown>): Promise<string | undefined> {
     try {
-        return work().then(() => undefined, message);
-    } catch (error) {
-        return Promise.resolve(message(error));
+        await work();
+        return undefined;
+    } catch (error: any) {
+        return String(error?.message ?? error);
     }
 }

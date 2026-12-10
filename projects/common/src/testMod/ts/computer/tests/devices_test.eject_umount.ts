@@ -13,8 +13,6 @@ function run(name: string, ...args: string[]) {
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
-// The waits are loops at the top level: the conditions call the drive, which Rhino refuses inside an async function
-// (its top-level await blocks instead).
 const MAX_TICKS = 200;
 
 // The drive attaches and mounts the disk a few ticks after the computer starts.

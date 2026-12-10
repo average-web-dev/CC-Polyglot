@@ -7,8 +7,8 @@ The computer itself, the process table and the event bus: `import system from 's
 - `getComputerID()`, `getComputerLabel()`, `setComputerLabel(label?)`, `getHost()`.
 - `clock()` (seconds since the computer started), `time()`, `day()`, `epoch(kind?)`.
 - `gameDate()`: the world's day and time as a `Date` in UTC, day 1 being 1970-01-01. Read it with the UTC methods:
-  `getUTCHours()`, `getUTCMinutes()`, `toISOString().slice(11, 16)` ("18:30"), `toUTCString()`. The local ones and
-  `toLocaleTimeString()` use the server's time zone (Rhino has no `Intl`, so `{ timeZone: 'UTC', hour12 }` is ignored).
+  `getUTCHours()`, `getUTCMinutes()`, `toISOString().slice(11, 16)` ("18:30"), `toUTCString()`. Computers run in UTC, so the local
+  ones and `toLocaleTimeString()` (with `Intl` options such as `{ hour12: false }`) read the game clock as well.
   Its time is `epoch('ingame')` less one day (86400000 ms): that epoch counts day 1 from 1970-01-02.
 - `sleep(ticks)` blocks the program; `startTimer`, `setAlarm` and their `cancel…` functions queue events.
 - `shutdown()`, `reboot()`.

@@ -73,8 +73,8 @@ interface SystemModule extends SystemAPI {
     readonly Signal: SignalMap;
     /**
      * The world's day and time of day (system.day(), system.time()) as a Date in UTC: day 1 is 1970-01-01, so
-     * `getUTCHours()` / `getUTCMinutes()` read the game clock and `toISOString().slice(11, 16)` is "18:30". The local
-     * getters and `toLocaleTimeString()` use the server's time zone (Rhino has no Intl; their options are ignored).
+     * `getUTCHours()` / `getUTCMinutes()` read the game clock and `toISOString().slice(11, 16)` is "18:30". Computers
+     * run in UTC, so the local getters and `toLocaleTimeString()` read the game clock as well.
      * Its time is `system.epoch('ingame')` less one day, as that epoch counts day 1 from 1970-01-02.
      */
     gameDate(): Date;

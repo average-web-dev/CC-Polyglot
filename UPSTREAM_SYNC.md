@@ -1,7 +1,7 @@
 # Upstream sync (CC: Tweaked → CC: Rhino)
 
 What we take over from upstream [`cc-tweaked/CC-Tweaked`](https://github.com/cc-tweaked/CC-Tweaked) and what we leave.
-We do not merge upstream: our packages (`dev.averagewebdev.ccrhino`), mod id, runtime (Rhino instead of Cobalt/Lua) and
+We do not merge upstream: our packages (`dev.averagewebdev.ccrhino`), mod id, runtime (JavaScript on GraalJS instead of Cobalt/Lua) and
 build differ too much. Fixes are ported commit by commit, from the **1.21 form** of each change (a `mc-1.20.x` commit
 merged forward often looks different on `mc-1.21.x`).
 

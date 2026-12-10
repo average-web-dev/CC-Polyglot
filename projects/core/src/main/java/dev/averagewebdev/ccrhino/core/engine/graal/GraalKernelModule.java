@@ -31,8 +31,7 @@ import java.util.Set;
  * {@code waitChild} report its children's state changes, {@code send} / {@code receive} pass messages between
  * processes, {@code startData} is what its parent gave it. Also in {@code internal/kernel/promises}.
  * <p>
- * {@code spawn({ program, … })} creates and starts in one step (Phase 18.2); without {@code program} it only creates
- * (as on Rhino).
+ * {@code spawn({ program, … })} creates and starts in one step; without {@code program} it only creates.
  */
 final class GraalKernelModule {
     private static final Logger LOG = LoggerFactory.getLogger(GraalKernelModule.class);
@@ -316,7 +315,7 @@ final class GraalKernelModule {
         };
     }
 
-    /** A {@code ProcessInfo} (types/system.d.ts) as Rhino's {@code internal/kernel} gives it: {@code service} only when the process is one. */
+    /** A {@code ProcessInfo} (types/system.d.ts): {@code service} only when the process is one. */
     private static Map<String, @Nullable Object> info(KernelProcess process) {
         var info = process.info();
         var object = new LinkedHashMap<String, @Nullable Object>();

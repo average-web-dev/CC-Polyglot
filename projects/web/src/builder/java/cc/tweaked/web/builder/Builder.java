@@ -90,11 +90,10 @@ public class Builder {
 
         tool.generate();
         TeaVMProblemRenderer.describeProblems(tool.getDependencyInfo().getCallGraph(), tool.getProblemProvider(), new ConsoleTeaVMToolLog(false));
-        // TODO(rhino): The Rhino JS machine pulls in JDK APIs that TeaVM's browser class-library does not
-        //  implement (StampedLock/LockSupport from Rhino's thread-safe slot maps, and record reflection in
-        //  JSValues). These surface as severe problems here. Until the emulator is made TeaVM-compatible we
-        //  log them but do not fail the build, so the docs website (which embeds the compiled emulator) can
-        //  still be assembled. Re-enable the hard failure once the JS machine works under TeaVM.
+        // TODO(rhino): The JS machine runs on GraalJS, which TeaVM cannot compile for the browser (Truffle, virtual
+        //  threads). These surface as severe problems here. Until the emulator has a JS machine that works under
+        //  TeaVM (#17) we log them but do not fail the build, so the docs website (which embeds the compiled
+        //  emulator) can still be assembled. Re-enable the hard failure then.
         if (!tool.getProblemProvider().getSevereProblems().isEmpty()) {
             System.out.println("WARNING: TeaVM reported severe problems; the emulator may not work at runtime.");
         }

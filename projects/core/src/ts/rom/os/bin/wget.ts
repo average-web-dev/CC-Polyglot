@@ -37,15 +37,15 @@ const runCommand = defineCommand({
 });
 
 /** Download `url`; returns its bytes, or undefined (reported). */
-function download(url: string): Promise<Uint8Array | undefined> {
-    return fetch(url).then((response) => {
-        if (response.ok) return response.bytes();
+async function download(url: string): Promise<Uint8Array | undefined> {
+    try {
+        let response = await fetch(url);
+        if (response.ok) return await response.bytes();
         fail('wget', `${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
-        return undefined;
-    }).catch((error: any) => {
+    } catch (error: any) {
         fail('wget', `${url}: ${error?.cause?.message ?? error?.message ?? error}`);
-        return undefined;
-    });
+    }
+    return undefined;
 }
 
 /** The file name for a URL: the last part of its path, decoded, without any directory part. */

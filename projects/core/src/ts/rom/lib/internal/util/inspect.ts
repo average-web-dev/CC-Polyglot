@@ -337,7 +337,7 @@ function formatRaw(ctx: Context, value: object, recurseTimes: number): string {
         if (value instanceof String) keys = nonIndexKeys(keys);
         if (keys.length === 0) return base;
     } else if (value instanceof Promise) {
-        // Rhino gives no access to a promise's state.
+        // Scripts have no access to a promise's state.
         braces = [`${getPrefix(ctorName, 'Promise')}{`, '}'];
         formatter = () => [stylize(ctx, '<unknown>', 'special')];
     } else if (value instanceof WeakSet || value instanceof WeakMap) {

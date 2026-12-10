@@ -204,8 +204,8 @@ class Console {
 
     trace(...data: unknown[]): void {
         let message = formatFor(this, this._stderr, data);
-        // GraalJS's stack (V8's format) starts with the error's own line, Rhino's with the first frame.
-        let frames = String(new Error().stack ?? '').split('\n').filter((frame, index) => index > 0 || frame.trim() !== 'Error');
+        // The stack (V8's format) starts with the error's own line.
+        let frames = String(new Error().stack ?? '').split('\n').slice(1);
         let lines: string[] = [];
         for (let frame of frames) {
             frame = frame.trim();

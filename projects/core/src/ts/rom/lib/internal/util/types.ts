@@ -5,7 +5,7 @@
 // /rom/lib/internal/util/types.ts — Node's util.types: type checks by the built-in tag of a value (so they also work
 // across realms and for subclasses), as structuredClone and inspect need them.
 //
-// Rhino has no Proxy detection and no external values: isProxy / isExternal are always false.
+// Scripts cannot tell a Proxy from its target, and there are no external values: isProxy / isExternal are always false.
 
 function tag(value: unknown): string {
     return Object.prototype.toString.call(value).slice(8, -1);

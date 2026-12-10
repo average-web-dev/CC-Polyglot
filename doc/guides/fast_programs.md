@@ -11,18 +11,13 @@ SPDX-License-Identifier: MPL-2.0
 
 # Writing fast programs
 
-::: warning Work in progress
-This guide describes the **GraalJS engine** (Phase 18), which every computer runs on since Phase 18.7 (Rhino was
-removed). The comparisons with Rhino are kept for those who knew it.
-:::
-
 On GraalJS every process — a program you run, the shell, a service — is a JavaScript context of its own, with its own
 globals and its own event loop, on a virtual thread. Processes share no objects. This guide says what that costs and how
 to write programs that are cheap for the server. How to set up the server itself (JDK, GraalVM, the JIT) is in
 [Running GraalJS fast](performance.md).
 
 The numbers come from `GraalJSStartBenchmark` (`CC_RHINO_BENCHMARK=1`) on a Ryzen 9 5900X with a stock JDK 25, GraalJS
-in its interpreter, re-measured in Phase 18.6. With the JIT on a matching GraalVM, JavaScript itself runs 20–100 times
+in its interpreter. With the JIT on a matching GraalVM, JavaScript itself runs 20–100 times
 faster; the costs of crossing into the host or into another process shrink much less.
 
 ## The short version
@@ -49,8 +44,7 @@ modules it imports.
 | a program typed into bash (the launcher sets up `process` and the job's streams) | 6–8 ms | |
 
 The parsed code of the ROM and of your programs is shared between processes, and what the loader learnt about the
-ROM's files is kept; what a start costs is running the module bodies again, in a fresh context (Phase 18.6; before, the
-same 8 modules took 42 ms). Rhino starts a program in bash in about 1 ms, as it needs no new context. Every module
+ROM's files is kept; what a start costs is running the module bodies again, in a fresh context. Every module
 a program loads costs about 0.2 ms, whatever its size: import what you use (`console` alone loads the inspector). ES module
 imports are not lazy: importing `util` loads every module `util` imports, and so on. So:
 
@@ -67,8 +61,7 @@ A computer runs at most `max_processes` processes at once (server config, defaul
 
 ## Memory per process
 
-A live process without modules retains about **100 KiB**; with the ROM modules above about 300 KiB (a Rhino context
-cost 970 KiB). Its own data comes on top. There is no hard heap limit per process; if the server runs out of heap, a
+A live process without modules retains about **100 KiB**; with the ROM modules above about 300 KiB. Its own data comes on top. There is no hard heap limit per process; if the server runs out of heap, a
 best-effort guard ends the process that allocated the most in the last seconds. Strings, buffers and argument lists have
 hard limits (32 Mi characters, 64 MiB, 500,000 arguments by default); going over them throws a `RangeError` you can
 catch.
@@ -101,7 +94,7 @@ copy of its bytes.
 
 Blocking calls look synchronous: `fs.readFileSync`, `system.sleep`, turtle movements, peripheral methods that run on the
 server thread. On GraalJS such a call **parks the process's thread** until the answer arrives; other processes of the
-computer run meanwhile. Unlike on Rhino, a blocking call works everywhere: in callbacks, `async` functions and promise
+computer run meanwhile. A blocking call works everywhere: in callbacks, `async` functions and promise
 reactions. But while a process is parked it runs nothing else, not even its own listeners — they run after the call
 returns.
 

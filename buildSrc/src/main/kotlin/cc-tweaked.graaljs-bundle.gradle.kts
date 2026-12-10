@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// GraalJS in a mod jar (option C of benchmarks/graaljs/GATES.md; NeoForge since Phase 18.2, Fabric since 18.6).
+// GraalJS in a mod jar (option C of benchmarks/graaljs/GATES.md at the git tag graaljs-eval).
 //
 // By default the GraalJS jars are not jar-in-jar-ed but stored as plain resources under META-INF/cc-rhino/graaljs (with
 // an index.txt), and GraalJSLoader loads them in a class loader of its own:

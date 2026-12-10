@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 
 /**
  * The GraalJS engine shared by every process of every computer (so parsed code is shared), and the options of a
- * process's context: the sandbox of {@code benchmarks/graaljs/GATES.md}, gate 1.
+ * process's context: the sandbox of {@code benchmarks/graaljs/GATES.md} (git tag {@code graaljs-eval}), gate 1.
  * <p>
  * The policy is {@link SandboxPolicy#TRUSTED} with our own hardening (decided by the user, 2026-12-08):
  * {@link SandboxPolicy#CONSTRAINED} refuses the limit options, {@code js.timezone} and the switches of the
@@ -38,7 +38,7 @@ public final class GraalEngine {
     private static final Logger LOG = LoggerFactory.getLogger(GraalEngine.class);
 
     /**
-     * The most arguments {@code apply}, {@code Reflect.apply} and spread calls take (Rhino's limit, kept).
+     * The most arguments {@code apply}, {@code Reflect.apply} and spread calls take.
      */
     static final int MAX_APPLY_ARGUMENTS = 500_000;
 
@@ -132,7 +132,7 @@ public final class GraalEngine {
             .option("js.locale", "en-US")
             .option("js.timezone", "UTC")
             // A single operation must not allocate an arbitrary amount of memory (#19): longer strings, larger buffers
-            // and apply with a huge array-like throw a catchable RangeError, as on Rhino.
+            // and apply with a huge array-like throw a catchable RangeError.
             .option("js.string-length-limit", Integer.toString(CoreConfig.jsMaxStringLength))
             .option("js.max-typed-array-length", Integer.toString(CoreConfig.jsMaxArrayBufferSize))
             .option("js.max-apply-argument-length", Integer.toString(MAX_APPLY_ARGUMENTS))

@@ -138,7 +138,7 @@
 
     /** A plain object of JS functions around host functions (natives, returned objects), plus read-only properties. */
     function makeObject(names, fns, props, handle) {
-        // Native modules have no prototype, as on Rhino (a getter on Object.prototype never sees one).
+        // Native modules have no prototype (a getter on Object.prototype never sees one).
         const object = handle >= 0 ? {} : create(null);
         if (handle >= 0) apply(weakMapSet, handles, [object, handle]);
         for (let i = 0; i < names.length; i++) {
@@ -575,7 +575,7 @@
         require.uncached = id => load(id, dir, true);
         require.resolve = id => {
             const resolved = host.resolve(String(id), dir, paths.map(String));
-            // As on Rhino: the file system's path, without the leading slash.
+            // The file system's path, without the leading slash.
             return resolved.native !== undefined ? resolved.native : resolved.path.substring(1);
         };
         Object.defineProperty(require, 'paths', {

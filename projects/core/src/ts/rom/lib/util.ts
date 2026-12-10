@@ -7,7 +7,8 @@
 // references, compact grouping, breakLength), inherits, promisify, stripVTControlCharacters and styleText.
 //
 // inspect colours values with `colors: true` (inspect.styles / inspect.colors, as in Node; console does on a colour
-// TTY). Differences from Node: no Proxy detection, and promise states cannot be inspected on Rhino.
+// TTY). Differences from Node: no Proxy detection, and promise states cannot be inspected (the engine does not show
+// scripts either).
 
 // The core lives in internal/util/inspect (what console needs); util adds the bigger parts.
 export * from '/rom/lib/internal/util/inspect';

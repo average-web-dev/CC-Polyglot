@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  * Phase 18.3: the module loaders of the GraalJS binding — native ES modules (bare specifiers, the native modules and
  * CommonJS files as ES modules, Node's file resolution, fresh instances by query), CommonJS and ES modules requiring
  * each other, top-level await, and the ROM's parsed sources shared between processes. The rules both engines share
- * are in {@code JSRequireTest}; the sandbox of the module file system is in {@code GraalJSSandboxTest}.
+ * are in {@code GraalJSRequireTest}; the sandbox of the module file system is in {@code GraalJSSandboxTest}.
  */
 class GraalJSModulesTest {
     /** {@code probe.record(value)}: what the processes saw. */
@@ -146,9 +146,9 @@ class GraalJSModulesTest {
 
     @Test
     void rom_es_modules_imported_by_name_are_like_node_builtins() throws Exception {
-        // Phase 18.4: GraalJS's ROM build is native ES modules with named exports. Imported by name, a ROM module's
-        // default export is its value, as Babel's interop gives on Rhino: its "module.exports" export, or else its
-        // namespace; require() returns the same.
+        // The ROM is native ES modules with named exports. Imported by name, a ROM module's default export is its
+        // value, as for Node's builtins: its "module.exports" export, or else its namespace; require() returns the
+        // same.
         var rom = new MemoryMount()
             .addFile("lib/value.js", "const value = { name: 'value' };\nexport const extra = 1;\nexport { value as 'module.exports' };")
             .addFile("lib/named.js", "export const a = 1; export function b() { return 2; }");
