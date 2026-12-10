@@ -4,20 +4,20 @@
 
 package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
-import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineResult;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.Watchdog;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import org.jspecify.annotations.Nullable;
@@ -538,7 +538,7 @@ public final class GraalJSMachine implements IMachine {
             // A process may end outside the computer's slot (killed from outside, or its slice ended): its parent
             // runs on the next tick.
             if (woken) requestTick();
-            var released = kernel.exit(process.pid);
+            var released = kernel.exited(process.pid, code, signal);
             if (info != null) {
                 emitAll(PROCESS_END_EVENT, List.of(withState(info, "running"), (long) code));
             }

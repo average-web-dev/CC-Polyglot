@@ -5,8 +5,8 @@
 package dev.averagewebdev.ccpolyglot.core.kernel;
 
 /**
- * The engine's side of one process: how the {@link Kernel} delivers what it decided, never concurrently for one
- * computer. On GraalJS (Phase 18.2) a process is a context of its own on a virtual thread ({@code GraalProcess}).
+ * The runtime's side of one process: how the {@link Kernel} delivers what it decided, never concurrently for one
+ * computer. A language runtime gives each process one when it starts it.
  */
 public interface ProcessRuntime {
     /**
@@ -24,10 +24,10 @@ public interface ProcessRuntime {
     /** Continue the process ({@code SIGCONT}): what was held back runs, in order. */
     void resume();
 
-    /** Run the process's own listeners of {@code signal} ({@code process.on(signal)}), soon, in the process. */
+    /** Run the process's own listeners of {@code signal} (the ones it {@linkplain Kernel#catchSignal caught}), soon, in the process. */
     void signal(Signal signal);
 
-    /** The watchdog's soft action: abort the JS this process is running now, and only that. */
+    /** The watchdog's soft action: abort the code this process is running now, and only that. */
     void interrupt();
 
     /**

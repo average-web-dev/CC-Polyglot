@@ -7,8 +7,8 @@ package dev.averagewebdev.ccpolyglot.core.computer;
 import com.google.errorprone.annotations.concurrent.GuardedBy;
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerScheduler;
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ManagedTimeoutState;
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineResult;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 
 import java.util.ArrayList;
 import java.util.List;

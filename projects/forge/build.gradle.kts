@@ -281,7 +281,11 @@ tasks.jar {
 
     // Include core separately, along with the relocated netty classes.
     from(zipTree(project(":core").tasks.named("shadowJar", AbstractArchiveTask::class).map { it.archiveFile })) {
-        exclude("META-INF/**")
+        // Only our own service registrations (the language providers) of core's META-INF.
+        exclude {
+            it.path.startsWith("META-INF/") && it.path != "META-INF/services" &&
+                !it.path.startsWith("META-INF/services/dev.averagewebdev.ccpolyglot.")
+        }
     }
 }
 

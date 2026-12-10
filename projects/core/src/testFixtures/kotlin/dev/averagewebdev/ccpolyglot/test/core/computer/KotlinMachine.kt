@@ -5,9 +5,9 @@
 package dev.averagewebdev.ccpolyglot.test.core.computer
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment
-import dev.averagewebdev.ccpolyglot.core.engine.MachineResult
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult
 import kotlinx.coroutines.*
 import kotlin.coroutines.CoroutineContext
 

@@ -5,8 +5,8 @@
 package dev.averagewebdev.ccpolyglot.core;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.averagewebdev.ccpolyglot.core.asm.GenericMethod;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.asm.GenericMethod;
 import dev.averagewebdev.ccpolyglot.core.asm.PeripheralMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerScheduler;
@@ -14,8 +14,8 @@ import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadScheduler;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.NoWorkMainThreadScheduler;
 import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.methods.PeripheralMethod;

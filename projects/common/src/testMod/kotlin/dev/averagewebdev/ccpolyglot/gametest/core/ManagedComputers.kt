@@ -5,9 +5,9 @@
 package dev.averagewebdev.ccpolyglot.gametest.core
 
 import dev.averagewebdev.ccpolyglot.core.apis.SystemAPI
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine
 import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnComputer
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestInfoAccessor
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext

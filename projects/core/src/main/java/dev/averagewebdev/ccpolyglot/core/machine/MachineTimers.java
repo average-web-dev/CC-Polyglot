@@ -2,16 +2,16 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine;
+package dev.averagewebdev.ccpolyglot.core.machine;
 
 /**
- * The computer's game-tick timers, as used by the JS timers ({@code setTimeout} &amp; co., the timers of {@code internal/loop}).
+ * The computer's game-tick timers, as the runtimes' timers use them (in JS {@code setTimeout} &amp; co.).
  *
  * <p>These are the same timers as {@code system.startTimer}: a timer started for {@code n} ticks queues a
  * {@code timer} event carrying its {@linkplain Started#id() id} {@code n} game ticks later. Unlike
  * {@code system.startTimer}, {@link #start} also reports the tick the timer fires on, on a clock that advances by one
- * every game tick. Timers that expire in the same game tick queue their events in no particular order, so the JS
- * timers use the due tick to run their callbacks in due-time order.
+ * every game tick. Timers that expire in the same game tick queue their events in no particular order, so the
+ * runtimes' timers use the due tick to run their callbacks in due-time order.
  *
  * @see dev.averagewebdev.ccpolyglot.core.computer.Environment
  */

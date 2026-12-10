@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * CC: Polyglot's core JavaScript runtime and APIs.
+ * CC: Polyglot's core: the computer, its kernel, the language runtimes and the native APIs.
  * <p>
  * This is not considered part of the stable API, and so should not be consumed by other Minecraft mods. However,
  * emulators or other CC-tooling may find this useful.

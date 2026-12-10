@@ -11,7 +11,8 @@ import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
  * {@linkplain ProcessRuntime#interrupt() interrupted}; if it still holds it after the hard budget, it is
  * {@linkplain Kernel#forceKill killed}. Only that process: the rest of the computer keeps running.
  * <p>
- * It runs for machines whose processes have threads of their own (GraalJS, Phase 18.2); for a machine that runs on
+ * It runs for machines whose processes have threads of their own
+ * ({@link dev.averagewebdev.ccpolyglot.core.machine.IMachine#ownsThreads()}); for a machine that runs on
  * one thread per event the computer-wide {@link TimeoutState} does this job.
  */
 public final class Watchdog {
