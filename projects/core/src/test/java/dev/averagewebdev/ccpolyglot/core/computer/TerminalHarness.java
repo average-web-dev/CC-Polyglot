@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Assertions;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryType;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -179,7 +181,27 @@ public final class TerminalHarness implements AutoCloseable {
         }
         out.append("visible TTY ").append(computer.getScreen().visible().tty().id()).append(" stdin ")
             .append(computer.getScreen().visible().tty().stdin().describeState()).append('\n');
+        appendHeap(out);
         return out.toString();
+    }
+
+    /**
+     * The heap, the old generation after its last collection (what the heap guard acts on, above 85 %) and the
+     * collections so far: a program that ended for no visible reason may have been the guard's victim.
+     */
+    private static void appendHeap(StringBuilder out) {
+        var runtime = Runtime.getRuntime();
+        out.append(String.format("heap: %d of %d MiB used%n",
+            (runtime.totalMemory() - runtime.freeMemory()) >> 20, runtime.maxMemory() >> 20));
+        for (var pool : ManagementFactory.getMemoryPoolMXBeans()) {
+            var usage = pool.getCollectionUsage();
+            if (pool.getType() != MemoryType.HEAP || usage == null || usage.getMax() <= 0) continue;
+            out.append(String.format("  %s after its last collection: %d of %d MiB (%d %%)%n", pool.getName(),
+                usage.getUsed() >> 20, usage.getMax() >> 20, usage.getUsed() * 100 / usage.getMax()));
+        }
+        for (var gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            out.append(String.format("  %s: %d collections, %d ms%n", gc.getName(), gc.getCollectionCount(), gc.getCollectionTime()));
+        }
     }
 
     public void waitFor(String description, Predicate<TerminalHarness> condition) {

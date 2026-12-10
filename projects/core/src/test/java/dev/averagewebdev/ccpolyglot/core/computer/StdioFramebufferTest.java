@@ -266,7 +266,9 @@ class StdioFramebufferTest {
     void the_clock_draws_on_the_display() {
         try (var h = TerminalHarness.boot(programs())) {
             waitForPrompt(h);
-            h.enter("clock");
+            // The exit status shows how clock ended if it ends before its face is seen (flaky on Windows CI: 0 is a
+            // quit key, 137 SIGKILL from the watchdog or the heap guard).
+            h.enter("clock; echo exit $?");
             // The red disc in the middle of the face (51 x 19 cells: the face is 306 x 160 pixels).
             h.waitFor("the clock's face", x -> x.pixel(153, 80) == RED);
             h.enter("q");
