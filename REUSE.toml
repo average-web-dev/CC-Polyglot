@@ -108,3 +108,12 @@ path = ["projects/common/src/test/types/**"]
 SPDX-FileCopyrightText = "2026 average-web-dev"
 SPDX-License-Identifier = "MPL-2.0"
 path = ["projects/common/src/main/resources/assets/cc_polyglot/textures/item/mechanical_hand.png"]
+
+[[annotations]]
+# The npm package @cc-polyglot/types (projects/types-package): JSON without comments and the README shown on npm.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = [
+    "projects/types-package/src/package/**",
+    "projects/types-package/src/test/example/tsconfig.json",
+]

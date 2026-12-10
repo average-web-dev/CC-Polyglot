@@ -738,18 +738,25 @@ Programs written outside the game (VS Code, WebStorm) should get type checks and
 without copying `.d.ts` files: the types ship as an npm package, used like an `@types/…` package. The first slice
 of #48 (the CLI, the Babel preset and `deploy` stay there).
 
-- [ ] An npm package with the generated types (`build/types/js` from 19.7: modules, `/promises`, `EventMap`) and the
+- [x] An npm package with the generated types (`build/types/js` from 19.7: modules, `/promises`, `EventMap`) and the
   hand-written ROM types (`projects/core/src/ts/types/`), with `types` / `typesVersions` in its `package.json` so a
   plain `npm i -D` makes `import fs from 'fs'`, `require('turtle')` and the globals typed; the JSDoc comments carry
-  the function documentation.
-- [ ] A `tsconfig` base in the package (or a sibling package) with the ROM's settings (`module: preserve`,
+  the function documentation. (`@cc-polyglot/types`, `projects/types-package`: every type file is a global script,
+  so `types: index.d.ts` referencing them all is enough, no `exports` map.)
+- [x] A `tsconfig` base in the package (or a sibling package) with the ROM's settings (`module: preserve`,
   `esModuleInterop`, `lib` without DOM, the globals), so a project only `extends` it.
-- [ ] Built by Gradle from the 19.7 output (`npm pack` in the build, a test that type-checks a small example project
-  against the packed package); version = the mod version.
-- [ ] Published to the npm registry (user) from CI on release tags.
-- Open (ask the user when the step starts): the package and scope name (`@cc-polyglot/types`?), one package or types
-  + tsconfig, how the hardware-only modules (`turtle`, `pocket`, `commands`) are typed for a program that may run on
-  any device.
+  (`@cc-polyglot/types/tsconfig.json`, lists the package in `types`.)
+- [x] Built by Gradle from the 19.7 output (`npm pack` in the build, a test that type-checks a small example project
+  against the packed package); version = the mod version. (`:types-package:npmPack`, `checkTypesPackage` in `test`:
+  `skipLibCheck: false`, `checkJs`, `lib: esnext` too, hover documentation through the language service.)
+- [x] Published to the npm registry (user) from CI on release tags. (`.github/workflows/publish-types.yml`, prepared:
+  publishes once the user created the npm organisation `cc-polyglot` and the secret `NPM_TOKEN`.)
+- Decided (user, 2026-12-10): `@cc-polyglot/types`; one package with the tsconfig base; `turtle` / `pocket` /
+  `commands` always typed (their JSDoc names `MODULE_NOT_FOUND`, the docs show the `try` guard); `internal/*` stays in
+  the package, documented as internal. The type-checking `lib` of the ROM and the package is `es2024` (what GraalJS
+  implements; was `es2017` from the Rhino era), without the shims that collided with a newer `lib` (`BigInt`, Error
+  `cause`, `String#isWellFormed`).
+- Guide: `doc/guides/editor.md`.
 - Accept: a fresh project with only the package installed type-checks the gametest programs' style of code and shows
   the documentation on hover in VS Code.
 
