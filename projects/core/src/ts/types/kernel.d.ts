@@ -5,7 +5,7 @@
 // `internal/kernel` — the computer's kernel (Phase 18.1): the process table, sessions and process groups, the TTYs'
 // foreground groups, signals and their default actions, Ctrl+C / Ctrl+Z. Meant for ROM library code; the ROM's job
 // control (/rom/lib/internal/tty) is built on it, programs use `system`, `process` and `child_process`. Hand-written
-// (the Java side is `Kernel` + the engine's `GraalKernelModule`). Only waitChild, waitpid and receive block. pid 0 is
+// (the Java side is `Kernel` + `KernelAPI`). Only waitChild, waitpid and receive block. pid 0 is
 // the root process (the bios and the OS), which cannot be signalled. Every program can require it (Phase 18.3 dropped
 // #78): what changes a process is refused with EPERM unless the caller is that process, one of its ancestors or the
 // root; setForeground needs the TTY's session; the hooks (handleSignals, endBoot) are the root's.

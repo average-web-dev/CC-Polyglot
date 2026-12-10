@@ -93,15 +93,10 @@ final class JsBridge {
         var promises = name.endsWith(JsRuntime.PROMISES_SUFFIX);
         var base = promises ? name.substring(0, name.length() - JsRuntime.PROMISES_SUFFIX.length()) : name;
         var api = machine.api(base);
-        if (api != null) {
-            module = object(api, publicName(base), promises, -1);
-            if (module == null) module = values.toJs(Map.of(), false);
-            for (var constant : api.getConstants().entrySet()) module.putMember(constant.getKey(), values.toJs(constant.getValue(), false));
-        } else {
-            if (!JsRuntime.KERNEL_MODULE.equals(base)) return null;
-            var methods = GraalKernelModule.build(machine, process);
-            module = object(methods, GraalKernelModule.CLONED, base, promises);
-        }
+        if (api == null) return null;
+        module = object(api, publicName(base), promises, -1);
+        if (module == null) module = values.toJs(Map.of(), false);
+        for (var constant : api.getConstants().entrySet()) module.putMember(constant.getKey(), values.toJs(constant.getValue(), false));
         modules.put(name, module);
         return module;
     }
@@ -165,18 +160,6 @@ final class JsBridge {
             props = values.toJs(properties.getScriptProperties(), false);
         }
         return makeObject.execute(ProxyArray.fromList(names), ProxyArray.fromList(calls), props, handle);
-    }
-
-    /** A JS object of engine functions (the GraalJS engine's own modules, e.g. {@code internal/kernel}). */
-    private Value object(Map<String, ApiMethod> methods, Map<String, Set<Integer>> cloned, String module, boolean promises) {
-        var names = new ArrayList<Object>();
-        var calls = new ArrayList<Object>();
-        for (var e : methods.entrySet()) {
-            names.add(e.getKey());
-            calls.add(new HostCall(this, e.getValue(), methods, module + "." + e.getKey(), promises, process.machine.context(),
-                cloned.getOrDefault(e.getKey(), Set.of())));
-        }
-        return makeObject.execute(ProxyArray.fromList(names), ProxyArray.fromList(calls), null, -1);
     }
 
     private int registerHandle(Object java) {

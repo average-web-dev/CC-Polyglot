@@ -26,7 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class JsRuntime implements LanguageRuntime {
     static final String PROMISES_SUFFIX = "/promises";
-    static final String KERNEL_MODULE = "internal/kernel";
     private static final int FILE_FACTS = 256;
 
     /**
@@ -67,9 +66,9 @@ public final class JsRuntime implements LanguageRuntime {
         return new JsGuest(process, this);
     }
 
-    /** Whether {@code id} is a native module of {@code machine}: an API, the kernel module, or their {@code /promises}. */
+    /** Whether {@code id} is a native module of {@code machine}: an API or its {@code /promises}. */
     static boolean isNativeModule(HostMachine machine, String id) {
         var base = id.endsWith(PROMISES_SUFFIX) ? id.substring(0, id.length() - PROMISES_SUFFIX.length()) : id;
-        return machine.api(base) != null || KERNEL_MODULE.equals(base);
+        return machine.api(base) != null;
     }
 }
