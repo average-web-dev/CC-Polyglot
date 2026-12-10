@@ -24,4 +24,6 @@ tasks.javadoc {
     classpath += docApi.get()
 }
 
+cct.javadocExampleSnippets()
+
 cct.linters(minecraft = false, loader = null)
