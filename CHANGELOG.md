@@ -40,9 +40,11 @@ The first version of CC: Polyglot under its own name (#76).
   (`turtle.tool_durability = "when_enchanted"`); plain tools still do not.
 - **Other mods' tools (#81):** any item with the `minecraft:tool` component or in `c:tools` (another mod's drill, the
   mace) can be equipped as a tool; the turtle keeps the whole item and is named after it ("Mace Turtle"). Items in the
-  new tag `cc_polyglot:turtle_tool_excluded` are not. A tool that holds energy is charged from the turtle's own energy
+  new tag `cc_polyglot:turtle_tool_excluded` are not: by default bows, crossbows, tridents, fishing rods and shields
+  (and the `c:tools` sub-tags for them). A tool that holds energy is charged from the turtle's own energy
   before every dig, attack and use, up to its capacity or `turtle.tool_charge` FE (default 10 000, 0 = never), always
-  paid from what the turtle stores. `turtle.isMiningTool(side)` tells whether a side's tool digs what a pickaxe digs;
+  paid from what the turtle stores. `turtle.isMiningTool(side | slot)` tells whether a side's tool or a slot's item
+  digs what a pickaxe digs;
   `excavate` and `stripmine` find their tool with it, so they work with a drill.
 - **`turtle.dig` only breaks blocks (#81):** tilling with a hoe, making a path with a shovel and stripping a log with
   an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click, `{ success, reason? }`).

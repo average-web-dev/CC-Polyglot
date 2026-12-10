@@ -1900,6 +1900,9 @@ class Turtle_Test {
             assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), mace?.upgrade()?.type, "The mace is a tool")
             assertEquals("Mace", mace!!.upgrade().getAdjective(mace.getUpgradeItem()).string, "The turtle is named after its tool")
 
+            assertEquals(null, upgradeOf(ItemStack(Items.BOW))?.upgrade(), "A bow is excluded (turtle_tool_excluded)")
+            assertEquals(null, upgradeOf(ItemStack(Items.SHIELD))?.upgrade(), "A shield is excluded")
+
             val pickaxe = upgradeOf(ItemStack(Items.DIAMOND_PICKAXE))
             assertEquals(ModRegistry.TurtleUpgradeTypes.TOOL.get(), pickaxe?.upgrade()?.type, "A vanilla tool keeps its upgrade")
 
@@ -1910,16 +1913,27 @@ class Turtle_Test {
         }
     }
 
+    /** `turtle.isMiningTool(slot)` asks an inventory slot, with Node-style errors for a wrong slot. */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Mining_tool_slot(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
     /**
      * A turtle charges its energy tool from its own energy before digging: the drill gets all of the turtle's 1000 FE
-     * (it takes up to 10 000) and uses 100 of them for the stone.
+     * (it takes up to 10 000) and uses 100 of them for the stone. `isMiningTool` asks sides and slots.
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Energy_tool_digs(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenExecute {
+            helper.setBlock(TOOL_FRONT, Blocks.STONE)
+            helper.getToolTurtle().inventory.setItem(1, ItemStack(Items.IRON_PICKAXE))
+            helper.getToolTurtle().inventory.setItem(2, ItemStack(Items.IRON_AXE))
+        }
         thenOnComputer {
             assertTrue(isMiningTool(TurtleSide.LEFT), "The drill is a mining tool")
             assertFalse(isMiningTool(TurtleSide.RIGHT), "Nothing on the right")
+            assertTrue(isMiningTool(2), "A pickaxe in slot 2")
+            assertFalse(isMiningTool(3), "An axe in slot 3")
+            assertFalse(isMiningTool(4), "Slot 4 is empty")
             turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true)
         }
         thenExecute {
@@ -2305,6 +2319,9 @@ private suspend fun ScriptTaskContext.setDischargeRate(side: ComputerSide, rate:
 /** Call the main-thread `turtle.transferEnergy` function. */
 private suspend fun ScriptTaskContext.isMiningTool(side: TurtleSide): Boolean =
     context.executeMainThreadTask { turtle.isMiningTool(side) }.awaitValue() as Boolean
+
+private suspend fun ScriptTaskContext.isMiningTool(slot: Int): Boolean =
+    context.executeMainThreadTask { turtle.isMiningTool(slot) }.awaitValue() as Boolean
 
 private fun energyDrill(): Item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_drill"))
 

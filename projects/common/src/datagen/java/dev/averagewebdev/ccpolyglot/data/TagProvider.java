@@ -132,8 +132,15 @@ class TagProvider {
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
             .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
 
-        // Tools a turtle never equips as a tool (the generic tool upgrade): none by default.
-        tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED);
+        // Items in c:tools a turtle cannot wield (it neither aims nor blocks): ranged weapons, fishing rods and shields.
+        tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED)
+            .add(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FISHING_ROD, Items.SHIELD)
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/ranged_weapon"))
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/bow"))
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/crossbow"))
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/spear"))
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/fishing_rod"))
+            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/shield"));
 
         // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
         tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);

@@ -42,12 +42,6 @@ export function isShulkerBox(name: string): boolean {
     return SHULKER_BOX.test(name);
 }
 
-/** A mining tool lying in the inventory (`turtle.isMiningTool` only knows the equipped ones): by its tags. */
-function isMiningToolItem(item: ItemDetail | null): boolean {
-    return item !== null && (item.tags?.['minecraft:pickaxes'] === true || item.tags?.['c:tools/mining_tool'] === true
-        || item.name.endsWith('_pickaxe'));
-}
-
 function otherSide(side: Side): Side {
     return side === 'left' ? 'right' : 'left';
 }
@@ -98,7 +92,7 @@ export class Stash {
         if (tool === undefined && boxSide !== undefined) {
             let slot = 0;
             for (let s = 1; s <= SLOTS && slot === 0; s++) {
-                if (turtle.getItemCount(s) > 0 && isMiningToolItem(turtle.getItemDetail(s, true))) slot = s;
+                if (turtle.getItemCount(s) > 0 && turtle.isMiningTool(s)) slot = s;
             }
             if (slot !== 0) {
                 let selected = turtle.getSelectedSlot();
