@@ -356,7 +356,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | Kernel language-free (layer 1) | `core.kernel` imports no engine or polyglot type, but `Kernel` imports `core.engine.IMachine` / `MachineEnvironment` / `MachineResult`, `Watchdog` imports `core.computer.TimeoutState`, and the Javadoc speaks of JS | 19.1 moves the machine interfaces to a neutral package and cleans the Javadoc (done: `core.machine`) |
 | One `internal/kernel` | After 18.7c only `GraalKernelModule` is left; it takes raw `IArguments` and reads options as polyglot `Value`s | 19.4 makes it a declared, neutral API (`KernelAPI` in `core.apis`) |
 | Cross-process copies | GraalJS copies through Java (`GraalValues.toJava(…, clone)` → `JSTable` / `ArrayTable`) | 19.5 switches to `ScriptValue` (immutable, so shared instead of copied per process) |
-| `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's spawn request |
+| `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's start request (done: `Kernel.Exec`) |
 | Host vs binding split (18.2 rules) | Done in spirit: `GraalJSMachine` (1025 lines), `GraalProcess` (961), `GraalWatchdog`, `HeapGuard`, `GuestRuntime` and `NativeError` import no polyglot type; the machine names its binding only in `newGuest` and `bios()`. JS side: `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalKernelModule`, the module loader (`ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`, `RomCache`), `runtime.js`. Truffle platform: `GraalEngine` (shared `Engine` *plus* the `js.*` options), `GraalJSLoader` (in `core.engine`) | 19.2 is a move plus the `GraalEngine` split, as hoped |
 | Errors, one mapping point | `NativeError` exists (name, message, fields), but its names are JS classes (`TypeError`, `RangeError`) | 19.3a: a neutral kind; the class names move to the JS binding |
 | Arguments converted on the process thread | `GraalArguments` keeps the guest `Value`s and converts lazily; `escape()` copies them before a main-thread call | 19.4: eager conversion into `ScriptValue` / declared parameters |
@@ -694,15 +694,49 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### 19.5 — Process boundary and registry in the kernel
 
-- [ ] `Kernel.spawn` takes the program and the stdio descriptors (`Stdio`); `Kernel.start(pid)` resolves the runtime
-  through the registry and calls `LanguageRuntime.start`; the runtime reports the exit code (`Kernel.exited`).
-- [ ] The ROM: `internal/tty` passes `{ program, argv, cwd, env, stdio, data }` to `internal/kernel.start`; the JS
-  launcher (`/rom/os/process.ts`) is chosen by the JS runtime, not named by the ROM; `data` keeps only JS
-  state (an opaque `ScriptValue`).
-- [ ] Events, `system.emit`, messages (`send` / `receive`) and modem payloads cross processes as `ScriptValue`s:
-  immutable, so shared instead of cloned per listening process; functions are refused (`DataCloneError` in JS).
-- [ ] The test runtime (`lang.test`) and a test of a pipeline across JS and it (`js-prog | test-prog | js-prog`),
-  signals, Ctrl+C / Ctrl+Z, `ps`, exit codes.
+- [x] `Kernel.spawn` creates the process (Q1: it only creates; the session's TTY handle may come along,
+  `spawn(parent, Spawn, ttyStream)`); `Kernel.start(pid, Exec)` (`Exec`: program, argv?, cwd?, environment, `stdin` /
+  `stdout` / `stderr` as `Stdio`, opaque `data`, the native handles behind the TTY / pipe descriptors) resolves the
+  runtime through the registry (`IMachine.firstLine(path)`, `IMachine.runtime(provider)`), checks `max_processes`
+  across all runtimes, enters the table and calls `LanguageRuntime.start`; the runtime reports the exit code
+  (`Kernel.exited`). A shebang naming no language fails with `ENOEXEC` (`ExecFormatException`; the process is
+  discarded; bash prints "cannot execute: exec format error", status 126, Q9). The kernel keeps the stream table
+  (`Stdio` → native handle, F3), dropped once no process uses an entry; a process reaches only its own streams
+  (`Kernel.stream(pid, stdio)`). Child statuses and messages are the kernel's (`Inbox` per process, a leaf lock;
+  `ProcessRuntime.wake(Notice)`, F1); `process_start` / `process_end` / `tty_released` come from kernel watchers (F2).
+  Done 2026-12-11.
+- [x] The ROM: `internal/tty` passes `{ program, env, stdin, stdout, stderr }` to `internal/kernel.start` (each stream
+  a TTY handle, a pipe handle, `{ file, mode, maxSize? }`, `'ignore'` or `'inherit'`, Q2); the child reads its
+  streams with `kernel.stdio()` and what it runs with `kernel.startInfo()` (`startData` and `ChildData` are gone).
+  `lang.js.JsRuntime` runs `/rom/os/process.js` when the ROM has it, else the program itself (Q4); `main` gets
+  `argv.slice(2)`, so a subshell's argv is bash's own (`bash /rom/bin/bash -c <line> $0 …`). The ROM passes no
+  `data` any more (Q5); it stays an opaque `ScriptValue` for a runtime of the caller's language.
+- [x] Events, `system.emit`, messages (`send` / `receive`) and modem payloads cross processes as `ScriptValue`s:
+  immutable, so shared instead of cloned per listening process; functions are refused (`DataCloneError` in JS). A
+  native event is converted once, for the first listener; one that cannot be converted is logged and dropped (Q8).
+- [x] The test runtime (`lang.test`, core's test sources: `TestProvider` id `test`, `.test`, registered in the test
+  resources' `META-INF/services`; programs are Java lambdas, `TestPrograms`) runs off the shared host, a virtual
+  thread per process (Q6, F4): it holds the `CpuPermit` while running and gives it up while blocked, so the watchdog
+  covers it; terminate → 128 + n, stop / continue as a gate, caught signals run at its next call. Native events do
+  not reach it (F5, see "Left ready for Phase 20"). `StdioCrossRuntimeTest` (real bios, OS and bash): `cat | upper.test
+  | cat`, exit codes, `ENOEXEC`, Ctrl+C, Ctrl+Z + `ps` + `fg`, `kill` of a job that catches SIGTERM, a JS program and
+  a test program exchanging messages and `waitpid`.
+- Benchmarks (2026-12-11; base = `48cc3f97a`, the merge of 19.4; `-PnoCoverage`, `--rerun`, exclusive build lock,
+  medians, two runs per side):
+  - `ProgramStartBenchmark` (a program typed into bash), base → 19.5: CommonJS 6.3 / 6.2 → 5.8 / 5.4 ms, ES module
+    5.6 / 5.5 → 5.1 / 4.9 ms, nearly empty 4.5 / 4.4 → 3.9 / 3.8 ms per program. Not worse (a child no longer gets
+    its streams as JS-shaped `data` through the structured clone).
+  - `GraalJSStartBenchmark` (a bare process started with `internal/kernel.spawn`): it mounts only `/rom/lib` now, so
+    the JS runtime starts the program itself (with all of `/rom` it would run the launcher, whose cost
+    `ProgramStartBenchmark` measures), and has an `internal/pty` with `createPipe`. A process without modules
+    0.53 / 0.53 → 0.55–0.58 ms and 92–99 → 99–101 KiB, host calls 0.85 / 4.5 µs and `system.emit` to another process 32 / 414–430 →
+    32 / 422–428 µs unchanged. The ROM-module rows are 0.2 ms slower (kept sources 3.45 / 3.39 → 3.60 / 3.72 ms,
+    GraalJS's cache 3.30 / 3.37 → 3.61 / 3.61 ms, 381 / 379 → 390 / 391 KiB per live process; `internal/tty` alone
+    2.23 / 2.24 → 2.42 / 2.55 ms): a child started without streams (`'ignore'`, which only this benchmark does) now
+    gets an empty input pipe and a discarding output instead of the first console, as `'ignore'` says. Real
+    children always have streams.
+- [x] A stopped job killed from the shell (`kill -s KILL %1`) is reported once, at the next prompt (`[1]+  Killed`),
+  not by the job's end (user request during 19.5; `StdioShellLanguageTest.killed_stopped_job_is_reported_at_a_prompt`).
 - [ ] The architecture test's allow-list is empty.
 - Risks: the job model in `internal/tty` (streams bridged through pipes, `waitChild`) is delicate; the gametests
   that type into bash cover it.
@@ -803,6 +837,8 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
   to the CraftOS process as `/rom`, or a path of its own), which programs are language-independent and shared, and
   how the languages' trees merge (`PATH`, `man`) are Phase 20's to decide.
 - The conformance suite takes Lua as its next parameter.
+- Native events (`@Event` records queued with `queueEvent`) reach only processes on the shared host: a runtime off it
+  (as `lang.test`, 19.5) gets none. A language that needs them subscribes through the kernel (F5 of 19.5).
 
 ---
 
