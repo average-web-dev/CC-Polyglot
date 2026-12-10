@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# JS API Redesign (CC: Rhino)
+# JS API Redesign (CC: Polyglot)
 
 Redesign of the `*API.java` surfaces for the JavaScript version — Node.js-oriented, **blocking by default**, with
 callback variants and an engine-generated promise flavour of every module (`require('<module>/promises')`, see
@@ -187,7 +187,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 |---|---|---|---|
 | `sleep` | `ticks` | `void` | **blocking**; `system/promises` for a promise |
 | `yield` | – | `void` | let other processes and events run |
-| `getHost` | – | `string` | e.g. `CC: Rhino 0.1.0 (Minecraft 1.21.1)` |
+| `getHost` | – | `string` | e.g. `CC: Polyglot 0.1.0 (Minecraft 1.21.1)` |
 | `gameDate` | – | `Date` | in-game day and time in UTC, day 1 = 1970-01-01 (#63); read with `getUTCHours()` & co. |
 | `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
 | `on` / `once` / `off` | `event, listener` | the module | the event bus (see below); `'processStart'` / `'processEnd'` are `process_start` / `process_end` |
@@ -265,7 +265,7 @@ A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os
 | `hostname()` | the computer's label, or `computer-<id>` |
 | `uptime()` | seconds since the computer started (`system.clock()`) |
 | `platform()` | `'computercraft'` (as `process.platform`) |
-| `type()` / `release()` / `version()` | `'CC: Rhino'` / the mod version / the full host string (`system.getHost()`) |
+| `type()` / `release()` / `version()` | `'CC: Polyglot'` / the mod version / the full host string (`system.getHost()`) |
 | `arch()` | `'graaljs'` |
 | `EOL` | `'\n'` |
 | `homedir()` / `tmpdir()` | `HOME` or `/` / `TMPDIR` or `/tmp` |
@@ -730,7 +730,7 @@ async function mine(): Promise<number> {
 - **(j)** every native module is internal with a ROM wrapper; public module names mean what they mean in Node
   (`events`, `os`, `http`) ✅ (Phase 17, M1)
 - **(k)** program metadata (`usage`) only for programs exporting `main` ✅
-- **(l)** CC: Rhino runs next to CC: Tweaked: mod id `cc_rhino`, Java `dev.averagewebdev.ccrhino`, no shared state;
+- **(l)** CC: Polyglot runs next to CC: Tweaked: mod id `cc_polyglot`, Java `dev.averagewebdev.ccpolyglot`, no shared state;
   only the compatibility layer (#33) uses `dan200.computercraft.api` ✅ (Phase 17, M11)
 
 ---
@@ -894,7 +894,7 @@ network reports the cable path's length), so GPS ignores answers that came over 
   distances). Hosts are the service `gps-host` (unit `/rom/services/gps-host.json`, not enabled by default; program
   `/rom/os/sbin/gps-host`, position from the config key `gps.position`).
 - **`/rom/os/sbin/`** holds the programs of services (not on `PATH`): `gps-host`, `rednet-repeat`. ROM data files
-  (`.json`, the units) are copied next to the compiled `.js` (`"ccRhino": { "copyJson": true }` in the ROM's tsconfig).
+  (`.json`, the units) are copied next to the compiled `.js` (`"ccPolyglot": { "copyJson": true }` in the ROM's tsconfig).
 
 ### Audio (M9)
 

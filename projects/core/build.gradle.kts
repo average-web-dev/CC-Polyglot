@@ -42,7 +42,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
-    // Copied as they are (the tsconfig's ccRhino.assets): man pages, the motd tips.
+    // Copied as they are (the tsconfig's ccPolyglot.assets): man pages, the motd tips.
     inputs.files(fileTree("src/ts/rom") { include("man/**", "motd.txt") }).withPropertyName("assets")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
@@ -112,7 +112,7 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_rhino/js") }
+    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_polyglot/js") }
 }
 
 tasks.processTestResources {
@@ -126,7 +126,7 @@ tasks.test {
 cct.linters(minecraft = false, loader = null)
 
 // We configure the shadow jar to ship netty-codec and all its dependencies, relocating them under the
-// dev.averagewebdev.ccrhino.core package.
+// dev.averagewebdev.ccpolyglot.core package.
 // This is used as part of the Forge build, so that our version of netty-codec is loaded under the GAME layer, and so
 // has access to our jar-in-jar'ed jzlib.
 tasks.shadowJar {
@@ -140,6 +140,6 @@ tasks.shadowJar {
     }
 
     for (pkg in listOf("io.netty.handler.codec", "io.netty.handler.proxy")) {
-        relocate(pkg, "dev.averagewebdev.ccrhino.core.vendor.$pkg")
+        relocate(pkg, "dev.averagewebdev.ccpolyglot.core.vendor.$pkg")
     }
 }

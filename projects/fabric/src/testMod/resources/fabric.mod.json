@@ -4,16 +4,16 @@
     "version": "1.0.0",
     "entrypoints": {
         "main": [
-            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
+            "dev.averagewebdev.ccpolyglot.gametest.core.TestMod"
         ],
         "client": [
-            "dev.averagewebdev.ccrhino.gametest.core.TestMod"
+            "dev.averagewebdev.ccpolyglot.gametest.core.TestMod"
         ]
     },
     "mixins": [
-        "cc_rhino-gametest.mixins.json"
+        "cc_polyglot-gametest.mixins.json"
     ],
     "depends": {
-        "cc_rhino": "*"
+        "cc_polyglot": "*"
     }
 }

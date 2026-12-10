@@ -1,18 +1,18 @@
 {
   "values": [
-    "cc_rhino:computer_normal",
-    "cc_rhino:computer_advanced",
-    "cc_rhino:turtle_normal",
-    "cc_rhino:turtle_advanced",
-    "cc_rhino:speaker",
-    "cc_rhino:disk_drive",
-    "cc_rhino:printer",
-    "cc_rhino:monitor_normal",
-    "cc_rhino:monitor_advanced",
-    "cc_rhino:wireless_modem_normal",
-    "cc_rhino:wireless_modem_advanced",
-    "cc_rhino:wired_modem_full",
-    "cc_rhino:cable",
-    "cc_rhino:redstone_relay"
+    "cc_polyglot:computer_normal",
+    "cc_polyglot:computer_advanced",
+    "cc_polyglot:turtle_normal",
+    "cc_polyglot:turtle_advanced",
+    "cc_polyglot:speaker",
+    "cc_polyglot:disk_drive",
+    "cc_polyglot:printer",
+    "cc_polyglot:monitor_normal",
+    "cc_polyglot:monitor_advanced",
+    "cc_polyglot:wireless_modem_normal",
+    "cc_polyglot:wireless_modem_advanced",
+    "cc_polyglot:wired_modem_full",
+    "cc_polyglot:cable",
+    "cc_polyglot:redstone_relay"
   ]
 }

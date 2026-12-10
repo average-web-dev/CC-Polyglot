@@ -1,10 +1,10 @@
 package com.example.examplemod;
 
-import dev.averagewebdev.ccrhino.api.detail.DetailRegistry;
-import dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries;
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
-import dev.averagewebdev.ccrhino.api.pocket.IPocketAccess;
+import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
+import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;

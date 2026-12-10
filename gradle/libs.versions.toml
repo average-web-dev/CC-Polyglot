@@ -38,7 +38,7 @@ kotlin-coroutines = "1.10.2"
 nightConfig = "3.8.4"
 
 # Minecraft mods
-# CC: Tweaked itself, installed next to CC: Rhino by runGametestWithCCTweaked (#76). The release CC: Rhino forked from.
+# CC: Tweaked itself, installed next to CC: Polyglot by runGametestWithCCTweaked (#76). The release CC: Polyglot forked from.
 ccTweaked = "1.119.0"
 emi = "1.1.7+1.21"
 fabricPermissions = "0.3.1"

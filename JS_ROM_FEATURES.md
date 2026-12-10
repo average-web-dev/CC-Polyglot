@@ -1,6 +1,6 @@
 # JS ROM Features — Design Spec
 
-> **Audience**: implementers of CC: Rhino's ROM (`projects/core/src/ts/`).
+> **Audience**: implementers of CC: Polyglot's ROM (`projects/core/src/ts/`).
 > **Purpose**: what the ROM provides — boot, libraries and programs — implemented and planned.
 > **API details** of modules live in [JS_API_REDESIGN.md](JS_API_REDESIGN.md); milestones, order and acceptance
 > criteria in [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) → Phase 17.
@@ -24,7 +24,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here can require the native `internal/*` modules (#78): `internal/codec`, `internal/http` & co. are not reachable from programs, which use `TextEncoder` / `atob` / `fetch` / `WebSocket` / `audio/dfpwm` |
 | `rom/services/` | system service units (read by init; none shipped yet) |
 | `rom/man/` | man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3); `rom/motd.txt` the tips |
-| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccRhino.commandManifest`) |
+| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccPolyglot.commandManifest`) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
 ## Boot
@@ -40,9 +40,9 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
    There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program that should run at boot is
    a service (`systemctl enable <program>`).
 
-## Lua ROM → CC: Rhino
+## Lua ROM → CC: Polyglot
 
-| CC: Tweaked | CC: Rhino | Status |
+| CC: Tweaked | CC: Polyglot | Status |
 |---|---|---|
 | `print`, `write`, `read`, `printError`, `io` | `console`, `process.stdout/stdin`, `readline`, `fs` | done (#34) |
 | `os` | `system` (incl. the event bus: `system.on`), timers, `process`, Node's `os` | done |
@@ -351,7 +351,7 @@ cell, `event.pixels`) once a program asked for xterm's SGR-Pixels (`CSI.mouse(tr
 
 ## Concurrency
 
-| CC concept | CC: Rhino |
+| CC concept | CC: Polyglot |
 |---|---|
 | `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
 | `parallel.waitForAny/All` | promises (`Promise.race` / `Promise.all`) or child processes |

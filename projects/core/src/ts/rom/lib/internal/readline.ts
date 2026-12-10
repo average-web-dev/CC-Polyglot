@@ -6,7 +6,7 @@
 // history and tab completion on top of a terminal stream (process.stdin / process.stdout).
 //
 //   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-//   const name = rl.question('Name? ');          // blocks the process (CC: Rhino's default)
+//   const name = rl.question('Name? ');          // blocks the process (CC: Polyglot's default)
 //   rl.question('Name? ', (name) => { … });      // Node's callback form
 //   rl.on('line', (line) => { … }); rl.prompt(); // event form; the program keeps running until rl.close()
 //
@@ -737,7 +737,7 @@ class Interface extends EventEmitter {
             askQuestion(this, query, callback, null);
             return;
         }
-        // No callback: block until the answer arrives (CC: Rhino's blocking default), reading the input synchronously.
+        // No callback: block until the answer arrives (CC: Polyglot's blocking default), reading the input synchronously.
         return questionSync(this, query);
     }
 

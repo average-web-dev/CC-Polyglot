@@ -6,17 +6,18 @@ SPDX-License-Identifier: MPL-2.0
 
 # AGENTS.md — working notes for AI agents
 
-**CC: Rhino** is a fork of CC: Tweaked (Minecraft 1.21.x, Forge/NeoForge + Fabric) that replaces the Lua/Cobalt
-runtime with JavaScript on **GraalJS** (the mod's name comes from Mozilla Rhino, its first engine). In-game computers
-and turtles are programmed in JS/TypeScript with a Node.js-flavoured API and a Linux-inspired ROM (bios → os → bash).
-Compatibility with the old Lua API is **not** a goal of the core runtime.
+**CC: Polyglot** is a fork of CC: Tweaked (Minecraft 1.21.x, Forge/NeoForge + Fabric) that replaces the Lua/Cobalt
+runtime with JavaScript on **GraalJS** (the name says where it is going: several languages, Lua on Cobalt in Phase 20).
+In-game computers and turtles are programmed in JS/TypeScript with a Node.js-flavoured API and a Linux-inspired ROM
+(bios → os → bash). Compatibility with the old Lua API is **not** a goal of the core runtime.
 
-**Names (#76):** mod id `cc_rhino` (display name "CC: Rhino", version `0.1.0`), Java packages
-`dev.averagewebdev.ccrhino.*` (API: `dev.averagewebdev.ccrhino.api`, entry points `CCRhino` / `CCRhinoAPI`), Maven group
-`dev.averagewebdev.ccrhino`, jars `cc-rhino-<mc>-<project>`. Every id is `cc_rhino:…`; the command is `/ccrhino`,
-the save folder `<world>/cc_rhino/`, the configs `cc_rhino-server.toml` / `cc_rhino-client.toml`. Nothing is shared
-with CC: Tweaked (mod id `computercraft`, packages `dan200.computercraft`), so both run in one instance; there is no
-world migration from CC: Tweaked. `process.platform` stays `'computercraft'`.
+**Names (#76, renamed from CC: Rhino in 19.0a):** mod id `cc_polyglot` (display name "CC: Polyglot", version `0.1.0`),
+Java packages `dev.averagewebdev.ccpolyglot.*` (API: `dev.averagewebdev.ccpolyglot.api`, entry points `CCPolyglot` /
+`CCPolyglotAPI`), Maven group `dev.averagewebdev.ccpolyglot`, jars `cc-polyglot-<mc>-<project>`. Every id is
+`cc_polyglot:…`; the command is `/ccpolyglot`, the save folder `<world>/cc_polyglot/`, the configs
+`cc_polyglot-server.toml` / `cc_polyglot-client.toml`. Nothing is shared with CC: Tweaked (mod id `computercraft`,
+packages `dan200.computercraft`), so both run in one instance; there is no world migration from CC: Tweaked.
+`process.platform` stays `'computercraft'`.
 
 - Branch: `master` (the default branch) · GitHub: `average-web-dev/CC-Rhino` (fork of `cc-tweaked/CC-Tweaked`)
 - Always pass `--repo average-web-dev/CC-Rhino` to `gh` — never open issues/PRs against upstream.
@@ -43,7 +44,7 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node �
 ```sh
 ./gradlew :core:compileJava                      # core engine + APIs
 ./gradlew :core:test                             # all core tests
-./gradlew :core:test --tests "dev.averagewebdev.ccrhino.core.engine.*"   # JS engine tests
+./gradlew :core:test --tests "dev.averagewebdev.ccpolyglot.core.engine.*"   # JS engine tests
 ./gradlew :core:processResources                 # transpiles src/ts → build/generated/js (transpileTypeScript)
 ./gradlew :common:generateTsTypes                # .d.ts from @ScriptFunction javadoc → common/build/tsTypes
 ./gradlew :common:compileJava                    # turtles, peripherals, shared MC code
@@ -53,20 +54,20 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node �
 ```
 
 Developing the bios / ROM in game: the `client` / `server` run configurations (Fabric and Forge) set
-`-Dcc-rhino.rom-dir=projects/core/build/generated`, the directory holding the build in `js/`
+`-Dcc-polyglot.rom-dir=projects/core/build/generated`, the directory holding the build in `js/`
 (`IMachine.Factory.romDirectory()`), so `ComputerExecutor` loads `js/bios.js` and mounts `/rom` from `js/rom` (a
-`FileMount`, read on every boot) instead of the mod's resources (`data/cc_rhino/js/`). Keep
+`FileMount`, read on every boot) instead of the mod's resources (`data/cc_polyglot/js/`). Keep
 `./gradlew :core:transpileTypeScript --continuous` running and `reboot` the computer after a change; only Java changes
 need a restart. The gametest runs and the built jar use the resources.
 
 CI (`.github/workflows/main-ci.yml`) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
-and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulator are disabled (`TODO(rhino)`, #17);
+and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulator are disabled (`TODO(polyglot)`, #17);
 `:web:docWebsite` is not part of `assemble`.
 
 - Gradle builds and especially `runGametest` are memory-hungry. Agents build through **`tools/gradle-agent.sh`**
   (from another worktree: the main checkout's copy by absolute path) instead of `./gradlew`:
-  - It allows 2 builds at a time (`CC_RHINO_GRADLE_SLOTS`) and waits for 6 GiB of free memory
-    (`CC_RHINO_GRADLE_MIN_FREE_MIB`); earlyoom on the dev machine kills java processes first, the user's client
+  - It allows 2 builds at a time (`CC_POLYGLOT_GRADLE_SLOTS`) and waits for 6 GiB of free memory
+    (`CC_POLYGLOT_GRADLE_MIN_FREE_MIB`); earlyoom on the dev machine kills java processes first, the user's client
     included.
   - `--exclusive` for `runGametest*`, `runClient` / `runServer` and `check` / `build`.
   - It always passes `--no-daemon`. **Never** run `./gradlew --stop`: it stops every Gradle daemon of the user,
@@ -102,8 +103,8 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
     native ES modules, modern syntax, no lowering, no runtime helpers; it refuses `module` / `exports` in an ES module.
     A file with TypeScript's `import = require` / `export =` becomes CommonJS (Babel's helpers inlined).
   - Source maps map straight to the `.ts` files; output paths follow `outDir` / `rootDir` like tsc's;
-    `noEmitOnError` is honoured. `ccRhino.engine: "rhino"` and `ccRhino.graaljsOutDir` fail the build.
-  - Outputs: the ROM `build/generated/js` → jar `data/cc_rhino/js/`, the engine fixtures `testJs` → test resources
+    `noEmitOnError` is honoured. A tsconfig that still has the old key `ccRhino` fails the build.
+  - Outputs: the ROM `build/generated/js` → jar `data/cc_polyglot/js/`, the engine fixtures `testJs` → test resources
     `ts-fixtures/`, the gametest programs `common/build/generated/testModJs`.
   - `GraalJSFeatureTest` pins GraalJS's native features and runs the compiled `features/` fixtures (checking nothing
     was lowered); `GraalJSRomTest` loads every ROM module.
@@ -125,7 +126,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   - **Rule (user):** ROM, OS, programs and test sources export with ES syntax only (`export function`,
     `export const`, `export { … }`; one-object modules `export { x as 'module.exports' }`), never
     `module.exports = …` / `exports.x = …` / `export =`. Where the tsconfig has
-    `"ccRhino": { "esModuleSyntaxOnly": true }` (ROM, core tests, gametest programs; not inherited through
+    `"ccPolyglot": { "esModuleSyntaxOnly": true }` (ROM, core tests, gametest programs; not inherited through
     `extends`), `compile-ts.mjs` enforces it. JS written as text (programs a test puts on disk to check CommonJS
     support) is exempt; user projects may still use the CommonJS forms.
   - ROM tests import ROM internals with plain `require('/rom/lib/…')` (an `import` would pull the ROM source into the
@@ -158,7 +159,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 
 | Area | Path |
 |---|---|
-| Kernel: per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-rhino.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
+| Kernel: per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-polyglot.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), `MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
 | GraalJS runtime: a context per process on a virtual thread from one shared `Engine`; a language-neutral host (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, watchdog, heap guard: no polyglot types) and the JS binding (`GraalJSBinding`, `GraalBridge`, `GraalValues`, `runtime.js`); the computer thread lends its slot (gate + quiescence); host bridge, values, sandbox options, per-process loop, `internal/kernel` (`spawn` / `waitpid` / `setOutput`), watchdog, heap guard; the JS runtime (`require`, `process`, timers); packaging (`GraalJSLoader`, option C) | `core/engine/graal/` (`GraalJSMachine`, `GraalProcess`, `GuestRuntime`, `NativeError`, `GraalJSBinding`, `GraalBridge`, `GraalValues`, `GraalEngine`, `GraalKernelModule`, `GraalWatchdog`, `HeapGuard`; ES modules: `ModuleFileSystem`, `ModulePath`, `ModuleFormat`, `ModuleSources`; `RomCache`: what the loader learnt about the ROM's files, shared per ROM mount), resource `core/engine/graal/runtime.js`, `core/engine/GraalJSLoader.java`; tests `engine/GraalJSProcessTest`, `GraalJSSandboxTest`, `graal/HeapGuardTest`, `graal/GraalJSMachineTest`, `graal/ModuleFileSystemTest`, `graal/GraalJSModulesTest`, gametest `GraalJS_Test` (`runGametest`); process limit `CoreConfig.maxProcesses` |
 | Event loop of a process (tasks, timers, immediates, microtasks, blocking host calls) | `core/engine/graal/GraalProcess.java` (loop, park, tasks), `GraalJSMachine.java` (routing events, quiescence), `runtime.js` (JS side) |
 | Node timers (`setTimeout` & co., #45): `internal/loop` (GraalJS `runtime.js` over `GraalProcess` timers), ROM `timers` / `timers/promises` | `core/engine/graal/runtime.js`, `GraalProcess.java`, `MachineTimers.java` (tick clock, `computer/Environment`), `src/ts/rom/lib/timers.ts`, `timers/promises.ts`; types `src/ts/types/timers.d.ts` |
@@ -168,18 +169,18 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | `require()` resolver + module cache (`require.uncached`, `require.resolve`), ES module loader | `core/engine/graal/GraalJSBinding.java`, `runtime.js`, `ModuleFileSystem.java`, `JSModules.java` (ROM core modules, hardware gate) |
 | Java ⇄ JS value conversion (records, cycle-safe tables, `ArrayTable` / `JSTable`, binary data ⇄ `Uint8Array`, structured clones between processes) | `core/engine/graal/GraalValues.java` |
 | Wrapping returned Java objects with script methods (handles, dynamic objects), Java method → JS function, the `/promises` flavours, native errors | `core/engine/graal/GraalBridge.java`, `NativeError.java` |
-| Resource limits: the same `CoreConfig` limits as context options (`GraalEngine.newContext`; buffers in bytes, also resizable / shared), call depth = the thread stack (`-Xss`), watchdog (`GraalWatchdog`), heap guard, `max_processes`; tests `GraalJSResourceLimitTest`, `GraalJSProcessTest`, `graal/GraalJSMachineTest`. Packaging: `:core` only compiles against GraalJS, the mod jars carry it as resources for `GraalJSLoader` on Forge and Fabric (`buildSrc/.../cc-tweaked.graaljs-bundle.gradle.kts`, `-PgraaljsIsolated=false` = jar-in-jar). Guides `doc/guides/performance.md` (servers), `fast_programs.md` (programs) | `core/engine/graal/GraalEngine.java`, `GraalWatchdog.java`, `HeapGuard.java`, `core/engine/GraalJSLoader.java`, benchmarks `graal/GraalJSStartBenchmark` and `computer/ProgramStartBenchmark` (a program typed into bash): `CC_RHINO_BENCHMARK=1`, measure with `-PnoCoverage` (no coverage agent) and `--rerun` |
+| Resource limits: the same `CoreConfig` limits as context options (`GraalEngine.newContext`; buffers in bytes, also resizable / shared), call depth = the thread stack (`-Xss`), watchdog (`GraalWatchdog`), heap guard, `max_processes`; tests `GraalJSResourceLimitTest`, `GraalJSProcessTest`, `graal/GraalJSMachineTest`. Packaging: `:core` only compiles against GraalJS, the mod jars carry it as resources for `GraalJSLoader` on Forge and Fabric (`buildSrc/.../cc-tweaked.graaljs-bundle.gradle.kts`, `-PgraaljsIsolated=false` = jar-in-jar). Guides `doc/guides/performance.md` (servers), `fast_programs.md` (programs) | `core/engine/graal/GraalEngine.java`, `GraalWatchdog.java`, `HeapGuard.java`, `core/engine/GraalJSLoader.java`, benchmarks `graal/GraalJSStartBenchmark` and `computer/ProgramStartBenchmark` (a program typed into bash): `CC_POLYGLOT_BENCHMARK=1`, measure with `-PnoCoverage` (no coverage agent) and `--rerun` |
 | Node-style stdio: `process`, `console`, `util`, `readline` (+`/promises`), `tty` streams, `term` (Term), job control | `projects/core/src/ts/rom/lib/` (`tty.ts`, `term.ts`, `internal/tty.ts`, `internal/keys.ts`, `internal/globals.ts`, `internal/emitter.ts`); types in `src/ts/types/{process,console,util,readline,tty,term}.d.ts` |
 | ROM helpers: Node-style errors and argument validators (internal), escape sequences (`CSI`), `geometry` (`Point`, `Vector`), `color` (`Color`) | `rom/lib/internal/errors.ts`, `internal/validators.ts`, `internal/csi.ts`, `rom/lib/geometry.ts`, `rom/lib/color.ts`; types `src/ts/types/{geometry,color}.d.ts` |
 | Native TTYs: pipes, line discipline, terminal emulator, input encoder, screen consoles; `internal/pty`, `screen` modules | `core/tty/` (`Pipe`, `LineDiscipline`, `Tty`, `TerminalEmulator`, `InputEncoder`, `Screen`), `core/apis/tty/`, monitor: `common/.../peripheral/monitor/ServerMonitor.java` |
 | Event bus (`system.on/once/off/emit` over `internal/events`, native-name registry) | `core/engine/graal/runtime.js` (`internal/events`, `emit`), `GraalJSMachine.java` (routing, clones per process), core-api `scripting/Events.java`, `src/ts/rom/lib/system.ts`; types `src/ts/types/internal_events.d.ts` |
 | Module layout (#62): `internal/<name>` natives, ROM wrappers, ROM core modules, hardware gate | `core/engine/graal/GraalJSBinding.java` (registration), `JSModules.java` (`ROM_CORE_MODULES`, `HARDWARE_MODULES`), `src/ts/rom/lib/{fs,redstone,rs,screen,async,turtle,pocket,commands}.ts` (+ `/promises`), `events.ts`, `os.ts`, `path.ts`; tests `src/test/ts/stdio/{modules,exports}.ts` |
-| Core APIs (`internal/fs`, `internal/system`, `internal/http`, `internal/peripheral`, `internal/redstone`, `internal/screen`) | `projects/core/src/main/java/dev/averagewebdev/ccrhino/core/apis/` |
+| Core APIs (`internal/fs`, `internal/system`, `internal/http`, `internal/peripheral`, `internal/redstone`, `internal/screen`) | `projects/core/src/main/java/dev/averagewebdev/ccpolyglot/core/apis/` |
 | Native codecs (#66): `internal/codec` — UTF-8 (WHATWG decoder, streaming), Latin-1 / windows-1252, base64 (`atob` forgiving + ES2026 `fromBase64` modes), hex, DFPWM `Encoder`/`Decoder` (state per stream, bit-compatible with the speaker); non-blocking, types hand-written | `core/apis/CodecAPI.java`, pure Java in `core/codec/` (`Utf8`, `Utf8Decoder`, `SingleByte`, `Base64`, `Hex`, `Dfpwm`), types `src/ts/types/codec.d.ts`; tests `core/codec/*Test`, `CodecAPITest` |
 | Device programs (M6): `/rom/bin/turtle` (`go turn refuel tunnel excavate stripmine craft dance`; stripmine's logic in `rom/lib/internal/stripmine/`, tested against a simulated world in `src/test/ts/stdio/stripmine.ts`), `/rom/bin/command` (`commands exec`), `equip` / `unequip` (turtle + pocket), `eject` / `umount`; device directories on `PATH` only on that device (`rom/os/index.ts`); energy helpers `absorbUntil` & co. in `turtle` | `src/ts/rom/bin/{turtle,command}/`, `rom/bin/{equip,unequip}.ts`, `rom/os/bin/{eject,umount}.ts`, `rom/lib/internal/{program,turtle_work,equip}.ts`, `rom/lib/turtle.ts`; tests `src/test/ts/stdio/devices.ts` (wrong device), gametests `Turtle_Programs_Test` / `Devices_Test` / `Pocket_Programs_Test` + `testMod/ts/computer/tests/*programs_test*`, `devices_test.*` |
 | Web-standard globals (M2, #67): encoding / base64 / hex, DOM events + abort, URL, structuredClone, fetch, WebSocket | `src/ts/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, installed lazily by `internal/globals.ts`; types `src/ts/types/web.d.ts`; tests `src/test/ts/stdio/{encoding,abort,url,structured-clone}.ts` (`StdioLibraryTest`) and `fetch.ts`, `websocket.ts`, `fetch-disabled.ts` against the Kotlin test server (`core/apis/http/HttpServer.kt`, `WebGlobalsHttpTest`) |
 | Devices (#61): ids (`DeviceIds`), one registry for direct and wired devices, `/dev`, ROM `peripheral`, OS registry, the bell | `core/apis/PeripheralAPI.java`, `core/filesystem/DevMount.java`, `common/.../shared/computer/core/DeviceIds.java` (`ServerComputer.deviceId`, `WiredModemLocalPeripheral`, `WiredModemPeripheral`, `MonitorBlockEntity.keepDeviceIds`, `shared/util/IDAssigner.java`, `{forge,fabric}/.../shared/platform/DeviceIdAttachment.java`; tests `DeviceIdsTest`, `IDAssignerTest`, gametest `Device_Ids_Test`), `src/ts/rom/lib/peripheral.ts`, `internal/devices.ts`, `rom/os/index.ts`; types `src/ts/types/peripheral.d.ts` |
-| Scripting API for addon mods (`@ScriptFunction`, `MethodResult`, `Result`, `TaskCompletion`) | `projects/core-api/src/main/java/dev/averagewebdev/ccrhino/api/scripting/` |
+| Scripting API for addon mods (`@ScriptFunction`, `MethodResult`, `Result`, `TaskCompletion`) | `projects/core-api/src/main/java/dev/averagewebdev/ccpolyglot/api/scripting/` |
 | Turtle API + command queue (entries per process, dropped when it ends) | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` (`QueueWatcher`), `TurtleCommandQueueEntry` |
 | Facing and compass (#93): `turtle.getFacing()` / `pocket.getFacing()` (yaw / pitch) only with a compass or a wireless modem equipped (`ERR_NO_COMPASS` otherwise; both modem recipes contain a compass); the compass upgrade (turtle sides, pocket back; recovery compass pocket only) is the `compass` peripheral with `getTarget()` | `common/.../shared/peripheral/compass/CompassPeripheral.java`, `turtle/upgrades/TurtleCompass.java`, `pocket/peripherals/PocketCompass.java`, `pocket/apis/PocketAPI.java`, `pocket/core/PocketHolder.java` (`yaw` / `pitch`); gametests `Turtle_Test.Facing_needs_compass` / `Compass_target`, `Pocket_Computer_Test.Facing_on_lectern` |
 | Turtle energy (FE / Tech Reborn Energy) | `forge|fabric/.../shared/turtle/TurtleEnergyStorage.java`, `TurtleBrain.pushEnergy` |
@@ -193,14 +194,14 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Program state (#95): `storage` (+ `/promises`) — values replaced atomically (`.<file>.tmp` + rename, fallback on load), journals (append-only lines, cut back once 25 % over `limit`), lock files (pid + start time, free once the process ended); relative names under `/var/lib`. Both flavours share generator-based operations (`runSync` / `runAsync`). Used by `config`, `internal/history` (`~/.bash_history`, `~/.js_history`), `stripmine`'s store | `src/ts/rom/lib/storage.ts`, `storage/promises.ts`, `rom/lib/internal/storage.ts`; types `src/ts/types/storage.d.ts`; man `rom/man/lib/storage.md`; tests `src/test/ts/stdio/storage.ts` (`StdioLibraryTest.storage`: the files a restart between write and rename leaves, two processes) |
 | Config (#69): `config.define(name, schema)` → typed, validated values with defaults in `/etc/<name>.json`, `config_change` event on the bus; the `config` program | `src/ts/rom/lib/config.ts`, `rom/os/bin/config.ts`; types `src/ts/types/config.d.ts`; keys of the ROM are defined in `rom/lib/internal/shell/settings.ts` (`bash.*`, `motd.*`), `rom/bin/edit.ts`; tests `src/test/ts/stdio/config.ts` |
 | Shell (M7, #72 / #59): command language (lexer/parser, aliases, expansion, globs), pipelines / redirects / lists, job table and job control, builtins, Tab completion | `src/ts/rom/bin/bash.ts`, `rom/lib/internal/shell/` (`syntax.ts`, `expand.ts`, `shell.ts`, `builtins.ts`, `metadata.ts`, `settings.ts`, `motd.ts`), `internal/tty.ts` (`waitForeground(group)`, `continueForeground` / `continueBackground`, `Job.background`), `internal/stream.ts` (`PipeWriteStream.onBrokenPipe` → SIGPIPE); tests `StdioShellLanguageTest`, `StdioShellTest` |
-| Program metadata (#79): `util.defineCommand` / `parseArgs`, completion kinds, the build-time manifest `/rom/commands.json` | `rom/lib/internal/util/{command,parse_args}.ts`, `rom/lib/internal/completion.ts`, `src/build/compile-ts.mjs` (`ccRhino.commandManifest`, `ccRhino.assets`), `rom/lib/internal/shell/metadata.ts`; types `src/ts/types/util.d.ts`; tests `src/test/ts/stdio/command.ts` |
+| Program metadata (#79): `util.defineCommand` / `parseArgs`, completion kinds, the build-time manifest `/rom/commands.json` | `rom/lib/internal/util/{command,parse_args}.ts`, `rom/lib/internal/completion.ts`, `src/build/compile-ts.mjs` (`ccPolyglot.commandManifest`, `ccPolyglot.assets`), `rom/lib/internal/shell/metadata.ts`; types `src/ts/types/util.d.ts`; tests `src/test/ts/stdio/command.ts` |
 | Help: `man` (pager `internal/pager.ts`), man pages (`src/ts/rom/man/<program>.md`, `man/lib/<module>.md`), `motd` (`rom/motd.txt`), `import` | `src/ts/rom/os/bin/{man,motd,import}.ts`, `src/ts/rom/man/`; REUSE annotation in `REUSE.toml` |
 | Linux basics (M8, #73): `touch less more head tail wc grep sort uniq tee df du find which sleep date env`; input helpers (`eachLine`, `readText`, `fileError`, `humanSize`, `numericArgs`), pager (`page`, `more`) | `src/ts/rom/os/bin/`, `rom/lib/internal/{program,pager}.ts`; tests `src/test/ts/stdio/coreutils.ts` (`StdioLibraryTest.coreutils`), `StdioCoreutilsTest` (TerminalHarness), gametest `devices_test.eject_umount` (`df` with a disk) |
 | ROM (TypeScript, transpiled to `/rom`, bios to `bios.js`) | `projects/core/src/ts/` (`bios.ts`, `rom/os`, `rom/bin`, `rom/os/bin`, `rom/lib`, `types/`) |
 | Legacy Lua ROM (removed in #76; reference only) | Git tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`) |
-| Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/computer/ComputerBootstrap.java` |
+| Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/ComputerBootstrap.java` |
 | Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
-| Engine unit tests (`GraalJSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/` |
+| Engine unit tests (`GraalJSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/engine/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint,clock}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based cells, `pixel*` methods take 0-based pixels) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
 | Audio (M9, #74): `Audio` (HTML media element, global, lazy), `audio` / `audio/promises` (notes, sounds, `speakers`), `audio/dfpwm` (streaming `Encoder` / `Decoder` over `internal/codec`), programs `speaker` / `dj` | `src/ts/rom/lib/internal/audio.ts` (player: feeding with back-pressure from `speaker_audio_empty`, sessions, keep-alive + owner-dead stop), `internal/audio_track.ts` (DFPWM / WAV tracks, magic-byte rejection), `rom/lib/audio.ts`, `audio/promises.ts`, `audio/dfpwm.ts`, `rom/os/bin/{speaker,dj}.ts`; types `src/ts/types/audio.d.ts`; tests `src/test/ts/stdio/audio.ts` (`StdioLibraryTest.audio`, fakes `FakeSpeaker` / `FakeDrive`), `StdioAudioTest` (TerminalHarness: Ctrl+C, detach), gametests `Audio_Test` + `testMod/ts/computer/tests/audio_test.*` |
@@ -237,8 +238,8 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
   the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`, `killGroup`, `foreground`, …; types
   `kernel.d.ts`).
 - **Engine choice:** GraalJS is the only engine (`MachineEngines`). A computer's stored choice (`computers.json`,
-  `ComputerEnvironment.engine()`; `/ccrhino engine`, the `engine` program, `system.setEngine`) or the server's
-  `default_engine` (overridden by `-Dcc-rhino.engine`) may still say `rhino`: that logs a warning and boots GraalJS;
+  `ComputerEnvironment.engine()`; `/ccpolyglot engine`, the `engine` program, `system.setEngine`) or the server's
+  `default_engine` (overridden by `-Dcc-polyglot.engine`) may still say `rhino`: that logs a warning and boots GraalJS;
   `setEngine('rhino')` throws.
 - **Rights** are checked in Java for the **calling process** (`Kernel.caller()`; `IAPIEnvironment.callingProcess()`
   for core APIs), failing with `EPERM`: `internal/kernel`'s setters, `start` / `exit` / `catchSignal` only for the

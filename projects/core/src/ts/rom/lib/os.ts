@@ -6,7 +6,7 @@
 //
 //   os.hostname()        the hostname: /etc/hostname, else the label, else "computer-<id>"
 //   os.uptime()          seconds since the computer started
-//   os.type() / os.release() / os.version()   "CC: Rhino", the mod version, the full host string
+//   os.type() / os.release() / os.version()   "CC: Polyglot", the mod version, the full host string
 //   os.platform()        "computercraft" (process.platform)
 //   os.EOL, os.homedir(), os.tmpdir(), os.constants.signals
 //
@@ -39,12 +39,12 @@ export function platform(): 'computercraft' {
 
 /** The operating system's name (as `uname -s`). */
 export function type(): string {
-    return 'CC: Rhino';
+    return 'CC: Polyglot';
 }
 
 /** The operating system's release: the mod version (`''` if the host does not say). */
 export function release(): string {
-    return /^CC: Rhino (\S+)/.exec(system.getHost())?.[1] ?? '';
+    return /^CC: Polyglot (\S+)/.exec(system.getHost())?.[1] ?? '';
 }
 
 /** The full version string of the host (`system.getHost()`: mod and Minecraft version). */

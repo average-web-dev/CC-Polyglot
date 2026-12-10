@@ -20,10 +20,10 @@
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
-// tsconfig opts out of them with a top-level `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
-// the option is not inherited through `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
+// tsconfig opts out of them with a top-level `"ccPolyglot": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
+// the option is not inherited through `extends`). `"ccPolyglot": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
 //
-// Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
+// Two more `ccPolyglot` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
 // (paths below `rootDir`) copies those files or directories unchanged to `outDir`.
 //
@@ -220,7 +220,7 @@ async function main() {
     const diagnostics = [...ts.getPreEmitDiagnostics(program)];
 
     // TypeScript's CommonJS module forms: rejected where the project asks for ES module syntax only.
-    if (config.raw?.ccRhino?.esModuleSyntaxOnly === true) {
+    if (config.raw?.ccPolyglot?.esModuleSyntaxOnly === true) {
         for (const file of sources) {
             for (const statement of file.statements) {
                 if (ts.isImportEqualsDeclaration(statement) && isCommonJsForm(ts, statement)) {
@@ -239,16 +239,16 @@ async function main() {
         }
     }
 
-    const ccRhino = config.raw?.ccRhino ?? {};
+    const ccPolyglot = config.raw?.ccPolyglot ?? {};
     /** @type {[string, string | Buffer][]} */
     const extraOutputs = [];
-    if (typeof ccRhino.commandManifest === "string") {
+    if (typeof ccPolyglot.commandManifest === "string") {
         const outDir = options.outDir ?? path.dirname(process.argv[projectIndex + 1]);
         const manifest = commandManifest(ts, program.getTypeChecker(),
             jobs.map((job) => ({ ...job, sourceFile: sourceFiles.get(job) })), outDir, diagnostics, error);
-        extraOutputs.push([path.join(outDir, ccRhino.commandManifest), JSON.stringify(manifest, null, 1) + "\n"]);
+        extraOutputs.push([path.join(outDir, ccPolyglot.commandManifest), JSON.stringify(manifest, null, 1) + "\n"]);
     }
-    if (Array.isArray(ccRhino.assets)) {
+    if (Array.isArray(ccPolyglot.assets)) {
         const rootDir = options.rootDir ?? path.dirname(process.argv[projectIndex + 1]);
         const outDir = options.outDir ?? rootDir;
         const copy = (from) => {
@@ -259,7 +259,7 @@ async function main() {
                 extraOutputs.push([path.join(outDir, path.relative(rootDir, from)), fs.readFileSync(from)]);
             }
         };
-        for (const asset of ccRhino.assets) copy(path.join(rootDir, asset));
+        for (const asset of ccPolyglot.assets) copy(path.join(rootDir, asset));
     }
 
     const result = await babelResult;
@@ -274,7 +274,7 @@ async function main() {
             fs.writeFileSync(fileName, text);
         }
         // Data files that belong to the program (the ROM's service units) are copied as they are.
-        if (config.raw?.ccRhino?.copyJson === true && options.outDir && options.rootDir) {
+        if (config.raw?.ccPolyglot?.copyJson === true && options.outDir && options.rootDir) {
             copyJson(options.rootDir, options.outDir);
         }
     }
@@ -282,9 +282,8 @@ async function main() {
 }
 
 /**
- * Fails on `ccRhino` options of Rhino's build, which was removed in Phase 18.7d: `engine: "rhino"` and
- * `graaljsOutDir`. `engine: "graaljs"` is the only build there is, so it is accepted. Read from the tsconfig itself, as
- * the options are not inherited through `extends`.
+ * Fails on the key `ccRhino`, which became `ccPolyglot` when the mod was renamed (Phase 19.0a). Read from the tsconfig
+ * itself, as the options are not inherited through `extends`.
  */
 function checkRemovedOptions(tsconfigPath) {
     let raw;
@@ -294,13 +293,8 @@ function checkRemovedOptions(tsconfigPath) {
         // tsc reports an unreadable tsconfig itself.
         return;
     }
-    const ccRhino = raw?.ccRhino ?? {};
-    const removed = [];
-    if (ccRhino.engine !== undefined && ccRhino.engine !== "graaljs") removed.push(`engine: ${JSON.stringify(ccRhino.engine)}`);
-    if (ccRhino.graaljsOutDir !== undefined) removed.push("graaljsOutDir");
-    if (removed.length > 0) {
-        process.stderr.write(`${tsconfigPath}: ccRhino.${removed.join(", ccRhino.")}: Rhino's build was removed ` +
-            "(Phase 18.7d); every project is built for GraalJS into outDir. Drop the option.\n");
+    if (raw?.ccRhino !== undefined) {
+        process.stderr.write(`${tsconfigPath}: the option ccRhino was renamed to ccPolyglot.\n`);
         process.exit(1);
     }
 }

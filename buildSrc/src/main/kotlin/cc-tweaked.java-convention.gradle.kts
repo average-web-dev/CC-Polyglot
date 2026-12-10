@@ -24,10 +24,10 @@ plugins {
 val modVersion: String by extra
 val mcVersion: String by extra
 
-group = "dev.averagewebdev.ccrhino"
+group = "dev.averagewebdev.ccpolyglot"
 version = modVersion
 
-base.archivesName.convention("cc-rhino-$mcVersion-${project.name}")
+base.archivesName.convention("cc-polyglot-$mcVersion-${project.name}")
 
 java {
     toolchain { languageVersion = CCTweakedPlugin.JDK_VERSION }
@@ -117,10 +117,10 @@ sourceSets.all {
             check("NullAway", CheckSeverity.ERROR)
             option(
                 "NullAway:AnnotatedPackages",
-                listOf("dev.averagewebdev.ccrhino", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
+                listOf("dev.averagewebdev.ccpolyglot", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
             )
             option("NullAway:ExcludedFieldAnnotations", listOf("org.spongepowered.asm.mixin.Shadow").joinToString(","))
-            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccrhino.core.util.Nullability.assertNonNull")
+            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccpolyglot.core.util.Nullability.assertNonNull")
             option("NullAway:CheckOptionalEmptiness")
             option("NullAway:AcknowledgeRestrictiveAnnotations")
 
@@ -154,10 +154,10 @@ tasks.withType(AbstractArchiveTask::class.java).configureEach {
 tasks.jar {
     manifest {
         attributes(
-            "Specification-Title" to "cc_rhino",
+            "Specification-Title" to "cc_polyglot",
             "Specification-Vendor" to "average-web-dev",
             "Specification-Version" to "1",
-            "Implementation-Title" to "cc-rhino-${project.name}",
+            "Implementation-Title" to "cc-polyglot-${project.name}",
             "Implementation-Version" to modVersion,
             "Implementation-Vendor" to "average-web-dev",
         )

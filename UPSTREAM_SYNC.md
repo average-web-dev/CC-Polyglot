@@ -1,7 +1,7 @@
-# Upstream sync (CC: Tweaked → CC: Rhino)
+# Upstream sync (CC: Tweaked → CC: Polyglot)
 
 What we take over from upstream [`cc-tweaked/CC-Tweaked`](https://github.com/cc-tweaked/CC-Tweaked) and what we leave.
-We do not merge upstream: our packages (`dev.averagewebdev.ccrhino`), mod id, runtime (JavaScript on GraalJS instead of Cobalt/Lua) and
+We do not merge upstream: our packages (`dev.averagewebdev.ccpolyglot`), mod id, runtime (JavaScript on GraalJS instead of Cobalt/Lua) and
 build differ too much. Fixes are ported commit by commit, from the **1.21 form** of each change (a `mc-1.20.x` commit
 merged forward often looks different on `mc-1.21.x`).
 
@@ -21,7 +21,7 @@ git fetch https://github.com/cc-tweaked/CC-Tweaked.git \
 git log --no-merges d81f7c8ce..refs/upstream/mc-1.21.x
 git log --no-merges refs/upstream/mc-1.21.x..refs/upstream/mc-1.20.x
 # the 1.21 form of a change, rewritten to our packages:
-git diff 95d4b99b1 refs/upstream/mc-1.21.x -- <dan200 paths> | sed 's#dan200/computercraft#dev/averagewebdev/ccrhino#g; s#dan200\.computercraft#dev.averagewebdev.ccrhino#g'
+git diff 95d4b99b1 refs/upstream/mc-1.21.x -- <dan200 paths> | sed 's#dan200/computercraft#dev/averagewebdev/ccpolyglot#g; s#dan200\.computercraft#dev.averagewebdev.ccpolyglot#g'
 ```
 
 No remote is added; the refs live under `refs/upstream/*`. Never push to or open issues against upstream.

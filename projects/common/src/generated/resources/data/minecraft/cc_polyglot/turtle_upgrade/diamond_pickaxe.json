@@ -1,0 +1,5 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_pickaxe.adjective"},
+  "item": "minecraft:diamond_pickaxe"
+}

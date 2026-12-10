@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_drive": {
+      "conditions": {"items": [{"items": "cc_polyglot:disk_drive"}]},
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {"conditions": {"recipe": "cc_polyglot:disk_15"}, "trigger": "minecraft:recipe_unlocked"}
+  },
+  "requirements": [["has_the_recipe", "has_drive"]],
+  "rewards": {"recipes": ["cc_polyglot:disk_15"]}
+}

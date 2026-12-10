@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [{"condition": "minecraft:survives_explosion"}],
+      "entries": [{"type": "minecraft:item", "name": "cc_polyglot:wired_modem_full"}],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "cc_polyglot:blocks/wired_modem_full"
+}

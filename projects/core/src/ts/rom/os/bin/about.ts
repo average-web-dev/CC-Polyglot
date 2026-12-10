@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// about — the version of CC: Rhino and Minecraft, and where the project lives.
+// about — the version of CC: Polyglot and Minecraft, and where the project lives.
 
 import system from 'system';
 import util from 'util';
 
 export const command = util.defineCommand({
     name: 'about',
-    description: 'Print the version of CC: Rhino and Minecraft, and where the project lives.',
+    description: 'Print the version of CC: Polyglot and Minecraft, and where the project lives.',
 });
 
 export function main(argv: string[]): void {

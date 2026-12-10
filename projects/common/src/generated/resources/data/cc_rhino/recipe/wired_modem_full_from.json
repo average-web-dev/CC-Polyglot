@@ -1,6 +1,0 @@
-{
-  "type": "minecraft:crafting_shapeless",
-  "category": "redstone",
-  "ingredients": [{"item": "cc_rhino:wired_modem"}],
-  "result": {"count": 1, "id": "cc_rhino:wired_modem_full"}
-}

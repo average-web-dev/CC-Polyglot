@@ -1,0 +1,9 @@
+{
+  "parent": "cc_polyglot:block/computer_on",
+  "textures": {
+    "cursor": "cc_polyglot:block/computer_on",
+    "front": "cc_polyglot:block/computer_advanced_front",
+    "side": "cc_polyglot:block/computer_advanced_side",
+    "top": "cc_polyglot:block/computer_advanced_top"
+  }
+}

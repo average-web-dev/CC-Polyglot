@@ -18,7 +18,7 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
 ## Tool durability
 
 Equipped tools do not wear out by default. A server can change that with `tool_durability` in the `[turtle]`
-section of `cc_rhino-server.toml` (`never`, `when_enchanted`, `always`); a tool upgrade defined by a datapack may set
+section of `cc_polyglot-server.toml` (`never`, `when_enchanted`, `always`); a tool upgrade defined by a datapack may set
 its own `consumeDurability`. Then digging and attacking wear the tool as in a player's hand, `getEquippedLeft()` /
 `getEquippedRight()` report `damage` and `maxDamage`, and a tool that breaks is removed from the turtle and queues
 `turtle_tool_broken` with the side (`'left'` / `'right'`) and the tool's item id:

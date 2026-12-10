@@ -13,9 +13,9 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
     # Generated/data files are CC0.
     "gradle/gradle-daemon-jvm.properties",
-    "projects/common/src/main/resources/assets/cc_rhino/sounds.json",
-    "projects/common/src/main/resources/assets/cc_rhino/sounds/empty.ogg",
-    "projects/common/src/testMod/resources/data/cctest/cc_rhino/turtle_upgrade/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/sounds.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/sounds/empty.ogg",
+    "projects/common/src/testMod/resources/data/cctest/cc_polyglot/turtle_upgrade/**",
     "projects/common/src/testMod/resources/data/cctest/structures/**",
     "projects/*/src/generated/**",
     "projects/web/src/htmlTransform/export/index.json",
@@ -37,7 +37,7 @@ path = [
     "package-lock.json",
     "projects/*/src/*/resources/*.mixins.json",
     "projects/fabric/src/*/resources/fabric.mod.json",
-    "projects/common/src/main/resources/assets/minecraft/shaders/core/cc_rhino/monitor_tbo.json",
+    "projects/common/src/main/resources/assets/minecraft/shaders/core/cc_polyglot/monitor_tbo.json",
     "projects/common/src/testMod/resources/pack.mcmeta",
     "projects/web/src/frontend/mount/.settings",
     "projects/web/src/frontend/mount/example.nfp",
@@ -53,12 +53,12 @@ SPDX-License-Identifier = "LicenseRef-CCPL"
 path = [
     "doc/logo.png",
     "doc/logo-darkmode.png",
-    "projects/common/src/main/resources/assets/cc_rhino/models/**",
-    "projects/common/src/main/resources/assets/cc_rhino/textures/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/models/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/**",
     "projects/common/src/main/resources/pack.mcmeta",
     "projects/common/src/main/resources/pack.png",
-    "projects/core/src/main/resources/assets/cc_rhino/textures/gui/term_font.png",
-    "projects/web/src/htmlTransform/export/items/cc_rhino/**",
+    "projects/core/src/main/resources/assets/cc_polyglot/textures/gui/term_font.png",
+    "projects/web/src/htmlTransform/export/items/cc_polyglot/**",
 ]
 
 [[annotations]]
@@ -66,20 +66,20 @@ path = [
 SPDX-FileCopyrightText = "2017 The CC: Tweaked Developers"
 SPDX-License-Identifier = "LicenseRef-CCPL"
 path = [
-    "projects/common/src/main/resources/assets/cc_rhino/lang/cs_cz.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/ko_kr.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/pl_pl.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/pt_br.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/ru_ru.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/uk_ua.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/zh_cn.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/cs_cz.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/ko_kr.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/pl_pl.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/pt_br.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/ru_ru.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/uk_ua.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/zh_cn.json",
 ]
 
 [[annotations]]
 # Community-contributed language files
 SPDX-FileCopyrightText = "2017 The CC: Tweaked Developers"
 SPDX-License-Identifier = "MPL-2.0"
-path = "projects/common/src/main/resources/assets/cc_rhino/lang/**"
+path = "projects/common/src/main/resources/assets/cc_polyglot/lang/**"
 
 [[annotations]]
 path = ["gradle/wrapper/**"]

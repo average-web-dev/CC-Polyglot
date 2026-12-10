@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/orientable",
-  "textures": {
-    "front": "cc_rhino:block/speaker_front",
-    "side": "cc_rhino:block/speaker_side",
-    "top": "cc_rhino:block/speaker_top"
-  }
-}

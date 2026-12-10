@@ -1,8 +1,8 @@
 package com.example.examplemod.peripheral;
 
 import com.example.examplemod.ExampleMod;
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.api.peripheral.GenericPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 
@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
  * A peripheral that adds a {@code getBurnTime} method to furnaces. This is used to demonstrate the usage of
  * {@link GenericPeripheral}.
  *
- * @see dev.averagewebdev.ccrhino.api.peripheral
+ * @see dev.averagewebdev.ccpolyglot.api.peripheral
  * @see BrewingStandPeripheral Using {@code IPeripheral}.
  */
 // @start region=body

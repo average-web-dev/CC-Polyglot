@@ -4,8 +4,8 @@ SPDX-FileCopyrightText: 2020 The CC: Tweaked Developers
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# Contributing to CC: Rhino
-CC: Rhino is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.
+# Contributing to CC: Polyglot
+CC: Polyglot is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.
 Please don't open pull requests for now, not even for open issues. Once things are more stable, contributions will be
 very welcome and suitable issues will be opened for them.
 
@@ -14,7 +14,7 @@ Until then, this document describes how to build and test the mod yourself.
 ## Table of Contents
  - [Reporting issues](#reporting-issues)
  - [Setting up a development environment](#setting-up-a-development-environment)
- - [Developing CC: Rhino](#developing-cc-rhino)
+ - [Developing CC: Polyglot](#developing-cc-polyglot)
  - [Writing documentation](#writing-documentation)
 
 ## Reporting issues
@@ -22,29 +22,29 @@ If you have a bug, suggestion, or other feedback, [file an issue][new-issue]. Wh
 templates - they provide a useful hint on what information to provide.
 
 ## Setting up a development environment
-In order to build CC: Rhino, you'll need to download the source code and then run it.
+In order to build CC: Polyglot, you'll need to download the source code and then run it.
 
  - Make sure you've got the following software installed:
    - Java Development Kit 25 (JDK). This can be downloaded from [Adoptium].
    - [Git](https://git-scm.com/).
    - [NodeJS 20 or later][node] (the ROM is written in TypeScript, type-checked with `tsc` and compiled with Babel).
 
- - Download CC: Rhino's source code:
+ - Download CC: Polyglot's source code:
    ```
    git clone https://github.com/average-web-dev/CC-Rhino.git
-   cd CC-Rhino
+   cd CC-Polyglot
    ```
 
- - Build CC: Rhino with `./gradlew build`. This will be very slow the first time it runs, as it needs to download a
+ - Build CC: Polyglot with `./gradlew build`. This will be very slow the first time it runs, as it needs to download a
    lot of dependencies (and decompile Minecraft several times). Subsequent runs should be much faster!
 
  - Running `./gradlew :forge:runClient` or `./gradlew :fabric:runClient` will start Minecraft under Forge and Fabric
    respectively.
 
-If you want to run CC: Rhino in a normal Minecraft instance, run `./gradlew assemble` and copy the `.jar` from
+If you want to run CC: Polyglot in a normal Minecraft instance, run `./gradlew assemble` and copy the `.jar` from
 `projects/forge/build/libs` (for Forge) or `projects/fabric/build/libs` (for Fabric).
 
-## Developing CC: Rhino
+## Developing CC: Polyglot
 Have a read of the following documents first:
 
  - [JS_MIGRATION.md](JS_MIGRATION.md): the migration plan from Lua to JavaScript: what is done, the open
@@ -71,17 +71,17 @@ export function main(args: string[], cwd: string): void { /* … */ }   // a pro
 ```
 
 ROM libraries have named exports only, so plain JS still gets the same object from `require('util')`. TypeScript's
-`import x = require()` / `export =` are rejected in the ROM and the tests (`"ccRhino": { "esModuleSyntaxOnly": true }`
+`import x = require()` / `export =` are rejected in the ROM and the tests (`"ccPolyglot": { "esModuleSyntaxOnly": true }`
 in their tsconfigs); `console` and `process` are the module value themselves (`module.exports = …`), as in Node.
 
 ### Testing
-CC: Rhino has several test suites, each designed to test something different:
+CC: Polyglot has several test suites, each designed to test something different:
 
  - The JavaScript engine (event loop, blocking calls, `require`, sandbox, resource limits, …) is tested by JUnit tests
-   in `projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/`.
+   in `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/engine/`.
 
  - The builtin APIs are tested by running a JavaScript program (`/test.js`) on a real computer through
-   `ComputerBootstrap` (`projects/core/src/test/java/dev/averagewebdev/ccrhino/core/computer/`). These don't rely on any
+   `ComputerBootstrap` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/`). These don't rely on any
    Minecraft code. Longer test programs, such as the ROM library tests run by `StdioLibraryTest`, are written in
    TypeScript under `projects/core/src/test/ts/` and compiled as part of the build.
 

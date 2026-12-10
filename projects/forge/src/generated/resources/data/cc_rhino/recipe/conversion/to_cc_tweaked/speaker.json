@@ -1,9 +1,0 @@
-{
-  "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "computercraft"}],
-  "type": "cc_rhino:conversion",
-  "category": "misc",
-  "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
-  "group": "cc_rhino:conversion",
-  "ingredients": [{"item": "cc_rhino:speaker"}],
-  "result": {"count": 1, "id": "computercraft:speaker"}
-}

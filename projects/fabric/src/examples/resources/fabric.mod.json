@@ -11,6 +11,6 @@
         ]
     },
     "depends": {
-        "cc_rhino": "*"
+        "cc_polyglot": "*"
     }
 }

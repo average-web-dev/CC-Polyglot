@@ -1,0 +1,8 @@
+{
+  "type": "cc_polyglot:transform_shaped",
+  "category": "redstone",
+  "function": [{"type": "cc_polyglot:copy_components", "from": {"item": "cc_polyglot:computer_normal"}}],
+  "key": {"#": {"tag": "c:ingots/gold"}, "C": {"item": "cc_polyglot:computer_normal"}},
+  "pattern": ["###", "#C#", "# #"],
+  "result": {"count": 1, "id": "cc_polyglot:computer_advanced"}
+}

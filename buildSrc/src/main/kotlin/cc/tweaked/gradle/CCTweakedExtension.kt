@@ -166,10 +166,10 @@ abstract class CCTweakedExtension(private val project: Project) {
             jacoco.applyTo(this)
 
             extensions.configure(JacocoTaskExtension::class.java) {
-                includes = listOf("dev.averagewebdev.ccrhino.*")
+                includes = listOf("dev.averagewebdev.ccpolyglot.*")
                 excludes = listOf(
-                    "dev.averagewebdev.ccrhino.mixin.*", // Exclude mixins, as they're not executed at runtime.
-                    "dev.averagewebdev.ccrhino.shared.Capabilities$*", // Exclude capability tokens, as Forge rewrites them.
+                    "dev.averagewebdev.ccpolyglot.mixin.*", // Exclude mixins, as they're not executed at runtime.
+                    "dev.averagewebdev.ccpolyglot.shared.Capabilities$*", // Exclude capability tokens, as Forge rewrites them.
                 )
             }
         }

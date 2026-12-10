@@ -4,6 +4,6 @@
         "outDir": "../../../build/generated/testModJs",
         "rootDir": "."
     },
-    "ccRhino": { "esModuleSyntaxOnly": true },
+    "ccPolyglot": { "esModuleSyntaxOnly": true },
     "include": [".", "../../../../core/src/ts/types", "../../../build/tsTypes"]
 }

@@ -1,7 +1,7 @@
 package com.example.examplemod.peripheral;
 
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  * A peripheral that adds a {@code getFuel()} method to brewing stands. This demonstrates the usage of
  * {@link IPeripheral}.
  *
- * @see dev.averagewebdev.ccrhino.api.peripheral
+ * @see dev.averagewebdev.ccpolyglot.api.peripheral
  * @see FurnacePeripheral Using {@code GenericPeripheral}.
  */
 // @start region=body

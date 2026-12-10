@@ -19,5 +19,5 @@ dependencies {
 }
 
 tasks.javadoc {
-    include("dev/averagewebdev/ccrhino/api/**/*.java")
+    include("dev/averagewebdev/ccpolyglot/api/**/*.java")
 }

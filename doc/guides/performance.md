@@ -71,7 +71,7 @@ the mod has to be rebuilt with a GraalJS at least that new; updates within a rel
 The engine logs one line when the first GraalJS computer starts:
 
 ```
-GraalJS engine 25.0.4 started in 30 ms (Truffle runtime: Oracle GraalVM) on Java 25.0.4+7-LTS-jvmci-b01 (Oracle GraalVM 25.0.4+7.1), class loader cc-rhino-graaljs
+GraalJS engine 25.0.4 started in 30 ms (Truffle runtime: Oracle GraalVM) on Java 25.0.4+7-LTS-jvmci-b01 (Oracle GraalVM 25.0.4+7.1), class loader cc-polyglot-graaljs
 ```
 
 Without a JIT a second line says why: an INFO on a stock JDK ("this JDK is not a GraalVM"), or a WARN naming both
@@ -88,9 +88,9 @@ To see the compiler at work, add `-Dpolyglot.engine.TraceCompilation=true`: hot 
 ## How the mod carries GraalJS
 
 The GraalJS jars (12 jars, about 67 MiB unpacked) are stored inside the mod jar as plain files under
-`META-INF/cc-rhino/graaljs/`. When the first GraalJS computer starts, the mod copies them to a new private directory in
+`META-INF/cc-polyglot/graaljs/`. When the first GraalJS computer starts, the mod copies them to a new private directory in
 the system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
-own (`cc-rhino-graaljs` in the log line above). This is the same on Fabric and
+own (`cc-polyglot-graaljs` in the log line above). This is the same on Fabric and
 NeoForge, and it means:
 
 - **One mod jar for every JDK.** On a GraalVM JDK the JDK's own Graal modules are used where they exist, the bundled
@@ -100,7 +100,7 @@ NeoForge, and it means:
   "GraalJS"): their copies stay on the loader's class path, ours stay in our class loader, so different versions can
   run side by side [A: not tested with a second mod]. On the class path only one copy of each jar is loaded, and
   Truffle requires all of its jars to have the same version.
-- Addons that depend on CC: Rhino's Maven artifacts do not get GraalJS on their class path.
+- Addons that depend on CC: Polyglot's Maven artifacts do not get GraalJS on their class path.
 
 Builds for special cases: `-PgraaljsIsolated=false` puts the jars on the class path (Fabric) or into module layers
 (NeoForge) as jar-in-jar again; on NeoForge such a jar does not start on a GraalVM JDK unless it is also built with
@@ -133,7 +133,7 @@ benchmark (25–36 MiB without) [A: no limit was hit at the default].
 ## Limits that protect the server
 
 Every process (a program run, the shell, a service) is a GraalJS context of its own. These limits apply per process;
-the config file is `cc_rhino-server.toml`.
+the config file is `cc_polyglot-server.toml`.
 
 | Limit | Config key (default) | On GraalJS |
 |---|---|---|
@@ -162,7 +162,7 @@ Benchmark harness (#83, Ryzen 9 5900X; median ms per iteration after warm-up; ve
 | heap per process with its prelude | 117 KiB | 117 KiB |
 | cold start: JVM → first result | 1 376 | 1 548 |
 
-In the mod (`GraalJSStartBenchmark` and `ProgramStartBenchmark`, `CC_RHINO_BENCHMARK=1`, stock JDK 25, interpreter
+In the mod (`GraalJSStartBenchmark` and `ProgramStartBenchmark`, `CC_POLYGLOT_BENCHMARK=1`, stock JDK 25, interpreter
 only): a process starts in about 2.5 ms without modules and retains about 100 KiB while alive; one that
 imports `path`, `events`, `util`, `os`, `config`, `term` & co. starts in 5.5–7 ms and retains about 300 KiB. A program
 typed into bash takes 6–8 ms from the shell to its end. Pass `-PnoCoverage` to Gradle when measuring: the coverage agent slows class

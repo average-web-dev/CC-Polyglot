@@ -4,9 +4,9 @@
 
 package cc.tweaked.standalone;
 
-import dev.averagewebdev.ccrhino.api.filesystem.Mount;
-import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
-import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
+import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
+import dev.averagewebdev.ccpolyglot.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,12 +29,12 @@ public class StandaloneGlobalEnvironment implements GlobalEnvironment {
 
     @Override
     public String getHostString() {
-        return "CC: Rhino (standalone)";
+        return "CC: Polyglot (standalone)";
     }
 
     @Override
     public String getUserAgent() {
-        return "cc_rhino/1.0";
+        return "cc_polyglot/1.0";
     }
 
     @Override

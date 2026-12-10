@@ -4,9 +4,9 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# CC: Rhino — Lua → JavaScript migration
+# CC: Polyglot — Lua → JavaScript migration
 
-CC: Rhino replaces CC: Tweaked's Lua runtime (Cobalt) with JavaScript on GraalJS. Users write JavaScript or
+CC: Polyglot replaces CC: Tweaked's Lua runtime (Cobalt) with JavaScript on GraalJS. Users write JavaScript or
 TypeScript; the ROM is a Linux-like OS (bios → os → bash) with a Node.js-flavoured API.
 
 This document holds the open work (Phases 19 and 20) and a short record of what is done. The full checklists of
@@ -69,7 +69,7 @@ Each phase in short, with what still holds. Details in the history file.
   the Java boundary, native codecs, HTTP requests with ids (M1); web-standard globals (M2); job streams, signals,
   services, `systemctl` (M3); `config` (M4); `dgram`, `dns`, `rednet`, `gps`, `wget`, `curl`, `chat` (M5); device
   and turtle programs (M6); `defineCommand`, bash syntax, job control, `man` (M7); the Linux basics (M8); audio (M9);
-  games (M10); the own namespace `cc_rhino` next to CC: Tweaked, the Lua ROM removed (tag `lua-rom-last`) (M11).
+  games (M10); the own namespace `cc_polyglot` next to CC: Tweaked, the Lua ROM removed (tag `lua-rom-last`) (M11).
 - **Phase 18 — one context per process on GraalJS** (design (b) of #40, after the evaluation #83; its benchmarks are
   at the git tag `graaljs-eval`).
   - 18.0: the gates (sandbox, NeoForge on GraalVM, packaging, cost per process) all go.
@@ -113,7 +113,7 @@ Each phase in short, with what still holds. Details in the history file.
 - A namespace import of a one-object module (`import * as p from 'process'`, `console`, `events`) holds only
   `default`: its builtin face cannot list the object's keys statically. Use the default import.
 - Native argument errors do not name the function (`bad argument #1 (…)`).
-- `/ccrhino engine`, the `engine` program and `system.getEngine` / `setEngine` stay with the one value `graaljs` plus
+- `/ccpolyglot engine`, the `engine` program and `system.getEngine` / `setEngine` stay with the one value `graaljs` plus
   `default`; 19.6 retires them in favour of `os`. A stored or configured `rhino` is a warning and GraalJS, not an
   error.
 - `parallel` is removed rather than emulated (`Promise.all` and child processes cover it). The sync `rednet` / `gps`
@@ -239,7 +239,7 @@ stay unchanged:
 **Namespaces.** Each language lives in a namespace of its own, starting with JS:
 - **Java:**
   - The runtime, the binding and the type backend of a language are in `<root>.lang.<language>` (`lang.js` for
-    GraalJS; `<root>` is the package root after the rename in 19.0a, today `dev.averagewebdev.ccrhino`).
+    GraalJS; `<root>` is the package root, `dev.averagewebdev.ccpolyglot` since 19.0a).
   - Language-neutral code is never placed there and never imports it.
   - The registry finds a runtime through a provider (`ServiceLoader`), not by naming its class.
   - No language imports another one.
@@ -282,7 +282,8 @@ by the user:
 
 - **D1 — Rename first.** The mod gets its engine-neutral name *before* 19.1, as step 19.0a, so that Phase 19 moves
   each file only once, into its final package. The user picks the name before 19.0a starts (proposals were made on
-  2026-12-09).
+  2026-12-09). **Chosen (2026-12-10): CC: Polyglot** — mod id `cc_polyglot`, packages `dev.averagewebdev.ccpolyglot`,
+  command `/ccpolyglot`; worlds of the old id are not migrated.
 - **D2 — Value model: hybrid.** Java authors keep writing records, `Map`, `List`, `String`, … (typed parameters as
   today). At the boundary `ScriptValue.from(…)` turns them **once** into a sealed, immutable `ScriptValue` hierarchy
   (`Absent`, `Bool`, `Int`, `Float`, `Text`, `Bytes`, `ListValue`, `MapValue`, `Callable`, `Handle`). Bindings, the
@@ -297,8 +298,8 @@ by the user:
 - **D5 — ROM per language:** `/rom/lang/<id>/{lib,bin,os,games}` (see Namespaces). This replaces the earlier
   "program directories on `PATH` stay shared".
 - **D6 — Boot target: the mechanism in 19.6, the controls in 20.8.** 19.6 adds the key `os` to `computers.json`
-  (`ComputerSettings`), the server default `default_os` (`cc_rhino-server.toml`, renamed with 19.0a) and the firmware
-  that picks the init through it. The server command (`/ccrhino os`) and the program (`bootos`) come with CraftOS in
+  (`ComputerSettings`), the server default `default_os` (`cc_polyglot-server.toml`) and the firmware
+  that picks the init through it. The server command (`/ccpolyglot os`) and the program (`bootos`) come with CraftOS in
   20.8, when there is a second value.
 - **D7 — Program resolution order:** an explicit registration, then the shebang line, then the file extension, then
   the main language (a file with neither). Shebang forms: `#!/usr/bin/env <name>`, `#!<name>` and
@@ -342,7 +343,7 @@ Defaults taken without asking (change them in review if needed):
 - **Names:** the canonical name is the Java method name (camelCase, which is also CC's Lua style); an override per
   language is an annotation attribute keyed by the language id.
 - **pid 0** stays the root: the init of the boot target, started by the firmware.
-- **Engine choice:** 18.7b keeps the `engine` key, `/ccrhino engine` and `system.getEngine` / `setEngine` with the
+- **Engine choice:** 18.7b keeps the `engine` key, `/ccpolyglot engine` and `system.getEngine` / `setEngine` with the
   single value `graaljs`; 19.6 retires them in favour of `os` (a language decides its engine; there is one per language).
 
 ### State after 18.7 (checked against `phase18` on 2026-12-09)
@@ -362,9 +363,9 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | Value model | Implicit: `JSTable` / `ArrayTable` (a `Map` with 1-based `Long` keys) in `core.engine`, `ScriptTable` (Lua heritage, `double` keys) in `core-api`, `ScriptValues.getType` answers with JS names (`"Uint8Array"`) | 19.3a: `ScriptValue`; `ListValue` is a real list (0-based in Java; a Lua binding maps to 1-based tables) |
 | `IArguments` methods (#82) | `FSAPI` 24, `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
 | Engine-coupled APIs | `FSAPI`'s native callback variants only declare names and types: they throw `ERR_METHOD_NOT_IMPLEMENTED`, and the ROM's `fs` builds the callback forms on the promise forms (18.7a / 18.7c). `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
-| Boot chain (layer 8) | `ComputerExecutor` reads `<romDirectory>/bios.js` (resource or `-Dcc-rhino.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
+| Boot chain (layer 8) | `ComputerExecutor` reads `<romDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
 | Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
-| Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccrhino engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
+| Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccpolyglot engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
 
 ### Order, parallelism, size
 
@@ -392,14 +393,15 @@ step touches; nothing else may be in flight while they run.
 
 ### 19.0 — Rename and ROM layout (mechanical)
 
-**19.0a — Rename the mod** (D1):
-- [ ] The new mod id, display name, package root (`<root>`), Maven group, jar names, command, save folder and config
-  names; `AGENTS.md`, `REUSE.toml`, the docs. The same rules as #76: nothing shared with CC: Tweaked.
-- [ ] Decide with the rename whether worlds of the old id are migrated (pre-release, so probably not).
-- Risks: open branches of other sessions conflict on every file, so run it when nothing else is open; `-Dcc-rhino.*`
-  system properties and `CC_RHINO_*` env variables of the tools change too (`tools/gradle-agent.sh`).
-- Accept: `assemble`, `test`, `runGametest` (NeoForge and Fabric) and `runGametestWithCCTweaked` green; no mention
-  of the old id outside the history docs.
+**19.0a — Rename the mod** (D1): done 2026-12-10, CC: Rhino → **CC: Polyglot**.
+- [x] The new mod id (`cc_polyglot`), display name, package root (`dev.averagewebdev.ccpolyglot`), Maven group, jar
+  names (`cc-polyglot-<mc>-<project>`), command (`/ccpolyglot`), save folder and config names; system properties
+  `-Dcc-polyglot.*`, env variables `CC_POLYGLOT_*` (`tools/gradle-agent.sh`), the tsconfig key `ccPolyglot` (a
+  leftover `ccRhino` fails the build), `TODO(polyglot)` markers; `AGENTS.md`, `REUSE.toml`, the docs. The same rules
+  as #76: nothing shared with CC: Tweaked.
+- [x] Worlds of the old id are not migrated (pre-release).
+- What still says "rhino": the history docs, the stored engine name `rhino` (`MachineEngines.RHINO`), mentions of
+  Rhino the engine, and `compile-ts.mjs`'s check for the old tsconfig key.
 
 **19.0b — ROM per language** (D5):
 - [ ] Move `projects/core/src/ts/rom/{lib,bin,os,games}` to `rom/lang/js/…` (source and output): `/rom/lib` →
@@ -408,7 +410,7 @@ step touches; nothing else may be in flight while they run.
   `commands.json` for now).
 - [ ] Rewrite the absolute imports (`/rom/lib/internal/…`), `require.paths`, `PATH` (`internal/path`),
   the JS loader's ROM core-module paths (`ModulePath`, `GraalJSBinding`), `compile-ts.mjs` (`outDir`, `commandManifest`, `copyJson`), the mod
-  resources (`data/<modid>/lang/js/…`), `-Dcc-rhino.rom-dir`, the tests (`StdioLibraryTest` mounts, `ts-fixtures`),
+  resources (`data/<modid>/lang/js/…`), `-Dcc-polyglot.rom-dir`, the tests (`StdioLibraryTest` mounts, `ts-fixtures`),
   the man pages and `AGENTS.md`.
 - Risks: the shell's command metadata and Tab completion read paths from the manifest; user scripts that import
   `/rom/lib/…` by path break (pre-release: accepted, noted in the changelog).
@@ -541,7 +543,7 @@ step touches; nothing else may be in flight while they run.
 - [ ] **Thin standard library**: each `/rom/lang/js/lib` module that only passes a native API on stays a thin
   wrapper; OS services (service manager, jobs, `/dev` names, `netd`, config) belong to the JS *OS*, not to what
   another language must rebuild. Documented in `JS_API_REDESIGN.md`.
-- Risks: the boot menu in Java must match today's (gametest `boot_menu_lists_bootable_disks`); `-Dcc-rhino.rom-dir`
+- Risks: the boot menu in Java must match today's (gametest `boot_menu_lists_bootable_disks`); `-Dcc-polyglot.rom-dir`
   for ROM development keeps working.
 - Accept: boot unchanged for the player; a disk with `/boot.js` still offers its entry; a computer whose `os`
   names an unknown target falls back with a message; the boot tests and gametests green.
@@ -676,10 +678,10 @@ CraftOS takes over the whole computer.
    - It is stored in the computer's state on the server, not in a file on the computer. If the chosen OS does not
      boot, you can still switch back.
    - Ways to set it:
-     - a server command, e.g. `/ccrhino os <computer> craftos|default`;
+     - a server command, e.g. `/ccpolyglot os <computer> craftos|default`;
      - a program in the running OS, e.g. `bootos craftos`, which takes effect at the next reboot;
      - its counterpart in CraftOS, to switch back.
-2. **Server-wide.** A default in `cc_rhino-server.toml`, e.g. `defaultOs = "js" | "craftos"`. A second option says
+2. **Server-wide.** A default in `cc_polyglot-server.toml`, e.g. `defaultOs = "js" | "craftos"`. A second option says
    whether computers may switch at all.
 3. **Fallback.** The JS OS.
 
@@ -704,7 +706,7 @@ CraftOS takes over the whole computer.
 - Can JS programs be started in CraftOS mode? Optional; otherwise later.
 
 - [ ] The per-computer setting in the server state, the server command, `bootos` and its CraftOS counterpart.
-- [ ] `defaultOs` and the switch permission in `cc_rhino-server.toml` (`ConfigSpec`, `CoreConfig`).
+- [ ] `defaultOs` and the switch permission in `cc_polyglot-server.toml` (`ConfigSpec`, `CoreConfig`).
 - [ ] The firmware picks the init by the setting, through the registry.
 - [ ] CraftOS mode: the CraftOS ROM on `/rom`, the consoles and monitors to CraftOS, Ctrl+C / Ctrl+R / Ctrl+S.
 

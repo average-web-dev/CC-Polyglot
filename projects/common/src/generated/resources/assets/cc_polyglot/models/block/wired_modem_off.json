@@ -1,0 +1,4 @@
+{
+  "parent": "cc_polyglot:block/modem",
+  "textures": {"back": "cc_polyglot:block/modem_back", "front": "cc_polyglot:block/wired_modem_face"}
+}

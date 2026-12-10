@@ -1,6 +1,0 @@
-{
-    "type": "cc_rhino:tool",
-    "adjective": "Stone",
-    "item": "minecraft:stone_pickaxe",
-    "consumeDurability": "never"
-}

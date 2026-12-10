@@ -1,27 +1,27 @@
 {
   "itemNames": {
-    "cc_rhino:cable": "Networking Cable",
-    "cc_rhino:computer_advanced": "Advanced Computer",
-    "cc_rhino:computer_command": "Command Computer",
-    "cc_rhino:computer_normal": "Computer",
-    "cc_rhino:disk": "Floppy Disk",
-    "cc_rhino:disk_drive": "Disk Drive",
-    "cc_rhino:monitor_advanced": "Advanced Monitor",
-    "cc_rhino:monitor_normal": "Monitor",
-    "cc_rhino:pocket_computer_advanced": "Advanced Pocket Computer",
-    "cc_rhino:pocket_computer_normal": "Pocket Computer",
-    "cc_rhino:printed_book": "Printed Book",
-    "cc_rhino:printed_page": "Printed Page",
-    "cc_rhino:printed_pages": "Printed Pages",
-    "cc_rhino:printer": "Printer",
-    "cc_rhino:redstone_relay": "Redstone Relay",
-    "cc_rhino:speaker": "Speaker",
-    "cc_rhino:turtle_advanced": "Advanced Turtle",
-    "cc_rhino:turtle_normal": "Turtle",
-    "cc_rhino:wired_modem": "Wired Modem",
-    "cc_rhino:wired_modem_full": "Wired Modem",
-    "cc_rhino:wireless_modem_advanced": "Ender Modem",
-    "cc_rhino:wireless_modem_normal": "Wireless Modem",
+    "cc_polyglot:cable": "Networking Cable",
+    "cc_polyglot:computer_advanced": "Advanced Computer",
+    "cc_polyglot:computer_command": "Command Computer",
+    "cc_polyglot:computer_normal": "Computer",
+    "cc_polyglot:disk": "Floppy Disk",
+    "cc_polyglot:disk_drive": "Disk Drive",
+    "cc_polyglot:monitor_advanced": "Advanced Monitor",
+    "cc_polyglot:monitor_normal": "Monitor",
+    "cc_polyglot:pocket_computer_advanced": "Advanced Pocket Computer",
+    "cc_polyglot:pocket_computer_normal": "Pocket Computer",
+    "cc_polyglot:printed_book": "Printed Book",
+    "cc_polyglot:printed_page": "Printed Page",
+    "cc_polyglot:printed_pages": "Printed Pages",
+    "cc_polyglot:printer": "Printer",
+    "cc_polyglot:redstone_relay": "Redstone Relay",
+    "cc_polyglot:speaker": "Speaker",
+    "cc_polyglot:turtle_advanced": "Advanced Turtle",
+    "cc_polyglot:turtle_normal": "Turtle",
+    "cc_polyglot:wired_modem": "Wired Modem",
+    "cc_polyglot:wired_modem_full": "Wired Modem",
+    "cc_polyglot:wireless_modem_advanced": "Ender Modem",
+    "cc_polyglot:wireless_modem_normal": "Wireless Modem",
     "minecraft:black_dye": "Black Dye",
     "minecraft:blue_dye": "Blue Dye",
     "minecraft:brown_dye": "Brown Dye",
@@ -55,7 +55,7 @@
     "minecraft:yellow_dye": "Yellow Dye"
   },
   "recipes": {
-    "cc_rhino:cable": {
+    "cc_polyglot:cable": {
       "inputs": [
         null,
         ["minecraft:stone"],
@@ -67,10 +67,10 @@
         ["minecraft:stone"],
         null
       ],
-      "output": "cc_rhino:cable",
+      "output": "cc_polyglot:cable",
       "count": 6
     },
-    "cc_rhino:computer_advanced": {
+    "cc_polyglot:computer_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -82,25 +82,25 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:computer_advanced",
+      "output": "cc_polyglot:computer_advanced",
       "count": 1
     },
-    "cc_rhino:computer_advanced_upgrade": {
+    "cc_polyglot:computer_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["cc_rhino:computer_normal"],
+        ["cc_polyglot:computer_normal"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:computer_advanced",
+      "output": "cc_polyglot:computer_advanced",
       "count": 1
     },
-    "cc_rhino:computer_command": {
+    "cc_polyglot:computer_command": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -112,10 +112,10 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:computer_command",
+      "output": "cc_polyglot:computer_command",
       "count": 1
     },
-    "cc_rhino:computer_normal": {
+    "cc_polyglot:computer_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -127,10 +127,10 @@
         ["minecraft:glass_pane"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:computer_normal",
+      "output": "cc_polyglot:computer_normal",
       "count": 1
     },
-    "cc_rhino:disk_drive": {
+    "cc_polyglot:disk_drive": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -142,10 +142,10 @@
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:disk_drive",
+      "output": "cc_polyglot:disk_drive",
       "count": 1
     },
-    "cc_rhino:monitor_advanced": {
+    "cc_polyglot:monitor_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -157,10 +157,10 @@
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:monitor_advanced",
+      "output": "cc_polyglot:monitor_advanced",
       "count": 4
     },
-    "cc_rhino:monitor_normal": {
+    "cc_polyglot:monitor_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -172,10 +172,10 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:monitor_normal",
+      "output": "cc_polyglot:monitor_normal",
       "count": 1
     },
-    "cc_rhino:pocket_computer_advanced": {
+    "cc_polyglot:pocket_computer_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -187,25 +187,25 @@
         ["minecraft:glass_pane"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:pocket_computer_advanced",
+      "output": "cc_polyglot:pocket_computer_advanced",
       "count": 1
     },
-    "cc_rhino:pocket_computer_advanced_upgrade": {
+    "cc_polyglot:pocket_computer_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["cc_rhino:pocket_computer_normal"],
+        ["cc_polyglot:pocket_computer_normal"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:pocket_computer_advanced",
+      "output": "cc_polyglot:pocket_computer_advanced",
       "count": 1
     },
-    "cc_rhino:pocket_computer_normal": {
+    "cc_polyglot:pocket_computer_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -217,13 +217,13 @@
         ["minecraft:glass_pane"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:pocket_computer_normal",
+      "output": "cc_polyglot:pocket_computer_normal",
       "count": 1
     },
-    "cc_rhino:printed_book": {
+    "cc_polyglot:printed_book": {
       "inputs": [
         ["minecraft:leather"],
-        ["cc_rhino:printed_page"],
+        ["cc_polyglot:printed_page"],
         ["minecraft:string"],
         null,
         null,
@@ -232,13 +232,13 @@
         null,
         null
       ],
-      "output": "cc_rhino:printed_book",
+      "output": "cc_polyglot:printed_book",
       "count": 1
     },
-    "cc_rhino:printed_pages": {
+    "cc_polyglot:printed_pages": {
       "inputs": [
-        ["cc_rhino:printed_page"],
-        ["cc_rhino:printed_page"],
+        ["cc_polyglot:printed_page"],
+        ["cc_polyglot:printed_page"],
         ["minecraft:string"],
         null,
         null,
@@ -247,10 +247,10 @@
         null,
         null
       ],
-      "output": "cc_rhino:printed_pages",
+      "output": "cc_polyglot:printed_pages",
       "count": 1
     },
-    "cc_rhino:printer": {
+    "cc_polyglot:printer": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -279,25 +279,25 @@
         ],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:printer",
+      "output": "cc_polyglot:printer",
       "count": 1
     },
-    "cc_rhino:redstone_relay": {
+    "cc_polyglot:redstone_relay": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:redstone"],
         ["minecraft:stone"],
         ["minecraft:redstone"],
-        ["cc_rhino:wired_modem"],
+        ["cc_polyglot:wired_modem"],
         ["minecraft:redstone"],
         ["minecraft:stone"],
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:redstone_relay",
+      "output": "cc_polyglot:redstone_relay",
       "count": 1
     },
-    "cc_rhino:speaker": {
+    "cc_polyglot:speaker": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -309,25 +309,25 @@
         ["minecraft:redstone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:speaker",
+      "output": "cc_polyglot:speaker",
       "count": 1
     },
-    "cc_rhino:turtle_advanced": {
+    "cc_polyglot:turtle_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["cc_rhino:computer_advanced"],
+        ["cc_polyglot:computer_advanced"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:chest"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:turtle_advanced",
+      "output": "cc_polyglot:turtle_advanced",
       "count": 1
     },
-    "cc_rhino:turtle_advanced_overlays/turtle_rainbow_overlay": {
+    "cc_polyglot:turtle_advanced_overlays/turtle_rainbow_overlay": {
       "inputs": [
         ["minecraft:red_dye"],
         ["minecraft:orange_dye"],
@@ -336,58 +336,58 @@
         ["minecraft:blue_dye"],
         ["minecraft:purple_dye"],
         ["minecraft:stick"],
-        ["cc_rhino:turtle_advanced"],
+        ["cc_polyglot:turtle_advanced"],
         null
       ],
-      "output": "cc_rhino:turtle_advanced",
+      "output": "cc_polyglot:turtle_advanced",
       "count": 1
     },
-    "cc_rhino:turtle_advanced_overlays/turtle_trans_overlay": {
+    "cc_polyglot:turtle_advanced_overlays/turtle_trans_overlay": {
       "inputs": [
         ["minecraft:light_blue_dye"],
         ["minecraft:pink_dye"],
         ["minecraft:white_dye"],
         ["minecraft:stick"],
-        ["cc_rhino:turtle_advanced"],
+        ["cc_polyglot:turtle_advanced"],
         null,
         null,
         null,
         null
       ],
-      "output": "cc_rhino:turtle_advanced",
+      "output": "cc_polyglot:turtle_advanced",
       "count": 1
     },
-    "cc_rhino:turtle_advanced_upgrade": {
+    "cc_polyglot:turtle_advanced_upgrade": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
-        ["cc_rhino:turtle_normal"],
+        ["cc_polyglot:turtle_normal"],
         ["minecraft:gold_ingot"],
         null,
         ["minecraft:gold_block"],
         null
       ],
-      "output": "cc_rhino:turtle_advanced",
+      "output": "cc_polyglot:turtle_advanced",
       "count": 1
     },
-    "cc_rhino:turtle_normal": {
+    "cc_polyglot:turtle_normal": {
       "inputs": [
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
-        ["cc_rhino:computer_normal"],
+        ["cc_polyglot:computer_normal"],
         ["minecraft:iron_ingot"],
         ["minecraft:iron_ingot"],
         ["minecraft:chest"],
         ["minecraft:iron_ingot"]
       ],
-      "output": "cc_rhino:turtle_normal",
+      "output": "cc_polyglot:turtle_normal",
       "count": 1
     },
-    "cc_rhino:turtle_normal_overlays/turtle_rainbow_overlay": {
+    "cc_polyglot:turtle_normal_overlays/turtle_rainbow_overlay": {
       "inputs": [
         ["minecraft:red_dye"],
         ["minecraft:orange_dye"],
@@ -396,28 +396,28 @@
         ["minecraft:blue_dye"],
         ["minecraft:purple_dye"],
         ["minecraft:stick"],
-        ["cc_rhino:turtle_normal"],
+        ["cc_polyglot:turtle_normal"],
         null
       ],
-      "output": "cc_rhino:turtle_normal",
+      "output": "cc_polyglot:turtle_normal",
       "count": 1
     },
-    "cc_rhino:turtle_normal_overlays/turtle_trans_overlay": {
+    "cc_polyglot:turtle_normal_overlays/turtle_trans_overlay": {
       "inputs": [
         ["minecraft:light_blue_dye"],
         ["minecraft:pink_dye"],
         ["minecraft:white_dye"],
         ["minecraft:stick"],
-        ["cc_rhino:turtle_normal"],
+        ["cc_polyglot:turtle_normal"],
         null,
         null,
         null,
         null
       ],
-      "output": "cc_rhino:turtle_normal",
+      "output": "cc_polyglot:turtle_normal",
       "count": 1
     },
-    "cc_rhino:wired_modem": {
+    "cc_polyglot:wired_modem": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -429,20 +429,20 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:wired_modem",
+      "output": "cc_polyglot:wired_modem",
       "count": 1
     },
-    "cc_rhino:wired_modem_full_from": {
-      "inputs": [["cc_rhino:wired_modem"], null, null, null, null, null, null, null, null],
-      "output": "cc_rhino:wired_modem_full",
+    "cc_polyglot:wired_modem_full_from": {
+      "inputs": [["cc_polyglot:wired_modem"], null, null, null, null, null, null, null, null],
+      "output": "cc_polyglot:wired_modem_full",
       "count": 1
     },
-    "cc_rhino:wired_modem_full_to": {
-      "inputs": [["cc_rhino:wired_modem_full"], null, null, null, null, null, null, null, null],
-      "output": "cc_rhino:wired_modem",
+    "cc_polyglot:wired_modem_full_to": {
+      "inputs": [["cc_polyglot:wired_modem_full"], null, null, null, null, null, null, null, null],
+      "output": "cc_polyglot:wired_modem",
       "count": 1
     },
-    "cc_rhino:wireless_modem_advanced": {
+    "cc_polyglot:wireless_modem_advanced": {
       "inputs": [
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"],
@@ -454,10 +454,10 @@
         ["minecraft:gold_ingot"],
         ["minecraft:gold_ingot"]
       ],
-      "output": "cc_rhino:wireless_modem_advanced",
+      "output": "cc_polyglot:wireless_modem_advanced",
       "count": 1
     },
-    "cc_rhino:wireless_modem_normal": {
+    "cc_polyglot:wireless_modem_normal": {
       "inputs": [
         ["minecraft:stone"],
         ["minecraft:stone"],
@@ -469,7 +469,7 @@
         ["minecraft:stone"],
         ["minecraft:stone"]
       ],
-      "output": "cc_rhino:wireless_modem_normal",
+      "output": "cc_polyglot:wireless_modem_normal",
       "count": 1
     }
   }

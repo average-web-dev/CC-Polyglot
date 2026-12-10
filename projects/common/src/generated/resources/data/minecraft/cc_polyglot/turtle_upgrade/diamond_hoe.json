@@ -1,0 +1,6 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_hoe.adjective"},
+  "breakable": "cc_polyglot:turtle_hoe_harvestable",
+  "item": "minecraft:diamond_hoe"
+}

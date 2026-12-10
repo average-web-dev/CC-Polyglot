@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {"#": {"item": "minecraft:stone"}, "C": {"item": "minecraft:compass"}, "E": {"tag": "c:ender_pearls"}},
+  "pattern": ["#C#", "#E#", "###"],
+  "result": {"count": 1, "id": "cc_polyglot:wireless_modem_normal"}
+}

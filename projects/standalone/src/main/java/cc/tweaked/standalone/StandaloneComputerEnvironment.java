@@ -4,11 +4,11 @@
 
 package cc.tweaked.standalone;
 
-import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
-import dev.averagewebdev.ccrhino.core.computer.ComputerEnvironment;
-import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
-import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
-import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
+import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerEnvironment;
+import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
+import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

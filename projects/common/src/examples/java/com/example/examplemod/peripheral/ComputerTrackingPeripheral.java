@@ -1,9 +1,9 @@
 package com.example.examplemod.peripheral;
 
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.api.peripheral.AttachedComputerSet;
-import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
-import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.peripheral.AttachedComputerSet;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import org.jspecify.annotations.Nullable;
 
 /**

@@ -6,7 +6,7 @@
 
 (sources
   /doc/
-  ; TODO(rhino): /projects/common/build/docs/luaJavadoc/ removed — the cct-javadoc doclet does not yet
+  ; TODO(polyglot): /projects/common/build/docs/luaJavadoc/ removed — the cct-javadoc doclet does not yet
   ; understand this fork's @ScriptFunction / api.scripting rename, so luaJavadoc is disabled.
   /projects/web/src/frontend/mount)
 
@@ -34,7 +34,7 @@
 
   (library-path
     /doc/stub/
-    ; TODO(rhino): luaJavadoc output removed (see note above). Java-defined API docs will not resolve. The Lua ROM
+    ; TODO(polyglot): luaJavadoc output removed (see note above). Java-defined API docs will not resolve. The Lua ROM
     ; left the repository in M11 (tag lua-rom-last).
     ))
 

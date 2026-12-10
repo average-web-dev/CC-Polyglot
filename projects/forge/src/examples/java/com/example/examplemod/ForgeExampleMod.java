@@ -1,8 +1,8 @@
 package com.example.examplemod;
 
 import com.example.examplemod.peripheral.BrewingStandPeripheral;
-import dev.averagewebdev.ccrhino.api.peripheral.PeripheralCapability;
-import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralCapability;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -30,7 +30,7 @@ public class ForgeExampleMod {
         });
         // @end region=turtle_upgrades
 
-        modBus.addListener((FMLCommonSetupEvent event) -> ExampleMod.registerCCRhino());
+        modBus.addListener((FMLCommonSetupEvent event) -> ExampleMod.registerCCPolyglot());
 
         // @start region=peripherals
         modBus.addListener((RegisterCapabilitiesEvent event) -> {

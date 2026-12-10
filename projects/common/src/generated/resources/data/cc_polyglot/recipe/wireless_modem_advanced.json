@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": {"tag": "c:ingots/gold"},
+    "C": {"item": "minecraft:compass"},
+    "E": {"item": "minecraft:ender_eye"}
+  },
+  "pattern": ["#C#", "#E#", "###"],
+  "result": {"count": 1, "id": "cc_polyglot:wireless_modem_advanced"}
+}
