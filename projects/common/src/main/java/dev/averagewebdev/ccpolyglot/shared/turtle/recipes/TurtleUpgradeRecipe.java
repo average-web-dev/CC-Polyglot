@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.core.HolderLookup;
@@ -116,7 +117,9 @@ public final class TurtleUpgradeRecipe extends CustomRecipe {
         for (var i = 0; i < 2; i++) {
             if (!items[i].isEmpty()) {
                 var itemUpgrade = TurtleUpgrades.instance().get(registryAccess, items[i]);
-                if (itemUpgrade == null || upgrades[i] != null) return ItemStack.EMPTY;
+                if (itemUpgrade == null || upgrades[i] != null || TurtleStorage.isStorage(itemUpgrade.upgrade())) {
+                    return ItemStack.EMPTY;
+                }
                 upgrades[i] = itemUpgrade;
             }
         }

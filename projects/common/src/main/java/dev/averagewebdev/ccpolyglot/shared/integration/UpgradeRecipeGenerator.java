@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
@@ -60,7 +61,7 @@ public class UpgradeRecipeGenerator<T> {
         forEachRegistry(registries, ITurtleUpgrade.REGISTRY, holder -> {
             var upgrade = holder.value();
             var stack = upgrade.getCraftingItem();
-            if (stack.isEmpty()) return;
+            if (stack.isEmpty() || TurtleStorage.isStorage(upgrade)) return;
 
             var info = new UpgradeInfo(stack, upgrade, holder, null);
             upgradeItemLookup.computeIfAbsent(stack.getItem(), k -> new ArrayList<>(1)).add(info);

@@ -12,6 +12,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleStorage;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -28,6 +30,9 @@ class TurtleUpgradeProvider {
         upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
         upgrades.register(id("compass"), new TurtleCompass(new ItemStack(Items.COMPASS)));
+        for (var shulker : TurtleStorage.SHULKER_BOXES) {
+            upgrades.register(id(BuiltInRegistries.ITEM.getKey(shulker).getPath()), new TurtleStorage(new ItemStack(shulker)));
+        }
 
         tool(vanilla("diamond_axe").location(), Items.DIAMOND_AXE).adjective(adjective("diamond_axe")).damageMultiplier(6.0f).register(upgrades);
         tool(vanilla("diamond_pickaxe"), Items.DIAMOND_PICKAXE).adjective(adjective("diamond_pickaxe")).register(upgrades);

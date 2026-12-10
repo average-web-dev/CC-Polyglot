@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import net.minecraft.core.BlockPos
+import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.Container
@@ -110,6 +111,23 @@ class Turtle_Programs_Test {
             helper.assertBlockPresent(Blocks.BEDROCK, at(3, 1, 2))
             helper.assertBlockPresent(turtle, at(4, 5, 1))
             helper.assertContainerExactly(at(4, 5, 0), listOf(ItemStack(Items.COBBLESTONE, 27)))
+        }
+    }
+
+    /**
+     * `excavate 3` with a shulker box in the inventory (#86): the turtle equips it on its free side, digs into it and
+     * empties it into the chest at the end; the box stays equipped, empty.
+     */
+    @GameTest(timeoutTicks = LONG * 2)
+    fun Excavate_shulker(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertContainerExactly(at(4, 5, 0), listOf(ItemStack(Items.COBBLESTONE, 27)))
+            val access = helper.getBlockEntity(at(4, 5, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            val data = access.getUpgradeData(TurtleSide.RIGHT)
+            assertEquals(Items.WHITE_SHULKER_BOX, access.getUpgrade(TurtleSide.RIGHT)?.getUpgradeItem(data)?.item, "The box is equipped")
+            val contents = data.get(DataComponents.CONTAINER)?.orElse(null)
+            assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
     }
 

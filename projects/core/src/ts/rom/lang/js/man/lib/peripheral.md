@@ -23,6 +23,26 @@ points, as a direction of length 1 (never a position or a distance), or `null` w
 
 Two readings at different places, with `gps`, give the target's position.
 
+## A shulker box on a turtle
+
+A shulker box (any colour) equipped on a turtle is a `turtle_storage` device. It has an inventory's methods, but moves
+items between the box and the turtle's own inventory; slots count from 1, as in the turtle:
+
+- `size()` (27), `list()` (the non-empty slots), `getItemDetail(slot)`;
+- `pullItems(fromSlot?, limit?, toSlot?)` moves items from the turtle (default: its selected slot) into the box,
+  `pushItems(fromSlot, limit?, toSlot?)` from the box into the turtle. Both return how many items moved, `0` when none
+  did (an empty slot, no room; a shulker box does not take another one).
+
+```ts
+import peripheral from 'peripheral';
+
+let [box] = peripheral.find('turtle_storage');
+for (let slot = 1; slot <= 16; slot++) box?.pullItems(slot);
+```
+
+The box keeps its contents when it is unequipped, and when the turtle is broken. It is equipped with `equipLeft()` /
+`equipRight()` (or `equip`); there is no crafting recipe for a turtle with a shulker box.
+
 ## See also
 
 `peripherals`, `monitor`, `mount`, `eject`.

@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
-import dev.averagewebdev.ccpolyglot.shared.platform.ContainerTransfer;
+import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
@@ -51,8 +51,8 @@ public class TurtleSuckCommand implements TurtleCommand {
             // Take from inventory of thing in front
             var transferred = inventory.moveTo(TurtleUtil.getOffsetInventory(turtle), quantity);
             return switch (transferred) {
-                case ContainerTransfer.NO_SPACE -> TurtleCommandResult.failure("No space for items");
-                case ContainerTransfer.NO_ITEMS -> TurtleCommandResult.failure("No items to take");
+                case ItemContainer.NO_SPACE -> TurtleCommandResult.failure("No space for items");
+                case ItemContainer.NO_ITEMS -> TurtleCommandResult.failure("No items to take");
                 default -> {
                     turtle.playAnimation(TurtleAnimation.WAIT);
                     yield TurtleCommandResult.success();

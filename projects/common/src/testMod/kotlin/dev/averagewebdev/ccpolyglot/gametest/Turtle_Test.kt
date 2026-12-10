@@ -35,6 +35,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
+import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
@@ -53,6 +54,8 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.crafting.CraftingBookCategory
+import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.component.LodestoneTracker
 import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.block.BeehiveBlock
@@ -1031,6 +1034,44 @@ class Turtle_Test {
         thenExecute { helper.setBlock(BlockPos(1, 2, 2), Blocks.REDSTONE_BLOCK) }
         thenComputerOk()
         thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 3)) }
+    }
+
+    /**
+     * A shulker box equipped on a turtle is a `turtle_storage` device that moves items between the box and the turtle,
+     * and keeps its contents (the upgrade data) when it is unequipped and equipped again
+     * (`turtle_test.storage_push_pull.ts`).
+     *
+     * @see [#86](https://github.com/average-web-dev/CC-Polyglot/issues/86)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Storage_push_pull(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            assertThat("Pushed into slot 5", turtle.inventory.getItem(4), isStack(Items.DIRT, 10))
+            assertThat("Pushed into slot 6", turtle.inventory.getItem(5), isStack(Items.DIRT, 22))
+
+            val contents = turtle.getUpgradeData(TurtleSide.LEFT).get(DataComponents.CONTAINER)?.orElse(null)
+            assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
+        }
+    }
+
+    /**
+     * Shulker boxes are equipped by the turtle only: placing one next to a turtle in a crafting grid crafts nothing, so
+     * a full box is not crafted into a turtle by accident.
+     *
+     * @see [#86](https://github.com/average-web-dev/CC-Polyglot/issues/86)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Storage_not_craftable(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val input = CraftingInput.of(2, 1, listOf(ItemStack(Items.WHITE_SHULKER_BOX), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+            assertTrue(recipe.assemble(input, helper.level.registryAccess()).isEmpty, "No turtle with a shulker box")
+
+            val compass = CraftingInput.of(2, 1, listOf(ItemStack(Items.COMPASS), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+            assertFalse(recipe.assemble(compass, helper.level.registryAccess()).isEmpty, "Other upgrades still craft")
+        }
     }
 
     /**

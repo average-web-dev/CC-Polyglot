@@ -262,6 +262,7 @@
   "upgrade.cc_polyglot.diamond_sword.adjective": "Melee",
   "upgrade.cc_polyglot.recovery_compass.adjective": "Recovering",
   "upgrade.cc_polyglot.speaker.adjective": "Noisy",
+  "upgrade.cc_polyglot.storage.adjective": "Storage",
   "upgrade.cc_polyglot.wireless_modem_advanced.adjective": "Ender",
   "upgrade.cc_polyglot.wireless_modem_normal.adjective": "Wireless"
 }

@@ -263,6 +263,14 @@ that dig and fight, `Stop`), `internal/equip.ts`.
     journaled and checked against the fuel, or GPS without fuel use; the heading kept by the job, turns journaled too, a turn cut short by a restart resolved by detecting the four sides against the known dug blocks, else `--resume --facing-ahead`), and a service unit
     `stripmine` (registered through `service`, disabled when the job ends or stops) resumes it at boot on the first
     console (`--console 1`). Ctrl+C stops it until `--resume`.
+  - Shulker boxes in `excavate` and `stripmine` (#86, `internal/turtle_stash`): a box equipped on the side without the
+    pickaxe, or carried, takes what is dug after every dig (onto same-kind stacks first); a full box is swapped for the
+    next carried one on the same side (partly filled before empty), and the turtle walks to the chest only once no box
+    has room. Kept back: buckets, the sealing stack, the boxes; found fuel is burnt for the way home plus the next
+    layer / tunnel, the rest goes into the box and is taken out again on low fuel. At the chest the inventory and then
+    every box are emptied (the boxes stay). Without a free side (a modem or compass beside the pickaxe) the pickaxe comes
+    off for a moment once the inventory is (nearly) full, a box takes its place and is filled; a swap cut short by a
+    restart is undone when the job starts. No option; the man pages describe it.
   - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
 - **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).

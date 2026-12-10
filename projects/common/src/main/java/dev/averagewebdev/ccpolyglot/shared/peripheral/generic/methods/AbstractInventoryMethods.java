@@ -5,15 +5,21 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
+import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
+import static dev.averagewebdev.ccpolyglot.core.util.ArgumentHelpers.assertBetween;
 
 /**
  * Methods for interacting with inventories.
@@ -34,6 +40,22 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     }
 
     /**
+     * Get an {@link ItemContainer} for the generic inventory type.
+     *
+     * @param inventory The inventory to get our {@link ItemContainer} from.
+     * @return The resulting {@link ItemContainer}.
+     */
+    protected abstract ItemContainer getContainer(T inventory);
+
+    /**
+     * Try to extract a {@link ItemContainer} from a peripheral.
+     *
+     * @param peripheral The peripheral to get our {@link ItemContainer} from.
+     * @return The resulting {@link ItemContainer}, or {@code null} if this peripheral is not a container.
+     */
+    protected abstract @Nullable ItemContainer getContainer(IPeripheral peripheral);
+
+    /**
      * Get the size of this inventory.
      *
      * @param inventory The current inventory.
@@ -41,7 +63,9 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc-r.hide inventory
      */
     @ScriptFunction(mainThread = true)
-    public abstract int size(T inventory);
+    public final int size(T inventory) {
+        return getContainer(inventory).size();
+    }
 
     /**
      * List all items in this inventory. This returns a table, with an entry for each slot.
@@ -68,7 +92,17 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public abstract Map<Integer, Map<String, ?>> list(T inventory);
+    public final Map<Integer, Map<String, ?>> list(T inventory) {
+        var container = getContainer(inventory);
+        Map<Integer, Map<String, ?>> result = new HashMap<>();
+        var i = 0;
+        for (var slots = container.contents(); slots.hasNext(); i++) {
+            var stack = slots.next();
+            if (!stack.isEmpty()) result.put(i + 1, VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack));
+        }
+
+        return result;
+    }
 
     /**
      * Get [detailed information][`item_details`] about an item.
@@ -97,7 +131,13 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @Nullable
     @ScriptFunction(mainThread = true)
-    public abstract Map<?, ?> getItemDetail(T inventory, int slot) throws ScriptException;
+    public final Map<?, ?> getItemDetail(T inventory, int slot) throws ScriptException {
+        var container = getContainer(inventory);
+        assertBetween(slot, 1, container.size(), "Slot out of range (%s)");
+
+        var stack = container.getItem(slot - 1);
+        return stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
+    }
 
     /**
      * Get the maximum number of items which can be stored in this slot.
@@ -122,13 +162,17 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.since 1.96.0
      */
     @ScriptFunction(mainThread = true)
-    public abstract long getItemLimit(T inventory, int slot) throws ScriptException;
+    public final long getItemLimit(T inventory, int slot) throws ScriptException {
+        var container = getContainer(inventory);
+        assertBetween(slot, 1, container.size(), "Slot out of range (%s)");
+        return container.getCapacity(slot - 1);
+    }
 
     /**
      * Push items from one inventory to another connected one.
      * <p>
      * This allows you to push an item in an inventory to another inventory <em>on the same wired network</em>. Both
-     * inventories must attached to wired modems which are connected via a cable.
+     * inventories must be attached to wired modems which are connected via a cable.
      *
      * @param from     Inventory to move items from.
      * @param computer The current computer.
@@ -151,15 +195,24 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public abstract int pushItems(
+    public final int pushItems(
         T from, IComputerAccess computer, String toName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot
-    ) throws ScriptException;
+    ) throws ScriptException {
+        // Find location to transfer to
+        var location = computer.getAvailablePeripheral(toName);
+        if (location == null) throw new ScriptException("Target '" + toName + "' does not exist");
+
+        var to = getContainer(location);
+        if (to == null) throw new ScriptException("Target '" + toName + "' is not an inventory");
+
+        return move(getContainer(from), fromSlot, to, toSlot, limit);
+    }
 
     /**
      * Pull items from a connected inventory into this one.
      * <p>
      * This allows you to transfer items between inventories <em>on the same wired network</em>. Both this and the source
-     * inventory must attached to wired modems which are connected via a cable.
+     * inventory must be attached to wired modems which are connected via a cable.
      *
      * @param to       Inventory to move items to.
      * @param computer The current computer.
@@ -182,7 +235,31 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public abstract int pullItems(
+    public final int pullItems(
         T to, IComputerAccess computer, String fromName, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot
-    ) throws ScriptException;
+    ) throws ScriptException {
+        // Find location to transfer to
+        var location = computer.getAvailablePeripheral(fromName);
+        if (location == null) throw new ScriptException("Source '" + fromName + "' does not exist");
+
+        var from = getContainer(location);
+        if (from == null) throw new ScriptException("Source '" + fromName + "' is not an inventory");
+
+        return move(from, fromSlot, getContainer(to), toSlot, limit);
+    }
+
+    public static int move(ItemContainer from, int fromSlot, ItemContainer to, Optional<Integer> toSlot, Optional<Integer> limit) throws ScriptException {
+        assertBetween(fromSlot, 1, from.size(), "From slot out of range (%s)");
+
+        if (toSlot.isPresent()) {
+            assertBetween(toSlot.get(), 1, to.size(), "To slot out of range (%s)");
+            to = to.singleSlot(toSlot.get() - 1);
+            if (to == null) throw new ScriptException("Cannot specify toSlot for this inventory");
+        }
+
+        int actualLimit = limit.orElse(Integer.MAX_VALUE);
+        if (actualLimit <= 0) return 0;
+
+        return Math.max(0, from.moveTo(fromSlot - 1, to, actualLimit));
+    }
 }
