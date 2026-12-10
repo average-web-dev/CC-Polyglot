@@ -113,14 +113,14 @@ Each phase in short, with what still holds. Details in the history file.
 - Unlabelled gametest computers boot the real bios.
 - A namespace import of a one-object module (`import * as p from 'process'`, `console`, `events`) holds only
   `default`: its builtin face cannot list the object's keys statically. Use the default import.
-- Native argument errors do not name the function (`bad argument #1 (…)`).
+- Native argument errors of hand-parsed arguments (`IArguments`, until 19.3c) keep the neutral text with the function's
+  name (`bad argument #1 to 'call' (…)`); declared parameters get Node's (19.3b).
 - `/ccpolyglot engine`, the `engine` program and `system.getEngine` / `setEngine` stay with the one value `graaljs` plus
   `default`; 19.6 retires them in favour of `os`. A stored or configured `rhino` is a warning and GraalJS, not an
   error.
 - `parallel` is removed rather than emulated (`Promise.all` and child processes cover it). The sync `rednet` / `gps`
   forms are removed rather than built on a blocking receive; Node-style callback forms could follow. `audio`'s sync
   forms stay, as direct speaker calls.
-- `FSAPI`'s native callback variants throw `ERR_METHOD_NOT_IMPLEMENTED` instead of being removed (19.3b's design).
 - `js_max_stack_depth` is removed rather than kept inert; an old config file keeps the key, which is ignored.
 - The core-api's "may block" markers (`IFunction.nonYielding`, `IDynamicObject.isNonYielding`,
   `NamedMethod.nonYielding`) stay as public API; Phase 19's declared signatures decide what replaces them.
@@ -362,8 +362,8 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 | Arguments converted on the process thread | `GraalArguments` keeps the guest `Value`s and converts lazily; `escape()` copies them before a main-thread call | 19.4: eager conversion into `ScriptValue` / declared parameters |
 | No new JS flags on `@ScriptFunction` | Held; `undefinedIfNull` is used 7 times | 19.3a replaces it |
 | Value model | Implicit: `JSTable` / `ArrayTable` (a `Map` with 1-based `Long` keys) in `core.engine`, `ScriptTable` (Lua heritage, `double` keys) in `core-api`, `ScriptValues.getType` answers with JS names (`"Uint8Array"`) | 19.3a: `ScriptValue`; `ListValue` is a real list (0-based in Java; a Lua binding maps to 1-based tables) |
-| `IArguments` methods (#82) | `FSAPI` 24, `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
-| Engine-coupled APIs | `FSAPI`'s native callback variants only declare names and types: they throw `ERR_METHOD_NOT_IMPLEMENTED`, and the ROM's `fs` builds the callback forms on the promise forms (18.7a / 18.7c). `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
+| `IArguments` methods (#82) | `FSAPI` 0 (19.3b), `GraalKernelModule` 4, `HTTPAPI` 2, `PipeHandle`, `PeripheralAPI.call`, `CommandAPI.list`; plumbing in `ApiMethod`, `PeripheralMethod`, `SaturatedMethod` | 19.3b / c |
+| Engine-coupled APIs | (done in 19.3b: `FSAPI` defines each operation once; the ROM's `fs` makes the `fooSync` and callback forms.) `internal/events` lives in `runtime.js` (`EventsAPI` left with Rhino). `IAPIEnvironment` / `SystemAPI` know `MachineEngines` | 19.3b removes the `fs` pairs; 19.1's architecture test then forbids `core.engine` in `core.apis` |
 | Boot chain (layer 8) | `ComputerExecutor` reads `<biosDirectory>/bios.js` (resource or `-Dcc-polyglot.rom-dir`) and hands it to `IMachine.Factory.create`; `bios.ts` sets up globals, `require.paths`, finds boot entries (disks, `/boot.js`), shows the GRUB-style menu, then runs `/rom/lang/js/os/index.ts` (init: services, a shell per console). Program resolution: bash / `child_process` find a file on `PATH` and run it as JS | 19.6 |
 | Types (layer 9) | `projects/tsdoclet`: one doclet (`TypeScriptDoclet`, 901 lines) writing `common/build/tsTypes`; `@cc-r.*` tags | 19.7 |
 | Engine choice per computer | `MachineEngines`, `ComputerSettings` (`engine`), `default_engine`, `/ccpolyglot engine`, `system.setEngine`, program `engine` | See "Engine choice" above; `ComputerSettings` stays (D6) |
@@ -524,15 +524,35 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   (arrays, `Character`) needs clear `from` rules.
 
 **19.3b — Declared signatures (#82) and `fs`** (D3, D4):
-- [ ] In `core/asm/Generator` (and `ApiMethodSupplier`): several Java methods with one script name tried in order,
+- [x] In `core/asm/Generator` (and `ApiMethodSupplier`): several Java methods with one script name tried in order,
   sealed-interface / union parameters, optional middle parameters, a typed trailing `ScriptCallback`, varargs as rest,
   constraint annotations (`@Range`, `@OneOf`, `@NonEmpty`, `@MaxLength`, `@IntegerValued`). Failures are neutral
   argument errors (kind + argument name + expected + received).
-- [ ] `FSAPI`: one definition per operation (the `fooSync` + callback pairs go); `fs.ts` makes `fooSync` and
+- [x] `FSAPI`: one definition per operation (the `fooSync` + callback pairs go); `fs.ts` makes `fooSync` and
   `foo(cb)` with `callbackify` (D3); `fs/promises` stays derived by the binding.
-- [ ] The JS binding renders argument errors as Node's (`ERR_INVALID_ARG_TYPE` & co., Node's messages, the public
+- [x] The JS binding renders argument errors as Node's (`ERR_INVALID_ARG_TYPE` & co., Node's messages, the public
   module name), matching `internal/validators`.
 - Risks: overload ambiguity (`string | options`), the generator's bytecode; Node messages pinned by the stdio tests.
+- Done 2026-12-10 (decided with the user: Q1–Q12 of the plan):
+  - Parameter names come from `-parameters` (all of our modules); an addon built without it gets `#n`.
+  - Every declared parameter of every API gets Node's wording, `fs` included (`ERR_INVALID_ARG_VALUE` for encodings,
+    "Received …"); the stdio pin of `startTimer('soon')` changed with it, and the CHANGELOG says so.
+  - Overloads are tried most specific first; two that take the same arguments, or overlap without one being
+    narrower, are refused when the class is generated.
+  - Optional middle parameters are opt-in (`@Skippable`); unions are sealed interfaces of records, a bare value through
+    `@Wraps`; options records carry `@ScriptOptions`.
+  - `ScriptCallback` is in now (`GraalCallback` posts the call to the owning process, which a keep-alive handle holds
+    until it is called or closed), though no API uses it yet.
+  - The engine no longer collapses `fooSync` + `foo` pairs; `fs.ts` makes `fooSync` and the callback `foo` (its own
+    `callbackForm`, which keeps Node's `"cb"` message and the `exists` style, rather than `util.callbackify`).
+  - The peripheral path goes through the same generator, so peripherals get it mechanically; their code is untouched
+    (19.3c).
+  - The `.d.ts`: only `FSAPI` changed (canonical names; `rename(oldPath, newPath)`; `realpath` takes its options); the
+    module's `fooSync` / callback forms are `FsSyncForms` / `FsCallbackForms` in `types/fs.d.ts`.
+  - `FsCallBenchmark` (before → after): the calls with plain arguments are as fast or faster (`existsSync` 5.6 → 4.6 µs,
+    `statSync` 96 → 76 µs, `readFileSync(p, 'utf8')` 5.5 → 4.7 µs, `readdirSync` 11.1 → 10.1 µs, promise `readFile`
+    13.2 → 10.9 µs), an options object too once `toRecord` caches the record's shape per class (14.5 → 12.5 µs);
+    allocation within +4 % (`writeFileSync`: the data is a union record).
 
 **19.3c — The rest of #82:**
 - [ ] Migrate `HTTPAPI.request` / `websocket`, `PipeHandle.write`, `internal/events.emit` (`runtime.js`; rest of `ScriptValue`),

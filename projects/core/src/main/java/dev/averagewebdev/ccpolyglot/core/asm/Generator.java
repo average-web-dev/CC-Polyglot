@@ -12,6 +12,7 @@ import com.google.common.reflect.TypeToken;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.util.Constraints;
 import dev.averagewebdev.ccpolyglot.core.util.ScriptUtil;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,7 +47,8 @@ final class Generator<T> {
 
     private static final Map<Class<?>, ArgMethods> argMethods;
     private static final MethodHandle ARG_GET_OBJECT, ARG_GET_VALUE, ARG_GET_ENUM, ARG_OPT_ENUM, ARG_GET_STRING_COERCED, ARG_GET_BYTES_COERCED;
-    private static final MethodHandle ARG_GET_RECORD, ARG_OPT_RECORD;
+    private static final MethodHandle ARG_GET_RECORD, ARG_OPT_RECORD, ARG_GET_CALLBACK, ARG_OPT_CALLBACK;
+    private static final MethodHandle UNION_GET, UNION_OPT, LOAD_REST, CHECK, CHECK_NUMBER, RETHROW, REMAP, CHOOSE;
 
     private record ArgMethods(MethodHandle get, MethodHandle opt) {
         private static ArgMethods of(Class<?> type, String name) throws ReflectiveOperationException {
@@ -82,8 +84,18 @@ final class Generator<T> {
             ARG_GET_VALUE = LOOKUP.findVirtual(IArguments.class, "getValue", MethodType.methodType(ScriptValue.class, int.class));
             ARG_GET_ENUM = LOOKUP.findVirtual(IArguments.class, "getEnum", MethodType.methodType(Enum.class, int.class, Class.class));
             ARG_OPT_ENUM = LOOKUP.findVirtual(IArguments.class, "optEnum", MethodType.methodType(Optional.class, int.class, Class.class));
-            ARG_GET_RECORD = LOOKUP.findStatic(Generator.class, "getRecord", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class));
-            ARG_OPT_RECORD = LOOKUP.findStatic(Generator.class, "optRecord", MethodType.methodType(Optional.class, IArguments.class, int.class, Class.class));
+            ARG_GET_RECORD = LOOKUP.findStatic(Generator.class, "getRecord", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class, Signature.Param.class));
+            ARG_OPT_RECORD = LOOKUP.findStatic(Generator.class, "optRecord", MethodType.methodType(Optional.class, IArguments.class, int.class, Class.class, Signature.Param.class));
+            ARG_GET_CALLBACK = LOOKUP.findVirtual(IArguments.class, "getCallback", MethodType.methodType(ScriptCallback.class, int.class));
+            ARG_OPT_CALLBACK = LOOKUP.findStatic(Generator.class, "optCallback", MethodType.methodType(Optional.class, IArguments.class, int.class));
+            UNION_GET = LOOKUP.findVirtual(UnionParam.class, "get", MethodType.methodType(Object.class, IArguments.class, int.class, Signature.Param.class));
+            UNION_OPT = LOOKUP.findVirtual(UnionParam.class, "opt", MethodType.methodType(Optional.class, IArguments.class, int.class, Signature.Param.class));
+            LOAD_REST = LOOKUP.findStatic(Generator.class, "loadRest", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class, MethodHandle.class, Signature.Param.class));
+            CHECK = LOOKUP.findStatic(Generator.class, "check", MethodType.methodType(Object.class, Signature.Param.class, Object.class, IArguments.class));
+            CHECK_NUMBER = LOOKUP.findStatic(Generator.class, "checkNumber", MethodType.methodType(Object.class, Signature.Param.class, Class.class, Object.class, IArguments.class));
+            RETHROW = LOOKUP.findStatic(Generator.class, "rethrow", MethodType.methodType(Object.class, Signature.Param.class, ScriptException.class, IArguments.class));
+            REMAP = LOOKUP.findVirtual(Signature.class, "remap", MethodType.methodType(IArguments.class, IArguments.class));
+            CHOOSE = LOOKUP.findStatic(Generator.class, "choose", MethodType.methodType(MethodHandle.class, Signature[].class, MethodHandle[].class, IArguments.class));
 
             // Create a new Coerced<>(args.getStringCoerced(_)) function.
             var mkCoerced = LOOKUP.findConstructor(Coerced.class, MethodType.methodType(void.class, Object.class));
@@ -108,14 +120,26 @@ final class Generator<T> {
     private final Function<MethodHandle, T> factory;
     private final Function<T, T> wrap;
 
-    private final LoadingCache<Method, Optional<T>> instanceCache = CacheBuilder
+    private final LoadingCache<Method, Optional<Candidate>> instanceCandidates = CacheBuilder
         .newBuilder()
         .build(CacheLoader.from(catching(this::buildInstanceMethod, Optional.empty())));
 
-    private final LoadingCache<GenericMethod, Optional<T>> genericCache = CacheBuilder
+    private final LoadingCache<GenericMethod, Optional<Candidate>> genericCandidates = CacheBuilder
         .newBuilder()
         .weakKeys()
         .build(CacheLoader.from(catching(this::buildGenericMethod, Optional.empty())));
+
+    private final LoadingCache<Candidate, T> instances = CacheBuilder
+        .newBuilder()
+        .weakKeys()
+        .build(CacheLoader.from(this::instance));
+
+    /**
+     * One {@link ScriptFunction} method, generated: its handle of type {@code (Object, context..., IArguments) ->
+     * MethodResult} (before {@link #factory}) and its declared signature.
+     */
+    record Candidate(Method method, MethodHandle handle, Signature signature, boolean mainThread) {
+    }
 
     Generator(List<Class<?>> context, Function<MethodHandle, T> factory, Function<T, T> wrap) {
         this.context = context;
@@ -139,11 +163,121 @@ final class Generator<T> {
     }
 
     Optional<T> getInstanceMethod(Method method) {
-        return instanceCache.getUnchecked(method);
+        return getInstanceCandidate(method).map(instances::getUnchecked);
     }
 
     Optional<T> getGenericMethod(GenericMethod method) {
-        return genericCache.getUnchecked(method);
+        return getGenericCandidate(method).map(instances::getUnchecked);
+    }
+
+    Optional<Candidate> getInstanceCandidate(Method method) {
+        return instanceCandidates.getUnchecked(method);
+    }
+
+    Optional<Candidate> getGenericCandidate(GenericMethod method) {
+        return genericCandidates.getUnchecked(method);
+    }
+
+    private T instance(Candidate candidate) {
+        var instance = factory.apply(candidate.handle());
+        return candidate.mainThread() ? wrap.apply(instance) : instance;
+    }
+
+    /**
+     * One method for several Java methods with the same script name (overloads). The candidates are ordered by
+     * specificity: one whose accepted types are a subset of another's at every position goes first. A call runs the
+     * first candidate whose {@link Signature#mismatch} accepts the arguments; if none does, the candidate that
+     * accepted the most leading arguments runs, and so reports the argument error.
+     *
+     * @throws IllegalArgumentException If two candidates could take the same arguments, or disagree on
+     *                                  {@link ScriptFunction#mainThread()}.
+     */
+    T overloads(String name, List<Candidate> candidates) {
+        var mainThread = candidates.getFirst().mainThread();
+        for (var candidate : candidates) {
+            if (candidate.mainThread() != mainThread) {
+                throw new IllegalArgumentException("Overloads of " + name + " disagree on mainThread");
+            }
+        }
+        var ordered = order(name, candidates);
+        var type = ordered.getFirst().handle().type();
+        var signatures = ordered.stream().map(Candidate::signature).toArray(Signature[]::new);
+        var handles = ordered.stream().map(c -> c.handle().asType(type)).toArray(MethodHandle[]::new);
+
+        // (Object, context..., IArguments) -> MethodHandle, choosing the candidate to call.
+        var chooser = MethodHandles.insertArguments(CHOOSE, 0, signatures, handles);
+        chooser = MethodHandles.dropArguments(chooser, 0, type.parameterList().subList(0, type.parameterCount() - 1));
+        var dispatcher = MethodHandles.foldArguments(MethodHandles.exactInvoker(type), chooser);
+
+        var instance = factory.apply(dispatcher);
+        return mainThread ? wrap.apply(instance) : instance;
+    }
+
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static MethodHandle choose(Signature[] signatures, MethodHandle[] handles, IArguments args) throws ScriptException {
+        var best = 0;
+        var depth = -1;
+        for (var i = 0; i < signatures.length; i++) {
+            var mismatch = signatures[i].mismatch(args);
+            if (mismatch < 0) return handles[i];
+            if (mismatch > depth) {
+                depth = mismatch;
+                best = i;
+            }
+        }
+        return handles[best];
+    }
+
+    /** Order overloads by specificity (see {@link #overloads}); refuse ambiguous ones. */
+    private static List<Candidate> order(String name, List<Candidate> candidates) {
+        var sorted = new ArrayList<>(candidates);
+        sorted.sort(Comparator.comparing(c -> c.signature().toString()));
+        var n = sorted.size();
+        var before = new boolean[n][n];
+        for (var i = 0; i < n; i++) {
+            for (var j = i + 1; j < n; j++) {
+                var a = sorted.get(i).signature();
+                var b = sorted.get(j).signature();
+                var width = Math.max(a.width(), b.width()) + 1;
+                boolean aInB = true, bInA = true, overlap = true;
+                for (var k = 0; k < width; k++) {
+                    var sa = a.shapeAt(k);
+                    var sb = b.shapeAt(k);
+                    if (!sb.containsAll(sa)) aInB = false;
+                    if (!sa.containsAll(sb)) bInA = false;
+                    if (Collections.disjoint(sa, sb)) overlap = false;
+                }
+                if (aInB && bInA) throw new IllegalArgumentException("Overloads " + a + " and " + b + " of " + name + " take the same arguments");
+                if (aInB) {
+                    before[i][j] = true;
+                } else if (bInA) {
+                    before[j][i] = true;
+                } else if (overlap) {
+                    throw new IllegalArgumentException("Overloads " + a + " and " + b + " of " + name + " are ambiguous");
+                }
+            }
+        }
+
+        var out = new ArrayList<Candidate>(n);
+        var done = new boolean[n];
+        while (out.size() < n) {
+            for (var i = 0; i < n; i++) {
+                if (done[i]) continue;
+                var ready = true;
+                for (var j = 0; j < n; j++) {
+                    if (!done[j] && before[j][i]) {
+                        ready = false;
+                        break;
+                    }
+                }
+                if (ready) {
+                    done[i] = true;
+                    out.add(sorted.get(i));
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     /**
@@ -176,49 +310,41 @@ final class Generator<T> {
         return true;
     }
 
-    private Optional<T> buildInstanceMethod(Method method) {
+    private Optional<Candidate> buildInstanceMethod(Method method) {
         if (!checkMethod(method)) return Optional.empty();
 
         var handle = tryUnreflect(method);
         if (handle == null) return Optional.empty();
 
-        return build(method, handle, Arrays.asList(method.getGenericParameterTypes()));
+        return build(method, handle, Arrays.asList(method.getGenericParameterTypes()), Arrays.asList(method.getParameters()));
     }
 
-    private Optional<T> buildGenericMethod(GenericMethod method) {
+    private Optional<Candidate> buildGenericMethod(GenericMethod method) {
         if (!checkMethod(method.method)) return Optional.empty();
 
         var handle = tryUnreflect(method.method);
         if (handle == null) return Optional.empty();
 
-        var parameters = Arrays.asList(method.method.getGenericParameterTypes());
+        var types = Arrays.asList(method.method.getGenericParameterTypes());
+        var parameters = Arrays.asList(method.method.getParameters());
         return build(
             method.method,
             Modifier.isStatic(method.method.getModifiers()) ? handle : handle.bindTo(method.source),
-            parameters.subList(1, parameters.size()) // Drop the instance argument.
+            types.subList(1, types.size()), // Drop the instance argument.
+            parameters.subList(1, parameters.size())
         );
     }
 
-    /**
-     * Generate our {@link T} instance for a specific method.
-     * <p>
-     * This {@linkplain #buildMethodHandle(Member, MethodHandle, List)} builds the method handle, and then
-     * wraps it with {@link #factory}.
-     *
-     * @param method     The original method, for reflection and error reporting.
-     * @param handle     The method handle to execute.
-     * @param parameters The generic parameters to this method handle.
-     * @return The generated method, or {@link Optional#empty()} if an error occurred.
-     */
-    private Optional<T> build(Method method, MethodHandle handle, List<Type> parameters) {
+    private Optional<Candidate> build(Method method, MethodHandle handle, List<Type> types, List<Parameter> parameters) {
         LOG.debug("Generating method wrapper for {}.{}.", method.getDeclaringClass().getName(), method.getName());
 
         var annotation = method.getAnnotation(ScriptFunction.class);
-        var wrappedHandle = buildMethodHandle(method, handle, parameters);
-        if (wrappedHandle == null) return Optional.empty();
+        var built = buildMethodHandle(method, handle, types, parameters);
+        if (built == null) return Optional.empty();
+        return Optional.of(new Candidate(method, built.handle(), built.signature(), annotation.mainThread()));
+    }
 
-        var instance = factory.apply(wrappedHandle);
-        return Optional.of(annotation.mainThread() ? wrap.apply(instance) : instance);
+    private record Built(MethodHandle handle, Signature signature) {
     }
 
     /**
@@ -228,9 +354,10 @@ final class Generator<T> {
      * @param method         The original method, for error reporting.
      * @param handle         The method handle to wrap.
      * @param parameterTypes The generic parameter types to this method. This should have the same type as the {@code handle}.
-     * @return The wrapped method handle.
+     * @param parameters     The parameters, for their names and annotations.
+     * @return The wrapped method handle and its signature.
      */
-    private @Nullable MethodHandle buildMethodHandle(Member method, MethodHandle handle, List<Type> parameterTypes) {
+    private @Nullable Built buildMethodHandle(Method method, MethodHandle handle, List<Type> parameterTypes, List<Parameter> parameters) {
         if (handle.type().parameterCount() != parameterTypes.size() + 1) {
             throw new IllegalArgumentException("Argument lists are mismatched");
         }
@@ -242,8 +369,12 @@ final class Generator<T> {
         // Then for each argument, generate a method handle of type (context..., IArguments) -> _, which is used to
         // extract this argument.
         var argCount = 0;
+        var fixed = new ArrayList<Signature.Param>();
+        Signature.Param rest = null;
         List<MethodHandle> argSelectors = new ArrayList<>(parameterTypes.size());
-        for (var paramType : parameterTypes) {
+        for (var i = 0; i < parameterTypes.size(); i++) {
+            var paramType = parameterTypes.get(i);
+            var parameter = parameters.get(i);
             var paramClass = Reflect.getRawType(method, paramType, true);
             if (paramClass == null) return null;
 
@@ -252,14 +383,32 @@ final class Generator<T> {
             MethodHandle argSelector;
             if (paramClass == IArguments.class) {
                 argSelector = argumentGetter;
+                // The method reads the arguments itself: anything goes from here on.
+                rest = new Signature.Param(argCount, null, Signature.ANY, false, true, null, null);
             } else {
                 var idx = context.indexOf(paramClass);
                 if (idx >= 0) {
                     argSelector = contextGetters.get(idx);
                 } else {
-                    var selector = loadArg(method, paramClass, paramType, argCount++);
+                    var isRest = method.isVarArgs() && i == parameterTypes.size() - 1;
+                    var param = describe(method, parameter, paramClass, paramType, argCount, isRest);
+                    if (param == null) return null;
+                    if (isRest) {
+                        rest = param;
+                    } else {
+                        if (rest != null) {
+                            LOG.error("Method {}.{} has parameters after its IArguments.", method.getDeclaringClass().getName(), method.getName());
+                            return null;
+                        }
+                        fixed.add(param);
+                    }
+                    var selector = isRest
+                        ? loadRest(method, paramClass.getComponentType(), argCount, param)
+                        : loadArg(method, paramClass, paramType, argCount, param);
                     if (selector == null) return null;
-                    argSelector = MethodHandles.filterReturnValue(argumentGetter, selector);
+                    selector = checked(selector, isRest ? null : integerTarget(method, paramClass, paramType, param), param);
+                    argCount++;
+                    argSelector = MethodHandles.filterReturnValue(argumentGetter, setReturn(selector, paramClass));
                 }
             }
 
@@ -273,27 +422,122 @@ final class Generator<T> {
             handle = MethodHandles.foldArguments(handle, i + 1, argSelectors.get(i));
         }
 
+        var signature = new Signature(method.getDeclaringClass().getSimpleName() + "." + method.getName(), fixed, rest);
+        // Skippable parameters: every getter reads the arguments as the signature places them.
+        if (signature.remaps) {
+            handle = MethodHandles.filterArguments(handle, handle.type().parameterCount() - 1, REMAP.bindTo(signature));
+        }
+
         // Then cast the target to Object, so it's compatible with the desired type.
         handle = handle.asType(handle.type().changeParameterType(0, Object.class));
 
         // Finally wrap the returned value into a MethodResult.
         var type = handle.type();
         var ret = type.returnType();
+        MethodHandle result;
         if (ret == MethodResult.class) {
-            return handle;
+            result = handle;
         } else if (ret == void.class) {
-            return MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_VOID);
+            result = MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_VOID);
         } else if (ret == Optional.class) {
             // An empty Optional is no result, as void.
-            return MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_OPTIONAL);
+            result = MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_OPTIONAL);
         } else {
             // Every other return — including Object[], List and Map — is a single value. toJs renders arrays and
             // collections as one JS array, so there is no "multiple return values" collapse.
-            return MethodHandles.filterReturnValue(handle.asType(type.changeReturnType(Object.class)), METHOD_RESULT_OF_ONE);
+            result = MethodHandles.filterReturnValue(handle.asType(type.changeReturnType(Object.class)), METHOD_RESULT_OF_ONE);
         }
+        return new Built(result, signature);
     }
 
-    private static @Nullable MethodHandle loadArg(Member method, Class<?> argType, Type genericArg, int argIndex) {
+    /** The declared shape of one script parameter, or {@code null} if its type is not supported. */
+    private static Signature.@Nullable Param describe(
+        Method method, Parameter parameter, Class<?> type, Type generic, int position, boolean rest
+    ) {
+        var name = parameter.isNamePresent() ? parameter.getName() : null;
+        var skippable = parameter.isAnnotationPresent(Skippable.class);
+        if (skippable && type != Optional.class) {
+            LOG.error("@Skippable parameter {} of {}.{} must be an Optional.", name, method.getDeclaringClass().getName(), method.getName());
+            return null;
+        }
+
+        var optional = type == Optional.class;
+        Class<?> inner = type;
+        if (rest) {
+            inner = type.getComponentType();
+        } else if (optional) {
+            inner = Reflect.getRawType(method, TypeToken.of(generic).resolveType(Reflect.OPTIONAL_IN).getType(), true);
+            if (inner == null) return null;
+        }
+
+        Set<ScriptValue.Type> accepts;
+        if (inner == Coerced.class || inner == Object.class || inner == ScriptValue.class) {
+            accepts = Signature.ANY;
+        } else if (inner == ScriptCallback.class) {
+            accepts = EnumSet.of(ScriptValue.Type.FUNCTION);
+        } else if (isUnion(inner)) {
+            accepts = UnionParam.of(inner).shape();
+        } else {
+            accepts = UnionParam.shapeOf(inner);
+        }
+        if (optional) {
+            accepts = EnumSet.copyOf(accepts);
+            accepts.add(ScriptValue.Type.NOTHING);
+        }
+        return new Signature.Param(position, name, Collections.unmodifiableSet(accepts), skippable, rest,
+            Constraints.of(parameter), inner.isEnum() ? inner : null);
+    }
+
+    /** Wrap a getter with the parameter's constraints and its argument errors (see {@link Signature.Param#enrich}). */
+    private static MethodHandle checked(MethodHandle selector, @Nullable Class<?> integerTarget, Signature.Param param) {
+        if (param.constraints != null) {
+            var check = integerTarget != null
+                ? MethodHandles.insertArguments(CHECK_NUMBER, 0, param, integerTarget)
+                : MethodHandles.insertArguments(CHECK, 0, param);
+            selector = MethodHandles.foldArguments(check, setReturn(selector, Object.class));
+        }
+        var handler = MethodHandles.insertArguments(RETHROW, 0, param);
+        return MethodHandles.catchException(selector, ScriptException.class, setReturn(handler, selector.type().returnType()));
+    }
+
+    /**
+     * The integer type ({@link Integer} or {@link Long}) of a parameter whose number constraints are checked before
+     * it is converted (it is read as a {@code double}), or {@code null}.
+     */
+    private static @Nullable Class<?> integerTarget(Method method, Class<?> paramClass, Type generic, Signature.Param param) {
+        if (param.constraints == null || !param.constraints.numeric()) return null;
+        var inner = paramClass == Optional.class
+            ? Reflect.getRawType(method, TypeToken.of(generic).resolveType(Reflect.OPTIONAL_IN).getType(), true)
+            : paramClass;
+        if (inner == null) return null;
+        var wrapped = Primitives.wrap(inner);
+        return wrapped == Integer.class || wrapped == Long.class ? wrapped : null;
+    }
+
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static @Nullable Object check(Signature.Param param, @Nullable Object value, IArguments args) throws ScriptException {
+        Objects.requireNonNull(param.constraints).check(param.at(args), value);
+        return value;
+    }
+
+    /** Check a number read as a {@code double}, then convert it to the parameter's integer type. */
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static @Nullable Object checkNumber(Signature.Param param, Class<?> target, @Nullable Object value, IArguments args) throws ScriptException {
+        Objects.requireNonNull(param.constraints).check(param.at(args), value);
+        if (value instanceof Optional<?> optional) return optional.map(n -> toInteger((Number) n, target));
+        return value == null ? null : toInteger((Number) value, target);
+    }
+
+    private static Object toInteger(Number number, Class<?> target) {
+        return target == Integer.class ? (Object) (int) number.longValue() : (Object) number.longValue();
+    }
+
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Object rethrow(Signature.Param param, ScriptException e, IArguments args) throws ScriptException {
+        throw param.enrich(e, args);
+    }
+
+    private @Nullable MethodHandle loadArg(Member method, Class<?> argType, Type genericArg, int argIndex, Signature.Param param) {
         if (argType == Coerced.class) {
             var klass = Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.COERCED_IN).getType(), false);
             if (klass == null) return null;
@@ -302,18 +546,35 @@ final class Generator<T> {
             if (klass == ByteBuffer.class) return MethodHandles.insertArguments(ARG_GET_BYTES_COERCED, 1, argIndex);
         }
 
+        // A callback's type argument only describes the value it is called with.
+        if (argType == ScriptCallback.class) return MethodHandles.insertArguments(ARG_GET_CALLBACK, 1, argIndex);
+
+        var numeric = param.constraints != null && param.constraints.numeric();
+
         if (argType == Optional.class) {
-            var optType = Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.OPTIONAL_IN).getType(), false);
+            var optType = Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.OPTIONAL_IN).getType(), true);
             if (optType == null) return null;
+
+            if (optType == ScriptCallback.class) return MethodHandles.insertArguments(ARG_OPT_CALLBACK, 1, argIndex);
+            if (isUnion(optType)) {
+                return MethodHandles.insertArguments(UNION_OPT.bindTo(UnionParam.of(optType)), 1, argIndex, param);
+            }
 
             if (Enum.class.isAssignableFrom(optType) && optType != Enum.class) {
                 return MethodHandles.insertArguments(ARG_OPT_ENUM, 1, argIndex, optType);
             }
 
-            if (optType.isRecord()) return MethodHandles.insertArguments(ARG_OPT_RECORD, 1, argIndex, optType);
+            if (optType.isRecord()) return MethodHandles.insertArguments(ARG_OPT_RECORD, 1, argIndex, optType, param);
 
-            var getter = argMethods.get(Primitives.unwrap(optType));
+            if (Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.OPTIONAL_IN).getType(), false) == null) return null;
+            var unwrapped = Primitives.unwrap(optType);
+            if (numeric && (unwrapped == int.class || unwrapped == long.class)) unwrapped = double.class;
+            var getter = argMethods.get(unwrapped);
             if (getter != null) return MethodHandles.insertArguments(getter.opt(), 1, argIndex);
+        }
+
+        if (isUnion(argType)) {
+            return MethodHandles.insertArguments(UNION_GET.bindTo(UnionParam.of(argType)), 1, argIndex, param);
         }
 
         if (Enum.class.isAssignableFrom(argType) && argType != Enum.class) {
@@ -323,19 +584,75 @@ final class Generator<T> {
         if (argType == Object.class) return MethodHandles.insertArguments(ARG_GET_OBJECT, 1, argIndex);
         if (argType == ScriptValue.class) return MethodHandles.insertArguments(ARG_GET_VALUE, 1, argIndex);
 
-        // Coerce a table argument into a record, reading each component by name (see #getRecord).
+        // Coerce a table into a record, reading each component by name (see #getRecord).
         if (argType.isRecord()) {
-            return setReturn(MethodHandles.insertArguments(ARG_GET_RECORD, 1, argIndex, argType), argType);
+            return setReturn(MethodHandles.insertArguments(ARG_GET_RECORD, 1, argIndex, argType, param), argType);
         }
 
         // Check we don't have a non-wildcard generic.
         if (Reflect.getRawType(method, genericArg, false) == null) return null;
 
-        var getter = argMethods.get(argType);
+        var unwrapped = Primitives.unwrap(argType);
+        if (numeric && (unwrapped == int.class || unwrapped == long.class)) unwrapped = double.class;
+        var getter = argMethods.get(unwrapped);
         if (getter != null) return MethodHandles.insertArguments(getter.get(), 1, argIndex);
 
         LOG.error("Unknown parameter type {} for method {}.{}.", argType.getName(), method.getDeclaringClass().getName(), method.getName());
         return null;
+    }
+
+    /** A getter {@code (IArguments, int) -> Object} for one element of a rest parameter, or {@code null}. */
+    private static @Nullable MethodHandle elementGetter(Class<?> type) {
+        MethodHandle getter;
+        if (type == Object.class) {
+            getter = ARG_GET_OBJECT;
+        } else if (type == ScriptValue.class) {
+            getter = ARG_GET_VALUE;
+        } else {
+            var methods = argMethods.get(Primitives.unwrap(type));
+            if (methods == null) return null;
+            getter = methods.get();
+        }
+        return getter.asType(MethodType.methodType(Object.class, IArguments.class, int.class));
+    }
+
+    private static @Nullable MethodHandle loadRest(Member method, Class<?> component, int from, Signature.Param param) {
+        var element = elementGetter(component);
+        if (element == null) {
+            LOG.error("Unknown rest parameter type {} for method {}.{}.", component.getName(), method.getDeclaringClass().getName(), method.getName());
+            return null;
+        }
+        return MethodHandles.insertArguments(LOAD_REST, 1, from, component, element, param);
+    }
+
+    /** The arguments from {@code from} on, each read by {@code element}, as an array of {@code component}. */
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Object loadRest(IArguments args, int from, Class<?> component, MethodHandle element, Signature.Param param) throws ScriptException {
+        var count = Math.max(0, args.count() - from);
+        var array = Array.newInstance(component, count);
+        for (var i = 0; i < count; i++) {
+            Object value;
+            try {
+                value = element.invoke(args, from + i);
+            } catch (ScriptException e) {
+                var actual = args instanceof Signature.Remapped remapped ? remapped.actual(from + i) : from + i;
+                var at = ArgumentError.Position.of(actual, param.name == null ? null : param.name + "[" + i + "]");
+                throw param.enrich(e, args, from + i, at);
+            } catch (Throwable e) {
+                throw ResultHelpers.throwUnchecked(e);
+            }
+            if (param.constraints != null) {
+                var actual = args instanceof Signature.Remapped remapped ? remapped.actual(from + i) : from + i;
+                param.constraints.check(ArgumentError.Position.of(actual, param.name == null ? null : param.name + "[" + i + "]"), value);
+            }
+            Array.set(array, i, value);
+        }
+        return array;
+    }
+
+    /** A union parameter: a sealed interface of records (the value model's own {@link ScriptValue} is not one). */
+    private static boolean isUnion(Class<?> type) {
+        return type.isSealed() && type.isInterface() && type != ScriptValue.class;
     }
 
     private static MethodHandle setReturn(MethodHandle handle, Class<?> retTy) {
@@ -344,16 +661,24 @@ final class Generator<T> {
 
     /**
      * Read a record argument from a table, used by {@link #loadArg}. The argument is fetched as a table and each record
-     * component is read from it by name (see {@link ScriptUtil#toRecord(Map, Class)}).
+     * component is read from it by name (see {@link ScriptUtil#toRecord(Map, Class, ArgumentError.Position)}).
      */
-    private static Object getRecord(IArguments arguments, int index, Class<?> type) throws ScriptException {
-        return ScriptUtil.toRecord(arguments.getTable(index), type);
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Object getRecord(IArguments arguments, int index, Class<?> type, Signature.Param param) throws ScriptException {
+        return ScriptUtil.toRecord(arguments.getTable(index), type, param.at(arguments));
     }
 
     /** Read an optional record argument: absent/{@code null} is {@link Optional#empty()}, see {@link #getRecord}. */
-    private static Optional<?> optRecord(IArguments arguments, int index, Class<?> type) throws ScriptException {
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Optional<?> optRecord(IArguments arguments, int index, Class<?> type, Signature.Param param) throws ScriptException {
         var table = arguments.optTable(index);
-        return table.isPresent() ? Optional.of(ScriptUtil.toRecord(table.get(), type)) : Optional.empty();
+        return table.isPresent() ? Optional.of(ScriptUtil.toRecord(table.get(), type, param.at(arguments))) : Optional.empty();
+    }
+
+    /** Read an optional callback argument: absent/{@code null} is {@link Optional#empty()}. */
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Optional<?> optCallback(IArguments arguments, int index) throws ScriptException {
+        return arguments.typeOf(index) == ScriptValue.Type.NOTHING ? Optional.empty() : Optional.of(arguments.getCallback(index));
     }
 
     /**

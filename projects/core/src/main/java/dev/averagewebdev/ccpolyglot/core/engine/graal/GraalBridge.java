@@ -5,6 +5,8 @@
 package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -23,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -45,7 +48,6 @@ final class GraalBridge {
     static final String LANGUAGE = "js";
     /** How deeply host calls may nest in one process (JS → host → JS → …), before Truffle's frames overflow. */
     static final int MAX_HOST_DEPTH = 64;
-    private static final String SYNC_SUFFIX = "Sync";
 
     private final HostProcess process;
     final Value runtime;
@@ -145,13 +147,6 @@ final class GraalBridge {
         var calls = new ArrayList<Object>();
         for (var e : entries.entrySet()) {
             var name = e.getKey();
-            if (promises) {
-                if (entries.containsKey(name + SYNC_SUFFIX)) continue;
-                if (name.endsWith(SYNC_SUFFIX) && name.length() > SYNC_SUFFIX.length()) {
-                    var base = name.substring(0, name.length() - SYNC_SUFFIX.length());
-                    if (entries.containsKey(base)) name = base;
-                }
-            }
             var entry = e.getValue();
             names.add(name);
             calls.add(new HostCall(this, entry.method(), entry.target(), module == null ? name : module + "." + name, promises,
@@ -222,24 +217,26 @@ final class GraalBridge {
 
     private Object callBlocking(HostCall call, Value[] arguments) {
         try {
-            var result = call.method().apply(call.target(), call.context(), new GraalArguments(values, arguments));
+            var result = call.method().apply(call.target(), call.context(), new GraalArguments(this, arguments));
             if (result.getDestination() == null) return values.toJsResult(result.getResult(), false);
             return values.toJsResult(process.park(result, call.name()), false);
         } catch (Throwable e) {
-            throw guestError(e, "native method " + call.name());
+            var error = NativeError.of(e, "native method " + call.name());
+            if (error == null) throw NativeError.sneaky(e);
+            throw errorValue(error, call.name(), arguments).throwException();
         }
     }
 
     private Object callPromise(HostCall call, Value[] arguments) {
         try {
-            var result = call.method().apply(call.target(), call.context(), new GraalArguments(values, arguments));
+            var result = call.method().apply(call.target(), call.context(), new GraalArguments(this, arguments));
             if (result.getDestination() == null) return resolved.execute(values.toJsResult(result.getResult(), true));
             var id = process.parkPromise(result);
             return deferred.execute(id);
         } catch (Throwable e) {
             var error = NativeError.of(e, "native method " + call.name());
             if (error == null) throw NativeError.sneaky(e);
-            return rejected.execute(errorValue(error));
+            return rejected.execute(errorValue(error, call.name(), arguments));
         }
     }
 
@@ -278,6 +275,19 @@ final class GraalBridge {
      * become properties.
      */
     Value errorValue(ScriptError error) {
+        return errorValue(error, null, null);
+    }
+
+    /**
+     * {@link #errorValue(ScriptError)} for a failed call of {@code function} with {@code arguments}: an argument error
+     * is worded as Node's ({@link GraalArgumentErrors}), with only its {@code code} as a property.
+     */
+    Value errorValue(ScriptError error, @Nullable String function, Value @Nullable [] arguments) {
+        var argument = GraalArgumentErrors.render(error, function == null ? "function" : function, arguments);
+        if (argument != null) {
+            return makeError.execute(argument.message(), values.toJs(Map.of("code", argument.code()), false), argument.className());
+        }
+
         String name;
         Object code = error.code();
         if (GraalValues.DATA_CLONE_CODE.equals(code)) {
@@ -303,23 +313,34 @@ final class GraalBridge {
     /** {@code DOMException.DATA_CLONE_ERR}. */
     private static final int DATA_CLONE_ERR = 25;
 
+    /** The process this bridge belongs to. */
+    HostProcess process() {
+        return process;
+    }
+
     /**
      * The arguments of a host call. They are JS values of the process's context, which only its own thread may touch:
-     * {@link #escapes()} (called before a main-thread task is issued) converts them all to Java at once.
+     * {@link #escapes()} (called before a main-thread task is issued) converts them all to Java at once. Converted
+     * arguments are kept, so choosing an overload and reading the argument convert it once.
      */
     static final class GraalArguments implements IArguments {
+        private static final Object UNSET = new Object();
+
+        private final GraalBridge bridge;
         private final GraalValues values;
         private final Value[] arguments;
         private final int offset;
         private @Nullable Object @Nullable [] escaped;
         private String @Nullable [] types;
+        private @Nullable Object @Nullable [] converted;
 
-        GraalArguments(GraalValues values, Value[] arguments) {
-            this(values, arguments, 0, null, null);
+        GraalArguments(GraalBridge bridge, Value[] arguments) {
+            this(bridge, arguments, 0, null, null);
         }
 
-        private GraalArguments(GraalValues values, Value[] arguments, int offset, @Nullable Object @Nullable [] escaped, String @Nullable [] types) {
-            this.values = values;
+        private GraalArguments(GraalBridge bridge, Value[] arguments, int offset, @Nullable Object @Nullable [] escaped, String @Nullable [] types) {
+            this.bridge = bridge;
+            this.values = bridge.values;
             this.arguments = arguments;
             this.offset = offset;
             this.escaped = escaped;
@@ -335,7 +356,24 @@ final class GraalBridge {
         public @Nullable Object get(int index) throws ScriptException {
             if (index < 0 || index >= count()) return null;
             var escaped = this.escaped;
-            return escaped != null ? escaped[offset + index] : values.toJava(arguments[offset + index]);
+            return escaped != null ? escaped[offset + index] : convert(offset + index);
+        }
+
+        private @Nullable Object convert(int absolute) throws ScriptException {
+            var converted = this.converted;
+            if (converted == null) {
+                converted = this.converted = new Object[arguments.length];
+                Arrays.fill(converted, UNSET);
+            }
+            var value = converted[absolute];
+            if (value == UNSET) value = converted[absolute] = values.toJava(arguments[absolute]);
+            return value;
+        }
+
+        @Override
+        public ScriptValue.Type typeOf(int index) throws ScriptException {
+            var value = get(index);
+            return value instanceof GraalValues.Function ? ScriptValue.Type.FUNCTION : ScriptValue.typeOf(value);
         }
 
         @Override
@@ -344,6 +382,12 @@ final class GraalBridge {
             var escaped = this.escaped;
             return escaped != null ? ScriptValue.from(escaped[offset + index])
                 : values.toValue(arguments[offset + index], GraalValues.Mode.ARGUMENT);
+        }
+
+        @Override
+        public ScriptCallback<Object> getCallback(int index) throws ScriptException {
+            if (!(get(index) instanceof GraalValues.Function function)) throw ScriptValues.badArgumentOf(this, index, "function");
+            return new GraalCallback(bridge, function.value());
         }
 
         /** The unconverted JS value of an argument ({@code null} if missing). */
@@ -362,7 +406,7 @@ final class GraalBridge {
         @Override
         public IArguments drop(int count) {
             if (count < 0) throw new IllegalArgumentException("count cannot be negative");
-            return count == 0 ? this : new GraalArguments(values, arguments, offset + count, escaped, types);
+            return count == 0 ? this : new GraalArguments(bridge, arguments, offset + count, escaped, types);
         }
 
         @Override
@@ -371,7 +415,7 @@ final class GraalBridge {
             var converted = new Object[arguments.length];
             var names = new String[arguments.length];
             for (var i = 0; i < arguments.length; i++) {
-                var value = values.toJava(arguments[i]);
+                var value = convert(i);
                 // A function cannot be called from another thread: it is dropped, as an unsupported value.
                 converted[i] = value instanceof GraalValues.Function ? null : value;
                 names[i] = values.typeOf(arguments[i]);

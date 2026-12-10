@@ -65,6 +65,29 @@ public interface IArguments {
     String getType(int index);
 
     /**
+     * Get the neutral type of the argument at the specific index, e.g. to choose between overloads. A missing argument
+     * is {@link ScriptValue.Type#NOTHING}.
+     *
+     * @param index The argument number.
+     * @return The argument's type.
+     * @throws ScriptException If the argument cannot be converted to Java (see {@link #get(int)}).
+     */
+    default ScriptValue.Type typeOf(int index) throws ScriptException {
+        return ScriptValue.typeOf(get(index));
+    }
+
+    /**
+     * Get a function argument as a callback native code may call later (see {@link ScriptCallback}).
+     *
+     * @param index The argument number.
+     * @return The callback.
+     * @throws ScriptException If the value is not a function, or these arguments cannot hand out callbacks.
+     */
+    default ScriptCallback<Object> getCallback(int index) throws ScriptException {
+        throw ScriptValues.badArgumentOf(this, index, "function");
+    }
+
+    /**
      * Drop a number of arguments. The returned arguments instance will access arguments at position {@code i + count},
      * rather than {@code i}. However, errors will still use the given argument index.
      *

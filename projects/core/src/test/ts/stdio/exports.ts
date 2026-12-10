@@ -164,7 +164,10 @@ const wrappers: [string, string, string[] | null, string[]][] = [
     ['system', 'internal/system', null, []], ['system/promises', 'internal/system/promises', null, []],
     ['peripheral', 'internal/peripheral', null, ['setDeviceFile', 'removeDeviceFile']],
     ['peripheral/promises', 'internal/peripheral/promises', null, ['setDeviceFile', 'removeDeviceFile']],
-    ['fs', 'internal/fs', [], []],
+    // fs adds Node's blocking `fooSync` names for the native `foo` (whose `foo` is the callback form there).
+    ['fs', 'internal/fs', ['accessSync', 'appendFileSync', 'copyFileSync', 'cpSync', 'existsSync', 'lstatSync', 'mkdirSync',
+        'readdirSync', 'readFileSync', 'realpathSync', 'renameSync', 'rmSync', 'rmdirSync', 'statSync', 'unlinkSync',
+        'writeFileSync'], []],
     // Node's fs/promises has `constants` but not the access modes at the top level.
     ['fs/promises', 'internal/fs/promises', [], ['F_OK', 'R_OK', 'W_OK', 'X_OK']],
     ['redstone', 'internal/redstone', [], []], ['redstone/promises', 'internal/redstone/promises', [], []],

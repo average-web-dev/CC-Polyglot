@@ -18,10 +18,14 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static dev.averagewebdev.ccpolyglot.core.asm.Generator.catching;
 
@@ -98,8 +102,14 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
         return classCache.get(klass);
     }
 
+    /** A {@link ScriptFunction} method found on a class: an instance method, or a generic one. */
+    private record Found<T>(Method method, ScriptFunction annotation, @Nullable PeripheralType genericType,
+                            Generator.Candidate candidate, Supplier<Optional<T>> single) {
+    }
+
     private List<NamedMethod<T>> getMethodsImpl(Class<?> klass) {
-        ArrayList<NamedMethod<T>> methods = null;
+        // Methods by canonical name: several Java methods with one name are overloads of one script function.
+        var groups = new LinkedHashMap<String, List<Found<T>>>();
 
         // Find all methods on the current class
         for (var method : klass.getMethods()) {
@@ -111,32 +121,67 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
                 continue;
             }
 
-            var instance = generator.getInstanceMethod(method).orElse(null);
-            if (instance == null) continue;
-
-            if (methods == null) methods = new ArrayList<>();
-            addMethod(methods, method, annotation, null, instance);
+            var candidate = generator.getInstanceCandidate(method).orElse(null);
+            if (candidate == null) continue;
+            groups.computeIfAbsent(canonicalName(method, annotation), k -> new ArrayList<>())
+                .add(new Found<>(method, annotation, null, candidate, () -> generator.getInstanceMethod(method)));
         }
 
         // Inject generic methods
         for (var method : genericMethods) {
             if (!method.target.isAssignableFrom(klass)) continue;
 
-            var instance = generator.getGenericMethod(method).orElse(null);
-            if (instance == null) continue;
-
-            if (methods == null) methods = new ArrayList<>();
-            addMethod(methods, method.method, method.annotation, method.peripheralType, instance);
+            var candidate = generator.getGenericCandidate(method).orElse(null);
+            if (candidate == null) continue;
+            groups.computeIfAbsent(canonicalName(method.method, method.annotation), k -> new ArrayList<>())
+                .add(new Found<>(method.method, method.annotation, method.peripheralType, candidate, () -> generator.getGenericMethod(method)));
         }
 
-        if (methods == null) return List.of();
+        if (groups.isEmpty()) return List.of();
+        var methods = new ArrayList<NamedMethod<T>>();
+        for (var group : groups.entrySet()) {
+            var found = group.getValue();
+            var first = found.getFirst();
+            T instance;
+            if (found.size() == 1) {
+                instance = first.single().get().orElse(null);
+            } else {
+                instance = overloads(klass, group.getKey(), found);
+            }
+            if (instance == null) continue;
+
+            var simple = !first.annotation().mainThread();
+            for (var f : found) if (f.method().getReturnType() == MethodResult.class) simple = false;
+            addMethod(methods, first.method(), first.annotation(), first.genericType(), instance, simple);
+        }
+
         methods.trimToSize();
         return Collections.unmodifiableList(methods);
     }
 
-    private void addMethod(List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance) {
+    private @Nullable T overloads(Class<?> klass, String name, List<Found<T>> found) {
+        var first = found.getFirst().annotation();
+        for (var f : found) {
+            var annotation = f.annotation();
+            if (!Arrays.equals(annotation.value(), first.value()) || !Arrays.equals(annotation.names(), first.names())) {
+                LOG.error("Overloads of {}.{} disagree on their names.", klass.getName(), name);
+                return null;
+            }
+        }
+        try {
+            return generator.overloads(klass.getSimpleName() + "." + name, found.stream().map(Found::candidate).toList());
+        } catch (IllegalArgumentException e) {
+            LOG.error("Cannot generate the overloads of {}.{}: {}", klass.getName(), name, e.getMessage());
+            return null;
+        }
+    }
+
+    private static String canonicalName(Method method, ScriptFunction annotation) {
+        return annotation.value().length == 0 ? method.getName() : annotation.value()[0];
+    }
+
+    private void addMethod(List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance, boolean isSimple) {
         var names = annotation.value();
-        var isSimple = method.getReturnType() != MethodResult.class && !annotation.mainThread();
         var languages = new HashMap<String, List<String>>();
         for (var override : annotation.names()) {
             if (override.value().length == 0) {
