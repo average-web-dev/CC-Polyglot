@@ -9,6 +9,10 @@ Terminals: Node's `ReadStream` / `WriteStream` over the computer's TTYs, plus te
   / `y` are pixels of the display (6 × 9 per cell, the framebuffer's grid) and `event.pixels` is true; it works with or
   without a framebuffer. `stdin.isMousePixels()` tells which; `decodeInput(data, { mousePixels: true })` decodes such
   reports. Monitor touches are a press and a release, in pixels too.
+- Mouse moves: `CSI.mouse(true, { move: true })` (xterm's any-event tracking, mode 1003) also reports motion without
+  a button held as `action: 'move'` (`button` undefined), at most once a tick and only to another cell (pixel with
+  `pixels`). Only a computer's screen and a pocket computer (in the hand or on a lectern, where the crosshair is the
+  pointer) send moves; a monitor has no pointer and reports touches only.
 - `stdout.on('resize', …)`, `stdout.columns`, `stdout.rows`.
 - `CSI`: escape sequences, e.g. `CSI.alternateScreen(true)`, `CSI.mouse(true)`, `CSI.bracketedPaste(true)`,
   `CSI.cursorTo(x, y)`, `CSI.color(i)`, `CSI.reset`, `CSI.bell`.

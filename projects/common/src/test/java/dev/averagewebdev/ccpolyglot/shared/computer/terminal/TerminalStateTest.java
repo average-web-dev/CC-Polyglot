@@ -60,6 +60,8 @@ public class TerminalStateTest {
         terminal.setTextColour(random.nextInt(16));
         terminal.setBackgroundColour(random.nextInt(16));
         terminal.setCursorPos(random.nextInt(terminal.getWidth()), random.nextInt(terminal.getHeight()));
+        terminal.setMouseReporting(random.nextBoolean());
+        terminal.setMouseMotion(terminal.getMouseReporting() && random.nextBoolean());
 
         return terminal;
     }
@@ -74,6 +76,8 @@ public class TerminalStateTest {
         assertEquals(expected.getBackgroundColour(), actual.getBackgroundColour(), "Background colours must match");
         assertEquals(expected.getCursorX(), actual.getCursorX(), "Cursor x must match");
         assertEquals(expected.getCursorY(), actual.getCursorY(), "Cursor y must match");
+        assertEquals(expected.getMouseReporting(), actual.getMouseReporting(), "Mouse reporting must match");
+        assertEquals(expected.getMouseMotion(), actual.getMouseMotion(), "Mouse motion must match");
 
         for (var y = 0; y < expected.getHeight(); y++) {
             assertEquals(expected.getLine(y).toString(), actual.getLine(y).toString());

@@ -51,6 +51,7 @@ public final class MouseEventServerMessage extends ComputerServerMessage {
             case DRAG -> input.mouseDrag(arg, x, y);
             case UP -> input.mouseUp(arg, x, y);
             case SCROLL -> input.mouseScroll(arg, x, y);
+            case MOVE -> input.mouseMove(x, y);
         }
     }
 
@@ -60,6 +61,6 @@ public final class MouseEventServerMessage extends ComputerServerMessage {
     }
 
     public enum Action {
-        CLICK, DRAG, UP, SCROLL,
+        CLICK, DRAG, UP, SCROLL, MOVE,
     }
 }

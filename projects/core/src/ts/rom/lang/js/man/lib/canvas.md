@@ -40,6 +40,12 @@ stdin `'mouse'` event with `pixels: true`: `action` `'press' | 'release' | 'drag
 `process.stdin` (or the `input` option for a canvas on another TTY), so under `monitor right paint` a touch on the
 monitor arrives as a press and a release at the pixel touched.
 
+`canvas.on('mousemove', (event) => …)` gets the mouse's motion without a button held (`action: 'move'`, `button`
+undefined), at most once a tick and only to another pixel, e.g. to highlight what is under the pointer. The first
+`'mousemove'` listener asks the terminal for every motion as well (`CSI.mouse(true, { pixels: true, move: true })`,
+mode 1003); removing the last one, `close()` or the program's end stops it. `'mouse'` listeners never get moves. A
+monitor has no pointer and sends no moves; on a lectern the crosshair is the pointer.
+
 ```js
 const canvas = new Canvas();
 canvas.on('mouse', (e) => {

@@ -328,9 +328,21 @@ class TerminalEmulatorTest {
         emulator.writeOut("\u001b[?1002l");
         assertFalse(terminal.getMouseReporting());
 
-        emulator.writeOut("\u001b[?2004h\u001b[?1000h\u001bc");
+        assertFalse(terminal.getMouseMotion());
+        emulator.writeOut("\u001b[?1003h");
+        assertTrue(terminal.getMouseMotion(), "the client sends moves only for any-event tracking");
+        assertEquals(TerminalEmulator.MouseMode.ANY, emulator.mouseMode());
+        emulator.writeOut("\u001b[?1002h");
+        assertTrue(terminal.getMouseReporting());
+        assertFalse(terminal.getMouseMotion(), "1002 replaces 1003");
+        emulator.writeOut("\u001b[?1003h\u001b[?1002;1003;1006;1016l");
+        assertFalse(terminal.getMouseReporting());
+        assertFalse(terminal.getMouseMotion());
+
+        emulator.writeOut("\u001b[?2004h\u001b[?1003h\u001bc");
         assertFalse(emulator.bracketedPaste(), "ESC c resets both");
         assertFalse(terminal.getMouseReporting());
+        assertFalse(terminal.getMouseMotion());
     }
     @Test
     void alternate_screen_hides_and_restores_the_normal_screen() {
