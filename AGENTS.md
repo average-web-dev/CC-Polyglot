@@ -367,10 +367,12 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
   tick run in due-time/creation order (`MachineTimers`). Callbacks run in the creating process; they return a
   Node-like `Timeout` (`ref`/`unref`/`hasRef`/`refresh`/`close`, `Number(t)` = id).
 - **Return values:** one value per call. `void` / `MethodResult.of()` is `undefined`, a `null` return (`@Nullable`,
-  typed `T | null`) is `null`, an `Optional` return (`T | undefined`) is its value or `undefined`. Can-fail actions
-  return a `Result` record (`{ success, reason? }`) until 19.3c moves them to `Outcome<T>` (D9: `Outcome.done(v)` /
-  `Outcome.nothing(v, reason)` both render as the value, typed `T`; a failure is thrown as
-  `ScriptError.state(code, message)`). Structured data should be Java **records** (converted by reflection in
+  typed `T | null`) is `null`, an `Optional` return (`T | undefined`) is its value or `undefined`. Actions in the
+  world return `Outcome<T>` (D9, 19.3c): `Outcome.done(v)` / `Outcome.nothing(v, reason)` both render as the value,
+  typed `T` ("nothing to do" is `false`, `0` or `null`, never an error); a failure in the world is thrown as
+  `ScriptError.state(code, message)` (`ERR_TURTLE_*`, `TurtleErrorCodes`). Turtle commands say which with
+  `TurtleCommandResult.success(…)` / `nothing(value, reason)` / `failure(code, message)`; the brain completes the
+  task with the outcome, or with the `ScriptError` that `TaskCompletion` throws. Structured data should be Java **records** (converted by reflection in
   `GraalValues`, field names = component names).
 - **Values and errors (19.3a):** arguments reach Java as plain values: a JS object is an unmodifiable `Map<String,
   Object>`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`

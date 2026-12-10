@@ -11,7 +11,7 @@
 
 import peripheral from 'peripheral';
 import system from 'system';
-import { SLOTS, type Wait, canAfford, emptySlot } from '/rom/lib/internal/turtle_work';
+import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 export type Side = 'left' | 'right';
 
@@ -217,7 +217,7 @@ export class Stash {
     private learnFuel(slot: number, name: string): void {
         if (this.fuel.has(name)) return;
         this.turtle.select(slot);
-        this.fuel.set(name, this.turtle.refuel(0).success);
+        this.fuel.set(name, isFuel(this.turtle));
     }
 
     /** Push (part of) a slot into the box: onto stacks of the same item first, then into an empty slot. */
@@ -264,7 +264,7 @@ export class Stash {
             this.took(i, this.box!.pushItemsToTurtle(i + 1, undefined, slot));
             turtle.select(slot);
             beforeDrop?.();
-            if (turtle.getItemCount(slot) > 0 && !turtle.drop().success) {
+            if (turtle.getItemCount(slot) > 0 && !dropAll(turtle)) {
                 this.box!.pullItemsFromTurtle(slot, undefined, i + 1);
                 this.reload();
                 return false;
@@ -361,5 +361,10 @@ export class Stash {
 }
 
 function equip(turtle: TurtleModule, side: Side): boolean {
-    return (side === 'left' ? turtle.equipLeft() : turtle.equipRight()).success;
+    try {
+        return side === 'left' ? turtle.equipLeft() : turtle.equipRight();
+    } catch (e) {
+        if (turtleErrorCode(e) === 'ERR_TURTLE_UPGRADE') return false;
+        throw e;
+    }
 }

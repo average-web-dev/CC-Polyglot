@@ -6,7 +6,7 @@
 // the spot (use `turn` for the same), the rest moves.
 
 import { defineCommand } from 'util';
-import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
+import { actionFailed, parseCount, requireTurtle } from '/rom/lib/internal/program';
 
 const DIRECTIONS = ['forward', 'back', 'up', 'down', 'left', 'right'] as const;
 
@@ -42,15 +42,16 @@ export function main(argv: string[]): void {
     let turtle = requireTurtle('go');
     if (turtle === undefined) return;
 
-    let actions: Record<string, () => Result> = {
+    let actions: Record<string, () => boolean> = {
         forward: turtle.forward, back: turtle.back, up: turtle.up, down: turtle.down,
         left: turtle.turnLeft, right: turtle.turnRight,
     };
     for (let step of steps) {
         for (let done = 0; done < step.count; done++) {
-            let result = actions[step.name]();
-            if (!result.success) {
-                return fail('go', `${step.name}: ${result.reason} (${done} of ${step.count} done)`);
+            try {
+                actions[step.name]();
+            } catch (e) {
+                return actionFailed('go', e, (message) => `${step.name}: ${message} (${done} of ${step.count} done)`);
             }
         }
     }

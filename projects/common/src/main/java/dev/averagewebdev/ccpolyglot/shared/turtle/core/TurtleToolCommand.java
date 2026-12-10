@@ -50,13 +50,14 @@ public class TurtleToolCommand implements TurtleCommand {
                     turtle.playAnimation(swing);
                 }
                 return result;
-            } else if (firstFailure == null) {
+            } else if (firstFailure == null && !(result.isFailure() && result.getErrorCode() == null)) {
+                // A failure without a code means this upgrade does not do the verb.
                 firstFailure = result;
             }
         }
         if (firstFailure != null) return firstFailure;
-        return options.force() ? TurtleCommandResult.failure("Only a mechanical hand can dig by force")
-            : TurtleCommandResult.failure("No tool to " + verb.name().toLowerCase(Locale.ROOT) + " with");
+        return options.force() ? TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Only a mechanical hand can dig by force")
+            : TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "No tool to " + verb.name().toLowerCase(Locale.ROOT) + " with");
     }
 
     public static TurtleToolCommand attack(InteractDirection direction, @Nullable TurtleSide side) {

@@ -16,6 +16,6 @@ test.assert(error instanceof Error, 'Faulty command throws an Error (got ' + err
 test.eq('Command exploded', error.message);
 
 // The command queue keeps working afterwards.
-test.eq(true, turtle.turnLeft().success, 'Turtle still runs commands');
+test.eq(true, turtle.turnLeft(), 'Turtle still runs commands');
 
 export {};

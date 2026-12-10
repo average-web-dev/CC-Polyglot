@@ -11,7 +11,7 @@
 
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
-import { Stop, clear, emptySlot, findItem, move, refuelFor } from '/rom/lib/internal/turtle_work';
+import { Stop, clear, emptySlot, findItem, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'tunnel',
@@ -61,8 +61,14 @@ function placeTorchBehind(turtle: TurtleModule): void {
     turtle.turnLeft();
     turtle.turnLeft();
     turtle.select(slot);
-    turtle.place();
-    turtle.select(selected);
-    turtle.turnLeft();
-    turtle.turnLeft();
+    try {
+        turtle.place();
+    } catch (e) {
+        // No room or no support for a torch there: go on without it.
+        if (turtleErrorCode(e) === undefined) throw e;
+    } finally {
+        turtle.select(selected);
+        turtle.turnLeft();
+        turtle.turnLeft();
+    }
 }

@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.AttachedComputerSet;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import org.jspecify.annotations.Nullable;
@@ -62,22 +62,22 @@ public class FakeSpeaker implements IPeripheral {
     }
 
     @ScriptFunction
-    public final synchronized Result playNote(String instrument, Optional<Double> volume, Optional<Double> pitch) {
+    public final synchronized Outcome<Boolean> playNote(String instrument, Optional<Double> volume, Optional<Double> pitch) {
         log.add("note " + instrument + " " + number(volume.orElse(1.0)) + " " + number(pitch.orElse(1.0)));
-        return Result.succeed();
+        return Outcome.done(true);
     }
 
     @ScriptFunction
-    public final synchronized Result playSound(String name, Optional<Double> volume, Optional<Double> pitch) {
+    public final synchronized Outcome<Boolean> playSound(String name, Optional<Double> volume, Optional<Double> pitch) {
         log.add("sound " + name + " " + number(volume.orElse(1.0)) + " " + number(pitch.orElse(1.0)));
-        if (name.endsWith("busy")) return Result.fail("Another sound is already playing");
-        return Result.succeed();
+        if (name.endsWith("busy")) return Outcome.nothing(false, "Another sound is already playing");
+        return Outcome.done(true);
     }
 
     @ScriptFunction
-    public final Result playAudio(IContext context, ByteBuffer audio, Optional<Double> volume) throws ScriptException {
+    public final Outcome<Boolean> playAudio(IContext context, ByteBuffer audio, Optional<Double> volume) throws ScriptException {
         synchronized (this) {
-            if (buffered) return Result.fail("Audio buffer is full");
+            if (buffered) return Outcome.nothing(false, "Audio buffer is full");
             buffered = true;
             log.add("audio " + audio.remaining() + " " + number(volume.orElse(1.0)));
         }
@@ -87,7 +87,7 @@ public class FakeSpeaker implements IPeripheral {
             }
             computers.forEach(c -> c.queueEvent("speaker_audio_empty", c.getAttachmentName()));
         }, emptyAfterMillis, TimeUnit.MILLISECONDS);
-        return Result.succeed();
+        return Outcome.done(true);
     }
 
     @ScriptFunction

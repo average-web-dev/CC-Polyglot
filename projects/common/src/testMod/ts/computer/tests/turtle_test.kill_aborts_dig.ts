@@ -29,7 +29,7 @@ test.eq('SIGKILL', await exited, 'the program ended by the signal');
 
 // The aborted dig no longer holds the queue: a turn runs well within the rest of the dig's 141 ticks.
 let start = system.clock();
-test.eq(true, (await turtle.turnLeft()).success, 'the turtle turns');
+test.eq(true, await turtle.turnLeft(), 'the turtle turns');
 test.assert(system.clock() - start < 2, `the turn waited ${system.clock() - start} s`);
 
 export {};

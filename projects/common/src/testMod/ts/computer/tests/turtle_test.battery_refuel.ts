@@ -23,7 +23,7 @@ function findBattery(): Battery | undefined {
 }
 
 turtle.select(1);
-test.eq(true, turtle.equipLeft().success, 'equip the battery');
+test.eq(true, turtle.equipLeft(), 'equip the battery');
 
 let battery = findBattery()!;
 test.assert(battery !== undefined, 'a turtle_equipment device with an energy_storage');
@@ -52,9 +52,9 @@ test.eq('refuel: the batteries are empty\n', empty.err);
 // Unequip into slot 2: the battery keeps its charge, and has it again once equipped.
 test.eq(300, battery.pullEnergyFromTurtle(300));
 turtle.select(2);
-test.eq(true, turtle.equipLeft().success, 'unequip');
+test.eq(true, turtle.equipLeft(), 'unequip');
 test.eq('cctest:battery', turtle.getItemDetail(2)?.name);
-test.eq(true, turtle.equipLeft().success, 'equip again');
+test.eq(true, turtle.equipLeft(), 'equip again');
 let again = findBattery();
 test.assert(again !== undefined, 'a turtle_equipment device again');
 test.eq(300, again.getEnergy(), 'the charge came back');

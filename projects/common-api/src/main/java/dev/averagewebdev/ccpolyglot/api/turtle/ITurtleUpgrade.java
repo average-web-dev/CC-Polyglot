@@ -161,10 +161,11 @@ public interface ITurtleUpgrade extends UpgradeBase {
      * @param direction Which world direction the action should be performed in, relative to the turtles
      *                  position. This will either be up, down, or the direction the turtle is facing, depending on
      *                  whether dig, digUp or digDown was called.
-     * @return Whether the turtle was able to perform the action, and hence whether the {@code turtle.dig()}
-     * or {@code turtle.attack()} method should return true. If true is returned, the tool will perform
-     * a swinging animation. You may return {@code null} if this turtle is a Peripheral  and this method is not expected
-     * to be called.
+     * @return {@link TurtleCommandResult#success()} if the action was done ({@code turtle.dig()} returns
+     * {@code true}, and the tool performs a swinging animation), {@link TurtleCommandResult#nothing(String)} if there
+     * was nothing to do ({@code false}), {@link TurtleCommandResult#failure(String, String)} if it failed in the world
+     * (an error with a code, such as {@code ERR_TURTLE_TOOL}), or {@link TurtleCommandResult#failure()} if this upgrade
+     * does not do {@code verb}.
      */
     default TurtleCommandResult useTool(ITurtleAccess turtle, TurtleSide side, TurtleVerb verb, Direction direction) {
         return TurtleCommandResult.failure();

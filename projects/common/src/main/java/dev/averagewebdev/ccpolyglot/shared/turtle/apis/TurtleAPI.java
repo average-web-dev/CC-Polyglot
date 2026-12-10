@@ -49,17 +49,19 @@ import java.util.Optional;
  * > move a turtle with various commands like "move 10" and "turn left", much like CC: Polyglot's turtles!
  * <p>
  * Moving a turtle (though not turning it) consumes *fuel*. If a turtle does not have any [fuel][`turtle.refuel`], it
- * won't move, and the movement functions will return [`false`]. If your turtle isn't going anywhere, the first thing to
- * check is if you've fuelled your turtle.
+ * won't move, and the movement functions throw an error with the code {@code ERR_TURTLE_NO_FUEL}. If your turtle isn't
+ * going anywhere, the first thing to check is if you've fuelled your turtle.
  * <p>
  * > [Handling errors][!TIP]
- * > Many turtle functions can fail in various ways. For instance, a turtle cannot move forward if there's already a
- * > block there. Instead of erroring, functions which can fail either return [`true`] if they succeed, or [`false`] and
- * > some error message if they fail.
- * >
- * > Unexpected failures can often lead to strange behaviour. It's often a good idea to check the return values of these
- * > functions, or wrap them in [`assert`] (for instance, use `assert(turtle.forward())` rather than `turtle.forward()`),
- * > so the program doesn't misbehave.
+ * > Turtle actions have three outcomes. When there is *nothing to do*, they return a value: {@code false} from
+ * > {@code dig} when there is no block, {@code 0} from {@code suck} when there are no items, {@code null} from
+ * > {@code inspect} when there is no block. When an action *fails in the world*, it throws an {@code Error} whose
+ * > {@code code} says why (the message is CC's): {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL},
+ * > {@code ERR_TURTLE_WORLD_LIMIT}, {@code ERR_TURTLE_PROTECTED}, {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_TOOL},
+ * > {@code ERR_TURTLE_NO_SPACE}, {@code ERR_TURTLE_NO_RECIPE}, {@code ERR_TURTLE_NOT_FUEL}, {@code ERR_TURTLE_UPGRADE},
+ * > {@code ERR_TURTLE_INTERRUPTED} or {@code ERR_TURTLE_BUSY}. The promise forms reject with the same error. A program
+ * > that does not catch it stops there, which is usually right; catch the codes it can handle (a mob in the way:
+ * > {@code ERR_TURTLE_OBSTRUCTED}).
  * <p>
  * ## Turtle upgrades
  * While a normal turtle can move about the world and place blocks, its functionality is limited. Thankfully, turtles
@@ -90,6 +92,8 @@ public class TurtleAPI implements IComputerAPI {
     private final MetricsObserver metrics;
     private final TurtleAccessInternal turtle;
 
+    private static final int SLOTS = TurtleBlockEntity.INVENTORY_SIZE;
+
     public TurtleAPI(MetricsObserver metrics, TurtleAccessInternal turtle) {
         this.metrics = metrics;
         this.turtle = turtle;
@@ -100,7 +104,7 @@ public class TurtleAPI implements IComputerAPI {
         return new String[]{ "internal/turtle" };
     }
 
-    private MethodResult trackCommand(TurtleCommand command) {
+    private MethodResult trackCommand(TurtleCommand command) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         return turtle.executeCommand(command);
     }
@@ -110,86 +114,86 @@ public class TurtleAPI implements IComputerAPI {
         return r.isSuccess();
     }
 
-    /** Standard can-fail commands: wraps into {@link Result}. */
-    private static Result toResult(TurtleCommandResult r) {
-        if (r.isSuccess()) return Result.succeed();
-        var msg = r.getErrorMessage();
-        return Result.fail(msg != null ? msg : "error");
-    }
-
-    /** inspect commands: success carries block data, failure carries reason. */
-    private static InspectResult toInspectResult(TurtleCommandResult r) {
-        if (r.isSuccess()) {
-            var extra = r.getResults();
-            return InspectResult.found(extra != null && extra.length > 0 ? (Map<?, ?>) extra[0] : Map.of());
-        }
-        var msg = r.getErrorMessage();
-        return InspectResult.notFound(msg != null ? msg : "error");
+    /** A command run directly (not queued) as its outcome; a failure throws. */
+    @SuppressWarnings("unchecked")
+    private static <T> Outcome<T> toOutcome(TurtleCommandResult r) throws ScriptException {
+        if (r.isFailure()) throw TurtleBrain.toError(r).exception();
+        return (Outcome<T>) TurtleBrain.toOutcome(r);
     }
 
     /**
      * Move the turtle forward one block.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle moved.
+     * @throws ScriptException With code {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL}, {@code ERR_TURTLE_WORLD_LIMIT}
+     *                         or {@code ERR_TURTLE_PROTECTED} if the turtle cannot move there.
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult forward() {
+    public final MethodResult forward() throws ScriptException {
         return trackCommand(new TurtleMoveCommand(MoveDirection.FORWARD));
     }
 
     /**
      * Move the turtle backwards one block.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle moved.
+     * @throws ScriptException With code {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL}, {@code ERR_TURTLE_WORLD_LIMIT}
+     *                         or {@code ERR_TURTLE_PROTECTED} if the turtle cannot move there.
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult back() {
+    public final MethodResult back() throws ScriptException {
         return trackCommand(new TurtleMoveCommand(MoveDirection.BACK));
     }
 
     /**
      * Move the turtle up one block.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle moved.
+     * @throws ScriptException With code {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL}, {@code ERR_TURTLE_WORLD_LIMIT}
+     *                         or {@code ERR_TURTLE_PROTECTED} if the turtle cannot move there.
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult up() {
+    public final MethodResult up() throws ScriptException {
         return trackCommand(new TurtleMoveCommand(MoveDirection.UP));
     }
 
     /**
      * Move the turtle down one block.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle moved.
+     * @throws ScriptException With code {@code ERR_TURTLE_OBSTRUCTED}, {@code ERR_TURTLE_NO_FUEL}, {@code ERR_TURTLE_WORLD_LIMIT}
+     *                         or {@code ERR_TURTLE_PROTECTED} if the turtle cannot move there.
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult down() {
+    public final MethodResult down() throws ScriptException {
         return trackCommand(new TurtleMoveCommand(MoveDirection.DOWN));
     }
 
     /**
      * Rotate the turtle 90 degrees to the left.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle turned.
+     * @throws ScriptException If the turtle's command queue is full ({@code ERR_TURTLE_BUSY}).
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult turnLeft() {
+    public final MethodResult turnLeft() throws ScriptException {
         return trackCommand(new TurtleTurnCommand(TurnDirection.LEFT));
     }
 
     /**
      * Rotate the turtle 90 degrees to the right.
      *
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} once the turtle turned.
+     * @throws ScriptException If the turtle's command queue is full ({@code ERR_TURTLE_BUSY}).
+     * @cc-r.return boolean
      */
     @ScriptFunction
-    public final MethodResult turnRight() {
+    public final MethodResult turnRight() throws ScriptException {
         return trackCommand(new TurtleTurnCommand(TurnDirection.RIGHT));
     }
 
@@ -227,7 +231,7 @@ public class TurtleAPI implements IComputerAPI {
     public record DigOptions(@Nullable Boolean force) {
     }
 
-    private MethodResult dig(InteractDirection direction, Optional<TurtleSide> side, Optional<DigOptions> options) {
+    private MethodResult dig(InteractDirection direction, Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var force = options.map(DigOptions::force).orElse(null);
         return trackCommand(TurtleToolCommand.dig(direction, side.orElse(null), new TurtleHand.Options(false, null, force != null && force)));
@@ -252,12 +256,15 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool to use. Should be "left" or "right".
      * @param options Whether a hand breaks by force (see {@link DigOptions}).
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
+     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
+     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult dig(Optional<TurtleSide> side, Optional<DigOptions> options) {
+    public final MethodResult dig(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
         return dig(InteractDirection.FORWARD, side, options);
     }
 
@@ -266,12 +273,15 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool to use.
      * @param options Whether a hand breaks by force (see {@link DigOptions}).
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
+     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
+     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digUp(Optional<TurtleSide> side, Optional<DigOptions> options) {
+    public final MethodResult digUp(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
         return dig(InteractDirection.UP, side, options);
     }
 
@@ -280,12 +290,15 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool to use.
      * @param options Whether a hand breaks by force (see {@link DigOptions}).
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if a block was broken, {@code false} if there is none (or only a fluid).
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool, or one that cannot break the block),
+     *                         {@code ERR_TURTLE_UNBREAKABLE}, {@code ERR_TURTLE_PROTECTED} or {@code ERR_TURTLE_INTERRUPTED}
+     *                         (the turtle moved, or the block or the tool changed while breaking it).
+     * @cc-r.return boolean
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digDown(Optional<TurtleSide> side, Optional<DigOptions> options) {
+    public final MethodResult digDown(Optional<TurtleSide> side, Optional<DigOptions> options) throws ScriptException {
         return dig(InteractDirection.DOWN, side, options);
     }
 
@@ -300,17 +313,15 @@ public class TurtleAPI implements IComputerAPI {
      * @cc-r.interface
      * @cc-r.options
      */
-    public record UseOptions(@Nullable Boolean sneak, @Nullable Integer ticks) {
+    public record UseOptions(
+        @Nullable Boolean sneak, @IntegerValued @Range(min = 1, max = TurtleHand.MAX_USE_TICKS) @Nullable Integer ticks
+    ) {
     }
 
     private MethodResult use(InteractDirection direction, Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         var sneak = options.map(UseOptions::sneak).orElse(null);
         var ticks = options.map(UseOptions::ticks).orElse(null);
-        if (ticks != null && (ticks < 1 || ticks > TurtleHand.MAX_USE_TICKS)) {
-            throw ScriptError.of(ScriptError.Kind.ARGUMENT_RANGE, "ERR_OUT_OF_RANGE",
-                "ticks must be between 1 and " + TurtleHand.MAX_USE_TICKS + " (got " + ticks + ")").exception();
-        }
         var handOptions = new TurtleHand.Options(sneak != null && sneak, ticks, false);
         return trackCommand(TurtleToolCommand.use(direction, side.orElse(null), handOptions));
     }
@@ -333,9 +344,10 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool or hand to use. Should be "left" or "right".
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code ticks} is out of range.
-     * @cc-r.return Result
+     * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
+     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @cc-r.return boolean
      */
     @ScriptFunction
     public final MethodResult use(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
@@ -347,9 +359,10 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool or hand to use.
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code ticks} is out of range.
-     * @cc-r.return Result
+     * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
+     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @cc-r.return boolean
      */
     @ScriptFunction
     public final MethodResult useUp(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
@@ -361,9 +374,10 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param side    The specific tool or hand to use.
      * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code ticks} is out of range.
-     * @cc-r.return Result
+     * @return {@code true} if something was used, {@code false} if there was nothing to use or nothing happened.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} (no tool or hand, or an item a turtle cannot use: one
+     *                         to aim with, food or drink) or {@code ERR_TURTLE_PROTECTED}.
+     * @cc-r.return boolean
      */
     @ScriptFunction
     public final MethodResult useDown(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
@@ -417,9 +431,11 @@ public class TurtleAPI implements IComputerAPI {
      * perform arbitrary block interactions, such as clicking buttons or flipping levers.
      *
      * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code look} is the zero vector.
-     * @cc-r.return Result
+     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
+     * did nothing.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
+     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
+     * @cc-r.return boolean
      * @cc.since 1.4
      */
     @ScriptFunction
@@ -431,9 +447,11 @@ public class TurtleAPI implements IComputerAPI {
      * Place a block or item into the world above the turtle.
      *
      * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code look} is the zero vector.
-     * @cc-r.return Result
+     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
+     * did nothing.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
+     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
+     * @cc-r.return boolean
      * @cc.since 1.4
      * @see #place For more information about placing items.
      */
@@ -446,9 +464,11 @@ public class TurtleAPI implements IComputerAPI {
      * Place a block or item into the world below the turtle.
      *
      * @param options The sign text, and the direction to place the block looking in (see {@link PlaceOptions}).
-     * @return The turtle command result.
-     * @throws ScriptException If {@code look} is the zero vector.
-     * @cc-r.return Result
+     * @return {@code true} if the block or item was placed, {@code false} if the selected slot is empty or the item
+     * did nothing.
+     * @throws ScriptException If {@code look} is the zero vector; with code {@code ERR_TURTLE_OBSTRUCTED} if the block
+     *                         cannot be placed there, {@code ERR_TURTLE_PROTECTED} in a protected area.
+     * @cc-r.return boolean
      * @cc.since 1.4
      * @see #place For more information about placing items.
      */
@@ -462,15 +482,16 @@ public class TurtleAPI implements IComputerAPI {
      * there is no inventory.
      *
      * @param count The number of items to drop. If not given, the entire stack will be dropped.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If dropping an invalid number of items.
+     * @return The number of items dropped, {@code 0} if the selected slot is empty.
+     * @throws ScriptException If dropping an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the
+     *                         inventory there is full.
+     * @cc-r.return number
      * @cc.since 1.31
      * @see #select
      */
     @ScriptFunction
-    public final MethodResult drop(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleDropCommand(InteractDirection.FORWARD, checkCount(count)));
+    public final MethodResult drop(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleDropCommand(InteractDirection.FORWARD, count.orElse(64)));
     }
 
     /**
@@ -478,15 +499,16 @@ public class TurtleAPI implements IComputerAPI {
      * no inventory.
      *
      * @param count The number of items to drop. If not given, the entire stack will be dropped.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If dropping an invalid number of items.
+     * @return The number of items dropped, {@code 0} if the selected slot is empty.
+     * @throws ScriptException If dropping an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the
+     *                         inventory there is full.
+     * @cc-r.return number
      * @cc.since 1.4
      * @see #select
      */
     @ScriptFunction
-    public final MethodResult dropUp(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleDropCommand(InteractDirection.UP, checkCount(count)));
+    public final MethodResult dropUp(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleDropCommand(InteractDirection.UP, count.orElse(64)));
     }
 
     /**
@@ -494,15 +516,16 @@ public class TurtleAPI implements IComputerAPI {
      * there is no inventory.
      *
      * @param count The number of items to drop. If not given, the entire stack will be dropped.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If dropping an invalid number of items.
+     * @return The number of items dropped, {@code 0} if the selected slot is empty.
+     * @throws ScriptException If dropping an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the
+     *                         inventory there is full.
+     * @cc-r.return number
      * @cc.since 1.4
      * @see #select
      */
     @ScriptFunction
-    public final MethodResult dropDown(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleDropCommand(InteractDirection.DOWN, checkCount(count)));
+    public final MethodResult dropDown(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleDropCommand(InteractDirection.DOWN, count.orElse(64)));
     }
 
     /**
@@ -511,12 +534,11 @@ public class TurtleAPI implements IComputerAPI {
      * The selected slot is determines what slot actions like {@link #drop} or {@link #getItemCount} act on.
      *
      * @param slot The slot to select.
-     * @throws ScriptException If the slot is out of range.
      * @see #getSelectedSlot
      */
     @ScriptFunction(mainThread = true)
-    public final void select(int slot) throws ScriptException {
-        turtle.setSelectedSlot(checkSlot(slot));
+    public final void select(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
+        turtle.setSelectedSlot(slot - 1);
     }
 
     /**
@@ -524,11 +546,10 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param slot The slot we wish to check. Defaults to the {@link #select selected slot}.
      * @return The number of items in this slot.
-     * @throws ScriptException If the slot is out of range.
      */
     @ScriptFunction
-    public final int getItemCount(Optional<Integer> slot) throws ScriptException {
-        int actualSlot = checkSlot(slot).orElse(turtle.getSelectedSlot());
+    public final int getItemCount(@IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot) {
+        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
         return turtle.getInventory().getItem(actualSlot).getCount();
     }
 
@@ -539,11 +560,10 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param slot The slot we wish to check. Defaults to the {@link #select selected slot}.
      * @return The space left in this slot.
-     * @throws ScriptException If the slot is out of range.
      */
     @ScriptFunction
-    public final int getItemSpace(Optional<Integer> slot) throws ScriptException {
-        int actualSlot = checkSlot(slot).orElse(turtle.getSelectedSlot());
+    public final int getItemSpace(@IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot) {
+        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
         var stack = turtle.getInventory().getItem(actualSlot);
         return stack.isEmpty() ? 64 : Math.min(stack.getMaxStackSize(), 64) - stack.getCount();
     }
@@ -553,7 +573,6 @@ public class TurtleAPI implements IComputerAPI {
      * block.
      *
      * @return The turtle command result.
-     * @cc-r.return boolean
      */
     @ScriptFunction(mainThread = true)
     public final boolean detect() {
@@ -565,7 +584,6 @@ public class TurtleAPI implements IComputerAPI {
      * Check if there is a solid block above the turtle. In this case, solid refers to any non-air or liquid block.
      *
      * @return The turtle command result.
-     * @cc-r.return boolean
      */
     @ScriptFunction(mainThread = true)
     public final boolean detectUp() {
@@ -577,7 +595,6 @@ public class TurtleAPI implements IComputerAPI {
      * Check if there is a solid block below the turtle. In this case, solid refers to any non-air or liquid block.
      *
      * @return The turtle command result.
-     * @cc-r.return boolean
      */
     @ScriptFunction(mainThread = true)
     public final boolean detectDown() {
@@ -589,7 +606,6 @@ public class TurtleAPI implements IComputerAPI {
      * Check if the block in front of the turtle is equal to the item in the currently selected slot.
      *
      * @return If the block and item are equal.
-     * @cc-r.return boolean
      * @cc.since 1.31
      */
     @ScriptFunction(mainThread = true)
@@ -602,7 +618,6 @@ public class TurtleAPI implements IComputerAPI {
      * Check if the block above the turtle is equal to the item in the currently selected slot.
      *
      * @return If the block and item are equal.
-     * @cc-r.return boolean
      * @cc.since 1.31
      */
     @ScriptFunction(mainThread = true)
@@ -615,7 +630,6 @@ public class TurtleAPI implements IComputerAPI {
      * Check if the block below the turtle is equal to the item in the currently selected slot.
      *
      * @return If the block and item are equal.
-     * @cc-r.return boolean
      * @cc.since 1.31
      */
     @ScriptFunction(mainThread = true)
@@ -631,13 +645,14 @@ public class TurtleAPI implements IComputerAPI {
      * a player's hand.
      *
      * @param side The specific tool to use.
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if an entity was attacked, {@code false} if there is none.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attack(Optional<TurtleSide> side) {
+    public final MethodResult attack(Optional<TurtleSide> side) throws ScriptException {
         return trackCommand(TurtleToolCommand.attack(InteractDirection.FORWARD, side.orElse(null)));
     }
 
@@ -645,13 +660,14 @@ public class TurtleAPI implements IComputerAPI {
      * Attack the entity above the turtle.
      *
      * @param side The specific tool to use.
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if an entity was attacked, {@code false} if there is none.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attackUp(Optional<TurtleSide> side) {
+    public final MethodResult attackUp(Optional<TurtleSide> side) throws ScriptException {
         return trackCommand(TurtleToolCommand.attack(InteractDirection.UP, side.orElse(null)));
     }
 
@@ -659,13 +675,14 @@ public class TurtleAPI implements IComputerAPI {
      * Attack the entity below the turtle.
      *
      * @param side The specific tool to use.
-     * @return The turtle command result.
-     * @cc-r.return Result
+     * @return {@code true} if an entity was attacked, {@code false} if there is none.
+     * @throws ScriptException With code {@code ERR_TURTLE_TOOL} if there is no tool to attack with.
+     * @cc-r.return boolean
      * @cc.since 1.4
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult attackDown(Optional<TurtleSide> side) {
+    public final MethodResult attackDown(Optional<TurtleSide> side) throws ScriptException {
         return trackCommand(TurtleToolCommand.attack(InteractDirection.DOWN, side.orElse(null)));
     }
 
@@ -675,52 +692,54 @@ public class TurtleAPI implements IComputerAPI {
      * This will pull items into the first acceptable slot, starting at the {@link #select currently selected} one.
      *
      * @param count The number of items to suck. If not given, up to a stack of items will be picked up.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If given an invalid number of items.
+     * @return The number of items taken, {@code 0} if there are none.
+     * @throws ScriptException If given an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the turtle
+     *                         has no room for them.
+     * @cc-r.return number
      * @cc.since 1.4
      * @cc.changed 1.6 Added an optional limit argument.
      */
     @ScriptFunction
-    public final MethodResult suck(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleSuckCommand(InteractDirection.FORWARD, checkCount(count)));
+    public final MethodResult suck(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleSuckCommand(InteractDirection.FORWARD, count.orElse(64)));
     }
 
     /**
      * Suck an item from the inventory above the turtle, or from an item floating in the world.
      *
      * @param count The number of items to suck. If not given, up to a stack of items will be picked up.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If given an invalid number of items.
+     * @return The number of items taken, {@code 0} if there are none.
+     * @throws ScriptException If given an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the turtle
+     *                         has no room for them.
+     * @cc-r.return number
      * @cc.since 1.4
      * @cc.changed 1.6 Added an optional limit argument.
      */
     @ScriptFunction
-    public final MethodResult suckUp(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleSuckCommand(InteractDirection.UP, checkCount(count)));
+    public final MethodResult suckUp(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleSuckCommand(InteractDirection.UP, count.orElse(64)));
     }
 
     /**
      * Suck an item from the inventory below the turtle, or from an item floating in the world.
      *
      * @param count The number of items to suck. If not given, up to a stack of items will be picked up.
-     * @return The turtle command result.
-     * @cc-r.return Result
-     * @throws ScriptException If given an invalid number of items.
+     * @return The number of items taken, {@code 0} if there are none.
+     * @throws ScriptException If given an invalid number of items; with code {@code ERR_TURTLE_NO_SPACE} if the turtle
+     *                         has no room for them.
+     * @cc-r.return number
      * @cc.since 1.4
      * @cc.changed 1.6 Added an optional limit argument.
      */
     @ScriptFunction
-    public final MethodResult suckDown(Optional<Integer> count) throws ScriptException {
-        return trackCommand(new TurtleSuckCommand(InteractDirection.DOWN, checkCount(count)));
+    public final MethodResult suckDown(@IntegerValued @Range(min = 0, max = 64) Optional<Integer> count) throws ScriptException {
+        return trackCommand(new TurtleSuckCommand(InteractDirection.DOWN, count.orElse(64)));
     }
 
     /**
      * Get the amount of energy (Forge Energy) this turtle currently holds.
      *
      * @return The stored energy.
-     * @cc-r.return number
      * @cc.since 1.4
      * @see #getEnergyCapacity()
      * @see #isEnergyNeeded()
@@ -740,7 +759,6 @@ public class TurtleAPI implements IComputerAPI {
      * which leaves the turtle is taken from what it stores, so a turtle is no source of free energy.
      *
      * @return Whether this turtle needs energy to move.
-     * @cc-r.return boolean
      * @see #getEnergy()
      */
     @ScriptFunction
@@ -759,35 +777,32 @@ public class TurtleAPI implements IComputerAPI {
      * been consumed.
      *
      * @param countA The maximum number of items to consume. One can pass `0` to check if an item is combustable or not.
-     * @return If this turtle could be refuelled.
-     * @cc-r.return Result
-     * @throws ScriptException If the refuel count is out of range.
+     * @return {@code true} once the turtle is refuelled (or, for {@code 0}, the item is fuel).
+     * @throws ScriptException If the refuel count is out of range; with code {@code ERR_TURTLE_NOT_FUEL} if the
+     *                         selected slot is empty or its items are not fuel.
+     * @cc-r.return boolean
      * @cc.usage Refuel a turtle from the currently selected slot.
      * <pre>{@code
-     * local level = turtle.getEnergy()
-     * if level == "unlimited" then error("Turtle does not need fuel", 0) end
-     *
-     * local ok, err = turtle.refuel()
-     * if ok then
-     *   local new_level = turtle.getEnergy()
-     *   print(("Refuelled %d, current level is %d"):format(new_level - level, new_level))
-     * else
-     *   printError(err)
-     * end}</pre>
+     * const level = turtle.getEnergy();
+     * turtle.refuel();
+     * console.log(`Refuelled ${turtle.getEnergy() - level}, current level is ${turtle.getEnergy()}`);
+     * }</pre>
      * @cc.usage Check if the current item is a valid fuel source.
      * <pre>{@code
-     * local is_fuel, reason = turtle.refuel(0)
-     * if not is_fuel then printError(reason) end
+     * try {
+     *     turtle.refuel(0);
+     * } catch (e) {
+     *     if (e.code !== 'ERR_TURTLE_NOT_FUEL') throw e;
+     *     console.error(e.message);
+     * }
      * }</pre>
      * @cc.since 1.4
      * @see #getEnergy()
      * @see #getEnergyCapacity()
      */
     @ScriptFunction
-    public final MethodResult refuel(Optional<Integer> countA) throws ScriptException {
-        int count = countA.orElse(Integer.MAX_VALUE);
-        if (count < 0) throw new ScriptException("Refuel count " + count + " out of range");
-        return trackCommand(new TurtleRefuelCommand(count));
+    public final MethodResult refuel(@IntegerValued @Range(min = 0) Optional<Integer> countA) throws ScriptException {
+        return trackCommand(new TurtleRefuelCommand(countA.orElse(Integer.MAX_VALUE)));
     }
 
     /**
@@ -795,14 +810,12 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param slot The slot to compare to.
      * @return If the items are the same.
-     * @throws ScriptException If the slot is out of range.
-     * @cc-r.return boolean
      * @cc.since 1.4
      */
     @ScriptFunction(mainThread = true)
-    public final boolean compareTo(int slot) throws ScriptException {
+    public final boolean compareTo(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toBool(new TurtleCompareToCommand(checkSlot(slot)).execute(turtle));
+        return toBool(new TurtleCompareToCommand(slot - 1).execute(turtle));
     }
 
     /**
@@ -810,14 +823,15 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param slotArg  The slot to move this item to.
      * @param countArg The maximum number of items to move.
-     * @return If the item was moved or not.
-     * @throws ScriptException If the slot is out of range.
-     * @throws ScriptException If the number of items is out of range.
+     * @return The number of items moved, {@code 0} if the selected slot is empty.
+     * @throws ScriptException With code {@code ERR_TURTLE_NO_SPACE} if the other slot has no room for them.
      * @cc.since 1.45
      */
     @ScriptFunction(mainThread = true)
-    public final Result transferTo(int slotArg, Optional<Integer> countArg) throws ScriptException {
-        return toResult(new TurtleTransferToCommand(checkSlot(slotArg), checkCount(countArg)).execute(turtle));
+    public final Outcome<Integer> transferTo(
+        @IntegerValued @Range(min = 1, max = SLOTS) int slotArg, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> countArg
+    ) throws ScriptException {
+        return toOutcome(new TurtleTransferToCommand(slotArg - 1, countArg.orElse(64)).execute(turtle));
     }
 
     /**
@@ -838,7 +852,6 @@ public class TurtleAPI implements IComputerAPI {
      * By default, normal turtles store 1,200,000 FE and advanced turtles 6,000,000 FE.
      *
      * @return The capacity.
-     * @cc-r.return number
      * @cc.since 1.6
      * @see #getEnergy()
      * @see #refuel(Optional)
@@ -854,7 +867,6 @@ public class TurtleAPI implements IComputerAPI {
      * Fuel levels are measured in FE; divide a fuel level by this to get the number of moves it affords.
      *
      * @return The FE cost of one movement.
-     * @cc-r.return number
      * @see #getEnergy()
      * @see #getEnergyCapacity()
      */
@@ -914,7 +926,6 @@ public class TurtleAPI implements IComputerAPI {
      * this is capped to it, so this is the fastest a turtle can actually be charged.
      *
      * @return The maximum charge rate in FE/t.
-     * @cc-r.return number
      * @see #setChargeRate(ComputerSide, int)
      */
     @ScriptFunction
@@ -927,7 +938,6 @@ public class TurtleAPI implements IComputerAPI {
      * above this is capped to it, so this is the fastest a turtle can actually be discharged.
      *
      * @return The maximum discharge rate in FE/t.
-     * @cc-r.return number
      * @see #setDischargeRate(ComputerSide, int)
      */
     @ScriptFunction
@@ -948,7 +958,6 @@ public class TurtleAPI implements IComputerAPI {
      * @param side   The turtle-relative side to push to.
      * @param amount The maximum FE to transfer.
      * @return The amount of FE actually transferred.
-     * @cc-r.return number
      * @see #absorbEnergy(ComputerSide, int)
      * @see #getMaxDischargeRate()
      */
@@ -978,7 +987,6 @@ public class TurtleAPI implements IComputerAPI {
      * @param side   The turtle-relative side to pull from.
      * @param amount The maximum FE to absorb.
      * @return The amount of FE actually absorbed.
-     * @cc-r.return number
      * @see #transferEnergy(ComputerSide, int)
      * @see #getMaxChargeRate()
      */
@@ -1007,14 +1015,15 @@ public class TurtleAPI implements IComputerAPI {
      * previous upgrade is removed and placed into the turtle's inventory. If there is no item in the slot, the previous
      * upgrade is removed, but no new one is equipped.
      *
-     * @return Whether an item was equipped or not.
-     * @cc-r.return Result
+     * @return {@code true} once the upgrades are swapped.
+     * @throws ScriptException With code {@code ERR_TURTLE_UPGRADE} if the selected item is no upgrade.
+     * @cc-r.return boolean
      * @cc.since 1.6
      * @see #equipRight()
      * @see #getEquippedLeft()
      */
     @ScriptFunction
-    public final MethodResult equipLeft() {
+    public final MethodResult equipLeft() throws ScriptException {
         return trackCommand(new TurtleEquipCommand(TurtleSide.LEFT));
     }
 
@@ -1025,14 +1034,15 @@ public class TurtleAPI implements IComputerAPI {
      * previous upgrade is removed and placed into the turtle's inventory. If there is no item in the slot, the previous
      * upgrade is removed, but no new one is equipped.
      *
-     * @return Whether an item was equipped or not.
-     * @cc-r.return Result
+     * @return {@code true} once the upgrades are swapped.
+     * @throws ScriptException With code {@code ERR_TURTLE_UPGRADE} if the selected item is no upgrade.
+     * @cc-r.return boolean
      * @cc.since 1.6
      * @see #equipLeft()
      * @see #getEquippedRight()
      */
     @ScriptFunction
-    public final MethodResult equipRight() {
+    public final MethodResult equipRight() throws ScriptException {
         return trackCommand(new TurtleEquipCommand(TurtleSide.RIGHT));
     }
 
@@ -1092,60 +1102,63 @@ public class TurtleAPI implements IComputerAPI {
      * @return Whether the item there is a mining tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isMiningTool(@IntegerValued @Range(min = 1, max = TurtleBlockEntity.INVENTORY_SIZE) int slot) {
+    public final boolean isMiningTool(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
         return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot - 1));
     }
 
     /**
      * Get [information about the block][`block_details`] in front of the turtle.
      *
-     * @return The turtle command result.
+     * @return The block's details, or {@code null} if there is no block.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return BlockDetail | null
      * @cc.since 1.64
      * @cc.changed 1.76 Added block state to return value.
      * @cc.see block_details
      * @cc.usage <pre>{@code
-     * local has_block, data = turtle.inspect()
-     * if has_block then
-     *   print(textutils.serialise(data))
-     *   -- {
-     *   --   name = "minecraft:oak_log",
-     *   --   state = { axis = "x" },
-     *   --   tags = { ["minecraft:logs"] = true, ... },
-     *   -- }
-     * else
-     *   print("No block in front of the turtle")
-     * end}</pre>
+     * const block = turtle.inspect();
+     * if (block) {
+     *     console.log(block);
+     *     // { name: 'minecraft:oak_log', state: { axis: 'x' }, tags: { 'minecraft:logs': true, … } }
+     * } else {
+     *     console.log('No block in front of the turtle');
+     * }
+     * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public final InspectResult inspect() {
+    public final Outcome<Map<?, ?>> inspect() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toInspectResult(new TurtleInspectCommand(InteractDirection.FORWARD).execute(turtle));
+        return toOutcome(new TurtleInspectCommand(InteractDirection.FORWARD).execute(turtle));
     }
 
     /**
      * Get [information about the block][`block_details`] above the turtle.
      *
-     * @return The turtle command result.
+     * @return The block's details, or {@code null} if there is no block.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return BlockDetail | null
      * @cc.since 1.64
      * @cc.see block_details
      */
     @ScriptFunction(mainThread = true)
-    public final InspectResult inspectUp() {
+    public final Outcome<Map<?, ?>> inspectUp() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toInspectResult(new TurtleInspectCommand(InteractDirection.UP).execute(turtle));
+        return toOutcome(new TurtleInspectCommand(InteractDirection.UP).execute(turtle));
     }
 
     /**
      * Get [information about the block][`block_details`] below the turtle.
      *
-     * @return The turtle command result.
+     * @return The block's details, or {@code null} if there is no block.
+     * @throws ScriptException Never in practice: inspecting cannot fail.
+     * @cc-r.return BlockDetail | null
      * @cc.since 1.64
      * @cc.see block_details
      */
     @ScriptFunction(mainThread = true)
-    public final InspectResult inspectDown() {
+    public final Outcome<Map<?, ?>> inspectDown() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toInspectResult(new TurtleInspectCommand(InteractDirection.DOWN).execute(turtle));
+        return toOutcome(new TurtleInspectCommand(InteractDirection.DOWN).execute(turtle));
     }
 
     /**
@@ -1173,8 +1186,10 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.see item_details
      */
     @ScriptFunction
-    public final MethodResult getItemDetail(IContext context, Optional<Integer> slot, Optional<Boolean> detailed) throws ScriptException {
-        int actualSlot = checkSlot(slot).orElse(turtle.getSelectedSlot());
+    public final MethodResult getItemDetail(
+        IContext context, @IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot, Optional<Boolean> detailed
+    ) throws ScriptException {
+        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);
@@ -1184,21 +1199,5 @@ public class TurtleAPI implements IComputerAPI {
             var stack = turtle.getItemSnapshot(actualSlot);
             return MethodResult.of(stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack));
         }
-    }
-
-
-    private static int checkSlot(int slot) throws ScriptException {
-        if (slot < 1 || slot > 16) throw new ScriptException("Slot number " + slot + " out of range");
-        return slot - 1;
-    }
-
-    private static Optional<Integer> checkSlot(Optional<Integer> slot) throws ScriptException {
-        return slot.isPresent() ? Optional.of(checkSlot(slot.get())) : Optional.empty();
-    }
-
-    private static int checkCount(Optional<Integer> countArg) throws ScriptException {
-        int count = countArg.orElse(64);
-        if (count < 0 || count > 64) throw new ScriptException("Item count " + count + " out of range");
-        return count;
     }
 }

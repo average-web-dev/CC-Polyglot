@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.DropConsumer;
@@ -61,7 +62,7 @@ public class TurtlePlaceCommand implements TurtleCommand {
     public TurtleCommandResult execute(ITurtleAccess turtle) {
         // Get thing to place
         var stack = turtle.getInventory().getItem(turtle.getSelectedSlot());
-        if (stack.isEmpty()) return TurtleCommandResult.failure("No items to place");
+        if (stack.isEmpty()) return TurtleCommandResult.nothing("No items to place");
 
         // Remember old block
         var direction = this.direction.toWorldDir(turtle);
@@ -80,9 +81,11 @@ public class TurtlePlaceCommand implements TurtleCommand {
             turtle.playAnimation(TurtleAnimation.WAIT);
             return TurtleCommandResult.success();
         } else if (message.message != null) {
-            return TurtleCommandResult.failure(message.message);
+            return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, message.message);
         } else {
-            return TurtleCommandResult.failure(stack.getItem() instanceof BlockItem ? "Cannot place block here" : "Cannot place item here");
+            return stack.getItem() instanceof BlockItem
+                ? TurtleCommandResult.failure(TurtleErrorCodes.OBSTRUCTED, "Cannot place block here")
+                : TurtleCommandResult.nothing("Cannot place item here");
         }
     }
 

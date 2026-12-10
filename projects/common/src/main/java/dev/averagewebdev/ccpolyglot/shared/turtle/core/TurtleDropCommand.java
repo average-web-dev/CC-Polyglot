@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
@@ -29,7 +30,7 @@ public class TurtleDropCommand implements TurtleCommand {
         // Dropping nothing is easy
         if (quantity == 0) {
             turtle.playAnimation(TurtleAnimation.WAIT);
-            return TurtleCommandResult.success();
+            return TurtleCommandResult.success(new Object[]{ 0 });
         }
 
         // Get world direction from direction
@@ -61,11 +62,11 @@ public class TurtleDropCommand implements TurtleCommand {
         }
 
         return switch (transferred) {
-            case ItemContainer.NO_SPACE -> TurtleCommandResult.failure("No space for items");
-            case ItemContainer.NO_ITEMS -> TurtleCommandResult.failure("No items to drop");
+            case ItemContainer.NO_SPACE -> TurtleCommandResult.failure(TurtleErrorCodes.NO_SPACE, "No space for items");
+            case ItemContainer.NO_ITEMS -> TurtleCommandResult.nothing(0, "No items to drop");
             default -> {
                 turtle.playAnimation(TurtleAnimation.WAIT);
-                yield TurtleCommandResult.success();
+                yield TurtleCommandResult.success(new Object[]{ transferred });
             }
         };
     }

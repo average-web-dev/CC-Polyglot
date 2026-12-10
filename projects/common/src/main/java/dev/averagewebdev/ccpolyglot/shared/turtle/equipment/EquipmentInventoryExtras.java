@@ -5,6 +5,8 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
@@ -35,8 +37,10 @@ public final class EquipmentInventoryExtras {
      * @throws ScriptException If either slot is out of range.
      */
     @ScriptFunction(mainThread = true)
-    public int pushItemsToTurtle(int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot) throws ScriptException {
-        return AbstractInventoryMethods.move(item.items(), fromSlot, turtleInventory(), toSlot, limit);
+    public int pushItemsToTurtle(
+        @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit, @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+    ) throws ScriptException {
+        return AbstractInventoryMethods.move(item.items(), fromSlot, turtleInventory(), toSlot, limit, 0, 2);
     }
 
     /**
@@ -49,9 +53,14 @@ public final class EquipmentInventoryExtras {
      * @throws ScriptException If either slot is out of range.
      */
     @ScriptFunction(mainThread = true)
-    public int pullItemsFromTurtle(Optional<Integer> fromSlot, Optional<Integer> limit, Optional<Integer> toSlot) throws ScriptException {
+    public int pullItemsFromTurtle(
+        @IntegerValued @Range(min = 1) Optional<Integer> fromSlot, Optional<Integer> limit,
+        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+    ) throws ScriptException {
         var turtle = item.turtle();
-        return AbstractInventoryMethods.move(turtleInventory(), fromSlot.orElse(turtle.getSelectedSlot() + 1), item.items(), toSlot, limit);
+        return AbstractInventoryMethods.move(
+            turtleInventory(), fromSlot.orElse(turtle.getSelectedSlot() + 1), item.items(), toSlot, limit, 0, 2
+        );
     }
 
     private ItemContainer turtleInventory() {

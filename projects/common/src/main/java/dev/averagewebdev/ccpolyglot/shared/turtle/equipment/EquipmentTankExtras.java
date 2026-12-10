@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
@@ -37,10 +38,10 @@ import java.util.Optional;
  * @cc.module turtle_equipment.fluid_storage
  */
 public final class EquipmentTankExtras {
-    private static final String NO_SPACE = "ERR_TURTLE_NO_SPACE";
-    private static final String PROTECTED = "ERR_TURTLE_PROTECTED";
-    private static final String OBSTRUCTED = "ERR_TURTLE_OBSTRUCTED";
-    private static final String NOT_FUEL = "ERR_TURTLE_NOT_FUEL";
+    private static final String NO_SPACE = TurtleErrorCodes.NO_SPACE;
+    private static final String PROTECTED = TurtleErrorCodes.PROTECTED;
+    private static final String OBSTRUCTED = TurtleErrorCodes.OBSTRUCTED;
+    private static final String NOT_FUEL = TurtleErrorCodes.NOT_FUEL;
 
     private final EquippedItem item;
 

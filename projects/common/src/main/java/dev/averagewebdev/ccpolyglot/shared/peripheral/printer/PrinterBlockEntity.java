@@ -5,7 +5,8 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.printer;
 
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.common.AbstractContainerBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.computer.terminal.NetworkedTerminal;
@@ -132,20 +133,24 @@ public final class PrinterBlockEntity extends AbstractContainerBlockEntity imple
         }
     }
 
-    Result startNewPage() {
+    void startNewPage() throws ScriptException {
         synchronized (page) {
-            if (getInkLevel() <= 0) return Result.fail("No ink");
-            if (getPaperLevel() <= 0) return Result.fail("No paper");
-            if (printing && !outputPage()) return Result.fail("Output tray is full");
-            return inputPage() ? Result.succeed() : Result.fail("No ink");
+            if (getInkLevel() <= 0) throw fail(PrinterPeripheral.NO_INK, "No ink");
+            if (getPaperLevel() <= 0) throw fail(PrinterPeripheral.NO_PAPER, "No paper");
+            if (printing && !outputPage()) throw fail(PrinterPeripheral.FULL, "Output tray is full");
+            if (!inputPage()) throw fail(PrinterPeripheral.NO_INK, "No ink");
         }
     }
 
-    Result endCurrentPage() {
+    void endCurrentPage() throws ScriptException {
         synchronized (page) {
-            if (!printing) return Result.fail("Page not started");
-            return outputPage() ? Result.succeed() : Result.fail("Output tray is full");
+            if (!printing) throw fail(PrinterPeripheral.NO_PAGE, "Page not started");
+            if (!outputPage()) throw fail(PrinterPeripheral.FULL, "Output tray is full");
         }
+    }
+
+    private static ScriptException fail(String code, String message) {
+        return ScriptError.state(code, message).exception();
     }
 
     int getInkLevel() {

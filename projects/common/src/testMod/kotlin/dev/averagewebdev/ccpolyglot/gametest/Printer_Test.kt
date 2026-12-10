@@ -5,7 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Coerced
-import dev.averagewebdev.ccpolyglot.api.scripting.Result as ScriptResult
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
@@ -97,19 +97,19 @@ class Printer_Test {
             val peripheral = printer.peripheral() as PrinterPeripheral
 
             // Try to print with no pages
-            assertEquals(ScriptResult.fail("No ink"), peripheral.newPage(), "newPage fails with no items")
+            assertPrinterFails(PrinterPeripheral.NO_INK, "No ink", "newPage fails with no items") { peripheral.newPage() }
 
             // Try to print with just ink
             printer.setItem(0, ItemStack(Items.BLUE_DYE))
             printer.setChanged()
-            assertEquals(ScriptResult.fail("No paper"), peripheral.newPage(), "newPage fails with no paper")
+            assertPrinterFails(PrinterPeripheral.NO_PAPER, "No paper", "newPage fails with no paper") { peripheral.newPage() }
 
             printer.clearContent()
 
             // Try to print with just paper
             printer.setItem(1, ItemStack(Items.PAPER))
             printer.setChanged()
-            assertEquals(ScriptResult.fail("No ink"), peripheral.newPage(), "newPage fails with no ink")
+            assertPrinterFails(PrinterPeripheral.NO_INK, "No ink", "newPage fails with no ink") { peripheral.newPage() }
 
             printer.clearContent()
 
@@ -117,14 +117,14 @@ class Printer_Test {
             printer.setItem(0, ItemStack(Items.BLUE_DYE))
             printer.setItem(1, ItemStack(Items.PAPER))
             printer.setChanged()
-            assertEquals(ScriptResult.succeed(), peripheral.newPage(), "newPage succeeds")
+            assertEquals(Outcome.done(true), peripheral.newPage(), "newPage succeeds")
 
             // newPage() should consume both items and update the block state
             helper.assertContainerEmpty(pos)
             helper.assertBlockHas(pos, PrinterBlock.TOP, false, message = "Empty")
             helper.assertBlockHas(pos, PrinterBlock.BOTTOM, false, message = "Empty")
 
-            assertEquals(ScriptResult.fail("No ink"), peripheral.newPage(), "Cannot start a page when already printing")
+            assertPrinterFails(PrinterPeripheral.NO_INK, "No ink", "Cannot start a page when already printing") { peripheral.newPage() }
 
             peripheral.setPageTitle(Optional.of("New Page"))
             peripheral.write(Coerced("Hello, world!"))
@@ -132,7 +132,7 @@ class Printer_Test {
             peripheral.write(Coerced("Second line"))
 
             // Try to finish the page
-            assertEquals(ScriptResult.succeed(), peripheral.endPage(), "endPage prints item")
+            assertEquals(Outcome.done(true), peripheral.endPage(), "endPage prints item")
 
             // endPage() should
             helper.assertBlockHas(pos, PrinterBlock.TOP, false, message = "Empty")
@@ -157,8 +157,7 @@ class Printer_Test {
                 ),
             )
 
-            val error = assertThrows(ScriptException::class.java) { peripheral.endPage() }
-            assertEquals("Page not started", error.message)
+            assertPrinterFails(PrinterPeripheral.NO_PAGE, "Page not started", "endPage without a page") { peripheral.endPage() }
         }
     }
 
@@ -172,8 +171,8 @@ class Printer_Test {
         thenExecute {
             val printer = helper.getBlockEntity(pos, ModRegistry.BlockEntities.PRINTER.get())
             val peripheral = printer.peripheral() as PrinterPeripheral
-            assertEquals(ScriptResult.succeed(), peripheral.newPage())
-            assertEquals(ScriptResult.fail("Output tray is full"), peripheral.endPage(), "Cannot print when full")
+            assertEquals(Outcome.done(true), peripheral.newPage())
+            assertPrinterFails(PrinterPeripheral.FULL, "Output tray is full", "Cannot print when full") { peripheral.endPage() }
         }
     }
 
@@ -234,4 +233,9 @@ class Printer_Test {
     }
 
     fun PrintoutData.Line.text(text: String) = PrintoutData.Line(text, foreground)
+}
+
+private fun assertPrinterFails(code: String, message: String, description: String, call: () -> Any?) {
+    val error = assertThrows(ScriptException::class.java) { call() }.error
+    assertEquals(code to message, error.code() to error.message(), description)
 }

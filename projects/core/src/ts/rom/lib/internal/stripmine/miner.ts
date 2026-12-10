@@ -18,7 +18,7 @@
 // - Everything else is recomputed from the position and the phase (routes) or done again (looking around a block,
 //   throwing junk away); vein following keeps its stack of frames in the state.
 
-import { SLOTS, Stop, type Wait, findItem, move, refuelFor } from '/rom/lib/internal/turtle_work';
+import { SLOTS, Stop, type Wait, dropAll, findItem, move, refuelFor, turtleErrorCode } from '/rom/lib/internal/turtle_work';
 import { Stash, type StashOptions, isShulkerBox } from '/rom/lib/internal/turtle_stash';
 import {
     type Pattern, type Pos, START, bandBase, bandOf, entrance, route, routeLength,
@@ -248,7 +248,7 @@ export class Miner {
     /** Whether a block (the chest) stands behind the turtle at the start. */
     hasChest(): boolean {
         this.face(2);
-        let found = this.turtle.inspect().success;
+        let found = this.turtle.inspect() !== null;
         this.face(0);
         return found;
     }
@@ -381,15 +381,15 @@ export class Miner {
             let dir = frame.dirs[frame.next];
             let seen = this.inspect(dir);
             let known = frame.known ??= {};
-            if (seen.success && matches(state.options.ores, seen.data.name, seen.data.tags)) {
+            if (seen !== null && matches(state.options.ores, seen.name, seen.tags)) {
                 frame.next++;
                 state.ores++;
                 this.mine(dir, known);
                 continue;
             }
-            if (!seen.success) known[dir] = false;
-            else if (seen.data.state.level === undefined) known[dir] = true;
-            else if (state.frames.length === 1) known[dir] = this.handleFluid(dir, seen.data);
+            if (seen === null) known[dir] = false;
+            else if (seen.state.level === undefined) known[dir] = true;
+            else if (state.frames.length === 1) known[dir] = this.handleFluid(dir, seen);
             frame.next++;
         }
     }
@@ -416,7 +416,7 @@ export class Miner {
                 // Something in the way (a mob, an unbreakable block): dig it from here instead.
             }
         }
-        known[dir] = !this.dig(dir).success;
+        known[dir] = !this.attempt(() => this.dig(dir));
         this.tidy();
     }
 
@@ -435,7 +435,7 @@ export class Miner {
         if (block.name === LAVA && block.state.level === 0 && this.collectLava(dir)) return false;
         let slot = this.state.sealItem === null ? 0 : findItem(this.turtle, this.state.sealItem);
         if (slot === 0) return false;
-        return this.withSlot(slot, () => this.place(dir)).success;
+        return this.withSlot(slot, () => this.attempt(() => this.place(dir)));
     }
 
     private collectLava(dir: Dir): boolean {
@@ -444,7 +444,7 @@ export class Miner {
         if (slot === 0 || !turtle.isEnergyNeeded()) return false;
         if (turtle.getEnergyCapacity() - turtle.getEnergy() < LAVA_MOVES * turtle.getEnergyPerMovement()) return false;
         return this.withSlot(slot, () => {
-            if (!this.place(dir).success || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
+            if (!this.attempt(() => this.place(dir)) || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
             turtle.refuel(1);
             return true;
         });
@@ -494,12 +494,19 @@ export class Miner {
                     keep = slot;
                     continue;
                 }
-                this.withSlot(slot, () => turtle.transferTo(keep));
+                this.withSlot(slot, () => {
+                    try {
+                        turtle.transferTo(keep);
+                    } catch (e) {
+                        // The kept stack is full: the rest is junk.
+                        if (turtleErrorCode(e) !== 'ERR_TURTLE_NO_SPACE') throw e;
+                    }
+                });
                 if (turtle.getItemCount(slot) === 0) continue;
             }
             // Not into the chest: at the start the turtle may face it.
             if (this.heading === 2 && this.atStart()) this.face(0);
-            this.withSlot(slot, () => turtle.drop());
+            this.withSlot(slot, () => dropAll(turtle));
         }
         this.stash?.stow(MIN_FREE);
     }
@@ -512,7 +519,7 @@ export class Miner {
         let turtle = this.turtle;
         let state = this.state;
         this.face(2);
-        if (!turtle.inspect().success) throw new Stop('there is no chest behind the start');
+        if (turtle.inspect() === null) throw new Stop('there is no chest behind the start');
         // Fuel for the next tunnel first, from what was found.
         let next = entrance(this.pattern, state.tunnel);
         let reserve = 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE;
@@ -522,7 +529,7 @@ export class Miner {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
             let name = turtle.getItemDetail(slot)!.name;
             if (name === BUCKET || name === LAVA_BUCKET || isShulkerBox(name)) continue;
-            this.withSlot(slot, () => turtle.drop());
+            this.withSlot(slot, () => dropAll(turtle));
             if (turtle.getItemCount(slot) > 0) throw new Stop('the chest behind the start is full');
         }
         if (this.stash !== undefined && !this.stash.emptyAll(() => void refuelFor(turtle, reserve))) {
@@ -608,8 +615,8 @@ export class Miner {
         // What is on each side, starting ahead: a solid block, a fluid (detect() calls it free) or air.
         let seen: ('solid' | 'fluid' | 'air')[] = [];
         for (let i = 0; i < 4; i++) {
-            let result = this.turtle.inspect();
-            seen.push(!result.success ? 'air' : result.data.state.level === undefined ? 'solid' : 'fluid');
+            let block = this.turtle.inspect();
+            seen.push(block === null ? 'air' : block.state.level === undefined ? 'solid' : 'fluid');
             this.rawTurn(true);
         }
         // For heading h, the block in direction d was seen at (d - h) mod 4.
@@ -687,7 +694,7 @@ export class Miner {
         return end;
     }
 
-    private inspect(dir: Dir): InspectResult {
+    private inspect(dir: Dir): BlockDetail | null {
         if (dir === UP) return this.turtle.inspectUp();
         if (dir === DOWN) return this.turtle.inspectDown();
         this.face(dir);
@@ -701,18 +708,31 @@ export class Miner {
         return this.turtle.detect();
     }
 
-    private dig(dir: Dir): Result {
+    private dig(dir: Dir): boolean {
         if (dir === UP) return this.turtle.digUp();
         if (dir === DOWN) return this.turtle.digDown();
         this.face(dir);
         return this.turtle.dig();
     }
 
-    private place(dir: Dir): Result {
+    private place(dir: Dir): boolean {
         if (dir === UP) return this.turtle.placeUp();
         if (dir === DOWN) return this.turtle.placeDown();
         this.face(dir);
         return this.turtle.place();
+    }
+
+    /**
+     * Whether a dig or a place did something; an action the world refused (an unbreakable or protected block, a block
+     * in the way) is `false` too, as the miner only works around it.
+     */
+    private attempt(action: () => boolean): boolean {
+        try {
+            return action();
+        } catch (e) {
+            if (turtleErrorCode(e) === undefined) throw e;
+            return false;
+        }
     }
 
     private ensureFuel(moves: number): void {

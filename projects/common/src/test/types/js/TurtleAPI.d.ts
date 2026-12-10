@@ -1,42 +1,42 @@
 interface TurtleAPI {
     /** Move the turtle forward one block. */
-    forward(): Result;
+    forward(): boolean;
     /** Move the turtle backwards one block. */
-    back(): Result;
+    back(): boolean;
     /** Move the turtle up one block. */
-    up(): Result;
+    up(): boolean;
     /** Move the turtle down one block. */
-    down(): Result;
+    down(): boolean;
     /** Rotate the turtle 90 degrees to the left. */
-    turnLeft(): Result;
+    turnLeft(): boolean;
     /** Rotate the turtle 90 degrees to the right. */
-    turnRight(): Result;
+    turnRight(): boolean;
     /** The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north). */
     getFacing(): DirectionVector;
     /** Attempt to break the block in front of the turtle. */
-    dig(side?: TurtleSide, options?: DigOptions): Result;
+    dig(side?: TurtleSide, options?: DigOptions): boolean;
     /** Attempt to break the block above the turtle. */
-    digUp(side?: TurtleSide, options?: DigOptions): Result;
+    digUp(side?: TurtleSide, options?: DigOptions): boolean;
     /** Attempt to break the block below the turtle. */
-    digDown(side?: TurtleSide, options?: DigOptions): Result;
+    digDown(side?: TurtleSide, options?: DigOptions): boolean;
     /** Right-click the block in front of the turtle, as a player does. */
-    use(side?: TurtleSide, options?: UseOptions): Result;
+    use(side?: TurtleSide, options?: UseOptions): boolean;
     /** Right-click the block above the turtle. */
-    useUp(side?: TurtleSide, options?: UseOptions): Result;
+    useUp(side?: TurtleSide, options?: UseOptions): boolean;
     /** Right-click the block below the turtle. */
-    useDown(side?: TurtleSide, options?: UseOptions): Result;
+    useDown(side?: TurtleSide, options?: UseOptions): boolean;
     /** Place a block or item into the world in front of the turtle. */
-    place(options?: PlaceOptions): Result;
+    place(options?: PlaceOptions): boolean;
     /** Place a block or item into the world above the turtle. */
-    placeUp(options?: PlaceOptions): Result;
+    placeUp(options?: PlaceOptions): boolean;
     /** Place a block or item into the world below the turtle. */
-    placeDown(options?: PlaceOptions): Result;
+    placeDown(options?: PlaceOptions): boolean;
     /** Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory. */
-    drop(count?: number): Result;
+    drop(count?: number): number;
     /** Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory. */
-    dropUp(count?: number): Result;
+    dropUp(count?: number): number;
     /** Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory. */
-    dropDown(count?: number): Result;
+    dropDown(count?: number): number;
     /** Change the currently selected slot. */
     select(slot: number): void;
     /** Get the number of items in the given slot. */
@@ -56,27 +56,27 @@ interface TurtleAPI {
     /** Check if the block below the turtle is equal to the item in the currently selected slot. */
     compareDown(): boolean;
     /** Attack the entity in front of the turtle. */
-    attack(side?: TurtleSide): Result;
+    attack(side?: TurtleSide): boolean;
     /** Attack the entity above the turtle. */
-    attackUp(side?: TurtleSide): Result;
+    attackUp(side?: TurtleSide): boolean;
     /** Attack the entity below the turtle. */
-    attackDown(side?: TurtleSide): Result;
+    attackDown(side?: TurtleSide): boolean;
     /** Suck an item from the inventory in front of the turtle, or from an item floating in the world. */
-    suck(count?: number): Result;
+    suck(count?: number): number;
     /** Suck an item from the inventory above the turtle, or from an item floating in the world. */
-    suckUp(count?: number): Result;
+    suckUp(count?: number): number;
     /** Suck an item from the inventory below the turtle, or from an item floating in the world. */
-    suckDown(count?: number): Result;
+    suckDown(count?: number): number;
     /** Get the amount of energy (Forge Energy) this turtle currently holds. */
     getEnergy(): number;
     /** Determine whether this turtle consumes energy to move. */
     isEnergyNeeded(): boolean;
     /** Refuel this turtle. */
-    refuel(count?: number): Result;
+    refuel(count?: number): boolean;
     /** Compare the item in the currently selected slot to the item in another slot. */
     compareTo(slot: number): boolean;
     /** Move an item from the selected slot to another one. */
-    transferTo(slot: number, count?: number): Result;
+    transferTo(slot: number, count?: number): number;
     /** Get the currently selected slot. */
     getSelectedSlot(): number;
     /** Get the maximum amount of energy (Forge Energy) this turtle can hold. */
@@ -100,9 +100,9 @@ interface TurtleAPI {
     /** Pull energy from the energy store of the block on the given side into this turtle. */
     absorbEnergy(side: ComputerSide, amount: number): number;
     /** Equip (or unequip) an item on the left side of this turtle. */
-    equipLeft(): Result;
+    equipLeft(): boolean;
     /** Equip (or unequip) an item on the right side of this turtle. */
-    equipRight(): Result;
+    equipRight(): boolean;
     /** Get the upgrade currently equipped on the left of the turtle. */
     getEquippedLeft(): ItemDetail | null;
     /** Get the upgrade currently equipped on the right of the turtle. */
@@ -112,11 +112,11 @@ interface TurtleAPI {
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
     isMiningTool(slot: number): boolean;
     /** Get information about the block in front of the turtle. */
-    inspect(): InspectResult;
+    inspect(): BlockDetail | null;
     /** Get information about the block above the turtle. */
-    inspectUp(): InspectResult;
+    inspectUp(): BlockDetail | null;
     /** Get information about the block below the turtle. */
-    inspectDown(): InspectResult;
+    inspectDown(): BlockDetail | null;
     /** Get information about the items in the given slot. */
     getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null;
     getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null;

@@ -14,7 +14,7 @@
 import peripheral from 'peripheral';
 import { defineCommand } from 'util';
 import { fail, parseCount, requireTurtle } from '/rom/lib/internal/program';
-import { SLOTS } from '/rom/lib/internal/turtle_work';
+import { SLOTS, isFuel } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
     name: 'refuel',
@@ -93,7 +93,7 @@ function equipped<T>(type: string): (Device & T)[] {
 function burn(turtle: TurtleModule, slot: number, limit: number | undefined): number {
     if (turtle.getItemCount(slot) === 0) return 0;
     turtle.select(slot);
-    if (!turtle.refuel(0).success) return 0;
+    if (!isFuel(turtle)) return 0;
     let before = turtle.getItemCount(slot);
     turtle.refuel(limit);
     return before - turtle.getItemCount(slot);

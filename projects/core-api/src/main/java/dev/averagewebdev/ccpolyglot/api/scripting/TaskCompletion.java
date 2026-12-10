@@ -17,7 +17,8 @@ import org.jspecify.annotations.Nullable;
  * cross-match.
  *
  * <p>The producer emits {@code queueEvent("task_complete", [taskId, true, value])} on completion — {@code value}
- * is returned to the caller — or {@code [taskId, false, message]} for a genuine error, which is rethrown.
+ * is returned to the caller — or {@code [taskId, false, message]} for a genuine error, which is rethrown. A
+ * {@link ScriptError} in place of the message is thrown as it is, with its kind and code (a failure in the world, D9).
  */
 public final class TaskCompletion implements ICallback {
     private final long taskId;
@@ -35,6 +36,7 @@ public final class TaskCompletion implements ICallback {
         if (id.longValue() != taskId) return pull;
 
         if (ok) return MethodResult.of(response.length >= 4 ? response[3] : null);
+        if (response.length >= 4 && response[3] instanceof ScriptError error) throw error.exception();
         throw new ScriptException(response.length >= 4 && response[3] instanceof String message ? message : "error");
     }
 

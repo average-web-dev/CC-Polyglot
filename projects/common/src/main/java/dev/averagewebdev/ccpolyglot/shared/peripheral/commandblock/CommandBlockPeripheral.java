@@ -4,7 +4,9 @@
 
 package dev.averagewebdev.ccpolyglot.shared.peripheral.commandblock;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.apis.CommandAPI;
@@ -22,6 +24,9 @@ import org.jspecify.annotations.Nullable;
  * @cc.module command
  */
 public class CommandBlockPeripheral implements IPeripheral {
+    /** The command did not succeed. */
+    public static final String COMMAND_FAILED = "ERR_COMMAND_FAILED";
+
     private final CommandBlockEntity commandBlock;
 
     public CommandBlockPeripheral(CommandBlockEntity commandBlock) {
@@ -57,13 +62,15 @@ public class CommandBlockPeripheral implements IPeripheral {
     /**
      * Execute the command block once.
      *
-     * @return Whether the command succeeded.
+     * @return {@code true} once the command succeeded.
+     * @throws ScriptException {@code ERR_COMMAND_FAILED} if the command failed.
      */
     @ScriptFunction(mainThread = true)
-    public final Result runCommand() {
+    public final Outcome<Boolean> runCommand() throws ScriptException {
         commandBlock.getCommandBlock().performCommand(commandBlock.getLevel());
         var result = commandBlock.getCommandBlock().getSuccessCount();
-        return result > 0 ? Result.succeed() : Result.fail("Command failed");
+        if (result <= 0) throw ScriptError.state(COMMAND_FAILED, "Command failed").exception();
+        return Outcome.done(true);
     }
 
     @Override

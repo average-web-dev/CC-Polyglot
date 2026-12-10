@@ -22,6 +22,36 @@ export class Stop extends Error {
 
 export const SLOTS = 16;
 
+/**
+ * The `code` of an action that failed in the world (`ERR_TURTLE_OBSTRUCTED`, `ERR_TURTLE_NO_FUEL`, …), or `undefined`
+ * for any other error.
+ */
+export function turtleErrorCode(error: unknown): string | undefined {
+    let code = (error as { code?: unknown } | null)?.code;
+    return typeof code === 'string' && code.startsWith('ERR_TURTLE_') ? code : undefined;
+}
+
+/** Whether the items in the selected slot are fuel (an empty slot is not). */
+export function isFuel(turtle: TurtleModule): boolean {
+    try {
+        turtle.refuel(0);
+        return true;
+    } catch (e) {
+        if (turtleErrorCode(e) === 'ERR_TURTLE_NOT_FUEL') return false;
+        throw e;
+    }
+}
+
+/** Drop the selected stack; false when the inventory in front has no room for it. */
+export function dropAll(turtle: TurtleModule): boolean {
+    try {
+        return turtle.drop() > 0;
+    } catch (e) {
+        if (turtleErrorCode(e) === 'ERR_TURTLE_NO_SPACE') return false;
+        throw e;
+    }
+}
+
 /** Whether the turtle spends energy to move at all. */
 export function needsFuel(turtle: TurtleModule): boolean {
     return turtle.isEnergyNeeded();
@@ -43,7 +73,7 @@ export function refuelFor(turtle: TurtleModule, moves: number): boolean {
         for (let slot = 1; slot <= SLOTS && !canAfford(turtle, moves); slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             turtle.select(slot);
-            if (turtle.refuel(0).success) turtle.refuel();
+            if (isFuel(turtle)) turtle.refuel();
         }
     } finally {
         turtle.select(selected);
@@ -65,23 +95,18 @@ export function findItem(turtle: TurtleModule, name: string): number {
     return 0;
 }
 
-/** What a failed dig means: bedrock (or another unbreakable block) is in the way. */
-export function isUnbreakable(reason: string): boolean {
-    return /unbreakable/i.test(reason);
-}
-
 type Direction = 'forward' | 'up' | 'down';
 
-const MOVES: Record<Direction, (t: TurtleModule) => Result> = {
+const MOVES: Record<Direction, (t: TurtleModule) => boolean> = {
     forward: (t) => t.forward(), up: (t) => t.up(), down: (t) => t.down(),
 };
-const DIGS: Record<Direction, (t: TurtleModule) => Result> = {
+const DIGS: Record<Direction, (t: TurtleModule) => boolean> = {
     forward: (t) => t.dig(), up: (t) => t.digUp(), down: (t) => t.digDown(),
 };
 const DETECTS: Record<Direction, (t: TurtleModule) => boolean> = {
     forward: (t) => t.detect(), up: (t) => t.detectUp(), down: (t) => t.detectDown(),
 };
-const ATTACKS: Record<Direction, (t: TurtleModule) => Result> = {
+const ATTACKS: Record<Direction, (t: TurtleModule) => boolean> = {
     forward: (t) => t.attack(), up: (t) => t.attackUp(), down: (t) => t.attackDown(),
 };
 
@@ -91,14 +116,21 @@ export type Wait = (ticks: number) => void;
 const sleep: Wait = (ticks) => system.sleep(ticks);
 
 /**
- * Clear the block in `direction` (if there is one). Throws `Stop` for bedrock; an obstacle that cannot be dug
- * (a mob, an entity) is left to the move's retries.
+ * Clear the block in `direction` (if there is one). Throws `Stop` for bedrock and for a block the turtle cannot dig;
+ * an obstacle that is no block (a mob, an entity) is left to the move's retries.
  */
 export function clear(turtle: TurtleModule, direction: Direction, wait: Wait = sleep): void {
     for (let tries = 0; tries < MOVE_RETRIES && DETECTS[direction](turtle); tries++) {
-        let result = DIGS[direction](turtle);
-        if (!result.success && isUnbreakable(result.reason)) throw new Stop('reached bedrock', true);
-        if (!result.success) throw new Stop(result.reason);
+        try {
+            DIGS[direction](turtle);
+        } catch (e) {
+            let code = turtleErrorCode(e);
+            if (code === 'ERR_TURTLE_UNBREAKABLE') throw new Stop('reached bedrock', true);
+            // The block changed while it was dug (a falling block landed): try again.
+            if (code === 'ERR_TURTLE_INTERRUPTED') continue;
+            if (code !== undefined) throw new Stop((e as Error).message);
+            throw e;
+        }
         // Gravel and sand above the hole turn into a falling block a couple of ticks later and fall for a few more:
         // detect() is free right after the dig, but not for long.
         if (direction !== 'down') wait(FALL_TICKS);
@@ -110,11 +142,22 @@ export function move(turtle: TurtleModule, direction: Direction, wait: Wait = sl
     let last = '';
     for (let tries = 0; tries < MOVE_RETRIES; tries++) {
         clear(turtle, direction, wait);
-        let result = MOVES[direction](turtle);
-        if (result.success) return;
-        last = result.reason;
-        if (/fuel/i.test(last)) throw new Stop('out of fuel');
-        ATTACKS[direction](turtle);
+        try {
+            MOVES[direction](turtle);
+            return;
+        } catch (e) {
+            let code = turtleErrorCode(e);
+            if (code === 'ERR_TURTLE_NO_FUEL') throw new Stop('out of fuel');
+            if (code === undefined) throw e;
+            if (code !== 'ERR_TURTLE_OBSTRUCTED') throw new Stop((e as Error).message);
+            last = (e as Error).message;
+        }
+        // A mob or another entity in the way: hit it, if there is a tool to hit with.
+        try {
+            ATTACKS[direction](turtle);
+        } catch (e) {
+            if (turtleErrorCode(e) !== 'ERR_TURTLE_TOOL') throw e;
+        }
     }
     throw new Stop(last === '' ? 'cannot move' : last);
 }

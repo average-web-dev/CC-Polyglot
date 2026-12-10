@@ -7,7 +7,8 @@ package dev.averagewebdev.ccpolyglot.shared.pocket.apis;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
-import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
@@ -48,6 +49,11 @@ import java.util.Objects;
  * @cc.module internal/pocket
  */
 public class PocketAPI implements IComputerAPI {
+    /** The pocket computer is not held by a player. */
+    public static final String NO_PLAYER = "ERR_POCKET_NO_PLAYER";
+    /** The player carries no upgrade the pocket computer can equip. */
+    public static final String UPGRADE = "ERR_POCKET_UPGRADE";
+
     private final IPocketAccess pocket;
 
     public PocketAPI(IPocketAccess pocket) {
@@ -64,12 +70,14 @@ public class PocketAPI implements IComputerAPI {
      * <p>
      * This inventory search starts from the player's currently selected slot, allowing you to prioritise upgrades.
      *
-     * @return Whether an item was equipped, and if not, why.
+     * @return {@code true} once the upgrade is equipped.
+     * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer,
+     *                         {@code ERR_POCKET_UPGRADE} if the player carries no upgrade it can equip.
      */
     @ScriptFunction(mainThread = true)
-    public final Result equipBack() {
+    public final Outcome<Boolean> equipBack() throws ScriptException {
         var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) return Result.fail("Cannot find player");
+        if (!(entity instanceof Player player)) throw noPlayer();
         var inventory = player.getInventory();
         var previousUpgrade = pocket.getUpgrade();
 
@@ -79,7 +87,7 @@ public class PocketAPI implements IComputerAPI {
         if (newUpgrade == null) {
             newUpgrade = findUpgrade(inventory.offhand, 0, previousUpgrade);
         }
-        if (newUpgrade == null) return Result.fail("Cannot find a valid upgrade");
+        if (newUpgrade == null) throw ScriptError.state(UPGRADE, "Cannot find a valid upgrade").exception();
 
         // Remove the current upgrade
         if (previousUpgrade != null) storeItem(player, previousUpgrade.getUpgradeItem());
@@ -87,27 +95,28 @@ public class PocketAPI implements IComputerAPI {
         // Set the new upgrade
         pocket.setUpgrade(newUpgrade);
 
-        return Result.succeed();
+        return Outcome.done(true);
     }
 
     /**
      * Remove the pocket computer's current upgrade.
      *
-     * @return Whether the upgrade was unequipped, and if not, why.
+     * @return Whether an upgrade was unequipped: {@code false} if there was none.
+     * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer.
      */
     @ScriptFunction(mainThread = true)
-    public final Result unequipBack() {
+    public final Outcome<Boolean> unequipBack() throws ScriptException {
         var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) return Result.fail("Cannot find player");
+        if (!(entity instanceof Player player)) throw noPlayer();
         var previousUpgrade = pocket.getUpgrade();
 
-        if (previousUpgrade == null) return Result.fail("Nothing to unequip");
+        if (previousUpgrade == null) return Outcome.nothing(false, "Nothing to unequip");
 
         pocket.setUpgrade(null);
 
         storeItem(player, previousUpgrade.getUpgradeItem());
 
-        return Result.succeed();
+        return Outcome.done(true);
     }
 
     /**
@@ -174,5 +183,9 @@ public class PocketAPI implements IComputerAPI {
         }
 
         return null;
+    }
+
+    private static ScriptException noPlayer() {
+        return ScriptError.state(NO_PLAYER, "Cannot find player").exception();
     }
 }
