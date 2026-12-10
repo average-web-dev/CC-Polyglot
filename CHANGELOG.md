@@ -42,3 +42,14 @@ The first version of CC: Polyglot under its own name (#76).
   with it; there are no links or aliases from the old paths, so scripts that import or run ROM files by path
   (`require('/rom/lib/…')`, `import … from '/rom/lib/…'`, `/rom/bin/…`) must use the new paths. Modules imported by
   name (`require('fs')`) and programs run by name are not affected.
+- **Turtle tools (#81):** every vanilla tool tier (wooden to netherite) of pickaxe, axe, shovel, hoe and sword, and
+  shears, can be equipped, enchanted or not; enchantments work as in a player's hand (Mending repairs from the
+  experience the tool's work drops). A tool only digs what it can harvest: an iron pickaxe no longer breaks obsidian,
+  an axe no longer breaks stone ("Cannot break block with this tool"). By default enchanted tools now wear out
+  (`turtle.tool_durability = "when_enchanted"`); plain tools still do not.
+- **`turtle.dig` only breaks blocks (#81):** tilling with a hoe, making a path with a shovel and stripping a log with
+  an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click, `{ success, reason? }`).
+  Scripts that tilled with `dig` must call `use`.
+- **Turtles burn fuel as a furnace does (#99):** `turtle.refuel` asks each item's burn time as a furnace would (on
+  NeoForge for smelting), one item at a time, and puts what an item leaves back into its slot, so other mods' fuels
+  work, including ones that stay in the slot (such as Blood Magic's Lava Crystal).

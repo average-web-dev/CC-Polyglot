@@ -99,6 +99,11 @@ public class CCPolyglotTags {
         public static final TagKey<Block> TURTLE_HOE_BREAKABLE = make("turtle_hoe_harvestable");
 
         /**
+         * Blocks which can be broken with the default shears tool.
+         */
+        public static final TagKey<Block> TURTLE_SHEARS_BREAKABLE = make("turtle_shears_harvestable");
+
+        /**
          * Block which can be {@linkplain BlockState#useItemOn(ItemStack, Level, Player, InteractionHand, BlockHitResult) used}
          * when calling {@code turtle.place()}.
          */

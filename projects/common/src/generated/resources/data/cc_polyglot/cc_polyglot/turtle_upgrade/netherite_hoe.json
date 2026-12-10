@@ -1,0 +1,7 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_hoe.adjective"},
+  "allowEnchantments": true,
+  "breakable": "cc_polyglot:turtle_hoe_harvestable",
+  "item": "minecraft:netherite_hoe"
+}

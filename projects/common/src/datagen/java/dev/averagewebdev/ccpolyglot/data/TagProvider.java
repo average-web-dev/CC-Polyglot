@@ -60,6 +60,13 @@ class TagProvider {
 
         tags.tag(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).addTag(BlockTags.WOOL).add(Blocks.COBWEB);
 
+        // What shears harvest, dropping the block itself.
+        tags.tag(CCPolyglotTags.Blocks.TURTLE_SHEARS_BREAKABLE).addTag(BlockTags.LEAVES).addTag(BlockTags.WOOL).add(
+            Blocks.COBWEB, Blocks.VINE, Blocks.GLOW_LICHEN, Blocks.SHORT_GRASS, Blocks.TALL_GRASS, Blocks.FERN,
+            Blocks.LARGE_FERN, Blocks.DEAD_BUSH, Blocks.SEAGRASS, Blocks.TALL_SEAGRASS, Blocks.HANGING_ROOTS,
+            Blocks.NETHER_SPROUTS, Blocks.TWISTING_VINES, Blocks.WEEPING_VINES
+        );
+
         tags.tag(CCPolyglotTags.Blocks.TURTLE_CAN_USE);
 
         // Make all blocks aside from command computer mineable.

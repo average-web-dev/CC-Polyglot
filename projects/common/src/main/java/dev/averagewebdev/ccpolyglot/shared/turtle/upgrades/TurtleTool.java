@@ -36,13 +36,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Shearable;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -105,13 +108,16 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return getUpgradeItem(turtle.getUpgradeData(side));
     }
 
-    private void setToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack oldStack, ItemStack stack) {
-        var useDurability = switch (consumeDurability()) {
+    private boolean usesDurability(ItemStack stack) {
+        return switch (consumeDurability()) {
             case NEVER -> false;
-            case WHEN_ENCHANTED -> isEnchanted(oldStack);
+            case WHEN_ENCHANTED -> isEnchanted(stack);
             case ALWAYS -> true;
         };
-        if (!useDurability) return;
+    }
+
+    private void setToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack oldStack, ItemStack stack) {
+        if (!usesDurability(oldStack)) return;
 
         // If the tool has broken, remove the upgrade!
         if (stack.isEmpty()) {
@@ -124,6 +130,30 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         if (stack.getItem() != spec.item()) return;
 
         turtle.setUpgradeData(side, stack.getComponentsPatch());
+    }
+
+    /**
+     * Repair a tool with Mending from the experience captured while it was used, as a player picking up the orbs
+     * would. Experience that is not needed stays in the world.
+     *
+     * @param level The current level.
+     * @param tool  The tool in the turtle player's hand, which the next {@link #setToolStack} stores.
+     */
+    private void repairWithExperience(ServerLevel level, ItemStack tool) {
+        // A tool whose wear is thrown away needs no repair, and should not eat the experience.
+        if (tool.isEmpty() || !usesDurability(tool) || !EnchantmentHelper.has(tool, EnchantmentEffectComponents.REPAIR_WITH_XP)) {
+            return;
+        }
+
+        DropConsumer.useExperience(value -> {
+            if (!tool.isDamaged()) return value;
+            var repair = EnchantmentHelper.modifyDurabilityToRepairFromXp(level, tool, value);
+            if (repair <= 0) return value;
+
+            var repaired = Math.min(repair, tool.getDamageValue());
+            tool.setDamageValue(tool.getDamageValue() - repaired);
+            return value - repaired * value / repair;
+        });
     }
 
     private void onBroken(ITurtleAccess turtle, TurtleSide side) {
@@ -157,6 +187,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return switch (verb) {
             case ATTACK -> attack(turtle, side, direction);
             case DIG -> dig(turtle, side, direction);
+            case USE -> use(turtle, side, direction);
         };
     }
 
@@ -165,6 +196,9 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         if (state.isAir() || state.getBlock() instanceof GameMasterBlock || state.getDestroyProgress(player.player(), world, pos) <= 0) {
             return UNBREAKABLE;
         }
+
+        // A tool of too low a tier (a wooden pickaxe on iron ore) would break the block without any drops.
+        if (!player.player().hasCorrectToolForDrops(state)) return INEFFECTIVE;
 
         return breakable == null || state.is(breakable) || isTriviallyBreakable(world, pos, state)
             ? TurtleCommandResult.success() : INEFFECTIVE;
@@ -200,14 +234,22 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
             // Start claiming entity drops
             DropConsumer.set(hitEntity, TurtleUtil.dropConsumer(turtle));
+            DropConsumer.captureExperience();
 
-            // Attack the entity
-            var result = PlatformHelper.get().canAttackEntity(player, hitEntity);
-            if (result.consumesAction()) {
-                attacked = true;
-            } else if (result == InteractionResult.PASS && hitEntity.isAttackable() && !hitEntity.skipAttackInteraction(player)) {
-                attacked = attack(player, direction, hitEntity);
+            if (stack.getItem() instanceof ShearsItem && hitEntity instanceof Shearable shearable) {
+                // Shears shear what they can shear, rather than hurting it.
+                attacked = shearable.readyForShearing() && PlatformHelper.get().interactWithEntity(player, hitEntity, entityHit.getLocation());
+            } else {
+                // Attack the entity
+                var result = PlatformHelper.get().canAttackEntity(player, hitEntity);
+                if (result.consumesAction()) {
+                    attacked = true;
+                } else if (result == InteractionResult.PASS && hitEntity.isAttackable() && !hitEntity.skipAttackInteraction(player)) {
+                    attacked = attack(player, direction, hitEntity);
+                }
             }
+
+            repairWithExperience((ServerLevel) world, player.getItemInHand(InteractionHand.MAIN_HAND));
 
             // Stop claiming drops
             TurtleUtil.stopConsuming(turtle);
@@ -291,14 +333,6 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var level = (ServerLevel) turtle.getLevel();
 
         return withEquippedItem(turtle, side, direction, turtlePlayer -> {
-            var stack = turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND);
-
-            // Right-click the block when using a shovel/hoe. Important that we do this before checking the block is
-            // present, as we allow doing these actions from slightly further away.
-            if (PlatformHelper.get().hasToolUsage(stack) && useTool(level, turtle, turtlePlayer, stack, direction)) {
-                return TurtleCommandResult.success();
-            }
-
             var blockPosition = turtle.getPosition().relative(direction);
             if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
                 return TurtleCommandResult.failure("Nothing to dig here");
@@ -310,7 +344,9 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
             // And break it!
             DropConsumer.set(level, blockPosition, TurtleUtil.dropConsumer(turtle));
+            DropConsumer.captureExperience();
             var broken = !turtlePlayer.isBlockProtected(level, blockPosition) && turtlePlayer.player().gameMode.destroyBlock(blockPosition);
+            repairWithExperience(level, turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND));
             TurtleUtil.stopConsuming(turtle);
 
             return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure("Cannot break protected block");
@@ -318,7 +354,23 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     /**
-     * Attempt to use a tool against a block instead.
+     * Right-click the block in front with the tool: till with a hoe, make a path with a shovel, strip with an axe.
+     */
+    private TurtleCommandResult use(ITurtleAccess turtle, TurtleSide side, Direction direction) {
+        var level = (ServerLevel) turtle.getLevel();
+        return withEquippedItem(turtle, side, direction, turtlePlayer -> {
+            var stack = turtlePlayer.player().getItemInHand(InteractionHand.MAIN_HAND);
+            if (useTool(level, turtle, turtlePlayer, stack, direction)) return TurtleCommandResult.success();
+
+            var position = turtle.getPosition().relative(direction);
+            return level.isEmptyBlock(position) && (direction != Direction.DOWN || level.isEmptyBlock(position.below()))
+                ? TurtleCommandResult.failure("Nothing to use here")
+                : TurtleCommandResult.failure("Cannot use this tool here");
+        });
+    }
+
+    /**
+     * Attempt to use a tool against a block.
      *
      * @param level        The current level.
      * @param turtle       The current turtle.
@@ -326,7 +378,6 @@ public class TurtleTool extends AbstractTurtleUpgrade {
      * @param stack        The current tool's stack.
      * @param direction    The direction this action occurs in.
      * @return Whether the tool was successfully used.
-     * @see PlatformHelper#hasToolUsage(ItemStack)
      */
     private static boolean useTool(ServerLevel level, ITurtleAccess turtle, TurtlePlayer turtlePlayer, ItemStack stack, Direction direction) {
         var position = turtle.getPosition().relative(direction);

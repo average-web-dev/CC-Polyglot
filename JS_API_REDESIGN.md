@@ -551,7 +551,8 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
 | `turnLeft` / `turnRight` | – | `{success, reason?}` |
 | `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
-| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}` |
+| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}`; only breaks blocks (#81) |
+| `use` / `useUp` / `useDown` | `side?` | `{success, reason?}`: the tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. 19.3c moves `dig` / `place` / `use` to D9 together |
 | `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
 | `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
 | `suck` / `suckUp` / `suckDown` | `count?` | `{success, reason?}` |
@@ -565,10 +566,10 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `getItemDetail` | `slot?, detailed?` | `ItemBasicDetail \| null` (`ItemDetail \| null` with `detailed`) |
 | `compareTo` | `slot` | `boolean` |
 | `transferTo` | `slot, count?` | `{success, reason?}` |
-| `refuel` | `count?` | `{success, reason?}` |
+| `refuel` | `count?` | `{success, reason?}`; burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
 | `equipLeft` / `equipRight` | – | `{success, reason?}` |
-| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so, #80; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
+| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
 | `absorbUntil` / `transferUntil` (ROM, `turtle` + `turtle/promises`) | `side, amount` | loops the one-shot transfers (one tick apart) until `amount` moved or a transfer moves 0; returns the total |

@@ -45,11 +45,14 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.GlobalPos
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.animal.Cow
+import net.minecraft.world.entity.animal.Sheep
 import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
@@ -62,6 +65,7 @@ import net.minecraft.world.level.block.BeehiveBlock
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ComposterBlock
 import net.minecraft.world.level.block.FenceBlock
+import net.minecraft.world.level.block.LeavesBlock
 import net.minecraft.world.level.block.StandingSignBlock
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
@@ -355,13 +359,18 @@ class Turtle_Test {
     }
 
     /**
-     * Checks turtles can hoe dirt.
+     * Checks turtles can hoe dirt with `use`, and that `dig` only breaks blocks (#81).
      *
      * @see [#258](https://github.com/cc-tweaked/CC-Tweaked/issues/258)
      */
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true, message = "Dug with hoe") }
+        thenOnComputer {
+            turtle.dig(Optional.empty()).awaitValue()
+                .assertResult(false, "Cannot break block with this tool", message = "dig does not till")
+        }
+        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
+        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 1)) }
     }
 
@@ -372,7 +381,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Hoe_dirt_below(helper: GameTestHelper) = helper.sequence {
-        thenOnComputer { turtle.digDown(Optional.empty()).awaitValue().assertResult(true, message = "Dug with hoe") }
+        thenOnComputer { turtle.useDown(Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 1, 1)) }
     }
 
@@ -382,8 +391,8 @@ class Turtle_Test {
     @GameTest
     fun Hoe_dirt_distant(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            turtle.dig(Optional.empty()).awaitValue()
-                .assertResult(false, "Nothing to dig here", message = "Dug with hoe")
+            turtle.use(Optional.empty()).awaitValue()
+                .assertResult(false, "Nothing to use here", message = "Used the hoe")
         }
         thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 2)) }
     }
@@ -522,12 +531,13 @@ class Turtle_Test {
     }
 
     /**
-     * With `turtle.tool_durability = never` (the default), digging leaves a built-in tool untouched.
+     * With `turtle.tool_durability = never`, digging leaves a built-in tool untouched.
      *
      * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
-    @GameTest
+    @GameTest(batch = "turtle_tool_durability_never")
     fun Dig_config_never(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
         thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
@@ -611,14 +621,232 @@ class Turtle_Test {
     }
 
     /**
-     * With `turtle.tool_durability = never` (the default), a worn tool cannot be equipped, as before.
+     * With `turtle.tool_durability = never`, a worn tool cannot be equipped.
      *
      * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
-    @GameTest
+    @GameTest(batch = "turtle_tool_durability_equip_never")
     fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
         thenOnComputer { turtle.equipLeft().awaitValue().assertResult(false, "Not a valid upgrade") }
         thenExecute { assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)) }
+    }
+
+    /**
+     * A silk-touch pickaxe digs stone as stone. By default (`when_enchanted`) an enchanted tool wears.
+     *
+     * @see [average-web-dev/CC-Polyglot#81](https://github.com/average-web-dev/CC-Polyglot/issues/81)
+     */
+    @GameTest
+    fun Dig_silk_touch(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.STONE)))
+            assertEquals(1, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Enchanted tool wears")
+        }
+    }
+
+    /**
+     * A Fortune pickaxe gets more than one diamond out of diamond ore. Fortune 255 on three ores, so a single
+     * diamond each is practically impossible.
+     */
+    @GameTest
+    fun Dig_fortune(helper: GameTestHelper) = helper.sequence {
+        repeat(3) {
+            thenExecute { helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE) }
+            thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        }
+        thenExecute {
+            val diamonds = helper.getToolTurtle().inventory.countItem(Items.DIAMOND)
+            assertTrue(diamonds > 3, "Fortune gives more than one diamond per ore (got $diamonds)")
+        }
+    }
+
+    /**
+     * Unbreaking 255 (almost) never lets a dig wear the tool.
+     */
+    @GameTest
+    fun Dig_unbreaking(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            assertEquals(0, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Unbreaking spares the tool")
+        }
+    }
+
+    /**
+     * The experience from a dug ore repairs a Mending tool; nothing is left in the world.
+     */
+    @GameTest
+    fun Dig_mending(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
+            assertTrue(damage < 50, "Mending repaired the tool (damage $damage)")
+            helper.assertEntityNotPresent(EntityType.EXPERIENCE_ORB)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = never` the tool's wear is thrown away, so Mending leaves the experience alone.
+     */
+    @GameTest(batch = "turtle_tool_durability_mending")
+    fun Dig_mending_never(helper: GameTestHelper) = helper.sequence {
+        thenExecute {
+            helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER)
+            helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE)
+        }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            assertEquals(50, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue)
+            helper.assertEntityPresent(EntityType.EXPERIENCE_ORB)
+        }
+    }
+
+    /**
+     * An iron pickaxe cannot dig obsidian (it would get no drops), but digs diamond ore.
+     */
+    @GameTest
+    fun Dig_tier_too_low(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
+        thenOnComputer {
+            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.OBSIDIAN, TOOL_FRONT)
+            helper.setBlock(TOOL_FRONT, Blocks.DIAMOND_ORE)
+        }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.DIAMOND))) }
+    }
+
+    /**
+     * A netherite pickaxe is an upgrade too, and digs obsidian.
+     */
+    @GameTest
+    fun Dig_netherite(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.OBSIDIAN))) }
+    }
+
+    /**
+     * An axe does not break stone, which would drop nothing.
+     */
+    @GameTest
+    fun Dig_axe_on_stone(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+        thenOnComputer {
+            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "Cannot break block with this tool")
+        }
+        thenExecute { helper.assertBlockPresent(Blocks.STONE, TOOL_FRONT) }
+    }
+
+    /**
+     * An axe strips a log with `use`; `dig` would break it.
+     */
+    @GameTest
+    fun Use_axe_strips(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OAK_LOG) }
+        thenOnComputer { turtle.use(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, TOOL_FRONT)
+            helper.assertContainerEmpty(TOOL_TURTLE)
+        }
+    }
+
+    /**
+     * Looting 255 gives more chicken or feathers than a chicken can drop without it.
+     */
+    @GameTest
+    fun Attack_looting(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.spawn(EntityType.CHICKEN, TOOL_FRONT) }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertEntityNotPresent(EntityType.CHICKEN)
+            val inventory = helper.getToolTurtle().inventory
+            val chicken = inventory.countItem(Items.CHICKEN)
+            val feathers = inventory.countItem(Items.FEATHER)
+            assertTrue(chicken > 1 || feathers > 2, "Looting adds drops (chicken $chicken, feathers $feathers)")
+        }
+    }
+
+    /**
+     * Sharpness adds to the damage: a shovel (3 damage on a turtle) with Sharpness I deals 4.
+     */
+    @GameTest
+    fun Attack_sharpness(helper: GameTestHelper) = helper.sequence {
+        lateinit var cow: Cow
+        thenExecute { cow = helper.spawn(EntityType.COW, TOOL_FRONT) }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { assertEquals(cow.maxHealth - 4.0f, cow.health, 0.01f, "Health after the attack") }
+    }
+
+    /**
+     * Fire Aspect sets the target on fire, Knockback pushes it away from the turtle.
+     */
+    @GameTest
+    fun Attack_fire_aspect_knockback(helper: GameTestHelper) = helper.sequence {
+        lateinit var cow: Cow
+        var startZ = 0.0
+        thenExecute {
+            helper.setBlock(BlockPos(2, 2, 4), Blocks.AIR)
+            helper.setBlock(BlockPos(2, 3, 4), Blocks.AIR)
+            // Not without AI: such a mob does not move at all.
+            cow = helper.spawn(EntityType.COW, TOOL_FRONT)
+            startZ = cow.z
+        }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { assertTrue(cow.isOnFire, "Cow is on fire") }
+        thenWaitUntil { if (cow.z < startZ + 1) helper.fail("Cow was not knocked back (z ${cow.z - startZ})") }
+    }
+
+    /**
+     * An enchanted tool can be equipped and keeps its enchantments.
+     */
+    @GameTest
+    fun Equip_enchanted(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
+        thenExecute {
+            val enchantments = helper.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+            val item = ItemStack(Items.GOLDEN_SWORD)
+            item.enchant(enchantments.getHolderOrThrow(Enchantments.SHARPNESS), 3)
+            item.enchant(enchantments.getHolderOrThrow(Enchantments.LOOTING), 2)
+            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * Shears harvest leaves as leaves.
+     */
+    @GameTest
+    fun Shears_dig(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.OAK_LEAVES))) }
+    }
+
+    /**
+     * Attacking with shears shears a sheep instead of hurting it; a sheared sheep has nothing left to give.
+     */
+    @GameTest
+    fun Shears_attack(helper: GameTestHelper) = helper.sequence {
+        lateinit var sheep: Sheep
+        thenExecute {
+            sheep = helper.spawn(EntityType.SHEEP, TOOL_FRONT)
+            sheep.isNoAi = true
+        }
+        thenOnComputer {
+            turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Shears the sheep")
+            turtle.attack(Optional.empty()).awaitValue().assertResult(false, "Nothing to attack here", "Already sheared")
+        }
+        thenExecute {
+            assertTrue(sheep.isAlive && sheep.isSheared, "Sheep is alive and sheared")
+            assertEquals(sheep.maxHealth, sheep.health, "Sheep is unhurt")
+            assertTrue(helper.getToolTurtle().inventory.countItem(Items.WHITE_WOOL) >= 1, "Wool in the inventory")
+        }
     }
 
     private fun GameTestHelper.assertUpgradeItem(expected: ItemStack, upgrade: UpgradeData<ITurtleUpgrade>) {
@@ -794,6 +1022,23 @@ class Turtle_Test {
         thenExecute {
             helper.assertContainerExactly(turtlePos, listOf(ItemStack.EMPTY, ItemStack(Items.BLAZE_ROD, 1)))
         }
+    }
+
+    /**
+     * A fuel that stays in its slot (like Blood Magic's Lava Crystal) burns again and again: its burn time is asked as
+     * a furnace asks (NeoForge: for smelting) once per item, and the item it leaves goes back into its slot (#99).
+     */
+    @GameTest
+    fun Refuel_reusable(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        val crystal = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"))
+
+        thenOnComputer {
+            assertEquals(0, turtle.energy)
+            turtle.refuel(Optional.of(3)).awaitValue().assertResult(true)
+            assertEquals(3 * 200 * Config.turtleFuelToEnergyFactor, turtle.energy)
+        }
+        thenExecute { helper.assertContainerExactly(turtlePos, listOf(ItemStack(crystal))) }
     }
 
     /**
@@ -1577,7 +1822,10 @@ private suspend fun ScriptTaskContext.absorbEnergy(side: ComputerSide, amount: I
     context.executeMainThreadTask { turtle.absorbEnergy(side, amount) }.awaitValue()
 
 /** The turtle under test in the energy tests. */
-/** The turtle of the tool tests, at the centre of the structure. */
+/** The turtle of the tool tests, at the centre of the structure, and the block in front of it. */
+private val TOOL_TURTLE = BlockPos(2, 2, 2)
+private val TOOL_FRONT = BlockPos(2, 2, 3)
+
 private fun GameTestHelper.getToolTurtle() =
     getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
 

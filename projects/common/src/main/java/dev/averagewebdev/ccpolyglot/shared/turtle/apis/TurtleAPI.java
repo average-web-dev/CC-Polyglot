@@ -256,6 +256,48 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
+     * Use the tool on the block in front of the turtle, as a player's right click does: a hoe tills dirt, a shovel
+     * makes a path, an axe strips a log. Downwards, a hoe or shovel also reaches the block below an empty one.
+     * <p>
+     * {@link #dig} only breaks blocks; tilling, paths and stripping are done here.
+     *
+     * @param side The specific tool to use. Should be "left" or "right".
+     * @return The turtle command result.
+     * @cc-r.return Result
+     */
+    @ScriptFunction
+    public final MethodResult use(Optional<TurtleSide> side) {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return trackCommand(TurtleToolCommand.use(InteractDirection.FORWARD, side.orElse(null)));
+    }
+
+    /**
+     * Use the tool on the block above the turtle. See {@link #use} for full details.
+     *
+     * @param side The specific tool to use.
+     * @return The turtle command result.
+     * @cc-r.return Result
+     */
+    @ScriptFunction
+    public final MethodResult useUp(Optional<TurtleSide> side) {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return trackCommand(TurtleToolCommand.use(InteractDirection.UP, side.orElse(null)));
+    }
+
+    /**
+     * Use the tool on the block below the turtle. See {@link #use} for full details.
+     *
+     * @param side The specific tool to use.
+     * @return The turtle command result.
+     * @cc-r.return Result
+     */
+    @ScriptFunction
+    public final MethodResult useDown(Optional<TurtleSide> side) {
+        metrics.observe(Metrics.TURTLE_OPS);
+        return trackCommand(TurtleToolCommand.use(InteractDirection.DOWN, side.orElse(null)));
+    }
+
+    /**
      * A direction in the world as a vector, as {@code geometry}'s {@code Vector} has it: east is +x, up +y, south +z
      * (north is -z).
      *

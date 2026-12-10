@@ -41,7 +41,7 @@ public final class Config {
     public static int turtleMaxDischargeRate = Integer.MAX_VALUE;
     public static boolean turtlesCanPush = true;
     // Default for tool upgrades whose definition does not set consumeDurability itself.
-    public static TurtleToolDurability turtleToolDurability = TurtleToolDurability.NEVER;
+    public static TurtleToolDurability turtleToolDurability = TurtleToolDurability.WHEN_ENCHANTED;
 
     public static final int DEFAULT_COMPUTER_TERM_WIDTH = 51;
     public static final int DEFAULT_COMPUTER_TERM_HEIGHT = 19;
