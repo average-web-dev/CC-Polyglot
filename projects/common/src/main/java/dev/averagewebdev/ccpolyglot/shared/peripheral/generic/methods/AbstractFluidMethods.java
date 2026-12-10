@@ -10,7 +10,9 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
+import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -47,6 +49,63 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
      */
     @ScriptFunction(mainThread = true)
     public abstract Map<Integer, Map<String, ?>> tanks(T fluids);
+
+    /**
+     * Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of
+     * {@link #tanks}).
+     *
+     * @param fluids The current fluid storage.
+     * @return All tanks with their fluid, amount and capacity in millibuckets.
+     * @cc-r.hide fluids
+     */
+    @ScriptFunction(mainThread = true)
+    public abstract List<TankInfo> getTanks(T fluids);
+
+    /**
+     * Get the capacity of all tanks together.
+     *
+     * @param fluids The current fluid storage.
+     * @return The capacity in millibuckets.
+     * @cc-r.hide fluids
+     */
+    @ScriptFunction(mainThread = true)
+    public abstract long getCapacity(T fluids);
+
+    /**
+     * Get what this storage allows for a fluid: whether fluids may go in and out at all, and how much of the fluid one
+     * transfer would move right now.
+     *
+     * @param fluids    The current fluid storage.
+     * @param fluidName The fluid to ask about. Defaults to the fluid of the first non-empty tank; without one,
+     *                  {@code maxInsert} is 0.
+     * @return The storage's limits for that fluid.
+     * @throws ScriptException If the fluid does not exist.
+     * @cc-r.hide fluids
+     */
+    @ScriptFunction(mainThread = true)
+    public abstract FluidLimits getFluidLimits(T fluids, Optional<String> fluidName) throws ScriptException;
+
+    /**
+     * A tank of a fluid storage.
+     *
+     * @param name     The fluid's id, or {@code null} for an empty tank.
+     * @param amount   The amount in millibuckets.
+     * @param capacity The tank's capacity in millibuckets.
+     */
+    public record TankInfo(@Nullable String name, long amount, long capacity) {
+    }
+
+    /**
+     * The limits of a fluid storage for one fluid.
+     *
+     * @param fluid      The fluid these limits are for, or {@code null} if the storage is empty and none was given.
+     * @param canInsert  Whether fluids may be inserted at all.
+     * @param canExtract Whether fluids may be extracted at all.
+     * @param maxInsert  The amount of the fluid one transfer would insert now, in millibuckets.
+     * @param maxExtract The amount of the fluid one transfer would extract now, in millibuckets.
+     */
+    public record FluidLimits(@Nullable String fluid, boolean canInsert, boolean canExtract, long maxInsert, long maxExtract) {
+    }
 
     /**
      * Move a fluid from one fluid container to another connected one.

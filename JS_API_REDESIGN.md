@@ -603,6 +603,21 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 | `unequipBack` | – | `{success: boolean, reason?: string}` |
 | `getFacing` | – | `PocketFacing` `{x, y, z, yaw, pitch}`: the holder's nearest cardinal direction as a vector plus Minecraft's yaw / pitch in degrees (0 = south, 90 = west; pitch -90 = up); on a lectern, the reader's view. Needs a compass or a wireless modem on the back, else throws `ERR_NO_COMPASS` (#93) |
 
+### Generic storages: `inventory`, `fluid_storage`, `energy_storage` (#81)
+
+On NeoForge and Fabric alike (Fabric through the Transfer API and Tech Reborn Energy); fluids in mB, energy in FE /
+TR-E (1 : 1). A computer moves things only between devices; it holds nothing itself.
+
+| Type | Methods |
+|---|---|
+| `inventory` | `size`, `list`, `getItemDetail`, `getItemLimit`, `pushItems`, `pullItems` (unchanged) |
+| `fluid_storage` | `tanks()` (non-empty, keyed by tank), `getTanks()` → `{ name: string \| null, amount, capacity }[]`, `getCapacity()`, `getFluidLimits(fluid?)` → `{ fluid, canInsert, canExtract, maxInsert, maxExtract }`, `pushFluid` / `pullFluid` (any mB) |
+| `energy_storage` | `getEnergy`, `getEnergyCapacity`, `getEnergyLimits()` → `{ canInsert, canExtract, maxInsert, maxExtract }`, `pushEnergy(to, limit?)` / `pullEnergy(from, limit?)` → amount moved |
+
+`can*` is the storage's own flag (NeoForge's fluid handlers have none: always `true`); `max*` is what one transfer
+would move now (a simulated transfer). Transfers throw when the other device does not exist or is not a storage of
+that kind, or the limit is not positive.
+
 ### `compass` peripheral (#93)
 
 A compass is an upgrade for turtles (either side) and pocket computers (the back); a recovery compass only for pocket

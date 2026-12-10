@@ -53,3 +53,7 @@ The first version of CC: Polyglot under its own name (#76).
 - **Turtles burn fuel as a furnace does (#99):** `turtle.refuel` asks each item's burn time as a furnace would (on
   NeoForge for smelting), one item at a time, and puts what an item leaves back into its slot, so other mods' fuels
   work, including ones that stay in the slot (such as Blood Magic's Lava Crystal).
+- **Fluid and energy storages on both loaders (#81):** blocks with fluids or energy are `fluid_storage` /
+  `energy_storage` devices on Fabric too (they were NeoForge only). `energy_storage` gained `pushEnergy` /
+  `pullEnergy` and `getEnergyLimits()`, `fluid_storage` gained `getTanks()`, `getCapacity()` and
+  `getFluidLimits(fluid?)`; fluids move in any amount of millibuckets.

@@ -19,6 +19,8 @@ import net.fabricmc.fabric.api.registry.FuelRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.gametest.framework.GameTestRegistry;
 import net.minecraft.resources.ResourceLocation;
 
@@ -32,6 +34,15 @@ public class TestMod implements ModInitializer, ClientModInitializer {
             new FuelCrystalItem(new Item.Properties())
         );
         FuelRegistry.INSTANCE.add(fuelCrystal, FuelCrystalItem.BURN_TIME);
+
+        var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");
+        var storageTest = Registry.register(BuiltInRegistries.BLOCK, storageTestId, new StorageTestBlock(BlockBehaviour.Properties.of()));
+        var storageTestType = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, storageTestId,
+            BlockEntityType.Builder.of(StorageTestBlockEntity::new, storageTest).build(null)
+        );
+        StorageTestBlockEntity.setType(storageTestType);
+        StorageTestStorages.register(storageTestType);
 
         var phase = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "test_mod");
         ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, phase);

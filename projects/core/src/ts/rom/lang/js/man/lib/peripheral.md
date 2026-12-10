@@ -12,6 +12,30 @@ A device is named by its id, its UUID, its `/dev` path (`/dev/monitor0`, `/dev/b
 on. The id and the UUID are stored with the device: a block keeps them until it is broken, a turtle or pocket upgrade
 while it is equipped. The UUID is random, like a Linux file system's.
 
+## Storages
+
+Blocks that hold items, fluids or energy, from vanilla or other mods, are devices with the types `inventory`,
+`fluid_storage` and `energy_storage` (a block may have several), on NeoForge and Fabric alike. Amounts of fluid are
+millibuckets, energy is FE (Tech Reborn Energy on Fabric, the same unit).
+
+- `inventory`: `size()`, `list()`, `getItemDetail(slot)`, `getItemLimit(slot)`, `pushItems(to, slot, limit?, toSlot?)`,
+  `pullItems(from, slot, limit?, toSlot?)`.
+- `fluid_storage`: `tanks()` (the non-empty tanks), `getTanks()` (every tank with `name`, `amount`, `capacity`),
+  `getCapacity()`, `getFluidLimits(fluid?)`, `pushFluid(to, limit?, fluid?)`, `pullFluid(from, limit?, fluid?)`; any
+  amount of millibuckets moves.
+- `energy_storage`: `getEnergy()`, `getEnergyCapacity()`, `getEnergyLimits()`, `pushEnergy(to, limit?)`,
+  `pullEnergy(from, limit?)`.
+
+`to` and `from` name another device of the computer (next to it or behind a wired modem): a computer holds nothing
+itself, so it moves things between devices. The limits say whether a storage takes things in and gives them out at
+all (`canInsert`, `canExtract`) and how much one move would take or give right now (`maxInsert`, `maxExtract`).
+
+```js
+let [cell] = peripheral.find('energy_storage');
+let [machine] = peripheral.find('energy_storage', (device) => device !== cell);
+cell.pushEnergy(machine.id, 1000);
+```
+
 ## The compass
 
 A compass equipped on a turtle or a pocket computer is a `compass` device. `getTarget()` returns where its needle
