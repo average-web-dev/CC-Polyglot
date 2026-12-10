@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
+import dev.averagewebdev.ccpolyglot.core.engine.graal.GraalEngine;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -31,10 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Machine-level behaviour of the GraalJS host that the engine tests cannot see (wake-ups, failing between events). */
-class GraalJSMachineTest {
+class HostMachineTest {
     private final AtomicInteger ticks = new AtomicInteger();
     private final AtomicInteger timerIds = new AtomicInteger();
-    private GraalJSMachine machine;
+    private HostMachine machine;
 
     private final MachineTimers timers = new MachineTimers() {
         @Override
@@ -48,12 +49,12 @@ class GraalJSMachineTest {
         }
     };
 
-    private GraalJSMachine boot(String bios, String child) throws Exception {
+    private HostMachine boot(String bios, String child) throws Exception {
         return boot(bios, child, null);
     }
 
     /** Boot {@code bios}, with {@code slow} (if given) mounted at {@code /slow}. */
-    private GraalJSMachine boot(String bios, String child, @Nullable Mount slow) throws Exception {
+    private HostMachine boot(String bios, String child, @Nullable Mount slow) throws Exception {
         var mount = new MemoryMount();
         mount.addFile("child.js", child);
         var kernel = new Kernel();
@@ -65,7 +66,7 @@ class GraalJSMachineTest {
             }, List.of(), ApiMethodSupplier.create(List.of()), "test", new FileSystem("hdd", mount), ticks::incrementAndGet,
             timers, kernel);
         if (slow != null) java.util.Objects.requireNonNull(environment.fileSystem()).mount("slow", "slow", slow);
-        machine = new GraalJSMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
+        machine = new HostMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
         kernel.boot(machine);
         return machine;
     }
@@ -116,11 +117,11 @@ class GraalJSMachineTest {
     }
 
     /** Whether the computer still runs 1.5 s after its start, watched with a soft limit of 100 ms (boot: {@code bootNanos}). */
-    private static boolean firstEventSurvives(GraalJSMachine machine, long bootNanos) throws Exception {
+    private static boolean firstEventSurvives(HostMachine machine, long bootNanos) throws Exception {
         var done = new java.util.concurrent.atomic.AtomicBoolean();
         var watchdog = Thread.ofPlatform().daemon().start(() -> {
             while (!done.get()) {
-                GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), bootNanos);
+                HostWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), bootNanos);
                 try {
                     Thread.sleep(10);
                 } catch (InterruptedException e) {
@@ -190,7 +191,7 @@ class GraalJSMachineTest {
         // The bios goes on outside the computer's slot after the gate closed; the watchdog thread ends it.
         machine.handleEvent(null, null);
         until(() -> {
-            GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), TimeUnit.SECONDS.toNanos(30));
+            HostWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), TimeUnit.SECONDS.toNanos(30));
             return machine.process(Kernel.ROOT) == null || machine.kernel().permit().holder() != Kernel.ROOT;
         }, "the watchdog to interrupt the bios");
         var result = machine.handleEvent("timer", new Object[]{ 1 });
@@ -203,7 +204,7 @@ class GraalJSMachineTest {
         var machine = boot(BOOTED + "setImmediate(() => { for (;;) {} });", "");
         machine.handleEvent(null, null);
         until(() -> {
-            GraalWatchdog.check(machine, System.nanoTime(), MILLIS_100, 0, TimeUnit.SECONDS.toNanos(30));
+            HostWatchdog.check(machine, System.nanoTime(), MILLIS_100, 0, TimeUnit.SECONDS.toNanos(30));
             return machine.handleEvent("timer", new Object[]{ 1 }).isError();
         }, "the watchdog to close the machine");
         assertEquals(TimeoutState.ABORT_MESSAGE, machine.handleEvent("timer", new Object[]{ 1 }).getMessage());

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import jdk.jfr.consumer.RecordedEvent;
@@ -25,14 +25,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * A best-effort guard against GraalJS processes filling the heap (#19; decided by the user instead of a hard heap
- * limit, which GraalJS only has in its enterprise isolates). One per JVM, started with the first GraalJS process.
+ * A best-effort guard against processes filling the heap (#19; decided by the user instead of a hard heap
+ * limit, which GraalJS only has in its enterprise isolates). One per JVM, started with the first process.
  * <p>
  * JFR's throttled {@code jdk.ObjectAllocationSample} events are kept for the last {@link #WINDOW}, per process thread
  * and in total. Every {@link #PERIOD} the guard reads the old generation's usage after the last collection (it changes
  * no threshold of the JVM, which other tools may own): when that stayed above {@value #PRESSURE_PERCENT}% of its maximum
  * for {@value #PRESSURE_CHECKS} checks in a row, the process with the most sampled allocation in the window is killed
- * like {@code SIGKILL} — if it allocated at least {@value #MIN_VICTIM_MIB} MiB and the GraalJS processes together made
+ * like {@code SIGKILL} — if it allocated at least {@value #MIN_VICTIM_MIB} MiB and the processes together made
  * at least {@value #MIN_JS_SHARE_PERCENT}% of all sampled allocation (otherwise the pressure is not theirs, and nobody
  * is killed). After a kill the guard waits until the usage fell below {@value #RELIEF_PERCENT}% or {@link #COOLDOWN}
  * passed. Killing the root process stops its computer.
@@ -56,7 +56,7 @@ final class HeapGuard {
     private static final HeapGuard INSTANCE = new HeapGuard();
 
     /** The live process threads, by thread id. */
-    private final Map<Long, GraalProcess> threads = new ConcurrentHashMap<>();
+    private final Map<Long, HostProcess> threads = new ConcurrentHashMap<>();
     /** Sampled allocation in the window, by thread id (only process threads) and in total. */
     private final Map<Long, Samples> allocated = new ConcurrentHashMap<>();
     private final Samples total = new Samples();
@@ -78,7 +78,7 @@ final class HeapGuard {
         return enabled;
     }
 
-    void register(Thread thread, GraalProcess process) {
+    void register(Thread thread, HostProcess process) {
         start();
         threads.put(thread.threadId(), process);
     }
@@ -104,11 +104,11 @@ final class HeapGuard {
             oldGen = findOldGen();
             enabled = oldGen != null && startRecording();
             if (enabled) {
-                var executor = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("CC: Polyglot GraalJS heap guard").factory());
+                var executor = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("CC: Polyglot heap guard").factory());
                 executor.scheduleWithFixedDelay(this::poll, PERIOD.toMillis(), PERIOD.toMillis(), TimeUnit.MILLISECONDS);
-                LOG.info("GraalJS heap guard on: the old generation above {}% after collections kills the biggest GraalJS allocator", PRESSURE_PERCENT);
+                LOG.info("Heap guard on: the old generation above {}% after collections kills the biggest allocating process", PRESSURE_PERCENT);
             } else {
-                LOG.warn("GraalJS heap guard off: no JFR allocation sampling or no old-generation pool reporting its usage after a collection");
+                LOG.warn("Heap guard off: no JFR allocation sampling or no old-generation pool reporting its usage after a collection");
             }
         }
     }
@@ -122,7 +122,7 @@ final class HeapGuard {
             stream.startAsync();
             return true;
         } catch (RuntimeException | Error e) {
-            LOG.warn("Cannot record JFR allocation samples for the GraalJS heap guard", e);
+            LOG.warn("Cannot record JFR allocation samples for the heap guard", e);
             return false;
         }
     }
@@ -155,21 +155,21 @@ final class HeapGuard {
             if (usage == null || max <= 0) return;
             if (pressure.update(usage.getUsed() * 100 / max, System.nanoTime())) checkNow();
         } catch (RuntimeException e) {
-            LOG.error("The GraalJS heap guard failed", e);
+            LOG.error("The heap guard failed", e);
         }
     }
 
     /** Kill the biggest allocator now, if there is one. @return The process killed, or {@code null}. */
-    @Nullable GraalProcess checkNow() {
+    @Nullable HostProcess checkNow() {
         var now = System.nanoTime();
-        var sampled = new HashMap<GraalProcess, Long>();
+        var sampled = new HashMap<HostProcess, Long>();
         for (var entry : allocated.entrySet()) {
             var process = threads.get(entry.getKey());
             if (process != null) sampled.merge(process, entry.getValue().sum(now), Long::sum);
         }
         var victim = chooseVictim(sampled, total.sum(now));
         if (victim == null) return null;
-        LOG.warn("The heap is short: ending GraalJS process {} of computer {}", victim.pid, victim.machine.name());
+        LOG.warn("The heap is short: ending process {} of computer {}", victim.pid, victim.machine.name());
         kill(victim);
         return victim;
     }
@@ -193,9 +193,9 @@ final class HeapGuard {
         return biggest;
     }
 
-    private static void kill(GraalProcess victim) {
+    private static void kill(HostProcess victim) {
         if (victim.pid == Kernel.ROOT) {
-            victim.machine.fail(GraalProcess.OUT_OF_MEMORY_MESSAGE);
+            victim.machine.fail(HostProcess.OUT_OF_MEMORY_MESSAGE);
             victim.machine.close();
         } else {
             victim.machine.kernel().forceKill(victim.pid);
@@ -203,7 +203,7 @@ final class HeapGuard {
     }
 
     /** The processes known to the guard (tests). */
-    List<GraalProcess> processes() {
+    List<HostProcess> processes() {
         return List.copyOf(threads.values());
     }
 

@@ -2,9 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine;
+package dev.averagewebdev.ccpolyglot.core.host.truffle;
 
-import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import org.jspecify.annotations.Nullable;
@@ -13,10 +12,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -26,13 +23,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Creates the GraalJS machine (the computers' engine), with GraalJS in a class loader of its own when the mod ships
+ * Loads the classes of a Truffle language's runtime ({@code core.engine.graal.GraalJSRuntime} for JavaScript, named
+ * by its {@link dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider}), with GraalJS in a class loader of its own
+ * when the mod ships
  * the GraalJS jars as plain resources (the default build on NeoForge and Fabric: option C of
  * {@code benchmarks/graaljs/GATES.md} at the git tag {@code graaljs-eval}, {@code cc-tweaked.graaljs-bundle}).
  * <p>
@@ -41,39 +39,58 @@ import java.util.stream.Collectors;
  * <p>
  * NeoForge puts jar-in-jar libraries into module layers, where a GraalVM JDK's own {@code org.graalvm.*} system modules
  * clash with the bundled copies; on Fabric's class path another mod's copy of Truffle / GraalJS of another version
- * would win or mix with ours. A {@link URLClassLoader} below the mod's loader avoids both: GraalJS packages that a module of the boot layer has (a GraalVM JDK's {@code org.graalvm.word},
- * {@code com.oracle.truffle.compiler}, …) come from the JDK, every other GraalJS package from the jars, even if another
- * mod puts its own copy of GraalJS / Truffle in front of the mod's loader. Other classes come from the parent. The
- * machine's own classes ({@code dev.averagewebdev.ccpolyglot.core.engine.graal}) are defined by this loader too, from the
- * parent's class files, so that they link against the GraalJS classes of this loader. They may therefore only use
- * public API of the rest of the mod (another loader means another runtime package).
+ * would win or mix with ours. A {@link URLClassLoader} below the mod's loader avoids both: GraalJS packages that a
+ * module of the boot layer has (a GraalVM JDK's {@code org.graalvm.word}, {@code com.oracle.truffle.compiler}, …) come
+ * from the JDK, every other GraalJS package from the jars, even if another mod puts its own copy of GraalJS / Truffle
+ * in front of the mod's loader. Other classes come from the parent. The classes that use Truffle
+ * ({@code core.engine.graal} and {@code core.host.truffle}, this class aside) are defined by this loader too, from
+ * the parent's class files, so that they link against the GraalJS classes of this loader. They may therefore only use
+ * public API of the rest of the mod (another loader means another runtime package), such as the language-neutral host
+ * ({@code core.host}), which the parent loads.
  * <p>
  * Where the jars come from: the system property {@value #CLASSPATH_PROPERTY} (dev runs), or the resources listed in
  * {@value #BUNDLED_INDEX} (copied to a new private directory in {@code java.io.tmpdir} on every start). Without either,
  * GraalJS is expected on the mod's own class path ({@code -PgraaljsIsolated=false} builds, tests).
  */
-public final class GraalJSLoader {
-    private static final Logger LOG = LoggerFactory.getLogger(GraalJSLoader.class);
+public final class TruffleLoader {
+    private static final Logger LOG = LoggerFactory.getLogger(TruffleLoader.class);
 
     public static final String CLASSPATH_PROPERTY = "cc-polyglot.graaljs.classpath";
     static final String BUNDLED_DIR = "META-INF/cc-polyglot/graaljs/";
     static final String BUNDLED_INDEX = BUNDLED_DIR + "index.txt";
-    private static final String MACHINE = "dev.averagewebdev.ccpolyglot.core.engine.graal.GraalJSMachine";
-    private static final String ISOLATED_PACKAGE = "dev.averagewebdev.ccpolyglot.core.engine.graal.";
+    private static final List<String> ISOLATED_PACKAGES = List.of(
+        "dev.averagewebdev.ccpolyglot.core.engine.graal.", TruffleLoader.class.getPackageName() + "."
+    );
     private static final List<String> GRAALJS_PREFIXES = List.of("org.graalvm.", "com.oracle.truffle.", "com.oracle.svm.");
     private static final String SERVICES = "META-INF/services/";
 
-    private static volatile @Nullable Constructor<? extends IMachine> constructor;
-    private static volatile @Nullable Method warmUp;
-    private static final AtomicBoolean warmingUp = new AtomicBoolean();
+    private static volatile @Nullable ClassLoader loader;
+    private static final Set<String> warmingUp = ConcurrentHashMap.newKeySet();
 
-    private GraalJSLoader() {
+    private TruffleLoader() {
     }
 
-    /** An {@link IMachine.Factory} for the GraalJS machine, which runs {@code bios} as the root process. */
-    public static IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
+    /**
+     * Create an instance of {@code className}, loaded with Truffle, through its public constructor that takes the
+     * computer's environment.
+     *
+     * @param className   The class, which must not be loaded by the mod's loader.
+     * @param type        What it implements (a type of the mod's loader).
+     * @param environment The computer's environment.
+     * @param <T>         What it implements.
+     * @return The instance.
+     * @throws MachineException If GraalJS cannot be loaded, or the constructor failed with one.
+     */
+    public static <T> T create(String className, Class<T> type, MachineEnvironment environment) throws MachineException {
+        Constructor<? extends T> constructor;
         try {
-            return constructor().newInstance(environment, bios);
+            constructor = load(className).asSubclass(type).getConstructor(MachineEnvironment.class);
+        } catch (IOException | ReflectiveOperationException | ClassCastException | LinkageError e) {
+            LOG.error("Cannot load {}", className, e);
+            throw new MachineException("Cannot load GraalJS: " + e);
+        }
+        try {
+            return constructor.newInstance(environment);
         } catch (InvocationTargetException e) {
             throw unwrap(e);
         } catch (ReflectiveOperationException e) {
@@ -82,18 +99,18 @@ public final class GraalJSLoader {
     }
 
     /**
-     * Load GraalJS and warm its shared engine up on a thread of its own ({@link IMachine.Factory#warmUp}), once. A
-     * failure is only logged: the first computer then reports it.
+     * Load GraalJS and call the static {@code warmUp()} of {@code className} on a thread of its own, once per class
+     * ({@link dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider#warmUp}). A failure is only logged: the
+     * first computer then reports it.
      */
-    public static void warmUpInBackground() {
-        if (!warmingUp.compareAndSet(false, true)) return;
+    public static void warmUpInBackground(String className) {
+        if (!warmingUp.add(className)) return;
         var thread = new Thread(() -> {
             var start = System.nanoTime();
             try {
-                constructor();
-                Objects.requireNonNull(warmUp).invoke(null);
+                load(className).getMethod("warmUp").invoke(null);
                 LOG.info("GraalJS warmed up in {} ms", (System.nanoTime() - start) / 1_000_000);
-            } catch (IOException | MachineException | ReflectiveOperationException | RuntimeException | LinkageError e) {
+            } catch (IOException | ReflectiveOperationException | RuntimeException | LinkageError e) {
                 LOG.warn("Cannot warm GraalJS up", e);
             }
         }, "CC: Polyglot GraalJS warm-up");
@@ -102,35 +119,39 @@ public final class GraalJSLoader {
     }
 
     /** The exception a reflective call failed with, to rethrow as it is. */
-    private static MachineException unwrap(InvocationTargetException e) throws IOException {
+    private static MachineException unwrap(InvocationTargetException e) {
         var cause = e.getCause();
-        if (cause instanceof IOException io) throw io;
         if (cause instanceof MachineException machine) return machine;
         if (cause instanceof RuntimeException runtime) throw runtime;
         if (cause instanceof Error error) throw error;
         return new MachineException("Cannot start GraalJS: " + cause);
     }
 
-    private static Constructor<? extends IMachine> constructor() throws IOException, MachineException {
-        var ctor = constructor;
-        if (ctor != null) return ctor;
-        synchronized (GraalJSLoader.class) {
-            if (constructor == null) {
-                try {
-                    var type = Class.forName(MACHINE, true, loader()).asSubclass(IMachine.class);
-                    warmUp = type.getMethod("warmUp");
-                    constructor = type.getConstructor(MachineEnvironment.class, InputStream.class);
-                } catch (ReflectiveOperationException | LinkageError e) {
-                    LOG.error("Cannot load the GraalJS machine", e);
-                    throw new MachineException("Cannot load GraalJS: " + e);
-                }
-            }
-            return constructor;
-        }
+    private static Class<?> load(String className) throws IOException, ClassNotFoundException {
+        if (!isolated(className)) throw new IllegalArgumentException(className + " is not loaded with Truffle");
+        return Class.forName(className, true, loader());
     }
 
     private static ClassLoader loader() throws IOException {
-        var own = GraalJSLoader.class.getClassLoader();
+        var current = loader;
+        if (current != null) return current;
+        synchronized (TruffleLoader.class) {
+            if (loader == null) loader = createLoader();
+            return loader;
+        }
+    }
+
+    /** Whether the isolating loader defines {@code name} itself from the parent's class files. */
+    private static boolean isolated(String name) {
+        if (name.startsWith(TruffleLoader.class.getName())) return false;
+        for (var prefix : ISOLATED_PACKAGES) {
+            if (name.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private static ClassLoader createLoader() throws IOException {
+        var own = TruffleLoader.class.getClassLoader();
         var jars = jars(own);
         if (jars.isEmpty()) {
             LOG.info("GraalJS from the mod's class path ({})", own);
@@ -193,7 +214,7 @@ public final class GraalJSLoader {
         }
 
         private boolean isOwn(String name) {
-            if (name.startsWith(ISOLATED_PACKAGE)) return true;
+            if (isolated(name)) return true;
             if (GRAALJS_PREFIXES.stream().noneMatch(name::startsWith)) return false;
             var dot = name.lastIndexOf('.');
             return !jdkPackages.contains(name.substring(0, dot));
@@ -204,7 +225,7 @@ public final class GraalJSLoader {
             if (!isOwn(name)) return super.loadClass(name, resolve);
             synchronized (getClassLoadingLock(name)) {
                 var type = findLoadedClass(name);
-                if (type == null) type = name.startsWith(ISOLATED_PACKAGE) ? defineFromParent(name) : findClass(name);
+                if (type == null) type = isolated(name) ? defineFromParent(name) : findClass(name);
                 if (resolve) resolveClass(type);
                 return type;
             }

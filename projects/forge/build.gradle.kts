@@ -223,7 +223,7 @@ dependencies {
 
     jarJar(libs.jzlib)
     // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
-    // GraalJSLoader, see cc-tweaked.graaljs-bundle).
+    // TruffleLoader, see cc-tweaked.graaljs-bundle).
     if (!graaljsIsolated) {
         for (lib in libs.bundles.graaljs.get()) {
             if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue

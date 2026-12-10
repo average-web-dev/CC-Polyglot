@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
@@ -15,7 +15,9 @@ import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.Watchdog;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
@@ -45,24 +47,25 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 /**
- * The GraalJS host of one computer (Phase 18.2): every process is a {@link GraalProcess}, a context of its own (from
- * the shared {@link GraalEngine}) on a virtual thread; pid 0 runs the bios.
+ * The host of one computer (Phase 18.2, language-neutral since 19.2): every process is a {@link HostProcess} on a
+ * virtual thread, whose guest the computer's main language makes ({@link LanguageRuntime#newGuest}); pid 0 runs the
+ * bios.
  * <p>
  * <strong>The computer thread lends its slot.</strong> {@link #handleEvent} routes the event (completes the host
  * operations parked for it, queues a task in every process that listens), opens the gate and waits until every process
  * is quiescent: idle in its loop, or parked in a host call that waits for an event. When the time slice is used up
  * ({@link TimeoutState#isPaused()}) or after half of {@link TimeoutState#TIMEOUT}, it closes the gate (no new task
  * starts), asks for a {@code cc:js-tick} and returns: the next event continues. A task already running finishes on its
- * own thread, bounded by the per-process watchdog ({@link GraalWatchdog}).
+ * own thread, bounded by the per-process watchdog ({@link HostWatchdog}).
  * <p>
  * Lock order: the kernel's lock, then the machine's ({@link #lock}); host callbacks ({@link ICallback#resume}) run
  * without the machine's lock.
  */
-public final class GraalJSMachine implements IMachine {
-    private static final Logger LOG = LoggerFactory.getLogger(GraalJSMachine.class);
+public final class HostMachine implements IMachine {
+    private static final Logger LOG = LoggerFactory.getLogger(HostMachine.class);
 
-    static final String PROMISES_SUFFIX = "/promises";
-    static final String KERNEL_MODULE = "internal/kernel";
+    /** The message of an error that is the host's fault (logged), not the program's. */
+    public static final String INTERNAL_MESSAGE = "Internal error in native method";
     /** The tick the machine asks for when work is left. */
     static final String TICK_EVENT = "cc:js-tick";
     /**
@@ -91,6 +94,7 @@ public final class GraalJSMachine implements IMachine {
     private final MachineEnvironment environment;
     private final Kernel kernel;
     private final String bios;
+    private final LanguageRuntime runtime;
     private final String name;
     private final Map<String, IComputerAPI> apis = new HashMap<>();
     private final Watchdog watchdog;
@@ -102,11 +106,11 @@ public final class GraalJSMachine implements IMachine {
     private final Condition quiet = lock.newCondition();
 
     // Guarded by the lock.
-    private final Map<Integer, GraalProcess> processes = new TreeMap<>();
+    private final Map<Integer, HostProcess> processes = new TreeMap<>();
     private final Map<Integer, Operation> timerOperations = new HashMap<>();
     private final List<Operation> ioOperations = new ArrayList<>();
     private final List<Operation> yieldOperations = new ArrayList<>();
-    private final Map<Integer, GraalProcess> timerOwners = new HashMap<>();
+    private final Map<Integer, HostProcess> timerOwners = new HashMap<>();
     /** The child statuses each process has not reaped yet, by parent pid (oldest first, bounded). */
     private final Map<Integer, ArrayDeque<ChildStatus>> statuses = new HashMap<>();
     /** The messages each process has not received yet, by pid. */
@@ -117,13 +121,19 @@ public final class GraalJSMachine implements IMachine {
     private boolean started;
     /** How often a process thread woke from a wait (tests: an idle computer must not spin). */
     private long wakeups;
-    private GraalProcess.Sink rootOut;
+    private HostProcess.Sink rootOut;
 
-    public GraalJSMachine(MachineEnvironment environment, InputStream bios) throws IOException {
+    /**
+     * @param environment The computer's environment.
+     * @param bios        The bios of the computer's main language, which the root process runs.
+     * @throws IOException      If the bios cannot be read.
+     * @throws MachineException If the main language's runtime cannot be created.
+     */
+    public HostMachine(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
         this(environment, new String(bios.readAllBytes(), StandardCharsets.UTF_8));
     }
 
-    GraalJSMachine(MachineEnvironment environment, String bios) {
+    public HostMachine(MachineEnvironment environment, String bios) throws MachineException {
         this.environment = environment;
         kernel = environment.kernel();
         this.bios = bios;
@@ -137,13 +147,8 @@ public final class GraalJSMachine implements IMachine {
             if (moduleName != null) apis.put(moduleName, api);
             for (var alias : api.getNames()) apis.putIfAbsent(alias, api);
         }
-        // Fail early (in the factory) if GraalJS cannot start.
-        GraalEngine.engine();
-    }
-
-    /** Create the shared engine and run a throwaway context on it ({@link GraalJSLoader#warmUpInBackground}). */
-    public static void warmUp() {
-        GraalEngine.warmUp();
+        // Made here, so that a language that cannot start fails in the factory.
+        runtime = kernel.languages().mainLanguage().create(environment);
     }
 
     // ── IMachine ────────────────────────────────────────────────────────────────────
@@ -165,8 +170,8 @@ public final class GraalJSMachine implements IMachine {
         }
         if (!started) {
             started = true;
-            GraalWatchdog.register(this);
-            var root = new GraalProcess(this, Kernel.ROOT, Kernel.ROOT, null, List.of("bios"), "/", Map.of(), rootSink(), rootSink());
+            HostWatchdog.register(this);
+            var root = new HostProcess(this, Kernel.ROOT, Kernel.ROOT, null, List.of("bios"), "/", Map.of(), rootSink(), rootSink());
             locked(() -> processes.put(Kernel.ROOT, root));
             root.start();
         } else if (eventName != null) {
@@ -182,8 +187,8 @@ public final class GraalJSMachine implements IMachine {
      * TTY and everything after it stay queued: whom it reaches depends on what the processes did before.
      */
     private void routePending() {
-        for (var event = environment.events().poll(GraalJSMachine::batchable); event != null;
-             event = environment.events().poll(GraalJSMachine::batchable)) {
+        for (var event = environment.events().poll(HostMachine::batchable); event != null;
+             event = environment.events().poll(HostMachine::batchable)) {
             route(event.name(), event.args() == null ? new Object[0] : event.args());
         }
     }
@@ -225,7 +230,7 @@ public final class GraalJSMachine implements IMachine {
                 var operation = timerOperations.remove(number.intValue());
                 if (operation != null) complete(operation, null);
                 var owner = timerOwners.remove(number.intValue());
-                if (owner != null) owner.queueLocked(new GraalProcess.Timer(number.intValue()));
+                if (owner != null) owner.queueLocked(new HostProcess.Timer(number.intValue()));
             }
             takeIo(event, io);
             for (var operation : io) deliver(operation, full);
@@ -233,7 +238,7 @@ public final class GraalJSMachine implements IMachine {
                 // A process between starting an operation and parking it would miss the event that completes it.
                 process.recordMissed(full);
                 if (!TICK_EVENT.equals(event) && process.listensTo(event) && !refused.contains(process.pid)) {
-                    process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
+                    process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList(arguments)));
                 }
             }
             changed.signalAll();
@@ -276,11 +281,11 @@ public final class GraalJSMachine implements IMachine {
     /**
      * Hand an IO operation its event (under the lock). The operation's callback runs on its process's thread, holding
      * the permit, so it never runs next to the process's own calls into the same API object: a parked call runs it in
-     * {@link GraalProcess#park}, a {@code /promises} call in a task of the loop.
+     * {@link HostProcess#park}, a {@code /promises} call in a task of the loop.
      */
     private void deliver(Operation operation, Object[] event) {
         operation.event = event;
-        if (operation.id >= 0) operation.process.queueLocked(new GraalProcess.Resume(operation));
+        if (operation.id >= 0) operation.process.queueLocked(new HostProcess.Resume(operation));
         changed.signalAll();
     }
 
@@ -305,7 +310,7 @@ public final class GraalJSMachine implements IMachine {
             locked(() -> fail(operation, e));
         } catch (RuntimeException e) {
             LOG.error("Unexpected exception in native callback", e);
-            locked(() -> fail(operation, new ScriptException(NativeError.INTERNAL_MESSAGE)));
+            locked(() -> fail(operation, new ScriptException(HostMachine.INTERNAL_MESSAGE)));
         }
     }
 
@@ -328,7 +333,7 @@ public final class GraalJSMachine implements IMachine {
                 if (!awaitQuiet()) break;
                 if (quiescent()) break;
                 // Events wait: end the slice, the next one routes them all.
-                if (environment.events().next(GraalJSMachine::batchable)) break;
+                if (environment.events().next(HostMachine::batchable)) break;
                 if (environment.timeout().isPaused() || System.nanoTime() - deadline >= 0) {
                     busy = true;
                     break;
@@ -339,7 +344,7 @@ public final class GraalJSMachine implements IMachine {
             while (failure == null && !closed && anyRunning() && System.nanoTime() - limit < 0) {
                 if (!awaitQuiet()) break;
             }
-            tick = busy || !yieldOperations.isEmpty() || processes.values().stream().anyMatch(GraalProcess::hasWork);
+            tick = busy || !yieldOperations.isEmpty() || processes.values().stream().anyMatch(HostProcess::hasWork);
         } finally {
             lock.unlock();
         }
@@ -383,7 +388,7 @@ public final class GraalJSMachine implements IMachine {
     public void printExecutionState(StringBuilder out) {
         lock.lock();
         try {
-            out.append("GraalJS machine ").append(name).append(closed ? " (closed)" : "").append('\n');
+            out.append("Machine ").append(name).append(closed ? " (closed)" : "").append('\n');
             for (var process : processes.values()) out.append("  ").append(process.describeState()).append('\n');
         } finally {
             lock.unlock();
@@ -396,7 +401,7 @@ public final class GraalJSMachine implements IMachine {
      */
     @Override
     public void close() {
-        List<GraalProcess> all;
+        List<HostProcess> all;
         lock.lock();
         try {
             if (closed) return;
@@ -407,15 +412,15 @@ public final class GraalJSMachine implements IMachine {
         } finally {
             lock.unlock();
         }
-        GraalWatchdog.unregister(this);
+        HostWatchdog.unregister(this);
         for (var process : all) process.close();
     }
 
     // ── Operations ──────────────────────────────────────────────────────────────────
 
     /** A host operation in flight: a blocking call ({@code id} -1) or a {@code /promises} call. */
-    static final class Operation {
-        final GraalProcess process;
+    public static final class Operation {
+        final HostProcess process;
         final int id;
         MethodResult result;
         boolean done;
@@ -424,10 +429,25 @@ public final class GraalJSMachine implements IMachine {
         @Nullable Object @Nullable [] values;
         @Nullable ScriptException error;
 
-        Operation(GraalProcess process, MethodResult result, int id) {
+        Operation(HostProcess process, MethodResult result, int id) {
             this.process = process;
             this.result = result;
             this.id = id;
+        }
+
+        /** The id of a {@code /promises} call, which the guest's promise is settled by. */
+        public int id() {
+            return id;
+        }
+
+        /** What it completed with, once done. */
+        public @Nullable Object @Nullable [] values() {
+            return values;
+        }
+
+        /** What it failed with, once done. */
+        public @Nullable ScriptException error() {
+            return error;
         }
     }
 
@@ -495,7 +515,7 @@ public final class GraalJSMachine implements IMachine {
 
     private void finish(Operation operation) {
         operation.done = true;
-        if (operation.id >= 0) operation.process.queueLocked(new GraalProcess.Settle(operation));
+        if (operation.id >= 0) operation.process.queueLocked(new HostProcess.Settle(operation));
         changed.signalAll();
     }
 
@@ -525,7 +545,7 @@ public final class GraalJSMachine implements IMachine {
      * started and left running is killed. It counts as
      * running until the end, so {@link #handleEvent} does not return before its parent got the news.
      */
-    void ended(GraalProcess process, int code, dev.averagewebdev.ccpolyglot.core.kernel.@Nullable Signal signal) {
+    void ended(HostProcess process, int code, dev.averagewebdev.ccpolyglot.core.kernel.@Nullable Signal signal) {
         if (!process.isRoot()) {
             var kernelProcess = kernel.lookup(process.pid);
             var info = kernelProcess == null ? null : kernelProcess.info();
@@ -550,7 +570,7 @@ public final class GraalJSMachine implements IMachine {
             ioOperations.removeIf(operation -> operation.process == process);
             yieldOperations.removeIf(operation -> operation.process == process);
             timerOwners.values().removeIf(owner -> owner == process);
-            process.state = GraalProcess.State.ENDED;
+            process.state = HostProcess.State.ENDED;
             changed.signalAll();
             quiet.signalAll();
         });
@@ -576,7 +596,7 @@ public final class GraalJSMachine implements IMachine {
      */
     private boolean addStatus(int ppid, ChildStatus status) {
         var parent = processes.get(ppid);
-        if (parent == null || parent.state == GraalProcess.State.ENDED) return false;
+        if (parent == null || parent.state == HostProcess.State.ENDED) return false;
         var queue = statuses.computeIfAbsent(ppid, p -> new ArrayDeque<>());
         if (queue.size() >= MAX_STATUSES) queue.poll();
         queue.add(status);
@@ -584,7 +604,7 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** Wake {@code process}'s waits of {@code kind} and queue {@code event} for its listener (under the lock). */
-    private boolean wake(GraalProcess process, OwnWait.Kind kind, String event) {
+    private boolean wake(HostProcess process, OwnWait.Kind kind, String event) {
         var woken = false;
         for (var it = ioOperations.iterator(); it.hasNext(); ) {
             var operation = it.next();
@@ -597,7 +617,7 @@ public final class GraalJSMachine implements IMachine {
             }
         }
         if (process.listensTo(event)) {
-            process.queueLocked(new GraalProcess.Event(event, List.of()));
+            process.queueLocked(new HostProcess.Event(event, List.of()));
             woken = true;
         }
         changed.signalAll();
@@ -612,12 +632,12 @@ public final class GraalJSMachine implements IMachine {
     final class OwnWait implements ICallback {
         enum Kind { CHILD, EXIT, MESSAGE }
 
-        final GraalProcess process;
+        final HostProcess process;
         final Kind kind;
         private final int pid;
         private final java.util.Set<Integer> pipes;
 
-        OwnWait(GraalProcess process, Kind kind, int pid, java.util.Set<Integer> pipes) {
+        OwnWait(HostProcess process, Kind kind, int pid, java.util.Set<Integer> pipes) {
             this.process = process;
             this.kind = kind;
             this.pid = pid;
@@ -681,7 +701,7 @@ public final class GraalJSMachine implements IMachine {
      * {@code spawn({ argv, cwd, session?, group?, pgid?, background? })} of {@code parent}: a child created in the
      * kernel, not started yet ({@link #start}).
      */
-    dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo create(GraalProcess parent, Kernel.Spawn request) {
+    public dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo create(HostProcess parent, Kernel.Spawn request) {
         var pid = kernel.spawn(parent.pid, request);
         return Objects.requireNonNull(kernel.lookup(pid)).info();
     }
@@ -690,8 +710,8 @@ public final class GraalJSMachine implements IMachine {
      * Start the created process {@code pid}, which runs {@code program} (the runtime imports it). {@code data} is what
      * it reads with {@code internal/kernel.startData()}.
      */
-    void start(GraalProcess caller, int pid, String program, Map<String, String> environment, @Nullable Object data,
-               GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
+    public void start(HostProcess caller, int pid, String program, Map<String, String> environment, @Nullable Object data,
+               HostProcess.Sink out, HostProcess.Sink err) throws ScriptException {
         var created = kernel.lookup(pid);
         if (created == null || kernel.process(pid) != null) {
             throw new ScriptException("start ESRCH: no such process waiting to start", Map.of("code", "ESRCH"));
@@ -704,7 +724,7 @@ public final class GraalJSMachine implements IMachine {
             throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
         }
         kernel.start(pid);
-        var process = new GraalProcess(this, pid, created.ppid(), program, created.argv(), created.cwd(), environment, out, err, data);
+        var process = new HostProcess(this, pid, created.ppid(), program, created.argv(), created.cwd(), environment, out, err, data);
         locked(() -> processes.put(pid, process));
         process.start();
         var info = Objects.requireNonNull(kernel.lookup(pid)).info();
@@ -712,9 +732,9 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** Start {@code program} as a new process, a child of {@code parent} (create and start in one). */
-    int spawn(GraalProcess parent, String program, List<String> argv, String cwd, Map<String, String> environment,
+    public int spawn(HostProcess parent, String program, List<String> argv, String cwd, Map<String, String> environment,
               boolean newSession, boolean group, @Nullable Integer pgid,
-              GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
+              HostProcess.Sink out, HostProcess.Sink err) throws ScriptException {
         if (withLock(() -> processes.size()) >= CoreConfig.maxProcesses) {
             throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
         }
@@ -733,8 +753,8 @@ public final class GraalJSMachine implements IMachine {
         var tick = withLock(() -> {
             var any = false;
             for (var process : processes.values()) {
-                if (process.state == GraalProcess.State.ENDED || !process.listensTo(event)) continue;
-                process.queueLocked(new GraalProcess.Event(event, arguments));
+                if (process.state == HostProcess.State.ENDED || !process.listensTo(event)) continue;
+                process.queueLocked(new HostProcess.Event(event, arguments));
                 any = true;
             }
             if (any) changed.signalAll();
@@ -746,7 +766,7 @@ public final class GraalJSMachine implements IMachine {
     // ── Children and messages (internal/kernel) ─────────────────────────────────────
 
     /** The statuses of {@code process}'s children it has not reaped yet; they are taken. */
-    List<ChildStatus> reap(GraalProcess process) {
+    public List<ChildStatus> reap(HostProcess process) {
         return withLock(() -> {
             var queue = statuses.get(process.pid);
             if (queue == null || queue.isEmpty()) return List.of();
@@ -760,17 +780,17 @@ public final class GraalJSMachine implements IMachine {
      * Wait until a child of {@code process} changes state (the statuses, taken), or, with {@code pipes}, one of those
      * pipes became readable (an empty list); {@code null} when a signal the process catches interrupted the wait.
      */
-    MethodResult waitChild(GraalProcess process, java.util.Set<Integer> pipes) {
+    public MethodResult waitChild(HostProcess process, java.util.Set<Integer> pipes) {
         var wait = new OwnWait(process, OwnWait.Kind.CHILD, -1, pipes);
         var ready = withLock(wait::readyLocked);
         return ready != null ? ready : wait.park();
     }
 
     /** Send {@code data} (a plain copy) to the process {@code pid}'s mailbox. */
-    void send(GraalProcess from, int pid, @Nullable Object data) throws ScriptException {
+    public void send(HostProcess from, int pid, @Nullable Object data) throws ScriptException {
         var error = withLock(() -> {
             var target = processes.get(pid);
-            if (target == null || target.state == GraalProcess.State.ENDED) return "ESRCH";
+            if (target == null || target.state == HostProcess.State.ENDED) return "ESRCH";
             var box = mailboxes.computeIfAbsent(pid, p -> new ArrayDeque<>());
             if (box.size() >= MAX_MESSAGES) return "EAGAIN";
             box.add(new Message(from.pid, data));
@@ -785,7 +805,7 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** The next message of {@code process}, without waiting; {@code null} if there is none. */
-    @Nullable Message tryReceive(GraalProcess process) {
+    public @Nullable Message tryReceive(HostProcess process) {
         return withLock(() -> {
             var box = mailboxes.get(process.pid);
             return box == null ? null : box.poll();
@@ -793,7 +813,7 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** Wait for the next message of {@code process} ({@code null} when a caught signal interrupted the wait). */
-    MethodResult receive(GraalProcess process) {
+    public MethodResult receive(HostProcess process) {
         var wait = new OwnWait(process, OwnWait.Kind.MESSAGE, -1, java.util.Set.of());
         var ready = withLock(wait::readyLocked);
         return ready != null ? ready : wait.park();
@@ -801,7 +821,7 @@ public final class GraalJSMachine implements IMachine {
 
     /** {@code system.emit} to the listeners of other processes: each gets the converted arguments as an event. */
     /** Whether a process other than {@code from} listens to {@code event}. */
-    boolean othersListen(GraalProcess from, String event) {
+    boolean othersListen(HostProcess from, String event) {
         return withLock(() -> {
             for (var process : processes.values()) {
                 if (process != from && process.listensTo(event)) return true;
@@ -810,12 +830,12 @@ public final class GraalJSMachine implements IMachine {
         });
     }
 
-    boolean emitOthers(GraalProcess from, String event, @Nullable Object[] arguments) {
+    boolean emitOthers(HostProcess from, String event, @Nullable Object[] arguments) {
         return withLock(() -> {
             var any = false;
             for (var process : processes.values()) {
                 if (process == from || !process.listensTo(event)) continue;
-                process.queueLocked(new GraalProcess.Event(event, java.util.Arrays.asList(arguments)));
+                process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList(arguments)));
                 any = true;
             }
             if (any) changed.signalAll();
@@ -823,7 +843,7 @@ public final class GraalJSMachine implements IMachine {
         });
     }
 
-    void ownTimer(int ccId, GraalProcess process) {
+    void ownTimer(int ccId, HostProcess process) {
         locked(() -> timerOwners.put(ccId, process));
     }
 
@@ -846,40 +866,10 @@ public final class GraalJSMachine implements IMachine {
         if (first) requestTick();
     }
 
-    // ── The kernel module (internal/kernel) ─────────────────────────────────────────
-
-    /** The engine's own native modules besides the computer's APIs. */
-    @Nullable Map<String, ApiMethod> engineModule(String module, GraalProcess process) {
-        if (!KERNEL_MODULE.equals(module)) return null;
-        return GraalKernelModule.build(this, process);
-    }
-
-    /**
-     * The ES module faces of native modules by id: their exports are the same in every process of the computer, and
-     * finding them needs the module object (Phase 18.6c).
-     */
-    final Map<String, String> nativeFaces = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /**
-     * What the module loader learnt about the computer's own files (not the ROM's: {@link RomCache}), by path and
-     * content, for every process: whether a file is an ES module, the face of a CommonJS one. A process that starts a
-     * program would otherwise parse it again (Phase 18.6c). The most recently used {@value #FILE_FACTS} are kept.
-     */
-    final Map<String, Object> fileFacts = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Object> eldest) {
-            return size() > FILE_FACTS;
-        }
-    });
-    private static final int FILE_FACTS = 256;
-
-    boolean isNativeModule(String id) {
-        var base = id.endsWith(PROMISES_SUFFIX) ? id.substring(0, id.length() - PROMISES_SUFFIX.length()) : id;
-        return apis.containsKey(base) || KERNEL_MODULE.equals(base);
-    }
+    // ── Kernel operations ───────────────────────────────────────────────────────────
 
     /** {@code waitpid(pid)} of {@code caller}: only its own children ({@code ECHILD} otherwise). */
-    MethodResult waitpid(GraalProcess caller, int pid) throws ScriptException {
+    public MethodResult waitpid(HostProcess caller, int pid) throws ScriptException {
         var wait = new OwnWait(caller, OwnWait.Kind.EXIT, pid, java.util.Set.of());
         var ready = withLock(wait::readyLocked);
         if (ready != null) return ready;
@@ -888,12 +878,12 @@ public final class GraalJSMachine implements IMachine {
         return wait.park();
     }
 
-    /** Send the root's output to {@code sink} (the GraalJS bios's console). */
-    void setRootOutput(GraalProcess.Sink sink) {
+    /** Send the root's output to {@code sink} (the bios's console). */
+    public void setRootOutput(HostProcess.Sink sink) {
         locked(() -> rootOut = sink);
     }
 
-    private GraalProcess.Sink rootSink() {
+    private HostProcess.Sink rootSink() {
         return text -> withLock(() -> rootOut).write(text);
     }
 
@@ -974,20 +964,20 @@ public final class GraalJSMachine implements IMachine {
 
     // ── Accessors ───────────────────────────────────────────────────────────────────
 
-    String name() {
+    public String name() {
         return name;
     }
 
     /** The guest (the language binding) of a new process. */
-    GuestRuntime newGuest(GraalProcess process) {
-        return new GraalJSBinding(process);
+    Guest newGuest(HostProcess process) {
+        return runtime.newGuest(process);
     }
 
-    String bios() {
+    public String bios() {
         return bios;
     }
 
-    Kernel kernel() {
+    public Kernel kernel() {
         return kernel;
     }
 
@@ -996,7 +986,7 @@ public final class GraalJSMachine implements IMachine {
      * server's main thread) run the host's own code, which counts as the root.
      */
     private int callerPid() {
-        var process = GraalProcess.current();
+        var process = HostProcess.current();
         return process != null && process.machine == this ? process.pid : Kernel.ROOT;
     }
 
@@ -1012,19 +1002,19 @@ public final class GraalJSMachine implements IMachine {
         return environment.timers();
     }
 
-    IContext context() {
+    public IContext context() {
         return environment.context();
     }
 
-    MethodSupplier<ApiMethod> methods() {
+    public MethodSupplier<ApiMethod> methods() {
         return environment.apiMethods();
     }
 
-    @Nullable FileSystem fileSystem() {
+    public @Nullable FileSystem fileSystem() {
         return environment.fileSystem();
     }
 
-    @Nullable IComputerAPI api(String name) {
+    public @Nullable IComputerAPI api(String name) {
         return apis.get(name);
     }
 
@@ -1041,16 +1031,16 @@ public final class GraalJSMachine implements IMachine {
         return gateOpen;
     }
 
-    @Nullable GraalProcess process(int pid) {
+    @Nullable HostProcess process(int pid) {
         return withLock(() -> processes.get(pid));
     }
 
-    List<GraalProcess> processes() {
+    List<HostProcess> processes() {
         return withLock(() -> List.copyOf(processes.values()));
     }
 
     /** What the root process writes, until the bios gives it a console: the log. */
-    private static final class LogSink implements GraalProcess.Sink {
+    private static final class LogSink implements HostProcess.Sink {
         private final String machine;
         private final StringBuilder line = new StringBuilder();
 
@@ -1063,7 +1053,7 @@ public final class GraalJSMachine implements IMachine {
             for (var i = 0; i < text.length(); i++) {
                 var c = text.charAt(i);
                 if (c == '\n') {
-                    LOG.info("GraalJS computer {}: {}", machine, line);
+                    LOG.info("Computer {}: {}", machine, line);
                     line.setLength(0);
                 } else if (line.length() < 4096) {
                     line.append(c);

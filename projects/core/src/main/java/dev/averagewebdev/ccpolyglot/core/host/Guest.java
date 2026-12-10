@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import org.jspecify.annotations.Nullable;
@@ -12,13 +12,14 @@ import java.util.List;
 import java.util.concurrent.TimeoutException;
 
 /**
- * What the language-neutral process host ({@link GraalProcess}: thread, loop, parking, permit, signals, timers) needs
- * from a language binding ({@link GraalJSBinding} for JavaScript). Nothing here names a language or a polyglot type, so
- * the host can move into a shared engine host and take other languages (Phase 19).
+ * What the language-neutral process host ({@link HostProcess}: thread, loop, parking, permit, signals, timers) needs
+ * from a language binding (the JS binding for JavaScript), made by the language's
+ * {@link dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime#newGuest}. Nothing here names a language or a
+ * polyglot type, so the host takes any language, on Truffle or not.
  * <p>
  * Every method but {@link #interrupt} and {@link #close} runs on the process's thread while it holds the permit.
  */
-interface GuestRuntime {
+public interface Guest {
     /** How a call into the guest failed, as the host needs to know it. */
     enum FailureKind {
         /** The guest was cancelled: the process ended itself, or was killed. */
@@ -55,7 +56,7 @@ interface GuestRuntime {
     void signal(Signal signal);
 
     /** Settle the promise of a pending operation. */
-    void settle(GraalJSMachine.Operation operation);
+    void settle(HostMachine.Operation operation);
 
     /** Run the exit listeners. @return The exit code they leave. */
     int runExitListeners(int code);

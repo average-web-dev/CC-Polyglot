@@ -12,6 +12,10 @@ import dev.averagewebdev.ccpolyglot.core.apis.events.RedstoneEvent;
 import dev.averagewebdev.ccpolyglot.core.engine.JSModules;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccpolyglot.core.host.Guest;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
+import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
+import dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleEngine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.PolyglotException;
@@ -42,14 +46,14 @@ import java.util.function.Supplier;
  * The JavaScript binding of a process: its GraalJS context, {@code runtime.js} (the globals and the loop's entry
  * points), the host functions {@code runtime.js} calls, the module loaders, and the host bridge ({@link GraalBridge},
  * {@link GraalValues}). Everything language-neutral (the thread, the loop, parking, the permit, signals, timers) is the
- * host's, {@link GraalProcess}; this class only translates.
+ * host's, {@link HostProcess}; this class only translates.
  * <p>
  * Modules (Phase 18.3, decided by the user on 2026-12-08: native ES modules): {@code import} is GraalJS's own ES module
  * loader, reading through the process's {@link ModuleFileSystem} (the computer's mounts, read-only), which resolves
  * bare specifiers and hands out ES module faces for native modules and CommonJS files ({@link ModuleFormat}).
  * {@code require} is the CommonJS loader of {@code runtime.js}; it loads an ES module through {@link #importSync}.
  */
-final class GraalJSBinding implements GuestRuntime {
+final class GraalJSBinding implements Guest {
     private static final Logger LOG = LoggerFactory.getLogger(GraalJSBinding.class);
 
     private static final String RUNTIME_RESOURCE = "/dev/averagewebdev/ccpolyglot/core/engine/graal/runtime.js";
@@ -66,8 +70,9 @@ final class GraalJSBinding implements GuestRuntime {
     /** Where the faces of ROM modules imported by name live ({@code /@builtin/rom/lang/js/lib/fs.js}, Phase 18.4). */
     private static final String BUILTIN_DIR = "@builtin/";
 
-    private final GraalProcess process;
-    private final GraalJSMachine machine;
+    private final HostProcess process;
+    private final HostMachine machine;
+    private final GraalJSRuntime runtime;
     private final ModuleFileSystem modules;
     /** The faces of ROM ES modules imported by name, and which ROM files are ES modules ({@code null}: CommonJS). */
     private final Map<String, Optional<String>> builtinFaces = new HashMap<>();
@@ -77,8 +82,9 @@ final class GraalJSBinding implements GuestRuntime {
     private volatile @Nullable Context context;
     private @Nullable GraalBridge bridge;
 
-    GraalJSBinding(GraalProcess process) {
+    GraalJSBinding(HostProcess process, GraalJSRuntime runtime) {
         this.process = process;
+        this.runtime = runtime;
         machine = process.machine;
         modules = new ModuleFileSystem(machine.fileSystem(), new ModuleFileSystem.Resolver() {
             @Override
@@ -108,11 +114,11 @@ final class GraalJSBinding implements GuestRuntime {
         return Objects.requireNonNull(bridge);
     }
 
-    // ── GuestRuntime ────────────────────────────────────────────────────────────────
+    // ── Guest ────────────────────────────────────────────────────────────────
 
     @Override
     public void create() {
-        var context = this.context = GraalEngine.newContext(new GraalEngine.LogStream("process " + process.pid), modules);
+        var context = this.context = GraalEngine.newContext(new TruffleEngine.LogStream("process " + process.pid), modules);
         var runtime = context.eval(runtimeSource()).execute(host());
         bridge = new GraalBridge(process, runtime);
     }
@@ -148,11 +154,11 @@ final class GraalJSBinding implements GuestRuntime {
     }
 
     @Override
-    public void settle(GraalJSMachine.Operation operation) {
+    public void settle(HostMachine.Operation operation) {
         var bridge = requireBridge();
-        var error = operation.error;
-        var value = error != null ? bridge.errorValue(NativeError.of(error)) : bridge.values.toJsResult(operation.values, true);
-        bridge.runtime.invokeMember("settle", operation.id, error == null, value);
+        var error = operation.error();
+        var value = error != null ? bridge.errorValue(NativeError.of(error)) : bridge.values.toJsResult(operation.values(), true);
+        bridge.runtime.invokeMember("settle", operation.id(), error == null, value);
     }
 
     @Override
@@ -164,7 +170,7 @@ final class GraalJSBinding implements GuestRuntime {
     public Failure classify(RuntimeException e) {
         if (e instanceof PolyglotException polyglot) {
             if (polyglot.isCancelled()) return new Failure(FailureKind.CANCELLED, null);
-            if (polyglot.isHostException() && polyglot.asHostException() instanceof GraalProcess.Ended) {
+            if (polyglot.isHostException() && polyglot.asHostException() instanceof HostProcess.Ended) {
                 return new Failure(FailureKind.CANCELLED, null);
             }
             if (polyglot.isInterrupted()) return new Failure(FailureKind.INTERRUPTED, null);
@@ -238,7 +244,7 @@ final class GraalJSBinding implements GuestRuntime {
     );
 
     private boolean isNative(String id) {
-        return machine.isNativeModule(id) || ENGINE_MODULES.contains(id);
+        return GraalJSRuntime.isNativeModule(machine, id) || ENGINE_MODULES.contains(id);
     }
 
     /**
@@ -252,7 +258,7 @@ final class GraalJSBinding implements GuestRuntime {
             result.put("native", id);
             return bridge.values.toJs(result, false);
         }
-        if (JSModules.missingHardware(id, machine::isNativeModule)) throw moduleNotFound(id);
+        if (JSModules.missingHardware(id, name -> GraalJSRuntime.isNativeModule(machine, name))) throw moduleNotFound(id);
         var resolved = resolveFile(id, dir, () -> strings(paths), true);
         if (resolved == null) throw moduleNotFound(id);
         var file = resolved.computerPath();
@@ -294,7 +300,7 @@ final class GraalJSBinding implements GuestRuntime {
      */
     private @Nullable String resolveBare(String specifier) {
         if (isNative(specifier)) return "/" + NATIVE_DIR + specifier + ".js";
-        if (JSModules.missingHardware(specifier, machine::isNativeModule)) return null;
+        if (JSModules.missingHardware(specifier, name -> GraalJSRuntime.isNativeModule(machine, name))) return null;
         var resolved = resolveFile(specifier, "", this::modulePaths, false);
         if (resolved == null) return null;
         var file = resolved.computerPath();
@@ -352,13 +358,13 @@ final class GraalJSBinding implements GuestRuntime {
         if (!path.startsWith(NATIVE_DIR) || !path.endsWith(".js")) return null;
         var id = path.substring(NATIVE_DIR.length(), path.length() - ".js".length());
         if (!isNative(id)) return null;
-        var face = machine.nativeFaces.get(id);
+        var face = runtime.nativeFaces.get(id);
         if (face != null) return face;
         // Not computeIfAbsent: this runs guest code, which may load other modules meanwhile.
         // The engine's own modules live in runtime.js; the face needs their members too.
         var module = ENGINE_MODULES.contains(id) ? requireBridge().runtime.invokeMember("nativeModule", id) : nativeModule(id);
         face = ModuleFormat.nativeFace(id, module.getMemberKeys());
-        var known = machine.nativeFaces.putIfAbsent(id, face);
+        var known = runtime.nativeFaces.putIfAbsent(id, face);
         return known != null ? known : face;
     }
 
@@ -394,10 +400,10 @@ final class GraalJSBinding implements GuestRuntime {
     private Object fileFact(String what, String path, String text, Supplier<Object> compute) {
         // The same file may be edited between two loads.
         var key = what + '\0' + path + '\0' + text.length() + '\0' + text.hashCode();
-        var known = machine.fileFacts.get(key);
+        var known = runtime.fileFacts.get(key);
         if (known != null) return known;
         var value = compute.get();
-        machine.fileFacts.put(key, value);
+        runtime.fileFacts.put(key, value);
         return value;
     }
 
