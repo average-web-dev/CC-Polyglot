@@ -186,6 +186,8 @@
   "gui.cc_polyglot.config.turtle.advanced_fuel_limit.tooltip": "The Forge Energy (FE) storage capacity for Advanced Turtles.",
   "gui.cc_polyglot.config.turtle.can_push": "Turtles can push entities",
   "gui.cc_polyglot.config.turtle.can_push.tooltip": "If set to true, Turtles will push entities out of the way instead of stopping if\nthere is space to do so.",
+  "gui.cc_polyglot.config.turtle.dig_speed": "Dig speed (%)",
+  "gui.cc_polyglot.config.turtle.dig_speed.tooltip": "How fast turtles dig, in percent. A turtle breaks a block as a player would with the same tool,\nbut 4/3 as fast (in 3/4 of the player's time, at least one tick): 200 digs twice as fast, 50 half\nas fast, and 0 breaks every block at once.",
   "gui.cc_polyglot.config.turtle.energy_per_movement": "Energy per movement",
   "gui.cc_polyglot.config.turtle.energy_per_movement.tooltip": "The Forge Energy (FE) a Turtle consumes per movement.",
   "gui.cc_polyglot.config.turtle.fuel_to_energy_factor": "Fuel to energy factor",

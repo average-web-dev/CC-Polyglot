@@ -43,6 +43,9 @@ public final class Config {
     // Default for tool upgrades whose definition does not set consumeDurability itself.
     public static TurtleToolDurability turtleToolDurability = TurtleToolDurability.WHEN_ENCHANTED;
 
+    /** How fast turtles dig, in percent of their normal speed (4/3 of a player's); 0 digs at once. */
+    public static int turtleDigSpeed = 100;
+
     public static final int DEFAULT_COMPUTER_TERM_WIDTH = 51;
     public static final int DEFAULT_COMPUTER_TERM_HEIGHT = 19;
 

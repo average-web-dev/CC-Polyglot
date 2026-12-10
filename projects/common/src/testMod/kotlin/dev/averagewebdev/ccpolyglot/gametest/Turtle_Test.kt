@@ -725,13 +725,62 @@ class Turtle_Test {
     }
 
     /**
-     * A netherite pickaxe is an upgrade too, and digs obsidian.
+     * A netherite pickaxe is an upgrade too, and digs obsidian (in about 125 ticks).
      */
-    @GameTest
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Dig_netherite(helper: GameTestHelper) = helper.sequence {
         thenExecute { helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN) }
         thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { helper.assertContainerExactly(TOOL_TURTLE, listOf(ItemStack(Items.OBSIDIAN))) }
+    }
+
+    /**
+     * Digging takes 3/4 of a player's time, without a minimum: a wooden pickaxe breaks stone in 17 ticks, less than
+     * the 30 of a player and more than the swing's 8.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Dig_takes_time(helper: GameTestHelper) = helper.sequence {
+        var start = 0L
+        thenExecute {
+            helper.setBlock(TOOL_FRONT, Blocks.STONE)
+            start = helper.level.gameTime
+        }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            val elapsed = helper.level.gameTime - start
+            assertTrue(elapsed in 15..24, "Digging stone with a wooden pickaxe took $elapsed ticks")
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+            assertEquals(1, helper.getToolTurtle().inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
+        }
+    }
+
+    /**
+     * With `dig_speed = 0` a turtle breaks even obsidian at once. In a batch of its own, as the option applies to every
+     * turtle.
+     */
+    @GameTest(batch = "turtle_dig_speed")
+    fun Dig_speed_zero(helper: GameTestHelper) = helper.sequence {
+        var start = 0L
+        thenExecute {
+            helper.overrideConfig(Config::turtleDigSpeed, 0)
+            helper.setBlock(TOOL_FRONT, Blocks.OBSIDIAN)
+            start = helper.level.gameTime
+        }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            val elapsed = helper.level.gameTime - start
+            assertTrue(elapsed < 20, "Digging obsidian took $elapsed ticks")
+            helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
+        }
+    }
+
+    /**
+     * SIGKILL aborts a long dig of its process: the queue is free at once and the obsidian stays.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Kill_aborts_dig(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute { helper.assertBlockPresent(Blocks.OBSIDIAN, TOOL_FRONT) }
     }
 
     /**

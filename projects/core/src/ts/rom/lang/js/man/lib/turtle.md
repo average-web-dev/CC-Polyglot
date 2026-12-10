@@ -31,8 +31,16 @@ bogged instead of hurting it.
 
 Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
 Aspect, Knockback, Unbreaking and Mending. Mending repairs the tool with the experience its digging or attacking
-drops; what it does not need stays in the world. Efficiency (a turtle digs a block per command anyway), Sweeping Edge
-and curses have no effect.
+drops; what it does not need stays in the world. Sweeping Edge and curses have no effect.
+
+## Digging takes time
+
+A turtle breaks a block as a player would with the same tool, but 4/3 as fast (in 3/4 of the player's time): a diamond
+pickaxe breaks stone in 5 ticks, deepslate in 9 and obsidian in 141, a wooden pickaxe stone in 17. Efficiency makes it
+faster; Haste and being under water do not matter. Players see the block crack meanwhile. `dig()` returns once the block is broken; it fails with "The block changed" when something
+else breaks or replaces the block, and "The item changed" when the tool is unequipped in between. A program that ends
+(or is killed) stops its dig at once, and the block heals. A server sets the pace with `dig_speed` in the `turtle`
+section of `cc_polyglot-server.toml` (percent; 0 breaks every block at once).
 
 ## Tool durability
 

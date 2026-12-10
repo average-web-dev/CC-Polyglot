@@ -14,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlaceCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer;
@@ -329,11 +330,34 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return true;
     }
 
+    /**
+     * Dig the block in front, over the ticks it takes to break with this tool (see {@link TimedDig}).
+     */
     private TurtleCommandResult dig(ITurtleAccess turtle, TurtleSide side, Direction direction) {
         var level = (ServerLevel) turtle.getLevel();
+        var blockPosition = turtle.getPosition().relative(direction);
+        if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
+            return TurtleCommandResult.failure("Nothing to dig here");
+        }
 
+        record Check(TurtleCommandResult result, float perTick) {
+        }
+        var check = withEquippedItem(turtle, side, direction, turtlePlayer -> {
+            var breakable = checkBlockBreakable(level, blockPosition, turtlePlayer);
+            return new Check(breakable, breakable.isSuccess() ? TimedDig.progressPerTick(turtlePlayer, level, blockPosition) : 0);
+        });
+        if (!check.result().isSuccess()) return check.result();
+
+        return TimedDig.dig(
+            turtle, blockPosition, check.perTick(), TimedDig.swing(side),
+            () -> turtle.getUpgrade(side) == this,
+            () -> breakBlock(turtle, side, direction, blockPosition)
+        );
+    }
+
+    private TurtleCommandResult breakBlock(ITurtleAccess turtle, TurtleSide side, Direction direction, BlockPos blockPosition) {
+        var level = (ServerLevel) turtle.getLevel();
         return withEquippedItem(turtle, side, direction, turtlePlayer -> {
-            var blockPosition = turtle.getPosition().relative(direction);
             if (level.isEmptyBlock(blockPosition) || WorldUtil.isLiquidBlock(level, blockPosition)) {
                 return TurtleCommandResult.failure("Nothing to dig here");
             }

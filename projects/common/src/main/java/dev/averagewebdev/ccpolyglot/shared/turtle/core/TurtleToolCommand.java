@@ -31,10 +31,12 @@ public class TurtleToolCommand implements TurtleCommand {
 
             var result = upgrade.useTool(turtle, side, verb, direction.toWorldDir(turtle));
             if (result.isSuccess()) {
-                switch (side) {
-                    case LEFT -> turtle.playAnimation(TurtleAnimation.SWING_LEFT_TOOL);
-                    case RIGHT -> turtle.playAnimation(TurtleAnimation.SWING_RIGHT_TOOL);
-                    default -> turtle.playAnimation(TurtleAnimation.WAIT);
+                var swing = side == TurtleSide.LEFT ? TurtleAnimation.SWING_LEFT_TOOL : TurtleAnimation.SWING_RIGHT_TOOL;
+                // A dig takes its own time (TimedDig): its swing only shows it.
+                if (verb == TurtleVerb.DIG && turtle instanceof TurtleBrain brain) {
+                    brain.playCosmeticAnimation(swing);
+                } else {
+                    turtle.playAnimation(swing);
                 }
                 return result;
             } else if (firstFailure == null) {

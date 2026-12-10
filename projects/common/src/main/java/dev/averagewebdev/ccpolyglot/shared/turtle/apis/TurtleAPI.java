@@ -215,6 +215,11 @@ public class TurtleAPI implements IComputerAPI {
      * This requires a turtle tool capable of breaking the block. Diamond pickaxes
      * (mining turtles) can break any vanilla block breakable in survival mode,
      * but other tools (such as axes) are more limited.
+     * <p>
+     * Breaking takes time, as for a player with the same tool, and a turtle digs 4/3 as fast (in 3/4 of a player's
+     * time): a diamond pickaxe breaks stone in 5 ticks, deepslate in 9 and obsidian in 141. Efficiency makes it
+     * faster. Players see the block crack meanwhile. The call returns once the block is broken; it fails when the
+     * block changes or the tool is unequipped in between. A server may change the pace with {@code dig_speed}.
      *
      * @param side The specific tool to use. Should be "left" or "right".
      * @return The turtle command result.

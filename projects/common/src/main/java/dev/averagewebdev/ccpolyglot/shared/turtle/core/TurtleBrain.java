@@ -101,6 +101,16 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private TurtleAnimation animation = TurtleAnimation.NONE;
     private int animationProgress = 0;
+    private boolean animationHoldsQueue = true;
+
+    /**
+     * The command running over several ticks, its queue entry, and one a command started in this tick. Only the
+     * server thread touches them; {@link #abortRequest} (the entry to abort) is set by a {@link QueueWatcher} on the kernel's thread.
+     */
+    private @Nullable ActiveCommand active;
+    private volatile @Nullable TurtleCommandQueueEntry activeEntry;
+    private @Nullable ActiveCommand starting;
+    private volatile @Nullable TurtleCommandQueueEntry abortRequest;
     private int lastAnimationProgress = 0;
 
     @Nullable
@@ -509,10 +519,14 @@ public class TurtleBrain implements TurtleAccessInternal {
             synchronized (queueLock) {
                 commandQueue.removeIf(entry -> entry.kernel() == kernel && entry.pid() == pid);
             }
+            var running = activeEntry;
+            if (running != null && running.kernel() == kernel && running.pid() == pid) abortRequest = running;
         }
 
         @Override
         public void closed() {
+            var running = activeEntry;
+            if (running != null && running.kernel() == kernel) abortRequest = running;
             synchronized (queueLock) {
                 commandQueue.removeIf(entry -> entry.kernel() == kernel);
                 if (watchedKernel == kernel) watchedKernel = null;
@@ -526,6 +540,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot play animations on the client");
 
         this.animation = animation;
+        animationHoldsQueue = true;
         if (this.animation == TurtleAnimation.SHORT_WAIT) {
             animationProgress = ANIM_DURATION / 2;
             lastAnimationProgress = ANIM_DURATION / 2;
@@ -534,6 +549,17 @@ public class TurtleBrain implements TurtleAccessInternal {
             lastAnimationProgress = 0;
         }
         BlockEntityHelpers.updateBlock(owner);
+    }
+
+    /**
+     * Play an animation which only shows what the turtle does: unlike {@link #playAnimation}, the next command does not
+     * wait for it to end. A dig takes its own time (see {@link TimedDig}), so its swing does not add to it.
+     *
+     * @param animation The animation to play.
+     */
+    public void playCosmeticAnimation(TurtleAnimation animation) {
+        playAnimation(animation);
+        animationHoldsQueue = false;
     }
 
     public @Nullable Holder<TurtleOverlay> getOverlay() {
@@ -706,8 +732,34 @@ public class TurtleBrain implements TurtleAccessInternal {
         };
     }
 
+    /**
+     * Continue the command being executed over the following ticks: the queue waits until {@code command} returns its
+     * result. Only valid while a command executes; its own return value is then ignored.
+     *
+     * @param command The rest of the command.
+     */
+    public void continueOver(ActiveCommand command) {
+        if (starting != null) throw new IllegalStateException("A command is already continued");
+        starting = command;
+    }
+
+    /**
+     * Stop the command running over several ticks, if any, without a result: the turtle is removed or unloaded.
+     */
+    public void abortActive() {
+        var command = active;
+        active = null;
+        activeEntry = null;
+        abortRequest = null;
+        if (command != null) command.abort();
+    }
+
     private void updateCommands() {
-        if (animation != TurtleAnimation.NONE) return;
+        if (active != null) {
+            tickActive();
+            return;
+        }
+        if (animation != TurtleAnimation.NONE && animationHoldsQueue) return;
 
         // If we've got a computer, ensure that we're allowed to perform work.
         var computer = owner.getServerComputer();
@@ -730,6 +782,10 @@ public class TurtleBrain implements TurtleAccessInternal {
         try {
             result = nextCommand.command().execute(this);
         } catch (RuntimeException e) {
+            var started = starting;
+            starting = null;
+            if (started != null) started.abort();
+
             // A genuine fault in the command (not an expected action failure): surface it to the script as a
             // thrown error via task_complete, and log it. Without the event the awaiting continuation would hang,
             // as no completion would ever fire. It is not rethrown: an exception escaping a block entity tick
@@ -742,17 +798,62 @@ public class TurtleBrain implements TurtleAccessInternal {
             return;
         }
         var end = System.nanoTime();
+        if (computer != null) computer.getMainThreadMonitor().trackWork(end - start, TimeUnit.NANOSECONDS);
 
+        var started = starting;
+        starting = null;
+        if (started != null) {
+            active = started;
+            activeEntry = nextCommand;
+            return;
+        }
+
+        complete(computer, nextCommand, result);
+    }
+
+    private void tickActive() {
+        var command = Objects.requireNonNull(active);
+        var entry = Objects.requireNonNull(activeEntry);
+
+        var computer = owner.getServerComputer();
+        var kernel = computer == null ? null : computer.kernel();
+        if (abortRequest == entry || (entry.kernel() != null && entry.kernel() != kernel)) {
+            abortActive();
+            return;
+        }
+        if (computer != null && !computer.getMainThreadMonitor().canWork()) return;
+
+        var start = System.nanoTime();
+        TurtleCommandResult result;
+        try {
+            result = command.tick();
+        } catch (RuntimeException e) {
+            LOG.error("Error running turtle command {} at {}", entry.command(), getPosition(), e);
+            abortActive();
+            if (computer != null) {
+                computer.getMainThreadMonitor().trackWork(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+                computer.queueEvent(new CoreEvents.TaskComplete(entry.taskId(), false, e.getMessage()));
+            }
+            return;
+        }
+        if (computer != null) computer.getMainThreadMonitor().trackWork(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+        if (result == null) return;
+
+        active = null;
+        activeEntry = null;
+        complete(computer, entry, result);
+    }
+
+    private static void complete(@Nullable ServerComputer computer, TurtleCommandQueueEntry entry, @Nullable TurtleCommandResult result) {
         // Resume the awaiting continuation through the standard task_complete event. The command always
         // *completes* (task ok = true); the action's own success/failure is encoded in the returned Result.
         if (computer == null) return;
-        computer.getMainThreadMonitor().trackWork(end - start, TimeUnit.NANOSECONDS);
 
         var msg = result != null ? result.getErrorMessage() : null;
         var value = result != null && result.isSuccess()
             ? Result.succeed()
             : Result.fail(msg != null ? msg : "error");
-        computer.queueEvent(new CoreEvents.TaskComplete(nextCommand.taskId(), true, value));
+        computer.queueEvent(new CoreEvents.TaskComplete(entry.taskId(), true, value));
     }
 
     private void updateAnimation() {

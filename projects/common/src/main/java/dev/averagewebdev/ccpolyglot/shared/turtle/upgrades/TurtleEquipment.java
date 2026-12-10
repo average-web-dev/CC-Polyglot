@@ -47,13 +47,6 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     }
 
     /**
-     * Whether an item holds items, fluids or energy, so that it can be the item of this upgrade. This does not change
-     * while the item is equipped.
-     *
-     * @param stack The item.
-     * @return Whether it has an item, fluid or energy capability.
-     */
-    /**
      * The turtle is named after its item ("Fluid Tank Turtle"), unless the name is empty or longer than this: then it is
      * an "Equipped Turtle".
      */
@@ -67,6 +60,13 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
         return text.isEmpty() || text.length() > MAX_NAME_LENGTH ? getAdjective() : name;
     }
 
+    /**
+     * Whether an item holds items, fluids or energy, so that it can be the item of this upgrade. This does not change
+     * while the item is equipped.
+     *
+     * @param stack The item.
+     * @return Whether it has an item, fluid or energy capability.
+     */
     @Override
     public boolean isUpgradeItem(ItemStack stack) {
         if (stack.isEmpty()) return false;

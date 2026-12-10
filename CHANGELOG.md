@@ -50,6 +50,10 @@ The first version of CC: Polyglot under its own name (#76).
 - **`turtle.dig` only breaks blocks (#81):** tilling with a hoe, making a path with a shovel and stripping a log with
   an axe moved to the new `turtle.use()` / `useUp()` / `useDown()` (a tool's right click, `{ success, reason? }`).
   Scripts that tilled with `dig` must call `use`.
+- **Digging takes time (#81):** a turtle breaks a block in 3/4 of the time a player with the same tool would need
+  (Efficiency counts): a diamond pickaxe breaks stone in 5 ticks and obsidian in 141. A dig no longer waits for the
+  8 ticks of the tool's swing, so easy blocks go faster than before. Players see the block crack. A program that ends stops its dig. Servers set the pace with
+  `turtle.dig_speed` (percent; 0 = at once, as before).
 - **Turtles burn fuel as a furnace does (#99):** `turtle.refuel` asks each item's burn time as a furnace would (on
   NeoForge for smelting), one item at a time, and puts what an item leaves back into its slot, so other mods' fuels
   work, including ones that stay in the slot (such as Blood Magic's Lava Crystal).
