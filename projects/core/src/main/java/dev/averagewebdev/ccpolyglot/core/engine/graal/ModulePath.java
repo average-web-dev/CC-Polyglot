@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * A path of a computer's file system as GraalJS's module loader sees it ({@link ModuleFileSystem}): always
  * {@code /}-separated and rooted at the computer's root, whatever the host's file system is, so a module's URI is
- * {@code file:///rom/lib/fs.js} on every OS. It is only a value: it reaches no host file.
+ * {@code file:///rom/lang/js/lib/fs.js} on every OS. It is only a value: it reaches no host file.
  * <p>
  * Its last name may carry a query ({@code prog.js?v=2}), as in Node: the same file, but another module (a fresh
  * instance). The query is part of the path (and of its URI), not of the {@linkplain #computerPath file}. Inside the
@@ -69,7 +69,7 @@ final class ModulePath implements Path {
     /** How a query starts inside a path: the URL encoding of {@code ?}, which every host OS allows in a file name. */
     static final String QUERY_MARK = "%3F";
 
-    /** The computer's form of this path's file: no leading slash, no query ({@code rom/lib/fs.js}). */
+    /** The computer's form of this path's file: no leading slash, no query ({@code rom/lang/js/lib/fs.js}). */
     String computerPath() {
         var names = normalizedNames();
         if (!names.isEmpty()) {
@@ -208,7 +208,7 @@ final class ModulePath implements Path {
         try {
             var path = "/" + String.join(SEPARATOR, names);
             var query = path.lastIndexOf(QUERY_MARK);
-            // An empty authority: file:///rom/lib/fs.js, as GraalJS writes file URIs.
+            // An empty authority: file:///rom/lang/js/lib/fs.js, as GraalJS writes file URIs.
             return query < 0 || path.indexOf('/', query) >= 0 ? new URI("file", "", path, null, null)
                 : new URI("file", "", path.substring(0, query), path.substring(query + QUERY_MARK.length()), null);
         } catch (URISyntaxException e) {

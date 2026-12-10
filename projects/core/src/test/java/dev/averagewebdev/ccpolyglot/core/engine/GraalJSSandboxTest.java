@@ -55,7 +55,7 @@ public class GraalJSSandboxTest {
     /**
      * The globals the bios adds, like Node's: {@code process}, {@code console}, the timer functions,
      * {@code queueMicrotask} and the web-standard globals (installed lazily, M2); ROM modules, see
-     * {@code /rom/lib/internal/globals}. The real boot is checked against {@link #ECMA_GLOBALS} and
+     * {@code /rom/lang/js/lib/internal/globals}. The real boot is checked against {@link #ECMA_GLOBALS} and
      * {@link #ALLOWED_EXTRA} plus these by {@code StdioShellTest}.
      */
     public static final List<String> BIOS_GLOBALS = List.of(

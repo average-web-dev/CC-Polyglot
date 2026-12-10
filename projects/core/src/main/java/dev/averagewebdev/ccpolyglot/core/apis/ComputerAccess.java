@@ -124,7 +124,7 @@ public abstract class ComputerAccess implements IComputerAccess {
 
     @Nullable
     private String findFreeLocation(String desiredLoc) {
-        // Only the ROM is mounted inside /rom: /rom/lib is the ROM's libraries, whatever disks a computer has.
+        // Only the ROM is mounted inside /rom: /rom/lang/js/lib is the ROM's libraries, whatever disks a computer has.
         if (FileSystem.isRomLocation(desiredLoc)) return null;
         try {
             var fileSystem = environment.getFileSystem();

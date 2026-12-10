@@ -6,7 +6,7 @@
 import { spawnSync } from 'child_process';
 
 // Found by name on a turtle's PATH (as the OS sets it).
-process.env.PATH = '/rom/bin/turtle:/rom/os/bin:/rom/bin';
+process.env.PATH = '/rom/lang/js/bin/turtle:/rom/lang/js/os/bin:/rom/lang/js/bin';
 let result = spawnSync('tunnel', ['6'], { stdio: 'pipe' });
 test.eq(0, result.status, result.stderr);
 test.eq('Dug 6 blocks\n', result.stdout);

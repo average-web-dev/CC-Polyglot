@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `turtle` — a turtle's movement, tools, inventory and energy (ROM module /rom/lib/turtle around the native
+// `turtle` — a turtle's movement, tools, inventory and energy (ROM module /rom/lang/js/lib/turtle around the native
 // `internal/turtle`; only on turtles).
 
 interface TurtleModule extends TurtleAPI {

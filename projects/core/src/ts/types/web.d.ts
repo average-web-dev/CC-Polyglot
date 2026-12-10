@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The web-standard globals (ROM modules /rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}): the
+// The web-standard globals (ROM modules /rom/lang/js/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}): the
 // standard APIs of the browser and Node, as far as the runtime has them. The globals are installed lazily (their
 // module loads on first use). Not covered: streams (`Response#body`), `Blob`, `FormData`, `Headers` guards other than
 // the immutable one of fetched responses.

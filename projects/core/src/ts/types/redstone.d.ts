@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `redstone` (also `rs`) — the redstone sides of the computer (ROM module /rom/lib/redstone around the native
+// `redstone` (also `rs`) — the redstone sides of the computer (ROM module /rom/lang/js/lib/redstone around the native
 // `internal/redstone`).
 
 interface RedstoneModule extends RedstoneAPI {}

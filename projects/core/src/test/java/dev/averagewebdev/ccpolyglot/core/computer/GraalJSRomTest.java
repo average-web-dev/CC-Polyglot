@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Phase 18.4: the ROM (native ES modules, {@code data/cc_polyglot/js}) loads. Every ROM module and
+ * Phase 18.4: the ROM (native ES modules, {@code data/cc_polyglot/rom}) loads. Every ROM module and
  * every program with a {@code main} is imported: each must link (its imports exist) and evaluate, except the device
  * modules, which are missing on a plain computer. A bare ROM module name gives the same object as its path: the default
  * import, which is also what {@code require} returns.
@@ -30,7 +30,7 @@ class GraalJSRomTest {
     /** Lists the modules: {@code modules}, paths without {@code .js}. */
     private static final String MODULES = """
         var fs = require('fs');
-        if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
+        if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
         function walk(dir, out) {
             fs.readdirSync(dir).sort().forEach(function (name) {
                 var path = dir + '/' + name;
@@ -39,9 +39,9 @@ class GraalJSRomTest {
             });
             return out;
         }
-        // Without the test bios's own module (ComputerBootstrap's /rom/lib/test).
-        var modules = walk('/rom/lib', []).filter(function (path) { return path.indexOf('/rom/lib/test/') !== 0; });
-        ['/rom/bin', '/rom/os/bin', '/rom/os/sbin', '/rom/games'].forEach(function (dir) {
+        // Without the test bios's own module (ComputerBootstrap's /rom/lang/js/lib/test).
+        var modules = walk('/rom/lang/js/lib', []).filter(function (path) { return path.indexOf('/rom/lang/js/lib/test/') !== 0; });
+        ['/rom/lang/js/bin', '/rom/lang/js/os/bin', '/rom/lang/js/os/sbin', '/rom/lang/js/games'].forEach(function (dir) {
             walk(dir, []).forEach(function (path) {
                 // Only programs that just define things: one with top-level code would run.
                 var text = fs.readFileSync(path + '.js', 'utf8');
@@ -62,8 +62,8 @@ class GraalJSRomTest {
             try {
                 var value = load(path);
                 var line = path + ' ' + shape(value);
-                if (path.indexOf('/rom/lib/') === 0 && path.indexOf('/internal/') < 0) {
-                    line += ' bare=' + (loadBare(path.slice('/rom/lib/'.length)) === value);
+                if (path.indexOf('/rom/lang/js/lib/') === 0 && path.indexOf('/internal/') < 0) {
+                    line += ' bare=' + (loadBare(path.slice('/rom/lang/js/lib/'.length)) === value);
                 }
                 lines.push(line);
             } catch (e) {
@@ -90,8 +90,8 @@ class GraalJSRomTest {
         for (const [path, value] of values) {
             // require(esm) gives the same value.
             if (require(path) !== value) throw new Error('require(' + path + ') is not its import');
-            if (path.startsWith('/rom/lib/') && !path.includes('/internal/')) {
-                bare.set(path.slice('/rom/lib/'.length), (await import(path.slice('/rom/lib/'.length))).default);
+            if (path.startsWith('/rom/lang/js/lib/') && !path.includes('/internal/')) {
+                bare.set(path.slice('/rom/lang/js/lib/'.length), (await import(path.slice('/rom/lang/js/lib/'.length))).default);
             }
         }
         function load(path) {

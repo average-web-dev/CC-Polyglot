@@ -47,7 +47,7 @@ public class SystemAPI implements IComputerAPI {
 
     @Override
     public String[] getNames() {
-        // Programs use the ROM module `system` (/rom/lib/system), which passes these functions on and adds the
+        // Programs use the ROM module `system` (/rom/lang/js/lib/system), which passes these functions on and adds the
         // process table (#60).
         return new String[]{ "internal/system" };
     }

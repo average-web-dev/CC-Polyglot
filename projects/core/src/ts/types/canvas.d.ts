@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `canvas` — pixel graphics on a display (ROM module /rom/lib/canvas, #90) through its framebuffer (#91): 6 × 9
+// `canvas` — pixel graphics on a display (ROM module /rom/lang/js/lib/canvas, #90) through its framebuffer (#91): 6 × 9
 // pixels per character cell, 16 palette colours.
 
 declare module "canvas" {

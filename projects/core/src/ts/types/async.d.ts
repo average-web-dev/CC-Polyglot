@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `async` — a generator function as an async function. ROM module /rom/lib/async around the native `internal/async`
+// `async` — a generator function as an async function. ROM module /rom/lang/js/lib/async around the native `internal/async`
 // (implemented by the engine's runtime).
 //
 // Every native module `x` has a promise flavour `require("x/promises")` with the same functions, each returning a

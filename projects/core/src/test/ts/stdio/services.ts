@@ -14,7 +14,7 @@ import { spawn } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
+if (require.paths.indexOf('/rom/lang/js/lib') < 0) require.paths.push('/rom/lang/js/lib');
 
 /** The message of the error `promise` rejects with, or ''. */
 async function rejectsMessage(promise: Promise<unknown>): Promise<string> {
@@ -143,7 +143,7 @@ fs.rmSync('/etc/services/broken.json');
 // as the manager runs in its own process (the root) on GraalJS.
 function systemctl(...args: string[]): Promise<{ status: number | null; out: string; err: string }> {
     return new Promise((resolve) => {
-        let child = spawn('/rom/os/bin/systemctl.js', args, { stdio: 'pipe', cwd: '/srv' });
+        let child = spawn('/rom/lang/js/os/bin/systemctl.js', args, { stdio: 'pipe', cwd: '/srv' });
         let out = '', err = '';
         child.stdout!.on('data', (chunk: string) => { out += chunk; });
         child.stderr!.on('data', (chunk: string) => { err += chunk; });

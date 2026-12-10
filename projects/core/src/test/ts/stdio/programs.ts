@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// The small programs in /rom/os/bin (#7), run as a shell would and checked by their output. Run by StdioLibraryTest.
+// The small programs in /rom/lang/js/os/bin (#7), run as a shell would and checked by their output. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 import fs from 'fs';
@@ -12,9 +12,9 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-/** Run /rom/os/bin/<name> with `args`: its exit code and what it wrote (stdout, then stderr). */
+/** Run /rom/lang/js/os/bin/<name> with `args`: its exit code and what it wrote (stdout, then stderr). */
 function run(name: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work' });
+    let result = spawnSync('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -28,7 +28,7 @@ fs.writeFileSync('/work/file.txt', 'x');
 
 /** Run with `input` on stdin. */
 function runWith(input: string, name: string, ...args: string[]): { status: number | null; out: string; err: string } {
-    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work', input });
+    let result = spawnSync('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe', cwd: '/work', input });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -112,7 +112,7 @@ matches(run('time').out, /^The time is \d{1,2}:\d\d [AP]M on Day \d+\n$/, 'time'
 eq(run('about').out.split('\n')[0].indexOf(system.getHost()) >= 0, true, 'about names the host');
 
 // programs: the programs on PATH in columns
-process.env.PATH = '/rom/os/bin';
+process.env.PATH = '/rom/lang/js/os/bin';
 let programs = run('programs').out;
 matches(programs, /^about\ncat\nchat\nchvt\n/, 'one per line without a TTY');
 eq(programs.indexOf('readline'), -1, 'no libraries');

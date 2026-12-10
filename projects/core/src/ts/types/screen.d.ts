@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `screen` — the computer's screen and its virtual consoles (ROM module /rom/lib/screen around the native
+// `screen` — the computer's screen and its virtual consoles (ROM module /rom/lang/js/lib/screen around the native
 // `internal/screen`).
 
 interface ScreenModule extends ScreenAPI {}

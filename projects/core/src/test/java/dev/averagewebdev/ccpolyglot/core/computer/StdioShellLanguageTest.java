@@ -204,7 +204,7 @@ class StdioShellLanguageTest {
             h.enter("type ll cd ls");
             h.waitForText("ll is aliased to `ls -a'");
             h.waitForText("cd is a shell builtin");
-            h.waitForText("ls is /rom/os/bin/ls");
+            h.waitForText("ls is /rom/lang/js/os/bin/ls");
             waitForPrompt(h, "/");
             enter(h, "unalias ll");
             waitForPrompt(h, "/");

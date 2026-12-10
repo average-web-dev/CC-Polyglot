@@ -136,7 +136,7 @@ interface FSAPIPromises {
     readonly constants: FsConstants;
 }
 
-/** The `fs` module (ROM module /rom/lib/fs around the native `internal/fs`). */
+/** The `fs` module (ROM module /rom/lang/js/lib/fs around the native `internal/fs`). */
 interface FsModule extends FSAPI {}
 /** The `fs/promises` module. */
 interface FsModulePromises extends FSAPIPromises {}

@@ -6,7 +6,7 @@
 import { spawnSync } from 'child_process';
 
 function run(name: string, ...args: string[]) {
-    let result = spawnSync('/rom/bin/command/' + name, args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/lang/js/bin/command/' + name, args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 
@@ -24,6 +24,6 @@ test.eq('exec: the command failed\n', bad.err);
 
 test.eq(2, run('exec').status, 'usage');
 // The turtle programs are not for this computer.
-test.eq('go: requires a turtle\n', spawnSync('/rom/bin/turtle/go', ['forward'], { stdio: 'pipe' }).stderr);
+test.eq('go: requires a turtle\n', spawnSync('/rom/lang/js/bin/turtle/go', ['forward'], { stdio: 'pipe' }).stderr);
 
 export {};

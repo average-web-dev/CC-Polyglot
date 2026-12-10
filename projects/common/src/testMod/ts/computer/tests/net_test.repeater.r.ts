@@ -11,12 +11,12 @@ import { spawn } from 'child_process';
 // Without the OS (the gametest bios) nobody started the service manager yet: start it in the root process (this test
 // program), as init does at boot. A program like systemctl may not.
 // The manager answers in this process, so it may not block on systemctl (spawnSync): it waits for it asynchronously.
-(require('/rom/lib/internal/services') as { startManager(): void }).startManager();
+(require('/rom/lang/js/lib/internal/services') as { startManager(): void }).startManager();
 
 function systemctl(...args: string[]): Promise<{ status: number | null; stderr: string }> {
     return new Promise((resolve) => {
         let stderr = '';
-        let child = spawn('/rom/os/bin/systemctl', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+        let child = spawn('/rom/lang/js/os/bin/systemctl', args, { stdio: ['ignore', 'ignore', 'pipe'] });
         child.stderr!.on('data', (chunk: string) => { stderr += chunk; });
         child.on('close', (status: number | null) => resolve({ status, stderr }));
     });

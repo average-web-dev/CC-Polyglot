@@ -496,7 +496,7 @@
     // loader symbol.
 
     const cache = new Map();
-    let paths = ['/rom/lib'];
+    let paths = ['/rom/lang/js/lib'];
     const asyncModule = freeze(nullProto({
         /** Drive a generator with promises (yield = await): the promise of its result. */
         run(fn, ...args) {

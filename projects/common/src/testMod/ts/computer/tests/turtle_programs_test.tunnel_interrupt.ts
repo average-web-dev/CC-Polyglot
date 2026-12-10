@@ -6,7 +6,7 @@
 import systemPromises from 'system/promises';
 import { spawn } from 'child_process';
 
-let child = spawn('/rom/bin/turtle/tunnel', ['10'], { stdio: 'pipe' });
+let child = spawn('/rom/lang/js/bin/turtle/tunnel', ['10'], { stdio: 'pipe' });
 await systemPromises.sleep(40);
 test.assert(child.exitCode === null && child.signalCode === null, 'the tunnel is still being dug');
 child.kill('SIGINT');

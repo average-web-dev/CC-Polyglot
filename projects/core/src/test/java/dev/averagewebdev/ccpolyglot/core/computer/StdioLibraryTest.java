@@ -4,9 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.core.apis.FakeDrive;
 import dev.averagewebdev.ccpolyglot.core.apis.FakeSpeaker;
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPITest;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
 import org.junit.jupiter.api.Test;
@@ -137,7 +139,7 @@ class StdioLibraryTest {
         run("services.js");
     }
 
-    /** The small programs in /rom/os/bin (#7). */
+    /** The small programs in /rom/lang/js/os/bin (#7). */
     @Test
     void programs() {
         run("programs.js");
@@ -213,6 +215,38 @@ class StdioLibraryTest {
     @Test
     void gameDate() {
         run("game-date.js", x -> ((BasicEnvironment) x.getEnvironment().getComputerEnvironment()).setWorldTime(3, 18.5));
+    }
+
+    /**
+     * man's pages come from the current language only (19.0b): a program's from its language, modules' from the main
+     * language, topics from MANPATH, also for {@code -k}; with a second language {@code lua} and a language-free page
+     * mounted into the ROM.
+     */
+    @Test
+    void man() {
+        run("man.js", x -> x.addApi(new IComputerAPI() {
+            @Override
+            public String[] getNames() {
+                return new String[0];
+            }
+
+            @Override
+            public void startup() {
+                var lua = new MemoryMount()
+                    .addFile("bin/hello.js", "")
+                    .addFile("man/hello.md", "# hello\n\nGreets in Lua.\n")
+                    .addFile("man/ls.md", "# ls\n\nLua's ls.\n")
+                    .addFile("man/lib/fs.md", "# fs\n\nFiles and directories, Lua's file system.\n");
+                var topics = new MemoryMount().addFile("topic.md", "# topic\n\nA language-free topic.\n");
+                try {
+                    var fs = x.getAPIEnvironment().getFileSystem();
+                    fs.mountRom("lua", "rom/lang/lua", lua);
+                    fs.mountRom("man", "rom/man", topics);
+                } catch (FileSystemException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }));
     }
 
     /** The evaluator of the js REPL (#42), without a terminal. */

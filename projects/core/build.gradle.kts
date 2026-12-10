@@ -43,13 +43,14 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
     // Copied as they are (the tsconfig's ccPolyglot.assets): man pages, the motd tips.
-    inputs.files(fileTree("src/ts/rom") { include("man/**", "motd.txt") }).withPropertyName("assets")
+    inputs.files(fileTree("src/ts/rom") { include("man/**", "lang/*/man/**", "motd.txt") }).withPropertyName("assets")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
     dependsOn(":common:generateTsTypes")
     inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
 
-    output = layout.buildDirectory.dir("generated/js")
+    // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom) and lang/js/bios.js.
+    output = layout.buildDirectory.dir("generated/romData")
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")
@@ -112,7 +113,7 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_polyglot/js") }
+    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_polyglot") }
 }
 
 tasks.processTestResources {

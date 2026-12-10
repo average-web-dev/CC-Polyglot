@@ -87,10 +87,12 @@ SPDX-FileCopyrightText = "Gradle Inc"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-# The JS ROM's man pages and tips: plain text shown as it is, where a header would be in the way.
+# The ROM's man pages (language-free and per language) and tips: plain text shown as it is, where a header would be
+# in the way.
 SPDX-FileCopyrightText = "2026 average-web-dev"
 SPDX-License-Identifier = "MPL-2.0"
 path = [
     "projects/core/src/ts/rom/man/**",
+    "projects/core/src/ts/rom/lang/*/man/**",
     "projects/core/src/ts/rom/motd.txt",
 ]

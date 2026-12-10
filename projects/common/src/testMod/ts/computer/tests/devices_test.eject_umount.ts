@@ -9,7 +9,7 @@ import systemPromises from 'system/promises';
 import { spawnSync } from 'child_process';
 
 function run(name: string, ...args: string[]) {
-    let result = spawnSync('/rom/os/bin/' + name, args, { stdio: 'pipe' });
+    let result = spawnSync('/rom/lang/js/os/bin/' + name, args, { stdio: 'pipe' });
     return { status: result.status, out: result.stdout, err: result.stderr };
 }
 

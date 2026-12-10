@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// `tty` — Node's tty module for CC TTYs (ROM module /rom/lib/tty), and the engine-internal `internal/pty` module behind
+// `tty` — Node's tty module for CC TTYs (ROM module /rom/lang/js/lib/tty), and the engine-internal `internal/pty` module behind
 // it (its interfaces are generated from Java: PtyAPI, TtyHandle, PipeHandle).
 
 /** Options for a tty.ReadStream (used by process.stdin) and the ROM's pipe streams. */
