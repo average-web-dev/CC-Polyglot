@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import org.jspecify.annotations.Nullable;
 
@@ -225,7 +226,7 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      * }</pre>
      */
     @ScriptFunction
-    public final void transmit(int channel, int replyChannel, Object payload) throws ScriptException {
+    public final void transmit(int channel, int replyChannel, ScriptValue payload) throws ScriptException {
         parseChannel(channel);
         parseChannel(replyChannel);
 

@@ -32,8 +32,18 @@ import java.util.Optional;
  * This function may return {@link MethodResult}. However, if you simply return a value (rather than having to yield),
  * you may return {@code void}, a single value (either an object or a primitive like {@code int}) or array of objects.
  * These will be treated the same as {@link MethodResult#of()}, {@link MethodResult#of(Object)} and
- * {@link MethodResult#of(Object...)}. {@link MethodResult#of()} is {@code undefined} in JavaScript, a {@code null}
- * value {@code null} (or {@code undefined} with {@link #undefinedIfNull()}).
+ * {@link MethodResult#of(Object...)}. What a value means is declared by the return type, never by a flag for one
+ * language:
+ * <ul>
+ *   <li>{@code void}: no result ({@code undefined} in JavaScript).</li>
+ *   <li>A {@code @Nullable} type: {@code null} is a value that says "none" ({@code null} in JavaScript).</li>
+ *   <li>{@link Optional}: an empty one is no result, as {@code void} ({@code undefined} in JavaScript).</li>
+ *   <li>{@link Outcome}: the result of an action in the world, "done" or "nothing to do".</li>
+ * </ul>
+ * <p>
+ * <strong>Names.</strong> A function has one canonical name, the method's name or the first of {@link #value()}
+ * (camelCase); the other values are aliases. Each language binding maps the names onto its language's convention, and
+ * {@link #names()} overrides them for one language.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -56,21 +66,10 @@ public @interface ScriptFunction {
     boolean mainThread() default false;
 
     /**
-     * Allow using "unsafe" arguments, such {@link IArguments#getTableUnsafe(int)}.
-     * <p>
-     * This is incompatible with {@link #mainThread()}.
+     * Names of this function for particular languages, instead of its canonical name and aliases. Each entry is keyed
+     * by a language id; languages without an entry use {@link #value()}.
      *
-     * @return Whether this function supports unsafe arguments.
+     * @return The per-language names.
      */
-    boolean unsafe() default false;
-
-    /**
-     * Return {@code undefined} instead of {@code null} when this method returns {@code null}, as Node does for "no
-     * result" (e.g. {@code fs.statSync(path, { throwIfNoEntry: false })} for a missing path). Without it, a
-     * {@code null} return is JavaScript's {@code null} (typed {@code T | null}); with it, the type is
-     * {@code T | undefined}.
-     *
-     * @return Whether a {@code null} return becomes {@code undefined}.
-     */
-    boolean undefinedIfNull() default false;
+    ScriptName[] names() default {};
 }

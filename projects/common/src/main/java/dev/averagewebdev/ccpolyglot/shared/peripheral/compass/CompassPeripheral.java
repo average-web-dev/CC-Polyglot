@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.compass;
 
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI.DirectionVector;
@@ -19,7 +20,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
 
 /**
  * A compass equipped on a turtle or a pocket computer. It points where the compass in it would point: a compass towards
@@ -124,10 +124,7 @@ public abstract class CompassPeripheral implements IPeripheral {
      * @return The error to throw.
      */
     public static ScriptException noCompass(String device) {
-        return new ScriptException(
-            "The " + device + " needs a compass or a wireless modem to know which way it faces",
-            Map.of("code", ERR_NO_COMPASS)
-        );
+        return ScriptError.state(ERR_NO_COMPASS, "The " + device + " needs a compass or a wireless modem to know which way it faces").exception();
     }
 
     /**

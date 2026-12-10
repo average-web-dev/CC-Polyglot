@@ -4,9 +4,10 @@
 
 package dev.averagewebdev.ccpolyglot.core.machine;
 
-import org.jspecify.annotations.Nullable;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 /**
@@ -21,16 +22,16 @@ import java.util.Map;
  * @param stdout      Where its output goes.
  * @param stderr      Where its errors go.
  * @param data        What its parent hands it beyond that, opaque to the kernel and only read by the runtime of the
- *                    same language, or {@code null}. A plain value until the neutral value model (19.3a) makes it a
- *                    {@code ScriptValue}.
+ *                    same language; {@link dev.averagewebdev.ccpolyglot.api.scripting.value.Absent} if nothing.
  * @param limits      The resource limits of the process.
  */
 public record StartRequest(
     int pid, String program, List<String> argv, String cwd, Map<String, String> environment,
-    Stdio stdin, Stdio stdout, Stdio stderr, @Nullable Object data, ResourceLimits limits
+    Stdio stdin, Stdio stdout, Stdio stderr, ScriptValue data, ResourceLimits limits
 ) {
     public StartRequest {
         argv = List.copyOf(argv);
         environment = Map.copyOf(environment);
+        Objects.requireNonNull(data, "data");
     }
 }

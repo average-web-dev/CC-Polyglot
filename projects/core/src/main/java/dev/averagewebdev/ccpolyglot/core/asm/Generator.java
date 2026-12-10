@@ -10,6 +10,7 @@ import com.google.common.cache.LoadingCache;
 import com.google.common.primitives.Primitives;
 import com.google.common.reflect.TypeToken;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.util.ScriptUtil;
 import org.jspecify.annotations.Nullable;
@@ -41,11 +42,10 @@ final class Generator<T> {
     private static final Logger LOG = LoggerFactory.getLogger(Generator.class);
     private static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
 
-    private static final MethodHandle METHOD_RESULT_OF_VOID, METHOD_RESULT_OF_ONE, METHOD_RESULT_UNDEFINED_IF_NULL;
+    private static final MethodHandle METHOD_RESULT_OF_VOID, METHOD_RESULT_OF_ONE, METHOD_RESULT_OF_OPTIONAL;
 
     private static final Map<Class<?>, ArgMethods> argMethods;
-    private static final ArgMethods ARG_TABLE_UNSAFE;
-    private static final MethodHandle ARG_GET_OBJECT, ARG_GET_ENUM, ARG_OPT_ENUM, ARG_GET_STRING_COERCED, ARG_GET_BYTES_COERCED;
+    private static final MethodHandle ARG_GET_OBJECT, ARG_GET_VALUE, ARG_GET_ENUM, ARG_OPT_ENUM, ARG_GET_STRING_COERCED, ARG_GET_BYTES_COERCED;
     private static final MethodHandle ARG_GET_RECORD, ARG_OPT_RECORD;
 
     private record ArgMethods(MethodHandle get, MethodHandle opt) {
@@ -65,7 +65,7 @@ final class Generator<T> {
         try {
             METHOD_RESULT_OF_VOID = LOOKUP.findStatic(MethodResult.class, "of", MethodType.methodType(MethodResult.class));
             METHOD_RESULT_OF_ONE = LOOKUP.findStatic(MethodResult.class, "of", MethodType.methodType(MethodResult.class, Object.class));
-            METHOD_RESULT_UNDEFINED_IF_NULL = LOOKUP.findStatic(ResultHelpers.class, "undefinedIfNull", MethodType.methodType(MethodResult.class, Object.class));
+            METHOD_RESULT_OF_OPTIONAL = LOOKUP.findStatic(ResultHelpers.class, "ofOptional", MethodType.methodType(MethodResult.class, Optional.class));
 
             Map<Class<?>, ArgMethods> argMethodMap = new HashMap<>();
             addArgType(argMethodMap, int.class, "Int");
@@ -75,26 +75,11 @@ final class Generator<T> {
             addArgType(argMethodMap, Map.class, "Table");
             addArgType(argMethodMap, String.class, "String");
             addArgType(argMethodMap, ByteBuffer.class, "Bytes");
-            argMethodMap.put(ScriptTable.class, new ArgMethods(
-                // i -> new ObjectTable(getTable(i))
-                MethodHandles.filterReturnValue(
-                    LOOKUP.findVirtual(IArguments.class, "getTable", MethodType.methodType(Map.class, int.class)),
-                    LOOKUP.findConstructor(ObjectTable.class, MethodType.methodType(void.class, Map.class))
-                        .asType(MethodType.methodType(ScriptTable.class, Map.class))
-                ),
-                // i -> optTable(i).map(ObjectTable::new)
-                MethodHandles.filterReturnValue(
-                    LOOKUP.findVirtual(IArguments.class, "optTable", MethodType.methodType(Optional.class, int.class)),
-                    MethodHandles.insertArguments(
-                        LOOKUP.findVirtual(Optional.class, "map", MethodType.methodType(Optional.class, Function.class)),
-                        1, (Function<Map<?, ?>, ScriptTable<?, ?>>) ObjectTable::new
-                    )
-                )
-            ));
+            addArgType(argMethodMap, List.class, "List");
             argMethods = Map.copyOf(argMethodMap);
 
-            ARG_TABLE_UNSAFE = ArgMethods.of(ScriptTable.class, "TableUnsafe");
             ARG_GET_OBJECT = LOOKUP.findVirtual(IArguments.class, "get", MethodType.methodType(Object.class, int.class));
+            ARG_GET_VALUE = LOOKUP.findVirtual(IArguments.class, "getValue", MethodType.methodType(ScriptValue.class, int.class));
             ARG_GET_ENUM = LOOKUP.findVirtual(IArguments.class, "getEnum", MethodType.methodType(Enum.class, int.class, Class.class));
             ARG_OPT_ENUM = LOOKUP.findVirtual(IArguments.class, "optEnum", MethodType.methodType(Optional.class, int.class, Class.class));
             ARG_GET_RECORD = LOOKUP.findStatic(Generator.class, "getRecord", MethodType.methodType(Object.class, IArguments.class, int.class, Class.class));
@@ -182,13 +167,6 @@ final class Generator<T> {
             }
         }
 
-        // unsafe can only be used on the computer thread, so reject it for mainThread functions.
-        var annotation = method.getAnnotation(ScriptFunction.class);
-        if (annotation.unsafe() && annotation.mainThread()) {
-            LOG.error("Script Method {}.{} cannot use unsafe and mainThread.", method.getDeclaringClass().getName(), method.getName());
-            return false;
-        }
-
         // Instance methods must be final - this prevents them being overridden and potentially exposed twice.
         var modifiers = method.getModifiers();
         if (!Modifier.isStatic(modifiers) && !Modifier.isFinal(modifiers) && !Modifier.isFinal(method.getDeclaringClass().getModifiers())) {
@@ -224,7 +202,7 @@ final class Generator<T> {
     /**
      * Generate our {@link T} instance for a specific method.
      * <p>
-     * This {@linkplain #buildMethodHandle(Member, MethodHandle, List, boolean, boolean)} builds the method handle, and then
+     * This {@linkplain #buildMethodHandle(Member, MethodHandle, List)} builds the method handle, and then
      * wraps it with {@link #factory}.
      *
      * @param method     The original method, for reflection and error reporting.
@@ -236,7 +214,7 @@ final class Generator<T> {
         LOG.debug("Generating method wrapper for {}.{}.", method.getDeclaringClass().getName(), method.getName());
 
         var annotation = method.getAnnotation(ScriptFunction.class);
-        var wrappedHandle = buildMethodHandle(method, handle, parameters, annotation.unsafe(), annotation.undefinedIfNull());
+        var wrappedHandle = buildMethodHandle(method, handle, parameters);
         if (wrappedHandle == null) return Optional.empty();
 
         var instance = factory.apply(wrappedHandle);
@@ -250,12 +228,9 @@ final class Generator<T> {
      * @param method         The original method, for error reporting.
      * @param handle         The method handle to wrap.
      * @param parameterTypes The generic parameter types to this method. This should have the same type as the {@code handle}.
-     * @param unsafe         Whether to allow unsafe argument getters.
      * @return The wrapped method handle.
      */
-    private @Nullable MethodHandle buildMethodHandle(
-        Member method, MethodHandle handle, List<Type> parameterTypes, boolean unsafe, boolean undefinedIfNull
-    ) {
+    private @Nullable MethodHandle buildMethodHandle(Member method, MethodHandle handle, List<Type> parameterTypes) {
         if (handle.type().parameterCount() != parameterTypes.size() + 1) {
             throw new IllegalArgumentException("Argument lists are mismatched");
         }
@@ -282,7 +257,7 @@ final class Generator<T> {
                 if (idx >= 0) {
                     argSelector = contextGetters.get(idx);
                 } else {
-                    var selector = loadArg(method, unsafe, paramClass, paramType, argCount++);
+                    var selector = loadArg(method, paramClass, paramType, argCount++);
                     if (selector == null) return null;
                     argSelector = MethodHandles.filterReturnValue(argumentGetter, selector);
                 }
@@ -308,17 +283,17 @@ final class Generator<T> {
             return handle;
         } else if (ret == void.class) {
             return MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_VOID);
+        } else if (ret == Optional.class) {
+            // An empty Optional is no result, as void.
+            return MethodHandles.filterReturnValue(handle, METHOD_RESULT_OF_OPTIONAL);
         } else {
             // Every other return — including Object[], List and Map — is a single value. toJs renders arrays and
             // collections as one JS array, so there is no "multiple return values" collapse.
-            return MethodHandles.filterReturnValue(
-                handle.asType(type.changeReturnType(Object.class)),
-                undefinedIfNull ? METHOD_RESULT_UNDEFINED_IF_NULL : METHOD_RESULT_OF_ONE
-            );
+            return MethodHandles.filterReturnValue(handle.asType(type.changeReturnType(Object.class)), METHOD_RESULT_OF_ONE);
         }
     }
 
-    private static @Nullable MethodHandle loadArg(Member method, boolean unsafe, Class<?> argType, Type genericArg, int argIndex) {
+    private static @Nullable MethodHandle loadArg(Member method, Class<?> argType, Type genericArg, int argIndex) {
         if (argType == Coerced.class) {
             var klass = Reflect.getRawType(method, TypeToken.of(genericArg).resolveType(Reflect.COERCED_IN).getType(), false);
             if (klass == null) return null;
@@ -337,7 +312,7 @@ final class Generator<T> {
 
             if (optType.isRecord()) return MethodHandles.insertArguments(ARG_OPT_RECORD, 1, argIndex, optType);
 
-            var getter = getArgMethods(Primitives.unwrap(optType), unsafe);
+            var getter = argMethods.get(Primitives.unwrap(optType));
             if (getter != null) return MethodHandles.insertArguments(getter.opt(), 1, argIndex);
         }
 
@@ -346,6 +321,7 @@ final class Generator<T> {
         }
 
         if (argType == Object.class) return MethodHandles.insertArguments(ARG_GET_OBJECT, 1, argIndex);
+        if (argType == ScriptValue.class) return MethodHandles.insertArguments(ARG_GET_VALUE, 1, argIndex);
 
         // Coerce a table argument into a record, reading each component by name (see #getRecord).
         if (argType.isRecord()) {
@@ -355,7 +331,7 @@ final class Generator<T> {
         // Check we don't have a non-wildcard generic.
         if (Reflect.getRawType(method, genericArg, false) == null) return null;
 
-        var getter = getArgMethods(argType, unsafe);
+        var getter = argMethods.get(argType);
         if (getter != null) return MethodHandles.insertArguments(getter.get(), 1, argIndex);
 
         LOG.error("Unknown parameter type {} for method {}.{}.", argType.getName(), method.getDeclaringClass().getName(), method.getName());
@@ -378,12 +354,6 @@ final class Generator<T> {
     private static Optional<?> optRecord(IArguments arguments, int index, Class<?> type) throws ScriptException {
         var table = arguments.optTable(index);
         return table.isPresent() ? Optional.of(ScriptUtil.toRecord(table.get(), type)) : Optional.empty();
-    }
-
-    private static @Nullable ArgMethods getArgMethods(Class<?> type, boolean unsafe) {
-        if (type == ScriptTable.class && unsafe) return ARG_TABLE_UNSAFE;
-
-        return argMethods.get(type);
     }
 
     /**

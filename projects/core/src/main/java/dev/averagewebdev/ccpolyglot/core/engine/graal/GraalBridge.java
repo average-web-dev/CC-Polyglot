@@ -7,7 +7,10 @@ package dev.averagewebdev.ccpolyglot.core.engine.graal;
 import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectProperties;
@@ -19,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -30,11 +34,13 @@ import java.util.Map;
  * A call runs the {@link ApiMethod} on the process's thread. A {@link MethodResult} with a destination parks the
  * thread until the machine routes the event ({@link GraalProcess#park}); in the {@code /promises} flavour it returns
  * a promise instead, settled by a task of the process's loop. Failures are mapped once, by {@link NativeError#of}; the
- * bridge only turns a {@link NativeError} into a JS error. GraalJS's own exceptions (an interrupt, a cancel, a JS error
+ * bridge only turns the {@link ScriptError} into a JS error ({@link #errorValue}). GraalJS's own exceptions (an interrupt, a cancel, a JS error
  * from a callback) pass through unchanged.
  */
 final class GraalBridge {
     static final String INTERNAL_ERROR_MESSAGE = NativeError.INTERNAL_MESSAGE;
+    /** The language id whose {@link dev.averagewebdev.ccpolyglot.api.scripting.ScriptName} overrides apply here. */
+    static final String LANGUAGE = "js";
     /** How deeply host calls may nest in one process (JS → host → JS → …), before Truffle's frames overflow. */
     static final int MAX_HOST_DEPTH = 64;
     private static final String SYNC_SUFFIX = "Sync";
@@ -121,7 +127,16 @@ final class GraalBridge {
 
     private @Nullable Value object(Object java, @Nullable String module, boolean promises, int handle) {
         var entries = new LinkedHashMap<String, Entry>();
-        var found = process.machine.methods().forEachMethod(java, (target, name, method, info) -> entries.put(name, new Entry(target, method, info)));
+        var renamed = new HashSet<Object>();
+        var found = process.machine.methods().forEachMethod(java, (target, name, method, info) -> {
+            var names = info == null ? null : info.namesIn(LANGUAGE);
+            if (names == null) {
+                entries.put(name, new Entry(target, method, info));
+            } else if (renamed.add(method)) {
+                // Every alias entry of the method carries the same override: its names are added once.
+                for (var languageName : names) entries.put(languageName, new Entry(target, method, info));
+            }
+        });
         if (!found) return null;
 
         var names = new ArrayList<Object>();
@@ -226,7 +241,7 @@ final class GraalBridge {
         }
     }
 
-    /** Throw {@code e} into the guest: as its {@link NativeError}, or unchanged if it is the engine's own. */
+    /** Throw {@code e} into the guest: as its {@link ScriptError}, or unchanged if it is the engine's own. */
     RuntimeException guestError(Throwable e, String where) {
         var error = NativeError.of(e, where);
         if (error == null) throw NativeError.sneaky(e);
@@ -235,7 +250,7 @@ final class GraalBridge {
 
     /** Count a call into the host (a native method or a runtime host function): past the limit, a RangeError. */
     void enterHost() {
-        if (depth >= MAX_HOST_DEPTH) throw error("RangeError", NativeError.STACK_OVERFLOW_MESSAGE, Map.of());
+        if (depth >= MAX_HOST_DEPTH) throw error(NativeError.STACK_OVERFLOW);
         depth++;
     }
 
@@ -247,18 +262,44 @@ final class GraalBridge {
 
     /** A JS error for a failed native call, to throw at the call site. */
     RuntimeException scriptError(ScriptException e) {
-        return errorValue(NativeError.of(e)).throwException();
+        return error(NativeError.of(e));
     }
 
-    RuntimeException error(String name, String message, Map<String, ?> fields) {
-        return errorValue(new NativeError(name, message, fields)).throwException();
+    RuntimeException error(ScriptError error) {
+        return errorValue(error).throwException();
     }
 
-    /** The JS error for {@code error}: the binding's only error mapping. */
-    Value errorValue(NativeError error) {
-        var fields = error.fields().isEmpty() ? null : values.toJs(error.fields(), false);
-        return makeError.execute(error.message(), fields, error.name());
+    /**
+     * The JS error for {@code error}: the binding's only error mapping. The class follows the kind, as Node's errors
+     * do: argument type and value errors are {@code TypeError}s, range and limit errors {@code RangeError}s, the rest
+     * {@code Error}s; a failed structured clone is a {@code DataCloneError} ({@code code} 25). The code and the fields
+     * become properties.
+     */
+    Value errorValue(ScriptError error) {
+        String name;
+        Object code = error.code();
+        if (GraalValues.DATA_CLONE_CODE.equals(code)) {
+            name = "DataCloneError";
+            code = DATA_CLONE_ERR;
+        } else {
+            name = switch (error.kind()) {
+                case ARGUMENT_TYPE, ARGUMENT_VALUE -> "TypeError";
+                case ARGUMENT_RANGE, LIMIT -> "RangeError";
+                default -> "Error";
+            };
+        }
+        Value fields = null;
+        if (code != null || !error.fields().isEmpty()) {
+            var properties = new LinkedHashMap<String, Object>();
+            if (code != null) properties.put("code", code);
+            properties.putAll(error.fields());
+            fields = values.toJs(properties, false);
+        }
+        return makeError.execute(error.message(), fields, name);
     }
+
+    /** {@code DOMException.DATA_CLONE_ERR}. */
+    private static final int DATA_CLONE_ERR = 25;
 
     /**
      * The arguments of a host call. They are JS values of the process's context, which only its own thread may touch:
@@ -293,6 +334,14 @@ final class GraalBridge {
             if (index < 0 || index >= count()) return null;
             var escaped = this.escaped;
             return escaped != null ? escaped[offset + index] : values.toJava(arguments[offset + index]);
+        }
+
+        @Override
+        public ScriptValue getValue(int index) throws ScriptException {
+            if (index < 0 || index >= count()) return Absent.INSTANCE;
+            var escaped = this.escaped;
+            return escaped != null ? ScriptValue.from(escaped[offset + index])
+                : values.toValue(arguments[offset + index], GraalValues.Mode.ARGUMENT);
         }
 
         /** The unconverted JS value of an argument ({@code null} if missing). */

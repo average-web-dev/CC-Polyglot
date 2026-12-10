@@ -20,6 +20,8 @@ import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -305,7 +307,7 @@ public final class GraalJSMachine implements IMachine {
             locked(() -> fail(operation, e));
         } catch (RuntimeException e) {
             LOG.error("Unexpected exception in native callback", e);
-            locked(() -> fail(operation, new ScriptException(NativeError.INTERNAL_MESSAGE)));
+            locked(() -> fail(operation, new ScriptException(NativeError.INTERNAL)));
         }
     }
 
@@ -517,7 +519,7 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** A message of {@code internal/kernel.send}: who sent it, and a copy of what. */
-    public record Message(int from, @Nullable Object data) {
+    public record Message(int from, ScriptValue data) {
     }
 
     /**
@@ -690,7 +692,7 @@ public final class GraalJSMachine implements IMachine {
      * Start the created process {@code pid}, which runs {@code program} (the runtime imports it). {@code data} is what
      * it reads with {@code internal/kernel.startData()}.
      */
-    void start(GraalProcess caller, int pid, String program, Map<String, String> environment, @Nullable Object data,
+    void start(GraalProcess caller, int pid, String program, Map<String, String> environment, ScriptValue data,
                GraalProcess.Sink out, GraalProcess.Sink err) throws ScriptException {
         var created = kernel.lookup(pid);
         if (created == null || kernel.process(pid) != null) {
@@ -719,7 +721,7 @@ public final class GraalJSMachine implements IMachine {
             throw new ScriptException("spawn EAGAIN: too many processes", Map.of("code", "EAGAIN"));
         }
         var pid = kernel.spawn(parent.pid, new Kernel.Spawn(argv, cwd, newSession, null, group, pgid, null));
-        start(parent, pid, program, environment, null, out, err);
+        start(parent, pid, program, environment, Absent.INSTANCE, out, err);
         return pid;
     }
 
@@ -767,7 +769,7 @@ public final class GraalJSMachine implements IMachine {
     }
 
     /** Send {@code data} (a plain copy) to the process {@code pid}'s mailbox. */
-    void send(GraalProcess from, int pid, @Nullable Object data) throws ScriptException {
+    void send(GraalProcess from, int pid, ScriptValue data) throws ScriptException {
         var error = withLock(() -> {
             var target = processes.get(pid);
             if (target == null || target.state == GraalProcess.State.ENDED) return "ESRCH";

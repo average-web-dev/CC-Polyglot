@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
@@ -239,10 +240,10 @@ public class FSAPI implements IComputerAPI {
      * @throws ScriptException If the directory could not be created.
      * @cc-r.overload {@code (path: string, options?: number | FsMkdirOptions | null): string | undefined}
      */
-    @ScriptFunction(undefinedIfNull = true)
-    public final @Nullable String mkdirSync(IArguments args) throws ScriptException {
+    @ScriptFunction
+    public final Optional<String> mkdirSync(IArguments args) throws ScriptException {
         var path = args.getString(0);
-        return doMkdir(path, flag(options(args.get(1)), "recursive", false));
+        return Optional.ofNullable(doMkdir(path, flag(options(args.get(1)), "recursive", false)));
     }
 
     /**
@@ -504,10 +505,10 @@ public class FSAPI implements IComputerAPI {
      * @cc-r.overload {@code (path: string, options: FsStatOptions & { throwIfNoEntry: false }): FsStats | undefined}
      * @cc-r.overload {@code (path: string, options?: FsStatOptions | null): FsStats}
      */
-    @ScriptFunction(value = { "statSync", "lstatSync" }, undefinedIfNull = true)
-    public final @Nullable Stats statSync(IArguments args) throws ScriptException {
+    @ScriptFunction({ "statSync", "lstatSync" })
+    public final Optional<Stats> statSync(IArguments args) throws ScriptException {
         var path = args.getString(0);
-        return doStat(path, flag(options(args.get(1)), "throwIfNoEntry", true));
+        return Optional.ofNullable(doStat(path, flag(options(args.get(1)), "throwIfNoEntry", true)));
     }
 
     /**
@@ -722,9 +723,15 @@ public class FSAPI implements IComputerAPI {
         return new ScriptException(message.toString(), properties);
     }
 
-    /** An argument error, with a Node {@code ERR_*} code. */
+    /** An argument error, with a Node {@code ERR_*} code; its kind follows the code (Node's error classes). */
     private static ScriptException argError(String code, String message) {
-        return new ScriptException(message, Map.of("code", code));
+        var kind = switch (code) {
+            case "ERR_INVALID_ARG_TYPE" -> ScriptError.Kind.ARGUMENT_TYPE;
+            case "ERR_INVALID_ARG_VALUE", "ERR_UNKNOWN_ENCODING" -> ScriptError.Kind.ARGUMENT_VALUE;
+            case "ERR_METHOD_NOT_IMPLEMENTED" -> ScriptError.Kind.UNSUPPORTED;
+            default -> ScriptError.Kind.GENERAL;
+        };
+        return new ScriptException(ScriptError.of(kind, code, message));
     }
 
     /** Translate a CC filesystem error ({@code "/path: reason"} or {@code "reason"}) into a Node-style error. */
@@ -815,23 +822,20 @@ public class FSAPI implements IComputerAPI {
             buffer.get(buffer.position(), bytes);
             return bytes;
         }
-        if (data instanceof Map<?, ?> array && isByteArray(array)) {
-            var length = 0;
-            for (var key : array.keySet()) length = Math.max(length, ((Long) key).intValue());
-            var bytes = new byte[length];
-            for (var entry : array.entrySet()) {
-                bytes[((Long) entry.getKey()).intValue() - 1] = ((Number) entry.getValue()).byteValue();
+        if (data instanceof List<?> array && isByteArray(array)) {
+            var bytes = new byte[array.size()];
+            for (var i = 0; i < bytes.length; i++) {
+                if (array.get(i) instanceof Number number) bytes[i] = number.byteValue();
             }
             return bytes;
         }
         throw argError("ERR_INVALID_ARG_TYPE", "The \"data\" argument must be of type string, Uint8Array or an array of bytes");
     }
 
-    /** Whether a converted JS value is an array of numbers (converted arrays have 1-based {@link Long} keys). */
-    private static boolean isByteArray(Map<?, ?> map) {
-        for (var entry : map.entrySet()) {
-            if (!(entry.getKey() instanceof Long key) || key < 1 || key > Integer.MAX_VALUE) return false;
-            if (!(entry.getValue() instanceof Number)) return false;
+    /** Whether a converted JS array holds only numbers (holes are 0). */
+    private static boolean isByteArray(List<?> array) {
+        for (var item : array) {
+            if (item != null && !(item instanceof Number)) return false;
         }
         return true;
     }

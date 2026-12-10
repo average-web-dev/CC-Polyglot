@@ -4,76 +4,81 @@
 
 package dev.averagewebdev.ccpolyglot.api.scripting;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * An exception representing an error in a script, thrown to the calling script as a JavaScript {@code Error}.
+ * An error raised by native code to the calling script. It carries a neutral {@link ScriptError}, which the
+ * script's language binding turns into its language's error.
  */
 public class ScriptException extends Exception {
     @Serial
     private static final long serialVersionUID = -6136063076818512651L;
-    private final boolean hasLevel;
-    private final int level;
-    @SuppressWarnings("serial") // Map.copyOf is serializable; the values are plain strings/numbers/booleans.
-    private final Map<String, Object> properties;
 
+    @SuppressWarnings("serial") // ScriptError holds only immutable values; not serialised in practice.
+    private final ScriptError error;
+
+    /**
+     * An error of kind {@link ScriptError.Kind#GENERAL}.
+     *
+     * @param message The error message.
+     */
     public ScriptException(@Nullable String message) {
-        super(message);
-        hasLevel = false;
-        level = 1;
-        properties = Map.of();
-    }
-
-    public ScriptException(@Nullable String message, int level) {
-        super(message);
-        hasLevel = true;
-        this.level = level;
-        properties = Map.of();
+        this(ScriptError.of(ScriptError.Kind.GENERAL, message == null ? "Unknown error" : message));
     }
 
     /**
-     * Construct an exception whose script-side error object carries additional properties, such as a Node-style
-     * {@code code} ({@code "ENOENT"}) or {@code path}.
+     * An error of kind {@link ScriptError.Kind#GENERAL} with a code and fields: {@code properties}' {@code code}
+     * entry is the {@linkplain ScriptError#code() code}, every other entry a field.
      *
      * @param message    The error message.
-     * @param properties Extra properties to set on the error object. Values should be strings, numbers or booleans.
+     * @param properties The code ({@code "ENOENT"}) and fields ({@code path}). Values should be strings, numbers or
+     *                   booleans.
      */
     public ScriptException(@Nullable String message, Map<String, ?> properties) {
-        super(message);
-        hasLevel = false;
-        level = 1;
-        this.properties = Map.copyOf(properties);
+        this(fromProperties(message == null ? "Unknown error" : message, properties));
     }
 
     /**
-     * Additional properties to set on the error object raised in the script, e.g. {@code code} and {@code path}.
+     * An error of the given structure.
      *
-     * @return The extra properties, possibly empty.
+     * @param error The error.
      */
-    public Map<String, Object> getProperties() {
-        return properties;
+    public ScriptException(ScriptError error) {
+        super(error.message());
+        this.error = error;
+    }
+
+    private static ScriptError fromProperties(String message, Map<String, ?> properties) {
+        String code = null;
+        var fields = new LinkedHashMap<String, ScriptValue>();
+        for (var entry : properties.entrySet()) {
+            if (entry.getKey().equals("code") && entry.getValue() != null) {
+                code = entry.getValue().toString();
+                continue;
+            }
+            ScriptValue value;
+            try {
+                value = ScriptValue.from(entry.getValue());
+            } catch (ScriptException e) {
+                value = Text.of(String.valueOf(entry.getValue()));
+            }
+            fields.put(entry.getKey(), value);
+        }
+        return new ScriptError(ScriptError.Kind.GENERAL, code, message, fields);
     }
 
     /**
-     * Whether a level was explicitly specified when constructing. If a level is not provided, the script runtime may
-     * attempt to pick the most suitable one.
+     * The neutral structure of this error.
      *
-     * @return Whether this has an explicit level.
+     * @return The error.
      */
-    public boolean hasLevel() {
-        return hasLevel;
-    }
-
-    /**
-     * The level this error is raised at. Level 1 is the function's caller, level 2 is that function's caller, and so
-     * on.
-     *
-     * @return The level to raise the error at.
-     */
-    public int getLevel() {
-        return level;
+    public ScriptError getError() {
+        return error;
     }
 }

@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.test.core.computer
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult
@@ -23,7 +24,8 @@ abstract class KotlinMachine(environment: MachineEnvironment) : IMachine, Abstra
 
     override fun handleEvent(eventName: String?, arguments: Array<out Any?>?): MachineResult {
         if (hasEventListeners) {
-            queueEvent(eventName, arguments)
+            // Events carry neutral values (a modem payload); Kotlin tests compare plain Java ones.
+            queueEvent(eventName, arguments?.map { if (it is ScriptValue) it.toJava() else it }?.toTypedArray())
         } else {
             val task = getTask()
             if (task != null) CoroutineScope(NeverDispatcher() + CoroutineName("Computer")).launch { task() }

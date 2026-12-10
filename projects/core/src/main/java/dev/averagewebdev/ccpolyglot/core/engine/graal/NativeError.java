@@ -4,44 +4,33 @@
 
 package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
- * A failure in native code as a language-neutral structure: an error name, a message and extra fields (e.g.
- * {@code code}). {@link #of(Throwable, String)} is the one place where a Java {@link Throwable} becomes such an error;
- * a language binding only turns the structure into its language's error. No Java class name or message gets out.
- *
- * @param name    The error's kind ({@code Error}, {@code TypeError}, {@code RangeError}, …).
- * @param message The message.
- * @param fields  Extra fields, without {@code name}.
+ * The one place where a Java {@link Throwable} from native code becomes a language-neutral {@link ScriptError}: a
+ * {@link ScriptException} carries its own, a stack overflow is a {@link ScriptError.Kind#LIMIT} error, and anything
+ * else an {@link ScriptError.Kind#INTERNAL} error with a fixed message (logged here). A language binding only turns
+ * the structure into its language's error, so no Java class name or Java message gets out.
  */
-record NativeError(String name, String message, Map<String, ?> fields) {
+final class NativeError {
     private static final Logger LOG = LoggerFactory.getLogger(NativeError.class);
 
     static final String INTERNAL_MESSAGE = "Internal error in native method";
     static final String STACK_OVERFLOW_MESSAGE = "Maximum call stack size exceeded";
 
-    static NativeError of(String name, String message) {
-        return new NativeError(name, message, Map.of());
+    static final ScriptError INTERNAL = ScriptError.of(ScriptError.Kind.INTERNAL, INTERNAL_MESSAGE);
+    static final ScriptError STACK_OVERFLOW = ScriptError.of(ScriptError.Kind.LIMIT, STACK_OVERFLOW_MESSAGE);
+
+    private NativeError() {
     }
 
     /** A failure a native method reported on purpose. */
-    static NativeError of(ScriptException e) {
-        var properties = e.getProperties();
-        var name = properties.get("name") instanceof String n ? n : "Error";
-        Map<String, ?> fields = properties;
-        if (properties.containsKey("name")) {
-            var copy = new HashMap<String, Object>(properties);
-            copy.remove("name");
-            fields = copy;
-        }
-        return new NativeError(name, e.getMessage() != null ? e.getMessage() : "Unknown error", fields);
+    static ScriptError of(ScriptException e) {
+        return e.getError();
     }
 
     /**
@@ -49,12 +38,12 @@ record NativeError(String name, String message, Map<String, ?> fields) {
      *
      * @return The error, or {@code null} if the throwable belongs to the engine and must pass through unchanged.
      */
-    static @Nullable NativeError of(Throwable e, String where) {
+    static @Nullable ScriptError of(Throwable e, String where) {
         if (e instanceof ScriptException script) return of(script);
         if (passesThrough(e)) return null;
-        if (e instanceof StackOverflowError) return of("RangeError", STACK_OVERFLOW_MESSAGE);
+        if (e instanceof StackOverflowError) return STACK_OVERFLOW;
         LOG.error("Unexpected exception in {}", where, e);
-        return of("Error", INTERNAL_MESSAGE);
+        return INTERNAL;
     }
 
     /**

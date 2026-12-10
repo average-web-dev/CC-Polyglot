@@ -96,8 +96,9 @@ Each phase in short, with what still holds. Details in the history file.
   turtle command does not cancel the ones after it.
 - [ ] **18.0** Not verified: NeoForge ≥ 21.1.185 on Java 25 without the ASM swap; the JIT on Oracle GraalVM
   25.6.5.1; a second GraalJS mod in the same instance.
-- [ ] A structured clone between processes goes through Java tables: cycles and `null` survive, but a `Date`, `Map`,
-  `Set` or class instance arrives as a plain object. Phase 19's value model is the place to fix it.
+- [ ] A structured clone between processes goes through the value model (19.3a: a tree; cycles are refused, shared
+  references become copies, `null` survives): a `Date`, `Map`, `Set` or class instance still arrives as a plain
+  object.
 
 ### Decided in 18.7, to review
 
@@ -435,8 +436,8 @@ Done 2026-12-10 (the user took every recommendation of the session's nine questi
 - [x] **The runtime contract** (`core.machine`). `LanguageRuntime` (one per language and computer):
   `start(StartRequest)` → `ProcessRuntime`; `newGuest(HostProcess)` comes with 19.2. `StartRequest`: pid, program
   path, argv, cwd, environment, `stdin` / `stdout` / `stderr` (`Stdio`, sealed: `Tty(id)`, `Pipe(id)` — the end
-  follows from the stream —, `File(path, READ | WRITE | APPEND, maxSize?)`, `None`), opaque `data` (a plain
-  `Object` until 19.3a makes it a `ScriptValue`) and the `ResourceLimits` (`fromConfig()`: string length, buffer
+  follows from the stream —, `File(path, READ | WRITE | APPEND, maxSize?)`, `None`), opaque `data` (a
+  `ScriptValue` since 19.3a, `Absent` when none) and the `ResourceLimits` (`fromConfig()`: string length, buffer
   size, processes, pipe capacity). The exit code: `Kernel.exited(pid, code, signal)` records it on the process
   (`KernelProcess.exitCode()` / `exitSignal()`) and does what `exit(pid)` did; the machine calls it when a process
   ends. `exit(pid)` stays for the ROM's failed start until 19.5.
@@ -481,21 +482,29 @@ Done 2026-12-10 (the user took every recommendation of the session's nine questi
 ### 19.3 — Neutral API description (with #82)
 
 **19.3a — Value model, errors, names** (D2):
-- [ ] `ScriptValue` in `core-api` (`api.scripting.value`): the sealed, immutable hierarchy; `ScriptValue.from(Object)`
-  for records, `Map`, `List`, `String`, numbers (integral → `Int`, else `Float`), `ByteBuffer` / `byte[]`,
-  `IFunction`, handles; limits for depth and size; cycles refused. `toJava()` the other way for APIs that want plain
-  values.
-- [ ] `JSTable` / `ArrayTable` go; `ScriptTable` / `ObjectTable` become views over `MapValue` / `ListValue` (or go, if
-  nothing outside needs them); `ScriptValues.getType` names neutral types.
-- [ ] The neutral error (`ScriptError`: kind, code, message, fields) in `core-api`; `ScriptException` carries one.
-  `NativeError` becomes the single `Throwable` → `ScriptError` mapping.
-- [ ] Absent replaces `undefinedIfNull` (7 uses): a `@Nullable` return that means "nothing" is `Absent`; the JS
-  binding chooses `undefined` vs `null` from the declaration (`@Nullable` return = `null`, `Optional`/`void` =
-  `undefined`).
-- [ ] Canonical names and the per-language override attribute.
-- [ ] Outcomes of world actions (D9): a neutral way for Java to say "nothing to do" (a value) vs. "failed" (a
-  `ScriptError` of kind `STATE` with a code); `Result` / `InspectResult` map onto it. The JS binding returns the value
-  or throws / rejects; the `.d.ts` loses `Result` for those methods.
+- [x] `ScriptValue` in `core-api` (`api.scripting.value`): the sealed, immutable hierarchy (`Absent`, `Bool`, `Int`,
+  `Float`, `Text`, `Bytes`, `ListValue`, `MapValue`, `Callable`, `Handle`); `ScriptValue.from(Object)` for records,
+  `Map`, `Collection`, arrays, `Optional`, `String`, numbers (integral → `Int`, else `Float`), `ByteBuffer` /
+  `byte[]`, `IFunction`, other objects as handles; `Limits` (depth 128, 2^20 values; kind `LIMIT`); cycles refused,
+  shared references become copies. `toJava()` the other way. JS → `ScriptValue` for modem payloads (a `ScriptValue`
+  parameter, `IArguments.getValue`), `system.emit` / kernel messages (clones: cycles → `DataCloneError`,
+  `[1, undefined]` → `[1, null]`) and `StartRequest.data`.
+- [x] `JSTable` / `ArrayTable` go, and so do `ScriptTable` / `ObjectTable` (nothing outside needed them; `unsafe` and
+  `getTableUnsafe` with them): JS objects reach Java as unmodifiable `Map`s, arrays as 0-based `List`s
+  (`IArguments.getList`). `ScriptValues.getType` names neutral types (`nothing`, `list`, `map`, `bytes`, …).
+- [x] The neutral error (`ScriptError`: kind, code, message, fields) in `core-api`; `ScriptException` carries one (the
+  Lua error levels and `MethodResult.adjustError` went). `NativeError` is the single `Throwable` → `ScriptError`
+  mapping; `GraalBridge.errorValue` picks the JS class (argument errors `TypeError`, range / limit `RangeError`,
+  `ERR_DATA_CLONE` `DataCloneError`).
+- [x] `Optional` returns replace `undefinedIfNull` (7 uses): `Optional.empty()` is `undefined` (`T | undefined`), a
+  `@Nullable` return `null`, `void` `undefined`.
+- [x] Canonical names and the per-language override attribute (`@ScriptFunction(names = @ScriptName(language,
+  value))`, `NamedMethod.namesIn`; the JS binding and the tsdoclet use `js`).
+- [x] Outcomes of world actions (D9), the mechanism: `Outcome<T>` (`done(v)` / `nothing(v, reason)`, rendered as the
+  value, typed `T`) and failures thrown as `ScriptError.state(code, message)`. `Result` / `InspectResult` move onto it
+  in 19.3c.
+- Done 2026-12-10: the `.d.ts` are byte-identical; `ValueBenchmark` (modem / emit payloads) allocates the same within
+  1 % (large payloads ~3 % less), times within noise.
 - Risks: allocation per converted value (benchmark modem / `emit` payloads); addon code returning odd Java types
   (arrays, `Character`) needs clear `from` rules.
 

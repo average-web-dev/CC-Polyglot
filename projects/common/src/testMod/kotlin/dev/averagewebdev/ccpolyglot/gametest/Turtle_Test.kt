@@ -144,7 +144,7 @@ class Turtle_Test {
     fun Facing_needs_compass(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             val error = assertThrows(ScriptException::class.java) { turtle.getFacing() }
-            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.properties["code"], "Error code")
+            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.error.code(), "Error code")
         }
         thenExecute {
             helper.turtleAt(BlockPos(2, 2, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))

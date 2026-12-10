@@ -42,3 +42,12 @@ The first version of CC: Polyglot under its own name (#76).
   with it; there are no links or aliases from the old paths, so scripts that import or run ROM files by path
   (`require('/rom/lib/…')`, `import … from '/rom/lib/…'`, `/rom/bin/…`) must use the new paths. Modules imported by
   name (`require('fs')`) and programs run by name are not affected.
+- **Values between processes are trees (19.3a):** `system.emit` to listeners in other processes, kernel messages
+  (`send`) and modem payloads carry a copy of plain data, no object graph. A value with a cycle is refused with a
+  `DataCloneError` (modem payloads: an `Error`, as before), a value reached twice arrives as two separate copies, and an
+  `undefined` element of an array arrives as `null` (`[1, undefined]` → `[1, null]`, as JSON does); properties holding
+  `undefined` are still left out. Listeners in the emitting process still get the same objects.
+- **Error classes follow Node (19.3a):** native functions throw a `TypeError` for an argument of the wrong type or
+  value ("bad argument …", `fs`'s `ERR_INVALID_ARG_TYPE` / `ERR_INVALID_ARG_VALUE`, an unknown signal) and a
+  `RangeError` for a value over a limit (binary data too large, nested too deeply, too many values), where they threw a
+  plain `Error` before. Messages and `code`s are unchanged.

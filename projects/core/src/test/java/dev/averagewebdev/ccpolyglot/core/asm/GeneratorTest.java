@@ -5,6 +5,11 @@
 package dev.averagewebdev.ccpolyglot.core.asm;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
@@ -20,6 +25,7 @@ import org.objectweb.asm.Opcodes;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -132,14 +138,37 @@ public class GeneratorTest {
     }
 
     @Test
-    public void testScriptTable() throws ScriptException {
-        var methods = GENERATOR.getMethods(TableMethods.class);
-        assertThat(methods, containsInAnyOrder(named("getTable"), named("optTable")));
+    public void testContainers() throws ScriptException {
+        var methods = GENERATOR.getMethods(ContainerMethods.class);
+        assertThat(methods, containsInAnyOrder(named("getTable"), named("optTable"), named("getList"), named("optList"), named("getValue")));
 
-        assertThat(apply(methods, new TableMethods(), "getTable", Map.of("x", "y")), one(is(Map.of("x", "y"))));
-        assertThat(apply(methods, new TableMethods(), "optTable", Map.of("x", "y")), one(is(Map.of("x", "y"))));
-        assertThat(apply(methods, new TableMethods(), "optTable"), one(nullValue()));
-        assertThrows(ScriptException.class, () -> apply(methods, new TableMethods(), "getTable", "not a table"));
+        assertThat(apply(methods, new ContainerMethods(), "getTable", Map.of("x", "y")), one(is(Map.of("x", "y"))));
+        assertThat(apply(methods, new ContainerMethods(), "optTable", Map.of("x", "y")), one(is(Map.of("x", "y"))));
+        assertThat(apply(methods, new ContainerMethods(), "optTable"), one(nullValue()));
+        assertThrows(ScriptException.class, () -> apply(methods, new ContainerMethods(), "getTable", "not a table"));
+
+        assertThat(apply(methods, new ContainerMethods(), "getList", List.of(1, 2)), one(is(List.of(1, 2))));
+        assertThat(apply(methods, new ContainerMethods(), "optList"), one(nullValue()));
+        assertThrows(ScriptException.class, () -> apply(methods, new ContainerMethods(), "getList", Map.of()));
+
+        assertThat(apply(methods, new ContainerMethods(), "getValue", List.of(1, "a")), one(is(ListValue.of(Int.of(1), Text.of("a")))));
+        assertThat(apply(methods, new ContainerMethods(), "getValue"), one(is(Absent.INSTANCE)));
+    }
+
+    @Test
+    public void testOptionalReturn() throws ScriptException {
+        var methods = GENERATOR.getMethods(OptionalReturn.class);
+        assertThat(apply(methods, new OptionalReturn(), "find", "x"), one(is("x")));
+        assertThat(apply(methods, new OptionalReturn(), "find").getResult(), nullValue());
+    }
+
+    @Test
+    public void testLanguageNames() {
+        var methods = GENERATOR.getMethods(LanguageNames.class);
+        assertThat(methods, contains(named("canonical")));
+        var method = methods.iterator().next();
+        assertThat(method.namesIn("js"), contains("jsName", "jsAlias"));
+        assertThat(method.namesIn("lua"), nullValue());
     }
 
     @Test
@@ -152,12 +181,6 @@ public class GeneratorTest {
 
         assertThat(apply(methods, new MainThread(), "go"),
             contramap(notNullValue(), "callback", MethodResult::getCallback));
-    }
-
-    @Test
-    public void testUnsafe() {
-        var methods = GENERATOR.getMethods(Unsafe.class);
-        assertThat(methods, contains(named("withUnsafe")));
     }
 
     @Test
@@ -310,31 +333,49 @@ public class GeneratorTest {
         }
     }
 
-    public static class TableMethods {
+    public static class ContainerMethods {
         @ScriptFunction
-        public final ScriptTable<?, ?> getTable(ScriptTable<?, ?> table) {
+        public final Map<?, ?> getTable(Map<?, ?> table) {
             return table;
         }
 
         @ScriptFunction
-        public final @Nullable ScriptTable<?, ?> optTable(Optional<ScriptTable<?, ?>> table) {
+        public final @Nullable Map<?, ?> optTable(Optional<Map<?, ?>> table) {
             return table.orElse(null);
+        }
+
+        @ScriptFunction
+        public final List<?> getList(List<?> list) {
+            return list;
+        }
+
+        @ScriptFunction
+        public final @Nullable List<?> optList(Optional<List<?>> list) {
+            return list.orElse(null);
+        }
+
+        @ScriptFunction
+        public final ScriptValue getValue(ScriptValue value) {
+            return value;
+        }
+    }
+
+    public static class OptionalReturn {
+        @ScriptFunction
+        public final Optional<String> find(Optional<String> value) {
+            return value;
+        }
+    }
+
+    public static class LanguageNames {
+        @ScriptFunction(names = @ScriptName(language = "js", value = { "jsName", "jsAlias" }))
+        public final void canonical() {
         }
     }
 
     public static class MainThread {
         @ScriptFunction(mainThread = true)
         public final void go() {
-        }
-    }
-
-    public static class Unsafe {
-        @ScriptFunction(unsafe = true)
-        public final void withUnsafe(ScriptTable<?, ?> table) {
-        }
-
-        @ScriptFunction(unsafe = true, mainThread = true)
-        public final void invalid(ScriptTable<?, ?> table) {
         }
     }
 

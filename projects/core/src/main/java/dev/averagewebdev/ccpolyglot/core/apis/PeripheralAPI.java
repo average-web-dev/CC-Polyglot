@@ -425,7 +425,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     /** {@code /dev} is the OS's (the root process): another program could spoof a device otherwise. */
     private void checkOs(String operation) throws ScriptException {
         if (environment.callingProcess() != Kernel.ROOT) {
-            throw new ScriptException("EPERM: operation not permitted, peripheral." + operation, Map.of("code", "EPERM"));
+            throw ScriptError.of(ScriptError.Kind.PERMISSION, "EPERM", "EPERM: operation not permitted, peripheral." + operation).exception();
         }
     }
 
@@ -509,13 +509,6 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
         var device = find(name);
         if (device == null) throw new ScriptException("No such device: " + name);
 
-        try {
-            return device.call(context, methodName, methodArgs).adjustError(1);
-        } catch (ScriptException e) {
-            // We increase the error level by one in order to shift the error level to where peripheral.call was
-            // invoked. It would be possible to do it in script code, but would add significantly more overhead.
-            if (e.getLevel() > 0) throw new FastScriptException(e.getMessage(), e.getLevel() + 1);
-            throw e;
-        }
+        return device.call(context, methodName, methodArgs);
     }
 }

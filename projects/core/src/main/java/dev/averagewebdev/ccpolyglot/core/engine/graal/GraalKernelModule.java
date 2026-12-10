@@ -7,7 +7,10 @@ package dev.averagewebdev.ccpolyglot.core.engine.graal;
 import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.KernelProcess;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
@@ -62,15 +65,15 @@ final class GraalKernelModule {
         methods.put("reap", (target, context, args) -> MethodResult.of(machine.reap(process)));
         methods.put("waitChild", (target, context, args) -> {
             var pipes = new HashSet<Integer>();
-            if (args.get(0) instanceof Map<?, ?> list) {
-                for (var value : list.values()) if (value instanceof Number number) pipes.add(number.intValue());
+            if (args.get(0) instanceof List<?> list) {
+                for (var value : list) if (value instanceof Number number) pipes.add(number.intValue());
             }
             return machine.waitChild(process, Set.copyOf(pipes));
         });
         methods.put("send", (target, context, args) -> {
             var raw = ((GraalBridge.GraalArguments) args).raw(1);
             var bridge = bridge(process);
-            machine.send(process, args.getInt(0), raw == null ? null : bridge.values.toJavaForClone(raw));
+            machine.send(process, args.getInt(0), bridge.values.toValue(raw, GraalValues.Mode.CLONE));
             return MethodResult.of();
         });
         methods.put("receive", (target, context, args) -> machine.receive(process));
@@ -184,7 +187,7 @@ final class GraalKernelModule {
     }
 
     private static ScriptException denied(String operation, String what) {
-        return new ScriptException("EPERM: operation not permitted, internal/kernel." + operation + " (" + what + ")", Map.of("code", "EPERM"));
+        return ScriptError.of(ScriptError.Kind.PERMISSION, "EPERM", "EPERM: operation not permitted, internal/kernel." + operation + " (" + what + ")").exception();
     }
 
     private static int controlled(Kernel kernel, GraalProcess caller, String operation, int pid) throws ScriptException {
@@ -196,14 +199,17 @@ final class GraalKernelModule {
         var value = args.get(index);
         if (value == null) return Signal.SIGTERM;
         var signal = value instanceof Number number ? Signal.ofNumber(number.intValue()) : Signal.ofName(value.toString());
-        if (signal == null) throw new ScriptException("Unknown signal: " + value, Map.of("code", "ERR_UNKNOWN_SIGNAL"));
+        if (signal == null) throw ScriptError.of(ScriptError.Kind.ARGUMENT_VALUE, "ERR_UNKNOWN_SIGNAL", "Unknown signal: " + value).exception();
         return signal;
     }
 
     private static List<String> strings(@Nullable Object value) {
         var out = new ArrayList<String>();
-        if (value instanceof Map<?, ?> list) {
-            for (var i = 1; list.containsKey((long) i); i++) out.add(String.valueOf(list.get((long) i)));
+        if (value instanceof List<?> list) {
+            for (var item : list) {
+                if (item == null) break;
+                out.add(String.valueOf(item));
+            }
         }
         return out;
     }
@@ -238,8 +244,8 @@ final class GraalKernelModule {
         if (!(options.get("program") instanceof String program)) throw new ScriptException("start: options.program must be a string");
         var environment = environment(options.get("env"), caller.environment());
         var raw = ((GraalBridge.GraalArguments) args).raw(1);
-        Object data = null;
-        if (raw != null && raw.hasMember("data")) data = bridge(caller).values.toJavaWithHandles(raw.getMember("data"));
+        ScriptValue data = Absent.INSTANCE;
+        if (raw != null && raw.hasMember("data")) data = bridge(caller).values.toValue(raw.getMember("data"), GraalValues.Mode.CLONE_WITH_HANDLES);
         var out = stream(machine, caller, raw, "stdout", caller.out);
         var err = stream(machine, caller, raw, "stderr", caller.err);
         machine.start(caller, pid, program, environment, data, out, err);
@@ -254,7 +260,7 @@ final class GraalKernelModule {
         if (!(args.get(0) instanceof Map<?, ?> options)) throw new ScriptException("spawn: expected an options object");
         if (!(options.get("program") instanceof String program)) throw new ScriptException("spawn: options.program must be a string");
         var argv = new ArrayList<String>();
-        if (options.get("argv") instanceof Map<?, ?>) {
+        if (options.get("argv") instanceof List<?>) {
             argv.addAll(strings(options.get("argv")));
         } else {
             argv.add(program);

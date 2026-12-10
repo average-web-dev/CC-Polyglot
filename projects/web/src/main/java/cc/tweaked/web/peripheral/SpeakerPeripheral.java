@@ -6,13 +6,13 @@ package cc.tweaked.web.peripheral;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptTable;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
 import org.jspecify.annotations.Nullable;
 import org.teavm.jso.webaudio.AudioContext;
 
+import java.util.List;
 import java.util.Optional;
 
 import static dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues.checkFinite;
@@ -64,11 +64,11 @@ public class SpeakerPeripheral implements TickablePeripheral {
         throw new ScriptException("Cannot play sounds outside of Minecraft");
     }
 
-    @ScriptFunction(unsafe = true)
-    public final boolean playAudio(ScriptTable<?, ?> audio, Optional<Double> volume) throws ScriptException {
+    @ScriptFunction
+    public final boolean playAudio(List<?> audio, Optional<Double> volume) throws ScriptException {
         checkFinite(1, volume.orElse(0.0));
 
-        var length = audio.length();
+        var length = audio.size();
         if (length <= 0) throw new ScriptException("Cannot play empty audio");
         if (length > 128 * 1024) throw new ScriptException("Audio data is too large");
 

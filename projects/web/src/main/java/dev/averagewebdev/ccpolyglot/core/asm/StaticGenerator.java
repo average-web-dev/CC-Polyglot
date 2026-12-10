@@ -10,6 +10,7 @@ import com.google.common.cache.LoadingCache;
 import com.google.common.primitives.Primitives;
 import com.google.common.reflect.TypeToken;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.ClassWriter;
@@ -105,15 +106,9 @@ public final class StaticGenerator<T> {
             }
         }
 
-        var annotation = method.getAnnotation(ScriptFunction.class);
-        if (annotation.unsafe() && annotation.mainThread()) {
-            System.err.printf("Lua Method %s cannot use unsafe and mainThread.\n", name);
-            return Optional.empty();
-        }
-
         try {
             var target = method.getDeclaringClass();
-            var bytes = generate(classPrefix + method.getDeclaringClass().getSimpleName() + "$" + method.getName(), target, method, annotation.unsafe());
+            var bytes = generate(classPrefix + method.getDeclaringClass().getSimpleName() + "$" + method.getName(), target, method);
             if (bytes == null) return Optional.empty();
 
             return Optional.of(createClass.apply(bytes).asSubclass(base));
@@ -124,7 +119,7 @@ public final class StaticGenerator<T> {
         }
     }
 
-    private byte @Nullable [] generate(String className, Class<?> target, Method targetMethod, boolean unsafe) {
+    private byte @Nullable [] generate(String className, Class<?> target, Method targetMethod) {
         var internalName = className.replace(".", "/");
 
         // Construct a public final class which extends Object and implements MethodInstance.Delegate
@@ -167,7 +162,7 @@ public final class StaticGenerator<T> {
 
             var argIndex = 0;
             for (var genericArg : targetMethod.getGenericParameterTypes()) {
-                var loadedArg = loadArg(mw, target, targetMethod, unsafe, genericArg, argIndex);
+                var loadedArg = loadArg(mw, target, targetMethod, genericArg, argIndex);
                 if (loadedArg == null) return null;
                 if (loadedArg) argIndex++;
             }
@@ -206,7 +201,7 @@ public final class StaticGenerator<T> {
         return cw.toByteArray();
     }
 
-    private @Nullable Boolean loadArg(MethodVisitor mw, Class<?> target, Method method, boolean unsafe, java.lang.reflect.Type genericArg, int argIndex) {
+    private @Nullable Boolean loadArg(MethodVisitor mw, Class<?> target, Method method, java.lang.reflect.Type genericArg, int argIndex) {
         if (genericArg == target) {
             mw.visitVarInsn(ALOAD, 1);
             mw.visitTypeInsn(CHECKCAST, Type.getInternalName(target));
@@ -252,7 +247,7 @@ public final class StaticGenerator<T> {
                 return true;
             }
 
-            var name = getLuaName(Primitives.unwrap(klass), unsafe);
+            var name = getLuaName(Primitives.unwrap(klass));
             if (name != null) {
                 mw.visitVarInsn(ALOAD, 2 + context.size());
                 loadInt(mw, argIndex);
@@ -270,7 +265,7 @@ public final class StaticGenerator<T> {
             return true;
         }
 
-        var name = arg == Object.class ? "" : getLuaName(arg, unsafe);
+        var name = arg == Object.class ? "" : getLuaName(arg);
         if (name != null) {
             if (Reflect.getRawType(method, genericArg, false) == null) return null;
 
@@ -286,7 +281,7 @@ public final class StaticGenerator<T> {
     }
 
     @Nullable
-    private static String getLuaName(Class<?> klass, boolean unsafe) {
+    private static String getLuaName(Class<?> klass) {
         if (klass.isPrimitive()) {
             if (klass == int.class) return "Int";
             if (klass == boolean.class) return "Boolean";
@@ -296,7 +291,8 @@ public final class StaticGenerator<T> {
             if (klass == Map.class) return "Table";
             if (klass == String.class) return "String";
             if (klass == ByteBuffer.class) return "Bytes";
-            if (klass == ScriptTable.class && unsafe) return "TableUnsafe";
+            if (klass == List.class) return "List";
+            if (klass == ScriptValue.class) return "Value";
         }
 
         return null;

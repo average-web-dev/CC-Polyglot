@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -72,9 +73,9 @@ public final class PipeHandle {
      *
      * @return The text ({@code ""} if nothing is buffered), or {@code undefined} at end of input.
      */
-    @ScriptFunction(undefinedIfNull = true)
-    public @Nullable String tryRead() {
-        return pipe.read().data();
+    @ScriptFunction
+    public Optional<String> tryRead() {
+        return Optional.ofNullable(pipe.read().data());
     }
 
     /**

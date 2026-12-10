@@ -7,6 +7,8 @@ package dev.averagewebdev.ccpolyglot.core.asm;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
+
 final class ResultHelpers {
     private ResultHelpers() {
     }
@@ -23,9 +25,9 @@ final class ResultHelpers {
         return result;
     }
 
-    /** A {@code null} return as no result ({@code undefined} in JS), for {@code @ScriptFunction(undefinedIfNull = true)}. */
-    static MethodResult undefinedIfNull(@Nullable Object value) {
-        return value == null ? MethodResult.of() : MethodResult.of(value);
+    /** An {@link Optional} return: empty is no result (as {@code void}), else its value. */
+    static MethodResult ofOptional(@Nullable Optional<?> value) {
+        return value == null || value.isEmpty() ? MethodResult.of() : MethodResult.of(value.get());
     }
 
     static RuntimeException throwUnchecked(Throwable t) {

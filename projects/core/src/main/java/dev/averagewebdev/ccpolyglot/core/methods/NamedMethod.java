@@ -10,6 +10,9 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * A method generated from a {@link ScriptFunction}.
  *
@@ -19,7 +22,28 @@ import org.jspecify.annotations.Nullable;
  *                    {@linkplain MethodResult#of(Object...) basic result}.
  * @param genericType The peripheral type of this method. This is only set if this is a method on a
  *                    {@link GenericPeripheral}.
+ * @param languages   The method's names in particular languages ({@link ScriptFunction#names()}), by language id,
+ *                    which replace {@link #name()} and the other aliases there.
  * @param <T>         The type of method, either a {@link ApiMethod} or {@link PeripheralMethod}.
  */
-public record NamedMethod<T>(String name, T method, boolean nonYielding, @Nullable PeripheralType genericType) {
+public record NamedMethod<T>(
+    String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages
+) {
+    public NamedMethod {
+        languages = Map.copyOf(languages);
+    }
+
+    public NamedMethod(String name, T method, boolean nonYielding, @Nullable PeripheralType genericType) {
+        this(name, method, nonYielding, genericType, Map.of());
+    }
+
+    /**
+     * The names of this method in {@code language}, or {@code null} if it uses the canonical name and aliases there.
+     *
+     * @param language The language id.
+     * @return The names, or {@code null}.
+     */
+    public @Nullable List<String> namesIn(String language) {
+        return languages.get(language);
+    }
 }

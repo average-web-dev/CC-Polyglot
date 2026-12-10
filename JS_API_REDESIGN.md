@@ -242,7 +242,8 @@ unchanged, and `emit` returns whether there were any. Details:
   block (`turtle.dig()`, `sleep`, …), which blocks the caller. An error they throw is thrown from `emit` (remaining
   listeners are skipped, as in Node).
 - **Listeners of other processes** (another program) get a structured clone of the arguments, made once per process
-  before any listener runs (an uncloneable value throws `DataCloneError` at the emitter). They run later, as a task of
+  before any listener runs (an uncloneable value throws `DataCloneError` at the emitter). The clone is plain data, a
+  tree: a cycle cannot be cloned, a value reached twice arrives as two copies, `undefined` in an array as `null`. They run later, as a task of
   their own process; an error there fails that process instead of the caller.
 - `require('system/promises').emit(...)` does the same and returns a settled `Promise<boolean>`.
 - Java code queues native events on the computer (`queueEvent(record)`); there is no synchronous delivery from Java.

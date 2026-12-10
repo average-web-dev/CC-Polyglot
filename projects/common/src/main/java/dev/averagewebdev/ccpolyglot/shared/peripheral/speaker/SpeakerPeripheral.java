@@ -11,7 +11,6 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.Result;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccpolyglot.api.scripting.ObjectTable;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
@@ -38,7 +37,6 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -347,10 +345,14 @@ public abstract class SpeakerPeripheral implements IPeripheral {
             var start = bytes.position();
             length = bytes.remaining();
             samples = i -> bytes.get(start + i - 1);
-        } else if (audio instanceof Map<?, ?> map) {
-            var table = new ObjectTable(map);
-            length = table.length();
-            samples = table::getInt;
+        } else if (audio instanceof List<?> list) {
+            length = list.size();
+            samples = i -> {
+                if (!(list.get(i - 1) instanceof Number number)) {
+                    throw ScriptValues.badItem(i - 1, "number", ScriptValues.getType(list.get(i - 1)));
+                }
+                return number.intValue();
+            };
         } else {
             throw ScriptValues.badArgument(0, "Int8Array or array", ScriptValues.getType(audio));
         }

@@ -6,7 +6,12 @@ package dev.averagewebdev.ccpolyglot.api.scripting;
 
 import org.jspecify.annotations.Nullable;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
+
 import java.nio.ByteBuffer;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -49,20 +54,14 @@ public final class ScriptValues {
     }
 
     /**
-     * Get a string representation of the given value's type.
+     * Get the neutral name of the given value's type.
      *
      * @param value The value whose type we are trying to compute.
-     * @return A short name of the given value's type, such as {@code "string"} or {@code "object"}. This
-     * follows JS's {@code typeof}, except that {@code null} is {@code "null"}.
+     * @return The type's neutral name ({@link ScriptValue.Type#displayName()}), such as {@code "string"},
+     * {@code "list"} or {@code "nothing"}.
      */
     public static String getType(@Nullable Object value) {
-        if (value == null) return "null";
-        if (value instanceof String) return "string";
-        if (value instanceof Boolean) return "boolean";
-        if (value instanceof Number) return "number";
-        if (value instanceof Map) return "object";
-        if (value instanceof ByteBuffer || value instanceof byte[]) return "Uint8Array";
-        return "object";
+        return ScriptValue.typeOf(value).displayName();
     }
 
     /**
@@ -78,7 +77,8 @@ public final class ScriptValues {
     }
 
     /**
-     * Construct a "bad argument" exception, from an expected and actual type.
+     * Construct a "bad argument" exception (kind {@link ScriptError.Kind#ARGUMENT_TYPE}), from an expected and actual
+     * type. Its fields are {@code argument} (the index, from 0), {@code expected} and {@code actual}.
      *
      * @param index    The argument number, starting from 0.
      * @param expected The expected type for this argument.
@@ -86,31 +86,42 @@ public final class ScriptValues {
      * @return The constructed exception, which should be thrown immediately.
      */
     public static ScriptException badArgument(int index, String expected, String actual) {
-        return new ScriptException("bad argument #" + (index + 1) + " (" + expected + " expected, got " + actual + ")");
+        return typeError("bad argument #" + (index + 1) + " (" + expected + " expected, got " + actual + ")",
+            "argument", Int.of(index), expected, actual);
     }
 
     /**
-     * Construct a table item exception, from an expected and actual type.
+     * Construct an exception for a list item of the wrong type (kind {@link ScriptError.Kind#ARGUMENT_TYPE}).
      *
-     * @param index    The index into the table, starting from 1.
-     * @param expected The expected type for this table item.
-     * @param actual   The provided type for this table item.
+     * @param index    The index in the list, starting from 0.
+     * @param expected The expected type for this item.
+     * @param actual   The provided type for this item.
      * @return The constructed exception, which should be thrown immediately.
      */
-    public static ScriptException badTableItem(int index, String expected, String actual) {
-        return new ScriptException("bad item #" + index + " (" + expected + " expected, got " + actual + ")");
+    public static ScriptException badItem(int index, String expected, String actual) {
+        return typeError("bad item #" + index + " (" + expected + " expected, got " + actual + ")",
+            "item", Int.of(index), expected, actual);
     }
 
     /**
-     * Construct a field exception, from an expected and actual type.
+     * Construct a field exception (kind {@link ScriptError.Kind#ARGUMENT_TYPE}), from an expected and actual type.
      *
      * @param key      The name of the field.
-     * @param expected The expected type for this table item.
-     * @param actual   The provided type for this table item.
+     * @param expected The expected type for this field.
+     * @param actual   The provided type for this field.
      * @return The constructed exception, which should be thrown immediately.
      */
     public static ScriptException badField(String key, String expected, String actual) {
-        return new ScriptException("bad field '" + key + "' (" + expected + " expected, got " + actual + ")");
+        return typeError("bad field '" + key + "' (" + expected + " expected, got " + actual + ")",
+            "field", Text.of(key), expected, actual);
+    }
+
+    private static ScriptException typeError(String message, String where, ScriptValue position, String expected, String actual) {
+        var fields = new LinkedHashMap<String, ScriptValue>();
+        fields.put(where, position);
+        fields.put("expected", Text.of(expected));
+        fields.put("actual", Text.of(actual));
+        return new ScriptException(new ScriptError(ScriptError.Kind.ARGUMENT_TYPE, null, message, fields));
     }
 
     /**
@@ -139,16 +150,6 @@ public final class ScriptValues {
         return value;
     }
 
-    static double checkFiniteIndex(int index, double value) throws ScriptException {
-        if (!Double.isFinite(value)) throw badTableItem(index, "number", getNumericType(value));
-        return value;
-    }
-
-    static double checkFiniteField(String key, double value) throws ScriptException {
-        if (!Double.isFinite(value)) throw badField(key, "number", getNumericType(value));
-        return value;
-    }
-
     /**
      * Ensure a string is a valid enum value.
      *
@@ -164,6 +165,7 @@ public final class ScriptValues {
             if (possibility.name().equalsIgnoreCase(value)) return possibility;
         }
 
-        throw new ScriptException("bad argument #" + (index + 1) + " (unknown option " + value + ")");
+        throw new ScriptException(new ScriptError(ScriptError.Kind.ARGUMENT_VALUE, null,
+            "bad argument #" + (index + 1) + " (unknown option " + value + ")", Map.of("argument", Int.of(index))));
     }
 }
