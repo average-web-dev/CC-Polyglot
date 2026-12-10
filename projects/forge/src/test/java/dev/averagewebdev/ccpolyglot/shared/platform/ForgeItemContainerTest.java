@@ -4,11 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.shared.platform;
 
+import dev.averagewebdev.ccpolyglot.test.WithLoadingModList;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import dev.averagewebdev.ccpolyglot.test.shared.platform.ItemContainerContract;
 import net.minecraft.world.Container;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 
+@WithLoadingModList
 @WithMinecraft
 public class ForgeItemContainerTest implements ItemContainerContract {
     @Override
