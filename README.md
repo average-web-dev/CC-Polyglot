@@ -67,8 +67,8 @@ Mods written against CC: Tweaked will not work unchanged; a compatibility layer 
 
 We bundle the API sources with the jar, so documentation should be easily viewable within your editor.
 
-[issues]: https://github.com/average-web-dev/CC-Rhino/issues "CC: Polyglot issues"
-[compat]: https://github.com/average-web-dev/CC-Rhino/issues/33 "Compatibility layer for CC: Tweaked addons"
+[issues]: https://github.com/average-web-dev/CC-Polyglot/issues "CC: Polyglot issues"
+[compat]: https://github.com/average-web-dev/CC-Polyglot/issues/33 "Compatibility layer for CC: Tweaked addons"
 [cc-tweaked]: https://github.com/cc-tweaked/CC-Tweaked "CC: Tweaked on GitHub"
 [computercraft]: https://github.com/dan200/ComputerCraft "ComputerCraft on GitHub"
 [Minecraft Forge]: https://files.minecraftforge.net/ "Download Minecraft Forge."

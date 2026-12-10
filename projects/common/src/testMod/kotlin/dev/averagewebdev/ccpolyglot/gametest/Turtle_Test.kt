@@ -113,7 +113,7 @@ class Turtle_Test {
      * Checks turtles place blocks as if looking the way they were asked to (any direction, like a player), and report
      * which way they face.
      *
-     * @see [#55](https://github.com/average-web-dev/CC-Rhino/issues/55)
+     * @see [#55](https://github.com/average-web-dev/CC-Polyglot/issues/55)
      */
     @GameTest
     fun Place_looking(helper: GameTestHelper) = helper.sequence {
@@ -135,7 +135,7 @@ class Turtle_Test {
      * A turtle knows which way it faces only with a compass or a wireless modem equipped: without one, getFacing throws
      * `ERR_NO_COMPASS`; with a wireless modem it works and follows the turtle's turns.
      *
-     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     * @see [#93](https://github.com/average-web-dev/CC-Polyglot/issues/93)
      */
     @GameTest
     fun Facing_needs_compass(helper: GameTestHelper) = helper.sequence {
@@ -157,7 +157,7 @@ class Turtle_Test {
      * A compass on a turtle points horizontally towards the world spawn, a lodestone compass straight at its lodestone,
      * and nowhere once the lodestone is gone (the compass then forgets it, as in an inventory).
      *
-     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     * @see [#93](https://github.com/average-web-dev/CC-Polyglot/issues/93)
      */
     @GameTest
     fun Compass_target(helper: GameTestHelper) = helper.sequence {
@@ -497,7 +497,7 @@ class Turtle_Test {
      * With `turtle.tool_durability = always`, digging with a built-in tool (no `consumeDurability` of its own) wears
      * it, and the wear shows in the item details scripts get from `getEquippedLeft`.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest(batch = "turtle_tool_durability_dig")
     fun Dig_config_consume_durability(helper: GameTestHelper) = helper.sequence {
@@ -521,7 +521,7 @@ class Turtle_Test {
     /**
      * With `turtle.tool_durability = never` (the default), digging leaves a built-in tool untouched.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest
     fun Dig_config_never(helper: GameTestHelper) = helper.sequence {
@@ -535,7 +535,7 @@ class Turtle_Test {
     /**
      * A tool upgrade's own `consumeDurability` (here `never`) wins over `turtle.tool_durability`.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest(batch = "turtle_tool_durability_datapack")
     fun Dig_config_datapack_wins(helper: GameTestHelper) = helper.sequence {
@@ -551,7 +551,7 @@ class Turtle_Test {
      * With `turtle.tool_durability = always`, a tool that breaks while digging is removed from the turtle, the
      * computer gets `turtle_tool_broken`, and the next dig fails.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest(batch = "turtle_tool_durability_breaks")
     fun Dig_config_breaks_tool(helper: GameTestHelper) = helper.sequence {
@@ -577,7 +577,7 @@ class Turtle_Test {
     /**
      * With `turtle.tool_durability = always`, attacking wears a sword.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest(batch = "turtle_tool_durability_attack")
     fun Attack_config_consume_durability(helper: GameTestHelper) = helper.sequence {
@@ -594,7 +594,7 @@ class Turtle_Test {
     /**
      * With `turtle.tool_durability = always`, a worn tool can be equipped and keeps its damage.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest(batch = "turtle_tool_durability_equip")
     fun Equip_config_damaged(helper: GameTestHelper) = helper.sequence {
@@ -610,7 +610,7 @@ class Turtle_Test {
     /**
      * With `turtle.tool_durability = never` (the default), a worn tool cannot be equipped, as before.
      *
-     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     * @see [average-web-dev/CC-Polyglot#80](https://github.com/average-web-dev/CC-Polyglot/issues/80)
      */
     @GameTest
     fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
@@ -993,7 +993,7 @@ class Turtle_Test {
     /**
      * A JS program's `turtle.forward()` suspends until the standard `task_complete` event, and returns a `Result`.
      *
-     * @see [average-web-dev/CC-Rhino#15](https://github.com/average-web-dev/CC-Rhino/issues/15)
+     * @see [average-web-dev/CC-Polyglot#15](https://github.com/average-web-dev/CC-Polyglot/issues/15)
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Move_task_complete(helper: GameTestHelper) = helper.sequence {
@@ -1009,7 +1009,7 @@ class Turtle_Test {
      * the blocking and the promise style, and the blocking form throws a clear error inside async code without running
      * (the turtle ends where [Move_task_complete] leaves it).
      *
-     * @see [average-web-dev/CC-Rhino#35](https://github.com/average-web-dev/CC-Rhino/issues/35)
+     * @see [average-web-dev/CC-Polyglot#35](https://github.com/average-web-dev/CC-Polyglot/issues/35)
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Move_promises(helper: GameTestHelper) = helper.sequence {
@@ -1132,7 +1132,7 @@ class Turtle_Test {
     /**
      * `turtle.transferEnergy` is capped by [Config.turtleMaxDischargeRate].
      *
-     * @see [average-web-dev/CC-Rhino#21](https://github.com/average-web-dev/CC-Rhino/issues/21)
+     * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
      */
     @GameTest(batch = "turtle_energy_discharge_cap")
     fun Energy_transfer_caps(helper: GameTestHelper) = helper.sequence {
@@ -1155,7 +1155,7 @@ class Turtle_Test {
     /**
      * `turtle.absorbEnergy` is capped by [Config.turtleMaxChargeRate].
      *
-     * @see [average-web-dev/CC-Rhino#21](https://github.com/average-web-dev/CC-Rhino/issues/21)
+     * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
      */
     @GameTest(batch = "turtle_energy_charge_cap")
     fun Energy_absorb_caps(helper: GameTestHelper) = helper.sequence {
@@ -1179,7 +1179,7 @@ class Turtle_Test {
      * When turtles don't need fuel, they never exchange energy with their neighbours, as their energy is never
      * consumed.
      *
-     * @see [average-web-dev/CC-Rhino#21](https://github.com/average-web-dev/CC-Rhino/issues/21)
+     * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
      */
     @GameTest(batch = "turtle_energy_no_fuel")
     fun Energy_no_fuel(helper: GameTestHelper) = helper.sequence {

@@ -31,7 +31,7 @@ In order to build CC: Polyglot, you'll need to download the source code and then
 
  - Download CC: Polyglot's source code:
    ```
-   git clone https://github.com/average-web-dev/CC-Rhino.git
+   git clone https://github.com/average-web-dev/CC-Polyglot.git
    cd CC-Polyglot
    ```
 
@@ -101,8 +101,8 @@ The documentation website inherited from CC: Tweaked (`./gradlew docWebsite`) is
 for the Lua API ([#17][docs-issue]). For now, the JavaScript API is documented in the javadoc of the Java API classes
 (which also generates the TypeScript type definitions) and in the `JS_*.md` documents above.
 
-[new-issue]: https://github.com/average-web-dev/CC-Rhino/issues/new/choose "Create a new issue"
-[docs-issue]: https://github.com/average-web-dev/CC-Rhino/issues/17 "Re-enable the docs website"
+[new-issue]: https://github.com/average-web-dev/CC-Polyglot/issues/new/choose "Create a new issue"
+[docs-issue]: https://github.com/average-web-dev/CC-Polyglot/issues/17 "Re-enable the docs website"
 [Adoptium]: https://adoptium.net/temurin/releases?version=25 "Download OpenJDK 25"
 [mc-test]: https://www.youtube.com/watch?v=vXaWOJTCYNg
 [node]: https://nodejs.org/en/ "Node.js"

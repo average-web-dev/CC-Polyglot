@@ -7,9 +7,9 @@
     "license": "ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)",
     "icon": "pack.png",
     "contact": {
-        "homepage": "https://github.com/average-web-dev/CC-Rhino",
-        "sources": "https://github.com/average-web-dev/CC-Rhino",
-        "issues": "https://github.com/average-web-dev/CC-Rhino/issues"
+        "homepage": "https://github.com/average-web-dev/CC-Polyglot",
+        "sources": "https://github.com/average-web-dev/CC-Polyglot",
+        "issues": "https://github.com/average-web-dev/CC-Polyglot/issues"
     },
     "authors": [
         "Daniel Ratcliffe",
