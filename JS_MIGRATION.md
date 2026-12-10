@@ -684,6 +684,10 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
     a process without modules 0.56 → 0.53 ms, with the ROM modules 3.18 → 2.96 ms (GraalJS's cache 2.92 → 2.94 ms),
     a host call 0.90 → 0.85 µs sync, 4.80 → 4.55 µs awaited, `system.emit` to another process 34.7 → 32.8 µs
     (small object) and 422 → 427 µs (1 KiB), 354 → 351 KiB per live process. Not worse.
+  - The benchmark's `internal/screen` was an empty module, so `process`, `internal/tty` and `config` failed to load
+    ("getConsole is not a function") and the ROM-module rows measured less than they say. With a screen whose
+    consoles are virtual TTYs every module loads: with the ROM modules 3.40 ms (GraalJS's cache 3.36 ms), 383 KiB per
+    live process; `process` 2.84 ms, `internal/tty` 2.33 ms, `config` 2.62 ms on their own.
 - Risks: the eager conversion changes when arguments are read (a main-thread call already escapes them today);
   `GraalJSSandboxTest`'s "conversion ignores what scripts patch" must stay green.
 - Accept: all tests green; only `lang.js` and `core.host.truffle` import `org.graalvm`; `.d.ts` unchanged.

@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.CodecAPI;
+import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
@@ -19,6 +20,7 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
+import dev.averagewebdev.ccpolyglot.core.tty.Tty;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -98,6 +100,24 @@ class GraalJSStartBenchmark {
         };
     }
 
+    /** {@code internal/screen} as {@code internal/tty} needs it: a console is a virtual TTY. */
+    public static final class Screen implements IComputerAPI {
+        @Override
+        public String[] getNames() {
+            return new String[]{ "internal/screen" };
+        }
+
+        @ScriptFunction
+        public TtyHandle getConsole(int index) {
+            return new TtyHandle(event -> {
+            }, new Tty(51, 19), false);
+        }
+
+        @ScriptFunction
+        public void activate() {
+        }
+    }
+
     private static HostMachine boot(Probe probe, String bios, String program) throws Exception {
         return boot(probe, bios, program, Map.of());
     }
@@ -126,7 +146,7 @@ class GraalJSStartBenchmark {
                 public void refresh() {
                 }
             }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), empty("internal/pty"),
-                empty("internal/parallel"), empty("internal/async"), empty("internal/screen")), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
+                empty("internal/parallel"), empty("internal/async"), new Screen()), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
             }, timers, kernel);
         var machine = new HostMachine(environment, bios);
         kernel.boot(machine);
