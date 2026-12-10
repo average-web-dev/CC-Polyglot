@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine;
+package dev.averagewebdev.ccpolyglot.core.machine;
 
 import java.io.Serial;
 

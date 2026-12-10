@@ -57,7 +57,7 @@ public enum Signal {
         return action;
     }
 
-    /** Whether a process can listen to it ({@code process.on}): all but {@code SIGKILL} and {@code SIGSTOP}. */
+    /** Whether a process can listen to it ({@link Kernel#catchSignal}): all but {@code SIGKILL} and {@code SIGSTOP}. */
     public boolean catchable() {
         return this != SIGKILL && this != SIGSTOP;
     }

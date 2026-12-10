@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine;
+package dev.averagewebdev.ccpolyglot.core.machine;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
@@ -30,12 +30,12 @@ import java.util.function.Predicate;
  * @param fileSystem   The computer's filesystem, used by {@code require()} to load modules. May be null in tests.
  * @param scheduleTick Called by the machine when it has internal pending work (microtasks, setImmediate) that must
  *                     run even if no CC event arrives. The implementation should enqueue a synthetic tick event so
- *                     the machine's {@code handleEvent} is called again soon. No-op for non-JS runtimes.
- * @param timers       The computer's game-tick timers, used by the JS timers ({@code setTimeout} &amp; co.).
+ *                     the machine's {@code handleEvent} is called again soon. No-op for machines without such work.
+ * @param timers       The computer's game-tick timers, used by the runtimes' timers.
  * @param kernel       The computer's kernel, which owns the process model (Phase 18.1): the machine hosts its processes
  *                     and routes input through it.
  * @param events       The events the computer has queued behind the one being handled. A machine whose processes run
- *                     on threads of their own (GraalJS) takes them all at once: each of its slices may produce several
+ *                     on threads of their own takes them all at once: each of its slices may produce several
  *                     events, so handling one per slice would overflow the computer's bounded queue and lose events.
  * @see IMachine.Factory
  */

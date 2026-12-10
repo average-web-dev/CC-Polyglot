@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine;
+package dev.averagewebdev.ccpolyglot.core.machine;
 
+import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import org.jspecify.annotations.Nullable;
@@ -12,13 +13,12 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * The engine's host of one computer: it boots the bios as the root process and delivers events to the computer's
+ * The host of one computer's processes: it boots the bios as the root process and delivers events to the computer's
  * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
  * {@link ProcessRuntime} per process (Phase 18.1).
  * <p>
- * The implementation is {@code GraalJSMachine} (GraalJS, Phase 18.2: a context and a virtual thread per process);
- * tests use simpler machines that run on the caller's thread. The engine is chosen by
- * {@link MachineEngines#selected()}.
+ * The implementation runs each process on a thread of its own; tests use simpler machines that run on the caller's
+ * thread. The factory is chosen by {@link MachineEngines#selected()} (until the boot target replaces it, 19.6).
  */
 public interface IMachine {
     /**
@@ -49,7 +49,7 @@ public interface IMachine {
 
     /**
      * Whether the machine runs its processes on threads of its own, each taking the computer's
-     * {@link dev.averagewebdev.ccpolyglot.core.kernel.CpuPermit} itself (GraalJS). Otherwise the whole computer runs on the
+     * {@link dev.averagewebdev.ccpolyglot.core.kernel.CpuPermit} itself. Otherwise the whole computer runs on the
      * caller's thread in {@link #handleEvent}, and the kernel holds the permit for it as the root process (the test
      * machines).
      */

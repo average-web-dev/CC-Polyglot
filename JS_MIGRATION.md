@@ -352,7 +352,7 @@ What the plan assumed, compared with the code (assuming 18.7 a–e remove Rhino 
 
 | Plan item | State | What Phase 19 still does |
 |---|---|---|
-| Kernel language-free (layer 1) | `core.kernel` imports no engine or polyglot type, but `Kernel` imports `core.engine.IMachine` / `MachineEnvironment` / `MachineResult`, `Watchdog` imports `core.computer.TimeoutState`, and the Javadoc speaks of JS | 19.1 moves the machine interfaces to a neutral package and cleans the Javadoc |
+| Kernel language-free (layer 1) | `core.kernel` imports no engine or polyglot type, but `Kernel` imports `core.engine.IMachine` / `MachineEnvironment` / `MachineResult`, `Watchdog` imports `core.computer.TimeoutState`, and the Javadoc speaks of JS | 19.1 moves the machine interfaces to a neutral package and cleans the Javadoc (done: `core.machine`) |
 | One `internal/kernel` | After 18.7c only `GraalKernelModule` is left; it takes raw `IArguments` and reads options as polyglot `Value`s | 19.4 makes it a declared, neutral API (`KernelAPI` in `core.apis`) |
 | Cross-process copies | GraalJS copies through Java (`GraalValues.toJava(…, clone)` → `JSTable` / `ArrayTable`) | 19.5 switches to `ScriptValue` (immutable, so shared instead of copied per process) |
 | `ProcessRuntime` (layer 2) | `terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`. Start is `internal/kernel.start(pid, { program: '/rom/lang/js/os/process.js', env, data })`: the ROM picks the JS launcher and passes stream descriptors in JS-shaped `data`; the exit code comes from the ROM's `exit(pid)`; limits are GraalJS context options (`GraalEngine`) | 19.1 declares start / exit / limits; 19.5 moves the stdio descriptors into the kernel's spawn request |
@@ -427,24 +427,41 @@ step touches; nothing else may be in flight while they run.
 
 ### 19.1 — Contracts and boundaries
 
-- [ ] **Neutral packages.** `IMachine`, `MachineEnvironment`, `MachineResult`, `MachineException`, `MachineTimers`
-  leave `core.engine` for `core.machine`; the kernel's Javadoc stops speaking of JS. `core.host` is created for 19.2.
-- [ ] **The runtime contract.** `LanguageRuntime` (one per language and computer): `newGuest(HostProcess)` (19.2),
-  `start(StartRequest)` → `ProcessRuntime`. `StartRequest`: pid, program path, argv, cwd, environment, stdio
-  (`Stdio`: a TTY id, a pipe end, a file with its mode, or none), opaque `data` (a `ScriptValue`) and the
-  `ResourceLimits` (from `CoreConfig`). `ProcessRuntime` gains nothing for the exit code: the runtime reports it to the
-  kernel (`Kernel.exited(pid, code)`), which replaces the ROM's `exit(pid)` in 19.5.
-- [ ] **The provider and the registry.** `LanguageProvider` (`ServiceLoader`): `id()`, `extensions()`,
-  `interpreterNames()` (for the shebang), `create(MachineEnvironment)`. `LanguageRegistry.resolve(path, firstLine)`
-  follows D7; explicit registrations are kept per computer (`register(path, id)`). The JS provider (`lang.js`,
-  id `js`, extensions `.js` `.mjs` `.cjs`, names `js` `node`) is the only one.
-- [ ] **The architecture test** (`ArchitectureTest`, ASM over the compiled classes of `:core` and `:common`):
-  `core.kernel`, `core.machine`, `core.host` (except `core.host.truffle`) and `core.apis` import no `org.graalvm`,
-  no `core.engine`, no `lang.*`; `core.host.truffle` imports no `lang.*`; no `lang.<a>` imports a `lang.<b>`. Known
-  violations sit in an allow-list in the test, which must be empty at the end of 19.5.
-- Risks: small; the allow-list must not grow.
-- Accept: the architecture test green (with the allow-list), the registry unit-tested (extension, shebang forms,
-  shebang over extension, explicit registration, fallback), no behaviour change.
+Done 2026-12-10 (the user took every recommendation of the session's nine questions).
+- [x] **Neutral packages.** `IMachine`, `MachineEnvironment`, `MachineResult`, `MachineException`, `MachineTimers`
+  left `core.engine` for `core.machine`; the Javadoc of the kernel and of `core.machine` no longer speaks of JS.
+  `core.host` exists (only its `package-info`) for 19.2. `ProcessRuntime` stays in `core.kernel` (the kernel's side
+  of the contract).
+- [x] **The runtime contract** (`core.machine`). `LanguageRuntime` (one per language and computer):
+  `start(StartRequest)` → `ProcessRuntime`; `newGuest(HostProcess)` comes with 19.2. `StartRequest`: pid, program
+  path, argv, cwd, environment, `stdin` / `stdout` / `stderr` (`Stdio`, sealed: `Tty(id)`, `Pipe(id)` — the end
+  follows from the stream —, `File(path, READ | WRITE | APPEND, maxSize?)`, `None`), opaque `data` (a plain
+  `Object` until 19.3a makes it a `ScriptValue`) and the `ResourceLimits` (`fromConfig()`: string length, buffer
+  size, processes, pipe capacity). The exit code: `Kernel.exited(pid, code, signal)` records it on the process
+  (`KernelProcess.exitCode()` / `exitSignal()`) and does what `exit(pid)` did; the machine calls it when a process
+  ends. `exit(pid)` stays for the ROM's failed start until 19.5.
+- [x] **The provider and the registry** (`core.machine`). `LanguageProvider` (`ServiceLoader`, loaded with its own
+  class loader by `LanguageProviders.installed()`): `id()`, `extensions()`, `interpreterNames()`,
+  `create(MachineEnvironment)`; duplicate or malformed ids, extensions and names fail. `LanguageRegistry` per
+  computer (`Kernel.languages()`, made on first use; main language `js` until 19.6): `register(path, id)` /
+  `unregister`, `resolve(path, firstLine)` by D7. Shebang forms: `#!/usr/bin/env [-opts] <name>`, `#!<name>`,
+  `#!/rom/lang/<id>/bin/<name>` (the name if known, else `<id>`); spaces after `#!` and a trailing `\r` are fine; a
+  shebang naming nothing known is ignored (19.5 may make it `ENOEXEC`); extensions are case-sensitive, a leading dot
+  starts none. The JS provider `lang.js.JsProvider` (id `js`, `.js` `.mjs` `.cjs`, names `js` `node`; in core's
+  `META-INF/services`, which the Forge jar now keeps) is the only one; its runtime's `start` throws until 19.5, as
+  nothing calls it yet. Tests: `LanguageRegistryTest`; gametest `graaljs_test.languages` (the mod loader finds
+  the provider).
+- [x] **The architecture test** (`ArchitectureTest` in `:common`'s tests, ASM over the class files of `:core` and
+  `:common`, every type a class file names; nested classes count as their top-level class): `core.kernel`,
+  `core.machine`, `core.host` (except `core.host.truffle`) and `core.apis` use no `org.graalvm`, no `core.engine`,
+  no `lang.*`; `core.host.truffle` uses no `lang.*`; no `lang.<a>` uses a `lang.<b>`. The allow-list (exact
+  `"<class> -> <class>"` pairs) fails on a new violation and on a stale entry. It starts with one entry,
+  `core.apis.SystemAPI -> core.engine.MachineEngines` (the engine choice, 19.6). Inlined constants are not seen:
+  `core.machine.IMachine` and `core.apis.IAPIEnvironment` read `MachineEngines` constants (19.6 too). It must be
+  empty at the end of 19.5.
+- Accept: met — the architecture test green with that allow-list, the registry unit-tested (extension, shebang forms,
+  shebang over extension, explicit registration, fallback), no behaviour change; `assemble`, `:core:test`,
+  `:common:test`, `runGametest` and `runGametestWithCCTweaked` green.
 
 ### 19.2 — Shared engine host
 

@@ -4,8 +4,9 @@
 
 package dev.averagewebdev.ccpolyglot.core.kernel;
 
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineResult;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageRegistry;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -20,22 +21,22 @@ import java.util.function.IntSupplier;
 /**
  * The kernel of one computer (Phase 18.1): it owns the process model — the process table, sessions and process
  * groups, the controlling TTYs and their foreground group, signals and their default actions, Ctrl+C / Ctrl+Z — and
- * decides; the engine delivers through each process's {@link ProcessRuntime}.
+ * decides; the language runtimes deliver through each process's {@link ProcessRuntime}.
  * <p>
- * The executor drives the kernel ({@link #handleEvent}, {@link #close}), which wraps the engine's
- * {@linkplain IMachine host} of the computer. The engine reaches the kernel through
- * {@link dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment#kernel()}; ROM library code through the native module
- * {@code internal/kernel}.
+ * The executor drives the kernel ({@link #handleEvent}, {@link #close}), which wraps the
+ * {@linkplain IMachine host} of the computer. The host reaches the kernel through
+ * {@link dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment#kernel()}; programs through a native API of their
+ * runtime.
  * <p>
  * A machine may run every process on the thread that runs the computer, inside its execution, so a runtime can act at
  * once; or give each process a thread of its own ({@link IMachine#ownsThreads()}). Then the processes call the kernel
  * from their own threads, the computer thread routes input and the watchdog reads the table from a thread of its own:
  * every method that reads or changes
- * the process model is {@code synchronized} (the kernel's lock). The lock is taken before any lock of the engine, and a
+ * the process model is {@code synchronized} (the kernel's lock). The lock is taken before any lock of the machine, and a
  * {@link ProcessRuntime} only records what to do and wakes threads, so it never waits under it.
  */
 public final class Kernel {
-    /** The root process: the bios and the OS. It cannot be signalled. */
+    /** The root process: the init of the OS. It cannot be signalled. */
     public static final int ROOT = 0;
 
     /** The event of Ctrl+C / the terminate button (its argument: the TTY id; 0 = the visible console). */
@@ -92,6 +93,7 @@ public final class Kernel {
     private final List<ProcessWatcher> watchers = new CopyOnWriteArrayList<>();
     private @Nullable IMachine machine;
     private IntSupplier caller = () -> ROOT;
+    private @Nullable LanguageRegistry languages;
 
     /** A kernel without a screen (tests): TTY 0 means no TTY. */
     public Kernel() {
@@ -110,7 +112,7 @@ public final class Kernel {
 
     // ── The machine ────────────────────────────────────────────────────────────────
 
-    /** Host the computer's processes on {@code machine} (the engine): the kernel passes events on to it from now on. */
+    /** Host the computer's processes on {@code machine}: the kernel passes events on to it from now on. */
     public void boot(IMachine machine) {
         this.machine = machine;
     }
@@ -178,6 +180,16 @@ public final class Kernel {
         watchers.remove(watcher);
     }
 
+    /**
+     * The computer's languages: which runtime runs a program (D7), and the explicit registrations of this computer.
+     * Made on first use from the {@linkplain LanguageRegistry#installed() installed} languages.
+     */
+    public synchronized LanguageRegistry languages() {
+        var languages = this.languages;
+        if (languages == null) this.languages = languages = LanguageRegistry.installed();
+        return languages;
+    }
+
     public CpuPermit permit() {
         return permit;
     }
@@ -185,7 +197,7 @@ public final class Kernel {
     // ── Rights ─────────────────────────────────────────────────────────────────────
 
     /**
-     * How the engine tells which process is calling (the pid of the running code). Native functions every program can
+     * How the machine tells which process is calling (the pid of the running code). Native functions every program can
      * reach check the caller's rights with it ({@link #mayControl}, {@link #mayControlTty}): the {@code internal/*}
      * modules are no boundary (#78 was dropped in Phase 18.3).
      */
@@ -193,7 +205,7 @@ public final class Kernel {
         this.caller = caller;
     }
 
-    /** The process whose code is running now ({@link #ROOT} when the engine does not say). */
+    /** The process whose code is running now ({@link #ROOT} when the machine does not say). */
     public int caller() {
         return caller.getAsInt();
     }
@@ -301,6 +313,18 @@ public final class Kernel {
     }
 
     /**
+     * The runtime reports that the process has ended with {@code code} (ended by {@code signal}, or {@code null}):
+     * the kernel records it on the process and takes it out of the table ({@link #exit}).
+     *
+     * @return The id of the TTY no running process uses any more because of this, or -1.
+     */
+    public synchronized int exited(int pid, int code, @Nullable Signal signal) {
+        var process = table.get(pid);
+        if (process != null && pid != ROOT) process.setExit(code, signal);
+        return exit(pid);
+    }
+
+    /**
      * The process has ended: out of the table; its session gives up its TTY. A process that was created and never
      * started is discarded the same way (a failed start).
      *
@@ -401,7 +425,7 @@ public final class Kernel {
         stateListener = listener;
     }
 
-    /** Whether the process {@code pid} listens to {@code signal} ({@code process.on}), replacing its default action. */
+    /** Whether the process {@code pid} listens to {@code signal}, replacing its default action. */
     public synchronized void catchSignal(int pid, Signal signal, boolean caught) {
         var process = table.get(pid);
         if (process != null) process.setCaught(signal, caught);
@@ -542,7 +566,7 @@ public final class Kernel {
 
     /**
      * Called by the OS once it is up (its services started, the first shell spawned). Until then the root boots: the
-     * engine may give its work a longer time budget, as loading the ROM on a cold JVM may take a while.
+     * machine may give its work a longer time budget, as loading the OS on a cold JVM may take a while.
      */
     public synchronized void endBoot() {
         if (bootEnded < 0) bootEnded = System.nanoTime();
@@ -550,16 +574,16 @@ public final class Kernel {
 
     /**
      * Whether work of the root that began at {@code since} ({@link System#nanoTime}) belongs to the boot: it began
-     * before {@link #endBoot}. Without an OS (a test bios) the root boots as long as it runs.
+     * before {@link #endBoot}. Without an OS (a test) the root boots as long as it runs.
      */
     public synchronized boolean bootingAt(long since) {
         return bootEnded < 0 || since - bootEnded < 0;
     }
 
     /**
-     * Route an event before the engine dispatches it: Ctrl+C ({@value TERMINATE_EVENT}) becomes {@code SIGINT} and
+     * Route an event before the machine dispatches it: Ctrl+C ({@value TERMINATE_EVENT}) becomes {@code SIGINT} and
      * Ctrl+Z ({@value SUSPEND_EVENT}) {@code SIGTSTP} for the foreground process group of the TTY, once
-     * {@linkplain #handleSignals signals are handled}. The engine still dispatches the event to its listeners.
+     * {@linkplain #handleSignals signals are handled}. The machine still dispatches the event to its listeners.
      *
      * @return Whether the kernel acted on it.
      */
@@ -577,7 +601,7 @@ public final class Kernel {
         if (tty == 0) tty = visibleTty.getAsInt();
         var state = control.get(tty);
         if (state == null) return false;
-        // A failure of the runtime (an abort of the engine) is the engine's to handle.
+        // A failure of the runtime is the machine's to handle.
         killGroup(ROOT, state.foreground, signal);
         return true;
     }

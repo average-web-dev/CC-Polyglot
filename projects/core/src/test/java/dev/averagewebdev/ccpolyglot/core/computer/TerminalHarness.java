@@ -9,12 +9,12 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
-import dev.averagewebdev.ccpolyglot.core.engine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccpolyglot.core.engine.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.input.EventComputerInput;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
@@ -25,12 +25,12 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**

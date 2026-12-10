@@ -6,11 +6,11 @@ package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineEnvironment;
-import dev.averagewebdev.ccpolyglot.core.engine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.junit.jupiter.api.Test;
 

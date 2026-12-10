@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.engine;
 
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

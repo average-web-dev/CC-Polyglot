@@ -6,6 +6,8 @@ package dev.averagewebdev.ccpolyglot.core.engine;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.core.apis.SystemAPI;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.test.core.apis.BasicApiEnvironment;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;

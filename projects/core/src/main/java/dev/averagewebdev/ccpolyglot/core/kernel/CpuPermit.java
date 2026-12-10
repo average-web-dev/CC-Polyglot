@@ -7,11 +7,11 @@ package dev.averagewebdev.ccpolyglot.core.kernel;
 import java.util.concurrent.Semaphore;
 
 /**
- * The right to run JS on a computer: its slot of the {@code ComputerThread} budget. One process holds it at a time; a
- * process takes it before it runs JS and gives it up while it is blocked (a sleep, a peripheral call, waiting for
+ * The right to run code on a computer: its slot of the {@code ComputerThread} budget. One process holds it at a time; a
+ * process takes it before it runs its code and gives it up while it is blocked (a sleep, a peripheral call, waiting for
  * input), so another process of the computer can run meanwhile. Waiters get it in order (fair).
  * <p>
- * The {@link Watchdog} reads who holds it since when. With a thread per process (GraalJS, Phase 18.2) each process
+ * The {@link Watchdog} reads who holds it since when. With a thread per process ({@link dev.averagewebdev.ccpolyglot.core.machine.IMachine#ownsThreads()}) each process
  * takes it itself; a machine that runs the whole computer on one thread per event (the test machines) has the
  * {@link Kernel} hold it as the root process around each event.
  */
