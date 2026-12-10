@@ -125,7 +125,7 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 | Program | Summary |
 |---|---|
 | `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset` (and those of M7), programs as jobs |
-| `edit` | simple full-screen editor (like nano), event driven |
+| `edit` | simple full-screen editor (like nano), event driven, syntax colors as in `vi` |
 | `vi` / `vim` | modal editor (#10), see below |
 | `js` | JavaScript REPL, see below |
 | `about`, `id`, `label`, `time`, `reboot`, `shutdown` | computer info and control |
@@ -159,7 +159,15 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
   wrapscan shiftwidth`.
 - Insert mode: `Ctrl+W`, `Ctrl+U`, `Ctrl+Left / Right`. Mouse (`mouse=a`): click, drag, double / triple click,
   wheel; Shift+middle pastes.
-- **Not yet** (#10): syntax highlighting, completion, marks, macros, `:!`, windows / buffers, `d/pattern`.
+- Syntax highlighting (#10) on color screens: JavaScript, TypeScript, JSON, shell, Markdown, by extension or `#!`
+  line (`:set filetype=`, `:syntax on|off`). The tokenizer `/rom/lang/js/lib/internal/syntax/` works line by line
+  with a state carried to the next line, re-scanning only changed lines; fixed colors (comments gray, strings red,
+  constants magenta, keywords yellow, types green, regexes orange, the rest cyan). `edit` uses it too.
+- Completion (#10) in Insert mode: Ctrl+N / Ctrl+P (words of the text, nearest first; module names inside
+  `require('…')` / `import … from '…'`), Ctrl+X Ctrl+F (file names); a menu, Ctrl+Y / Ctrl+E.
+- Marks `m{a-z}`, `'` / `` ` `` motions, `''`, `:marks`, `'a` in ranges; macros `q{reg}` / `@{reg}` / `@@` / `@:`
+  (keys as text in the register); a search as an operator's motion (`d/pattern`, `c?pattern`, `dn`).
+- **Not supported:** `:!`, windows / buffers, file marks, the `js` REPL's input colored by the tokenizer (later).
 
 #### js
 

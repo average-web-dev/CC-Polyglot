@@ -9,6 +9,9 @@
 //   ["x] [count] operator [count] motion     d2w, c$, yG, >}, gUiw …
 //   ["x] [count] operator operator           dd, 3yy, >>, g~~ (whole lines)
 //   ["x] [count] operator i|a object         diw, ca", yi(, dap
+//   ["x] [count] operator /pattern<CR>       d/foo<CR>, c?bar<CR>, dn (a search is the motion)
+//   m{a-z}  '{a-z}  `{a-z}  ''  ``           marks: set one, go to its line / to it, back from the last jump
+//   q{reg} … q   [count]@{reg}  @@  @:       record a macro, run it (again), run the last ex command again
 //
 // keys are collected until a sequence is complete (the bottom row shows them), then it runs. A command that changes
 // text is one undo step, and '.' repeats the last one (its keys, including what was typed in Insert mode).
@@ -18,7 +21,7 @@
 // I / A in a block (typed into each of its lines), ':' with the range '<,'>.
 
 import { before, type Position } from '/rom/lang/js/lib/internal/vi/buffer';
-import { isCharKey, type Editor, type Selection, type VisualKind } from '/rom/lang/js/lib/internal/vi/editor';
+import { isCharKey, JUMPS, type Editor, type Selection, type VisualKind } from '/rom/lang/js/lib/internal/vi/editor';
 import { execute } from '/rom/lang/js/lib/internal/vi/ex';
 import {
     firstNonBlank, motionName, motionTakesArg, runMotion, textObject, type MotionContext, type Target,
@@ -37,7 +40,7 @@ const CHANGES = new Set(['x', 'X', 's', 'S', 'D', 'C', 'p', 'P', 'J', 'gJ', '~',
 /** Commands of their own (no motion). */
 const COMMANDS = new Set([...CHANGES, 'Y', 'u', '<C-r>', '.', ':', 'ZZ', 'ZQ', '<C-c>', '<Esc>', '<PageDown>',
     '<PageUp>', '<C-f>', '<C-b>', '<C-d>', '<C-u>', '<C-e>', '<C-y>', 'v', 'V', '<C-v>', 'gv', '/', '?', 'n', 'N', '*',
-    '#']);
+    '#', 'm', 'q', '@']);
 
 /** What Visual mode does with the selection (besides moving its end). */
 const VISUAL_COMMANDS = new Set(['d', 'x', '<Del>', 'X', 'D', 'y', 'Y', 'c', 's', 'C', 'S', 'R', '>', '<', '~', 'u',
@@ -52,7 +55,10 @@ const VISUAL_CHANGES = new Set(['d', 'x', '<Del>', 'X', 'D', 'c', 's', 'C', 'S',
 const VISUAL_KEYS: Record<VisualKind, string> = { char: 'v', line: 'V', block: '<C-v>' };
 
 /** Commands that take a character after them. */
-const TAKES_CHAR = new Set(['r']);
+const TAKES_CHAR = new Set(['r', 'm', 'q', '@']);
+
+/** Motions after an operator that are searches: the pattern typed after / or ?, the last search again (n, N). */
+const SEARCH_MOTIONS = new Set(['/', '?', 'n', 'N']);
 
 /** A complete command, parsed from its keys. */
 interface Command {
@@ -65,8 +71,10 @@ interface Command {
     motion?: string;
     /** The text object after an operator: around (a) or inner (i), and which. */
     object?: { around: boolean; kind: string };
-    /** The character after f / t / F / T / r. */
+    /** The character after f / t / F / T / r / m / q / @, or the mark after ' / `. */
     arg?: string;
+    /** Where the motion goes, when it was worked out already (the search of d/pattern). */
+    target?: Target;
 }
 
 const INCOMPLETE = 'incomplete';
@@ -111,6 +119,7 @@ function parse(keys: string[]): Command | typeof INCOMPLETE | typeof INVALID {
         if (key === last || (name.length === 2 && key === 'g' && keys[i] === last)) {
             return { register, count: multiply(count2), name, motion: 'line' };
         }
+        if (SEARCH_MOTIONS.has(key)) return { register, count: multiply(count2), name, motion: key };
         if (key === 'g' && i >= keys.length) return INCOMPLETE;
         if (key === 'i' || key === 'a') {
             if (i >= keys.length) return INCOMPLETE;
@@ -197,6 +206,8 @@ export class NormalMode {
     /** The keys of a change that went on into Insert mode, recorded until Esc. */
     #recording: { keys: string[]; count: number | undefined } | undefined;
     #replaying = false;
+    /** An operator waiting for the pattern of its search (d/), and its keys so far. */
+    #pendingSearch: { command: Command; keys: string[] } | undefined;
 
     constructor(editor: Editor) {
         this.#editor = editor;
@@ -209,6 +220,10 @@ export class NormalMode {
 
     feed(key: string): void {
         if (key === '<Esc>' && this.#keys.length > 0) { this.#keys = []; return; }
+        if (key === 'q' && this.#keys.length === 0 && this.#editor.recording !== undefined) {
+            this.#editor.stopRecording();
+            return;
+        }
         this.#keys.push(key);
         let command = parse(this.#keys);
         if (command === INCOMPLETE) return;
@@ -233,6 +248,20 @@ export class NormalMode {
         let editor = this.#editor;
         let isChange = CHANGES.has(command.name) || (OPERATORS.has(command.name) && command.name !== 'y');
         if (command.name === '.') { this.#repeat(command.count); return; }
+        if (command.name === '@') {
+            if (/^[a-zA-Z0-9"@:]$/.test(command.arg!)) editor.runMacro(command.arg!, command.count ?? 1);
+            return;
+        }
+        if (command.name === 'q') {
+            if (/^[a-zA-Z0-9"]$/.test(command.arg!)) editor.startRecording(command.arg!);
+            return;
+        }
+        if (OPERATORS.has(command.name) && command.target === undefined
+            && (command.motion === '/' || command.motion === '?')) {
+            this.#pendingSearch = { command, keys };
+            editor.startCommand(command.motion);
+            return;
+        }
         editor.buffer.begin(editor.cursor);
         try {
             if (OPERATORS.has(command.name)) this.#operate(command);
@@ -275,7 +304,38 @@ export class NormalMode {
         return {
             buffer: editor.buffer, cursor: editor.cursor, count: count ?? 1, counted: count !== undefined,
             arg: command.arg, want: editor.want, top: editor.top, rows: editor.rows, lastFind: editor.lastFind,
+            mark: (name) => editor.mark(name),
         };
+    }
+
+    /**
+     * The search of an operator's motion was typed (d/pattern<CR>): run the operator up to its match. False if no
+     * operator waited for it (a plain search).
+     */
+    searchDone(pattern: string, forward: boolean): boolean {
+        let pending = this.#pendingSearch;
+        if (pending === undefined) return false;
+        this.#pendingSearch = undefined;
+        let editor = this.#editor;
+        let target = this.#searchTarget(() => editor.search(pattern, forward, pending.command.count ?? 1));
+        if (target !== undefined) this.#run({ ...pending.command, target }, [...pending.keys, ...pattern, '<CR>']);
+        return true;
+    }
+
+    /** The command line of an operator's search was left without searching. */
+    searchCancelled(): void {
+        this.#pendingSearch = undefined;
+    }
+
+    /** Where a search (`run`) goes, the cursor left where it is; undefined if it found nothing. */
+    #searchTarget(run: () => boolean): Target | undefined {
+        let editor = this.#editor;
+        let { cursor, want } = editor;
+        let found = run();
+        let pos = editor.cursor;
+        editor.cursor = cursor;
+        editor.want = want;
+        return found ? { pos, kind: 'exclusive' } : undefined;
     }
 
     // ── Motions ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,7 +346,12 @@ export class NormalMode {
         if (motion === 'f' || motion === 'F' || motion === 't' || motion === 'T') {
             editor.lastFind = { motion, char: command.arg! };
         }
-        return runMotion(motion, this.#context(command));
+        if (motion === 'n' || motion === 'N') {
+            return this.#searchTarget(() => editor.searchAgain(motion === 'N', command.count ?? 1));
+        }
+        let target = runMotion(motion, this.#context(command));
+        if (target === undefined && (motion === "'" || motion === '`')) editor.fail('E20: Mark not set');
+        return target;
     }
 
     #move(command: Command): void {
@@ -295,7 +360,9 @@ export class NormalMode {
         if (target === undefined) return;
         let pos = editor.normalCol(target.pos);
         // A move that does not get anywhere (l on the last character) fails, keeping the column j / k aim for.
-        if (pos.line === editor.cursor.line && pos.col === editor.cursor.col && target.kind !== 'linewise') return;
+        let moved = pos.line !== editor.cursor.line || pos.col !== editor.cursor.col;
+        if (!moved && target.kind !== 'linewise') return;
+        if (moved && JUMPS.has(command.name)) editor.jumped(editor.cursor);
         editor.cursor = pos;
         if (target.want !== undefined) editor.want = target.want;
         else editor.wantHere();
@@ -316,7 +383,9 @@ export class NormalMode {
             return textObject(buffer, cursor, command.object.around, command.object.kind);
         }
         let target: Target | undefined;
-        if (command.name === 'c' && (command.motion === 'w' || command.motion === 'W')
+        if (command.target !== undefined) {
+            target = command.target;
+        } else if (command.name === 'c' && (command.motion === 'w' || command.motion === 'W')
             && /\S/.test(buffer.line(cursor.line).charAt(cursor.col))) {
             // cw on a word changes to its end, like ce (and does not take the blanks after it).
             target = this.#changeWordEnd(command.motion === 'W', command.count ?? 1);
@@ -509,8 +578,19 @@ export class NormalMode {
             }
             case ':': editor.startCommand(':'); return;
             case '/': case '?': editor.startCommand(command.name as '/' | '?'); return;
-            case 'n': case 'N': editor.searchAgain(command.name === 'N', count); return;
-            case '*': case '#': this.#searchWord(command.name === '*', count); return;
+            case 'n': case 'N': {
+                let from = editor.cursor;
+                if (editor.searchAgain(command.name === 'N', count)) editor.jumped(from);
+                return;
+            }
+            case '*': case '#': {
+                let from = editor.cursor;
+                if (this.#searchWord(command.name === '*', count)) editor.jumped(from);
+                return;
+            }
+            case 'm':
+                if (/^[a-z'`]$/.test(command.arg!)) editor.marks.set(command.arg === '`' ? "'" : command.arg!, editor.cursor);
+                return;
             case 'v': this.#startVisual('char'); return;
             case 'V': this.#startVisual('line'); return;
             case '<C-v>': this.#startVisual('block'); return;
@@ -536,11 +616,11 @@ export class NormalMode {
     }
 
     /** * / #: search for the word under the cursor, forward / backward. */
-    #searchWord(forward: boolean, count: number): void {
+    #searchWord(forward: boolean, count: number): boolean {
         let editor = this.#editor;
         let pattern = wordPattern(editor.buffer.line(editor.cursor.line), editor.cursor.col);
-        if (pattern === undefined) { editor.fail('E348: No string under cursor'); return; }
-        editor.search(pattern, forward, count);
+        if (pattern === undefined) { editor.fail('E348: No string under cursor'); return false; }
+        return editor.search(pattern, forward, count);
     }
 
     /** Scroll the view by `lines`; the cursor moves along (`withCursor`) or just stays on screen. */

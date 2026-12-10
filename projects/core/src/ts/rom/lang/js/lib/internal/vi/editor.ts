@@ -9,12 +9,17 @@
 // Keys are named as in vim's documentation: a typed character is itself ('a', 'A', ':'), others are '<Esc>', '<CR>',
 // '<BS>', '<Del>', '<Tab>', '<Up>' …, with Ctrl '<C-r>' / '<C-Left>', with Shift '<S-Left>'.
 
-import { TextBuffer, type Position } from '/rom/lang/js/lib/internal/vi/buffer';
+import { before, shifted, TextBuffer, type Position } from '/rom/lang/js/lib/internal/vi/buffer';
 import { Key, MouseAction, MouseButton } from '/rom/lang/js/lib/internal/keys';
+import { detectLanguage } from '/rom/lang/js/lib/internal/syntax/index';
+import {
+    COMPLETION_NAMES, directoryOf, fileCandidates, fileStart, keywordCandidates, keywordStart, moduleCandidates,
+    moduleStart, type CompletionKind,
+} from '/rom/lang/js/lib/internal/vi/complete';
 import { execute } from '/rom/lang/js/lib/internal/vi/ex';
 import { firstNonBlank, runMotion, textObject } from '/rom/lang/js/lib/internal/vi/motions';
 import { NormalMode } from '/rom/lang/js/lib/internal/vi/normal';
-import { Registers } from '/rom/lang/js/lib/internal/vi/registers';
+import { keysOfText, Registers, textOfKeys } from '/rom/lang/js/lib/internal/vi/registers';
 import { compile, search } from '/rom/lang/js/lib/internal/vi/search';
 import { colAtDisplay, displayCol } from '/rom/lang/js/lib/internal/vi/tabs';
 
@@ -57,7 +62,29 @@ export interface FileIO {
     read(path: string): string | undefined;
     /** Write the file; throws if it cannot be written. */
     write(path: string, text: string): void;
+    /** A directory's entries (directories with a '/' after the name), [] if it is none; for completion. */
+    list?(path: string): string[];
 }
+
+/** Insert-mode completion going on: the candidates in a menu, one of them in the text. */
+export interface Completion {
+    kind: CompletionKind;
+    /** Where the completed word starts (it ends at the cursor). */
+    start: Position;
+    /** The word as it was typed, before completing. */
+    original: string;
+    items: string[];
+    /** The candidate in the text (-1: the original word). */
+    selected: number;
+    /** Whether Ctrl+P started it (it then goes down the list, which runs backward through the text). */
+    reversed: boolean;
+}
+
+/** How deep macros may run macros. */
+const MAX_MACRO_DEPTH = 20;
+
+/** Motions that are jumps: the position before them becomes the mark ' (and `` / '' go back there). */
+export const JUMPS = new Set(['G', 'gg', '%', "'", '`', 'H', 'M', 'L', '{', '}']);
 
 /** How soon a second click counts as a double click. */
 const DOUBLE_CLICK_MS = 400;
@@ -113,8 +140,20 @@ export class Editor {
     /** The options :set changes. */
     options = {
         number: false, relativenumber: false, ignorecase: false, smartcase: false, hlsearch: false, wrapscan: true,
-        shiftwidth: 4,
+        shiftwidth: 4, filetype: '',
     };
+    /** Whether syntax highlighting is on (:syntax on / off); its language is the option 'filetype'. */
+    syntax = true;
+    /** The marks a–z (m) and ' (where the last jump started); they move along with the text. */
+    readonly marks = new Map<string, Position>();
+    /** The directories module names are completed from (vi sets require.paths). */
+    modulePaths: readonly string[] = [];
+    /** The Insert-mode completion going on, or undefined. */
+    completion: Completion | undefined;
+    /** The register a macro is being recorded into (q), or undefined. */
+    recording: string | undefined;
+    /** The last ex command line, for @:. */
+    lastEx: string | undefined;
     /** The last search (/, ?, *, #, :s) and whether its matches are highlighted ('hlsearch'; :noh stops it). */
     lastSearch: { pattern: string; forward: boolean } | undefined;
     highlight = false;
@@ -150,6 +189,12 @@ export class Editor {
     #insert: InsertSession | undefined;
     /** In Replace mode: the characters overwritten, so that Backspace can restore them ('' for appended ones). */
     #replaced: string[] = [];
+    /** Ctrl+X was typed in Insert mode: Ctrl+F (or Ctrl+N / Ctrl+P) chooses what to complete. */
+    #ctrlX = false;
+    /** The keys of the macro being recorded, the register @@ runs, and how deep macros run now. */
+    #recorded: string[] = [];
+    #lastMacro: string | undefined;
+    #macroDepth = 0;
 
     constructor(io: FileIO, path?: string) {
         this.#io = io;
@@ -166,9 +211,37 @@ export class Editor {
         }
         // The line break ending the file is no line of its own; it is written back (vim's 'fixendofline').
         if (text !== undefined && text.endsWith('\n')) text = text.slice(0, -1);
-        this.buffer = new TextBuffer(text ?? '');
-        this.buffer.markSaved();
+        this.buffer = this.#newBuffer(text ?? '');
         this.#normal = new NormalMode(this);
+    }
+
+    /** A buffer for `text` (as saved), with the marks moving along with its changes and the file type found out. */
+    #newBuffer(text: string): TextBuffer {
+        let buffer = new TextBuffer(text);
+        buffer.markSaved();
+        this.marks.clear();
+        buffer.onChange((start, end, inserted) => {
+            for (let [name, pos] of this.marks) this.marks.set(name, shifted(pos, start, end, inserted));
+        });
+        this.options.filetype = detectLanguage(this.path, buffer.line(0))?.name ?? '';
+        return buffer;
+    }
+
+    /** Mark `name`'s position (a–z, ' or ` for the last jump, < and > for the last selection), or undefined. */
+    mark(name: string): Position | undefined {
+        if (name === '<' || name === '>') {
+            let last = this.lastVisual;
+            if (last === undefined) return undefined;
+            let [first, end] = before(last.cursor, last.anchor) ? [last.cursor, last.anchor] : [last.anchor, last.cursor];
+            return this.buffer.clamp(name === '<' ? first : end);
+        }
+        let pos = this.marks.get(name === '`' ? "'" : name);
+        return pos === undefined ? undefined : this.buffer.clamp(pos);
+    }
+
+    /** A jump started at `from` (G, a search, a mark …): '' and `` go back there. */
+    jumped(from: Position): void {
+        this.marks.set("'", from);
     }
 
     /** The keys of a Normal-mode command typed so far (shown at the bottom, like vim's 'showcmd'). */
@@ -231,10 +304,10 @@ export class Editor {
     }
 
     /** n / N: the last search again, in its direction (or the other one). */
-    searchAgain(reverse: boolean, count: number): void {
+    searchAgain(reverse: boolean, count: number): boolean {
         let last = this.lastSearch;
-        if (last === undefined) { this.fail('E35: No previous regular expression'); return; }
-        this.search(last.pattern, reverse ? !last.forward : last.forward, count, false);
+        if (last === undefined) { this.fail('E35: No previous regular expression'); return false; }
+        return this.search(last.pattern, reverse ? !last.forward : last.forward, count, false);
     }
 
     /** Scroll so that the cursor is shown. */
@@ -257,6 +330,7 @@ export class Editor {
 
     /** Pasted text: inserted at the cursor as it is (one undo step), in Normal mode too. */
     handlePaste(text: string): void {
+        this.completion = undefined;
         if (this.mode === 'command') {
             this.command += text.replace(/[\r\n]/g, ' ');
             return;
@@ -279,8 +353,9 @@ export class Editor {
 
     /** One key, by its vim name. */
     feed(name: string): void {
+        if (this.recording !== undefined && this.#macroDepth === 0) this.#recorded.push(name);
         if (this.mode !== 'command') { this.message = ''; this.error = false; }
-        if (this.mode === 'insert' || this.mode === 'replace') this.#normal.record(name);
+        if ((this.mode === 'insert' || this.mode === 'replace') && !this.#completionKey(name)) this.#normal.record(name);
         switch (this.mode) {
             case 'normal': this.#normal.feed(name); break;
             case 'visual': this.#normal.feedVisual(name); break;
@@ -307,7 +382,12 @@ export class Editor {
             this.fail(`"${path}" ${errorText(e)}`);
             return false;
         }
-        if (this.path === undefined) this.path = path;
+        if (this.path === undefined) {
+            this.path = path;
+            if (this.options.filetype === '') {
+                this.options.filetype = detectLanguage(path, this.buffer.line(0))?.name ?? '';
+            }
+        }
         if (path === this.path) this.buffer.markSaved();
         this.message = `"${path}" ${describe(text)} written`;
         return true;
@@ -358,6 +438,7 @@ export class Editor {
     // ── Insert and Replace mode ──────────────────────────────────────────────────────────────────────────────────────
 
     #insertKey(name: string): void {
+        if (this.mode === 'insert' && this.#completeKey(name)) return;
         let { line, col } = this.cursor;
         let session = this.#insert;
         switch (name) {
@@ -433,6 +514,178 @@ export class Editor {
                 this.#type(name);
         }
         this.wantHere();
+    }
+
+    // ── Completion (Insert mode) ─────────────────────────────────────────────────────────────────────────────────────
+
+    /** Whether `name` is a key of the completion (not recorded for '.': the text it puts in is). */
+    #completionKey(name: string): boolean {
+        if (this.mode !== 'insert') return false;
+        if (name === '<C-n>' || name === '<C-p>' || name === '<C-x>') return true;
+        if (this.#ctrlX && name === '<C-f>') return true;
+        return this.completion !== undefined
+            && (name === '<C-y>' || name === '<C-e>' || name === '<Up>' || name === '<Down>');
+    }
+
+    /**
+     * A key in Insert mode, as far as completion goes: true if it was a completion key. Ctrl+N / Ctrl+P start it (or
+     * move through the menu, as do Up / Down), Ctrl+X Ctrl+F completes a file name, Ctrl+Y takes the candidate, Ctrl+E
+     * goes back to the word as typed; any other key takes the candidate and then does what it does.
+     */
+    #completeKey(name: string): boolean {
+        let ctrlX = this.#ctrlX;
+        this.#ctrlX = false;
+        let menu = this.completion;
+        if (menu !== undefined) {
+            switch (name) {
+                case '<C-n>': case '<C-p>': case '<Down>': case '<Up>': {
+                    let down = name === '<C-n>' || name === '<Down>';
+                    if (menu.reversed && (name === '<C-n>' || name === '<C-p>')) down = !down;
+                    this.#select(menu, down ? 1 : -1);
+                    return true;
+                }
+                case '<C-y>':
+                    this.completion = undefined;
+                    return true;
+                case '<C-e>':
+                    this.#putWord(menu, menu.original);
+                    this.completion = undefined;
+                    return true;
+                default:
+                    this.completion = undefined;
+                    if (name === '<C-x>') break;
+                    return false;
+            }
+        }
+        if (ctrlX && name === '<C-f>') { this.#startCompletion('file', false); return true; }
+        if (name === '<C-n>' || name === '<C-p>') { this.#startCompletion(undefined, name === '<C-p>'); return true; }
+        if (name === '<C-x>') {
+            this.#ctrlX = true;
+            this.message = '-- ^X mode (^F^N^P)';
+            return true;
+        }
+        return false;
+    }
+
+    /** Complete the word before the cursor: a file name, or (kind undefined) a module name or a word of the text. */
+    #startCompletion(kind: CompletionKind | undefined, reversed: boolean): void {
+        let { line, col } = this.cursor;
+        let text = this.buffer.line(line);
+        let list = (path: string): string[] => {
+            try {
+                return this.#io.list?.(path) ?? [];
+            } catch {
+                return [];
+            }
+        };
+        let start: number;
+        let items: string[];
+        let moduleAt = kind === undefined ? moduleStart(text.slice(0, col)) : undefined;
+        if (kind === 'file') {
+            start = fileStart(text, col);
+            items = fileCandidates(text.slice(start, col), list);
+        } else if (moduleAt !== undefined) {
+            kind = 'module';
+            start = moduleAt;
+            items = moduleCandidates(text.slice(start, col), list, this.modulePaths, directoryOf(this.path));
+        } else {
+            kind = 'keyword';
+            start = keywordStart(text, col);
+            items = keywordCandidates(this.buffer, { line, col: start }, text.slice(start, col), !reversed);
+        }
+        if (kind !== 'keyword' && reversed) items.reverse();
+        let menu: Completion = {
+            kind, start: { line, col: start }, original: text.slice(start, col), items, selected: -1, reversed,
+        };
+        if (items.length === 0) {
+            this.fail(`${COMPLETION_NAMES[kind]} Pattern not found`);
+            return;
+        }
+        this.completion = menu;
+        this.#select(menu, 1);
+        if (items.length === 1) {
+            this.completion = undefined;
+            this.message = `${COMPLETION_NAMES[kind]} The only match`;
+        }
+    }
+
+    /** Move the menu's choice by `step` (past either end: the word as typed) and put it into the text. */
+    #select(menu: Completion, step: number): void {
+        let count = menu.items.length;
+        let next = menu.selected + step;
+        if (next >= count) next = -1;
+        else if (next < -1) next = count - 1;
+        menu.selected = next;
+        this.#putWord(menu, next < 0 ? menu.original : menu.items[next]);
+        let name = COMPLETION_NAMES[menu.kind];
+        this.message = next < 0 ? `${name} Back at original` : `${name} match ${next + 1} of ${count}`;
+    }
+
+    /** Replace the word being completed (from its start to the cursor) with `word`, as typed keys (for '.'). */
+    #putWord(menu: Completion, word: string): void {
+        let typed = this.buffer.line(menu.start.line).slice(menu.start.col, this.cursor.col);
+        let keep = 0;
+        while (keep < typed.length && keep < word.length && typed.charAt(keep) === word.charAt(keep)) keep++;
+        if (keep < typed.length) {
+            let removed = typed.length - keep;
+            this.buffer.delete({ line: menu.start.line, col: menu.start.col + keep }, this.cursor);
+            this.cursor = { line: menu.start.line, col: menu.start.col + keep };
+            let session = this.#insert;
+            if (session !== undefined) session.typed = session.typed.slice(0, Math.max(0, session.typed.length - removed));
+            for (let i = 0; i < removed; i++) this.#normal.record('<BS>');
+        }
+        for (let ch of word.slice(keep)) {
+            this.#normal.record(ch);
+            this.#type(ch);
+        }
+        this.wantHere();
+    }
+
+    // ── Macros ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** q{register}: record the keys typed from now on into the register (q again stops). */
+    startRecording(register: string): void {
+        this.recording = register;
+        this.#recorded = [];
+    }
+
+    /** q while recording: the keys typed (without this q) go into the register. */
+    stopRecording(): void {
+        let register = this.recording;
+        if (register === undefined) return;
+        this.recording = undefined;
+        let keys = this.#recorded.slice(0, -1);
+        this.#recorded = [];
+        this.registers.record(register, { text: textOfKeys(keys), linewise: false });
+    }
+
+    /** @{register} (@@: the last one again, @:: the last ex command): run its keys `count` times. */
+    runMacro(register: string, count: number): void {
+        let name = register === '@' ? this.#lastMacro : register;
+        if (name === undefined) { this.fail('E748: No previously used register'); return; }
+        if (this.#macroDepth >= MAX_MACRO_DEPTH) { this.fail('E169: Command too recursive'); return; }
+        this.#lastMacro = name;
+        let keys: string[];
+        if (name === ':') {
+            if (this.lastEx === undefined) { this.fail('E30: No previous command line'); return; }
+            keys = [':', ...Array.from(this.lastEx), '<CR>'];
+        } else {
+            let value = this.registers.get(name);
+            if (value === undefined) return;
+            keys = keysOfText(value.linewise ? value.text + '\n' : value.text);
+        }
+        this.#macroDepth++;
+        try {
+            // An error (a motion or search that fails) ends the macro, as in vim.
+            for (let i = 0; i < count && !this.error; i++) {
+                for (let key of keys) {
+                    this.feed(key);
+                    if (this.error) break;
+                }
+            }
+        } finally {
+            this.#macroDepth--;
+        }
     }
 
     /** Type one character: inserted, or in Replace mode written over the character under the cursor. */
@@ -591,9 +844,9 @@ export class Editor {
         }
         this.message = text === undefined ? `"${path}" [New]` : `"${path}" ${describe(text)}`;
         if (text !== undefined && text.endsWith('\n')) text = text.slice(0, -1);
-        this.buffer = new TextBuffer(text ?? '');
-        this.buffer.markSaved();
         this.path = path;
+        this.completion = undefined;
+        this.buffer = this.#newBuffer(text ?? '');
         this.cursor = { line: 0, col: 0 };
         this.top = 0;
         this.left = 0;
@@ -624,6 +877,9 @@ export class Editor {
      * selects a word and a triple click a line; the wheel scrolls three lines.
      */
     handleMouse(mouse: TtyMouseInput): void {
+        // A click or the wheel takes the completion's candidate as it is.
+        this.completion = undefined;
+        this.#ctrlX = false;
         if (mouse.action === MouseAction.SCROLL) {
             this.#scrollBy(3 * mouse.direction);
             return;
@@ -727,6 +983,7 @@ export class Editor {
             case '<Esc>': case '<C-c>':
                 this.mode = this.#commandFromVisual ? 'visual' : 'normal';
                 this.command = '';
+                this.#normal.searchCancelled();
                 return;
             case '<CR>': {
                 let command = this.command;
@@ -737,10 +994,18 @@ export class Editor {
                 if (this.prompt !== ':') {
                     let forward = this.prompt === '/';
                     let pattern = command !== '' ? command : this.lastSearch?.pattern;
-                    if (pattern === undefined) this.fail('E35: No previous regular expression');
-                    else this.search(pattern, forward);
+                    if (pattern === undefined) {
+                        this.fail('E35: No previous regular expression');
+                        this.#normal.searchCancelled();
+                        return;
+                    }
+                    // An operator waiting for its motion (d/pattern) takes the search.
+                    if (this.#normal.searchDone(pattern, forward)) return;
+                    let from = this.cursor;
+                    if (this.search(pattern, forward) && this.mode === 'normal') this.jumped(from);
                     return;
                 }
+                this.lastEx = command;
                 // An ex command is one undo step.
                 this.buffer.begin(this.cursor);
                 try {
@@ -752,8 +1017,12 @@ export class Editor {
                 return;
             }
             case '<BS>':
-                if (this.command === '') this.mode = this.#commandFromVisual ? 'visual' : 'normal';
-                else this.command = this.command.slice(0, -1);
+                if (this.command === '') {
+                    this.mode = this.#commandFromVisual ? 'visual' : 'normal';
+                    this.#normal.searchCancelled();
+                } else {
+                    this.command = this.command.slice(0, -1);
+                }
                 return;
             default:
                 if (isCharKey(name)) this.command += name;

@@ -28,6 +28,11 @@ interface Editor {
     handleMouse(mouse: TtyMouseInput): void;
     gutter(): number;
     now: () => number;
+    readonly options: Record<string, unknown>;
+    readonly syntax: boolean;
+    readonly completion: { items: string[]; selected: number } | undefined;
+    readonly recording: string | undefined;
+    modulePaths: string[];
 }
 // A plain require: an import would compile the ROM source into this test.
 const Editor: new (io: unknown, path?: string) => Editor = (require('/rom/lang/js/lib/internal/vi/editor') as any).Editor;
@@ -37,6 +42,18 @@ const files: Record<string, string> = {};
 const io = {
     read: (path: string) => files[path],
     write: (path: string, text: string) => { files[path] = text; },
+    // The working directory is '/'.
+    list: (path: string) => {
+        let dir = ('/' + path).replace(/\/(\.\/)+/g, '/').replace(/\/+/g, '/').replace(/\/$/, '') + '/';
+        let names = new Set<string>();
+        for (let file of Object.keys(files)) {
+            if (!file.startsWith(dir)) continue;
+            let rest = file.slice(dir.length);
+            let slash = rest.indexOf('/');
+            names.add(slash < 0 ? rest : rest.slice(0, slash + 1));
+        }
+        return Array.from(names).sort();
+    },
 };
 
 /** What a terminal sends for the vim key names in `keys`: '<Esc>', '<CR>', '<BS>', '<C-r>', arrows. */
@@ -45,7 +62,8 @@ const SEQUENCES: Record<string, string> = {
     '<Up>': '\x1b[A', '<Down>': '\x1b[B', '<Right>': '\x1b[C', '<Left>': '\x1b[D', '<Del>': '\x1b[3~',
     '<Home>': '\x1b[H', '<End>': '\x1b[F', '<PageDown>': '\x1b[6~', '<PageUp>': '\x1b[5~',
     '<C-Left>': '\x1b[1;5D', '<C-Right>': '\x1b[1;5C', '<C-w>': '\x17', '<C-u>': '\x15', '<C-d>': '\x04',
-    '<C-v>': '\x16',
+    '<C-v>': '\x16', '<C-n>': '\x0e', '<C-p>': '\x10', '<C-x>': '\x18', '<C-f>': '\x06', '<C-y>': '\x19',
+    '<C-e>': '\x05',
 };
 
 /** Type `keys` (characters, or vim names like '<Esc>') into `editor`, each key decoded as the terminal sends it. */
@@ -606,3 +624,171 @@ type(e, ':e!<CR>');
 eq(lines(e), 'on disk', ':e! drops the changes');
 type(e, ':e /f.txt<CR>');
 eq(e.path, '/f.txt');
+
+// ── Syntax highlighting: the file type ──────────────────────────────────────────────────────────────────────────────
+
+e = open('let x = 1', '/a.ts');
+eq(e.options.filetype, 'typescript', 'the file type from the extension');
+eq(open('echo hi', '/run').options.filetype, '', 'no extension, no #! line');
+eq(open('#!/bin/bash\necho hi', '/run').options.filetype, 'sh', 'from the #! line');
+type(e, ':set ft=json<CR>:set ft?<CR>');
+eq(e.message, 'filetype=json');
+type(e, ':syntax off<CR>');
+eq(e.syntax, false);
+type(e, ':sy<CR>');
+eq(e.message, 'syntax off, filetype=json');
+type(e, ':syntax on<CR>');
+eq(e.syntax, true);
+type(e, ':syntax maybe<CR>');
+eq(e.message, 'E410: Invalid :syntax subcommand: maybe');
+type(e, ':set nu=2<CR>');
+eq(e.message, 'E474: Invalid argument: nu=2');
+e = new Editor(io);
+type(e, 'i# Notes<Esc>:w /notes.md<CR>');
+eq(e.options.filetype, 'markdown', 'found out when a new buffer gets its name');
+delete files['/notes.md'];
+
+// ── Completion (Insert mode) ────────────────────────────────────────────────────────────────────────────────────────
+
+e = open('alpha alps beta');
+type(e, 'oal<C-n>');
+eq(lines(e), 'alpha alps beta|alpha', 'Ctrl+N: the first match going forward (round the end)');
+eq(e.completion?.items.join(), 'alpha,alps');
+eq(e.message, '-- Keyword completion (^N^P) match 1 of 2');
+type(e, '<C-n>');
+eq(e.buffer.line(1), 'alps');
+type(e, '<C-n>');
+eq(e.buffer.line(1), 'al', 'past the end: the word as typed');
+eq(e.message, '-- Keyword completion (^N^P) Back at original');
+type(e, '<Down><Down><Up>');
+eq(e.buffer.line(1), 'alpha', 'Down / Up move through the menu');
+type(e, '<C-y>');
+eq(`${e.completion}|${e.mode}`, 'undefined|insert', 'Ctrl+Y takes it, Insert mode goes on');
+type(e, '!<Esc>');
+eq(lines(e), 'alpha alps beta|alpha!');
+
+e = open('alpha\nx\nalps');
+type(e, 'joal<C-p>');
+eq(e.buffer.line(2), 'alpha', 'Ctrl+P: the nearest match before the cursor');
+type(e, '<C-p>');
+eq(e.buffer.line(2), 'alps', 'Ctrl+P goes on backward (round the start)');
+type(e, '<C-e>');
+eq(`${e.buffer.line(2)}|${e.completion}`, 'al|undefined', 'Ctrl+E: back to the word as typed');
+type(e, '<C-n>x<Esc>');
+eq(e.buffer.line(2), 'alpsx', 'Ctrl+N from here: the next match below; another key takes it');
+
+e = open('unique');
+type(e, 'ou<C-n>');
+eq(`${e.buffer.line(1)}|${e.completion}`, 'unique|undefined');
+eq(e.message, '-- Keyword completion (^N^P) The only match');
+type(e, '<Esc>ozz<C-n>');
+eq(e.message, '-- Keyword completion (^N^P) Pattern not found');
+eq(`${e.error}|${e.mode}`, 'true|insert');
+
+e = open('alpha');
+type(e, 'oal<C-n><Esc>.');
+eq(lines(e), 'alpha|alpha|alpha', "'.' repeats the completed text");
+
+// Module names in require('…') / import … from '…', relative ones from the file's directory.
+files['/lib/fs.js'] = '';
+files['/lib/fs/promises.js'] = '';
+files['/lib/path.js'] = '';
+files['/lib/internal/x.js'] = '';
+files['/src/util.ts'] = '';
+e = open('', '/src/main.ts');
+e.modulePaths = ['/lib'];
+type(e, "iimport fs from 'f<C-n>");
+eq(e.completion?.items.join(), 'fs,fs/', 'module names, the internals left out');
+eq(e.message, '-- Module completion (^N^P) match 1 of 2');
+type(e, "<C-y>';<CR>const p = require('fs/p<C-n>");
+eq(e.buffer.line(1), "const p = require('fs/promises", 'a module in a directory');
+type(e, "');<CR>import { u } from './u<C-n>");
+eq(e.buffer.line(2), "import { u } from './util", 'a relative name, without the extension');
+
+// File names: Ctrl+X Ctrl+F.
+e = open('');
+type(e, 'i/src/<C-x>');
+eq(e.message, '-- ^X mode (^F^N^P)');
+type(e, '<C-f>');
+eq(e.completion?.items.join(), '/src/main.ts,/src/util.ts');
+type(e, '<C-n><C-y> <C-x>a<Esc>');
+eq(lines(e), '/src/util.ts a', 'Ctrl+X and another key: just that key');
+for (let file of ['/lib/fs.js', '/lib/fs/promises.js', '/lib/path.js', '/lib/internal/x.js', '/src/util.ts', '/src/main.ts']) {
+    delete files[file];
+}
+
+// ── Marks ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+e = open('one\n  two\nthree\nfour');
+type(e, 'jllmaG');
+type(e, "'a");
+eq(at(e), '1,2', "'a: the mark's line, on its first non-blank");
+type(e, '0`a');
+eq(at(e), '1,2', '`a: the mark itself');
+type(e, "G''");
+eq(at(e), '1,2', "'': back to where the last jump started");
+type(e, '``');
+eq(at(e), '3,0', '`` jumps back again');
+type(e, "'z");
+eq(e.message, 'E20: Mark not set');
+type(e, 'ggOzero<Esc>');
+type(e, "'a");
+eq(at(e), '2,2', 'a mark moves with its line');
+type(e, ':marks<CR>');
+eq(e.message, "' 1:3  a 3:2", 'line and column (from 0)');
+type(e, "ggjd'a");
+eq(lines(e), 'zero|three|four', "d'a: whole lines up to the mark");
+e = open('1\n2\n3\n4\n5');
+type(e, 'jmajjmb:\'a,\'bd<CR>');
+eq(lines(e), '1|5', 'marks as an ex range');
+
+// ── Macros ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+e = open('1\n2\n3\n4');
+type(e, 'qa');
+eq(e.recording, 'a');
+type(e, 'A!<Esc>jq');
+eq(`${e.recording}|${lines(e)}`, 'undefined|1!|2|3|4');
+eq(e.registers.get('a')?.text, 'A!<Esc>j', 'the keys, by their vim names');
+type(e, '@a');
+eq(lines(e), '1!|2!|3|4');
+type(e, '@@');
+eq(lines(e), '1!|2!|3!|4');
+e = open('x\nx\nx\nx');
+type(e, 'qbA.<Esc>jq2@b');
+eq(lines(e), 'x.|x.|x.|x', 'a count runs it that many times');
+e = open('ihi<lt>x<Esc>\nfoo');
+type(e, '"ay$j0@a');
+eq(e.buffer.line(1), 'hi<xfoo', 'a macro from yanked text');
+e = open('a\na');
+type(e, ':s/a/b/<CR>j@:');
+eq(lines(e), 'b|b', '@: runs the last ex command again');
+type(e, '@z');
+eq(lines(e), 'b|b', 'an empty register does nothing');
+
+// ── A search as an operator's motion ────────────────────────────────────────────────────────────────────────────────
+
+e = open('one two three');
+type(e, 'd/thr<CR>');
+eq(lines(e), 'three', 'd/pattern: up to the match');
+type(e, 'u');
+eq(lines(e), 'one two three', 'one undo step');
+e = open('a x b x c x');
+type(e, 'd/x<CR>');
+eq(lines(e), 'x b x c x');
+type(e, '.');
+eq(lines(e), 'x c x', "'.' repeats it with the same pattern");
+e = open('ab ab ab');
+type(e, '/b<CR>0dn');
+eq(lines(e), 'b ab ab', 'dn: up to the next match');
+e = open('one two');
+type(e, '$d?o<CR>');
+eq(lines(e), 'o', 'd?pattern: back to the match');
+e = open('a x');
+type(e, 'd/x<Esc>');
+eq(`${e.mode}|${lines(e)}`, 'normal|a x', 'Esc: no delete');
+type(e, '/x<CR>');
+eq(`${lines(e)}|${at(e)}`, 'a x|0,2', 'a later search just moves');
+e = open('one two three');
+type(e, 'c/th<CR>X <Esc>');
+eq(lines(e), 'X three', 'c/pattern: changes up to the match');

@@ -41,8 +41,27 @@ function endOf(start: Position, text: string): Position {
     return { line: start.line + parts.length - 1, col: parts[parts.length - 1].length };
 }
 
+/**
+ * Called after every change (undo and redo too): the text from `start` to `end` (as they were before) was replaced by
+ * `inserted`.
+ */
+export type ChangeListener = (start: Position, end: Position, inserted: string) => void;
+
+/**
+ * Where `pos` is after the text from `start` to `end` was replaced by `inserted`: text before the change stays, text
+ * after it moves along, and a position inside the replaced text goes to its start.
+ */
+export function shifted(pos: Position, start: Position, end: Position, inserted: string): Position {
+    if (before(pos, start)) return pos;
+    let insertedEnd = endOf(start, inserted);
+    if (before(pos, end)) return start;
+    if (pos.line === end.line) return { line: insertedEnd.line, col: insertedEnd.col + pos.col - end.col };
+    return { line: pos.line + insertedEnd.line - end.line, col: pos.col };
+}
+
 export class TextBuffer {
     #lines: string[];
+    #listeners: ChangeListener[] = [];
     #undo: Step[] = [];
     #redo: Step[] = [];
     #group: Step | null = null;
@@ -65,6 +84,11 @@ export class TextBuffer {
     /** Line `i` (an empty string past the end). */
     line(i: number): string {
         return this.#lines[i] ?? '';
+    }
+
+    /** Call `listener` after every change of the text. */
+    onChange(listener: ChangeListener): void {
+        this.#listeners.push(listener);
     }
 
     /** Whether the text changed since it was loaded or saved (undoing back to that state makes it unmodified again). */
@@ -165,5 +189,6 @@ export class TextBuffer {
         let tail = this.#lines[end.line].slice(end.col);
         let parts = (head + text + tail).split('\n');
         this.#lines.splice(start.line, end.line - start.line + 1, ...parts);
+        for (let listener of this.#listeners) listener(start, end, text);
     }
 }

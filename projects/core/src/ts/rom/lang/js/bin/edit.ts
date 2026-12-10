@@ -11,15 +11,15 @@
 // the program alive until the editor exits with process.exit(), and the end of the job gives the TTY back. Esc opens the menu (Save / Exit;
 // arrows to select, Enter to invoke); Ctrl+S saves, Ctrl+Q exits.
 //
-// MVP scope: load/edit/save plaintext, scrolling, paste, resize. Syntax
-// highlighting (term.blit) and require-name tab completion are follow-ups
-// (JS_MIGRATION Phase 11.28).
+// A simple editor on purpose (vi is the full one): load / edit / save plain text, scrolling, paste, resize, and on a
+// color screen the syntax colors vi uses (/rom/lang/js/lib/internal/syntax), the language found from the file name.
 
 import fs     from 'fs';
 import { ColorIndex, Term, Key } from '/rom/lang/js/lib/term';
 import { CSI } from '/rom/lang/js/lib/tty';
 import config from 'config';
 import { defineCommand } from 'util';
+import { detectLanguage, Highlighter, kindsOf, SYNTAX_COLORS, type Span } from '/rom/lang/js/lib/internal/syntax/index';
 
 export const command = defineCommand({
     name: 'edit',
@@ -126,16 +126,41 @@ export function main(argv: string[], cwd: string): void {
         term.setTextColor(ColorIndex.WHITE);
     }
 
+    /** Write the visible part of line `index` (a row of `width` cells), in its syntax colors. */
+    function drawLine(index: number, width: number, spans: Span[] | undefined): void {
+        let line = lines[index] ?? '';
+        let shown = pad(line.slice(scrollX, scrollX + width), width);
+        if (spans === undefined || spans.length === 0) {
+            term.setTextColor(ColorIndex.WHITE);
+            term.write(shown);
+            return;
+        }
+        let kinds = kindsOf(spans, line.length);
+        let colorAt = (x: number) => {
+            let kind = kinds[scrollX + x];
+            return kind === undefined ? ColorIndex.WHITE : SYNTAX_COLORS[kind];
+        };
+        let start = 0;
+        for (let x = 1; x <= width; x++) {
+            if (x < width && colorAt(x) === colorAt(start)) continue;
+            term.setTextColor(colorAt(start));
+            term.write(shown.slice(start, x));
+            start = x;
+        }
+    }
+
     function draw(): void {
         const { width, height } = term.getSize();
         const editHeight = height - 1;
         term.setBackgroundColor(ColorIndex.BLACK);
-        term.setTextColor(ColorIndex.WHITE);
+        let last = Math.min(scrollY + editHeight, lines.length) - 1;
+        let spans = highlighter !== undefined && last >= scrollY
+            ? highlighter.spans(scrollY, last, (i) => lines[i]) : undefined;
         for (let row = 0; row < editHeight; row++) {
             term.setCursorPos({ x: 0, y: row });
-            let line = lines[scrollY + row] ?? '';
-            term.write(pad(line.slice(scrollX, scrollX + width), width));
+            drawLine(scrollY + row, width, spans?.[row]);
         }
+        term.setTextColor(ColorIndex.WHITE);
         drawBar(width, height);
         if (menuOpen) {
             term.setCursorBlink(false);
@@ -292,6 +317,8 @@ export function main(argv: string[], cwd: string): void {
     }
 
     load();
+    let language = canColor ? detectLanguage(path, lines[0]) : undefined;
+    const highlighter = language === undefined ? undefined : new Highlighter(language);
     stdout.write(CSI.alternateScreen(true) + CSI.bracketedPaste(true));
     stdin.setRawMode(true);
     term.clear();
