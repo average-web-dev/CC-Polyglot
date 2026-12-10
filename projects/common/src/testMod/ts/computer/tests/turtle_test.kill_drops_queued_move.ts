@@ -8,7 +8,8 @@ import fs from 'fs';
 import { spawn } from 'child_process';
 import systemPromises from 'system/promises';
 
-fs.writeFileSync('/mover.js', [
+// Test computers share id 0 and with it their files: a name no other test uses.
+fs.writeFileSync('/kill_mover.js', [
     "const turtle = require('turtle/promises');",
     "turtle.forward().then((first) => {",
     "    if (!first.success) process.exit(3);",
@@ -16,7 +17,7 @@ fs.writeFileSync('/mover.js', [
     "    console.log('queued');",
     "});",
 ].join('\n'));
-let child = spawn('/mover.js', [], { stdio: 'pipe' });
+let child = spawn('/kill_mover.js', [], { stdio: 'pipe' });
 let exited = new Promise<string | null>((resolve) => child.on('exit', (_code: number | null, signal: string | null) => resolve(signal)));
 let out = '';
 child.stdout!.on('data', (data: string) => { out += data; });
