@@ -96,3 +96,9 @@ path = [
     "projects/core/src/ts/rom/lang/*/man/**",
     "projects/core/src/ts/rom/motd.txt",
 ]
+
+[[annotations]]
+# Textures drawn for CC: Polyglot.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = ["projects/common/src/main/resources/assets/cc_polyglot/textures/item/mechanical_hand.png"]

@@ -11,7 +11,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
- * The energy of a {@code cctest:battery}, kept in the stack's custom data. Changes the stack in place, as NeoForge's
+ * The energy of a {@code cctest:battery} or {@code cctest:energy_cell}, kept in the stack's custom data. Changes the stack in place, as NeoForge's
  * item capabilities do.
  */
 record BatteryEnergy(ItemStack stack) implements IEnergyStorage {

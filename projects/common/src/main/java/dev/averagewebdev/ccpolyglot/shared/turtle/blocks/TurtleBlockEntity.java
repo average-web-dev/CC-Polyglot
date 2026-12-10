@@ -93,6 +93,8 @@ public class TurtleBlockEntity extends AbstractComputerBlockEntity implements Ba
 
     @Override
     protected void unload() {
+        // A command running over several ticks (a dig, an item in use) ends with the turtle, without a result.
+        if (!getLevel().isClientSide) brain.abortActive();
         if (!hasMoved()) super.unload();
     }
 

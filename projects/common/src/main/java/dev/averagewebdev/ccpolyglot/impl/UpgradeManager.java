@@ -149,18 +149,26 @@ public final class UpgradeManager<T extends UpgradeBase> {
         // TODO: Would be nice if we could use the registration info here.
     }
 
+    /**
+     * The upgrade of one item of a stack: equipping or crafting takes a single item from it, with its components.
+     *
+     * @param registries The registries.
+     * @param stack      The stack, of any size.
+     * @return The upgrade with that one item, or {@code null} if the item is no upgrade.
+     */
     @Nullable
     public UpgradeData<T> get(HolderLookup.Provider registries, ItemStack stack) {
         if (stack.isEmpty()) return null;
+        var item = stack.copyWithCount(1);
 
         return registries.lookupOrThrow(registry).listElements()
             .filter(holder -> {
                 var upgrade = holder.value();
-                return upgrade.isUpgradeItem(stack) && upgrade.isItemSuitable(stack);
+                return upgrade.isUpgradeItem(item) && upgrade.isItemSuitable(item);
             })
             // An upgrade whose crafting ingredient names the item wins over one that takes any suitable item.
-            .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(stack)))
-            .map(x -> UpgradeData.of(x, stack, x.value().getUpgradeData(stack)))
+            .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(item)))
+            .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(item)))
             .orElse(null);
     }
 }

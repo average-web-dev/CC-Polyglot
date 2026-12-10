@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
@@ -36,6 +37,7 @@ class TurtleUpgradeProvider {
         upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
         upgrades.register(id("compass"), new TurtleCompass(new ItemStack(Items.COMPASS)));
+        upgrades.register(id("mechanical_hand"), new TurtleHand(new ItemStack(ModRegistry.Items.MECHANICAL_HAND.get())));
         // Any item with an item, fluid or energy capability; the ingredient is what recipe viewers show.
         var equipment = new ArrayList<ItemLike>();
         equipment.add(ModRegistry.Items.TANK.get());

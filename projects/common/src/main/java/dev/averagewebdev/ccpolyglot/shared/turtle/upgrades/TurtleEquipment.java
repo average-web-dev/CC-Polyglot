@@ -47,13 +47,6 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     }
 
     /**
-     * Whether an item holds items, fluids or energy, so that it can be the item of this upgrade. This does not change
-     * while the item is equipped.
-     *
-     * @param stack The item.
-     * @return Whether it has an item, fluid or energy capability.
-     */
-    /**
      * The turtle is named after its item ("Fluid Tank Turtle"), unless the name is empty or longer than this: then it is
      * an "Equipped Turtle".
      */
@@ -67,6 +60,13 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
         return text.isEmpty() || text.length() > MAX_NAME_LENGTH ? getAdjective() : name;
     }
 
+    /**
+     * Whether an item holds items, fluids or energy, so that it can be the item of this upgrade. This does not change
+     * while the item is equipped.
+     *
+     * @param stack The item.
+     * @return Whether it has an item, fluid or energy capability.
+     */
     @Override
     public boolean isUpgradeItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
@@ -80,17 +80,16 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     }
 
     /**
-     * Whether a turtle may equip an item: not when it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED
-     * excluded} (buckets), and only when it does not stack unless it is
-     * {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT included}: a stack of cells would split its contents.
+     * Whether a turtle may equip an item: any item with an item, fluid or energy capability, from a stack too (a
+     * turtle takes one item of it), unless it is {@linkplain CCPolyglotTags.Items#TURTLE_EQUIPMENT_EXCLUDED excluded}
+     * (buckets).
      *
      * @param stack The item.
      * @return Whether it may be equipped.
      */
     @Override
     public boolean isItemSuitable(ItemStack stack) {
-        if (stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)) return false;
-        return stack.getMaxStackSize() == 1 || stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT);
+        return !stack.is(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED);
     }
 
     @Override

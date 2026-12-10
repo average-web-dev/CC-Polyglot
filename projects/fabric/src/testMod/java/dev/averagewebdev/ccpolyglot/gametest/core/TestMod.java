@@ -43,8 +43,13 @@ public class TestMod implements ModInitializer, ClientModInitializer {
             BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "battery"),
             new Item(new Item.Properties().stacksTo(1))
         );
+        // A battery that stacks, as some mods' energy items do.
+        var energyCell = Registry.register(
+            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell"), new Item(new Item.Properties())
+        );
         EnergyStorage.ITEM.registerForItems(
-            (stack, context) -> SimpleEnergyItem.createStorage(context, BATTERY_CAPACITY, BATTERY_CAPACITY, BATTERY_CAPACITY), battery
+            (stack, context) -> SimpleEnergyItem.createStorage(context, BATTERY_CAPACITY, BATTERY_CAPACITY, BATTERY_CAPACITY),
+            battery, energyCell
         );
 
         var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");

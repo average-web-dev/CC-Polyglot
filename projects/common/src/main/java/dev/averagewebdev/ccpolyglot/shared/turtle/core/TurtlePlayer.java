@@ -12,16 +12,21 @@ import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 public final class TurtlePlayer {
@@ -168,7 +173,18 @@ public final class TurtlePlayer {
     }
 
     public void unloadInventory(ITurtleAccess turtle) {
-        if (player.isUsingItem()) player.stopUsingItem();
+        unloadInventory(turtle, false);
+    }
+
+    /**
+     * Put the fake player's inventory back into the turtle.
+     *
+     * @param turtle    The turtle.
+     * @param keepUsing Keep an item in use: the same stacks go back into the turtle, so loading the inventory again on
+     *                  the next tick continues the use.
+     */
+    public void unloadInventory(ITurtleAccess turtle, boolean keepUsing) {
+        if (!keepUsing && player.isUsingItem()) player.stopUsingItem();
 
         var inventory = player.getInventory();
         var turtleInventory = turtle.getInventory();
@@ -189,6 +205,43 @@ public final class TurtlePlayer {
 
         inventory.clearContent();
         turtleInventory.setChanged();
+    }
+
+    /**
+     * Apply the attribute modifiers of the held item and its enchantments (a sword's attack damage, Efficiency's mining
+     * speed), as a ticked player would have them.
+     *
+     * @return An action that removes them again.
+     */
+    public Runnable holdModifiers() {
+        record Added(AttributeInstance instance, ResourceLocation id) {
+        }
+        var added = new ArrayList<Added>();
+        player.getMainHandItem().forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            var instance = player.getAttribute(attribute);
+            if (instance == null || instance.hasModifier(modifier.id())) return;
+            instance.addTransientModifier(modifier);
+            added.add(new Added(instance, modifier.id()));
+        });
+        return () -> added.forEach(x -> x.instance().removeModifier(x.id()));
+    }
+
+    /**
+     * How much of a block the held item breaks per tick, as a player standing on the ground would (without Haste, which
+     * a turtle cannot have), see {@link BlockState#getDestroyProgress}.
+     *
+     * @param level The level.
+     * @param pos   The block.
+     * @return The progress per tick; 1 or more breaks it at once.
+     */
+    public float destroyProgress(ServerLevel level, BlockPos pos) {
+        player.setOnGround(true);
+        var modifiers = holdModifiers();
+        try {
+            return level.getBlockState(pos).getDestroyProgress(player, level, pos);
+        } finally {
+            modifiers.run();
+        }
     }
 
     public boolean isBlockProtected(ServerLevel level, BlockPos pos) {

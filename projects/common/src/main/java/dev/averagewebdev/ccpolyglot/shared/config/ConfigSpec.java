@@ -81,6 +81,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
     public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
+    public static final ConfigFile.Value<Integer> turtleDigSpeed;
 
     public static final ConfigFile.Value<Integer> computerTermWidth;
     public static final ConfigFile.Value<Integer> computerTermHeight;
@@ -421,6 +422,13 @@ public final class ConfigSpec {
                     "consumeDurability" (datapack) takes precedence over this default.""")
                 .defineEnum("tool_durability", Config.turtleToolDurability);
 
+            turtleDigSpeed = builder
+                .comment("""
+                    How fast turtles dig, in percent. A turtle breaks a block as a player would with the same tool,
+                    but 4/3 as fast (in 3/4 of the player's time, at least one tick): 200 digs twice as fast, 50 half
+                    as fast, and 0 breaks every block at once.""")
+                .defineInRange("dig_speed", Config.turtleDigSpeed, 0, 10000);
+
             builder.pop();
         }
 
@@ -534,6 +542,7 @@ public final class ConfigSpec {
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.turtlesCanPush = turtlesCanPush.get();
         Config.turtleToolDurability = turtleToolDurability.get();
+        Config.turtleDigSpeed = turtleDigSpeed.get();
 
         // Terminal size
         Config.monitorWidth = monitorWidth.get();

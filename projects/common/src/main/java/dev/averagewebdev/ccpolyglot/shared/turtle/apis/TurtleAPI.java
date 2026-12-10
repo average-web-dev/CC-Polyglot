@@ -18,6 +18,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.world.phys.Vec3;
@@ -210,91 +211,158 @@ public class TurtleAPI implements IComputerAPI {
     }
 
     /**
+     * Options for {@link #dig}, {@link #digUp} and {@link #digDown}.
+     *
+     * @param force With a mechanical hand: break whatever a player could break by hand, as a player does, even with an
+     *              item that does not harvest the block (its drops are then lost, as for a player). Defaults to
+     *              {@code false}. Without a hand, a forced dig fails.
+     * @cc-r.interface
+     * @cc-r.options
+     */
+    public record DigOptions(@Nullable Boolean force) {
+    }
+
+    private MethodResult dig(InteractDirection direction, Optional<TurtleSide> side, Optional<DigOptions> options) {
+        metrics.observe(Metrics.TURTLE_OPS);
+        var force = options.map(DigOptions::force).orElse(null);
+        return trackCommand(TurtleToolCommand.dig(direction, side.orElse(null), new TurtleHand.Options(false, null, force != null && force)));
+    }
+
+    /**
      * Attempt to break the block in front of the turtle.
      * <p>
      * This requires a turtle tool capable of breaking the block. Diamond pickaxes
      * (mining turtles) can break any vanilla block breakable in survival mode,
      * but other tools (such as axes) are more limited.
+     * <p>
+     * Breaking takes time, as for a player with the same tool, and a turtle digs 4/3 as fast (in 3/4 of a player's
+     * time): a diamond pickaxe breaks stone in 5 ticks, deepslate in 9 and obsidian in 141. Efficiency makes it
+     * faster. Players see the block crack meanwhile. The call returns once the block is broken; it fails when the
+     * block changes or the tool is unequipped in between. A server may change the pace with {@code dig_speed}.
+     * <p>
+     * A mechanical hand breaks the block with the item in the selected slot, as a player's left click does: only a block
+     * that item harvests (dirt with an empty hand, stone with a pickaxe), and the item wears as in a player's hand. With
+     * {@code force}, it breaks any block a player could break by hand, without the drops when the item does not harvest
+     * it.
      *
-     * @param side The specific tool to use. Should be "left" or "right".
+     * @param side    The specific tool to use. Should be "left" or "right".
+     * @param options Whether a hand breaks by force (see {@link DigOptions}).
      * @return The turtle command result.
      * @cc-r.return Result
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult dig(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.dig(InteractDirection.FORWARD, side.orElse(null)));
+    public final MethodResult dig(Optional<TurtleSide> side, Optional<DigOptions> options) {
+        return dig(InteractDirection.FORWARD, side, options);
     }
 
     /**
      * Attempt to break the block above the turtle. See {@link #dig} for full details.
      *
-     * @param side The specific tool to use.
+     * @param side    The specific tool to use.
+     * @param options Whether a hand breaks by force (see {@link DigOptions}).
      * @return The turtle command result.
      * @cc-r.return Result
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digUp(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.dig(InteractDirection.UP, side.orElse(null)));
+    public final MethodResult digUp(Optional<TurtleSide> side, Optional<DigOptions> options) {
+        return dig(InteractDirection.UP, side, options);
     }
 
     /**
      * Attempt to break the block below the turtle. See {@link #dig} for full details.
      *
-     * @param side The specific tool to use.
+     * @param side    The specific tool to use.
+     * @param options Whether a hand breaks by force (see {@link DigOptions}).
      * @return The turtle command result.
      * @cc-r.return Result
      * @cc.changed 1.6 Added optional side argument.
      */
     @ScriptFunction
-    public final MethodResult digDown(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.dig(InteractDirection.DOWN, side.orElse(null)));
+    public final MethodResult digDown(Optional<TurtleSide> side, Optional<DigOptions> options) {
+        return dig(InteractDirection.DOWN, side, options);
     }
 
     /**
-     * Use the tool on the block in front of the turtle, as a player's right click does: a hoe tills dirt, a shovel
-     * makes a path, an axe strips a log. Downwards, a hoe or shovel also reaches the block below an empty one.
+     * Options for {@link #use}, {@link #useUp} and {@link #useDown}. They only change what a mechanical hand does.
+     *
+     * @param sneak Click while sneaking: the block's own interaction is skipped, so the item is used on it instead
+     *              (place a block against a chest rather than open it). Defaults to {@code false}.
+     * @param ticks How long to hold the item in use, from 1 to 200 ticks. Defaults to what the item needs: a brush
+     *              brushes until the block is done, a shield, spyglass or goat horn is held for 1 tick, anything else
+     *              for its use time. The call returns when the turtle lets go.
+     * @cc-r.interface
+     * @cc-r.options
+     */
+    public record UseOptions(@Nullable Boolean sneak, @Nullable Integer ticks) {
+    }
+
+    private MethodResult use(InteractDirection direction, Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
+        metrics.observe(Metrics.TURTLE_OPS);
+        var sneak = options.map(UseOptions::sneak).orElse(null);
+        var ticks = options.map(UseOptions::ticks).orElse(null);
+        if (ticks != null && (ticks < 1 || ticks > TurtleHand.MAX_USE_TICKS)) {
+            throw ScriptError.of(ScriptError.Kind.ARGUMENT_RANGE, "ERR_OUT_OF_RANGE",
+                "ticks must be between 1 and " + TurtleHand.MAX_USE_TICKS + " (got " + ticks + ")").exception();
+        }
+        var handOptions = new TurtleHand.Options(sneak != null && sneak, ticks, false);
+        return trackCommand(TurtleToolCommand.use(direction, side.orElse(null), handOptions));
+    }
+
+    /**
+     * Right-click the block in front of the turtle, as a player does.
      * <p>
-     * {@link #dig} only breaks blocks; tilling, paths and stripping are done here.
+     * With a tool upgrade, the tool is used: a hoe tills dirt, a shovel makes a path, an axe strips a log. Downwards, a
+     * hoe or shovel also reaches the block below an empty one. {@link #dig} only breaks blocks; tilling, paths and
+     * stripping are done here.
+     * <p>
+     * With a mechanical hand, the item in the selected slot is used, as in a player's hand: on an entity in front
+     * first (shear a sheep, milk a cow, put a saddle on a pig), then on the block in front, or the one behind it when
+     * the space in front is empty (press a button, flip a lever, open a door, place a block, fill a bucket, brush a
+     * suspicious block), then in the air. An empty hand uses the block itself. What the item leaves (an empty bucket,
+     * a filled one) goes back into the selected slot or the inventory. An item used over time (a brush, a shield) is
+     * held over real ticks, and the inventory stays as it is meanwhile. Items one aims with (bows, crossbows,
+     * tridents, anything thrown or shot) and food and drink are refused, beds and respawn anchors are not used, and a
+     * block that opens a screen does nothing.
      *
-     * @param side The specific tool to use. Should be "left" or "right".
+     * @param side    The specific tool or hand to use. Should be "left" or "right".
+     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return The turtle command result.
+     * @throws ScriptException If {@code ticks} is out of range.
      * @cc-r.return Result
      */
     @ScriptFunction
-    public final MethodResult use(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.use(InteractDirection.FORWARD, side.orElse(null)));
+    public final MethodResult use(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.FORWARD, side, options);
     }
 
     /**
-     * Use the tool on the block above the turtle. See {@link #use} for full details.
+     * Right-click the block above the turtle. See {@link #use} for full details.
      *
-     * @param side The specific tool to use.
+     * @param side    The specific tool or hand to use.
+     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return The turtle command result.
+     * @throws ScriptException If {@code ticks} is out of range.
      * @cc-r.return Result
      */
     @ScriptFunction
-    public final MethodResult useUp(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.use(InteractDirection.UP, side.orElse(null)));
+    public final MethodResult useUp(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.UP, side, options);
     }
 
     /**
-     * Use the tool on the block below the turtle. See {@link #use} for full details.
+     * Right-click the block below the turtle. See {@link #use} for full details.
      *
-     * @param side The specific tool to use.
+     * @param side    The specific tool or hand to use.
+     * @param options Sneaking, and how long to hold the item in use (see {@link UseOptions}).
      * @return The turtle command result.
+     * @throws ScriptException If {@code ticks} is out of range.
      * @cc-r.return Result
      */
     @ScriptFunction
-    public final MethodResult useDown(Optional<TurtleSide> side) {
-        metrics.observe(Metrics.TURTLE_OPS);
-        return trackCommand(TurtleToolCommand.use(InteractDirection.DOWN, side.orElse(null)));
+    public final MethodResult useDown(Optional<TurtleSide> side, Optional<UseOptions> options) throws ScriptException {
+        return use(InteractDirection.DOWN, side, options);
     }
 
     /**
@@ -553,6 +621,9 @@ public class TurtleAPI implements IComputerAPI {
 
     /**
      * Attack the entity in front of the turtle.
+     * <p>
+     * A mechanical hand hits with the item in the selected slot (its attack damage and enchantments), which wears as in
+     * a player's hand.
      *
      * @param side The specific tool to use.
      * @return The turtle command result.
