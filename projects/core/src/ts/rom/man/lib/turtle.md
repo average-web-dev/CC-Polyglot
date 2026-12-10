@@ -16,6 +16,9 @@ A turtle's body (only on turtles): `import turtle from 'turtle'`. Moves block un
 - Energy: `getEnergy()`, `getEnergyCapacity()`, `refuel(count?)`, `isEnergyNeeded()`, and the helpers
   `absorbUntil`, `transferUntil`, `chargeToFull`, `drainEmpty`.
 
+`isEnergyNeeded()` is false when the server lets turtles move without fuel (`need_fuel = false`). Only moving is free
+then: the energy a turtle stores, refuels and exchanges with other blocks works as with fuel.
+
 `refuel` burns items as a furnace does, one at a time, so other mods' fuels work: what an item leaves (an empty
 bucket, or the item itself for a fuel that is not used up) goes back into its slot.
 

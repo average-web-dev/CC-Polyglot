@@ -680,14 +680,19 @@ class Turtle_Test {
     }
 
     /**
-     * Unbreaking 255 (almost) never lets a dig wear the tool.
+     * Unbreaking 255 spares the tool on 255 of 256 digs. The chance comes from the level's random source, shared with
+     * the tests running at the same time, so it cannot be seeded: the tool must not wear on every one of five digs
+     * (without Unbreaking it would; with it, that happens once in 10^12 runs).
      */
-    @GameTest
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Dig_unbreaking(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
-        thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        repeat(UNBREAKING_DIGS) {
+            thenExecute { helper.setBlock(TOOL_FRONT, Blocks.STONE) }
+            thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
+        }
         thenExecute {
-            assertEquals(0, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue, "Unbreaking spares the tool")
+            val damage = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!.upgradeItem.damageValue
+            assertTrue(damage < UNBREAKING_DIGS, "Unbreaking spares the tool (damage $damage after $UNBREAKING_DIGS digs)")
         }
     }
 
@@ -1841,8 +1846,9 @@ class Turtle_Test {
     }
 
     /**
-     * When turtles don't need fuel, they never exchange energy with their neighbours, as their energy is never
-     * consumed.
+     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, and what
+     * leaves a turtle is taken from its energy, so a turtle is no source of free energy. In a batch of its own, as the
+     * option applies to every turtle.
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
      */
@@ -1850,19 +1856,23 @@ class Turtle_Test {
     fun Energy_no_fuel(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             helper.overrideConfig(Config::turtlesNeedFuel, false)
+            // The neighbour may be pulled from (absorbEnergy), but does not push into the test turtle on its own.
+            helper.getTestTurtle().setChargeRate(ComputerSide.FRONT, 0)
             helper.getNeighbourTurtle().setDischargeRate(ComputerSide.BACK, 1000)
         }
         thenOnComputer {
             assertFalse(turtle.isEnergyNeeded)
-            assertEquals(0, transferEnergy(ComputerSide.FRONT, 100), "transferEnergy moves nothing")
-            assertEquals(0, absorbEnergy(ComputerSide.FRONT, 100), "absorbEnergy moves nothing")
-
-            setDischargeRate(ComputerSide.FRONT, 1000)
-            sleep(200.milliseconds)
+            assertEquals(100, transferEnergy(ComputerSide.FRONT, 100), "transferEnergy moves energy")
+            assertEquals(50, absorbEnergy(ComputerSide.FRONT, 50), "absorbEnergy moves energy")
+            assertEquals(950, turtle.energy, "The transfers changed the turtle's energy")
         }
         thenExecute {
-            assertEquals(1000, helper.getTestTurtle().energyLevel, "Turtle neither pushed nor received energy")
-            assertEquals(1000, helper.getNeighbourTurtle().energyLevel, "Neighbour neither pushed nor received energy")
+            assertEquals(950, helper.getTestTurtle().energyLevel)
+            assertEquals(1050, helper.getNeighbourTurtle().energyLevel, "The energy arrived in the neighbour")
+        }
+        thenOnComputer {
+            turtle.up().awaitValue().assertResult(true, message = "Turtle moved up")
+            assertEquals(950, turtle.energy, "Moving is free")
         }
     }
 
@@ -2207,6 +2217,9 @@ private val TOOL_FRONT = BlockPos(2, 2, 3)
 
 private fun GameTestHelper.getToolTurtle() =
     getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
+/** The digs of [Turtle_Test.Dig_unbreaking]. */
+private const val UNBREAKING_DIGS = 5
 
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal

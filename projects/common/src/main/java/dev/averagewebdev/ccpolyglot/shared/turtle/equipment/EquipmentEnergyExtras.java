@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 
 import java.util.Optional;
 
@@ -27,15 +28,13 @@ public final class EquipmentEnergyExtras {
      * Charge the turtle from the equipped item.
      *
      * @param limit The most energy to move. Defaults to as much as the turtle has room for.
-     * @return The energy moved, {@code 0} if the item is empty, the turtle is full or does not need fuel.
+     * @return The energy moved, {@code 0} if the item is empty or the turtle is full.
      * @throws ScriptException If the limit is not positive.
      */
     @ScriptFunction(mainThread = true)
     public int pushEnergyToTurtle(Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
         var turtle = item.turtle();
-        if (!turtle.isEnergyNeeded()) return 0;
-
         var space = turtle.getEnergyCapacity() - turtle.getEnergyLevel();
         if (space <= 0) return 0;
 
@@ -48,21 +47,19 @@ public final class EquipmentEnergyExtras {
      * Charge the equipped item from the turtle's energy.
      *
      * @param limit The most energy to move. Defaults to as much as the item has room for.
-     * @return The energy moved, {@code 0} if the item is full, the turtle is empty or does not need fuel.
+     * @return The energy moved, {@code 0} if the item is full or the turtle is empty.
      * @throws ScriptException If the limit is not positive.
      */
     @ScriptFunction(mainThread = true)
     public int pullEnergyFromTurtle(Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
         var turtle = item.turtle();
-        if (!turtle.isEnergyNeeded()) return 0;
-
         var available = Math.min(max, turtle.getEnergyLevel());
         if (available <= 0) return 0;
 
         var energy = item.energy();
         var accepted = energy.receiveEnergy(available, true);
-        if (accepted <= 0 || !turtle.consumeEnergy(accepted)) return 0;
+        if (accepted <= 0 || !TurtleUtil.withdrawEnergy(turtle, accepted)) return 0;
         return energy.receiveEnergy(accepted, false);
     }
 

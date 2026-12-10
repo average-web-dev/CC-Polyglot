@@ -16,6 +16,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
@@ -729,10 +730,10 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Determine whether this turtle consumes energy to move.
      * <p>
-     * When this is {@code false} (the {@code turtlesNeedFuel} config is disabled) movement is free and the turtle's
-     * energy is never consumed. To stop that from being used as an infinite energy source, the turtle then neither
-     * exchanges energy with neighbouring blocks: {@link #transferEnergy} and {@link #absorbEnergy} always return
-     * {@code 0}, and the turtle exposes no energy storage to adjacent machines.
+     * When this is {@code false} (the {@code turtlesNeedFuel} config is disabled) movement is free. Everything else
+     * works as with fuel: the turtle still stores energy, refuels, and exchanges it with neighbouring blocks and
+     * equipped items ({@link #transferEnergy}, {@link #absorbEnergy}, the charge and discharge rates), and energy
+     * which leaves the turtle is taken from what it stores, so a turtle is no source of free energy.
      *
      * @return Whether this turtle needs energy to move.
      * @cc-r.return boolean
@@ -940,9 +941,6 @@ public class TurtleAPI implements IComputerAPI {
      * The per-side {@link #setDischargeRate discharge rate} is <em>not</em> applied: it only governs energy which
      * adjacent blocks pull from (or the turtle automatically pushes into) that side.
      * <p>
-     * If this turtle does not {@link #isEnergyNeeded() need energy}, its energy is never consumed, so this transfers
-     * nothing and returns {@code 0}.
-     *
      * @param side   The turtle-relative side to push to.
      * @param amount The maximum FE to transfer.
      * @return The amount of FE actually transferred.
@@ -952,7 +950,6 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final int transferEnergy(ComputerSide side, int amount) {
-        if (!turtle.isEnergyNeeded()) return 0;
         var available = Math.min(Math.min(amount, Config.turtleMaxDischargeRate), turtle.getEnergyLevel());
         if (available <= 0) return 0;
         var handle = neighbourEnergy(side);
@@ -961,7 +958,7 @@ public class TurtleAPI implements IComputerAPI {
         var moved = Math.min(handle.receiveEnergy(available, false), available);
         if (moved <= 0) return 0;
         // moved <= available <= our energy level, so this always succeeds and drains exactly what was delivered.
-        turtle.consumeEnergy(moved);
+        TurtleUtil.withdrawEnergy(turtle, moved);
         return moved;
     }
 
@@ -974,8 +971,6 @@ public class TurtleAPI implements IComputerAPI {
      * The per-side {@link #setChargeRate charge rate} is <em>not</em> applied: it only governs energy which adjacent
      * blocks push into that side.
      * <p>
-     * If this turtle does not {@link #isEnergyNeeded() need energy}, this absorbs nothing and returns {@code 0}.
-     *
      * @param side   The turtle-relative side to pull from.
      * @param amount The maximum FE to absorb.
      * @return The amount of FE actually absorbed.
@@ -985,7 +980,6 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final int absorbEnergy(ComputerSide side, int amount) {
-        if (!turtle.isEnergyNeeded()) return 0;
         var space = Math.min(Math.min(amount, Config.turtleMaxChargeRate), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
         if (space <= 0) return 0;
         var handle = neighbourEnergy(side);
