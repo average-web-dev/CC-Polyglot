@@ -8,7 +8,5 @@
 
 export * from '/rom/lib/internal/readline';
 
-// readline.promises: only re-exported, which Rhino's build loads on first use (a getter on the exports object, see
-// babel-preset-rhino/modules.mjs).
 import promises from 'readline/promises';
 export { promises };

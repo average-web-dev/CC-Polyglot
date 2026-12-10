@@ -24,7 +24,7 @@ import bus from 'internal/events';
 import kernel from 'internal/kernel';
 import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
 import { busName } from '/rom/lib/internal/event_names';
-// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+// The module itself (its namespace), which the listener functions return.
 import self from 'system';
 
 export const startTimer = native.startTimer;

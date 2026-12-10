@@ -74,10 +74,10 @@ public interface IMachine {
          * The directory of the bios and ROM the machines of this factory run: {@code data/cc_rhino/<dir>/} in the mod,
          * {@code <dir>/} below {@code -Dcc-rhino.rom-dir}.
          *
-         * @return The directory's name, {@link MachineEngines#GRAALJS_ROM} unless the factory says otherwise.
+         * @return The directory's name, {@link MachineEngines#ROM_DIRECTORY} unless the factory says otherwise.
          */
         default String romDirectory() {
-            return MachineEngines.GRAALJS_ROM;
+            return MachineEngines.ROM_DIRECTORY;
         }
 
         /**

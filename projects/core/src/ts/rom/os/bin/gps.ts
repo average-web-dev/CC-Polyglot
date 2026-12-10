@@ -96,10 +96,7 @@ export async function main(argv: string[]): Promise<void> {
     }
 }
 
-/**
- * Run `work`; the promise of its error message, or of undefined. Not a try / catch around an await: Rhino loses the
- * catch binding in the generator Babel makes of `async` code.
- */
+/** Run `work`; the promise of its error message, or of undefined. */
 function settle(work: () => Promise<unknown>): Promise<string | undefined> {
     let message = (error: any) => String(error?.message ?? error);
     try {

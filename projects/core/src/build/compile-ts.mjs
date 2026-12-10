@@ -2,29 +2,21 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Compile a TypeScript project for the computers' JS engines: type-check it with tsc, emit it with Babel.
+// Compile a TypeScript project for the computers' JS engine (GraalJS): type-check it with tsc, emit it with Babel.
 //
 // - tsc type-checks the project (its tsconfig's compiler options, without emitting anything: the ROM's tsconfig sets
 //   `noEmit`, so that a plain `tsc -p` or an editor only checks).
-// - Babel compiles every source file of the project on its own, once per engine the project is built for (Phase 18.4):
-//   - Rhino: @babel/preset-typescript strips the types, then babel-preset-rhino (./babel-preset-rhino) lowers what
-//     Rhino lacks or gets wrong (async functions, classes, block scoping in loops, spread in calls, …) and turns ES
-//     modules into CommonJS. Its runtime helpers come from the engine's native `babel-helpers` module.
-//   - GraalJS: @babel/preset-typescript strips the types and that is all: the output is native ES modules, with no
-//     lowering and no helpers (./babel-preset-graaljs). A file using TypeScript's CommonJS forms (`import x =
-//     require()`, `export =`) becomes CommonJS, which GraalJS loads through its CommonJS face.
+// - Babel compiles every source file of the project on its own: @babel/preset-typescript strips the types and that is
+//   all, the output is native ES modules with no lowering and no helpers (./babel-preset-graaljs). A file using
+//   TypeScript's CommonJS forms (`import x = require()`, `export =`) becomes CommonJS, which GraalJS loads through its
+//   CommonJS face.
 //
-// tsc and Babel run in parallel: Babel in a worker thread per engine, which starts loading Babel right away and
-// compiles the files as soon as tsc has parsed the project, while tsc checks it.
+// tsc and Babel run in parallel: Babel in a worker thread, which starts loading Babel right away and compiles the files
+// as soon as tsc has parsed the project, while tsc checks it.
 //
 // Output files go where tsc would put them (`outDir` / `rootDir`), with source maps if the tsconfig asks for them
 // (`sourceMap` or `inlineSourceMap`, mapping straight to the .ts sources). As with tsc, `noEmitOnError` writes nothing
 // when there are errors.
-//
-// The engine: `"ccRhino": { "engine": "rhino" | "graaljs" }` says what `outDir` gets; the default is GraalJS, the
-// mod's only engine since Phase 18.7b. `"ccRhino": { "graaljsOutDir": "<dir>" }` builds a GraalJS output there as
-// well, from the same type-check, and makes `outDir` Rhino's (the ROM and the test fixtures, which ship both until
-// Rhino's build goes in 18.7d).
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
@@ -33,17 +25,14 @@
 //
 // Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
-// (paths below `rootDir`) copies those files or directories unchanged to `outDir`. Every output directory gets them.
+// (paths below `rootDir`) copies those files or directories unchanged to `outDir`.
 //
 // Usage: npx tsx src/build/compile-ts.mjs --project <tsconfig.json>
 
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-
-/** The engines a project can be built for. */
-const ENGINES = ["rhino", "graaljs"];
+import { Worker, isMainThread, parentPort } from "node:worker_threads";
 
 /** How the ES-module-only check tells a project to export. */
 const ES_EXPORTS_HINT = "Use ES module syntax: named exports (`export function f…`, `export const x`, `export { a, b }`; " +
@@ -58,15 +47,13 @@ if (isMainThread) {
 /**
  * @typedef {{ fileName: string, text: string, outFile: string, module: boolean, commonJs: boolean }} Source A file
  *     to compile; `commonJs`: it uses TypeScript's CommonJS forms.
- * @typedef {{ engine: string, outDir: string | undefined }} Target An engine and where its output goes.
  * @typedef {{ sources: Source[], sourceMaps: boolean | "inline", inlineSources: boolean }} Job
  * @typedef {{ outputs: [string, string][], errors: string[] }} Result Output files with their contents.
  */
 
 /**
  * Drops import specifiers that are only used as types (tsc's import elision). Babel 8's TypeScript preset only removes
- * those marked `type`; a type name left in an import is an unused binding of a CommonJS `require` on Rhino, but a link
- * error in a native ES module on GraalJS. The import itself stays (as `import "m"`), so the module is still loaded.
+ * those marked `type`; a type name left in an import is a link error in a native ES module. The import itself stays (as `import "m"`), so the module is still loaded.
  * Runs before @babel/preset-typescript, while the type annotations are still there.
  */
 function elideTypeOnlyImports() {
@@ -100,13 +87,11 @@ function elideTypeOnlyImports() {
     };
 }
 
-/** The worker: compile the files it is sent with Babel, for the engine in its `workerData`. */
+/** The worker: compile the files it is sent with Babel. */
 async function babelWorker() {
-    const engine = workerData.engine;
     const { transformSync } = await import("@babel/core");
     const { default: presetTypescript } = await import("@babel/preset-typescript");
-    const { default: preset } = engine === "graaljs"
-        ? await import("./babel-preset-graaljs/index.mjs") : await import("./babel-preset-rhino/index.mjs");
+    const { default: preset } = await import("./babel-preset-graaljs/index.mjs");
 
     parentPort.once("message", (/** @type {Job} */ { sources, sourceMaps, inlineSources }) => {
         /** @type {Result} */
@@ -123,8 +108,8 @@ async function babelWorker() {
                     // top-level declarations to it.
                     sourceType: module ? "module" : "script",
                     plugins: [elideTypeOnlyImports],
-                    // Presets run last to first: types are stripped before the engine's preset.
-                    presets: [engine === "graaljs" ? [preset, { commonJs }] : preset, presetTypescript],
+                    // Presets run last to first: types are stripped before babel-preset-graaljs runs.
+                    presets: [[preset, { commonJs }], presetTypescript],
                     comments: true,
                     compact: false,
                     sourceMaps,
@@ -155,24 +140,19 @@ async function main() {
         process.exit(2);
     }
 
-    // Which engines the project is built for decides the workers, so read its `ccRhino` options first (the tsconfig
-    // itself, as the options are not inherited through `extends`).
     const tsconfigPath = path.resolve(process.argv[projectIndex + 1]);
-    const targets = readTargets(tsconfigPath);
+    checkRemovedOptions(tsconfigPath);
 
-    // Start the workers first: they load Babel while we load tsc.
-    const workers = targets.map((target) => {
-        const worker = new Worker(new URL(import.meta.url), { workerData: { engine: target.engine } });
-        /** @type {Promise<Result>} */
-        const result = new Promise((resolve, reject) => {
-            worker.once("message", resolve);
-            worker.once("error", reject);
-            worker.once("exit", (code) => reject(new Error(`The Babel worker exited with code ${code}`)));
-        });
-        // Unexpected failures surface when awaited, not as an unhandled rejection before that.
-        result.catch(() => {});
-        return { worker, result };
+    // Start the worker first: it loads Babel while we load tsc.
+    const worker = new Worker(new URL(import.meta.url));
+    /** @type {Promise<Result>} */
+    const babelResult = new Promise((resolve, reject) => {
+        worker.once("message", resolve);
+        worker.once("error", reject);
+        worker.once("exit", (code) => reject(new Error(`The Babel worker exited with code ${code}`)));
     });
+    // Unexpected failures surface when awaited, not as an unhandled rejection before that.
+    babelResult.catch(() => {});
 
     const { default: ts } = await import("typescript");
 
@@ -206,10 +186,6 @@ async function main() {
         process.exit(1);
     }
     const options = config.options;
-    if (targets.length > 1 && !options.outDir) {
-        process.stderr.write(`${tsconfigPath}: ccRhino.graaljsOutDir needs an outDir\n`);
-        process.exit(1);
-    }
 
     // Parse the project (resolving its imports), without emitting anything.
     const program = ts.createProgram({
@@ -238,15 +214,7 @@ async function main() {
         }
     }
     const sourceMaps = options.inlineSourceMap ? "inline" : options.sourceMap ? true : false;
-    // Each engine's files go to its output directory, at the same place below it.
-    const outDirOf = (target) => target.outDir ?? options.outDir;
-    const moveTo = (target, fileName) => target.outDir === undefined ? fileName
-        : path.join(target.outDir, path.relative(options.outDir, fileName));
-    targets.forEach((target, i) => workers[i].worker.postMessage(/** @type {Job} */ ({
-        sources: jobs.map((job) => ({ ...job, outFile: moveTo(target, job.outFile) })),
-        sourceMaps,
-        inlineSources: options.inlineSources === true,
-    })));
+    worker.postMessage(/** @type {Job} */ ({ sources: jobs, sourceMaps, inlineSources: options.inlineSources === true }));
 
     // Type-check meanwhile.
     const diagnostics = [...ts.getPreEmitDiagnostics(program)];
@@ -294,13 +262,9 @@ async function main() {
         for (const asset of ccRhino.assets) copy(path.join(rootDir, asset));
     }
 
-    const outputs = [];
-    for (const [i, target] of targets.entries()) {
-        const result = await workers[i].result;
-        outputs.push(...result.outputs);
-        diagnostics.push(...result.errors.map((message) => error(undefined, undefined, message)));
-        for (const [fileName, text] of extraOutputs) outputs.push([moveTo(target, fileName), text]);
-    }
+    const result = await babelResult;
+    const outputs = [...result.outputs, ...extraOutputs];
+    diagnostics.push(...result.errors.map((message) => error(undefined, undefined, message)));
 
     const failed = diagnostics.some((d) => d.category === ts.DiagnosticCategory.Error);
     report(ts.sortAndDeduplicateDiagnostics(diagnostics));
@@ -311,42 +275,34 @@ async function main() {
         }
         // Data files that belong to the program (the ROM's service units) are copied as they are.
         if (config.raw?.ccRhino?.copyJson === true && options.outDir && options.rootDir) {
-            for (const target of targets) copyJson(options.rootDir, outDirOf(target));
+            copyJson(options.rootDir, options.outDir);
         }
     }
     process.exit(failed ? 1 : 0);
 }
 
 /**
- * The engines the project at `tsconfigPath` is built for, from its `ccRhino` options: `engine` for `outDir` (whose
- * target has no `outDir` of its own), then a GraalJS target for `graaljsOutDir`.
- *
- * @returns {Target[]}
+ * Fails on `ccRhino` options of Rhino's build, which was removed in Phase 18.7d: `engine: "rhino"` and
+ * `graaljsOutDir`. `engine: "graaljs"` is the only build there is, so it is accepted. Read from the tsconfig itself, as
+ * the options are not inherited through `extends`.
  */
-function readTargets(tsconfigPath) {
+function checkRemovedOptions(tsconfigPath) {
     let raw;
     try {
         raw = JSON.parse(stripJsonComments(fs.readFileSync(tsconfigPath, "utf8")));
     } catch {
         // tsc reports an unreadable tsconfig itself.
-        return [{ engine: "graaljs", outDir: undefined }];
+        return;
     }
     const ccRhino = raw?.ccRhino ?? {};
-    const engine = ccRhino.engine ?? (typeof ccRhino.graaljsOutDir === "string" ? "rhino" : "graaljs");
-    if (!ENGINES.includes(engine)) {
-        process.stderr.write(`${tsconfigPath}: ccRhino.engine must be one of ${ENGINES.join(", ")}, not ${JSON.stringify(engine)}\n`);
+    const removed = [];
+    if (ccRhino.engine !== undefined && ccRhino.engine !== "graaljs") removed.push(`engine: ${JSON.stringify(ccRhino.engine)}`);
+    if (ccRhino.graaljsOutDir !== undefined) removed.push("graaljsOutDir");
+    if (removed.length > 0) {
+        process.stderr.write(`${tsconfigPath}: ccRhino.${removed.join(", ccRhino.")}: Rhino's build was removed ` +
+            "(Phase 18.7d); every project is built for GraalJS into outDir. Drop the option.\n");
         process.exit(1);
     }
-    /** @type {Target[]} */
-    const targets = [{ engine, outDir: undefined }];
-    if (typeof ccRhino.graaljsOutDir === "string") {
-        if (engine === "graaljs") {
-            process.stderr.write(`${tsconfigPath}: ccRhino.graaljsOutDir is for a project whose engine is rhino\n`);
-            process.exit(1);
-        }
-        targets.push({ engine: "graaljs", outDir: path.resolve(path.dirname(tsconfigPath), ccRhino.graaljsOutDir) });
-    }
-    return targets;
 }
 
 /** A tsconfig's text without comments and trailing commas (tsconfig files are JSONC). */

@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Destructuring on Rhino: array patterns ignore the iterator protocol (transform-destructuring, which lowers object
-// rest as well).
+// Destructuring: array patterns follow the iterator protocol; object patterns with rest.
 
 let [a, b] = new Set([1, 2]);
 check("array pattern over an iterable", a + b, 3);

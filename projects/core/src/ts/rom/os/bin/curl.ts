@@ -46,7 +46,6 @@ export async function main(argv: string[], cwd: string): Promise<void> {
     let report = (message: string) => {
         if (!silent) fail('curl', message); else process.exitCode = 1;
     };
-    // No try / catch around the awaits: Rhino loses the catch binding in the generator Babel makes of `async` code.
     let outcome = await fetch(url, {
         method: method ?? (body !== undefined ? 'POST' : 'GET'), headers, body, redirect: follow ? 'follow' : 'manual',
     }).then(async (answer) => ({ response: answer, bytes: await answer.bytes() }))

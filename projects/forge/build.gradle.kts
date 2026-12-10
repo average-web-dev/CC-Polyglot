@@ -72,8 +72,8 @@ neoForge {
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds a build
-        // per engine (js/, js-graal/), as data/cc_rhino/ in the jar does.
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
+        // in js/, as data/cc_rhino/ in the jar does.
         val romDir = project.project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         register("client") {
@@ -114,7 +114,7 @@ neoForge {
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
             systemProperty(
                 "cctest.computer-sources",
-                project.project(":common").layout.buildDirectory.dir("generated/testModJs-graal/computer").getAbsolutePath(),
+                project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
             programArgument("--mixin.config=cc_rhino-gametest.mixins.json")

@@ -883,8 +883,8 @@ export async function runChild(): Promise<void> {
     let handle = loop.handle();
     let mod: { main?: unknown; default?: unknown };
     try {
-        // Not `import()`: this module is compiled for Rhino too, which cannot parse it.
-        mod = await internalProcess().importModule(program) as { main?: unknown; default?: unknown };
+        // Program paths are computer paths, which may lack the leading slash a module specifier needs.
+        mod = await import(program.startsWith('/') ? program : '/' + program) as { main?: unknown; default?: unknown };
     } finally {
         loop.handleClose(handle);
     }

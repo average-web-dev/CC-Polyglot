@@ -21,7 +21,7 @@
 import * as manager from '/rom/lib/internal/services';
 import * as jobs from '/rom/lib/internal/tty';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
-// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+// The module itself (its namespace), which the listener functions return.
 import self from 'service';
 
 export const register = manager.register;

@@ -21,13 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Phase 18.4: GraalJS's build of the ROM (native ES modules, {@code data/cc_rhino/js-graal}) loads. Every ROM module and
+ * Phase 18.4: the ROM (native ES modules, {@code data/cc_rhino/js}) loads. Every ROM module and
  * every program with a {@code main} is imported: each must link (its imports exist) and evaluate, except the device
  * modules, which are missing on a plain computer. A bare ROM module name gives the same object as its path: the default
  * import, which is also what {@code require} returns.
- *
- * <p>Until 18.7b this compared the shapes with Rhino's build; since the ROM dropped its Rhino paths, Rhino's build no
- * longer boots and only GraalJS's is checked.
  */
 class GraalJSRomTest {
     /** Lists the modules: {@code modules}, paths without {@code .js}. */

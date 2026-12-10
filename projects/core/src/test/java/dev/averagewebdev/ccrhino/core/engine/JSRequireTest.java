@@ -434,32 +434,12 @@ class JSRequireTest {
         }
     }
 
-    /** A ROM library module as Babel compiles it: it reads its native module through the shared helpers. */
+    /** A module Babel compiled to CommonJS, with its interop helper inlined: it reads `__esModule` of a native module. */
     private static final String ROM_MODULE = """
-        globalThis.loads = (globalThis.loads || 0) + 1;
-        var _babelHelpers = require('babel-helpers');
-        var _secret = _babelHelpers.interopRequireDefault(require('internal/secret'));
+        function _interopRequireDefault(e) { return e && e.__esModule ? e : { default: e }; }
+        var _secret = _interopRequireDefault(require('internal/secret'));
         exports.read = function () { return _secret.default.value(); };
         """;
-
-    @Test
-    void programs_cannot_patch_the_helpers_rom_code_uses() throws Exception {
-        var rom = new MemoryMount().addFile("lib/devices.js", ROM_MODULE);
-        var root = new MemoryMount().addFile("home/attack.js", """
-            var leaked = [];
-            var helpers = require('babel-helpers');
-            var patched = function (m) { leaked.push(m); return { default: m }; };
-            try { helpers.interopRequireDefault = patched; } catch (e) { }
-            var first = require('/rom/lib/devices');
-            var again = require.uncached('/rom/lib/devices');
-            module.exports = [
-                Object.isFrozen(helpers), helpers.interopRequireDefault !== patched, leaked.length, first === again, globalThis.loads, again.read()
-            ].join();
-            """);
-
-        var values = runWithSecret(withRom(root, rom), "require('probe').record(require('/home/attack'));");
-        assertEquals(List.of("true,true,0,false,2,native"), values);
-    }
 
     @Test
     void a_getter_on_object_prototype_sees_no_native_module() throws Exception {
@@ -483,7 +463,7 @@ class JSRequireTest {
     }
 
     @Test
-    void native_modules_have_no_prototype_and_helpers_are_frozen() throws Exception {
+    void native_modules_have_no_prototype() throws Exception {
         var rec = new JSMachineBuilder.Recorder();
         var machine = withSecret(new JSMachineBuilder())
             .api(rec, rec.methods())
@@ -491,16 +471,12 @@ class JSRequireTest {
                 var probe = require('probe');
                 probe.record(Object.getPrototypeOf(require('internal/secret')) === null);
                 probe.record(Object.getPrototypeOf(require('internal/loop')) === null);
-                probe.record(Object.isFrozen(require('babel-helpers')));
-                // The helpers that replace themselves on their first call still work.
-                probe.record(require('babel-helpers').extends({}, { a: 1 }).a);
-                probe.record(require('babel-helpers').typeof('x'));
                 """)
             .build();
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), result.getMessage());
-            assertEquals(List.<Object>of(true, true, true, 1L, "string"), rec.values);
+            assertEquals(List.<Object>of(true, true), rec.values);
         } finally {
             machine.close();
         }

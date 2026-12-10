@@ -164,8 +164,6 @@ interface InternalProcessModule {
     exit(code: number | undefined): never;
     /** Report `error` as uncaught. */
     fail(error: unknown): void;
-    /** import() the module at the absolute path `path`. */
-    importModule(path: string): Promise<unknown>;
 }
 
 declare module "internal/process" { const process: InternalProcessModule; export = process; }

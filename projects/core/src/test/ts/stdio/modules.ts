@@ -220,9 +220,6 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// The helper module compiled code shares with the ROM is frozen.
-eq(Object.isFrozen(require('babel-helpers')), true, 'babel-helpers frozen');
-
 // A native function checks its arguments. Rhino names the public module (not internal/<name>) where it can, but not
 // inside async code, which this module's top level is (a top-level await); GraalJS's native errors name no function.
 matches(throws(() => (system as any).startTimer('soon')).message, /^(system\.startTimer: )?bad argument #1\b/, 'native error');

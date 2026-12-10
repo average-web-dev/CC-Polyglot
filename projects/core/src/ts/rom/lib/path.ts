@@ -10,7 +10,7 @@
 //   path.parse('/a/b.txt')                  { root: '/', dir: '/a', base: 'b.txt', ext: '.txt', name: 'b' }
 
 import { validateObject, validateString } from '/rom/lib/internal/validators';
-// The module itself, as `posix` (its exports object on Rhino, its namespace on GraalJS).
+// The module itself (its namespace), as `posix`.
 import posix from 'path';
 
 export const sep = '/';

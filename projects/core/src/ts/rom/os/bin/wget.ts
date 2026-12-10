@@ -38,8 +38,6 @@ const runCommand = defineCommand({
 
 /** Download `url`; returns its bytes, or undefined (reported). */
 function download(url: string): Promise<Uint8Array | undefined> {
-    // Promise callbacks, not try / catch around awaits: Rhino loses the catch binding in the generator Babel makes of
-    // `async` code.
     return fetch(url).then((response) => {
         if (response.ok) return response.bytes();
         fail('wget', `${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
