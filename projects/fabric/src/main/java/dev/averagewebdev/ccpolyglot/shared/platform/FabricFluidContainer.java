@@ -21,7 +21,7 @@ import java.util.List;
  * @param storage The fluid storage.
  */
 public record FabricFluidContainer(Storage<FluidVariant> storage) implements FluidContainer {
-    static final long DROPLETS_PER_MB = FluidConstants.BUCKET / BUCKET;
+    public static final long DROPLETS_PER_MB = FluidConstants.BUCKET / BUCKET;
 
     @Override
     public List<Amount> tanks() {

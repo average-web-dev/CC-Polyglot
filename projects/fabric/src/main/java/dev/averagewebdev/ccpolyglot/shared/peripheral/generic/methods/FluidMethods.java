@@ -12,7 +12,6 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricFluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -37,7 +36,7 @@ import static dev.averagewebdev.ccpolyglot.shared.util.ArgumentHelpers.getRegist
  * Fluid methods for Fabric's {@link Storage}{@code <FluidVariant>}, in millibuckets as on NeoForge.
  */
 public final class FluidMethods extends AbstractFluidMethods<FluidMethods.StorageWrapper> {
-    private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / FluidContainer.BUCKET;
+    private static final long DROPLETS_PER_MB = FabricFluidContainer.DROPLETS_PER_MB;
 
     /**
      * Wrapper over a fluid {@link Storage}, as generic sources dispatch on the (erased) class of their target.

@@ -71,7 +71,7 @@ interface BlockInfo extends BlockDetail {
 interface FluidBasicDetail {
     /** The fluid id, e.g. `"minecraft:water"`. */
     name: string;
-    /** The amount of fluid, in millibuckets (Forge) or droplets (Fabric). */
+    /** The amount of fluid, in millibuckets. */
     amount: number;
 }
 

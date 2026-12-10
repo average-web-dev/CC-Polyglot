@@ -15,7 +15,8 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
  */
 public class FabricDetailRegistries {
     /**
-     * Detail provider for {@link FluidVariant}s.
+     * Detail provider for {@link FluidVariant}s. The basic details' {@code amount} is in millibuckets (the view's
+     * droplets divided by 81, rounded down), as on NeoForge.
      */
     public static final DetailRegistry<StorageView<FluidVariant>> FLUID_VARIANT = CCPolyglotAPIFabricService.get().getFluidDetailRegistry();
 }
