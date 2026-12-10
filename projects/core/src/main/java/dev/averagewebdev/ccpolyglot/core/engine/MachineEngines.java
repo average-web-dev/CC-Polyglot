@@ -4,7 +4,9 @@
 
 package dev.averagewebdev.ccpolyglot.core.engine;
 
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageProviders;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +20,7 @@ import java.util.Locale;
 
 /**
  * The JS engines a computer can run on: {@code graaljs} (Phase 18.2: a GraalJS context per process, see
- * {@code GraalJSMachine}), the only one since Rhino left (Phase 18.7). The name {@code rhino} (a server's
+ * {@link HostMachine}), the only one since Rhino left (Phase 18.7). The name {@code rhino} (a server's
  * {@code default_engine}, {@value #PROPERTY}, a computer's choice) is ignored with a warning: such a computer boots
  * GraalJS. Phase 19 replaces the engine choice with the operating system's ({@code os}).
  */
@@ -44,7 +46,7 @@ public final class MachineEngines {
     private static final IMachine.Factory GRAALJS_FACTORY = new IMachine.Factory() {
         @Override
         public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-            return GraalJSLoader.create(environment, bios);
+            return new HostMachine(environment, bios);
         }
 
         @Override
@@ -54,7 +56,7 @@ public final class MachineEngines {
 
         @Override
         public void warmUp() {
-            GraalJSLoader.warmUpInBackground();
+            for (var language : LanguageProviders.installed()) language.warmUp();
         }
 
         @Override

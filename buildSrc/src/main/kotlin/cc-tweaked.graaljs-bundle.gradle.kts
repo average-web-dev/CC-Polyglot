@@ -5,7 +5,7 @@
 // GraalJS in a mod jar (option C of benchmarks/graaljs/GATES.md at the git tag graaljs-eval).
 //
 // By default the GraalJS jars are not jar-in-jar-ed but stored as plain resources under META-INF/cc-polyglot/graaljs (with
-// an index.txt), and GraalJSLoader loads them in a class loader of its own:
+// an index.txt), and TruffleLoader loads them in a class loader of its own:
 // - NeoForge: no module layer, where a GraalVM JDK's own org.graalvm modules would clash with jar-in-jar copies;
 // - Fabric: not on Knot's class path, where another mod bundling Truffle / GraalJS of another version would win or
 //   mix with ours (Fabric keeps one copy per nested jar, the newest);

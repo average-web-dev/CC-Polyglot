@@ -5,6 +5,8 @@
 package dev.averagewebdev.ccpolyglot.core.engine.graal;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
+import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +26,7 @@ import java.util.Map;
 record NativeError(String name, String message, Map<String, ?> fields) {
     private static final Logger LOG = LoggerFactory.getLogger(NativeError.class);
 
-    static final String INTERNAL_MESSAGE = "Internal error in native method";
+    static final String INTERNAL_MESSAGE = HostMachine.INTERNAL_MESSAGE;
     static final String STACK_OVERFLOW_MESSAGE = "Maximum call stack size exceeded";
 
     static NativeError of(String name, String message) {
@@ -62,7 +64,7 @@ record NativeError(String name, String message, Map<String, ?> fields) {
      * ended itself) or a fatal VM error: those pass through every native call unchanged.
      */
     static boolean passesThrough(Throwable e) {
-        if (e instanceof GraalProcess.Ended) return true;
+        if (e instanceof HostProcess.Ended) return true;
         if (e instanceof VirtualMachineError && !(e instanceof StackOverflowError)) return true;
         var name = e.getClass().getName();
         return name.startsWith("org.graalvm.") || name.startsWith("com.oracle.");

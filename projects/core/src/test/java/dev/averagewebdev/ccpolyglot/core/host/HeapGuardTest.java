@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
@@ -92,12 +92,12 @@ class HeapGuardTest {
             }, List.of(), ApiMethodSupplier.create(List.of()), "test", new FileSystem("hdd", mount), () -> {
             }, MachineTimers.NONE, kernel);
         var bios = "require('internal/kernel').spawn({ program: '/hog.js' });";
-        var machine = new GraalJSMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
+        var machine = new HostMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
         kernel.boot(machine);
         try {
             Thread.ofVirtual().start(() -> machine.handleEvent(null, null));
             var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            GraalProcess hog = null;
+            HostProcess hog = null;
             while (hog == null || kernel.permit().holder() != hog.pid) {
                 if (System.nanoTime() > deadline) throw new AssertionError("The hog never ran");
                 hog = machine.process(1);

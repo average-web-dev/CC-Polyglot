@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.core.engine.graal;
+package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.kernel.CpuPermit;
@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The watchdog of every GraalJS computer: one daemon thread that checks each machine's {@link CpuPermit} every
+ * The watchdog of every computer: one daemon thread that checks each machine's {@link CpuPermit} every
  * {@value #PERIOD_MS} ms ({@link dev.averagewebdev.ccpolyglot.core.kernel.Watchdog}). A process holding it for
  * {@link TimeoutState#TIMEOUT} is interrupted and ends with "Too long without yielding"; one still holding it after
  * {@link TimeoutState#ABORT_TIMEOUT} more is closed. The root process (the bios) running away stops the computer.
@@ -24,30 +24,30 @@ import java.util.concurrent.TimeUnit;
  * the first computer of a cold server loads the ROM's modules interpreted, which on a busy machine took longer than
  * {@link TimeoutState#TIMEOUT} (CI). The root runs only the bios and the OS, so a longer budget lets no program hog it.
  */
-final class GraalWatchdog {
-    private static final Logger LOG = LoggerFactory.getLogger(GraalWatchdog.class);
+final class HostWatchdog {
+    private static final Logger LOG = LoggerFactory.getLogger(HostWatchdog.class);
     static final long PERIOD_MS = 50;
     static final long BOOT_TIMEOUT = TimeUnit.SECONDS.toNanos(60);
 
-    private static final Set<GraalJSMachine> MACHINES = ConcurrentHashMap.newKeySet();
+    private static final Set<HostMachine> MACHINES = ConcurrentHashMap.newKeySet();
     private static volatile boolean started;
 
-    private GraalWatchdog() {
+    private HostWatchdog() {
     }
 
-    static void register(GraalJSMachine machine) {
+    static void register(HostMachine machine) {
         MACHINES.add(machine);
         if (started) return;
-        synchronized (GraalWatchdog.class) {
+        synchronized (HostWatchdog.class) {
             if (started) return;
             started = true;
-            var thread = new Thread(GraalWatchdog::run, "CC: Polyglot GraalJS watchdog");
+            var thread = new Thread(HostWatchdog::run, "CC: Polyglot watchdog");
             thread.setDaemon(true);
             thread.start();
         }
     }
 
-    static void unregister(GraalJSMachine machine) {
+    static void unregister(HostMachine machine) {
         MACHINES.remove(machine);
     }
 
@@ -63,7 +63,7 @@ final class GraalWatchdog {
                 try {
                     check(machine, now, TimeoutState.TIMEOUT, TimeoutState.ABORT_TIMEOUT, BOOT_TIMEOUT);
                 } catch (RuntimeException e) {
-                    LOG.error("GraalJS watchdog failed for computer {}", machine.name(), e);
+                    LOG.error("Watchdog failed for computer {}", machine.name(), e);
                 }
             }
         }
@@ -73,7 +73,7 @@ final class GraalWatchdog {
      * Check one machine at {@code now}: the kernel's watchdog for processes, the root here. The root is interrupted
      * after {@code softNanos} ({@code bootNanos} while it boots) and closed {@code abortNanos} later.
      */
-    static void check(GraalJSMachine machine, long now, long softNanos, long abortNanos, long bootNanos) {
+    static void check(HostMachine machine, long now, long softNanos, long abortNanos, long bootNanos) {
         machine.kernel().killOverdue(now);
         var hold = machine.kernel().permit().hold();
         if (hold.pid() == Kernel.ROOT) {

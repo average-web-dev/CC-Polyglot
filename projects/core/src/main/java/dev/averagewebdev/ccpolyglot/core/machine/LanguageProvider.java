@@ -41,6 +41,15 @@ public interface LanguageProvider {
      *
      * @param environment The computer's machine environment.
      * @return The runtime.
+     * @throws MachineException If the language cannot run (its engine does not start). The message is shown to the
+     *                          user.
      */
-    LanguageRuntime create(MachineEnvironment environment);
+    LanguageRuntime create(MachineEnvironment environment) throws MachineException;
+
+    /**
+     * Load the language's engine in the background, before the first computer starts (the server starting). A
+     * failure is only logged: the first computer reports it.
+     */
+    default void warmUp() {
+    }
 }
