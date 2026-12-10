@@ -222,6 +222,8 @@ dependencies {
     clientImplementation(clientClasses(project(":forge-api")))
 
     jarJar(libs.jzlib)
+    // ScriptUtil reads jspecify's @Nullable at run time (options records); neither Minecraft nor NeoForge ships it.
+    jarJar(libs.jspecify)
     // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
     // TruffleLoader, see cc-tweaked.graaljs-bundle).
     if (!graaljsIsolated) {

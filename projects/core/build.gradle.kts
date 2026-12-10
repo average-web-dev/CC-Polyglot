@@ -104,7 +104,7 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
     testRuntimeOnly(libs.slf4j.simple)
-    // ScriptUtil reads @Nullable reflectively; Minecraft provides jspecify at run time, the tests need it too.
+    // ScriptUtil reads @Nullable reflectively; the mod jars bundle jspecify, the tests need it too.
     testRuntimeOnly(libs.jspecify)
 }
 

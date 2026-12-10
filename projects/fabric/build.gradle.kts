@@ -111,6 +111,8 @@ dependencies {
 
     "includeImplementation"(libs.nightConfig.core)
     "includeImplementation"(libs.nightConfig.toml)
+    // ScriptUtil reads jspecify's @Nullable at run time (options records); Minecraft 1.21.1 does not ship it.
+    "includeRuntimeOnly"(libs.jspecify)
 
     // Tech Reborn's "Energy" API — Fabric's de-facto Forge Energy equivalent. Bundled (jar-in-jar) so turtles
     // can be charged/discharged without the player installing it separately.
