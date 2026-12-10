@@ -653,7 +653,9 @@ other devices by name; "push" out of the item, "pull" into it), plus the turtle'
 Energy moves only when a program asks (no charging on its own). Slots count from 1; a slot out of range throws, as
 with any `inventory`. Amounts in mB (Fabric's droplets are converted, 81 per mB). The mod's fluid tank
 (`cc_polyglot:tank`: 8000 mB of one fluid, the item component `cc_polyglot:tank_contents`) is a fluid container for
-other mods through NeoForge's `IFluidHandlerItem` / Fabric's `FluidStorage.ITEM`.
+other mods through NeoForge's `IFluidHandlerItem` / Fabric's `FluidStorage.ITEM`. Placed, it is a block with the
+same contents (kept when broken and placed again) and a plain `fluid_storage` device (`IFluidHandler` /
+`FluidStorage.SIDED` on every side).
 
 ---
 

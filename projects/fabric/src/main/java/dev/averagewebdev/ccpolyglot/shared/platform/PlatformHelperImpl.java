@@ -25,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil;
 import net.fabricmc.fabric.api.transfer.v1.item.base.SingleStackStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedSlottedStorage;
@@ -394,6 +395,12 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public InteractionResult canAttackEntity(ServerPlayer player, Entity entity) {
         return AttackEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, entity, null);
+    }
+
+    @Override
+    public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
+        var storage = FluidStorage.SIDED.find(level, pos, side);
+        return storage != null && FluidStorageUtil.interactWithFluidStorage(storage, player, hand);
     }
 
     @Override

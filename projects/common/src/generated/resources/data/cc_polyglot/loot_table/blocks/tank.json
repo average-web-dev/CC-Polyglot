@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_components",
+              "include": ["cc_polyglot:tank_contents"],
+              "source": "block_entity"
+            }
+          ],
+          "name": "cc_polyglot:tank"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "cc_polyglot:blocks/tank"
+}

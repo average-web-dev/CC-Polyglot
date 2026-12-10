@@ -45,6 +45,7 @@ class LootTableProvider {
         selfDrop(add, ModRegistry.Blocks.MONITOR_ADVANCED);
         namedBlockDrop(add, ModRegistry.Blocks.PRINTER);
         selfDrop(add, ModRegistry.Blocks.SPEAKER);
+        tankDrop(add);
         selfDrop(add, ModRegistry.Blocks.WIRED_MODEM_FULL);
         selfDrop(add, ModRegistry.Blocks.WIRELESS_MODEM_NORMAL);
         selfDrop(add, ModRegistry.Blocks.WIRELESS_MODEM_ADVANCED);
@@ -101,6 +102,19 @@ class LootTableProvider {
                 PlayerCreativeLootCondition.BUILDER.invert()
             )
         );
+    }
+
+    /**
+     * A tank always drops itself, with its fluid.
+     */
+    private static void tankDrop(BiConsumer<ResourceKey<LootTable>, LootTable.Builder> add) {
+        var tank = ModRegistry.Blocks.TANK.get();
+        add.accept(tank.getLootTable(), LootTable.lootTable().withPool(LootPool.lootPool()
+            .setRolls(ConstantValue.exactly(1))
+            .add(LootItem.lootTableItem(tank).apply(
+                CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY).include(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            ))
+        ));
     }
 
     private static void blockDrop(

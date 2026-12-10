@@ -184,7 +184,8 @@ public final class CCPolyglot {
             (be, side) -> side == null ? new InvWrapper(be) : new SidedInvWrapper(be, side)
         );
 
-        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler(stack), ModRegistry.Items.TANK.get());
+        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModRegistry.BlockEntities.TANK.get(), (tank, side) -> new ForgeTankFluidHandler(tank));
     }
 
     private record BlockComponentImpl<T, C extends @Nullable Object>(
