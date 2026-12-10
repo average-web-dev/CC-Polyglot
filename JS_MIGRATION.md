@@ -581,7 +581,7 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   `.success`.
 - [x] `IArguments` stays only where a call is forwarded unchanged (`PeripheralAPI.call`), with the reason in its
   Javadoc.
-- [ ] Close #82.
+- [x] Close #82 (2026-12-10, after part A; D9 continues as part B without the issue).
 - Part A done 2026-12-10 (part B, D9, waits for #81):
   - `HTTPAPI`: overloads (options record / URL, body, headers, binary); the body is a union `Payload` (a string as
     UTF-8, binary data as it is), also as the options' `body` (record components may be unions now:
