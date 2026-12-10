@@ -2357,9 +2357,37 @@ with the user: a server command and a program on the computer):
     `JS*Test` class names of the engine tests; `benchmarks/graaljs` (a standalone build that still builds Rhino for
     the engine comparison, `RhinoEngine`, `INVENTORY.md`); the rest of `AGENTS.md` (the TypeScript build's Rhino
     parts go with 18.7d).
-- [ ] Remove Rhino's build (18.4): `babel-preset-rhino`, `:core:generateBabelHelpers` and the `babel-helpers` native
-  module, the `js` / `testJs` / `testModJs` outputs and `ccRhino.graaljsOutDir` (GraalJS's build moves to `outDir`;
-  `ccRhino.engine`, `graaljs` by default since 18.7b, goes), `JSRhinoFeatureTest`, and the Rhino side of `GraalJSRomTest`.
+- [x] **18.7d — Rhino's TypeScript build is gone** (the second half of 18.4's two builds).
+  - **Removed:** `babel-preset-rhino` (with `modules.mjs`, `top-level-await.mjs`, `parameter-holes.mjs`,
+    `external-helpers.mjs`, `helpers.mjs`, `build-helpers.mjs`), `:core:generateBabelHelpers` and the native
+    `babel-helpers` module (`GraalJSBinding`, `GraalJSMachine.BABEL_HELPERS`), the Babel plugins only that preset used
+    (`package.json`), `ExecToDir.extraOutput`, and the `internal/process.importModule` stand-in for `import()`.
+    (`JSRhinoFeatureTest` and the Rhino side of `GraalJSRomTest` had already left in 18.7c / 18.7b.)
+  - **One build, plain names (decided by the user):** GraalJS's build took over the names of Rhino's: the ROM
+    `build/generated/js` → jar `data/cc_rhino/js/` (`MachineEngines.ROM_DIRECTORY`, was `GRAALJS_ROM` = `js-graal`),
+    the engine fixtures `testJs` → test resources `ts-fixtures/`, the gametest programs `testModJs`. The `-graal`
+    outputs are gone. `-Dcc-rhino.rom-dir` still names `projects/core/build/generated`, whose `js/` holds the build;
+    `IMachine.Factory.romDirectory()` stays (Phase 19's languages may want their own).
+  - **`compile-ts.mjs`:** one Babel worker, `babel-preset-graaljs` only, output in `outDir`. `ccRhino.engine` and
+    `ccRhino.graaljsOutDir` are gone; decided by the user: `engine: "graaljs"` is accepted silently, `engine: "rhino"`
+    and `graaljsOutDir` fail the build with a message saying Rhino's build was removed.
+  - **ROM:** `internal/tty.runChild` imports the program with `import()` (a computer path without a leading slash gets
+    one), and so does the gametests' `startup.ts`; `internal/repl` builds `AsyncFunction` and its `import` without
+    `eval`. The comments about Rhino's build (exports objects, lazy re-exports, the catch binding
+    Babel's lowering lost in `wget` / `curl` / `gps`, CommonJS in `internal/shell/metadata`) are gone, and so are the
+    Rhino notes of the `features/` fixtures.
+  - **Tests:** `JSRequireTest.programs_cannot_patch_the_helpers_rom_code_uses` and the `babel-helpers` checks of
+    `JSRequireTest`, `GraalJSModulesTest` and `stdio/modules.ts` are deleted; the `__esModule` getter test now uses a
+    module with Babel's interop helper inlined, as `babel-preset-graaljs` compiles CommonJS.
+  - **Verified:** `:core:test` (763, 7 skipped benchmarks), `:common:test` (78), `assemble` (the jars carry
+    `data/cc_rhino/js/` only), `runGametest` 163/163 on Fabric and Forge.
+  - **Decided by the user:** CommonJS that a user compiled for Rhino before 18.7b (`require("babel-helpers")`) no
+    longer loads; there was no release, so no users had any.
+  - **Left for 18.7e:** the Rhino comparisons that are about the engine, not the build: `os.arch()` returns
+    `'rhino'`, "Rhino has no Intl" (`system`), Proxy detection / promise states (`util`, `internal/util/inspect`,
+    `internal/util/types`), `console.trace`'s stack, `web.d.ts`'s "the runtime has (Rhino)", `stdio/modules.ts`'s
+    native error regex and `stdio/repl.ts`'s import note; `wget` / `curl` / `gps` could use `try` / `catch` around
+    `await` again; the older Phase 18 sections that describe the two builds (history).
 - [ ] Close #38, #39, #40 and #14.
 
 Accept:

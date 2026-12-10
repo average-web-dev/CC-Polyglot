@@ -57,9 +57,8 @@ Have a read of the following documents first:
 The ROM (bios, os, bash, programs and libraries) is written in TypeScript in `projects/core/src/ts/`. Type
 definitions for the native modules are generated from the Java javadoc with `./gradlew :common:generateTsTypes`.
 It is compiled by `projects/core/src/build/compile-ts.mjs`: tsc only type-checks (the tsconfig sets `noEmit`), then
-Babel strips the types and `babel-preset-rhino` (`projects/core/src/build/babel-preset-rhino/`) rewrites what Rhino
-lacks (`async`/`await`, classes, spread in calls, block scoping in loops, …) and turns ES modules into CommonJS, so
-modern TypeScript works as is. Node and the npm dev dependencies (`npm ci`) are only needed at build time.
+Babel strips the types (`projects/core/src/build/babel-preset-graaljs/`) and nothing else: the output is native ES
+modules with modern JavaScript, which GraalJS runs as is. Node and the npm dev dependencies (`npm ci`) are only needed at build time.
 
 The sources use ES module syntax, as in modern Node code:
 
