@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageProviders
 import dev.averagewebdev.ccpolyglot.gametest.api.TestTags
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
@@ -29,7 +30,15 @@ class GraalJS_Test {
         return listOf(
             TestFunction("graaljs_test.boots", "graaljs_test.boots", "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) },
             TestFunction("graaljs_test.interrupt", "graaljs_test.interrupt", "default", Timeouts.DEFAULT * 6, 0, true) { interrupt(it) },
+            TestFunction("graaljs_test.languages", "graaljs_test.languages", "default", Timeouts.DEFAULT, 0, true) { languages(it) },
         )
+    }
+
+    /** The mod loader finds the JS language through `ServiceLoader` (19.1): on Forge, core's services file is in the jar. */
+    private fun languages(helper: GameTestHelper) {
+        val ids = LanguageProviders.installed().map { it.id() }
+        if (ids != listOf("js")) helper.fail("Expected the languages [js], got $ids")
+        helper.succeed()
     }
 
     /** Place a computer with `program` as its `/program.js` and turn it on. */

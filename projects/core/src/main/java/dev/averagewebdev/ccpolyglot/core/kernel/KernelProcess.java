@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A process in the {@link Kernel}'s table: a running program, a service, a shell; pid 0 is the root process (the bios
- * and the OS). Its own JS state (streams, listeners) lives in its runtime; this is what the kernel decides with.
+ * A process in the {@link Kernel}'s table: a running program, a service, a shell; pid 0 is the root process (the init
+ * of the OS). Its own state in its language (streams, listeners) lives in its runtime; this is what the kernel decides with.
  */
 public final class KernelProcess {
     private final int pid;
@@ -32,6 +32,8 @@ public final class KernelProcess {
     private final Set<Signal> caught = EnumSet.noneOf(Signal.class);
     private @Nullable Signal pendingSignal;
     private @Nullable ProcessRuntime runtime;
+    private @Nullable Integer exitCode;
+    private @Nullable Signal exitSignal;
 
     KernelProcess(int pid, int ppid, int pgid, int sid, @Nullable Integer tty, List<String> argv, String cwd,
                   boolean background, long startTime) {
@@ -99,7 +101,7 @@ public final class KernelProcess {
     }
 
     /**
-     * Its code has ended and it only runs its exit listeners ({@code process.on('exit')}) now: it cannot be stopped,
+     * Its code has ended and it only runs its exit listeners now: it cannot be stopped,
      * and only signals that end it reach it.
      */
     public boolean exiting() {
@@ -114,6 +116,16 @@ public final class KernelProcess {
     /** Whether it listens to {@code signal}, which then replaces the default action. */
     public boolean catches(Signal signal) {
         return signal.catchable() && caught.contains(signal);
+    }
+
+    /** Its exit code, once its runtime {@linkplain Kernel#exited reported} it; {@code null} before. */
+    public @Nullable Integer exitCode() {
+        return exitCode;
+    }
+
+    /** The signal that ended it, if one did (its exit code is then 128 + its number). */
+    public @Nullable Signal exitSignal() {
+        return exitSignal;
     }
 
     /** Its runtime, once it {@linkplain Kernel#attach attached}. */
@@ -143,6 +155,11 @@ public final class KernelProcess {
 
     void markStarted() {
         started = true;
+    }
+
+    void setExit(int code, @Nullable Signal signal) {
+        exitCode = code;
+        exitSignal = signal;
     }
 
     void markEnded() {

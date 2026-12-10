@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.core.apis.FSAPI;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.test.core.apis.BasicApiEnvironment;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.engine;
 
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

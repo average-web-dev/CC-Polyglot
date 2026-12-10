@@ -49,6 +49,8 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
 
+    testImplementation(libs.asm)
+    testImplementation(libs.asm.commons)
     testImplementation(libs.jmh)
     testAnnotationProcessor(libs.jmh.processor)
 
