@@ -62,6 +62,7 @@ public final class TerminalHarness implements AutoCloseable {
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup, IMachine.@Nullable Factory factory,
                             @Nullable AtomicReference<@Nullable String> engine) {
+        ComputerBootstrap.warmUp();
         var machines = factory == null ? MachineEngines.selected() : factory;
         var biosPath = machines.biosDirectory() + "/bios.js";
         terminal = new Terminal(width, height, colour);

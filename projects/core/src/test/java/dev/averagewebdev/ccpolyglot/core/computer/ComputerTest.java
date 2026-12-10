@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ComputerTest {
     @Test
     public void testTimeout() {
+        ComputerBootstrap.warmUp();
         assertTimeoutPreemptively(ofSeconds(20), () -> {
             try {
                 ComputerBootstrap.run("while (true) {}", ComputerBootstrap.MAX_TIME);
