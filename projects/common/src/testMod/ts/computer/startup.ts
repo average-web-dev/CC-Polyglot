@@ -23,7 +23,7 @@
         test.ok();
     };
 
-    (require('internal/process') as { importModule(path: string): Promise<unknown> }).importModule(path).then(passed, failed);
+    import(path).then(passed, failed);
 })();
 
 export {};

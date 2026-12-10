@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Literals and object syntax (native on Rhino): template literals, tagged templates, computed properties, shorthand
+// Literals and object syntax: template literals, tagged templates, computed properties, shorthand
 // properties and methods, accessors, super in object literals.
 
 let name = "world";

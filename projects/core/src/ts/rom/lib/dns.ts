@@ -40,8 +40,6 @@ export function lookup(hostname: string, ...args: unknown[]): void {
     }), (error: Error) => setImmediate(() => callback(error)));
 }
 
-// dns.promises: only re-exported, which Rhino's build loads on first use (a getter on the exports object, see
-// babel-preset-rhino/modules.mjs).
 import promises from 'dns/promises';
 export { promises };
 

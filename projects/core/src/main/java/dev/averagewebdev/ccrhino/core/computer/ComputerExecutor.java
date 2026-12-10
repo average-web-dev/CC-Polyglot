@@ -401,9 +401,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     /**
-     * For developing the ROM: a directory with a directory per engine's build ({@code js/}, {@code js-graal/}, see
-     * {@link IMachine.Factory#romDirectory()}), each with {@code bios.js} and {@code rom/} (the output of
-     * {@code :core:transpileTypeScript}, {@code projects/core/build/generated}), to load instead of the mod's
+     * For developing the ROM: a directory holding the build ({@code js/}, see {@link IMachine.Factory#romDirectory()})
+     * with {@code bios.js} and {@code rom/} (the output of {@code :core:transpileTypeScript}: the directory is
+     * {@code projects/core/build/generated}), to load instead of the mod's
      * resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot of
      * the computer. Never set in production.
      */

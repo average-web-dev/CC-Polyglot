@@ -117,7 +117,7 @@ public class ComputerBootstrap {
         });
         """;
 
-    /** GraalJS's machine running the bios it is given (not its own), over GraalJS's build of the ROM. */
+    /** GraalJS's machine running the bios it is given (not its own), over the ROM. */
     private static final IMachine.Factory GRAALJS = new IMachine.Factory() {
         @Override
         public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
@@ -126,27 +126,24 @@ public class ComputerBootstrap {
 
         @Override
         public String romDirectory() {
-            return MachineEngines.GRAALJS_ROM;
+            return MachineEngines.ROM_DIRECTORY;
         }
     };
 
-    /** Run the ES module {@code program} as {@code /test.mjs} on a GraalJS computer, over GraalJS's ROM (Phase 18.4). */
+    /** Run the ES module {@code program} as {@code /test.mjs} on a GraalJS computer, over the ROM (Phase 18.4). */
     public static void runGraal(@Language("js") String program, int maxTicks) {
         runGraal(new MemoryMount().addFile("test.mjs", program), maxTicks);
     }
 
-    /** Run {@code /test.mjs} of {@code mount} on a GraalJS computer, over GraalJS's ROM (Phase 18.4). */
+    /** Run {@code /test.mjs} of {@code mount} on a GraalJS computer, over the ROM (Phase 18.4). */
     public static void runGraal(WritableMount mount, int maxTicks) {
         run(mount, x -> {
         }, maxTicks, GRAALJS, GRAAL_TEST_BIOS);
     }
 
-    /**
-     * The test resources holding GraalJS's build of the TypeScript tests ({@code :core:transpileTestTypeScript}, native
-     * ES modules).
-     */
+    /** The test resources holding the compiled TypeScript tests ({@code :core:transpileTestTypeScript}, ES modules). */
     public static String fixtures() {
-        return "ts-fixtures-graal";
+        return "ts-fixtures";
     }
 
     /** Run {@code /test.js} of {@code mount} on a computer, after {@code setup}. */

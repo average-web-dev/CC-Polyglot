@@ -185,8 +185,7 @@ export {
     publicClearImmediate as clearImmediate,
 };
 
-// timers.promises: only re-exported, which Rhino's build loads on first use (a getter on the exports object, see
-// babel-preset-rhino/modules.mjs). timers/promises imports this module, but uses it only when called.
+// timers/promises imports this module, but uses it only when called (no cycle at load time).
 import promises from 'timers/promises';
 export { promises };
 

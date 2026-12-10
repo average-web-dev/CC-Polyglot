@@ -30,27 +30,11 @@ tasks.named("npmInstall") {
     onlyIf { hasTypeScriptSources }
 }
 
-// The TypeScript compiler: tsc type-checks, Babel emits per engine with babel-preset-rhino / babel-preset-graaljs (see
-// compile-ts.mjs). package-lock.json
-// pins the tsc and Babel versions, and so their output.
+// The TypeScript compiler: tsc type-checks, Babel emits with babel-preset-graaljs (see compile-ts.mjs).
+// package-lock.json pins the tsc and Babel versions, and so their output.
 val tsCompiler = files(
-    "src/build/compile-ts.mjs", fileTree("src/build/babel-preset-rhino"), fileTree("src/build/babel-preset-graaljs"),
-    rootProject.file("package-lock.json"),
+    "src/build/compile-ts.mjs", fileTree("src/build/babel-preset-graaljs"), rootProject.file("package-lock.json"),
 )
-
-// Babel's runtime helpers, generated from @babel/helpers, which the engine provides as its native `babel-helpers`
-// module (GraalJSBinding, for CommonJS compiled for Rhino; 18.7d removes it).
-val generateBabelHelpers by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
-    group = LifecycleBasePlugin.BUILD_GROUP
-    description = "Generate the engine's babel-helpers module from @babel/helpers"
-
-    inputs.files(tsCompiler).withPropertyName("compiler")
-    output = layout.buildDirectory.dir("generated/babelHelpers")
-    args = listOf(
-        "tsx", "src/build/babel-preset-rhino/build-helpers.mjs",
-        output.file("dev/averagewebdev/ccrhino/core/engine/babel-helpers.js").get().asFile.absolutePath,
-    )
-}
 
 val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     group = LifecycleBasePlugin.BUILD_GROUP
@@ -65,10 +49,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     dependsOn(":common:generateTsTypes")
     inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
 
-    // Rhino's build (CommonJS, lowered) and GraalJS's (native ES modules), from one type-check: the tsconfig's
-    // outDir and ccRhino.graaljsOutDir (Phase 18.4, until Rhino leaves in 18.7).
     output = layout.buildDirectory.dir("generated/js")
-    extraOutput = layout.buildDirectory.dir("generated/js-graal")
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")
@@ -78,7 +59,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 }
 
 // TypeScript fixtures for the engine tests (e.g. `async` functions) and the ROM library test programs (`stdio/`, run by
-// StdioLibraryTest), compiled with the ROM's compiler settings, so the tests run the real compiler output on Rhino.
+// StdioLibraryTest), compiled with the ROM's compiler settings, so the tests run the real compiler output.
 val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Transpile the TypeScript test fixtures under src/test/ts/ to JavaScript"
@@ -91,7 +72,6 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
     inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
 
     output = layout.buildDirectory.dir("generated/testJs")
-    extraOutput = layout.buildDirectory.dir("generated/testJs-graal")
 
     inputs.files(tsCompiler).withPropertyName("compiler")
     args = listOf("tsx", "src/build/compile-ts.mjs", "--project", "src/test/ts/tsconfig.json")
@@ -133,13 +113,10 @@ tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
     from(transpileTypeScript.flatMap { it.output }) { into("data/cc_rhino/js") }
-    from(transpileTypeScript.flatMap { it.extraOutput }) { into("data/cc_rhino/js-graal") }
-    from(generateBabelHelpers)
 }
 
 tasks.processTestResources {
     from(transpileTestTypeScript.flatMap { it.output }) { into("ts-fixtures") }
-    from(transpileTestTypeScript.flatMap { it.extraOutput }) { into("ts-fixtures-graal") }
 }
 
 tasks.test {

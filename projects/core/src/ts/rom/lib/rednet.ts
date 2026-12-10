@@ -14,7 +14,7 @@
 import * as core from '/rom/lib/internal/rednet';
 import type { Message } from '/rom/lib/internal/rednet';
 import { validateFunction, validateOneOf } from '/rom/lib/internal/validators';
-// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+// The module itself (its namespace), which the listener functions return.
 import self from 'rednet';
 
 export const host = core.host;

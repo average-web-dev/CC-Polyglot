@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Newer operators (native on Rhino, so Babel leaves them alone): optional chaining, nullish coalescing,
-// exponent, logical assignment, numeric separators.
+// Newer operators: optional chaining, nullish coalescing, exponent, logical assignment, numeric separators.
 
 type Node = { value: number; next?: Node; fn?: () => number };
 let list: Node = { value: 1, next: { value: 2, fn: () => 42 } };

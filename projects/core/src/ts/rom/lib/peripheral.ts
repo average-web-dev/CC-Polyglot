@@ -22,7 +22,7 @@ import events from 'internal/events';
 import { infoOf as namedInfoOf } from '/rom/lib/internal/devices';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
 import { Dir } from '/rom/lib/internal/constants';
-// The module itself (its exports object on Rhino, its namespace on GraalJS), which the listener functions return.
+// The module itself (its namespace), which the listener functions return.
 import self from 'peripheral';
 
 const DEV = Dir.DEV + '/';

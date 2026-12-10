@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Iteration (native on Rhino): for-of over arrays, strings, Sets, Maps and custom iterables, Symbol.
+// Iteration: for-of over arrays, strings, Sets, Maps and custom iterables, Symbol.
 
 let total = 0;
 for (const n of [1, 2, 3]) total += n;

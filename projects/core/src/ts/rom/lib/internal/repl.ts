@@ -25,8 +25,7 @@ const IMPORT = '__replImport__';
 
 const evaluate = eval;
 const globalObject = evaluate('this') as Record<string, unknown>;
-/** The native `AsyncFunction` constructor (through eval: the ROM's Rhino build lowers async functions, until 18.7d). */
-const AsyncFunction = evaluate('(async function () {}).constructor') as FunctionConstructor;
+const AsyncFunction = (async function () {}).constructor as FunctionConstructor;
 
 interface Token {
     readonly type: 'name' | 'number' | 'string' | 'regex' | 'punct';
@@ -468,9 +467,7 @@ function makeRequire(cwd: () => string): typeof require {
 function makeImport(cwd: () => string): (specifier: string) => unknown {
     let map = (id: string): string => (id === '.' || id === '..' || id.startsWith('./') || id.startsWith('../')
         ? resolve(cwd(), id) : id);
-    // Through eval: the ROM's Rhino build cannot parse import() (until 18.7d).
-    let dynamicImport = evaluate('(specifier) => import(specifier)') as (specifier: string) => Promise<unknown>;
-    return (specifier) => dynamicImport(map(specifier));
+    return (specifier) => import(map(specifier));
 }
 
 export interface ReplOptions {

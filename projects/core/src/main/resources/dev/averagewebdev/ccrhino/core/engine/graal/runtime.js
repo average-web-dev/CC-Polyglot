@@ -525,8 +525,6 @@
         },
         exit: code => exitNow(code === undefined || code === null ? undefined : Number(code)),
         fail: e => reportUncaught(e),
-        /** import() of a program (an absolute path): for ROM code also compiled for Rhino, which has no import(). */
-        importModule: path => import(host.resolve(String(path), '', paths.map(String)).path),
     }));
     const engineModules = new Map([
         ['internal/events', events],

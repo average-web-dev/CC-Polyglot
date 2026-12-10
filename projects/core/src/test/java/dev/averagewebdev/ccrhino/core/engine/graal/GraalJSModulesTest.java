@@ -133,17 +133,15 @@ class GraalJSModulesTest {
         var values = run("prog.mjs", """
             import probe, { record } from 'probe';
             import kernel, { spawn } from 'internal/kernel';
-            import helpers from 'babel-helpers';
             import util, { format } from 'util';
             import * as nodeUtil from 'node:util';
             import extra, { flag } from 'extra';
             record(record === probe.record && spawn === kernel.spawn);
             record(Object.getPrototypeOf(kernel) === null && kernel === require('internal/kernel'));
-            record(Object.isFrozen(helpers) && helpers === require('babel-helpers'));
             record(util.name + ', ' + format(1) + ', ' + nodeUtil['with-dash'] + ', ' + (nodeUtil.default === util));
             record(extra() + ' ' + flag);
-            """, 5, new MemoryMount(), romWithLibraries());
-        assertEquals(List.of(true, true, true, "util default, formatted 1, 1, true", "extra true"), values);
+            """, 4, new MemoryMount(), romWithLibraries());
+        assertEquals(List.of(true, true, "util default, formatted 1, 1, true", "extra true"), values);
     }
 
     @Test

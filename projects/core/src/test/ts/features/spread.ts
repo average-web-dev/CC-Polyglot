@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Spread on Rhino: a syntax error in calls and `new` (transform-spread); array and object spread are native.
+// Spread in calls, `new`, array and object literals.
 
 function sum(...numbers: number[]): number {
     let total = 0;

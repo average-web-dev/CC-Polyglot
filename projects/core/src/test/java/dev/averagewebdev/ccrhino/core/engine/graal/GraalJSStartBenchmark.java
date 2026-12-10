@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 @EnabledIfEnvironmentVariable(named = "CC_RHINO_BENCHMARK", matches = "1")
 class GraalJSStartBenchmark {
-    private static final Path ROM = Path.of("build/generated/js-graal/rom");
+    private static final Path ROM = Path.of("build/generated/js/rom");
     /** ROM modules that load on GraalJS before the ROM's process model moves (18.5). */
     private static final String MODULES = "['path', 'events', 'geometry', 'color', 'util', 'os', 'config', 'term']";
 

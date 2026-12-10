@@ -181,7 +181,7 @@ class GraalJSFeatureTest {
     }
 
     private static String fixture(String name) throws IOException {
-        try (var stream = GraalJSFeatureTest.class.getResourceAsStream("/ts-fixtures-graal/features/" + name + ".js")) {
+        try (var stream = GraalJSFeatureTest.class.getResourceAsStream("/ts-fixtures/features/" + name + ".js")) {
             return new String(Objects.requireNonNull(stream, "Missing fixture " + name).readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -236,7 +236,6 @@ class GraalJSFeatureTest {
         assertTrue(fixture("iterator-closing").contains("for await"), "for await stays");
         for (var name : List.of("classes", "iterator-closing", "spread", "destructuring", "block-scoping")) {
             var source = fixture(name);
-            assertFalse(source.contains("require(\"babel-helpers\")"), name + " uses no helpers:\n" + source);
             assertFalse(source.contains("require("), name + " is no CommonJS:\n" + source);
         }
     }

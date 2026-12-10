@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Block scoping on Rhino: `const` in loops keeps its first value, `const` in for-of heads is a syntax error, and `let`
-// in loop heads shares one binding between iterations (transform-block-scoping).
+// Block scoping: `const` in loops and for-of heads, a fresh `let` binding per loop iteration.
 
 let values: number[] = [];
 for (let i = 0; i < 3; i++) {

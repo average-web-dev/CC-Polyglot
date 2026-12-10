@@ -62,7 +62,6 @@ public final class GraalJSMachine implements IMachine {
     private static final Logger LOG = LoggerFactory.getLogger(GraalJSMachine.class);
 
     static final String PROMISES_SUFFIX = "/promises";
-    static final String BABEL_HELPERS = "babel-helpers";
     static final String KERNEL_MODULE = "internal/kernel";
     /** The tick the machine asks for when work is left. */
     static final String TICK_EVENT = "cc:js-tick";
@@ -883,7 +882,7 @@ public final class GraalJSMachine implements IMachine {
 
     boolean isNativeModule(String id) {
         var base = id.endsWith(PROMISES_SUFFIX) ? id.substring(0, id.length() - PROMISES_SUFFIX.length()) : id;
-        return apis.containsKey(base) || KERNEL_MODULE.equals(base) || BABEL_HELPERS.equals(id);
+        return apis.containsKey(base) || KERNEL_MODULE.equals(base);
     }
 
     /** {@code waitpid(pid)} of {@code caller}: only its own children ({@code ECHILD} otherwise). */

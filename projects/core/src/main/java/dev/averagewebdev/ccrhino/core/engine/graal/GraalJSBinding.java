@@ -53,7 +53,6 @@ final class GraalJSBinding implements GuestRuntime {
     private static final Logger LOG = LoggerFactory.getLogger(GraalJSBinding.class);
 
     private static final String RUNTIME_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/graal/runtime.js";
-    private static final String BABEL_HELPERS_RESOURCE = "/dev/averagewebdev/ccrhino/core/engine/babel-helpers.js";
 
     static {
         // The core runtime's events, so scripts cannot emit them.
@@ -61,7 +60,6 @@ final class GraalJSBinding implements GuestRuntime {
     }
 
     private static volatile @Nullable Source runtimeSource;
-    private static volatile @Nullable Source babelHelpersSource;
 
     /** Where the ES module faces of the native modules live ({@code /@native/internal/fs.js}). */
     private static final String NATIVE_DIR = "@native/";
@@ -78,7 +76,6 @@ final class GraalJSBinding implements GuestRuntime {
     private final List<Value> requireErrors = new ArrayList<>();
     private volatile @Nullable Context context;
     private @Nullable GraalBridge bridge;
-    private @Nullable Value babelHelpers;
 
     GraalJSBinding(GraalProcess process) {
         this.process = process;
@@ -471,17 +468,7 @@ final class GraalJSBinding implements GuestRuntime {
     }
 
     private Value nativeModule(String name) {
-        var bridge = requireBridge();
-        if (GraalJSMachine.BABEL_HELPERS.equals(name)) {
-            // One frozen object per process, so programs cannot patch what the ROM uses.
-            var helpers = babelHelpers;
-            if (helpers == null) {
-                helpers = bridge.runtime.getMember("freeze").execute(Objects.requireNonNull(context).eval(babelHelpersSource()));
-                babelHelpers = helpers;
-            }
-            return helpers;
-        }
-        var module = bridge.module(name);
+        var module = requireBridge().module(name);
         if (module == null) throw moduleNotFound(name);
         return module;
     }
@@ -489,12 +476,6 @@ final class GraalJSBinding implements GuestRuntime {
     private static Source runtimeSource() {
         var source = runtimeSource;
         if (source == null) runtimeSource = source = loadSource(RUNTIME_RESOURCE, "cc-rhino-runtime.js");
-        return source;
-    }
-
-    private static Source babelHelpersSource() {
-        var source = babelHelpersSource;
-        if (source == null) babelHelpersSource = source = loadSource(BABEL_HELPERS_RESOURCE, GraalJSMachine.BABEL_HELPERS + ".js");
         return source;
     }
 

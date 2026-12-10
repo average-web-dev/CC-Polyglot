@@ -31,8 +31,8 @@ public final class MachineEngines {
     /** GraalJS, a context and a virtual thread per process. */
     public static final String GRAALJS = "graaljs";
 
-    /** The directory of GraalJS's build of the bios and ROM (native ES modules, types stripped only; Phase 18.4). */
-    public static final String GRAALJS_ROM = "js-graal";
+    /** The directory of the bios and ROM (native ES modules, types stripped only). */
+    public static final String ROM_DIRECTORY = "js";
 
     /** The GraalJS machine booting GraalJS's build of the bios and ROM (Phase 18.5). */
     private static final IMachine.Factory GRAALJS_FACTORY = new IMachine.Factory() {
@@ -43,7 +43,7 @@ public final class MachineEngines {
 
         @Override
         public String romDirectory() {
-            return GRAALJS_ROM;
+            return ROM_DIRECTORY;
         }
 
         @Override
