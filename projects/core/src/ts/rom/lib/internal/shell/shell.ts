@@ -523,6 +523,8 @@ export class Shell {
         this.#order = [];
         if (groups.length === 0) return;
         for (let jobs of groups) {
+            // No prompt follows: the hung-up jobs report their own end.
+            for (let job of jobs) job.heldByShell = false;
             tty.killGroup(jobs[0]!.pgid, 'SIGHUP');
             tty.killGroup(jobs[0]!.pgid, 'SIGCONT');
         }

@@ -129,6 +129,11 @@ export class Job {
     /** The TTY modes it was started from, and its own while it is stopped (job control). */
     savedModes: TtyModes | null = null;
     stoppedModes: TtyModes | null = null;
+    /**
+     * Stopped in the foreground and handed back to its shell: until it is in the foreground again, its end is the
+     * shell's to report (at its next prompt, as a background job's), not reported when it happens.
+     */
+    heldByShell = false;
     /** Called once when it stops, continues or ends. */
     watchers: (() => void)[] = [];
     /** Running its 'exit' listeners (process.exit there sets the code). */
@@ -609,7 +614,9 @@ export function waitForeground(group: Job[]): ForegroundResult {
     // Stopped: the jobs keep their TTY modes for later, the caller gets the ones it started them with (and not the
     // alternate screen or mouse reports they left on).
     for (let job of group) {
-        if (job.result !== undefined || !ownsTerminal(job)) continue;
+        if (job.result !== undefined) continue;
+        job.heldByShell = true;
+        if (!ownsTerminal(job)) continue;
         job.stoppedModes = modesOf(job.tty);
         resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
@@ -640,6 +647,7 @@ export function continueForeground(group: Job | Job[]): ForegroundResult {
     live = groupMembers(live);
     if (first.tty !== null) setForeground(first.tty, first.pgid);
     for (let job of live) {
+        job.heldByShell = false;
         if (job.background) {
             job.background = false;
             if (onTerminal(job) && job.stoppedModes === null) takeTerminal(job);
@@ -846,9 +854,10 @@ function applyStatuses(statuses: readonly KernelChildStatus[]): void {
             if (job.savedModes !== null && job.stoppedModes === null) applyModes(job.tty, job.savedModes);
         }
         // The child reports its own failure; one a signal ended is reported here (not SIGINT: the TTY shows ^C). A
-        // background job's end is the shell's to report, at its next prompt (as in bash): written now, it would land
-        // after the prompt.
-        if (result.signal !== undefined && result.signal !== 'SIGINT' && result.signal !== 'SIGPIPE' && !job.background) {
+        // background job's end (and a stopped one's the shell got back) is the shell's to report, at its next prompt (as
+        // in bash): written now, it would land after the prompt.
+        if (result.signal !== undefined && result.signal !== 'SIGINT' && result.signal !== 'SIGPIPE' && !job.background
+            && !job.heldByShell) {
             try {
                 if (job.stderr.isTTY && (job.tty?.cursorColumn() ?? 0) > 0) job.stderr.write('\n');
                 job.stderr.write(signalMessage(result.signal) + '\n');
