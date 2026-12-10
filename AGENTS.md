@@ -200,7 +200,7 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
 | Web-standard globals (M2, #67): encoding / base64 / hex, DOM events + abort, URL, structuredClone, fetch, WebSocket | `src/ts/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, installed lazily by `internal/globals.ts`; types `src/ts/types/web.d.ts`; tests `src/test/ts/stdio/{encoding,abort,url,structured-clone}.ts` (`StdioLibraryTest`) and `fetch.ts`, `websocket.ts`, `fetch-disabled.ts` against the Kotlin test server (`core/apis/http/HttpServer.kt`, `WebGlobalsHttpTest`) |
 | Devices (#61): ids (`DeviceIds`), one registry for direct and wired devices, `/dev`, ROM `peripheral`, OS registry, the bell | `core/apis/PeripheralAPI.java`, `core/filesystem/DevMount.java`, `common/.../shared/computer/core/DeviceIds.java` (`ServerComputer.deviceId`, `WiredModemLocalPeripheral`, `WiredModemPeripheral`, `MonitorBlockEntity.keepDeviceIds`, `shared/util/IDAssigner.java`, `{forge,fabric}/.../shared/platform/DeviceIdAttachment.java`; tests `DeviceIdsTest`, `IDAssignerTest`, gametest `Device_Ids_Test`), `src/ts/rom/lib/peripheral.ts`, `internal/devices.ts`, `rom/os/index.ts`; types `src/ts/types/peripheral.d.ts` |
 | Scripting API for addon mods (`@ScriptFunction`, `MethodResult`, `Result`, `TaskCompletion`) | `projects/core-api/src/main/java/dev/averagewebdev/ccrhino/api/scripting/` |
-| Turtle API + command queue | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` |
+| Turtle API + command queue (entries per process, dropped when it ends) | `projects/common/.../shared/turtle/apis/TurtleAPI.java`, `turtle/core/TurtleBrain.java` (`QueueWatcher`), `TurtleCommandQueueEntry` |
 | Facing and compass (#93): `turtle.getFacing()` / `pocket.getFacing()` (yaw / pitch) only with a compass or a wireless modem equipped (`ERR_NO_COMPASS` otherwise; both modem recipes contain a compass); the compass upgrade (turtle sides, pocket back; recovery compass pocket only) is the `compass` peripheral with `getTarget()` | `common/.../shared/peripheral/compass/CompassPeripheral.java`, `turtle/upgrades/TurtleCompass.java`, `pocket/peripherals/PocketCompass.java`, `pocket/apis/PocketAPI.java`, `pocket/core/PocketHolder.java` (`yaw` / `pitch`); gametests `Turtle_Test.Facing_needs_compass` / `Compass_target`, `Pocket_Computer_Test.Facing_on_lectern` |
 | Turtle energy (FE / Tech Reborn Energy) | `forge|fabric/.../shared/turtle/TurtleEnergyStorage.java`, `TurtleBrain.pushEnergy` |
 | TypeScript → `.d.ts` generator | `projects/tsdoclet/` |
@@ -455,6 +455,12 @@ and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulat
   of the computer keep running. Use the `/promises` forms where a program must keep reacting.
 - Main-thread work: `@ScriptFunction(mainThread = true)` or `TaskCallback`; externally-completed work (turtle
   command queue) uses `TaskCompletion.await(taskId)` and the standard `task_complete` event.
+- Turtle command queue (`TurtleBrain`): one FIFO queue per turtle for all processes (at most 16 commands, under a
+  lock: processes queue on their own threads, the turtle's tick runs one command when the previous animation ended).
+  Each entry carries the pid of the process that queued it (`Kernel.caller()`); a `Kernel.ProcessWatcher` drops the
+  entries of a process that ended (exit, signal, error) before they started, and all entries when the kernel closes
+  (shutdown, reboot). A command that started finishes; a stopped process's commands still run. Gametests
+  `Turtle_Test.Terminate_command` (SIGINT) and `Kill_drops_queued_move` (SIGKILL).
 - Return values: one value per call. `void` / `MethodResult.of()` is `undefined` in JS, a `null` return (`@Nullable`,
   typed `T | null`) is `null`; `@ScriptFunction(undefinedIfNull = true)` turns a `null` return into `undefined` (typed
   `T | undefined`, for Node APIs like `fs.statSync(…, { throwIfNoEntry: false })`). Main-thread functions keep the

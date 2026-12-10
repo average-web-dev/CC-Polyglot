@@ -20,6 +20,7 @@ import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
 import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.input.EventComputerInput;
 import dev.averagewebdev.ccrhino.core.input.UserComputerInput;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccrhino.impl.ApiFactories;
 import dev.averagewebdev.ccrhino.shared.computer.menu.ComputerMenu;
@@ -239,6 +240,11 @@ public class ServerComputer implements ComputerEnvironment {
     /** A task id unique to this computer, shared with main-thread tasks so {@code task_complete} ids never collide. */
     public final long getUniqueTaskId() {
         return computer.getUniqueTaskId();
+    }
+
+    /** The computer's kernel while it is on, or {@code null}. */
+    public final @Nullable Kernel kernel() {
+        return computer.getAPIEnvironment().kernel();
     }
 
     public final UserComputerInput createComputerInput() {

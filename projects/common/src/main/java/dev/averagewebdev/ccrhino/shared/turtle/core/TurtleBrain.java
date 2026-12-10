@@ -17,6 +17,7 @@ import dev.averagewebdev.ccrhino.api.turtle.TurtleSide;
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.util.PeripheralHelpers;
 import dev.averagewebdev.ccrhino.impl.TurtleUpgrades;
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerFamily;
@@ -77,7 +78,13 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     private final Container inventory = (InventoryDelegate) () -> owner;
 
+    /**
+     * Guards {@link #commandQueue} and {@link #watchedKernel}: processes queue commands on their own threads, the
+     * turtle's tick takes them on the server thread, and a {@link QueueWatcher} drops them on the kernel's.
+     */
+    private final Object queueLock = new Object();
     private final Queue<TurtleCommandQueueEntry> commandQueue = new ArrayDeque<>();
+    private @Nullable Kernel watchedKernel;
 
     private final UpgradeInstance[] upgrades = { new UpgradeInstance(), new UpgradeInstance() };
 
@@ -468,13 +475,46 @@ public class TurtleBrain implements TurtleAccessInternal {
 
         var computer = owner.getServerComputer();
         if (computer == null) return MethodResult.of(Result.fail("Turtle is not running"));
-        if (commandQueue.size() > 16) return MethodResult.of(Result.fail("Too many ongoing turtle commands"));
 
+        var kernel = computer.kernel();
+        var pid = kernel == null ? Kernel.ROOT : kernel.caller();
         // Queue the command and await its completion through the standard task_complete continuation: the
-        // turtle's update tick runs the command and fires task_complete for this id (see dispatchCommand).
+        // turtle's update tick runs the command and fires task_complete for this id (see updateCommands).
         var taskId = computer.getUniqueTaskId();
-        commandQueue.offer(new TurtleCommandQueueEntry(taskId, command));
+        synchronized (queueLock) {
+            if (commandQueue.size() > 16) return MethodResult.of(Result.fail("Too many ongoing turtle commands"));
+            if (kernel != null && kernel != watchedKernel) {
+                watchedKernel = kernel;
+                kernel.addWatcher(new QueueWatcher(kernel));
+            }
+            commandQueue.offer(new TurtleCommandQueueEntry(taskId, command, kernel, pid));
+        }
         return TaskCompletion.await(taskId);
+    }
+
+    /** Drops the commands a process queued and that have not started when it ends; all of them when the kernel closes. */
+    private final class QueueWatcher implements Kernel.ProcessWatcher {
+        private final Kernel kernel;
+
+        QueueWatcher(Kernel kernel) {
+            this.kernel = kernel;
+        }
+
+        @Override
+        public void ended(int pid) {
+            synchronized (queueLock) {
+                commandQueue.removeIf(entry -> entry.kernel() == kernel && entry.pid() == pid);
+            }
+        }
+
+        @Override
+        public void closed() {
+            synchronized (queueLock) {
+                commandQueue.removeIf(entry -> entry.kernel() == kernel);
+                if (watchedKernel == kernel) watchedKernel = null;
+            }
+            kernel.removeWatcher(this);
+        }
     }
 
     @Override
@@ -655,14 +695,21 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     private void updateCommands() {
-        if (animation != TurtleAnimation.NONE || commandQueue.isEmpty()) return;
+        if (animation != TurtleAnimation.NONE) return;
 
         // If we've got a computer, ensure that we're allowed to perform work.
         var computer = owner.getServerComputer();
         if (computer != null && !computer.getMainThreadMonitor().canWork()) return;
 
-        // Pull a new command
-        var nextCommand = commandQueue.poll();
+        // Pull a new command. One queued under a kernel that closed meanwhile (its watcher may have missed it) is
+        // dropped too.
+        var kernel = computer == null ? null : computer.kernel();
+        TurtleCommandQueueEntry nextCommand;
+        synchronized (queueLock) {
+            do {
+                nextCommand = commandQueue.poll();
+            } while (nextCommand != null && nextCommand.kernel() != null && nextCommand.kernel() != kernel);
+        }
         if (nextCommand == null) return;
 
         // Execute the command
