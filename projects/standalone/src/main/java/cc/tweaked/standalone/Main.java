@@ -311,9 +311,8 @@ public class Main {
         glfwSetDropCallback(window, (w, count, files) -> inputState.onFileDrop(count, files));
         glfwSetMouseButtonCallback(window, (w, button, action, mods) -> inputState.onMouseClick(button, action));
         glfwSetCursorPosCallback(window, (w, x, y) -> {
-            var charX = (int) (((x / SCALE) - MARGIN) / PIXEL_WIDTH);
-            var charY = (int) (((y / SCALE) - MARGIN) / PIXEL_HEIGHT);
-            inputState.onMouseMove(charX, charY);
+            // One screen pixel at scale 1 is one pixel of the terminal's framebuffer grid.
+            inputState.onMouseMove((int) Math.floor((x / SCALE) - MARGIN), (int) Math.floor((y / SCALE) - MARGIN));
         });
         glfwSetScrollCallback(window, (w, xOffset, yOffset) -> inputState.onMouseScroll(yOffset));
 

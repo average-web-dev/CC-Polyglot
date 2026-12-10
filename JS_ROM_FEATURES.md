@@ -3,7 +3,7 @@
 > **Audience**: implementers of CC: Rhino's ROM (`projects/core/src/ts/`).
 > **Purpose**: what the ROM provides — boot, libraries and programs — implemented and planned.
 > **API details** of modules live in [JS_API_REDESIGN.md](JS_API_REDESIGN.md); milestones, order and acceptance
-> criteria of the open work in [JS_MIGRATION.md](JS_MIGRATION.md) → Phase 17.
+> criteria in [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) → Phase 17.
 
 Principles (decided 2026-12-05): **standard first** (ECMAScript / web platform, then Node, then an own design),
 breaking changes are fine and there are no Lua formats, **Linux-like** (services instead of startup scripts, config
@@ -57,7 +57,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `cc.expect` | `internal/validators` (Node `ERR_*` errors) | done |
 | `cc.strings` | `String.prototype.*`, `Term.print` wraps | not needed |
 | `cc.require`, `cc.internal.*` | `require`, engine | not needed |
-| `parallel`, `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
+| `peripheral`, `redstone`, `turtle`, `pocket`, `commands`, `http` | ROM wrappers over `internal/*` (#62); `http` stays internal | done |
+| `parallel` | promises, child processes | not needed |
 | `disk` | drive device (`peripheral.wrap('/dev/drive0')`), `mount`, `drive`, `eject` | partly; `eject` M6 |
 | `http` wrappers | `fetch`, `WebSocket` (web standard) | M2 |
 | `cc.base64` | `atob`/`btoa`, `Uint8Array.fromBase64` / `toBase64` (ES2026) | M2 |
@@ -90,13 +91,15 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 |---|---|
 | `process`, `console`, `util`, `readline` (+`/promises`) | Node-style stdio (#34), see JS_API_REDESIGN.md |
 | `timers` (+`/promises`) | Node timers over ticks (#45) |
-| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols |
+| `tty` | `ReadStream` / `WriteStream` over native TTYs, `TTY`, `CSI`, `decodeInput`, `Key`, keyboard protocols; `openFramebuffer()`: a screen's, pocket computer's or monitor's display as a pixel framebuffer (6 × 9 pixels per cell, palette indices), without the TTY (#91) |
 | `term` | `Term`: drawing over ANSI, colours and palette, reading keys / input / lines, `tabulate`, `page` |
 | `child_process` | `spawn` / `spawnSync` / `exec` / `execSync`; `run` (wait for a program, its exit code; was `os.run`) |
 | `os`, `events`, `path` | Node's modules (`hostname`, `uptime`, `EOL`, …; `EventEmitter`, `once`, `on`; POSIX paths) |
 | `system` (+`/promises`) | computer, in-game time (`gameDate()`), timers, process table, `Signal` (#60) |
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
+| `storage` (+`/promises`) | program state that survives restarts (#95): `open(name)` → JSON value replaced atomically (`get` falls back to a replacement a restart left), `journal(name, { limit })` → append-only lines cut back atomically once 25 % over the limit, `lock(name, fn)` (lock file with pid + start time); relative names under `/var/lib`. Used by `config`, the bash / js histories, `stripmine` |
+| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); `on('mouse')`: clicks, drags and the wheel in canvas pixels (raw mode + SGR-Pixels while listened to); the `clock` game uses it |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned
@@ -161,34 +164,32 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
 
 Interactive JavaScript REPL like `node` without arguments (`/rom/os/bin/js.ts`, evaluator `rom/lib/internal/repl.ts`;
 #3, #42). Prompt `> `, `... ` for unfinished input (open brackets, strings, templates, comments). Every input runs
-as the body of a `new Function` inside `with (scope)`, so any statement may block; top-level declarations are
-rewritten into the REPL's own scope (`let` / `const` → `var`, `function f` → `f = function f` hoisted to the start),
-and globals an undeclared assignment creates during the input are moved there, so nothing leaks onto the computer's
-shared global object (assigning an existing global still changes it for everyone). `require` is the engine's root
-`require`, so the REPL has a program's rights, not a ROM library's. The value of
+as the body of a `new Function` inside `with (scope)` (an async function when it has a top-level `await` or an
+`import` declaration), so any statement may block; top-level declarations are rewritten into the REPL's own scope
+(`let` / `const` → `var`, `function f` → `f = function f` hoisted to the start), and globals an undeclared assignment
+creates during the input are moved there. `import` declarations bind their names from `await import(…)`. The value of
 the last statement (if an expression) is shown via `util.inspect` (coloured) and kept in `_`, the last error in
-`_error`; a promise result is waited for (`async.unwrap`) and its value shown. `require` resolves `./` against the
+`_error`; a promise result is waited for and its value shown. `require` and `import` resolve `./` against the
 working directory. Tab completes names, properties and module names in `require('`. `.help`, `.break`, `.clear`
 (fresh scope), `.load <file>`, `.save <file>`, `.exit`; history in `~/.js_history`. Ctrl+C clears the line (twice on
-an empty line exits) or stops a running input: it runs in a thread of its own (`parallel.waitForAny` against the
-interrupt), so a blocked call or pending promise is abandoned and the prompt comes back; programs the input started
-are ended first (SIGINT, then SIGKILL), as their supervisors live in its thread. Lines typed while an input runs are
-queued (Ctrl+C drops them); Ctrl+D or the end of piped input exits after the running input. An error thrown later by a
-callback an input left behind ends `js`.
-Limits: input is not compiled by Babel (no `class`, `async`); `const` can be reassigned; a loop that never blocks
-cannot be interrupted (keys arrive only between events; the engine would need an interrupt checked at its safepoint).
-No `.editor`, no `node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
+an empty line exits) or stops waiting for an input's promise; programs the input started are ended (SIGINT, then
+SIGKILL) and the lines typed meanwhile dropped. A blocking call is not interrupted: Ctrl+C reaches the REPL once it
+returned. Ctrl+D or the end of piped input exits after the running input. An error thrown later by a callback an
+input left behind ends `js`; a loop that never ends ends `js` after a few seconds ("Too long without yielding").
+Limits: input is not compiled by Babel (it runs as GraalJS parses it); `const` can be reassigned. No `.editor`, no
+`node` alias (users can add one in `bash.aliases`; `node file.js` would not work anyway).
 
 #### mount, monitor
 
 - `mount` lists drives with a data disk (`<drive id> on /<path> (<label>)`); `mount <drive> <path>` moves a drive's
   mount point (`drive.setMountPath`), `mount <drive> --default` resets it. A drive is an id, a `/dev` path or a side.
 - `monitor <name> <program> [args…]` runs a program with the monitor's TTY as stdio; `monitor scale <name> <scale>`
-  (0.5–5). Touches arrive as mouse input once the program enabled it.
+  (0.5–5). Touches arrive as mouse input once the program enabled it (a press and a release; in pixels with
+  `CSI.mouse(true, { pixels: true })`). The `monitor_touch` event carries the cell and the pixel (`pixelX`, `pixelY`).
 
 ### Planned (Phase 17)
 
-Acceptance criteria per milestone are in JS_MIGRATION.md; every program follows the program conventions above.
+Acceptance criteria per milestone are in doc/history/JS_MIGRATION_HISTORY.md; every program follows the program conventions above.
 
 #### M3 — services (done, #68)
 
@@ -248,6 +249,19 @@ that dig and fight, `Stop`), `internal/equip.ts`.
     right), layer by layer from the one below the turtle down to bedrock. Empties the inventory into the chest
     behind the start when no slot is free and at the end, burns fuel items, keeps the fuel for the way home and goes
     home when it is done, at bedrock (a normal end), on low fuel or when the chest is full (exit code 1).
+  - `stripmine [--length n] [--tunnels n | --no-end] [--spacing dx] [--rise dy] [--height h] [--width n] [--down]
+    [--left] [--ore tag]… [--junk tag]… [--no-veins] [--no-autostart]`, `stripmine --resume | --reset`: 1×1 tunnels
+    ahead from a face, column c at `c × spacing` to the side and `(c × rise) mod height` up (default 2 / 2 / 4: the
+    crosses the turtle sees do not overlap and every unseen block has seen neighbours on all four sides; 1 / 2 / 5 sees
+    everything); `width` tunnels make a band, the next band lies `height` above (`--down`: below) and is worked back
+    towards the start. At every tunnel block it inspects up, down, left and right; ores (block tags / ids, default
+    `c:ores`) are mined and their veins followed. Junk (item tags / ids) is dropped at once, one stack of a non-falling
+    junk block is kept to seal water and lava beside the tunnel; lava sources become fuel with an empty bucket. It
+    goes to the chest behind the start only when it comes out of a tunnel nearly full (or has no room in one), at
+    the end, on low fuel or bedrock. Restart-proof: the state is saved in `/var/lib/stripmine` after every move (moves
+    journaled and checked against the fuel, or GPS without fuel use; the heading kept by the job, turns journaled too, a turn cut short by a restart resolved by detecting the four sides against the known dug blocks, else `--resume --facing-ahead`), and a service unit
+    `stripmine` (registered through `service`, disabled when the job ends or stops) resumes it at boot on the first
+    console (`--console 1`). Ctrl+C stops it until `--resume`.
   - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
 - **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
@@ -331,13 +345,15 @@ TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id),
 ## Coordinates
 
 Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, the printer). ANSI on the wire is
-1-indexed; `tty.CSI` and `tty.decodeInput` convert.
+1-indexed; `tty.CSI` and `tty.decodeInput` convert. Mouse events are in cells, or in pixels of the display (6 × 9 per
+cell, `event.pixels`) once a program asked for xterm's SGR-Pixels (`CSI.mouse(true, { pixels: true })`, mode 1016);
+`canvas.on('mouse')` always reports canvas pixels.
 
 ## Concurrency
 
 | CC concept | CC: Rhino |
 |---|---|
 | `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
-| `parallel.waitForAny/All` | native `parallel` (green threads) or promises |
+| `parallel.waitForAny/All` | promises (`Promise.race` / `Promise.all`) or child processes |
 | background daemons (`rednet.run`) | services (M3), listeners in the program |
 | `os.startTimer` / `sleep` | `setTimeout`, `system.sleep(ticks)`, `timers/promises` |

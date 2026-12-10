@@ -47,8 +47,8 @@ If you want to run CC: Rhino in a normal Minecraft instance, run `./gradlew asse
 ## Developing CC: Rhino
 Have a read of the following documents first:
 
- - [JS_MIGRATION.md](JS_MIGRATION.md): the migration plan from Lua to JavaScript, the event-loop model and the
-   constraints for code running on Rhino.
+ - [JS_MIGRATION.md](JS_MIGRATION.md): the migration plan from Lua to JavaScript: what is done, the open
+   phases and their checklists.
  - [JS_API_REDESIGN.md](JS_API_REDESIGN.md): the target JavaScript API of each module (`fs`, `system`, `turtle`, …).
  - [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md): the libraries and programs of the ROM.
  - [AGENTS.md](AGENTS.md): build commands, where things live and the runtime model in short.
@@ -57,9 +57,8 @@ Have a read of the following documents first:
 The ROM (bios, os, bash, programs and libraries) is written in TypeScript in `projects/core/src/ts/`. Type
 definitions for the native modules are generated from the Java javadoc with `./gradlew :common:generateTsTypes`.
 It is compiled by `projects/core/src/build/compile-ts.mjs`: tsc only type-checks (the tsconfig sets `noEmit`), then
-Babel strips the types and `babel-preset-rhino` (`projects/core/src/build/babel-preset-rhino/`) rewrites what Rhino
-lacks (`async`/`await`, classes, spread in calls, block scoping in loops, …) and turns ES modules into CommonJS, so
-modern TypeScript works as is. Node and the npm dev dependencies (`npm ci`) are only needed at build time.
+Babel strips the types (`projects/core/src/build/babel-preset-graaljs/`) and nothing else: the output is native ES
+modules with modern JavaScript, which GraalJS runs as is. Node and the npm dev dependencies (`npm ci`) are only needed at build time.
 
 The sources use ES module syntax, as in modern Node code:
 

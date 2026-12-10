@@ -6,7 +6,6 @@ import * as prelude from './prelude';
 
 const eq = prelude.eq, matches = prelude.matches, throws = prelude.throws;
 import util from 'util';
-import asyncMod from 'async';
 
 eq(require('node:util'), util, 'node: prefix');
 
@@ -106,8 +105,8 @@ eq((Derived as Function & { super_?: Function }).super_, Base);
 
 function double(x: number, callback: (err: Error | null, result?: number) => void) { callback(null, x * 2); }
 function fail(callback: (err: Error | null) => void) { callback(new Error('nope')); }
-eq(asyncMod.unwrap(util.promisify<number>(double)(21)), 42);
-const rejected = throws(function () { asyncMod.unwrap(util.promisify(fail)()); });
+eq((await util.promisify<number>(double)(21)), 42);
+const rejected = await prelude.rejects(util.promisify(fail)());
 eq(rejected.message, 'nope');
 
 // ── Colours: inspect.styles / inspect.colors, as in Node ─────────────────────────────────────────────────────────

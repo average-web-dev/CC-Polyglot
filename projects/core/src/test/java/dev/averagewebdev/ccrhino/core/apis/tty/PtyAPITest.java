@@ -11,8 +11,8 @@ import static java.time.Duration.ofSeconds;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
- * The engine-internal {@code internal/pty} module on a real computer: virtual TTYs, blocking reads woken by another
- * thread, end of input and the promise flavour.
+ * The engine-internal {@code internal/pty} module on a real computer: virtual TTYs, a pending read woken by a later
+ * write, end of input and the promise flavour.
  */
 class PtyAPITest {
     private static void run(String program) {
@@ -41,20 +41,19 @@ class PtyAPITest {
     }
 
     @Test
-    void blocking_read_is_woken_by_another_thread() {
+    void a_pending_read_is_woken_by_a_later_write() {
         run("""
-            var pty = requireInternal('internal/pty');
-            var parallel = require('parallel');
-            var system = require('system');
-            var tty = pty.create();
-            var stdin = tty.getStdin();
-            var got = null;
-            parallel.waitForAll(
-                function () { got = stdin.read(); },
-                function () { system.sleep(2); stdin.write('li'); system.sleep(1); stdin.write('ne\\r'); }
-            );
+            const tty = await requireInternal('internal/pty/promises').create();
+            const stdin = await tty.getStdin();
+            const read = stdin.read();
+            setTimeout(() => {
+                stdin.write('li');
+                setTimeout(() => stdin.write('ne\\r'), 50);
+            }, 100);
+            const got = await read;
             assert(got === 'line\\n', 'read ' + JSON.stringify(got));
-            assert(tty.getStdout().tryRead() === 'line\\n', 'echoed');
+            assert(await (await tty.getStdout()).tryRead() === 'line\\n', 'echoed');
+            export {};
             """);
     }
 
@@ -82,12 +81,12 @@ class PtyAPITest {
     @Test
     void promise_read() {
         run("""
-            var async = require('async');
-            var tty = async.unwrap(requireInternal('internal/pty/promises').create());
-            var stdin = async.unwrap(tty.getStdin());
-            var pending = stdin.read();
-            async.unwrap(stdin.write('x\\r'));
-            assert(async.unwrap(pending) === 'x\\n', 'promise read');
+            const tty = await requireInternal('internal/pty/promises').create();
+            const stdin = await tty.getStdin();
+            const pending = stdin.read();
+            await stdin.write('x\\r');
+            assert(await pending === 'x\\n', 'promise read');
+            export {};
             """);
     }
 }

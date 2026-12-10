@@ -160,10 +160,16 @@ function listenersOf(event: ProcessEvent, create: boolean): AnyListener[] {
     return listeners;
 }
 
+/** After the listeners of `event` changed: tell the kernel whether the program catches the signal. */
+function listenersChanged(event: ProcessEvent): void {
+    if (event !== 'exit') jobs.signalsChanged(jobs.current(), event);
+}
+
 function addListener(event: ProcessEvent, listener: (...args: any[]) => void): Process {
     let listeners = listenersOf(event, true);
     validateFunction(listener, 'listener');
     listeners.push(listener);
+    listenersChanged(event);
     return proc;
 }
 
@@ -172,6 +178,7 @@ function removeListener(event: ProcessEvent, listener: (...args: any[]) => void)
     for (let i = listeners.length - 1; i >= 0; i--) {
         if (listeners[i] === listener || listeners[i].listener === listener) {
             listeners.splice(i, 1);
+            listenersChanged(event);
             break;
         }
     }
@@ -229,15 +236,14 @@ const proc: Process = {
         let name = toSignalName(signal);
         // A negative pid is a process group, as on POSIX.
         if (pid < 0) {
-            if (!jobs.processes().some((job) => job.pgid === -pid && job.id !== 0)) throw systemError('ESRCH', 'kill');
+            if (!jobs.groupExists(-pid)) throw systemError('ESRCH', 'kill');
             if (name !== undefined) jobs.killGroup(-pid, name);
             return true;
         }
-        let job = jobs.processOf(pid);
-        if (job === undefined) throw systemError('ESRCH', 'kill');
+        if (!jobs.exists(pid)) throw systemError('ESRCH', 'kill');
         // Signal 0 only checks that the process exists (and may be signalled), as in Node.
         if (pid === 0) throw systemError('EPERM', 'kill');
-        if (name !== undefined) jobs.kill(job, name);
+        if (name !== undefined) jobs.killPid(pid, name);
         return true;
     },
 
@@ -257,5 +263,5 @@ const proc: Process = {
 };
 
 // The module is the process object itself (`require('process') === process`), as in Node: not a namespace of named
-// exports, so it replaces module.exports.
-module.exports = proc;
+// exports, so it is the module's value (Node's "module.exports" export).
+export { proc as 'module.exports' };

@@ -9,6 +9,7 @@ import dev.averagewebdev.ccrhino.client.gui.ClientComputerInput;
 import dev.averagewebdev.ccrhino.client.gui.KeyConverter;
 import dev.averagewebdev.ccrhino.client.render.RenderTypes;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
+import dev.averagewebdev.ccrhino.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccrhino.core.input.UserComputerInput;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import net.minecraft.client.Minecraft;
@@ -132,9 +133,7 @@ public class TerminalWidget extends AbstractWidget {
             return true;
         }
 
-        var charX = (int) ((mouseX - innerX) / FONT_WIDTH);
-        var charY = (int) ((mouseY - innerY) / FONT_HEIGHT);
-        computerInput.mouseClick(button + 1, charX + 1, charY + 1);
+        computerInput.mouseClick(button + 1, pixelX(mouseX), pixelY(mouseY));
 
         return true;
     }
@@ -147,9 +146,7 @@ public class TerminalWidget extends AbstractWidget {
         }
         if (!inTermRegion(mouseX, mouseY)) return false;
 
-        var charX = (int) ((mouseX - innerX) / FONT_WIDTH);
-        var charY = (int) ((mouseY - innerY) / FONT_HEIGHT);
-        computerInput.mouseUp(button + 1, charX + 1, charY + 1);
+        computerInput.mouseUp(button + 1, pixelX(mouseX), pixelY(mouseY));
 
         return true;
     }
@@ -159,9 +156,7 @@ public class TerminalWidget extends AbstractWidget {
         if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && middlePasted) return true;
         if (!inTermRegion(mouseX, mouseY)) return false;
 
-        var charX = (int) ((mouseX - innerX) / FONT_WIDTH);
-        var charY = (int) ((mouseY - innerY) / FONT_HEIGHT);
-        computerInput.mouseDrag(button + 1, charX + 1, charY + 1);
+        computerInput.mouseDrag(button + 1, pixelX(mouseX), pixelY(mouseY));
         return true;
     }
 
@@ -170,11 +165,18 @@ public class TerminalWidget extends AbstractWidget {
         if (!inTermRegion(mouseX, mouseY)) return false;
         if (deltaY == 0) return false;
 
-        var charX = (int) ((mouseX - innerX) / FONT_WIDTH);
-        var charY = (int) ((mouseY - innerY) / FONT_HEIGHT);
-        computerInput.mouseScroll(deltaY < 0 ? 1 : -1, charX + 1, charY + 1);
+        computerInput.mouseScroll(deltaY < 0 ? 1 : -1, pixelX(mouseX), pixelY(mouseY));
 
         return true;
+    }
+
+    // A GUI unit is one pixel of the terminal's framebuffer grid (FONT_WIDTH × FONT_HEIGHT per cell).
+    private int pixelX(double mouseX) {
+        return (int) Math.floor(mouseX - innerX);
+    }
+
+    private int pixelY(double mouseY) {
+        return (int) Math.floor(mouseY - innerY);
     }
 
     private boolean inTermRegion(double mouseX, double mouseY) {
@@ -207,6 +209,12 @@ public class TerminalWidget extends AbstractWidget {
 
         var emitter = FixedWidthFontRenderer.toVertexConsumer(graphics.pose(), graphics.bufferSource().getBuffer(RenderTypes.TERMINAL));
 
+        if (TerminalPixels.draw(
+            graphics.pose(), graphics.bufferSource(), emitter,
+            (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN
+        )) {
+            return;
+        }
         FixedWidthFontRenderer.drawTerminal(
             emitter,
             (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN

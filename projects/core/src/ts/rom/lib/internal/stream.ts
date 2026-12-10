@@ -23,7 +23,7 @@ import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import fs from 'fs';
-import { decodeInput } from '/rom/lib/internal/keys';
+import { decodeInput, hasSgrMouse } from '/rom/lib/internal/keys';
 import { ERR_INVALID_ARG_TYPE, ERR_STREAM_WRITE_AFTER_END } from '/rom/lib/internal/errors';
 import { validateFunction } from '/rom/lib/internal/validators';
 
@@ -164,6 +164,11 @@ export class PipeReadStream {
         return true;
     }
 
+    /** Whether the terminal reports the mouse in pixels (only a TTY's input can). */
+    isMousePixels(): boolean {
+        return false;
+    }
+
     /** What a 'data' listener or readSync gets for `data` the pipe delivered ('' to skip it). */
     protected decodeData(data: string): string {
         return data;
@@ -258,6 +263,8 @@ export class PipeReadStream {
         loop.handleClose(sub.handle);
         let index = this.#subscriptions.indexOf(sub);
         if (index >= 0) this.#subscriptions.splice(index, 1);
+        // It may have been the subscription to acknowledge a push it will no longer see.
+        if (index >= 0 && index === this.#subscriptions.length) this.#pipe.acknowledge();
     }
 
     /** Forget subscriptions whose thread has been stopped. */
@@ -302,6 +309,14 @@ export class PipeReadStream {
         return sub.active && events.listenerCount(sub.probe) > 0;
     }
 
+    /** Whether no subscription still alive comes after `sub` (or `sub` is gone): the last to see a push. */
+    #lastAlive(sub: Subscription): boolean {
+        let index = this.#subscriptions.indexOf(sub);
+        if (index < 0) return true;
+        for (let i = index + 1; i < this.#subscriptions.length; i++) if (this.#alive(this.#subscriptions[i]!)) return false;
+        return true;
+    }
+
     /** The key subscription of `owner` that delivers the keys to all of them (the oldest one still alive). */
     #keyLead(owner: number): Subscription | undefined {
         for (let sub of this.#subscriptions) {
@@ -316,7 +331,9 @@ export class PipeReadStream {
      * turn). It is delivered from the thread of the oldest such listener.
      */
     #deliverKeys(owner: number, data: string): void {
-        for (let input of decodeInput(data)) {
+        // Asked only when there is a report the answer matters for.
+        let mousePixels = hasSgrMouse(data) && this.isMousePixels();
+        for (let input of decodeInput(data, { mousePixels })) {
             for (let sub of this.#subscriptions.slice()) {
                 if (sub.owner !== owner || sub.event !== input.type || !this.#alive(sub)) continue;
                 if (sub.once) this.#unsubscribe(sub);
@@ -334,13 +351,18 @@ export class PipeReadStream {
             noop: () => { /* liveness probe */ },
             wrapper: (pipe: number, data: string | null | undefined) => {
                 if (pipe !== this.#pipeId) return;
-                // The event arrived: the pipe may push the next one (a reader that is busy or stopped receives none, so
-                // the pipe fills up and holds back its writer).
-                this.#pipe.acknowledge();
-                if (!sub.active) return;
-                let accept = this.#options.accept;
-                if (accept !== undefined && !accept(sub.owner)) return;
-                this.#deliver(sub, data);
+                try {
+                    if (!sub.active) return;
+                    let accept = this.#options.accept;
+                    if (accept !== undefined && !accept(sub.owner)) return;
+                    this.#deliver(sub, data);
+                } finally {
+                    // Handled by every subscription (the last one runs last): the pipe may push the next one. Not
+                    // before: a reader that pauses while it handles this (bash's readline taking a command line)
+                    // leaves what was typed since in the pipe, for the program it starts. A reader that is busy or
+                    // stopped receives none, so the pipe fills up and holds back its writer.
+                    if (this.#lastAlive(sub)) this.#pipe.acknowledge();
+                }
             },
             handle: loop.handle(),
         };
@@ -350,8 +372,10 @@ export class PipeReadStream {
         // A push that reached nobody (its reader was killed meanwhile) is never acknowledged: let the new reader go on.
         this.#pipe.acknowledge();
         // Like Node: adding a 'data' listener starts the flow, unless the stream was paused explicitly (so do the
-        // browser-like 'keydown' / 'keyup').
-        if ((event === 'data' || event === 'keydown' || event === 'keyup') && this.#flowing === null) this.resume();
+        // browser-like 'keydown' / 'keyup' and 'mouse').
+        if ((event === 'data' || event === 'keydown' || event === 'keyup' || event === 'mouse') && this.#flowing === null) {
+            this.resume();
+        }
         this.#syncHandles();
     }
 
@@ -571,7 +595,7 @@ export class PipeWriteStream extends WritableBase {
 }
 
 /** A writable stream that drops what is written (stdout 'ignore'). */
-class NullWriteStream extends WritableBase {
+export class NullWriteStream extends WritableBase {
     protected writeChunk(_data: string | ArrayBufferView): void {
         // Discarded.
     }
@@ -605,6 +629,8 @@ function byteLength(data: string | ArrayBufferView): number {
 /** A file as a writable stream (`>`, `>>`, a service's log): each write goes to the file at once. */
 export class FileWriteStream extends WritableBase {
     readonly path: string;
+    /** The size it rotates at (undefined: none). */
+    readonly maxSize: number | undefined;
     #maxSize: number;
     #size = 0;
 
@@ -612,6 +638,7 @@ export class FileWriteStream extends WritableBase {
         super(fd);
         this.path = path;
         this.#maxSize = options.maxSize ?? Infinity;
+        this.maxSize = options.maxSize;
         if (options.flags === 'w' || !fs.existsSync(path)) {
             fs.writeFileSync(path, '');
         } else {

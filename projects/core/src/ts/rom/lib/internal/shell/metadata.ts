@@ -75,7 +75,9 @@ export function commandAt(path: string): Command | undefined {
     let command: Command | undefined;
     try {
         let source = fs.readFileSync(file, 'utf8') as string;
-        if (/\bexports\.command\b/.test(source)) {
+        // An ES module (the ROM, user programs) or CommonJS (user programs). Loaded synchronously, as completion is:
+        // require.uncached evaluates a fresh instance of the module (Phase 18.5).
+        if (/\bexports\.command\b|\bexport\s+(?:const|let|var)\s+command\b|\bexport\s*\{[^}]*\bcommand\b/.test(source)) {
             let mod = require.uncached(file) as { command?: unknown };
             if (isCommand(mod.command)) command = mod.command as unknown as Command;
         }

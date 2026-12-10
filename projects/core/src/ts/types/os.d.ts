@@ -21,7 +21,7 @@ interface OsModule {
     release(): string;
     /** The full host string: mod and Minecraft version (`system.getHost()`). */
     version(): string;
-    /** The CPU architecture: `'rhino'`. */
+    /** The CPU architecture: `'graaljs'`, the engine computers run JavaScript on. */
     arch(): string;
     /** `HOME` if set, otherwise `/`. */
     homedir(): string;

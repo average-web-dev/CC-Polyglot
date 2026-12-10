@@ -37,6 +37,14 @@ class StdioCoreutilsTest {
             .addFile("resize.js", """
                 var cp = require('child_process');
                 var TTY = require('tty').TTY;
+                function waitExit(child, tty) {
+                    // Drain the TTY until the child ends ('exit': on GraalJS the parent hears of it only between events).
+                    return new Promise(function (resolve) {
+                        if (child.exitCode !== null || child.signalCode !== null) return resolve();
+                        var drain = setInterval(function () { tty.handle.getStdout().tryRead(); }, 50);
+                        child.on('exit', function () { clearInterval(drain); resolve(); });
+                    });
+                }
                 exports.main = function () {
                     var tty = new TTY(40, 8);
                     var child = cp.spawn('less', ['/long.txt'], { stdio: tty });
@@ -52,11 +60,9 @@ class StdioCoreutilsTest {
                     tty.setSize(40, 12);
                     ok.push(waitFor('lines 1-11/60'));
                     tty.input('q');
-                    while (child.exitCode === null && child.signalCode === null) {
-                        tty.handle.getStdout().tryRead();
-                        require('system').sleep(1);
-                    }
-                    require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    return waitExit(child, tty).then(function () {
+                        require('probe').record(ok.join(',') + ':' + child.exitCode);
+                    });
                 };
                 """)
             .addFile("writer.js", """
@@ -311,6 +317,14 @@ class StdioCoreutilsTest {
             h.ticks(2);
             h.ctrl('D');
             h.waitFor("the sorted lines", x -> x.line(3).equals("apple") && x.line(4).equals("pear") && x.line(5).equals("/ $"));
+
+            // Typed ahead, before bash has even started the program (#85): as on Linux, all of it reaches the program.
+            clear(h);
+            h.enter("sort");
+            h.enter("pear");
+            h.enter("apple");
+            h.ctrl('D');
+            h.waitFor("the typed-ahead lines sorted", x -> x.screen().startsWith("/ $ sort\npear\napple\napple\npear\n/ $\n"));
 
             clear(h);
             h.enter("tee /typed");

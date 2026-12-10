@@ -8,16 +8,19 @@ import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.apis.events.RedstoneEvent;
-import dev.averagewebdev.ccrhino.core.engine.JSSandboxTest;
+import dev.averagewebdev.ccrhino.core.engine.GraalJSSandboxTest;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
@@ -133,13 +136,15 @@ class StdioShellTest {
                 setTimeout(function () { process.exit(4); }, 100);
                 """)
             .addFile("children.js", """
-                var parallel = require('parallel');
-                parallel.spawn(function () {
-                    parallel.spawn(function () { require('system').sleep(10); console.log('grandchild done'); });
-                    require('system').sleep(5);
-                    console.log('child done');
-                });
+                require('child_process').spawn('/child.js', [], { stdio: 'inherit' });
                 console.log('main done');
+                """)
+            .addFile("child.js", """
+                require('child_process').spawn('/grandchild.js', [], { stdio: 'inherit' });
+                setTimeout(function () { console.log('child done'); }, 250);
+                """)
+            .addFile("grandchild.js", """
+                setTimeout(function () { console.log('grandchild done'); }, 500);
                 """);
     }
 
@@ -178,7 +183,8 @@ class StdioShellTest {
             x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeDrive("mnt/disk", bootable));
             x.getEnvironment().setPeripheral(ComputerSide.RIGHT, new FakeDrive("mnt/disk2", new MemoryMount().addFile("data.txt", "x")));
         })) {
-            h.waitForText("Boot Selection");
+            // The menu is drawn line by line: the footer comes last, so then every entry is on the screen.
+            h.waitForText("Enter boot");
             assertTrue(h.screen().contains("Rescue"), h.screen());
             assertFalse(h.screen().contains("mnt/disk2"), "a disk without boot.js is no entry: " + h.screen());
             h.key(KEY_DOWN);
@@ -200,7 +206,9 @@ class StdioShellTest {
             h.waitFor("the device files", x -> x.screen().contains("drive0") && x.screen().contains("drive1"));
             waitForPrompt(h, "/");
             h.enter("cat /dev/drive1");
-            h.waitForText("{\"id\":\"drive_right\",\"types\":[\"drive\"]}");
+            // The JSON is longer than a line: check its start.
+            var uuid = UUID.nameUUIDFromBytes("drive_right".getBytes(StandardCharsets.UTF_8)).toString();
+            h.waitForText("{\"id\":\"drive_right\",\"uuid\":\"" + uuid.substring(0, 8));
             waitForPrompt(h, "/");
             h.enter("peripherals");
             h.waitForText("drive_left: drive (/dev/drive0, left)");
@@ -355,9 +363,14 @@ class StdioShellTest {
             h.enter("/globals.js");
             h.waitForProbe(1);
 
-            var expected = new TreeSet<>(JSSandboxTest.ALLOWED_GLOBALS);
-            expected.addAll(JSSandboxTest.BIOS_GLOBALS);
+            var expected = new TreeSet<String>();
+            expected.addAll(GraalJSSandboxTest.ECMA_GLOBALS);
+            expected.addAll(GraalJSSandboxTest.ALLOWED_EXTRA);
+            expected.addAll(GraalJSSandboxTest.BIOS_GLOBALS);
             var actual = new TreeSet<>(Arrays.asList(((String) h.probe().get(0)).split(",")));
+            // GraalJS's allow-list has names its version may not define yet (explicit resource management).
+            expected.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
+            actual.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
             assertEquals(expected, actual, "globals after the real boot");
         }
     }
@@ -423,6 +436,100 @@ class StdioShellTest {
             h.enter("/args.js a b");
             h.waitForText("[\"a\",\"b\"] /dir [\"a\",\"b\"]");
             waitForPrompt(h, "/dir");
+        }
+    }
+
+    /**
+     * The history is kept in ~/.bash_history (#94): every command is appended at once (not one starting with a space,
+     * nor the same command twice in a row), a shell on another console starts with it, and `history -c -w` empties it.
+     */
+    @Test
+    void bash_history_is_persistent() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h, "/");
+            h.enter("echo one");
+            waitForPrompt(h, "/");
+            h.enter(" echo secret");
+            waitForPrompt(h, "/");
+            h.enter("echo one");
+            waitForPrompt(h, "/");
+            h.enter("echo two");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("the history file", x -> x.screen().contains("echo one\necho two\nclear\ncat /.bash_history\n/ $"));
+
+            // A shell on the second console starts with the first one's commands.
+            h.alt('2');
+            waitForPrompt(h, "/");
+            h.key(KEY_UP);
+            h.waitFor("the newest command recalled", x -> x.line(x.cursorY()).equals("/ $ cat /.bash_history"));
+            h.ctrl('C');
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("history");
+            h.waitFor("the history", x -> x.screen().contains(
+                "    1  echo one\n    2  echo two\n    3  clear\n    4  cat /.bash_history\n    5  clear\n    6  history\n/ $"));
+
+            // Both shells append to the file; the first one reads the second's commands with -r.
+            h.alt('1');
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("history -r");
+            waitForPrompt(h, "/");
+            h.enter("history 4");
+            h.waitFor("the other shell's commands", x -> x.screen().contains(
+                "   12  history\n   13  clear\n   14  history -r\n   15  history 4\n/ $"));
+
+            h.enter("history -cw");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("only the commands since", x -> x.screen().contains("/ $ cat /.bash_history\nclear\ncat /.bash_history\n/ $"));
+        }
+    }
+
+    /**
+     * A shell starts with the newest bash.historyFileSize commands of the file, which an append cuts back to that many
+     * once it is 25 % over (here at once); bash.historySize bounds the shell's own history.
+     */
+    @Test
+    void bash_history_sizes() {
+        var mount = programs()
+            .addFile(".bash_history", "echo 1\necho 2\necho 3\necho 4\necho 5\n")
+            .addFile("etc/bash.json", "{\"historyFileSize\": 3, \"historySize\": 2}");
+        try (var h = TerminalHarness.boot(mount)) {
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("the cut file", x -> x.screen().contains("/ $ cat /.bash_history\necho 5\nclear\ncat /.bash_history\n/ $"));
+            h.enter("history");
+            h.waitFor("two entries", x -> x.screen().contains("    1  cat /.bash_history\n    2  history\n/ $"));
+        }
+    }
+
+    /** With an empty HISTFILE the history stays in memory. */
+    @Test
+    void bash_history_without_a_file() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h, "/");
+            h.enter("export HISTFILE=");
+            waitForPrompt(h, "/");
+            h.enter("bash");
+            waitForPrompt(h, "/");
+            h.enter("echo inner");
+            waitForPrompt(h, "/");
+            h.enter("exit");
+            waitForPrompt(h, "/");
+            h.enter("clear");
+            h.ticks(2);
+            h.enter("cat /.bash_history");
+            h.waitFor("only the outer shell's commands", x -> x.screen().contains("export HISTFILE=\nbash\nclear\ncat /.bash_history\n/ $"));
         }
     }
 
@@ -523,7 +630,7 @@ class StdioShellTest {
             h.ticks(5);
             assertEquals(-1, h.rowOf("leftover"), h.dump());
 
-            // Child threads keep it alive.
+            // Child processes keep it alive.
             h.enter("/children.js");
             h.waitForText("grandchild done");
             waitForPrompt(h, "/");

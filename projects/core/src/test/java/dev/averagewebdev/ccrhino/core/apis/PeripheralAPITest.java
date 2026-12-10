@@ -50,12 +50,13 @@ public class PeripheralAPITest {
 
                 peripheral.call('top', 'detach7');
                 assert(peripheral.isPresent('thing_7') === false, 'detached');
-                system.sleep(1);
+                await require('system/promises').sleep(1);
                 same(seen, ['-thing_7'], 'events by id, none for the copy');
 
                 var err = null;
                 try { peripheral.call('thing_7', 'which'); } catch (e) { err = String(e.message); }
-                assert(err === 'No such device: thing_7', 'error: ' + err);""",
+                assert(err === 'No such device: thing_7', 'error: ' + err);
+                export {};""",
             x -> {
                 x.getEnvironment().setPeripheral(ComputerSide.TOP, new Hub());
                 x.getEnvironment().setPeripheral(ComputerSide.LEFT, new Thing("left"));

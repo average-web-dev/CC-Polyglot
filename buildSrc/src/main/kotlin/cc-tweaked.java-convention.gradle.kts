@@ -76,6 +76,16 @@ dependencies {
     errorprone(libs.findLibrary("nullAway").get())
 }
 
+// GraalJS (Phase 18, #83): -PgraaljsVersion=<version> builds against another GraalJS release than the catalog's, e.g. one
+// matching a GraalVM JDK (Truffle uses the JDK's JIT compiler only if it is not newer than the bundled jars).
+providers.gradleProperty("graaljsVersion").orNull?.let { graaljsVersion ->
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group.startsWith("org.graalvm.")) useVersion(graaljsVersion)
+        }
+    }
+}
+
 // Configure default JavaCompile tasks with our arguments.
 sourceSets.all {
     tasks.named(compileJavaTaskName, JavaCompile::class.java) {
@@ -172,10 +182,16 @@ tasks.javadoc {
 
 tasks.test {
     finalizedBy("jacocoTestReport")
+    // Benchmarks measure without the coverage agent, which instruments every class as it loads: -PnoCoverage.
+    if (project.hasProperty("noCoverage")) {
+        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) { isEnabled = false }
+    }
 
     useJUnitPlatform()
     testLogging {
         events("skipped", "failed")
+        // CI keeps no test reports: the failure's message and stack trace belong in the log.
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
 

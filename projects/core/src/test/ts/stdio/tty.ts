@@ -5,7 +5,6 @@
 // The tty module (Node streams over native TTYs) and Term, on virtual TTYs. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import { CSI, TTY, ReadStream, WriteStream, isatty, decodeInput, InputType, MouseAction, MouseButton } from 'tty';
 import { Term, Key, ColorIndex } from 'term';
 import { Color } from 'color';
@@ -51,7 +50,7 @@ eq(t.stdout.listenerCount('resize'), 1);
 t.setSize(10, 3);
 t.setSize(20, 4);
 eq(t.columns, 20);
-eq(asyncMod.unwrap(resized), 20);
+eq((await resized), 20);
 eq(t.stdout.listenerCount('resize'), 0, 'once removes itself');
 eq(otherResized, 0, 'other TTYs do not see it');
 other.stdout.removeAllListeners('resize');
@@ -64,21 +63,21 @@ t.stdin.on('data', (d: string) => { lines.push(d); });
 t.stdin.on('end', () => { ended.push(true); });
 eq(t.stdin.readableFlowing, true, "a 'data' listener starts the flow");
 t.input('ab\x7fc\r');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(lines, ['ac\n']);
 eq(t.readOutput(), 'ab\b \bc\n', 'echo');
 
 // Paused, input stays in the TTY until the stream flows again.
 t.stdin.pause();
 t.input('later\r');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 eq(lines.length, 1, 'nothing delivered while paused');
 t.stdin.resume();
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(lines, ['ac\n', 'later\n']);
 
 t.input('\x04');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(ended, [true], 'Ctrl+D on an empty line ends the input');
 
 // Raw mode passes keys through; 'keydown' decodes them.
@@ -87,12 +86,12 @@ t.setRawMode(true);
 eq(t.isRaw, true);
 t.stdin.on('keydown', (key: TtyKeyInput) => { keys.push(`${key.ctrlKey ? 'C-' : ''}${key.code}`); });
 t.input('\x1b[A\x03x\x1b[<0;3;4M');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(keys, ['ArrowUp', 'C-KeyC', 'KeyX'], 'mouse reports are not keys');
 // Kitty-encoded keys give the same events; releases are 'keyup', not 'keydown'.
 keys.length = 0;
 t.input('\x1b[99;5u\x1b[13u\x1b[13;1:3u\x1b[1;1:2A');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(keys, ['C-KeyC', 'Enter', 'ArrowUp']);
 t.stdin.removeAllListeners('keydown');
 // Mouse reports and bracketed pastes are events of their own, in order with the keys.
@@ -101,7 +100,7 @@ t.stdin.on('mouse', (m: TtyMouseInput) => { inputs.push(`mouse ${m.action} ${m.x
 t.stdin.on('paste', (p: TtyPasteInput) => { inputs.push(`paste ${p.text}`); });
 t.stdin.on('keydown', (k: TtyKeyInput) => { inputs.push(`key ${k.code}`); });
 t.input('a\x1b[<0;3;4M\x1b[200~hi\x1b[201~b');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(inputs, ['key KeyA', 'mouse press 2,3', 'paste hi', 'key KeyB']);
 t.stdin.removeAllListeners('mouse');
 t.stdin.removeAllListeners('paste');
@@ -122,7 +121,7 @@ t.stdin.resume(); // paused above
 eq(t.stdin.getKeyboardProtocol(), 'kitty', 'the default');
 t.setRawMode(true);
 t.input('\x1b[97;2;65u\x1b[97;2:2;65u\x1b[97;2:3u\x1b[57441;2:3u\x1b[99;5u\x1b[1;1:3A');
-asyncMod.unwrap(new Promise<void>((resolve) => setTimeout(resolve, 1)));
+await new Promise<void>((resolve) => setTimeout(resolve, 1));
 same(keyEvents, ['down KeyA A', 'down KeyA A repeat', 'up KeyA', 'up ShiftLeft', 'down KeyC c', 'up ArrowUp']);
 same(dataSeen, ['AA\x03'], "'data' gets the keys as a terminal traditionally sends them: presses, as text");
 t.stdin.removeAllListeners('keydown');
@@ -155,6 +154,17 @@ same(wheel.type === InputType.MOUSE && [wheel.action, wheel.button, wheel.direct
 same(x10.type === InputType.MOUSE && [x10.action, x10.button, x10.x, x10.y], [MouseAction.RELEASE, null, 0, 0],
     'an X10 release names no button');
 eq(press.sequence, '\x1b[<4;3;2M');
+eq(press.type === InputType.MOUSE && press.pixels, false, 'cells');
+
+// In pixels (SGR-Pixels, mode 1016): the same reports, x / y are pixels of the display (6 x 9 per cell).
+const [pixelPress, pixelX10] = decodeInput('\x1b[<0;14;23M\x1b[M#!!', { mousePixels: true });
+same(pixelPress.type === InputType.MOUSE && [pixelPress.action, pixelPress.x, pixelPress.y, pixelPress.pixels],
+    [MouseAction.PRESS, 13, 22, true]);
+same(pixelX10.type === InputType.MOUSE && [pixelX10.x, pixelX10.pixels], [0, false], 'X10 reports are never pixels');
+eq(CSI.mouse(true), '\x1b[?1002;1006h');
+eq(CSI.mouse(true, { pixels: true }), '\x1b[?1002;1006;1016h');
+eq(CSI.mouse(false), '\x1b[?1002;1006;1016l');
+eq(t.stdin.isMousePixels(), false, 'a virtual TTY reports cells');
 
 /** A decoded key as `type code key modifiers`, for compact checks. */
 function keyOf(input: TtyInput): string {
@@ -186,6 +196,8 @@ eq(CSI.bracketedPaste(true), '\x1b[?2004h');
 eq(CSI.bracketedPaste(false), '\x1b[?2004l');
 eq(CSI.alternateScreen(true), '\x1b[?1049h');
 eq(CSI.alternateScreen(false), '\x1b[?1049l');
+eq(CSI.alternateScroll(false), '\x1b[?1007l');
+eq(CSI.clearScrollback, '\x1b[3J');
 eq(Object.isFrozen(Key), true);
 eq(CSI.pushKeyboardFlags(27), '\x1b[>27u');
 eq(CSI.popKeyboardFlags(2), '\x1b[<2u');

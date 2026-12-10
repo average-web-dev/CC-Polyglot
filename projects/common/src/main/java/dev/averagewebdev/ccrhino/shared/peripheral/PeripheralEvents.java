@@ -33,9 +33,17 @@ public final class PeripheralEvents {
     public record MonitorResize(String side) {
     }
 
-    /** An advanced monitor was right-clicked. */
+    /**
+     * An advanced monitor was right-clicked.
+     *
+     * @param side   The monitor's id.
+     * @param x      The column touched, starting at 1.
+     * @param y      The row touched, starting at 1.
+     * @param pixelX The pixel column touched on the monitor's framebuffer grid (6 pixels per cell), starting at 0.
+     * @param pixelY The pixel row touched (9 pixels per cell), starting at 0.
+     */
     @Event("monitor_touch")
-    public record MonitorTouch(String side, int x, int y) {
+    public record MonitorTouch(String side, int x, int y, int pixelX, int pixelY) {
     }
 
     /** A disk was inserted into a disk drive. */
@@ -56,6 +64,16 @@ public final class PeripheralEvents {
     /** The turtle's inventory changed. */
     @Event("turtle_inventory")
     public record TurtleInventory() {
+    }
+
+    /**
+     * A tool equipped on the turtle broke while digging or attacking and was removed. {@code side} is
+     * {@code "left"} or {@code "right"}, {@code item} the tool's item id (e.g. {@code "minecraft:diamond_pickaxe"}).
+     *
+     * @cc-r.param side "left" | "right"
+     */
+    @Event("turtle_tool_broken")
+    public record TurtleToolBroken(String side, String item) {
     }
 
     /** A command computer was sent arguments with {@code /ccrhino queue}: one event argument per word. */

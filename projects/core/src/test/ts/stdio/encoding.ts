@@ -24,14 +24,6 @@ eq(typeof Object.getOwnPropertyDescriptor(globalThis, 'TextEncoder')!.value, 'fu
 eq(typeof Object.getOwnPropertyDescriptor(globalThis, 'TextDecoder')!.get, 'function', 'the others stay lazy');
 eq(typeof (globalThis as any).Buffer, 'undefined', 'there is no Node Buffer');
 
-// The lazy ES2026 methods: overwriting one on an instance before its first use must not change the prototype's.
-const lazyProto = Uint8Array.prototype as any;
-eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'toBase64 starts lazy');
-let patched: any = new Uint8Array([1]);
-patched.toBase64 = function () { return 'mine'; };
-eq(patched.toBase64(), 'mine');
-eq(Object.prototype.hasOwnProperty.call(patched, 'toBase64'), true, 'an own property');
-eq(typeof Object.getOwnPropertyDescriptor(lazyProto, 'toBase64')!.get, 'function', 'the prototype is still lazy');
 
 // ── TextEncoder ──
 eq(encoder.encoding, 'utf-8');

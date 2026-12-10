@@ -10,17 +10,10 @@ import dev.averagewebdev.ccrhino.api.scripting.IFunction;
 import dev.averagewebdev.ccrhino.api.scripting.MethodResult;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.core.engine.JSErrors;
-import dev.averagewebdev.ccrhino.core.engine.JSScheduler;
-import dev.averagewebdev.ccrhino.core.engine.JSValues;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.metrics.Metrics;
 import org.jspecify.annotations.Nullable;
-import org.mozilla.javascript.Context;
-import org.mozilla.javascript.Function;
-import org.mozilla.javascript.ScriptableObject;
-import org.mozilla.javascript.Undefined;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,8 +28,9 @@ import static dev.averagewebdev.ccrhino.api.filesystem.MountConstants.*;
 /**
  * Interact with the computer's filesystem. Modelled on — and, where the CC filesystem allows, signature-compatible
  * with — Node.js {@code fs}: every operation comes in a blocking {@code …Sync} variant (throws on error) and a
- * callback variant that calls {@code callback(err, result)} on the next event-loop tick, after the call has returned.
- * Callbacks run like event listeners, so they may use blocking APIs themselves.
+ * callback variant that calls {@code callback(err, result)} after the call has returned. The engine derives the
+ * promise forms ({@code fs/promises}) from the pair; the ROM's {@code fs} builds the callback forms on them, so the
+ * native callback variants here only declare their names and types.
  *
  * <p>Errors are {@code Error}s with Node's {@code code} ({@code "ENOENT"}, {@code "EEXIST"}, {@code "ENOTDIR"},
  * {@code "EISDIR"}, {@code "ENOTEMPTY"}, {@code "EROFS"}, …), {@code errno}, {@code syscall} and {@code path}
@@ -132,10 +126,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void readFile(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var encoding = encoding(options(optionalArg(args, 1)), Encoding.BUFFER);
-        withCallback(callback, () -> doReadFile(path, encoding));
+        throw callbackForm("readFile");
     }
 
     /**
@@ -168,12 +159,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void writeFile(IArguments args) throws ScriptException {
-        var callback = callback(args, 2);
-        var write = writeArgs(args, args.count() - 1, false);
-        withCallback(callback, () -> {
-            doWriteFile(write.path(), write.data(), write.flag());
-            return null;
-        });
+        throw callbackForm("writeFile");
     }
 
     /**
@@ -200,12 +186,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void appendFile(IArguments args) throws ScriptException {
-        var callback = callback(args, 2);
-        var write = writeArgs(args, args.count() - 1, true);
-        withCallback(callback, () -> {
-            doWriteFile(write.path(), write.data(), write.flag());
-            return null;
-        });
+        throw callbackForm("appendFile");
     }
 
     // ── Directories ───────────────────────────────────────────────────────────
@@ -242,12 +223,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void readdir(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var options = options(optionalArg(args, 1));
-        var withFileTypes = flag(options, "withFileTypes", false);
-        var recursive = flag(options, "recursive", false);
-        withCallback(callback, () -> doReaddir(path, withFileTypes, recursive));
+        throw callbackForm("readdir");
     }
 
     /**
@@ -279,10 +255,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void mkdir(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var recursive = flag(options(optionalArg(args, 1)), "recursive", false);
-        withCallback(callback, () -> doMkdir(path, recursive));
+        throw callbackForm("mkdir");
     }
 
     /**
@@ -309,13 +282,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void rmdir(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var recursive = flag(options(optionalArg(args, 1)), "recursive", false);
-        withCallback(callback, () -> {
-            doRmdir(path, recursive);
-            return null;
-        });
+        throw callbackForm("rmdir");
     }
 
     // ── Removing, renaming and copying ────────────────────────────────────────
@@ -348,15 +315,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void rm(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var options = options(optionalArg(args, 1));
-        var recursive = flag(options, "recursive", false);
-        var force = flag(options, "force", false);
-        withCallback(callback, () -> {
-            doRm(path, recursive, force);
-            return null;
-        });
+        throw callbackForm("rm");
     }
 
     /**
@@ -380,10 +339,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void unlink(String path, Object callback) throws ScriptException {
-        withCallback(callbackFn(callback), () -> {
-            doUnlink(path);
-            return null;
-        });
+        throw callbackForm("unlink");
     }
 
     /**
@@ -412,10 +368,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void rename(String src, String dest, Object callback) throws ScriptException {
-        withCallback(callbackFn(callback), () -> {
-            doRename(src, dest);
-            return null;
-        });
+        throw callbackForm("rename");
     }
 
     /**
@@ -443,14 +396,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void copyFile(IArguments args) throws ScriptException {
-        var callback = callback(args, 2);
-        var src = args.getString(0);
-        var dest = args.getString(1);
-        var exclusive = optionalArg(args, 2) instanceof Number mode && (mode.intValue() & COPYFILE_EXCL) != 0;
-        withCallback(callback, () -> {
-            doCopyFile(src, dest, exclusive);
-            return null;
-        });
+        throw callbackForm("copyFile");
     }
 
     /**
@@ -481,14 +427,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void cp(IArguments args) throws ScriptException {
-        var callback = callback(args, 2);
-        var src = args.getString(0);
-        var dest = args.getString(1);
-        var options = cpOptions(options(optionalArg(args, 2)));
-        withCallback(callback, () -> {
-            doCp(src, dest, options);
-            return null;
-        });
+        throw callbackForm("cp");
     }
 
     // ── Querying ──────────────────────────────────────────────────────────────
@@ -519,7 +458,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void exists(String path, Object callback) throws ScriptException {
-        JSScheduler.callLater(callbackFn(callback), existsSync(path));
+        throw callbackForm("exists");
     }
 
     /**
@@ -546,13 +485,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void access(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        var mode = optionalArg(args, 1) instanceof Number n ? n.intValue() : F_OK;
-        withCallback(callback, () -> {
-            doAccess(path, mode);
-            return null;
-        });
+        throw callbackForm("access");
     }
 
     /**
@@ -588,9 +521,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction({ "stat", "lstat" })
     public final void stat(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        withCallback(callback, () -> doStat(path, true));
+        throw callbackForm("stat");
     }
 
     /**
@@ -616,9 +547,7 @@ public class FSAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final void realpath(IArguments args) throws ScriptException {
-        var callback = callback(args, 1);
-        var path = args.getString(0);
-        withCallback(callback, () -> doRealpath(path));
+        throw callbackForm("realpath");
     }
 
     // ── CC-specific extensions (no Node equivalent) ───────────────────────────
@@ -822,26 +751,6 @@ public class FSAPI implements IComputerAPI {
     }
 
     // ── Argument helpers ──────────────────────────────────────────────────────
-
-    /** The trailing callback of a callback variant, which must follow at least {@code required} arguments. */
-    private static Function callback(IArguments args, int required) throws ScriptException {
-        if (args.count() <= required) {
-            throw argError("ERR_INVALID_ARG_TYPE", "The \"cb\" argument must be of type function");
-        }
-        return callbackFn(args.get(args.count() - 1));
-    }
-
-    private static Function callbackFn(@Nullable Object raw) throws ScriptException {
-        if (!(raw instanceof Function fn)) {
-            throw argError("ERR_INVALID_ARG_TYPE", "The \"cb\" argument must be of type function");
-        }
-        return fn;
-    }
-
-    /** An optional argument of a callback variant: only present if it comes before the trailing callback. */
-    private static @Nullable Object optionalArg(IArguments args, int index) throws ScriptException {
-        return index < args.count() - 1 ? args.get(index) : null;
-    }
 
     /**
      * Normalise an options argument: {@code null}/{@code undefined} → empty, a string → {@code { encoding }}, a
@@ -1245,30 +1154,13 @@ public class FSAPI implements IComputerAPI {
         }));
     }
 
-    // ── Callback delivery ─────────────────────────────────────────────────────
-
-    @FunctionalInterface
-    private interface Operation {
-        @Nullable
-        Object run() throws ScriptException;
-    }
+    // ── Callback forms ────────────────────────────────────────────────────────
 
     /**
-     * Run {@code operation} now and deliver its outcome as {@code callback(err, result)} on the next event-loop
-     * tick. Deferring (rather than calling the callback from this Java frame) lets the callback use blocking APIs
-     * and guarantees it never runs before the fs call has returned.
+     * The native callback forms only declare the names and types the ROM's {@code fs} implements on the promise forms
+     * (Phase 18.7c: the engine has no way to call a JS function later). Phase 19.3b removes them.
      */
-    private static void withCallback(Function callback, Operation operation) {
-        var cx = Context.getCurrentContext();
-        var scope = ScriptableObject.getTopLevelScope(callback);
-        Object err = null, result = Undefined.instance;
-        try {
-            // No result (a void operation, a missing path with throwIfNoEntry: false) is undefined, as in Node.
-            var value = operation.run();
-            if (value != null) result = JSValues.toJs(cx, scope, value);
-        } catch (ScriptException e) {
-            err = JSErrors.newError(cx, scope, e);
-        }
-        JSScheduler.callLater(callback, err, result);
+    private static ScriptException callbackForm(String name) {
+        return argError("ERR_METHOD_NOT_IMPLEMENTED", "internal/fs." + name + ": use the callback form of require('fs')");
     }
 }

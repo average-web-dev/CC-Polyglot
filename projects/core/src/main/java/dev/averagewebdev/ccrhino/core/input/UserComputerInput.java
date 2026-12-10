@@ -19,8 +19,9 @@ import java.nio.ByteBuffer;
 public final class UserComputerInput implements ComputerInput {
     private final ComputerInput delegate;
     private final boolean mouseSupport;
-    private final int termWidth;
-    private final int termHeight;
+    // The size of the terminal in pixels (Terminal.CELL_WIDTH × CELL_HEIGHT per cell): mouse positions are pixels.
+    private final int pixelWidth;
+    private final int pixelHeight;
 
     private final IntSet keysDown = new IntOpenHashSet(4);
 
@@ -31,8 +32,8 @@ public final class UserComputerInput implements ComputerInput {
     public UserComputerInput(ComputerInput delegate, boolean mouseSupport, int termWidth, int termHeight) {
         this.delegate = delegate;
         this.mouseSupport = mouseSupport;
-        this.termWidth = termWidth;
-        this.termHeight = termHeight;
+        pixelWidth = termWidth * Terminal.CELL_WIDTH;
+        pixelHeight = termHeight * Terminal.CELL_HEIGHT;
     }
 
     public UserComputerInput(ComputerInput delegate, Terminal terminal) {
@@ -99,8 +100,8 @@ public final class UserComputerInput implements ComputerInput {
     @Override
     public void mouseClick(int button, int x, int y) {
         if (!mouseSupport || button < 1 || button > 3) return;
-        var clampedX = lastMouseX = Math.min(Math.max(x, 1), termWidth);
-        var clampedY = lastMouseY = Math.min(Math.max(y, 1), termHeight);
+        var clampedX = lastMouseX = clampX(x);
+        var clampedY = lastMouseY = clampY(y);
 
         delegate.mouseClick(button, clampedX, clampedY);
         lastMouseDown = button;
@@ -119,8 +120,8 @@ public final class UserComputerInput implements ComputerInput {
     @Override
     public void mouseUp(int button, int x, int y) {
         if (!mouseSupport || button < 1 || button > 3) return;
-        var clampedX = lastMouseX = Math.min(Math.max(x, 1), termWidth);
-        var clampedY = lastMouseY = Math.min(Math.max(y, 1), termHeight);
+        var clampedX = lastMouseX = clampX(x);
+        var clampedY = lastMouseY = clampY(y);
 
         if (lastMouseDown == button) {
             delegate.mouseUp(button, clampedX, clampedY);
@@ -141,8 +142,8 @@ public final class UserComputerInput implements ComputerInput {
     @Override
     public void mouseDrag(int button, int x, int y) {
         if (!mouseSupport || button < 1 || button > 3) return;
-        var clampedX = Math.min(Math.max(x, 1), termWidth);
-        var clampedY = Math.min(Math.max(y, 1), termHeight);
+        var clampedX = clampX(x);
+        var clampedY = clampY(y);
 
         if (button == lastMouseDown && (clampedX != lastMouseX || clampedY != lastMouseY)) {
             delegate.mouseDrag(button, clampedX, clampedY);
@@ -156,13 +157,13 @@ public final class UserComputerInput implements ComputerInput {
      * <p>
      * This is similar to {@link #mouseDrag(int, int, int)}, but when the currently clicked button is not available.
      *
-     * @param x The X position of the mouse, between 1 and the terminal width.
-     * @param y The Y position of the mouse, between 1 and the terminal width.
+     * @param x The X position of the mouse in pixels, starting at 0.
+     * @param y The Y position of the mouse in pixels, starting at 0.
      */
     public void mouseMove(int x, int y) {
         if (!mouseSupport) return;
-        var clampedX = Math.min(Math.max(x, 1), termWidth);
-        var clampedY = Math.min(Math.max(y, 1), termHeight);
+        var clampedX = clampX(x);
+        var clampedY = clampY(y);
 
         if (lastMouseDown != -1 && (clampedX != lastMouseX || clampedY != lastMouseY)) {
             delegate.mouseDrag(lastMouseDown, clampedX, clampedY);
@@ -175,8 +176,8 @@ public final class UserComputerInput implements ComputerInput {
     @Override
     public void mouseScroll(int direction, int x, int y) {
         if (!mouseSupport || direction == 0) return;
-        var clampedX = lastMouseX = Math.min(Math.max(x, 1), termWidth);
-        var clampedY = lastMouseY = Math.min(Math.max(y, 1), termHeight);
+        var clampedX = lastMouseX = clampX(x);
+        var clampedY = lastMouseY = clampY(y);
 
         delegate.mouseScroll(direction, clampedX, clampedY);
     }
@@ -189,6 +190,14 @@ public final class UserComputerInput implements ComputerInput {
      */
     public void mouseScroll(int direction) {
         mouseScroll(direction, lastMouseX, lastMouseY);
+    }
+
+    private int clampX(int x) {
+        return Math.min(Math.max(x, 0), pixelWidth - 1);
+    }
+
+    private int clampY(int y) {
+        return Math.min(Math.max(y, 0), pixelHeight - 1);
     }
 
     /**

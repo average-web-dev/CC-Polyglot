@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cc.tweaked.gradle.*
+import java.time.Duration
 import net.fabricmc.loom.configuration.ide.RunConfigSettings
 import java.util.*
 
@@ -10,9 +11,11 @@ plugins {
     id("cc-tweaked.fabric")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
+    id("cc-tweaked.graaljs-bundle")
 }
 
 val modVersion: String by extra
+val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(true)
 
 val allProjects = listOf(":core-api", ":core", ":fabric-api").map { evaluationDependsOn(it) }
 cct {
@@ -96,9 +99,11 @@ dependencies {
     "modTestWithIris"(libs.iris.fabric)
     "modTestWithIris"(libs.sodium.fabric)
 
-    // Rhino is the JS engine the computer runs on; bundle it (it is not provided by Minecraft) so
-    // `org.mozilla.javascript.*` is present at runtime.
-    "includeRuntimeOnly"(libs.rhino)
+    // GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle, Phase 18.6). With
+    // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
+    if (!graaljsIsolated) {
+        for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
+    }
     "includeRuntimeOnly"(libs.jzlib)
     "includeRuntimeOnly"(libs.netty.http)
     "includeRuntimeOnly"(libs.netty.socks)
@@ -164,8 +169,9 @@ loom {
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game.
-        val romDir = project(":core").layout.buildDirectory.dir("generated/js").getAbsolutePath()
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
+        // in js/, as data/cc_rhino/ in the jar does.
+        val romDir = project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         named("client") {
             configName = "Client"
@@ -292,6 +298,11 @@ tasks.test { dependsOn(tasks.generateDLIConfig) }
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
+    providers.gradleProperty("graalvmHome").orNull?.let { home ->
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
@@ -304,8 +315,14 @@ val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked")
 tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient" }.configureEach {
     dependsOn(":common:transpileTestModTypeScript")
 }
+// A computer that never goes idle stops the gametest server ticking (it waits for idle computers): fail instead of
+// hanging. A whole run takes a few minutes.
+tasks.matching { it.name.startsWith("runGametest") }.configureEach {
+    timeout = Duration.ofMinutes(20)
+}
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
+
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"

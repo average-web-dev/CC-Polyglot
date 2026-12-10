@@ -4,16 +4,19 @@
 
 package dev.averagewebdev.ccrhino.core.tty;
 
-import dev.averagewebdev.ccrhino.core.terminal.Palette;
+import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
-import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.KEY_1;
+import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.*;
 
 /**
  * The screen and keyboard of a computer, as a set of virtual consoles.
@@ -26,11 +29,31 @@ import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.KEY_1;
  * The screen is inactive until a script {@linkplain #activate() takes it over}: until then it neither draws nor takes
  * input, so code that draws on the terminal directly is not disturbed. Thread-safe: input arrives on the server thread,
  * output on the computer thread.
+ * <p>
+ * <strong>Scrollback.</strong> Each console keeps the rows that scrolled off the top of its normal screen (see
+ * {@link TerminalEmulator#setScrollbackLimit(int)}), and the display can show them: Shift+PageUp / Shift+PageDown
+ * scroll by half a screen, Shift+Up / Shift+Down by a row, Shift+Home / Shift+End to the oldest row and back to the
+ * bottom, and so does the mouse wheel while no program asked for the mouse. The terminal takes these keys; programs do
+ * not see them. While scrolled back, the view stays on the rows it shows as output arrives, the cursor is hidden and
+ * {@code [+n]} in the top right corner says how far back it is; any other key (not a modifier alone) or a paste returns
+ * to the bottom. On the alternate screen there is no scrollback: the keys go to the program, and the wheel sends
+ * cursor up / down keys (xterm's alternate scroll, mode 1007, which a program can switch off).
+ * <p>
+ * Output reaches the display once per server tick ({@link #tick()}), however many writes it took (#57); switching
+ * consoles and scrolling show at once.
  */
 public final class Screen {
+    /** Rows one notch of the mouse wheel scrolls (or cursor keys it sends on the alternate screen). */
+    static final int WHEEL_ROWS = 3;
+    /** The colours of the scrollback indicator: black on yellow (blit digits). */
+    private static final char INDICATOR_FG = 'f', INDICATOR_BG = '4';
+
     private final Terminal display;
     private final int consoleCount;
+    private final IntSupplier scrollbackLines;
     private final InputEncoder encoder = new InputEncoder();
+    /** Keys the scrollback took: their releases are not sent either. */
+    private final Set<Integer> scrollKeys = new HashSet<>();
     private List<Console> consoles = List.of();
     private int visible;
     private boolean active;
@@ -39,21 +62,33 @@ public final class Screen {
     private @Nullable IntConsumer onSuspend;
 
     /** One virtual console: a TTY and the emulator rendering it into an off-screen buffer. */
-    public final class Console {
+    public final class Console implements Framebuffer.Host {
         private final int index;
         private final Tty tty;
         private final Terminal buffer;
         private final TerminalEmulator emulator;
+        /** How many rows the view is scrolled back (0: at the bottom, following the output). Guarded by the screen. */
+        private int scrollOffset;
+        /** {@link TerminalEmulator#scrolledOff()} when the view was last placed. Guarded by the screen. */
+        private long scrolledOffSeen;
+        /** Whether the console rendered something since it was last copied onto the display. */
+        private volatile boolean dirty;
+        /** The framebuffer a program holds on this console, or {@code null}. Guarded by the screen. */
+        private @Nullable Framebuffer framebuffer;
+        /** Whether the framebuffer is shown (not while its holder is stopped). Guarded by the screen. */
+        private boolean framebufferShown;
 
         private Console(int index) {
             this.index = index;
             tty = new Tty(display.getWidth(), display.getHeight(), display.isColour());
             buffer = new Terminal(display.getWidth(), display.getHeight(), display.isColour());
             emulator = new TerminalEmulator(buffer);
+            emulator.setScrollbackLimit(scrollbackLines.getAsInt());
             emulator.setReplyTo(tty::input);
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
-            tty.setModeSource(emulator::modes);
+            tty.setModeSource(() -> emulator);
+            tty.setFramebufferSource(this::openFramebuffer);
             tty.setOnInterrupt(() -> interrupted(tty.id()));
             tty.setOnSuspend(() -> suspended(tty.id()));
             tty.attach(text -> {
@@ -82,26 +117,109 @@ public final class Screen {
         public Terminal buffer() {
             return buffer;
         }
+
+        /**
+         * Take this console's display for a framebuffer, which is shown instead of the TTY from now on (#91).
+         *
+         * @return The framebuffer, or {@code null} if a program holds one already.
+         */
+        public @Nullable Framebuffer openFramebuffer() {
+            synchronized (Screen.this) {
+                if (framebuffer != null) return null;
+                Framebuffer created;
+                synchronized (buffer) {
+                    created = new Framebuffer(
+                        buffer.getWidth(), buffer.getHeight(), buffer.isColour(), buffer.getPalette(), this
+                    );
+                }
+                framebuffer = created;
+                framebufferShown = true;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+                return created;
+            }
+        }
+
+        /** The framebuffer a program holds on this console, or {@code null}. */
+        public @Nullable Framebuffer framebuffer() {
+            synchronized (Screen.this) {
+                return framebuffer;
+            }
+        }
+
+        @Override
+        public void close(Framebuffer framebuffer) {
+            synchronized (Screen.this) {
+                if (this.framebuffer != framebuffer) return;
+                framebuffer.markClosed();
+                this.framebuffer = null;
+                framebufferShown = false;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+            }
+        }
+
+        @Override
+        public void setShown(Framebuffer framebuffer, boolean shown) {
+            synchronized (Screen.this) {
+                if (this.framebuffer != framebuffer || framebufferShown == shown) return;
+                framebufferShown = shown;
+                if (active && consoles.get(visible) == this) copyToDisplay(this);
+            }
+        }
+
+        @Override
+        public void changed(Framebuffer framebuffer) {
+            dirty = true;
+        }
+
+        /** How many rows the view of this console is scrolled back into its scrollback (0: at the bottom). */
+        public int scrollOffset() {
+            synchronized (Screen.this) {
+                synchronized (emulator) {
+                    return settleView(this);
+                }
+            }
+        }
     }
 
     /**
+     * A screen whose consoles keep {@link CoreConfig#scrollbackLines} rows of scrollback (read when they are created,
+     * at every {@link #reset()}).
+     *
      * @param display      The computer's terminal.
      * @param consoleCount The number of virtual consoles (1 for a normal computer).
      */
     public Screen(Terminal display, int consoleCount) {
+        this(display, consoleCount, () -> CoreConfig.scrollbackLines);
+    }
+
+    /**
+     * @param display         The computer's terminal.
+     * @param consoleCount    The number of virtual consoles (1 for a normal computer).
+     * @param scrollbackLines How many rows that scrolled off the top each console keeps (0: none).
+     */
+    public Screen(Terminal display, int consoleCount, int scrollbackLines) {
+        this(display, consoleCount, () -> scrollbackLines);
+    }
+
+    private Screen(Terminal display, int consoleCount, IntSupplier scrollbackLines) {
         if (consoleCount < 1) throw new IllegalArgumentException("a screen needs at least one console");
         this.display = display;
         this.consoleCount = consoleCount;
+        this.scrollbackLines = scrollbackLines;
         reset();
     }
 
     /** Recreate the consoles (the computer turned on, rebooted or shut down) and deactivate the screen. */
     public synchronized void reset() {
+        for (var console : consoles) {
+            if (console.framebuffer != null) console.framebuffer.markClosed();
+        }
         var list = new ArrayList<Console>(consoleCount);
         for (var i = 0; i < consoleCount; i++) list.add(new Console(i));
         consoles = List.copyOf(list);
         visible = 0;
         active = false;
+        scrollKeys.clear();
     }
 
     /** Take over the computer's terminal: from now on it shows the visible console, and input goes to it. */
@@ -200,6 +318,13 @@ public final class Screen {
                 switchTo = key - KEY_1;
             } else {
                 var console = consoles.get(visible);
+                var rows = scrollRows(console, key);
+                if (rows != 0) {
+                    scrollKeys.add(key);
+                    scrollView(console, rows);
+                    return;
+                }
+                if (!InputEncoder.isModifierKey(key)) scrollToBottom(console);
                 tty = console.tty;
                 data = encoder.keyDown(key, repeat, keyboardFlags(console));
             }
@@ -216,6 +341,7 @@ public final class Screen {
                 encoder.keyUp(key, 0);
                 return;
             }
+            if (scrollKeys.remove(key)) return;
             var console = consoles.get(visible);
             tty = console.tty;
             data = encoder.keyUp(key, keyboardFlags(console));
@@ -231,6 +357,7 @@ public final class Screen {
             // The digit of an Alt+digit switch also arrives as a character.
             if (encoder.isAlt() && !encoder.isCtrl() && ch >= '1' && ch <= '9' && consoles.size() > 1) return;
             var console = consoles.get(visible);
+            scrollToBottom(console);
             tty = console.tty;
             data = encoder.charTyped(ch, keyboardFlags(console));
         }
@@ -248,12 +375,21 @@ public final class Screen {
         synchronized (this) {
             if (!active) return;
             var console = consoles.get(visible);
+            scrollToBottom(console);
             tty = console.tty;
             data = encoder.paste(text, console.emulator.bracketedPaste());
         }
         if (data != null) tty.input(data);
     }
 
+    /**
+     * A mouse event on the visible console, reported to its program if it asked for the mouse.
+     *
+     * @param kind   What happened.
+     * @param button The button (1 = left, 2 = right, 3 = middle), or for a scroll the direction (-1 = up, 1 = down).
+     * @param x      The pixel column on the display, starting at 0 ({@link Terminal#CELL_WIDTH} pixels per cell).
+     * @param y      The pixel row, starting at 0.
+     */
     public void mouse(InputEncoder.Mouse kind, int button, int x, int y) {
         String data;
         Tty tty;
@@ -261,40 +397,165 @@ public final class Screen {
             if (!active) return;
             var console = consoles.get(visible);
             var emulator = console.emulator;
-            data = encoder.mouse(kind, button, x, y, emulator.mouseMode(), emulator.sgrMouse());
             tty = console.tty;
+            if (kind == InputEncoder.Mouse.SCROLL && emulator.mouseMode() == TerminalEmulator.MouseMode.NONE
+                && !showsFramebuffer(console)) {
+                // The wheel belongs to the terminal: it scrolls back, or on the alternate screen sends cursor keys.
+                if (!emulator.alternateScreen()) {
+                    scrollView(console, -button * WHEEL_ROWS);
+                    return;
+                }
+                if (!emulator.alternateScroll()) return;
+                data = (button < 0 ? "\u001b[A" : "\u001b[B").repeat(WHEEL_ROWS);
+            } else {
+                data = encoder.mouse(kind, button, x, y, emulator.mouseMode(), emulator.mouseEncoding());
+            }
         }
         if (data != null) tty.input(data);
     }
 
-    // ── Output ───────────────────────────────────────────────────────────────────
+    // ── Scrollback ───────────────────────────────────────────────────────────────
 
-    /** A console rendered something: if it is visible, show it. */
-    private synchronized void rendered(Console console) {
+    /**
+     * The rows a key scrolls the view back by (negative: forward), or 0 if it is no scrollback key: Shift with
+     * PageUp / PageDown, Up / Down, Home / End, on the normal screen of a console with a scrollback.
+     */
+    private int scrollRows(Console console, int key) {
+        if (!encoder.isShift() || encoder.isCtrl() || encoder.isAlt() || showsFramebuffer(console)) return 0;
+        var emulator = console.emulator;
+        if (emulator.scrollbackLimit() == 0 || emulator.alternateScreen()) return 0;
+        var page = Math.max(1, console.buffer.getHeight() / 2);
+        return switch (key) {
+            case KEY_PAGE_UP -> page;
+            case KEY_PAGE_DOWN -> -page;
+            case KEY_UP -> 1;
+            case KEY_DOWN -> -1;
+            case KEY_HOME -> Integer.MAX_VALUE;
+            case KEY_END -> -Integer.MAX_VALUE;
+            default -> 0;
+        };
+    }
+
+    /** Whether a console shows a framebuffer, which has no scrollback. Called with the screen's lock held. */
+    private static boolean showsFramebuffer(Console console) {
+        return console.framebuffer != null && console.framebufferShown;
+    }
+
+    /** Scroll a console's view back by {@code rows} (forward if negative), within its scrollback. */
+    private void scrollView(Console console, int rows) {
+        synchronized (console.emulator) {
+            var offset = settleView(console);
+            var target = (int) Math.max(0, Math.min((long) offset + rows, console.emulator.scrollbackSize()));
+            if (target == offset) return;
+            console.scrollOffset = target;
+        }
         if (active && consoles.get(visible) == console) copyToDisplay(console);
     }
 
-    private void copyToDisplay(Console console) {
-        var buffer = console.buffer;
-        synchronized (buffer) {
-            var height = Math.min(buffer.getHeight(), display.getHeight());
-            for (var y = 0; y < height; y++) {
-                display.setLine(y, buffer.getLine(y).toString(), buffer.getTextColourLine(y).toString(),
-                    buffer.getBackgroundColourLine(y).toString());
-            }
-            display.setCursorPos(buffer.getCursorX(), buffer.getCursorY());
-            display.setCursorBlink(buffer.getCursorBlink());
-            display.setMouseReporting(buffer.getMouseReporting());
-            display.setTextColour(buffer.getTextColour());
-            display.setBackgroundColour(buffer.getBackgroundColour());
-            synchronized (display) {
-                var palette = display.getPalette();
-                for (var i = 0; i < Palette.PALETTE_SIZE; i++) {
-                    var rgb = buffer.getPalette().getColour(i);
-                    palette.setColour(i, rgb[0], rgb[1], rgb[2]);
-                }
-            }
-            display.setChanged();
+    private void scrollToBottom(Console console) {
+        if (console.scrollOffset == 0) return;
+        console.scrollOffset = 0;
+        if (active && consoles.get(visible) == console) copyToDisplay(console);
+    }
+
+    /**
+     * Where the view of a console is now: a view scrolled back moves along with the rows that scrolled off since it was
+     * placed, so it keeps showing the same rows (up to the oldest one kept); there is none on the alternate screen.
+     * Called with the screen's and the emulator's lock held.
+     */
+    private static int settleView(Console console) {
+        var emulator = console.emulator;
+        var scrolledOff = emulator.scrolledOff();
+        var offset = console.scrollOffset;
+        if (offset > 0) {
+            offset = (int) Math.min(offset + (scrolledOff - console.scrolledOffSeen), emulator.scrollbackSize());
         }
+        if (emulator.alternateScreen()) offset = 0;
+        console.scrollOffset = offset;
+        console.scrolledOffSeen = scrolledOff;
+        return offset;
+    }
+
+    // ── Output ───────────────────────────────────────────────────────────────────
+
+    /** A console rendered something: it is shown at the next {@link #tick()} if it is visible then. */
+    private static void rendered(Console console) {
+        console.dirty = true;
+    }
+
+    /** Show what the visible console rendered since the last tick. Called once per server tick. */
+    public synchronized void tick() {
+        if (!active) return;
+        var console = consoles.get(visible);
+        if (console.dirty) copyToDisplay(console);
+    }
+
+    /** Show a console on the display, scrolled back as its view is. Called with the screen's lock held. */
+    private void copyToDisplay(Console console) {
+        console.dirty = false;
+        var framebuffer = console.framebuffer;
+        if (framebuffer != null && console.framebufferShown) {
+            copyFramebuffer(console, framebuffer);
+            return;
+        }
+        var buffer = console.buffer;
+        var emulator = console.emulator;
+        // The emulator's lock first, as when it renders: so the scrollback and the rows below it fit together.
+        synchronized (emulator) {
+            synchronized (buffer) {
+                copyToDisplay(console, settleView(console));
+            }
+        }
+    }
+
+    private void copyToDisplay(Console console, int offset) {
+        var buffer = console.buffer;
+        var scrollback = offset > 0 ? console.emulator.scrollback() : List.<TerminalEmulator.Line>of();
+        var width = display.getWidth();
+        var height = Math.min(buffer.getHeight(), display.getHeight());
+        for (var y = 0; y < height; y++) {
+            var row = y - offset;
+            String text, textColour, backgroundColour;
+            if (row >= 0) {
+                text = buffer.getLine(row).toString();
+                textColour = buffer.getTextColourLine(row).toString();
+                backgroundColour = buffer.getBackgroundColourLine(row).toString();
+            } else {
+                var line = scrollback.get(scrollback.size() + row);
+                text = fit(line.text(), width, ' ');
+                textColour = fit(line.textColour(), width, '0');
+                backgroundColour = fit(line.backgroundColour(), width, 'f');
+            }
+            if (y == 0 && offset > 0) {
+                var indicator = "[+" + offset + "]";
+                if (indicator.length() > width) indicator = indicator.substring(indicator.length() - width);
+                var x = width - indicator.length();
+                text = fit(text, x, ' ') + indicator;
+                var length = indicator.length();
+                textColour = fit(textColour, x, '0') + String.valueOf(INDICATOR_FG).repeat(length);
+                backgroundColour = fit(backgroundColour, x, 'f') + String.valueOf(INDICATOR_BG).repeat(length);
+            }
+            display.setLine(y, text, textColour, backgroundColour);
+        }
+        display.setCursorPos(buffer.getCursorX(), buffer.getCursorY());
+        // The cursor is not in the rows shown while scrolled back.
+        display.setCursorBlink(offset == 0 && buffer.getCursorBlink());
+        display.setMouseReporting(buffer.getMouseReporting());
+        display.setTextColour(buffer.getTextColour());
+        display.setBackgroundColour(buffer.getBackgroundColour());
+        DisplayCopy.copyPalette(buffer, display);
+        display.setPixels(null);
+        display.setChanged();
+    }
+
+    /** Show a framebuffer: its pixels and palette, no cursor; mouse reports as the TTY's program asked for them. */
+    private void copyFramebuffer(Console console, Framebuffer framebuffer) {
+        display.setMouseReporting(console.buffer.getMouseReporting());
+        DisplayCopy.copy(framebuffer.grid(), display, false);
+    }
+
+    /** A row of a scrollback at the display's width (a row is as wide as the console was then). */
+    private static String fit(String row, int width, char pad) {
+        return row.length() >= width ? row.substring(0, width) : row + String.valueOf(pad).repeat(width - row.length());
     }
 }

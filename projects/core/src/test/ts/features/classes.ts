@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Classes on Rhino (no native `class` syntax): compiled by Babel (fields, #private, static blocks, then
-// transform-classes), using helpers from the native `babel-helpers` module.
+// Classes: fields, #private, static blocks, accessors, inheritance.
 
 class Animal {
     static count = 0;

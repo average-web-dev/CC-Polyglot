@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // equip / unequip on a pocket computer: the speaker in the player's inventory goes onto the pocket computer and back.
-import system from 'system';
+import systemPromises from 'system/promises';
 import { spawnSync } from 'child_process';
 
 function run(name: string, ...args: string[]) {
@@ -12,7 +12,7 @@ function run(name: string, ...args: string[]) {
 }
 
 // The pocket computer's player is known a moment after it starts: `equip` fails with "Cannot find player" until then.
-for (let ticks = 0; ticks < 200 && run('unequip').err.includes('Cannot find player'); ticks++) system.sleep(1);
+for (let ticks = 0; ticks < 200 && run('unequip').err.includes('Cannot find player'); ticks++) await systemPromises.sleep(1);
 
 test.eq(2, run('equip', 'sideways').status, 'usage');
 test.eq('equip: a pocket computer takes no slot\n', run('equip', '3').err);

@@ -58,7 +58,8 @@ eq(run('grep', 'zzz', 'lines.txt').status, 1, 'no match');
 eq(run('grep', '(', 'lines.txt').status, 2, 'a bad pattern');
 let slept = system.clock();
 eq(run('sleep', '0.2').status, 0);
-eq(system.clock() - slept >= 0.2, true, 'sleep waits');
+// The clock counts ticks in floating point: 0.2 s may read as 0.19999….
+eq(system.clock() - slept >= 0.2 - 1e-9, true, 'sleep waits: ' + (system.clock() - slept));
 
 // ls hides dot files unless -a; one name per line without a TTY
 fs.writeFileSync('/work/.hidden', '');

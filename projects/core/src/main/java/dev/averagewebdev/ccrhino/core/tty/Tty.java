@@ -38,8 +38,9 @@ public final class Tty {
     private @Nullable Runnable onSuspend;
     private @Nullable Runnable onResize;
     private @Nullable IntSupplier column;
-    private @Nullable Supplier<String> modes;
+    private @Nullable Supplier<@Nullable TerminalEmulator> modes;
     private @Nullable IntUnaryOperator palette;
+    private @Nullable Supplier<@Nullable Framebuffer> framebuffer;
 
     /**
      * A TTY for a colour device (or a virtual one).
@@ -167,18 +168,39 @@ public final class Tty {
         return column == null ? -1 : column.getAsInt();
     }
 
-    /** Where the attached device reports the modes programs switched on ({@link TerminalEmulator#modes()}). */
-    public synchronized void setModeSource(@Nullable Supplier<String> modes) {
+    /**
+     * Where the attached device keeps the modes programs switched on: its emulator ({@code null} while it has none).
+     */
+    public synchronized void setModeSource(@Nullable Supplier<@Nullable TerminalEmulator> modes) {
         this.modes = modes;
     }
 
-    /** The sequences that switch on the modes the attached device has on now, or {@code null} for a virtual TTY. */
-    public @Nullable String modes() {
-        Supplier<String> modes;
+    private @Nullable TerminalEmulator modeEmulator() {
+        Supplier<@Nullable TerminalEmulator> modes;
         synchronized (this) {
             modes = this.modes;
         }
         return modes == null ? null : modes.get();
+    }
+
+    /**
+     * The sequences that switch on the modes the attached device has on now ({@link TerminalEmulator#modes()}), or
+     * {@code null} for a virtual TTY.
+     */
+    public @Nullable String modes() {
+        Supplier<@Nullable TerminalEmulator> modes;
+        synchronized (this) {
+            modes = this.modes;
+        }
+        if (modes == null) return null;
+        var emulator = modes.get();
+        return emulator == null ? "" : emulator.modes();
+    }
+
+    /** Whether the attached device reports the mouse in pixels (SGR-Pixels, {@code ESC [ ? 1016 h}). */
+    public boolean mousePixels() {
+        var emulator = modeEmulator();
+        return emulator != null && emulator.mouseEncoding() == TerminalEmulator.MouseEncoding.SGR_PIXELS;
     }
 
     /** Where the attached device reports the colour each ANSI colour index shows ({@code null}: none). */
@@ -193,6 +215,29 @@ public final class Tty {
             palette = this.palette;
         }
         return palette == null ? -1 : palette.applyAsInt(index);
+    }
+
+    /** Where the attached device hands out its {@link Framebuffer} ({@code null}: it has none). */
+    public synchronized void setFramebufferSource(@Nullable Supplier<@Nullable Framebuffer> framebuffer) {
+        this.framebuffer = framebuffer;
+    }
+
+    /** Whether the attached device has a display a program can draw on directly ({@link #openFramebuffer()}). */
+    public synchronized boolean hasFramebuffer() {
+        return framebuffer != null;
+    }
+
+    /**
+     * Take the display of the attached device for a framebuffer (#91).
+     *
+     * @return The framebuffer, or {@code null} if a program holds it already or there is no display (a virtual TTY).
+     */
+    public @Nullable Framebuffer openFramebuffer() {
+        Supplier<@Nullable Framebuffer> framebuffer;
+        synchronized (this) {
+            framebuffer = this.framebuffer;
+        }
+        return framebuffer == null ? null : framebuffer.get();
     }
 
     /** Called when the size changes. */

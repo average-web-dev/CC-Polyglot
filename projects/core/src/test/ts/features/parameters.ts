@@ -2,9 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Parameters on Rhino: all native since the Rhino fork fixed rest parameters through Function.prototype.apply (#41).
-// Destructured parameters are native too, except for holes in their array patterns, which babel-preset-rhino fills
-// with unused bindings (parameter-holes.mjs).
+// Parameters: rest parameters (also through Function.prototype.apply, #41), defaults, destructured parameters with
+// holes in their array patterns.
 
 function rest(...args: unknown[]): string {
     return JSON.stringify(args);

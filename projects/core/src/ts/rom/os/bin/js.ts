@@ -11,22 +11,20 @@
 //   .help / .break / .clear / .load / .save / .exit
 //
 // The evaluation is internal/repl's: every input runs as a function, so it may call blocking APIs; a promise result is
-// waited for and its value shown. The input runs in a thread of its own, so Ctrl+C stops it where it blocks (a
-// `sleep`, a peripheral call, a pending promise) and returns to the prompt; code that never blocks (`while (true) {}`)
-// cannot be interrupted, as input only arrives between the computer's events. Programs the input started are ended
-// first (their supervisors run in its thread). Lines typed while an input runs wait for it (type-ahead); Ctrl+C drops
+// waited for (without blocking) and its value shown. Ctrl+C stops waiting for a promise and ends the programs the input
+// started; an input that blocks (a synchronous `system.sleep`) or never returns (`while (true) {}`) blocks the REPL's
+// process, so Ctrl+C reaches it only afterwards. Lines typed while an input runs wait for it (type-ahead); Ctrl+C drops
 // them. History is kept in ~/.js_history.
 
 import fs from 'fs';
 import os from 'os';
-import parallel from 'parallel';
-import asyncMod from 'async';
 import readline from 'readline';
 import system from 'system';
 import util from 'util';
 import { Key } from '/rom/lib/tty';
 import { resolve } from '/rom/lib/resolve';
 import { Repl, isIncomplete } from '/rom/lib/internal/repl';
+import { persistHistory } from '/rom/lib/internal/history';
 
 export const command = util.defineCommand({
     name: 'js',
@@ -56,24 +54,12 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
         && typeof (value as { then?: unknown }).then === 'function';
 }
 
-/** The history file's lines, newest first (as readline keeps them). */
-function loadHistory(file: string): string[] {
-    try {
-        return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line !== '').reverse().slice(0, HISTORY_SIZE);
-    } catch {
-        return [];
-    }
-}
-
 /** The programs the REPL itself started (ppid = its pid). */
 function childPids(): number[] {
     return system.processes().filter((p) => p.ppid === process.pid).map((p) => p.pid);
 }
 
-/**
- * End the programs an input started (child_process.run, execSync, spawnSync, …), before its thread is stopped: their
- * supervisors run in that thread and must see them end to clean up. SIGINT first, then SIGKILL; leaves `before` alone.
- */
+/** End the programs an input started (child_process.spawn, exec, …): SIGINT first, then SIGKILL; leaves `before` alone. */
 function endChildren(before: Set<number>): void {
     let started = () => childPids().filter((pid) => !before.has(pid));
     for (let signal of ['SIGINT', 'SIGKILL'] as const) {
@@ -111,18 +97,9 @@ export function main(argv: string[]): void {
         input: process.stdin,
         output: process.stdout,
         completer: (line: string) => repl.complete(line),
-        history: loadHistory(historyFile),
-        historySize: HISTORY_SIZE,
         prompt: '> ',
     });
-
-    rl.on('history', (history: string[]) => {
-        try {
-            fs.writeFileSync(historyFile, history.slice().reverse().join('\n') + '\n');
-        } catch {
-            // A read-only home: the history stays in memory.
-        }
-    });
+    persistHistory(rl, { file: historyFile, size: HISTORY_SIZE, fileSize: HISTORY_SIZE });
 
     let prompt = () => {
         if (exitAfterRun) return;
@@ -130,40 +107,49 @@ export function main(argv: string[]): void {
         rl.prompt();
     };
 
-    /** Run an input in a thread of its own, so that Ctrl+C can stop it; a promise result is waited for. */
-    let evaluate = (code: string): Outcome => {
-        let outcome: Outcome = { interrupted: true };
-        let requested = false;
-        let stop!: () => void;
-        let stopped = new Promise<void>((done) => { stop = done; });
+    /**
+     * Run an input; a promise result is waited for without blocking (the process cannot wait in a nested event loop),
+     * and Ctrl+C stops the waiting and ends the programs the input started. An input that blocks (a synchronous
+     * `system.sleep`) blocks the process, so Ctrl+C reaches it only afterwards. `done` gets the outcome.
+     */
+    let evaluateLater = (code: string, done: (outcome: Outcome) => void) => {
         let children = new Set(childPids());
-        interrupt = () => {
-            requested = true;
-            stop();
-        };
+        let value: unknown;
         try {
-            parallel.waitForAny(() => {
-                try {
-                    let value = repl.run(code);
-                    outcome = { value: isThenable(value) ? asyncMod.unwrap(value) : value };
-                } catch (error) {
-                    outcome = { error };
-                }
-            }, () => {
-                asyncMod.unwrap(stopped);
-                endChildren(children);
-            });
-        } finally {
-            interrupt = undefined;
-            // A stopped input never adopted the globals it created.
-            repl.settle();
+            value = repl.run(code);
+        } catch (error) {
+            done({ error });
+            return;
         }
-        return requested ? { interrupted: true } : outcome;
+        if (!isThenable(value)) {
+            done({ value });
+            return;
+        }
+        let finished = false;
+        let finish = (outcome: Outcome) => {
+            if (finished) return;
+            finished = true;
+            interrupt = undefined;
+            done(outcome);
+        };
+        interrupt = () => {
+            endChildren(children);
+            finish({ interrupted: true });
+        };
+        value.then((result: unknown) => finish({ value: result }), (error: unknown) => finish({ error }));
     };
 
-    let runInput = (code: string) => {
+    /** Run an input and show its outcome, then `next()`. */
+    let runInput = (code: string, next: () => void) => {
         session.push(code);
-        let outcome = evaluate(code);
+        evaluateLater(code, (outcome) => {
+            report(outcome);
+            next();
+            drain();
+        });
+    };
+
+    let report = (outcome: Outcome) => {
         if ('value' in outcome) {
             repl.scope._ = outcome.value;
             console.log(show(outcome.value));
@@ -204,8 +190,8 @@ export function main(argv: string[]): void {
                     console.error(`Failed to load: ${file}: ${error?.message ?? error}`);
                     break;
                 }
-                runInput(code.replace(/\n+$/, ''));
-                break;
+                runInput(code.replace(/\n+$/, ''), prompt);
+                return;
             }
             case '.save':
                 if (file === '') {
@@ -241,8 +227,13 @@ export function main(argv: string[]): void {
 
         let code = buffer;
         buffer = '';
-        runInput(code);
-        prompt();
+        runInput(code, prompt);
+    };
+
+    /** Handle the lines typed while an input ran (GraalJS: once it is done). */
+    let drain = () => {
+        while (pending.length > 0 && interrupt === undefined) handleLine(pending.shift()!);
+        if (exitAfterRun && interrupt === undefined) process.exit();
     };
 
     rl.on('line', (line: string) => {
@@ -252,8 +243,7 @@ export function main(argv: string[]): void {
             return;
         }
         handleLine(line);
-        while (pending.length > 0) handleLine(pending.shift()!);
-        if (exitAfterRun) process.exit();
+        drain();
     });
 
     rl.on('SIGINT', () => {
@@ -280,6 +270,6 @@ export function main(argv: string[]): void {
         exitAfterRun = true;
     });
 
-    console.log(`Welcome to the JavaScript REPL (Rhino). Type ".help" for more information.`);
+    console.log(`Welcome to the JavaScript REPL (GraalJS). Type ".help" for more information.`);
     prompt();
 }

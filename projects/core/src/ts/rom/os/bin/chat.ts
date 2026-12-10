@@ -86,7 +86,7 @@ class Screen {
     }
 }
 
-export function main(argv: string[]): void {
+export async function main(argv: string[]): Promise<void> {
     let sub = command.parse(argv).subcommand;
     if (sub === undefined) return command.fail('missing command (host or join)');
     let mode = sub.name;
@@ -103,7 +103,7 @@ export function main(argv: string[]): void {
         room = new Room(name);
         rednetSync.host(PROTOCOL, name);
     } else {
-        let found = rednetSync.lookup(PROTOCOL, name);
+        let found = await rednet.lookup(PROTOCOL, name);
         if (found === undefined) return fail('chat', `${name}: no such room`);
         hostId = found;
     }
@@ -146,11 +146,14 @@ export function main(argv: string[]): void {
         if (room !== undefined) dispatch(room.handle(own, message, now()));
         else void rednet.send(hostId, message, PROTOCOL);
     };
-    const quit = (): never => {
-        // Blocking sends: the farewell must be out before the program ends.
+    let quitting = false;
+    const quit = (): void => {
+        if (quitting) return;
+        quitting = true;
+        // The farewell must be out before the program ends.
         let farewell = room !== undefined ? room.close(own) : [{ to: hostId, message: { t: 'leave' } }];
-        for (let { to, message } of farewell) rednetSync.send(to, message, PROTOCOL);
-        return process.exit();
+        let sent = farewell.map(({ to, message }) => rednet.send(to, message, PROTOCOL));
+        void Promise.all(sent.map((p) => p.catch(() => false))).then(() => process.exit());
     };
 
     rednetSync.on('message', (incoming) => {

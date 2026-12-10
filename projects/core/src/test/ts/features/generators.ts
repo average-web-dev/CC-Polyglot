@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Generators stay native generators (Rhino's continuations depend on it); Rhino parses `yield` natively, unparenthesized.
-// Async functions and async generators are lowered to generators too (see async.ts and async-generators.ts).
+// Generators: `yield` (also unparenthesized in an argument list), values passed to next(), return values.
 
 function* counter(limit: number): Generator<number, string, number | undefined> {
     let received: number[] = [];

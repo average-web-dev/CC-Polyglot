@@ -121,11 +121,18 @@ export interface MouseReport {
      * scroll; modifiers +4 shift, +8 alt, +16 ctrl.
      */
     code: number;
-    /** Column, starting at 1. */
+    /** Column (or pixel column with SGR-Pixels), starting at 1. */
     x: number;
-    /** Row, starting at 1. */
+    /** Row (or pixel row), starting at 1. */
     y: number;
     release: boolean;
+    /** Whether the report is SGR (`ESC [ <`), the only encoding that can carry pixels. */
+    sgr: boolean;
+}
+
+/** How to read the input: whether the terminal reports the mouse in pixels (SGR-Pixels, `CSI ? 1016 h`). */
+export interface DecodeOptions {
+    mousePixels?: boolean;
 }
 
 /**
@@ -144,7 +151,7 @@ export function mouseReportAt(data: string, i: number, report?: (mouse: MouseRep
         if (report !== undefined) {
             report({
                 code: parseInt(parts[0], 10) || 0, x: parseInt(parts[1], 10) || 1, y: parseInt(parts[2], 10) || 1,
-                release: final === 'm',
+                release: final === 'm', sgr: true,
             });
         }
         return j + 1 - i;
@@ -154,6 +161,7 @@ export function mouseReportAt(data: string, i: number, report?: (mouse: MouseRep
         if (report !== undefined) {
             report({
                 code, x: data.charCodeAt(i + 4) - 32, y: data.charCodeAt(i + 5) - 32, release: (code & 3) === 3,
+                sgr: false,
             });
         }
         return 6;
@@ -168,8 +176,11 @@ const MOUSE_CTRL = 16;
 const MOUSE_MOTION = 32;
 const MOUSE_WHEEL = 64;
 
-/** A mouse report as a mouse event (coordinates from 0, like Term's cursor). */
-function mouseInput(report: MouseReport, sequence: string): TtyMouseInput {
+/**
+ * A mouse report as a mouse event (coordinates from 0, like Term's cursor): cells, or pixels when the terminal reports
+ * in pixels (only SGR reports can).
+ */
+function mouseInput(report: MouseReport, sequence: string, options: DecodeOptions): TtyMouseInput {
     let code = report.code;
     let button = BUTTONS[code & 3];
     let action: TtyMouseAction;
@@ -187,6 +198,7 @@ function mouseInput(report: MouseReport, sequence: string): TtyMouseInput {
     }
     return {
         type: InputType.MOUSE, action, button, direction, x: report.x - 1, y: report.y - 1,
+        pixels: report.sgr && options.mousePixels === true,
         ctrlKey: (code & MOUSE_CTRL) !== 0, shiftKey: (code & MOUSE_SHIFT) !== 0, altKey: (code & MOUSE_ALT) !== 0,
         metaKey: false, sequence,
     };
@@ -287,7 +299,7 @@ function pasteText(sequence: string): string {
 }
 
 /** The input at `data[i]` (an ESC sequence, a paste, a mouse report or a character) and the index after it. */
-function decodeAt(data: string, i: number): [TtyInput, number] {
+function decodeAt(data: string, i: number, options: DecodeOptions): [TtyInput, number] {
     let ch = data.charAt(i);
     if (ch !== '\x1b') return [decodeChar(ch, ch, false), i + 1];
     let paste = pasteAt(data, i);
@@ -297,7 +309,7 @@ function decodeAt(data: string, i: number): [TtyInput, number] {
     }
     let report: MouseReport | undefined;
     let length = mouseReportAt(data, i, (r) => { report = r; });
-    if (length > 0) return [mouseInput(report!, data.slice(i, i + length)), i + length];
+    if (length > 0) return [mouseInput(report!, data.slice(i, i + length), options), i + length];
     let next = data.charAt(i + 1);
     if (next === '[' || next === 'O') {
         let j = i + 2;
@@ -316,10 +328,10 @@ function decodeAt(data: string, i: number): [TtyInput, number] {
 }
 
 /** Split terminal input into keyboard, mouse and paste events, in order. */
-function decode(data: string, onInput: (input: TtyInput) => void): void {
+function decode(data: string, options: DecodeOptions, onInput: (input: TtyInput) => void): void {
     let i = 0;
     while (i < data.length) {
-        let [input, next] = decodeAt(data, i);
+        let [input, next] = decodeAt(data, i, options);
         onInput(input);
         i = next;
     }
@@ -329,14 +341,22 @@ function decode(data: string, onInput: (input: TtyInput) => void): void {
  * The first input in `data` and how many characters it takes, or undefined for no data (for readers that take one
  * input at a time, like Term.readInput, without decoding the rest each time).
  */
-export function decodeFirst(data: string): [TtyInput, number] | undefined {
-    return data.length === 0 ? undefined : decodeAt(data, 0);
+export function decodeFirst(data: string, options: DecodeOptions = {}): [TtyInput, number] | undefined {
+    return data.length === 0 ? undefined : decodeAt(data, 0, options);
 }
 
-/** Decode terminal input into keyboard, mouse and paste events, in order (the counterpart of tty.CSI). */
-export function decodeInput(data: string): TtyInput[] {
+/** Whether `data` holds an SGR mouse report (the encoding that may be in pixels). */
+export function hasSgrMouse(data: string): boolean {
+    return data.includes('\x1b[<');
+}
+
+/**
+ * Decode terminal input into keyboard, mouse and paste events, in order (the counterpart of tty.CSI).
+ * `options.mousePixels`: the terminal reports the mouse in pixels (`CSI.mouse(true, { pixels: true })`).
+ */
+export function decodeInput(data: string, options: DecodeOptions = {}): TtyInput[] {
     let out: TtyInput[] = [];
-    decode(data, (input) => { out.push(input); });
+    decode(data, options, (input) => { out.push(input); });
     return out;
 }
 

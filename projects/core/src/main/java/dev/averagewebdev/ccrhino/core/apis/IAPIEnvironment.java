@@ -52,6 +52,29 @@ public interface IAPIEnvironment {
         queueEvent(Events.name(event), Events.arguments(event));
     }
 
+    /** The engine the computer runs on ({@link dev.averagewebdev.ccrhino.core.engine.MachineEngines#NAMES}). */
+    default String engine() {
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.DEFAULT;
+    }
+
+    /** The server's default engine, which computers without a choice of their own boot with. */
+    default String defaultEngine() {
+        return dev.averagewebdev.ccrhino.core.engine.MachineEngines.DEFAULT;
+    }
+
+    /**
+     * The process calling a native function now ({@link dev.averagewebdev.ccrhino.core.kernel.Kernel#caller}), for
+     * functions only the OS (the root process) may call. Without a kernel (tests) the root.
+     */
+    default int callingProcess() {
+        return dev.averagewebdev.ccrhino.core.kernel.Kernel.ROOT;
+    }
+
+    /** The computer's kernel while it is on, or {@code null} (off, or tests without one). */
+    default dev.averagewebdev.ccrhino.core.kernel.@Nullable Kernel kernel() {
+        return null;
+    }
+
     void setPeripheralChangeListener(@Nullable IPeripheralChangeListener listener);
 
     @Nullable

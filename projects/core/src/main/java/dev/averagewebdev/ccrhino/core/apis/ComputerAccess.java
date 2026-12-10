@@ -28,6 +28,11 @@ public abstract class ComputerAccess implements IComputerAccess {
         this.environment = environment;
     }
 
+    /** The computer this access belongs to, for core code that peripherals hand it to (a monitor's TTY). */
+    public IAPIEnvironment environment() {
+        return environment;
+    }
+
     public void unmountAll() {
         var fileSystem = environment.getFileSystem();
         if (!mounts.isEmpty()) {
@@ -119,7 +124,7 @@ public abstract class ComputerAccess implements IComputerAccess {
 
     @Nullable
     private String findFreeLocation(String desiredLoc) {
-        // Only the ROM is mounted inside /rom (#78): its code is trusted more than other code.
+        // Only the ROM is mounted inside /rom: /rom/lib is the ROM's libraries, whatever disks a computer has.
         if (FileSystem.isRomLocation(desiredLoc)) return null;
         try {
             var fileSystem = environment.getFileSystem();

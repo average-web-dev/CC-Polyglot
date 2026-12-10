@@ -19,7 +19,10 @@ import net.minecraft.gametest.framework.TestFunction
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.*
 
 class Monitor_Test {
@@ -118,8 +121,120 @@ class Monitor_Test {
             assertEquals(terminal.height, tty.rows(), "TTY height follows the monitor")
 
             tty.stdout().write("\u001b[31mhi\u001b[0m")
+        }
+        // The monitor shows what its TTY rendered on its next tick.
+        thenIdle(2)
+        thenExecute {
+            val monitor = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            val terminal = monitor.cachedServerMonitor!!.terminal!!
             assertEquals("hi", terminal.getLine(0).toString().substring(0, 2))
             assertEquals('e', terminal.getTextColourLine(0).toString()[0], "red text")
+        }
+    }
+
+    /**
+     * A program can take a monitor's display as a pixel framebuffer (#91): the monitor shows its pixels (6 × 9 per
+     * cell) instead of the TTY, and the TTY again once it is closed.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Framebuffer_shows_pixels(helper: GameTestHelper) = helper.sequence {
+        var framebuffer: dev.averagewebdev.ccrhino.core.tty.Framebuffer? = null
+        fun server() = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            .cachedServerMonitor!!
+
+        thenExecute {
+            helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get()).peripheral()
+            framebuffer = server().tty.openFramebuffer()
+            assertNotNull(framebuffer, "the display is free")
+            assertNull(server().tty.openFramebuffer(), "one holder at a time")
+            framebuffer!!.fill(0, 0, 6, 9, 14)
+        }
+        thenIdle(2)
+        thenExecute {
+            val terminal = server().terminal!!
+            val pixels = terminal.pixels
+            assertNotNull(pixels, "the monitor shows pixels")
+            assertEquals(terminal.width * 6 * terminal.height * 9, pixels!!.size)
+            assertEquals(14, pixels[0].toInt(), "the first cell is orange")
+            assertEquals(0, pixels[6].toInt(), "the rest is black")
+            framebuffer!!.close()
+        }
+        thenIdle(2)
+        thenExecute {
+            assertNull(server().terminal!!.pixels, "text again once it is closed")
+        }
+    }
+
+    /**
+     * A touch on a monitor reaches its TTY as a mouse press and release: in pixels (6 × 9 per cell) once the program
+     * asked for SGR-Pixels ({@code ESC [ ? 1016 h}), in cells otherwise.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Touch_reports_pixels(helper: GameTestHelper) = helper.sequence {
+        val pos = BlockPos(2, 2, 2)
+        fun monitor() = helper.getBlockEntity(pos, ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+        fun touch() {
+            // The middle of the middle block of the 3 × 1 monitor: the middle of its display.
+            val absolute = helper.absolutePos(pos)
+            val hit = BlockHitResult(Vec3.atCenterOf(absolute), monitor().front, absolute, false)
+            helper.getBlockState(pos).useWithoutItem(helper.level, helper.makeMockPlayer(GameType.SURVIVAL), hit)
+        }
+
+        thenExecute {
+            monitor().peripheral()
+            val tty = monitor().cachedServerMonitor!!.tty
+            val terminal = monitor().cachedServerMonitor!!.terminal!!
+            tty.setRaw(true)
+            val x = terminal.width * 6 / 2 + 1
+            val y = terminal.height * 9 / 2 + 1
+
+            tty.stdout().write("\u001b[?1000;1016h")
+            touch()
+            assertEquals("\u001b[<0;$x;${y}M\u001b[<0;$x;${y}m", tty.stdin().read().data(), "pixels, starting at 1")
+
+            tty.stdout().write("\u001b[?1006h")
+            touch()
+            val column = (x - 1) / 6 + 1
+            val row = (y - 1) / 9 + 1
+            assertEquals("\u001b[<0;$column;${row}M\u001b[<0;$column;${row}m", tty.stdin().read().data(), "cells")
+        }
+    }
+
+    /**
+     * A monitor that grows past its origin (to the left or upwards) keeps its terminal and TTY, so a program drawing
+     * on it goes on and sees the new size.
+     */
+    @GameTest(template = "monitor_test.creates_terminal")
+    fun Keeps_tty_when_growing_past_its_origin(helper: GameTestHelper) = helper.sequence {
+        fun monitorAt(x: Int) =
+            helper.getBlockEntity(BlockPos(x, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+
+        thenExecute {
+            // Remove the origin: the other two blocks form a monitor of their own, with a new origin.
+            helper.setBlock(BlockPos(3, 2, 2), Blocks.AIR.defaultBlockState())
+            monitorAt(2).peripheral()
+            val server = monitorAt(1).cachedServerMonitor!!
+            val tty = server.tty
+            val columns = tty.columns()
+            tty.stdout().write("hi")
+
+            // Put it back: the monitor grows past its origin and takes the old terminal along.
+            val pos = BlockPos(3, 2, 2)
+            helper.setBlock(pos, ModRegistry.Blocks.MONITOR_ADVANCED.get())
+            ModRegistry.Blocks.MONITOR_ADVANCED.get().setPlacedBy(
+                helper.level,
+                helper.absolutePos(pos),
+                helper.getBlockState(pos),
+                EntityType.COW.create(helper.level),
+                ItemStack.EMPTY,
+            )
+
+            for (x in 1..3) assertSame(server, monitorAt(x).cachedServerMonitor, "Monitor $x shares the old terminal")
+            assertEquals(3, monitorAt(3).width, "One monitor of three blocks")
+            assertSame(tty, server.tty, "The TTY stays")
+            assertTrue(tty.columns() > columns, "The TTY grew from $columns columns to ${tty.columns()}")
+            tty.stdout().write("!")
+            assertNotNull(server.terminal, "The terminal is still shown")
         }
     }
 
@@ -171,7 +286,11 @@ class Monitor_Test {
             // Get the monitor and peripheral. This forces us to create a server monitor at this location.
             val monitor = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
             monitor.peripheral()
-
+        }
+        // Let the new monitor show its (empty) TTY first, which would otherwise replace what we write here.
+        thenIdle(2)
+        thenExecute {
+            val monitor = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
             val terminal = monitor.cachedServerMonitor!!.terminal!!
             terminal.write("Hello, world!")
             terminal.setCursorPos(1, 2)

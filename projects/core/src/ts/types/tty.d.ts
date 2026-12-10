@@ -60,7 +60,22 @@ interface TTY {
     input(text: string | ArrayBufferView): void;
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined;
+    /** Whether the device showing this TTY has a display to draw on directly (a screen console, a monitor). */
+    hasFramebuffer(): boolean;
+    /** Take the display of the device showing this TTY for direct drawing (#91); see Framebuffer. */
+    openFramebuffer(): Framebuffer;
 }
+
+/**
+ * Direct access to the display of a screen console, a pocket computer or a monitor (#91), from
+ * `stream.openFramebuffer()`: the display shows its pixels (6 × 9 per character cell, each a palette index) instead of
+ * the TTY, like a Linux console in graphics mode, until close() or the end of the process that opened it (also Ctrl+C
+ * or an error). Input still arrives through the TTY; what is written to the TTY meanwhile shows once the framebuffer
+ * is closed. While the process is stopped (Ctrl+Z) the display shows the TTY. Every console of a screen has a
+ * framebuffer of its own. Only the foreground job of a TTY a session controls may open it (`EPERM`), one program at a
+ * time (`EBUSY`); a virtual TTY has none (`ENODEV`). The `canvas` module draws on it.
+ */
+type Framebuffer = FramebufferHandle;
 
 interface TTYConstructor {
     /** A virtual TTY (not shown anywhere), default 51 × 19. */
@@ -78,6 +93,8 @@ interface TtyEscapes {
     readonly hideCursor: string;
     /** Clear the whole screen (the cursor stays). */
     readonly clearScreen: string;
+    /** Empty the scrollback, the rows that scrolled off the top (xterm's "erase saved lines"); the screen stays. */
+    readonly clearScrollback: string;
     /** Move the cursor to the top left. */
     readonly home: string;
     /** Back to the default colours. */
@@ -111,8 +128,18 @@ interface TtyEscapes {
      * or the normal screen again as it was. A program's end leaves it.
      */
     alternateScreen(on: boolean): string;
-    /** Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. */
-    mouse(on: boolean): string;
+    /**
+     * Let the mouse wheel send cursor up / down keys on the alternate screen while no program asked for the mouse
+     * (xterm's alternate scroll; on by default, so pagers scroll with the wheel), or stop it. A program's end turns
+     * it on again.
+     */
+    alternateScroll(on: boolean): string;
+    /**
+     * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
+     * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
+     * framebuffer.
+     */
+    mouse(on: boolean, options?: TtyMouseOptions): string;
     /**
      * Ask for the kitty keyboard protocol with these flags (KeyboardFlag, combined with `|`); the terminal keeps a
      * stack, so popKeyboardFlags() restores what was asked for before.
@@ -148,10 +175,23 @@ interface TtyKeyInput {
     sequence: string;
 }
 
+interface TtyMouseOptions {
+    /** Report positions in pixels instead of cells (xterm's SGR-Pixels, mode 1016). */
+    pixels?: boolean;
+}
+
+interface TtyDecodeOptions {
+    /** The terminal reports the mouse in pixels. */
+    mousePixels?: boolean;
+}
+
 type TtyMouseAction = "press" | "release" | "drag" | "move" | "scroll";
 type TtyMouseButton = "left" | "middle" | "right";
 
-/** A mouse report from tty.decodeInput() / Term.readInput() (only sent after `CSI.mouse(true)`). */
+/**
+ * A mouse report from tty.decodeInput() / Term.readInput() / stdin's 'mouse' event (only sent after `CSI.mouse(true)`):
+ * in cells, or in pixels after `CSI.mouse(true, { pixels: true })` (then `pixels` is true).
+ */
 interface TtyMouseInput {
     type: "mouse";
     action: TtyMouseAction;
@@ -159,10 +199,15 @@ interface TtyMouseInput {
     button: TtyMouseButton | undefined;
     /** For scroll: -1 up, 1 down; otherwise 0. */
     direction: -1 | 0 | 1;
-    /** Column, starting at 0 (as Term's cursor). */
+    /**
+     * Column, starting at 0 (as Term's cursor); with `pixels`, the pixel column of the display's framebuffer grid
+     * (6 pixels per cell, as canvas / Framebuffer).
+     */
     x: number;
-    /** Row, starting at 0. */
+    /** Row, starting at 0; with `pixels`, the pixel row (9 pixels per cell). */
     y: number;
+    /** Whether x / y are pixels (the terminal reports the mouse in pixels: xterm's SGR-Pixels, `CSI ? 1016 h`). */
+    pixels: boolean;
     ctrlKey: boolean;
     shiftKey: boolean;
     altKey: boolean;
@@ -255,8 +300,11 @@ interface TtyModule {
     ReadStream: { new (tty: TtyHandle, options?: TtyReadStreamOptions): TtyStdin; readonly prototype: TtyStdin };
     WriteStream: { new (tty: TtyHandle, pipe: PipeHandle, fd: number): TtyWriteStream; readonly prototype: TtyWriteStream };
     CSI: TtyEscapes;
-    /** The other direction of CSI: split terminal input into keys and mouse events, in order. */
-    decodeInput(data: string): TtyInput[];
+    /**
+     * The other direction of CSI: split terminal input into keys and mouse events, in order. `mousePixels`: the
+     * terminal reports the mouse in pixels (`stdin.isMousePixels()`); the mouse events then have `pixels: true`.
+     */
+    decodeInput(data: string, options?: TtyDecodeOptions): TtyInput[];
     InputType: TtyInputTypes;
     MouseAction: TtyMouseActions;
     MouseButton: TtyMouseButtons;

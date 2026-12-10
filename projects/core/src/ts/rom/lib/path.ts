@@ -9,8 +9,9 @@
 //   path.basename('/a/b.txt', '.txt')       'b'
 //   path.parse('/a/b.txt')                  { root: '/', dir: '/a', base: 'b.txt', ext: '.txt', name: 'b' }
 
-import proc from 'process';
 import { validateObject, validateString } from '/rom/lib/internal/validators';
+// The module itself (its namespace), as `posix`.
+import posix from 'path';
 
 export const sep = '/';
 /** The separator of PATH-like lists. */
@@ -58,7 +59,7 @@ export function resolve(...paths: string[]): string {
     let resolved = '';
     let absolute = false;
     for (let i = paths.length - 1; i >= -1 && !absolute; i--) {
-        let path = i >= 0 ? paths[i] : proc.cwd();
+        let path = i >= 0 ? paths[i] : process.cwd();
         validateString(path, `paths[${i}]`);
         if (path.length === 0) continue;
         resolved = resolved.length === 0 ? path : `${path}/${resolved}`;
@@ -143,7 +144,7 @@ export function toNamespacedPath(path: string): string {
 }
 
 /** The POSIX flavour: this module itself. */
-export const posix: PathModule = module.exports as PathModule;
+export { posix };
 
 // The exports implement the module's public type (types/path.d.ts).
 type Exports<T extends PathModule> = T;

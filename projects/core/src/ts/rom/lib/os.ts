@@ -52,9 +52,9 @@ export function version(): string {
     return system.getHost();
 }
 
-/** The CPU architecture: computers run JavaScript on Rhino. */
+/** The CPU architecture: the engine computers run JavaScript on. */
 export function arch(): string {
-    return 'rhino';
+    return 'graaljs';
 }
 
 /** The home directory: `HOME` if set, otherwise `/`. */

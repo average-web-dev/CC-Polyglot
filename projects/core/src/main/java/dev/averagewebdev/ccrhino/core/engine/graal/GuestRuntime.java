@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccrhino.core.engine.graal;
+
+import dev.averagewebdev.ccrhino.core.kernel.Signal;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * What the language-neutral process host ({@link GraalProcess}: thread, loop, parking, permit, signals, timers) needs
+ * from a language binding ({@link GraalJSBinding} for JavaScript). Nothing here names a language or a polyglot type, so
+ * the host can move into a shared engine host and take other languages (Phase 19).
+ * <p>
+ * Every method but {@link #interrupt} and {@link #close} runs on the process's thread while it holds the permit.
+ */
+interface GuestRuntime {
+    /** How a call into the guest failed, as the host needs to know it. */
+    enum FailureKind {
+        /** The guest was cancelled: the process ended itself, or was killed. */
+        CANCELLED,
+        /** The guest was interrupted (a signal, the watchdog). */
+        INTERRUPTED,
+        /** The guest ran out of a resource (memory, stack). */
+        EXHAUSTED,
+        /** An uncaught guest error; the message describes it. */
+        GUEST,
+        /** Anything else (logged by the binding). */
+        INTERNAL,
+        /** An error the guest already got where it happened (thrown again by the engine later): nothing to do. */
+        HANDLED,
+    }
+
+    record Failure(FailureKind kind, @Nullable String message) {
+    }
+
+    /** Create the guest's context and runtime. */
+    void create();
+
+    /** Run the program's main code ({@code null}: the machine's bios). */
+    void runMain(@Nullable String program);
+
+    /** Call the listeners of an event, with plain Java values. */
+    void dispatchEvent(String name, List<@Nullable Object> arguments);
+
+    void runTimer(int id);
+
+    void runImmediate(int id);
+
+    /** Call the listeners of a caught signal. */
+    void signal(Signal signal);
+
+    /** Settle the promise of a pending operation. */
+    void settle(GraalJSMachine.Operation operation);
+
+    /** Run the exit listeners. @return The exit code they leave. */
+    int runExitListeners(int code);
+
+    /** Classify an exception a call into the guest threw. */
+    Failure classify(RuntimeException e);
+
+    /** Interrupt running guest code, from another thread; waits up to {@code wait} for it to stop. */
+    void interrupt(Duration wait) throws TimeoutException;
+
+    /** From inside a host call: no guest code of this process runs any more (it may return when a cancel is unwinding). */
+    void cancelFromInside();
+
+    /** Close the guest, from any thread; running code is cancelled. */
+    void close();
+}

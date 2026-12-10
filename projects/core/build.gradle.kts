@@ -30,23 +30,11 @@ tasks.named("npmInstall") {
     onlyIf { hasTypeScriptSources }
 }
 
-// The TypeScript compiler: tsc type-checks, Babel with babel-preset-rhino emits (see compile-ts.mjs). package-lock.json
-// pins the tsc and Babel versions, and so their output.
-val tsCompiler = files("src/build/compile-ts.mjs", fileTree("src/build/babel-preset-rhino"), rootProject.file("package-lock.json"))
-
-// Babel's runtime helpers, generated from @babel/helpers, which the engine provides as its native `babel-helpers`
-// module (JSBabelHelpers).
-val generateBabelHelpers by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
-    group = LifecycleBasePlugin.BUILD_GROUP
-    description = "Generate the engine's babel-helpers module from @babel/helpers"
-
-    inputs.files(tsCompiler).withPropertyName("compiler")
-    output = layout.buildDirectory.dir("generated/babelHelpers")
-    args = listOf(
-        "tsx", "src/build/babel-preset-rhino/build-helpers.mjs",
-        output.file("dev/averagewebdev/ccrhino/core/engine/babel-helpers.js").get().asFile.absolutePath,
-    )
-}
+// The TypeScript compiler: tsc type-checks, Babel emits with babel-preset-graaljs (see compile-ts.mjs).
+// package-lock.json pins the tsc and Babel versions, and so their output.
+val tsCompiler = files(
+    "src/build/compile-ts.mjs", fileTree("src/build/babel-preset-graaljs"), rootProject.file("package-lock.json"),
+)
 
 val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     group = LifecycleBasePlugin.BUILD_GROUP
@@ -71,7 +59,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 }
 
 // TypeScript fixtures for the engine tests (e.g. `async` functions) and the ROM library test programs (`stdio/`, run by
-// StdioLibraryTest), compiled with the ROM's compiler settings, so the tests run the real compiler output on Rhino.
+// StdioLibraryTest), compiled with the ROM's compiler settings, so the tests run the real compiler output.
 val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Transpile the TypeScript test fixtures under src/test/ts/ to JavaScript"
@@ -91,7 +79,13 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 
 dependencies {
     api(project(":core-api"))
-    implementation(libs.rhino)
+    // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
+    // bundle it and GraalJSLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
+    // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
+    // rejects.
+    compileOnly(libs.graal.polyglot)
+    testImplementation(libs.graal.polyglot)
+    testRuntimeOnly(libs.bundles.graaljs)
     implementation(libs.fastutil)
     implementation(libs.guava)
     implementation(libs.jzlib)
@@ -118,12 +112,11 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript) { into("data/cc_rhino/js") }
-    from(generateBabelHelpers)
+    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_rhino/js") }
 }
 
 tasks.processTestResources {
-    from(transpileTestTypeScript) { into("ts-fixtures") }
+    from(transpileTestTypeScript.flatMap { it.output }) { into("ts-fixtures") }
 }
 
 tasks.test {

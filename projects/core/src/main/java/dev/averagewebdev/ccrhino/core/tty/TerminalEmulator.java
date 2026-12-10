@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -21,16 +23,26 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>SGR colours ({@code ESC [ … m}): 30–37/90–97 and 40–47/100–107 onto the 16 CC colours, 38/48;5;n for the first
  *   16 palette entries, 38/48;6;i for CC colour i (0–15, its blit digit; a CC extension, as the ANSI colours
- *   cannot name all 16 CC colours), 0/39/49 back to the stream's defaults. Everything else (bold, underline, RGB, …)
- *   is ignored;</li>
+ *   cannot name all 16 CC colours), 0/39/49 back to the stream's defaults. Truecolor (38/48;2;r;g;b, also with
+ *   colons: 38:2::r:g:b) and the rest of the 256-colour palette (38/48;5;16–255: the 6×6×6 cube and the grey ramp)
+ *   take the CC colour whose palette entry is nearest, as a terminal with fewer colours does; so a program that changed
+ *   the palette with OSC 4 gets its own colours. Everything else (bold, underline, …) is ignored;</li>
+ *   <li>Unicode mosaic characters onto CC's 2×3 block characters (128–159), as {@link #mosaicPattern(int)} lists them:
+ *   the sextants U+1FB00–U+1FB3B (the same 2×3 teletext mosaic) and {@code █ ▌ ▐} exactly, the half and quadrant
+ *   blocks ({@code ▀ ▄ ▖ ▗ ▘ ▝ ▙ ▚ ▛ ▜ ▞ ▟}) approximately (the middle row of pixels counts as the upper half). A
+ *   pattern with its bottom right pixel set is drawn inverted with the colours swapped, as CC's characters always
+ *   leave that pixel to the background;</li>
  *   <li>cursor movement and erasing: CUU/CUD/CUF/CUB ({@code A B C D}), CNL/CPL ({@code E F}), CHA ({@code G}),
- *   CUP ({@code H f}), ED ({@code J}), EL ({@code K}), SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7},
- *   {@code ESC 8}), full reset ({@code ESC c});</li>
- *   <li>DEC private modes ({@code ESC [ ? n h/l}): 25 (cursor blink), 1000/1002/1003 (mouse reporting) and 1006 (SGR
- *   mouse encoding), which {@link #mouseMode()} reports to the input side (and {@link Terminal#getMouseReporting()} to
+ *   CUP ({@code H f}), ED ({@code J}; {@code ESC [ 3 J} erases the scrollback only, as in xterm), EL ({@code K}),
+ *   SU/SD ({@code S T}), save/restore ({@code s u}, {@code ESC 7}, {@code ESC 8}), full reset ({@code ESC c}, which
+ *   empties the scrollback too);</li>
+ *   <li>DEC private modes ({@code ESC [ ? n h/l}): 25 (cursor blink), 1000/1002/1003 (mouse reporting), 1006 (SGR
+ *   mouse encoding) and 1016 (SGR-Pixels: the same reports in pixels, {@link #mouseEncoding()}), which
+ *   {@link #mouseMode()} reports to the input side (and {@link Terminal#getMouseReporting()} to
  *   the client), 2004 (bracketed paste, {@link #bracketedPaste()}) and 1049 (the alternate screen, as in xterm: the
  *   cursor, colours and cursor blink are saved and a cleared screen is shown; leaving it shows the saved screen again,
- *   so a full-screen program leaves the shell's output as it was);</li>
+ *   so a full-screen program leaves the shell's output as it was) and 1007 (alternate scroll,
+ *   {@link #alternateScroll()}; on by default);</li>
  *   <li>the kitty keyboard protocol's flags ({@code CSI > flags u} push, {@code CSI < n u} pop, {@code CSI = flags ;
  *   mode u} change, {@code CSI ? u} query, answered in the TTY's input), which {@link #keyboardFlags()} reports to the
  *   input side (see {@link InputEncoder});</li>
@@ -45,6 +57,10 @@ import java.util.function.Consumer;
  * </ul>
  * {@code stderr} is written in red. Escape sequences split across writes are completed by the next write of the same
  * stream.
+ * <p>
+ * With a {@linkplain #setScrollbackLimit(int) scrollback limit}, the rows that scroll off the top of the normal screen
+ * (a new line on the last row) are kept, with their colours, for a view to scroll back to (see {@link Screen}); the
+ * alternate screen keeps none.
  */
 public final class TerminalEmulator {
     /** CC colour indices (blit digits): white = 0 … black = 15. */
@@ -82,6 +98,16 @@ public final class TerminalEmulator {
         ANY,
     }
 
+    /** How mouse reports are encoded ({@code ESC [ ? 1006 / 1016 h}). */
+    public enum MouseEncoding {
+        /** {@code ESC [ M b x y}, in cells (the default). */
+        X10,
+        /** {@code ESC [ < b ; x ; y M/m}, in cells (1006). */
+        SGR,
+        /** {@code ESC [ < b ; x ; y M/m}, in pixels of the display's framebuffer grid (1016, SGR-Pixels). */
+        SGR_PIXELS,
+    }
+
     private final Terminal terminal;
     private final Stream out = new Stream(DEFAULT_FG);
     private final Stream err = new Stream(ERROR_FG);
@@ -89,15 +115,26 @@ public final class TerminalEmulator {
     private int savedX = -1;
     private int savedY = -1;
     private MouseMode mouseMode = MouseMode.NONE;
-    private boolean sgrMouse;
+    private MouseEncoding mouseEncoding = MouseEncoding.X10;
     private boolean bracketedPaste;
     /** The normal screen while the alternate one is shown ({@code ESC [ ? 1049 h}), or {@code null}. */
     private @Nullable SavedScreen normalScreen;
+    /** Whether the mouse wheel sends cursor keys on the alternate screen ({@code ESC [ ? 1007 h}). */
+    private boolean alternateScroll = true;
+    /** The rows that scrolled off the top, oldest first, at most {@link #scrollbackLimit}. */
+    private final ArrayDeque<Line> scrollback = new ArrayDeque<>();
+    private int scrollbackLimit;
+    /** How many rows were ever added to the scrollback, so a view can stay where it is while more arrive. */
+    private long scrolledOff;
     /** The kitty keyboard flags pushed by programs; the top one applies. */
     private final ArrayDeque<Integer> keyboardFlags = new ArrayDeque<>();
     /** Answers to queries, sent to {@link #replyTo} once the output is rendered. */
     private final StringBuilder replies = new StringBuilder();
     private @Nullable Consumer<String> replyTo;
+
+    /** A row of the terminal: its text, text colours and background colours (blit digits). */
+    public record Line(String text, String textColour, String backgroundColour) {
+    }
 
     /** What the alternate screen hides: the normal screen's rows, cursor and colours. */
     private record SavedScreen(
@@ -146,14 +183,48 @@ public final class TerminalEmulator {
         return mouseMode;
     }
 
-    /** Whether mouse events should use the SGR encoding ({@code ESC [ < … M/m}) rather than the X10 one. */
-    public synchronized boolean sgrMouse() {
-        return sgrMouse;
+    /** How mouse events are encoded: X10, SGR ({@code ESC [ < … M/m}) in cells, or SGR in pixels. */
+    public synchronized MouseEncoding mouseEncoding() {
+        return mouseEncoding;
     }
 
     /** Whether the alternate screen is shown ({@code ESC [ ? 1049 h}). */
     public synchronized boolean alternateScreen() {
         return normalScreen != null;
+    }
+
+    /** Whether the wheel sends cursor keys on the alternate screen while no program asked for the mouse (1007). */
+    public synchronized boolean alternateScroll() {
+        return alternateScroll;
+    }
+
+    /**
+     * Keep up to {@code limit} rows that scroll off the top (0, the default, keeps none). A smaller limit drops the
+     * oldest rows.
+     */
+    public synchronized void setScrollbackLimit(int limit) {
+        if (limit < 0) throw new IllegalArgumentException("limit must not be negative");
+        scrollbackLimit = limit;
+        while (scrollback.size() > limit) scrollback.removeFirst();
+    }
+
+    public synchronized int scrollbackLimit() {
+        return scrollbackLimit;
+    }
+
+    /** The number of rows in the scrollback. */
+    public synchronized int scrollbackSize() {
+        return scrollback.size();
+    }
+
+    /** The rows in the scrollback, oldest first. */
+    public synchronized List<Line> scrollback() {
+        return List.copyOf(scrollback);
+    }
+
+    /** How many rows were ever added to the scrollback (also those dropped since). */
+    public synchronized long scrolledOff() {
+        return scrolledOff;
     }
 
     /** Whether pasted text should be wrapped in {@code ESC [ 200 ~} … {@code ESC [ 201 ~} (the program asked for it). */
@@ -175,8 +246,16 @@ public final class TerminalEmulator {
             case NONE -> {
             }
         }
-        if (mouseMode != MouseMode.NONE && sgrMouse) out.append("\u001b[?1006h");
+        if (mouseMode != MouseMode.NONE) {
+            switch (mouseEncoding) {
+                case SGR -> out.append("\u001b[?1006h");
+                case SGR_PIXELS -> out.append("\u001b[?1016h");
+                case X10 -> {
+                }
+            }
+        }
         if (bracketedPaste) out.append("\u001b[?2004h");
+        if (!alternateScroll) out.append("\u001b[?1007l");
         return out.toString();
     }
 
@@ -245,8 +324,24 @@ public final class TerminalEmulator {
         while (i < text.length()) {
             var ch = text.charAt(i);
             if (ch >= 0x20 && ch != 0x7f) {
-                run.append(ch);
-                i++;
+                if (Character.isHighSurrogate(ch) && i + 1 == text.length()) {
+                    // The other half of the code point comes with the next write.
+                    if (!run.isEmpty()) putText(run.toString());
+                    stream.pending = text.substring(i);
+                    return;
+                }
+                var codePoint = text.codePointAt(i);
+                var pattern = mosaicPattern(codePoint);
+                if (pattern >= 0) {
+                    if (!run.isEmpty()) {
+                        putText(run.toString());
+                        run.setLength(0);
+                    }
+                    putMosaic(pattern);
+                } else {
+                    run.appendCodePoint(codePoint);
+                }
+                i += Character.charCount(codePoint);
                 continue;
             }
 
@@ -360,11 +455,21 @@ public final class TerminalEmulator {
         var y = terminal.getCursorY();
         var height = terminal.getHeight();
         if (y + 1 >= height) {
+            if (scrollbackLimit > 0 && normalScreen == null) keepTopRow();
             terminal.scroll(1);
             terminal.setCursorPos(0, height - 1);
         } else {
             terminal.setCursorPos(0, y + 1);
         }
+    }
+
+    private void keepTopRow() {
+        if (scrollback.size() >= scrollbackLimit) scrollback.removeFirst();
+        scrollback.addLast(new Line(
+            terminal.getLine(0).toString(), terminal.getTextColourLine(0).toString(),
+            terminal.getBackgroundColourLine(0).toString()
+        ));
+        scrolledOff++;
     }
 
     /** Write printable text at the cursor, wrapping at the right edge. */
@@ -384,6 +489,68 @@ public final class TerminalEmulator {
             text = text.substring(room);
             newLine();
         }
+    }
+
+    // ── Mosaic characters ────────────────────────────────────────────────────────
+
+    private static final int SEXTANT_FIRST = 0x1FB00, SEXTANT_LAST = 0x1FB3B;
+
+    /** Pixels of a 2×3 cell, as CC's block characters number them (character = 128 + the bits). */
+    private static final int TOP_LEFT = 1, TOP_RIGHT = 2, MIDDLE_LEFT = 4, MIDDLE_RIGHT = 8, BOTTOM_LEFT = 16,
+        BOTTOM_RIGHT = 32;
+    private static final int LEFT = TOP_LEFT | MIDDLE_LEFT | BOTTOM_LEFT, RIGHT = TOP_RIGHT | MIDDLE_RIGHT | BOTTOM_RIGHT;
+    /** The half and quadrant blocks: the middle row counts as the upper half (three rows cannot be halved). */
+    private static final int UPPER_LEFT = TOP_LEFT | MIDDLE_LEFT, UPPER_RIGHT = TOP_RIGHT | MIDDLE_RIGHT;
+
+    /**
+     * The 2×3 pixels a Unicode mosaic character covers.
+     *
+     * @param codePoint The character.
+     * @return Its pixels (bits as {@link #TOP_LEFT} … {@link #BOTTOM_RIGHT}), or -1 if it is no mosaic character.
+     */
+    static int mosaicPattern(int codePoint) {
+        if (codePoint >= SEXTANT_FIRST && codePoint <= SEXTANT_LAST) {
+            // The sextants number their cells like CC (1 top left … 6 bottom right, bit n-1) and list the patterns 1–62
+            // in order, leaving out the left and right halves, which are ▌ and ▐.
+            var pattern = codePoint - SEXTANT_FIRST + 1;
+            if (pattern >= LEFT) pattern++;
+            if (pattern >= RIGHT) pattern++;
+            return pattern;
+        }
+        return switch (codePoint) {
+            case 0x2588 -> LEFT | RIGHT; // █
+            case 0x258C -> LEFT; // ▌
+            case 0x2590 -> RIGHT; // ▐
+            case 0x2580 -> UPPER_LEFT | UPPER_RIGHT; // ▀
+            case 0x2584 -> BOTTOM_LEFT | BOTTOM_RIGHT; // ▄
+            case 0x2596 -> BOTTOM_LEFT; // ▖
+            case 0x2597 -> BOTTOM_RIGHT; // ▗
+            case 0x2598 -> UPPER_LEFT; // ▘
+            case 0x259D -> UPPER_RIGHT; // ▝
+            case 0x2599 -> UPPER_LEFT | BOTTOM_LEFT | BOTTOM_RIGHT; // ▙
+            case 0x259A -> UPPER_LEFT | BOTTOM_RIGHT; // ▚
+            case 0x259B -> UPPER_LEFT | UPPER_RIGHT | BOTTOM_LEFT; // ▛
+            case 0x259C -> UPPER_LEFT | UPPER_RIGHT | BOTTOM_RIGHT; // ▜
+            case 0x259E -> UPPER_RIGHT | BOTTOM_LEFT; // ▞
+            case 0x259F -> UPPER_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT; // ▟
+            default -> -1;
+        };
+    }
+
+    /** One cell showing {@code pattern} in the text colour over the background. */
+    private void putMosaic(int pattern) {
+        if ((pattern & BOTTOM_RIGHT) == 0) {
+            putText(String.valueOf((char) (0x80 + pattern)));
+            return;
+        }
+        // CC's characters leave the bottom right pixel to the background: draw the inverse with the colours swapped.
+        var fg = terminal.getTextColour();
+        var bg = terminal.getBackgroundColour();
+        terminal.setTextColour(bg);
+        terminal.setBackgroundColour(fg);
+        putText(String.valueOf((char) (0x80 + (~pattern & (BOTTOM_RIGHT - 1)))));
+        terminal.setTextColour(fg);
+        terminal.setBackgroundColour(bg);
     }
 
     private void writeAtCursor(String text) {
@@ -427,9 +594,11 @@ public final class TerminalEmulator {
         terminal.clear();
         terminal.setCursorPos(0, 0);
         setMouseMode(MouseMode.NONE);
-        sgrMouse = false;
+        mouseEncoding = MouseEncoding.X10;
         bracketedPaste = false;
         normalScreen = null;
+        alternateScroll = true;
+        scrollback.clear();
         keyboardFlags.clear();
         resetPalette(-1);
     }
@@ -464,23 +633,24 @@ public final class TerminalEmulator {
                 setBg(ANSI_COLOURS[p - 100 + 8]);
             } else if (p == 49) {
                 setBg(DEFAULT_BG);
-            } else if (p == 38 || p == 48) {
-                // Extended colours: 5;n (256-colour palette, only its first 16 entries map onto CC colours) or 2;r;g;b.
+            } else if (p == 38 || p == 48 || p == 58) {
+                // Extended colours: 5;n (the 256-colour palette), 2;r;g;b (truecolor), 6;i (CC colour i). 58 is the
+                // underline colour, which CC has not: its arguments are skipped.
                 var mode = i + 1 < params.length ? params[i + 1] : -1;
+                var colour = -1;
                 if (mode == 5) {
-                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) {
-                        if (p == 38) setFg(ANSI_COLOURS[params[i + 2]]); else setBg(ANSI_COLOURS[params[i + 2]]);
-                    }
+                    if (i + 2 < params.length) colour = colour256(params[i + 2]);
                     i += 2;
                 } else if (mode == 2) {
+                    if (i + 4 < params.length) colour = nearestColour(params[i + 2], params[i + 3], params[i + 4]);
                     i += 4;
                 } else if (mode == 6) {
                     // CC extension: 6;i selects CC colour i (its blit digit, 0 = white … 15 = black) directly.
-                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) {
-                        if (p == 38) setFg(params[i + 2]); else setBg(params[i + 2]);
-                    }
+                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) colour = params[i + 2];
                     i += 2;
                 }
+                if (colour >= 0 && p == 38) setFg(colour);
+                if (colour >= 0 && p == 48) setBg(colour);
             }
             // Everything else (bold, italic, underline, inverse, …) has no equivalent on a CC terminal.
         }
@@ -510,7 +680,7 @@ public final class TerminalEmulator {
         // A cursor in the pending-wrap position (x == width) counts as being on the last column.
         var x = Math.min(terminal.getCursorX(), width - 1);
         switch (finalChar) {
-            case 'm' -> sgr(params, stream);
+            case 'm' -> sgr(paramText.indexOf(':') >= 0 ? sgrParams(paramText) : params, stream);
             case 'A' -> terminal.setCursorPos(x, clamp(y - n, 0, height - 1));
             case 'B' -> terminal.setCursorPos(x, clamp(y + n, 0, height - 1));
             case 'C' -> terminal.setCursorPos(clamp(x + n, 0, width - 1), y);
@@ -525,7 +695,9 @@ public final class TerminalEmulator {
             }
             case 'J' -> {
                 var mode = params.length == 0 ? 0 : params[0];
-                if (mode == 2 || mode == 3) {
+                if (mode == 3) {
+                    scrollback.clear();
+                } else if (mode == 2) {
                     terminal.clear();
                 } else if (mode == 0) {
                     blank(x, y, width - x);
@@ -587,7 +759,9 @@ public final class TerminalEmulator {
                 case 1000 -> setMouseMode(set ? MouseMode.CLICKS : MouseMode.NONE);
                 case 1002 -> setMouseMode(set ? MouseMode.DRAG : MouseMode.NONE);
                 case 1003 -> setMouseMode(set ? MouseMode.ANY : MouseMode.NONE);
-                case 1006 -> sgrMouse = set;
+                case 1006 -> setMouseEncoding(MouseEncoding.SGR, set);
+                case 1016 -> setMouseEncoding(MouseEncoding.SGR_PIXELS, set);
+                case 1007 -> alternateScroll = set;
                 case 2004 -> bracketedPaste = set;
                 case 1049 -> {
                     if (set) enterAlternateScreen(); else leaveAlternateScreen();
@@ -631,6 +805,15 @@ public final class TerminalEmulator {
             clamp(saved.cursorX(), 0, terminal.getWidth()), clamp(saved.cursorY(), 0, terminal.getHeight() - 1)
         );
         terminal.setCursorBlink(saved.cursorBlink());
+    }
+
+    /** As in xterm, the encoding set last wins; resetting it goes back to X10, resetting another one does nothing. */
+    private void setMouseEncoding(MouseEncoding encoding, boolean set) {
+        if (set) {
+            mouseEncoding = encoding;
+        } else if (mouseEncoding == encoding) {
+            mouseEncoding = MouseEncoding.X10;
+        }
     }
 
     private void setMouseMode(MouseMode mode) {
@@ -683,6 +866,53 @@ public final class TerminalEmulator {
             default -> {
             }
         }
+    }
+
+    /** Levels of the 256-colour palette's 6×6×6 cube (16–231), as xterm defines them. */
+    private static final int[] CUBE_LEVELS = { 0, 95, 135, 175, 215, 255 };
+
+    /**
+     * The CC colour of entry {@code n} of the 256-colour palette: the 16 ANSI colours as themselves, the cube and the
+     * grey ramp (232–255) by their RGB value.
+     *
+     * @return The CC colour, or -1 if {@code n} is out of range.
+     */
+    private int colour256(int n) {
+        if (n < 0 || n > 255) return -1;
+        if (n < 16) return ANSI_COLOURS[n];
+        if (n >= 232) {
+            var grey = 8 + 10 * (n - 232);
+            return nearestColour(grey, grey, grey);
+        }
+        var cube = n - 16;
+        return nearestColour(CUBE_LEVELS[cube / 36], CUBE_LEVELS[cube / 6 % 6], CUBE_LEVELS[cube % 6]);
+    }
+
+    /**
+     * The CC colour whose current palette entry is nearest to an RGB colour ("redmean", a cheap approximation of how
+     * different colours look).
+     *
+     * @return The CC colour (blit digit), or -1 if a channel is out of range.
+     */
+    private int nearestColour(int r, int g, int b) {
+        if (r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255) return -1;
+        var best = -1;
+        var bestDistance = Double.MAX_VALUE;
+        synchronized (terminal) {
+            var palette = terminal.getPalette();
+            for (var colour = 0; colour < 16; colour++) {
+                var rgb = palette.getColour(15 - colour);
+                double pr = rgb[0] * 255, pg = rgb[1] * 255, pb = rgb[2] * 255;
+                var mean = (r + pr) / 2;
+                double dr = r - pr, dg = g - pg, db = b - pb;
+                var distance = (2 + mean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mean) / 256) * db * db;
+                if (distance < bestDistance) {
+                    best = colour;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
     }
 
     /**
@@ -757,6 +987,37 @@ public final class TerminalEmulator {
         return ByteBuffer.wrap(text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
+    /**
+     * SGR parameters with ITU T.416 colon sub-parameters ({@code 38:2::r:g:b}, {@code 38:2:r:g:b}, {@code 38:5:n}),
+     * flattened into the semicolon form. Other colon groups ({@code 4:3}, a curly underline) are dropped.
+     */
+    private static int[] sgrParams(String text) {
+        var out = new ArrayList<Integer>();
+        for (var part : text.split(";", -1)) {
+            if (part.indexOf(':') < 0) {
+                for (var p : parseParams(part)) out.add(p);
+                continue;
+            }
+            var sub = part.split(":", -1);
+            var values = new int[sub.length];
+            for (var i = 0; i < sub.length; i++) {
+                try {
+                    values[i] = sub[i].isEmpty() ? 0 : Integer.parseInt(sub[i]);
+                } catch (NumberFormatException e) {
+                    values[i] = -1;
+                }
+            }
+            var extended = values[0] == 38 || values[0] == 48 || values[0] == 58;
+            if (extended && values.length >= 3 && values[1] == 5) {
+                out.addAll(List.of(values[0], 5, values[2]));
+            } else if (extended && values.length >= 5 && values[1] == 2) {
+                var first = values.length >= 6 ? 3 : 2; // with or without the colour space id
+                out.addAll(List.of(values[0], 2, values[first], values[first + 1], values[first + 2]));
+            }
+        }
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     private static int[] parseParams(String text) {
         if (text.isEmpty()) return new int[0];
         var parts = text.split(";", -1);
@@ -764,11 +1025,13 @@ public final class TerminalEmulator {
         var count = 0;
         for (var part : parts) {
             if (part.isEmpty()) continue;
+            int value;
             try {
-                out[count++] = Integer.parseInt(part);
+                value = Integer.parseInt(part);
             } catch (NumberFormatException e) {
-                out[count++] = 0;
+                value = 0;
             }
+            out[count++] = value;
         }
         return count == out.length ? out : java.util.Arrays.copyOf(out, count);
     }

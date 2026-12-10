@@ -135,6 +135,8 @@ interface ConfigModule {
     parse(path: string, text: string): unknown;
     /** The stored value of `<name>.<key>` as on disk, defined or not (`undefined`: none). */
     rawGet(path: string): unknown;
+    /** The keys stored for the configuration `name` as on disk, defined or not. */
+    rawKeys(name: string): string[];
     /** Store a JSON value without a schema (checked when the program defines the key). */
     rawSet(path: string, value: unknown): void;
     /** Remove a stored value without a schema. */

@@ -10,11 +10,12 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { unwrap } from 'async';
-import { run } from '/rom/lib/child_process';
+import { spawn } from '/rom/lib/child_process';
 import { resolve } from '/rom/lib/resolve';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
+import { signalExitCode } from '/rom/lib/internal/constants';
+import { Signal } from '/rom/lib/system';
 
 export const command = defineCommand({
     name: 'wget',
@@ -36,18 +37,15 @@ const runCommand = defineCommand({
 });
 
 /** Download `url`; returns its bytes, or undefined (reported). */
-function download(url: string): Uint8Array | undefined {
+async function download(url: string): Promise<Uint8Array | undefined> {
     try {
-        let response = unwrap(fetch(url)) as Response;
-        if (!response.ok) {
-            fail('wget', `${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
-            return undefined;
-        }
-        return unwrap(response.bytes()) as Uint8Array;
+        let response = await fetch(url);
+        if (response.ok) return await response.bytes();
+        fail('wget', `${url}: ${response.status} ${response.statusText}`.replace(/\s+$/, ''));
     } catch (error: any) {
         fail('wget', `${url}: ${error?.cause?.message ?? error?.message ?? error}`);
-        return undefined;
     }
+    return undefined;
 }
 
 /** The file name for a URL: the last part of its path, decoded, without any directory part. */
@@ -58,18 +56,24 @@ function nameFrom(url: string): string {
     return name === '' || name === '.' || name === '..' ? 'index.html' : name;
 }
 
-export function main(argv: string[], cwd: string): void {
+export async function main(argv: string[], cwd: string): Promise<void> {
     if (argv[0] === 'run') {
         let parsed = runCommand.parse(argv.slice(1));
         let url: string = parsed.positionals.url;
         let rest: string[] = parsed.positionals.args;
-        let bytes = download(url);
+        let bytes = await download(url);
         if (bytes === undefined) return;
         let file = path.join(os.tmpdir(), `wget-${Date.now()}.js`);
         try {
             fs.mkdirSync(os.tmpdir(), { recursive: true });
             fs.writeFileSync(file, bytes);
-            process.exitCode = run(file, rest, { cwd });
+            // Not spawnSync: this code runs after an await, so it waits without blocking the process.
+            let child = spawn(file, rest, { cwd, stdio: 'inherit' });
+            process.exitCode = await new Promise<number>((done) => {
+                child.on('exit', (code: number | null, signal: string | null) => {
+                    done(code ?? signalExitCode(Signal[signal as SignalName] ?? 0));
+                });
+            });
         } catch (error: any) {
             fail('wget', error?.message ?? String(error));
         } finally {
@@ -103,7 +107,7 @@ export function main(argv: string[], cwd: string): void {
         return fail('wget', `${file}: File exists (-f overwrites it)`);
     }
     if (!quiet) console.log(`Downloading ${url}`);
-    let bytes = download(url);
+    let bytes = await download(url);
     if (bytes === undefined) return;
     try {
         fs.writeFileSync(resolve(cwd, file), bytes);

@@ -88,7 +88,7 @@ class CodecAPITest {
         run("""
             var async = require('async');
             var codec = requireInternal('internal/codec');
-            async.run(function* () {
+            await async.run(function* () {
                 yield Promise.resolve();
                 var bytes = codec.utf8Encode('async');
                 assert(codec.utf8Decode(bytes) === 'async', 'in a generator');
@@ -97,6 +97,7 @@ class CodecAPITest {
             Promise.resolve().then(function () {
                 assert(codec.base64Encode(codec.utf8Encode('x')) === 'eA==', 'in a promise job');
             });
+            export {};
             """);
     }
 

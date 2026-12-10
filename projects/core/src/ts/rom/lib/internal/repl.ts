@@ -4,23 +4,28 @@
 
 // /rom/lib/internal/repl.ts — the evaluator behind the `js` REPL (#42).
 //
-// Every input runs as the body of a `new Function` (never through eval, inside which Rhino cannot pause), so any
-// statement may call blocking APIs. The REPL's variables live in a scope object of their own, not on the global
+// Every input runs as the body of a `new Function`, so any statement may call blocking APIs. The REPL's variables live in a scope object of their own, not on the global
 // object (which every program of the computer shares): the body runs inside `with (scope) { … }`, its top-level
 // declarations are rewritten so that they land in the scope (`let` / `const` → `var` with the name created in the
 // scope first, `function f() {}` → `f = function f() {};` at the start, hoisted), and globals that an assignment to
 // an undeclared name created are moved into the scope after each input. The value of the last statement is returned when
-// it is an expression. The input is not compiled by Babel: only what Rhino supports natively works (no `class`, no
-// `async`). `const` becomes `var`, so it can be assigned again, and a redeclaration just assigns.
+// it is an expression. The input is not compiled by Babel: it runs as GraalJS parses it. `const` becomes `var`, so it
+// can be assigned again, and a redeclaration just assigns. An input with a top-level `await` runs as the body of an
+// async function instead (its result is then a promise, which the REPL waits for). `import` declarations become
+// declarations of the names they bind, from `await import(…)` (so the input is async); relative specifiers resolve
+// against the working directory.
 
 import fs from 'fs';
 import { resolve } from '/rom/lib/resolve';
 
 /** The parameter that holds the scope in a compiled input. */
 const SCOPE = '__replScope__';
+/** The parameter that holds the import function in a compiled input. */
+const IMPORT = '__replImport__';
 
 const evaluate = eval;
 const globalObject = evaluate('this') as Record<string, unknown>;
+const AsyncFunction = (async function () {}).constructor as FunctionConstructor;
 
 interface Token {
     readonly type: 'name' | 'number' | 'string' | 'regex' | 'punct';
@@ -267,10 +272,10 @@ function applyEdits(code: string, edits: Edit[]): string {
 }
 
 /** Whether `code` is a single expression. */
-function isExpression(code: string): boolean {
+function isExpression(code: string, Ctor: FunctionConstructor = Function): boolean {
     if (code.trim() === '') return false;
     try {
-        new Function(`return (${code}\n);`);
+        new Ctor(`return (${code}\n);`);
         return true;
     } catch {
         return false;
@@ -282,11 +287,73 @@ export interface Compiled {
     readonly body: string;
     /** The names the input declares at its top level, which the scope must hold before it runs. */
     readonly names: string[];
+    /** Whether the body is that of an async function (a top-level `await`, GraalJS only). */
+    readonly async: boolean;
+}
+
+/**
+ * The `import` declaration whose `import` keyword is the top-level token `k`, as a `var` declaration of the names it
+ * binds (a side-effect import: just the call); `undefined` if it is none (`import(…)`, `import.meta`). `end` is the
+ * index after it.
+ */
+function importDeclaration(tokens: Token[], k: number, wait: string, names: string[]): { text: string; end: number } | undefined {
+    let j = k + 1;
+    let next = tokens[j];
+    if (next === undefined || next.value === '(' || next.value === '.') return undefined;
+    let parts: string[] = [];
+    let namespace: string | undefined;
+    if (next.type === 'name' && next.value !== 'from') {
+        parts.push(`default: ${next.value}`);
+        names.push(next.value);
+        j++;
+        if (tokens[j]?.value === ',') j++;
+    }
+    if (tokens[j]?.value === '*' && tokens[j + 1]?.value === 'as' && tokens[j + 2]?.type === 'name') {
+        namespace = tokens[j + 2]!.value;
+        names.push(namespace);
+        j += 3;
+    } else if (tokens[j]?.value === '{') {
+        let close = skipBracket(tokens, j);
+        for (let i = j + 1; i < close - 1; i++) {
+            let token = tokens[i]!;
+            if (token.value === ',') continue;
+            let local = token.value;
+            let imported = token.type === 'string' ? token.value : local;
+            if (tokens[i + 1]?.value === 'as' && tokens[i + 2] !== undefined) {
+                local = tokens[i + 2]!.value;
+                i += 2;
+            }
+            parts.push(`${imported}: ${local}`);
+            names.push(local);
+        }
+        j = close;
+    }
+    if (parts.length > 0 || namespace !== undefined) {
+        if (tokens[j]?.value !== 'from') return undefined;
+        j++;
+    }
+    let specifier = tokens[j];
+    if (specifier?.type !== 'string') return undefined;
+    j++;
+    // Import attributes (`with { type: 'json' }`) are left to the module loader's defaults.
+    if ((tokens[j]?.value === 'with' || tokens[j]?.value === 'assert') && tokens[j + 1]?.value === '{') j = skipBracket(tokens, j + 1);
+    let module = `${wait}${IMPORT}(${specifier.value})`;
+    let text: string;
+    if (namespace === undefined && parts.length === 0) text = `void ${module};`;
+    else if (namespace === undefined) text = `var { ${parts.join(', ')} } = ${module};`;
+    else if (parts.length === 0) text = `var ${namespace} = ${module};`;
+    else text = `var ${namespace} = ${module}, { ${parts.join(', ')} } = ${namespace};`;
+    return { text, end: j };
 }
 
 /** Rewrite an input for the REPL's scope (see the top of this file). */
 export function compile(code: string): Compiled {
     let tokens = tokenize(code);
+    let topLevel = (value: string): boolean => tokens.some((token, k) => token.depth === 0 && token.type === 'name'
+        && token.value === value && (value !== 'import' || (startsStatement(tokens, k) && tokens[k + 1]?.value !== '('
+            && tokens[k + 1]?.value !== '.')));
+    let async = topLevel('await') || topLevel('import');
+    let Ctor = async ? AsyncFunction : Function;
     let names: string[] = [];
     let edits: Edit[] = [];
     let hoisted: string[] = [];
@@ -294,6 +361,15 @@ export function compile(code: string): Compiled {
         let token = tokens[k]!;
         if (token.depth !== 0 || token.type !== 'name' || !startsStatement(tokens, k)) continue;
         let next = tokens[k + 1];
+        if (token.value === 'import') {
+            let declaration = importDeclaration(tokens, k, async ? 'await ' : '', names);
+            if (declaration === undefined) continue;
+            let stop = tokens[declaration.end - 1]!.end;
+            if (tokens[declaration.end]?.value === ';') stop = tokens[declaration.end]!.end;
+            edits.push({ at: token.start, remove: stop - token.start, insert: declaration.text });
+            k = declaration.end - 1;
+            continue;
+        }
         if (token.value === 'var' || token.value === 'const'
             || (token.value === 'let' && next !== undefined && (next.type === 'name' || next.value === '['
                 || next.value === '{'))) {
@@ -325,7 +401,7 @@ export function compile(code: string): Compiled {
     let split = -1;
     for (let k = last - 1; k >= 0; k--) {
         if (rewritten[k]!.depth !== 0 || !startsStatement(rewritten, k)) continue;
-        if (isExpression(source.slice(rewritten[k]!.start, end))) split = rewritten[k]!.start;
+        if (isExpression(source.slice(rewritten[k]!.start, end), Ctor)) split = rewritten[k]!.start;
         else if (split >= 0) break;
     }
     // No line breaks of its own before the input's text, so that errors name the lines as typed. The text before the
@@ -337,16 +413,16 @@ export function compile(code: string): Compiled {
         body = `${start}${source.slice(0, split)}return (${source.slice(split, end)}\n);\n}`;
         // The statements before the split may not stand on their own (a misjudged statement start): no result then.
         try {
-            new Function(SCOPE, body);
+            new Ctor(SCOPE, body);
         } catch {
             body = statements;
         }
     }
-    return { body, names: names.filter((name, i) => names.indexOf(name) === i) };
+    return { body, names: names.filter((name, i) => names.indexOf(name) === i), async };
 }
 
 /** A function that runs a compiled input in a scope. */
-type Runner = (scope: Record<string, unknown>) => unknown;
+type Runner = (scope: Record<string, unknown>, importer?: (specifier: string) => unknown) => unknown;
 
 /** The names a value offers: its properties and those of its prototypes. */
 function namesOf(value: unknown): string[] {
@@ -387,6 +463,13 @@ function makeRequire(cwd: () => string): typeof require {
     return replRequire;
 }
 
+/** `import` for code typed into the REPL; relative specifiers resolve against the working directory. */
+function makeImport(cwd: () => string): (specifier: string) => unknown {
+    let map = (id: string): string => (id === '.' || id === '..' || id.startsWith('./') || id.startsWith('../')
+        ? resolve(cwd(), id) : id);
+    return (specifier) => import(map(specifier));
+}
+
 export interface ReplOptions {
     /** The working directory relative `require` ids resolve against (default: process.cwd()). */
     readonly cwd?: () => string;
@@ -399,8 +482,13 @@ export class Repl {
     /** The global names before the running input, until its new globals have been adopted. */
     #before: Set<string> | undefined;
 
+    /** What an `import` declaration loads: a promise of the namespace. */
+    readonly #import: (specifier: string) => unknown;
+
     constructor(options: ReplOptions = {}) {
-        this.#require = makeRequire(options.cwd ?? (() => process.cwd()));
+        let cwd = options.cwd ?? (() => process.cwd());
+        this.#require = makeRequire(cwd);
+        this.#import = makeImport(cwd);
         this.clear();
     }
 
@@ -420,12 +508,12 @@ export class Repl {
         // An input that was stopped (Ctrl+C) never got to adopt its globals.
         this.settle();
         let compiled = compile(code);
-        let fn = new Function(SCOPE, compiled.body) as Runner;
+        let fn = new (compiled.async ? AsyncFunction : Function)(SCOPE, IMPORT, compiled.body) as Runner;
         let scope = this.#scope;
         for (let name of compiled.names) if (!(name in scope)) scope[name] = undefined;
         this.#before = new Set(Object.getOwnPropertyNames(globalObject));
         try {
-            return fn(scope);
+            return fn(scope, this.#import);
         } finally {
             this.settle();
         }

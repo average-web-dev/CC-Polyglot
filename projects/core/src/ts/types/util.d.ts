@@ -120,10 +120,6 @@ interface UtilTypes {
     isArrayBuffer(value: unknown): value is ArrayBuffer;
     isArrayBufferView(value: unknown): value is ArrayBufferView;
     isArgumentsObject(value: unknown): boolean;
-    /**
-     * Always false for `async` functions compiled by the ROM's TypeScript pipeline: Babel lowers them to ordinary
-     * functions (Rhino has no async functions).
-     */
     isAsyncFunction(value: unknown): boolean;
     isBigInt64Array(value: unknown): boolean;
     isBigIntObject(value: unknown): boolean;

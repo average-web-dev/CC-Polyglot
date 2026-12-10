@@ -8,9 +8,9 @@
 //
 // Timers run on game ticks: a delay in milliseconds is rounded up to whole ticks (1 tick = 50 ms), with a minimum of
 // one tick, so `setTimeout(cb, 0)` runs on the next tick at the earliest. The queue itself is native (the engine's
-// `internal/loop` module, see JSTimers): every pending timer has one CC timer, timers due in the same tick run in
-// due-time / creation order, and — like system.on listeners — a callback runs in the thread that created the timer,
-// may block, and is discarded when that thread is stopped (Ctrl+C, parallel stop). A ref'd pending timer (the
+// `internal/loop` module): every pending timer has one CC timer, timers due in the same tick run in
+// due-time / creation order, and — like system.on listeners — a callback runs in the process that created the timer,
+// may block (the whole process), and is discarded when that process ends. A ref'd pending timer (the
 // default) keeps a shell job alive, as it keeps a Node process alive; unref() releases it.
 
 import loop from 'internal/loop';
@@ -185,12 +185,9 @@ export {
     publicClearImmediate as clearImmediate,
 };
 
-// timers.promises, loaded on first use (timers/promises imports this module): a getter on the exports object.
-export declare const promises: TimersPromisesModule;
-Object.defineProperty(exports, 'promises', {
-    get: function () { return require('/rom/lib/timers/promises'); },
-    enumerable: true, configurable: true,
-});
+// timers/promises imports this module, but uses it only when called (no cycle at load time).
+import promises from 'timers/promises';
+export { promises };
 
 // The exports implement the module's public type (types/timers.d.ts).
 type Exports<T extends TimersModule> = T;

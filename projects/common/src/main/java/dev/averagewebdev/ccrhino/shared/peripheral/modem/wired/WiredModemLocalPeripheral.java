@@ -51,9 +51,11 @@ public final class WiredModemLocalPeripheral {
             name = null;
             return oldPeripheral != null;
         } else {
-            var key = DeviceIds.blockKey(peripheral.getTarget());
-            if (key == null) key = DeviceIds.blockKey(world, origin.relative(direction));
-            name = ServerContext.get(assertNonNull(world.getServer())).deviceIds().idOf(key, peripheral.getType());
+            var ids = ServerContext.get(assertNonNull(world.getServer())).deviceIds();
+            var holder = DeviceIds.holderOf(peripheral.getTarget());
+            name = holder != null
+                ? ids.blockId(holder, peripheral.getType())
+                : ids.transientId(DeviceIds.blockKey(world, origin.relative(direction)), peripheral.getType());
             return !PeripheralHelpers.equals(oldPeripheral, peripheral);
         }
     }

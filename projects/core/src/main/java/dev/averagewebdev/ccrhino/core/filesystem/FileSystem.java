@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.filesystem.Mount;
 import dev.averagewebdev.ccrhino.api.filesystem.WritableMount;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.util.IoUtil;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -37,6 +38,7 @@ public class FileSystem {
     private final Map<String, MountWrapper> mounts = new HashMap<>();
     /** The mounts {@link #mountRom} made: the only ones inside {@code /rom}. */
     private final Set<MountWrapper> romMounts = Collections.newSetFromMap(new IdentityHashMap<>());
+    private volatile Map<String, Mount> romByLocation = Map.of();
 
     private final HashMap<WeakReference<FileSystemWrapper<?>>, SeekableByteChannel> openFiles = new HashMap<>();
     private final ReferenceQueue<FileSystemWrapper<?>> openFileQueue = new ReferenceQueue<>();
@@ -78,8 +80,8 @@ public class FileSystem {
     }
 
     /**
-     * Mount (part of) the ROM: read-only, at {@code /rom} or inside it, where nothing else may be mounted. Code on these
-     * mounts is the ROM's, which the JS engine trusts more than other code (#78; {@link #isRom(String)}).
+     * Mount (part of) the ROM: read-only, at {@code /rom} or inside it, where nothing else may be mounted. Files on these
+     * mounts are the ROM's ({@link #isRom(String)}): GraalJS keeps their parsed sources for every process.
      */
     public synchronized void mountRom(String label, String location, Mount mount) throws FileSystemException {
         Objects.requireNonNull(mount, "mount cannot be null");
@@ -88,6 +90,7 @@ public class FileSystem {
         var wrapper = new MountWrapper(label, location, mount);
         mount(wrapper);
         romMounts.add(wrapper);
+        updateRomMounts();
     }
 
     /**
@@ -104,17 +107,31 @@ public class FileSystem {
         return romMounts.contains(getMount(sanitizePath(path)));
     }
 
+    /**
+     * The mounts {@link #mountRom} made, by location: read-only, so a key for caches of their files (the GraalJS module
+     * loader's, shared by every computer with the same ROM). An immutable snapshot, read without the lock.
+     */
+    public Map<String, Mount> romMounts() {
+        return romByLocation;
+    }
+
+    private void updateRomMounts() {
+        var byLocation = new HashMap<String, Mount>();
+        for (var wrapper : romMounts) byLocation.put(wrapper.getLocation(), wrapper.mount());
+        romByLocation = Map.copyOf(byLocation);
+    }
+
     private synchronized void mount(MountWrapper wrapper) {
         var location = wrapper.getLocation();
         var old = mounts.remove(location);
-        if (old != null) romMounts.remove(old);
+        if (old != null && romMounts.remove(old)) updateRomMounts();
         mounts.put(location, wrapper);
     }
 
     public synchronized void unmount(String path) {
         var mount = mounts.remove(sanitizePath(path));
         if (mount == null) return;
-        romMounts.remove(mount);
+        if (romMounts.remove(mount)) updateRomMounts();
 
         cleanup();
 

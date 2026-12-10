@@ -3,17 +3,37 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import cc.tweaked.gradle.*
+import java.time.Duration
 import net.neoforged.moddevgradle.dsl.RunModel
 
 plugins {
     id("cc-tweaked.forge")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
+    id("cc-tweaked.graaljs-bundle")
 }
 
 val modVersion: String by extra
 
 val allProjects = listOf(":core-api", ":core", ":forge-api").map { evaluationDependsOn(it) }
+
+// GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle). -PgraaljsIsolated=false jar-in-jars
+// the jars instead; -PgraaljsForGraalVM=true then leaves out the modules a GraalVM JDK has itself (that jar does not
+// start on a stock JDK).
+val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(true)
+val graaljsForGraalVM = providers.gradleProperty("graaljsForGraalVM").map { it.toBoolean() }.getOrElse(false)
+val graalvmProvided = setOf(
+    "org.graalvm.sdk:collections",
+    "org.graalvm.sdk:word",
+    "org.graalvm.sdk:nativeimage",
+    "org.graalvm.truffle:truffle-compiler",
+)
+if (!graaljsIsolated && graaljsForGraalVM) {
+    configurations.configureEach {
+        for (module in graalvmProvided) exclude(group = module.substringBefore(':'), module = module.substringAfter(':'))
+    }
+}
+
 cct {
     inlineProject(":common")
     allProjects.forEach { externalSources(it) }
@@ -52,8 +72,9 @@ neoForge {
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game.
-        val romDir = project.project(":core").layout.buildDirectory.dir("generated/js").getAbsolutePath()
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
+        // in js/, as data/cc_rhino/ in the jar does.
+        val romDir = project.project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         register("client") {
             client()
@@ -201,9 +222,14 @@ dependencies {
     clientImplementation(clientClasses(project(":forge-api")))
 
     jarJar(libs.jzlib)
-    // Rhino is the JS engine the computer runs on; jar-in-jar it (and so put it on the runtime classpath) as it
-    // is not provided by Minecraft. Without this `org.mozilla.javascript.*` is missing at runtime.
-    jarJar(libs.rhino)
+    // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
+    // GraalJSLoader, see cc-tweaked.graaljs-bundle).
+    if (!graaljsIsolated) {
+        for (lib in libs.bundles.graaljs.get()) {
+            if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue
+            jarJar("${lib.module}:${lib.version}") { isTransitive = false }
+        }
+    }
     // We don't jar-in-jar our additional netty dependencies (see the tasks.jarJar configuration), but still want them
     // on the legacy classpath.
     additionalRuntimeClasspath(libs.netty.http) { isTransitive = false }
@@ -271,6 +297,11 @@ tasks.test {
 
 val runGametest = tasks.named<JavaExec>("runGametest") {
     usesService(MinecraftRunnerService.get(gradle))
+    // -PgraalvmHome=<JDK> runs it on that JDK, e.g. a GraalVM whose compiler fits the bundled GraalJS, to check the JIT.
+    providers.gradleProperty("graalvmHome").orNull?.let { home ->
+        javaLauncher.unset()
+        setExecutable(file(home).resolve("bin/java").absolutePath)
+    }
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
@@ -283,8 +314,14 @@ val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked")
 tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient" }.configureEach {
     dependsOn(":common:transpileTestModTypeScript")
 }
+// A computer that never goes idle stops the gametest server ticking (it waits for idle computers): fail instead of
+// hanging. A whole run takes a few minutes.
+tasks.matching { it.name.startsWith("runGametest") }.configureEach {
+    timeout = Duration.ofMinutes(20)
+}
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }
+
 
 val runGametestClient by tasks.registering(ClientJavaExec::class) {
     description = "Runs client-side gametests with no mods"

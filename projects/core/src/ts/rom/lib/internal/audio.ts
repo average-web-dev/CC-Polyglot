@@ -38,6 +38,7 @@ import { SAMPLE_RATE } from '/rom/lib/audio/dfpwm';
 import { DOMException, Event, EventTarget, defineEventHandlers } from '/rom/lib/internal/dom';
 import { Track, UnsupportedFormatError, createTrack } from '/rom/lib/internal/audio_track';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
+import { validateNumber, validateObject, validateString } from '/rom/lib/internal/validators';
 import { MS_PER_TICK } from '/rom/lib/internal/constants';
 
 const TIME_UPDATE_MS = 250;
@@ -100,6 +101,50 @@ export function resolveSpeakers(spec?: string | readonly string[]): string[] {
         if (!ids.includes(info.id)) ids.push(info.id);
     }
     return ids;
+}
+
+const DEFAULT_PITCH = 12;
+const DEFAULT_VOLUME = 1;
+
+/** A speaker method to call on every selected speaker (audio, audio/promises). */
+export interface SpeakerCall {
+    ids: string[];
+    method: 'playNote' | 'playSound';
+    args: unknown[];
+}
+
+function optionsOf<T extends object>(options: T | undefined): T {
+    if (options === undefined) return {} as T;
+    validateObject(options, 'options');
+    return options;
+}
+
+/** The checked arguments of audio.playNote. */
+export function noteCall(instrument: string, options?: PlayNoteOptions): SpeakerCall {
+    validateString(instrument, 'instrument');
+    let { pitch = DEFAULT_PITCH, volume = DEFAULT_VOLUME, speakers } = optionsOf(options);
+    validateNumber(pitch, 'options.pitch');
+    validateNumber(volume, 'options.volume');
+    return { ids: resolveSpeakers(speakers), method: 'playNote', args: [instrument, volume, pitch] };
+}
+
+/** The checked arguments of audio.playSound. */
+export function soundCall(name: string, options?: PlaySoundOptions): SpeakerCall {
+    validateString(name, 'name');
+    let { pitch = 1, volume = DEFAULT_VOLUME, speakers } = optionsOf(options);
+    validateNumber(pitch, 'options.pitch');
+    validateNumber(volume, 'options.volume');
+    return { ids: resolveSpeakers(speakers), method: 'playSound', args: [name, volume, pitch] };
+}
+
+/** The speakers audio.stop stops. */
+export function speakersOf(options?: AudioTargetOptions): string[] {
+    return resolveSpeakers(optionsOf(options).speakers);
+}
+
+/** The first failure of the speakers, or success. */
+export function firstFailure(results: Result[]): Result {
+    return results.find((result) => !result.success) ?? { success: true };
 }
 
 /** Tell speakers to stop everything they play. Does not wait and never throws (a speaker may be gone). */

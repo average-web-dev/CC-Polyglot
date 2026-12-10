@@ -16,7 +16,7 @@ publishing {
 
             pom {
                 name = "CC: Rhino"
-                description = "CC: Rhino is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (Rhino) runtime."
+                description = "CC: Rhino is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (GraalJS) runtime."
                 url = "https://github.com/average-web-dev/CC-Rhino"
 
                 scm {

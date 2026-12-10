@@ -6,16 +6,13 @@
 // HTTP tests; its port is in /server.js. Run by WebGlobalsHttpTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import tp from 'timers/promises';
 
 const eq = prelude.eq, throws = prelude.throws;
 
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
-
-function rejection(promise: Promise<unknown>): any {
+async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
-        wait(promise);
+        await promise;
     } catch (e) {
         return e;
     }
@@ -67,25 +64,25 @@ eq(response.url, '');
 eq(response.redirected, false);
 eq(response.headers.get('content-type'), 'text/plain;charset=UTF-8');
 eq(response.bodyUsed, false);
-eq(wait(response.text()), 'héllo');
+eq((await response.text()), 'héllo');
 eq(response.bodyUsed, true);
-eq(rejection(response.text()) instanceof TypeError, true, 'a body can only be read once');
-eq(rejection(response.json()) instanceof TypeError, true);
+eq((await rejection(response.text())) instanceof TypeError, true, 'a body can only be read once');
+eq((await rejection(response.json())) instanceof TypeError, true);
 
-eq(wait(new Response(new Uint8Array([104, 105])).text()), 'hi');
-eq(wait(new Response(new Uint8Array([104, 105]).buffer).text()), 'hi');
-let bytes = wait(new Response('abc').bytes());
+eq((await new Response(new Uint8Array([104, 105])).text()), 'hi');
+eq((await new Response(new Uint8Array([104, 105]).buffer).text()), 'hi');
+let bytes = (await new Response('abc').bytes());
 eq(bytes.constructor, Uint8Array);
 eq(Array.from(bytes).join(), '97,98,99');
-let buffer = wait(new Response('abc').arrayBuffer());
+let buffer = (await new Response('abc').arrayBuffer());
 eq(buffer.byteLength, 3);
 eq(new Response(new Uint8Array([1])).headers.has('content-type'), false, 'no default type for bytes');
-eq(wait(new Response(new URLSearchParams({ a: 'b c' })).text()), 'a=b+c');
+eq((await new Response(new URLSearchParams({ a: 'b c' })).text()), 'a=b+c');
 eq(new Response(new URLSearchParams()).headers.get('content-type'), 'application/x-www-form-urlencoded;charset=UTF-8');
-eq(wait(new Response().text()), '', 'no body is an empty body');
-eq(wait(new Response('﻿bom').text()), 'bom', 'the BOM is dropped');
-eq(JSON.stringify(wait(new Response('{"a":[1,2]}').json())), '{"a":[1,2]}');
-eq(rejection(new Response('not json').json()) instanceof SyntaxError, true);
+eq((await new Response().text()), '', 'no body is an empty body');
+eq((await new Response('﻿bom').text()), 'bom', 'the BOM is dropped');
+eq(JSON.stringify((await new Response('{"a":[1,2]}').json())), '{"a":[1,2]}');
+eq((await rejection(new Response('not json').json())) instanceof SyntaxError, true);
 
 let custom = new Response('x', { status: 404, statusText: 'Nope', headers: { 'X-Y': 'z', 'content-type': 'text/x' } });
 eq(custom.status, 404);
@@ -102,7 +99,7 @@ throws(function () { new Response('x', { statusText: 'bad\nphrase' }); });
 let jsonResponse = Response.json({ a: 1 }, { status: 201 });
 eq(jsonResponse.status, 201);
 eq(jsonResponse.headers.get('content-type'), 'application/json');
-eq(wait(jsonResponse.text()), '{"a":1}');
+eq((await jsonResponse.text()), '{"a":1}');
 let errorResponse = Response.error();
 eq(errorResponse.type, 'error');
 eq(errorResponse.status, 0);
@@ -115,8 +112,8 @@ throws(function () { Response.redirect('http://a/b', 200); });
 
 let original = new Response('copy me', { status: 202 });
 let cloned = original.clone();
-eq(wait(original.text()), 'copy me');
-eq(wait(cloned.text()), 'copy me', 'both clones can be read');
+eq((await original.text()), 'copy me');
+eq((await cloned.text()), 'copy me', 'both clones can be read');
 eq(cloned.status, 202);
 throws(function () { original.clone(); }, undefined, 'a used body cannot be cloned');
 
@@ -129,9 +126,9 @@ eq(request.headers.get('a'), 'b');
 eq(request.headers.get('content-type'), 'text/plain;charset=UTF-8');
 eq(request.redirect, 'follow');
 eq(request.signal.aborted, false);
-eq(wait(request.text()), 'data');
+eq((await request.text()), 'data');
 let requestClone = new Request('http://x/', { method: 'PUT', body: new Uint8Array([1, 2]) }).clone();
-eq(Array.from(wait(requestClone.bytes())).join(), '1,2');
+eq(Array.from((await requestClone.bytes())).join(), '1,2');
 eq(new Request(new URL('http://u/p')).url, 'http://u/p');
 eq(new Request(new Request('http://a/'), { method: 'DELETE' }).method, 'DELETE', 'a Request as input, init wins');
 throws(function () { new Request('/relative'); });
@@ -146,133 +143,133 @@ let ctl = new AbortController();
 eq(new Request('http://x/', { signal: ctl.signal }).signal, ctl.signal);
 
 // ── fetch: argument and network errors ──
-eq(rejection(fetch('not a url')) instanceof TypeError, true);
-let failed = rejection(fetch('ftp://127.0.0.1/'));
+eq((await rejection(fetch('not a url'))) instanceof TypeError, true);
+let failed = (await rejection(fetch('ftp://127.0.0.1/')));
 eq(failed instanceof TypeError, true, 'a request that cannot be made is a TypeError');
 eq(failed.message, 'fetch failed');
 eq(failed.cause instanceof Error, true);
-failed = rejection(fetch('http://127.0.0.1:1/'));
+failed = (await rejection(fetch('http://127.0.0.1:1/')));
 eq(failed instanceof TypeError && failed.message, 'fetch failed', 'connection refused');
 assert(typeof failed.cause.message === 'string' && failed.cause.message.length > 0, 'the cause says why');
-eq(rejection(fetch(base + '/', { method: 'GET', body: 'x' })) instanceof TypeError, true);
+eq((await rejection(fetch(base + '/', { method: 'GET', body: 'x' }))) instanceof TypeError, true);
 
 // ── fetch: responses ──
-let res = wait(fetch(base + '/'));
+let res = (await fetch(base + '/'));
 eq(res.status, 200);
 eq(res.ok, true);
 eq(res.statusText, 'OK');
 eq(res.type, 'basic');
 eq(res.url, base + '/');
 eq(res.redirected, false);
-eq(wait(res.text()), 'Hello, world!');
+eq((await res.text()), 'Hello, world!');
 eq(res.bodyUsed, true);
 throws(function () { res.headers.set('a', 'b'); }, undefined, 'the headers of a response are immutable');
 
-res = wait(fetch(new URL(base + '/json')));
+res = (await fetch(new URL(base + '/json')));
 eq(res.headers.get('content-type'), 'application/json');
-let data = wait(res.json()) as any;
+let data = (await res.json()) as any;
 eq(data.hello, 'world');
 eq(data.list.join(), '1,2,3');
 
-res = wait(fetch(new Request(base + '/')));
-eq(Array.from(wait(res.bytes())).length, 13);
-eq(wait(wait(fetch(base + '/')).arrayBuffer()).byteLength, 13);
+res = (await fetch(new Request(base + '/')));
+eq(Array.from((await res.bytes())).length, 13);
+eq((await (await fetch(base + '/')).arrayBuffer()).byteLength, 13);
 
 // error statuses are responses, not errors
-res = wait(fetch(base + '/status/404'));
+res = (await fetch(base + '/status/404'));
 eq(res.status, 404);
 eq(res.ok, false);
 eq(res.statusText, 'Not Found');
-eq(wait(res.text()), 'nothing here');
-res = wait(fetch(base + '/status/500'));
+eq((await res.text()), 'nothing here');
+res = (await fetch(base + '/status/500'));
 eq(res.status, 500);
-eq(wait(res.text()), 'broken');
-res = wait(fetch(base + '/status/201'));
+eq((await res.text()), 'broken');
+res = (await fetch(base + '/status/201'));
 eq(res.status, 201);
 eq(res.ok, true);
 
 // redirects
-eq(wait(wait(fetch(base + '/redirect')).text()), 'Hello, world!', 'followed by default');
-res = wait(fetch(base + '/redirect', { redirect: 'manual' }));
+eq((await (await fetch(base + '/redirect')).text()), 'Hello, world!', 'followed by default');
+res = (await fetch(base + '/redirect', { redirect: 'manual' }));
 eq(res.status, 302, 'manual: the redirect is the response');
 eq(res.headers.get('location'), '/');
-eq(rejection(fetch(base + '/redirect', { redirect: 'error' })) instanceof TypeError, true, 'error: a redirect rejects');
+eq((await rejection(fetch(base + '/redirect', { redirect: 'error' }))) instanceof TypeError, true, 'error: a redirect rejects');
 
 // what the server received
-function info(response: Response): { method: string; headers: Record<string, string>; body: string } {
-    return wait(response.json()) as any;
+async function info(response: Response): Promise<{ method: string; headers: Record<string, string>; body: string }> {
+    return (await response.json()) as any;
 }
-let seenByServer = info(wait(fetch(base + '/info', { headers: { 'X-Custom': 'yes', Accept: 'text/x' } })));
+let seenByServer = (await info((await fetch(base + '/info', { headers: { 'X-Custom': 'yes', Accept: 'text/x' } }))));
 eq(seenByServer.method, 'GET');
 eq(seenByServer.headers['x-custom'], 'yes');
 eq(seenByServer.headers['accept'], 'text/x');
 assert(typeof seenByServer.headers['user-agent'] === 'string', 'a User-Agent is sent');
 eq(seenByServer.body, '');
 
-seenByServer = info(wait(fetch(base + '/info', { method: 'POST', body: 'héllo' })));
+seenByServer = (await info((await fetch(base + '/info', { method: 'POST', body: 'héllo' }))));
 eq(seenByServer.method, 'POST');
 eq(seenByServer.body, 'héllo');
 eq(seenByServer.headers['content-type'], 'text/plain;charset=UTF-8');
-seenByServer = info(wait(fetch(base + '/info', { method: 'PUT', body: new URLSearchParams({ a: '1' }) })));
+seenByServer = (await info((await fetch(base + '/info', { method: 'PUT', body: new URLSearchParams({ a: '1' }) }))));
 eq(seenByServer.method, 'PUT');
 eq(seenByServer.body, 'a=1');
 eq(seenByServer.headers['content-type'], 'application/x-www-form-urlencoded;charset=UTF-8');
-seenByServer = info(wait(fetch(base + '/info', { method: 'POST', body: new Uint8Array([104, 105]), headers: { 'content-type': 'application/x-thing' } })));
+seenByServer = (await info((await fetch(base + '/info', { method: 'POST', body: new Uint8Array([104, 105]), headers: { 'content-type': 'application/x-thing' } }))));
 eq(seenByServer.body, 'hi');
 eq(seenByServer.headers['content-type'], 'application/x-thing');
-seenByServer = info(wait(fetch(base + '/info', { method: 'DELETE' })));
+seenByServer = (await info((await fetch(base + '/info', { method: 'DELETE' }))));
 eq(seenByServer.method, 'DELETE');
-seenByServer = info(wait(fetch(new Request(base + '/info', { method: 'PATCH', body: 'p' }))));
+seenByServer = (await info((await fetch(new Request(base + '/info', { method: 'PATCH', body: 'p' })))));
 eq(seenByServer.method, 'PATCH');
 eq(seenByServer.body, 'p');
 
 // a request body is consumed by the fetch
 let used = new Request(base + '/info', { method: 'POST', body: 'once' });
-wait(fetch(used));
+await fetch(used);
 eq(used.bodyUsed, true);
 
 // two concurrent requests to one URL resolve independently
-let both = wait(Promise.all([fetch(base + '/seq'), fetch(base + '/seq')]));
+let both = (await Promise.all([fetch(base + '/seq'), fetch(base + '/seq')]));
 let numbers: string[] = [];
-for (let r of both) numbers.push(wait(r.text()));
+for (let r of both) numbers.push((await r.text()));
 eq(numbers.slice().sort().join(), '1,2', 'each request got its own response');
-let many = wait(Promise.all([1, 2, 3, 4, 5].map((n) => fetch(base + '/info', { method: 'POST', body: 'n' + n }))));
+let many = (await Promise.all([1, 2, 3, 4, 5].map((n) => fetch(base + '/info', { method: 'POST', body: 'n' + n }))));
 let bodies: string[] = [];
-for (let r of many) bodies.push(info(r).body);
+for (let r of many) bodies.push((await info(r)).body);
 eq(bodies.join(), 'n1,n2,n3,n4,n5', 'responses stay with their requests');
 
 // ── fetch: abort ──
 let before = new AbortController();
 before.abort();
-let aborted = rejection(fetch(base + '/seq', { signal: before.signal }));
+let aborted = (await rejection(fetch(base + '/seq', { signal: before.signal })));
 eq(aborted instanceof DOMException && aborted.name, 'AbortError', 'aborted before: rejects with the reason');
-eq(rejection(fetch(base + '/seq', { signal: AbortSignal.abort('custom') })), 'custom');
+eq((await rejection(fetch(base + '/seq', { signal: AbortSignal.abort('custom') }))), 'custom');
 
 let during = new AbortController();
 let hanging = fetch(base + '/hang', { signal: during.signal });
 setTimeout(function () { during.abort(); }, 300);
-aborted = rejection(hanging);
+aborted = (await rejection(hanging));
 eq(aborted.name, 'AbortError', 'aborted during the request');
 let withReason = new AbortController();
 hanging = fetch(base + '/hang', { signal: withReason.signal });
 setTimeout(function () { withReason.abort(new Error('give up')); }, 200);
-eq(rejection(hanging).message, 'give up');
-let timedOut = rejection(fetch(base + '/hang', { signal: AbortSignal.timeout(300) }));
+eq((await rejection(hanging)).message, 'give up');
+let timedOut = (await rejection(fetch(base + '/hang', { signal: AbortSignal.timeout(300) })));
 eq(timedOut.name, 'TimeoutError');
 
 // a request that was aborted does not disturb the next ones
-eq(wait(wait(fetch(base + '/')).text()), 'Hello, world!');
+eq((await (await fetch(base + '/')).text()), 'Hello, world!');
 
 // ── bodies that are not there are never used up ──
 let bodiless = new Request(base + '/');
-wait(fetch(bodiless));
+await fetch(bodiless);
 eq(bodiless.bodyUsed, false);
-eq(wait(wait(fetch(bodiless)).text()), 'Hello, world!', 'a Request without a body can be fetched again');
-let empty = wait(fetch(base + '/status/201').then(function (r) { return new Response(null, { status: r.status }); }));
-eq(wait(empty.text()), '');
-eq(wait(empty.text()), '', 'an empty body can be read again');
+eq((await (await fetch(bodiless)).text()), 'Hello, world!', 'a Request without a body can be fetched again');
+let empty = (await fetch(base + '/status/201').then(function (r) { return new Response(null, { status: r.status }); }));
+eq((await empty.text()), '');
+eq((await empty.text()), '', 'an empty body can be read again');
 eq(empty.bodyUsed, false);
 eq(empty.clone().status, 201);
 let withBody = new Request(base + '/info', { method: 'POST', body: 'x' });
-wait(fetch(withBody));
-eq(rejection(fetch(withBody)) instanceof TypeError, true, 'a body that was sent cannot be sent again');
+await fetch(withBody);
+eq((await rejection(fetch(withBody))) instanceof TypeError, true, 'a body that was sent cannot be sent again');

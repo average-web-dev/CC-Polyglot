@@ -3,18 +3,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/peripheral/promises.ts — `peripheral/promises`: the native `internal/peripheral/promises` (device calls as
-// promises) plus list() / get() of `peripheral`. Devices are given by id, /dev path or side.
+// promises) plus list() / get() of `peripheral`. Devices are given by id, UUID, /dev path or side.
 
 import native from 'internal/peripheral/promises';
 import * as peripheral from '/rom/lib/peripheral';
 
-/** The id of a device given by id, /dev path or side. */
+/** The id of a device given by id, UUID, /dev path or side. */
 function idOf(idOrPath: string): string {
     return peripheral.get(idOrPath)?.id ?? idOrPath;
 }
 
 export const getNames = native.getNames;
 export const getDeviceOn = native.getDeviceOn;
+
+export function getUuid(idOrPath: string): Promise<string | null> {
+    return native.getUuid(idOf(idOrPath));
+}
 
 export function isPresent(idOrPath: string): Promise<boolean> {
     return native.isPresent(idOf(idOrPath));

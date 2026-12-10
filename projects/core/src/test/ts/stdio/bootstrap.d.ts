@@ -12,7 +12,7 @@ declare function assert(value: boolean, message?: string): asserts value;
 
 /**
  * Installed by ComputerBootstrap's test bios: `require` as ROM library code has it, for tests of the native
- * `internal/*` modules, which a test program (like any program) cannot require itself (#78).
+ * `internal/*` modules (a plain `require` finds them too since Phase 18.3, but the types are the ROM's).
  */
 declare function requireInternal(id: string): unknown;
 

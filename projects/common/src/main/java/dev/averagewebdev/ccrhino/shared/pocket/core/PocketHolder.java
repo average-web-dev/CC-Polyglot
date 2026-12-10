@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -32,6 +33,20 @@ public sealed interface PocketHolder {
      * @return The position of this holder.
      */
     Vec3 pos();
+
+    /**
+     * Which way this holder looks, horizontally: the yaw in degrees as Minecraft counts it (0 is south, 90 west).
+     *
+     * @return The holder's yaw.
+     */
+    float yaw();
+
+    /**
+     * How far this holder looks up or down: the pitch in degrees as Minecraft counts it (-90 is up, 90 down).
+     *
+     * @return The holder's pitch.
+     */
+    float pitch();
 
     /**
      * The block position of this holder.
@@ -81,6 +96,16 @@ public sealed interface PocketHolder {
         @Override
         default Vec3 pos() {
             return entity().getEyePosition();
+        }
+
+        @Override
+        default float yaw() {
+            return entity().getYRot();
+        }
+
+        @Override
+        default float pitch() {
+            return entity().getXRot();
         }
 
         @Override
@@ -138,6 +163,17 @@ public sealed interface PocketHolder {
         @Override
         public Vec3 pos() {
             return Vec3.atCenterOf(lectern.getBlockPos());
+        }
+
+        // The way someone reading at the lectern looks.
+        @Override
+        public float yaw() {
+            return lectern.getBlockState().getValue(LecternBlock.FACING).getOpposite().toYRot();
+        }
+
+        @Override
+        public float pitch() {
+            return 0;
         }
 
         @Override

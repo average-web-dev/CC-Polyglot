@@ -19,6 +19,7 @@ import dev.averagewebdev.ccrhino.shared.config.ConfigSpec;
 import dev.averagewebdev.ccrhino.shared.details.FluidDetails;
 import dev.averagewebdev.ccrhino.shared.network.NetworkMessages;
 import dev.averagewebdev.ccrhino.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccrhino.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccrhino.shared.platform.FabricConfigFile;
 import dev.averagewebdev.ccrhino.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccrhino.shared.turtle.core.TurtleAccessInternal;
@@ -81,6 +82,7 @@ public class CCRhino {
         DynamicRegistries.registerSynced(TurtleOverlay.REGISTRY, TurtleOverlay.DIRECT_CODEC);
 
         ModRegistry.register();
+        DeviceIdAttachment.register();
         ModRegistry.registerMainThread();
 
         ModRegistry.registerPeripherals(new BlockComponentImpl<>(PeripheralLookup.get()));

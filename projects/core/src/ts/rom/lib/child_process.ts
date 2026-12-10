@@ -11,7 +11,7 @@
 //   spawn('top', [], { stdio: TTY.from(monitor.getTty()) });              // CC: run a program on another TTY
 //   run('edit', ['notes.txt']);                                // CC: run a program here, wait: its exit code
 //
-// A child is a program run as a job (see /rom/lib/internal/tty): a thread of its own whose `process` is the child's —
+// A child is a program run as a job (see /rom/lib/internal/tty): a process of its own whose `process` is the child's —
 // its streams, argv, working directory (the parent's, or options.cwd), environment and exit code. It is in its
 // parent's process group and session (signals for the group, Ctrl+C on the controlling TTY, reach both), unless
 // `detached` (a session of its own without a controlling TTY). `stdio` picks its streams:
@@ -30,9 +30,7 @@ import { EventEmitter } from '/rom/lib/internal/emitter';
 import * as jobs from '/rom/lib/internal/tty';
 import { TTY } from '/rom/lib/tty';
 import { createPipe, discardOutput, emptyInput, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
-import parallel from 'parallel';
 import { ERR_CHILD_PROCESS_STDIO_MAXBUFFER, ERR_INVALID_ARG_VALUE, ERR_UNKNOWN_SIGNAL } from '/rom/lib/internal/errors';
-import { unwrap } from 'async';
 import { validateArray, validateString } from '/rom/lib/internal/validators';
 import { Signal } from '/rom/lib/system';
 import { BASH, signalExitCode } from '/rom/lib/internal/constants';
@@ -226,9 +224,16 @@ export class ChildProcess extends EventEmitter {
  */
 export function spawn(program: string, args: string[] = [], options: SpawnOptions = {}): ChildProcess {
     let { job, resolved, ends } = prepare(program, args, options, 'pipe');
-    let child = new ChildProcess(job, ends);
-    jobs.start(job, resolved, args);
-    parallel.spawn(() => child._exited(jobs.wait(job)!));
+    let child: ChildProcess;
+    try {
+        child = new ChildProcess(job, ends);
+        jobs.start(job, resolved, args);
+    } catch (error: unknown) {
+        jobs.discardJob(job);
+        throw error;
+    }
+    // The child is a process of its own, whose end the kernel reports.
+    jobs.whenEnded(job, (result) => child._exited(result));
     return child;
 }
 
@@ -250,7 +255,6 @@ export interface SpawnSyncResult {
 interface Collected {
     text: string;
     ended: boolean;
-    waiters: (() => void)[];
 }
 
 /**
@@ -259,7 +263,7 @@ interface Collected {
  */
 function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
     overflow: (error: Error) => void): Collected {
-    let state: Collected = { text: '', ended: stream === null, waiters: [] };
+    let state: Collected = { text: '', ended: stream === null };
     if (stream === null) return state;
     let full = false;
     stream.on('data', (chunk: string) => {
@@ -274,15 +278,32 @@ function collect(stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBu
     });
     stream.on('end', () => {
         state.ended = true;
-        for (let waiter of state.waiters.splice(0)) waiter();
     });
     return state;
 }
 
-/** Block until the collected streams ended (the child's output pipes are closed by then). */
-function waitCollected(...streams: Collected[]): void {
-    for (let state of streams) {
-        if (!state.ended) unwrap(new Promise<void>((resolve) => state.waiters.push(resolve)));
+/** A stream spawnSync reads itself (readAvailable). */
+function reader(stream: PipeReadStream | null): Collected {
+    return { text: '', ended: stream === null };
+}
+
+/** Read what `stream` has now into `state`, as collect() does. */
+function readAvailable(state: Collected, stream: PipeReadStream | null, name: 'stdout' | 'stderr', maxBuffer: number,
+    overflow: (error: Error) => void): void {
+    while (!state.ended && stream !== null) {
+        let chunk = stream.pipe.tryRead();
+        if (chunk === undefined) {
+            state.ended = true;
+            return;
+        }
+        if (chunk === '') return;
+        if (state.text.length >= maxBuffer) continue;
+        if (state.text.length + chunk.length > maxBuffer) {
+            state.text += chunk.slice(0, maxBuffer - state.text.length);
+            overflow(new ERR_CHILD_PROCESS_STDIO_MAXBUFFER(name));
+            continue;
+        }
+        state.text += chunk;
     }
 }
 
@@ -303,17 +324,40 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         error = e;
         jobs.kill(job, 'SIGTERM');
     };
-    let stdout = collect(ends.stdout, 'stdout', maxBuffer, overflow);
-    let stderr = collect(ends.stderr, 'stderr', maxBuffer, overflow);
-    jobs.start(job, resolved, args);
+    let stdout: Collected;
+    let stderr: Collected;
+    try {
+        // This process blocks while the child runs (no listener runs): it reads the pipes itself.
+        stdout = reader(ends.stdout);
+        stderr = reader(ends.stderr);
+        jobs.start(job, resolved, args);
+    } catch (error: unknown) {
+        jobs.discardJob(job);
+        throw error;
+    }
     if (ends.stdin !== null) {
         // The child reads its input while it runs: a big input waits for room in the pipe.
         if (options.input !== undefined) ends.stdin.write(options.input);
         ends.stdin.end();
     }
-    let result = jobs.wait(job)!;
+    let streams = [{ state: stdout, stream: ends.stdout, name: 'stdout' as const }, { state: stderr, stream: ends.stderr, name: 'stderr' as const }];
+    let readAll = () => {
+        for (let { state, stream, name } of streams) readAvailable(state, stream, name, maxBuffer, overflow);
+    };
+    while (job.result === undefined) {
+        readAll();
+        // Wait for the child, or for output: a pipe that has some already is read again at once.
+        let pipes: number[] = [];
+        let ready = false;
+        for (let { state, stream } of streams) {
+            if (state.ended || stream === null) continue;
+            if (stream.pipe.notifyReadable()) pipes.push(stream.pipe.getId()); else ready = true;
+        }
+        if (!ready) jobs.waitFor(pipes);
+    }
+    let result = job.result;
     for (let output of ends.outputs) output.end();
-    waitCollected(stdout, stderr);
+    readAll();
     return {
         pid: job.id, status: result.signal !== undefined ? null : result.code, signal: result.signal ?? null,
         stdout: stdout.text, stderr: stderr.text, ...(error !== undefined ? { error } : {}),

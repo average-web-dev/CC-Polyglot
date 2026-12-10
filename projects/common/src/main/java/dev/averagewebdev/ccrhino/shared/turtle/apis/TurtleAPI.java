@@ -13,9 +13,12 @@ import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
 import dev.averagewebdev.ccrhino.core.metrics.Metrics;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccrhino.shared.config.Config;
+import dev.averagewebdev.ccrhino.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccrhino.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccrhino.shared.turtle.core.*;
+import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCompass;
+import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccrhino.shared.util.DirectionUtil;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -61,8 +64,9 @@ import java.util.Optional;
  * pickaxe may be used to break blocks (with [`turtle.dig`]), while the sword can attack entities ([`turtle.attack`]).
  * Other tools have more niche use-cases, for instance hoes can til dirt.
  * <p>
- * Some peripherals (namely [speakers][`speaker`] and Ender and Wireless [modems][`modem`]) can also be equipped as
- * upgrades. These are then accessible by accessing the `"left"` or `"right"` peripheral.
+ * Some peripherals (namely [speakers][`speaker`], [compasses][`compass`] and Ender and Wireless [modems][`modem`]) can
+ * also be equipped as upgrades. These are then accessible by accessing the `"left"` or `"right"` peripheral. A compass
+ * or a wireless modem also tells the turtle which way it faces ([`turtle.getFacing`]).
  * <p>
  * ## Recipes
  * <div class="recipe-container">
@@ -187,13 +191,22 @@ public class TurtleAPI implements IComputerAPI {
      * The direction the turtle faces in the world: north, south, east or west, as a vector ({@code { x: 0, y: 0, z: -1 }}
      * is north). GPS tells a turtle where it is, this which way it looks; {@code Vector.from(turtle.getFacing())} makes
      * it a {@code geometry} Vector.
+     * <p>
+     * The turtle needs a compass or a wireless modem (which has a compass needle inside) equipped on either side to
+     * know this.
      *
      * @return The direction the turtle faces.
+     * @throws ScriptException With code {@code ERR_NO_COMPASS} if neither a compass nor a wireless modem is equipped.
      */
     @ScriptFunction
-    public final DirectionVector getFacing() {
-        var facing = turtle.getDirection();
-        return new DirectionVector(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+    public final DirectionVector getFacing() throws ScriptException {
+        if (!hasCompass(TurtleSide.LEFT) && !hasCompass(TurtleSide.RIGHT)) throw CompassPeripheral.noCompass("turtle");
+        return CompassPeripheral.toVector(turtle.getDirection());
+    }
+
+    private boolean hasCompass(TurtleSide side) {
+        var upgrade = turtle.getUpgrade(side);
+        return upgrade instanceof TurtleCompass || upgrade instanceof TurtleModem;
     }
 
     /**

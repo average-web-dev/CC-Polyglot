@@ -6,8 +6,8 @@ SPDX-License-Identifier: MPL-2.0
 
 # CC: Rhino
 
-CC: Rhino is a fork of [CC: Tweaked][cc-tweaked] that replaces the Lua/Cobalt runtime with a Mozilla
-Rhino-based JavaScript engine, letting you program in-game computers and turtles in JavaScript instead of Lua.
+CC: Rhino is a fork of [CC: Tweaked][cc-tweaked] that replaces the Lua/Cobalt runtime with JavaScript on
+GraalJS, letting you program in-game computers and turtles in JavaScript instead of Lua.
 Like its parent, it builds on the much-beloved [ComputerCraft] and runs on both [Minecraft Forge] and [Fabric].
 
 CC: Rhino is an independent fork and is not affiliated with or endorsed by the CC: Tweaked or ComputerCraft teams.

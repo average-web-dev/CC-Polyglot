@@ -6,11 +6,13 @@ package dev.averagewebdev.ccrhino.shared.config;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
+import dev.averagewebdev.ccrhino.api.turtle.TurtleToolDurability;
 import dev.averagewebdev.ccrhino.core.CoreConfig;
 import dev.averagewebdev.ccrhino.core.Logging;
 import dev.averagewebdev.ccrhino.core.apis.http.NetworkUtils;
 import dev.averagewebdev.ccrhino.core.apis.http.options.ProxyType;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
@@ -38,12 +40,14 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<List<? extends String>> disabledGenericMethods;
 
     public static final ConfigFile.Value<Integer> computerThreads;
+    public static final ConfigFile.Value<String> defaultEngine;
     public static final ConfigFile.Value<Integer> maxMainGlobalTime;
     public static final ConfigFile.Value<Integer> maxMainComputerTime;
-    public static final ConfigFile.Value<Integer> jsMaxStackDepth;
     public static final ConfigFile.Value<Integer> jsMaxStringLength;
     public static final ConfigFile.Value<Integer> jsMaxArrayBufferSize;
+    public static final ConfigFile.Value<Integer> maxProcesses;
     public static final ConfigFile.Value<Integer> advancedConsoles;
+    public static final ConfigFile.Value<Integer> scrollbackLines;
     public static final ConfigFile.Value<Integer> pipeCapacity;
 
     public static final ConfigFile.Value<Boolean> httpEnabled;
@@ -76,6 +80,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
+    public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
 
     public static final ConfigFile.Value<Integer> computerTermWidth;
     public static final ConfigFile.Value<Integer> computerTermHeight;
@@ -171,6 +176,15 @@ public final class ConfigSpec {
                 .worldRestart()
                 .defineInRange("computer_threads", 1, 1, Integer.MAX_VALUE);
 
+            defaultEngine = builder
+                .comment("""
+                    The JavaScript engine computers boot with unless they chose one themselves
+                    (the "engine" program, or /ccrhino engine): "graaljs", the only one left
+                    (Rhino was removed; "rhino" boots GraalJS). The JVM property -Dcc-rhino.engine
+                    overrides it.""")
+                .worldRestart()
+                .define("default_engine", MachineEngines.DEFAULT);
+
             maxMainGlobalTime = builder
                 .comment("""
                     The maximum time that can be spent executing tasks in a single tick, in
@@ -186,12 +200,6 @@ public final class ConfigSpec {
                     long a will take - this aims to be the upper bound of the average time.""")
                 .defineInRange("max_main_computer_time", (int) TimeUnit.NANOSECONDS.toMillis(MainThreadConfig.DEFAULT_MAX_COMPUTER_TIME), 1, Integer.MAX_VALUE);
 
-            jsMaxStackDepth = builder
-                .comment("""
-                    The maximum number of nested JavaScript function calls on a computer. Deeper
-                    recursion throws a catchable error instead of consuming server memory.""")
-                .defineInRange("js_max_stack_depth", CoreConfig.jsMaxStackDepth, 100, 100_000);
-
             jsMaxStringLength = builder
                 .comment("""
                     The maximum length (in UTF-16 code units) of a JavaScript string. Creating a
@@ -205,11 +213,24 @@ public final class ConfigSpec {
                     behind typed arrays). Larger buffers throw a catchable RangeError.""")
                 .defineInRange("js_max_array_buffer_size", CoreConfig.jsMaxArrayBufferSize, 1024, Integer.MAX_VALUE);
 
+            maxProcesses = builder
+                .comment("""
+                    The maximum number of processes a computer running on GraalJS may run at once.
+                    Starting another one fails with EAGAIN.""")
+                .defineInRange("max_processes", CoreConfig.maxProcesses, 2, 4096);
+
             advancedConsoles = builder
                 .comment("""
                     The number of virtual consoles on the screen of an advanced computer (switched
                     with Alt+1 ... Alt+9). Normal computers always have one.""")
                 .defineInRange("advanced_consoles", CoreConfig.advancedConsoles, 1, 9);
+
+            scrollbackLines = builder
+                .comment("""
+                    How many lines that scrolled off the top each virtual console keeps, to scroll
+                    back to with Shift+PageUp or the mouse wheel. 0 turns the scrollback off.
+                    Applies to consoles created after the change (the next boot).""")
+                .defineInRange("scrollback_lines", CoreConfig.scrollbackLines, 0, 10000);
 
             pipeCapacity = builder
                 .comment("""
@@ -392,6 +413,14 @@ public final class ConfigSpec {
                     there is space to do so.""")
                 .define("can_push", Config.turtlesCanPush);
 
+            turtleToolDurability = builder
+                .comment("""
+                    When tools equipped on turtles (pickaxes, swords, ...) lose durability: "never", "when_enchanted"
+                    (only enchanted tools) or "always". Digging and attacking then wear the tool as they would in a
+                    player's hand, and a tool that breaks is removed from the turtle. A tool upgrade's own
+                    "consumeDurability" (datapack) takes precedence over this default.""")
+                .defineEnum("tool_durability", Config.turtleToolDurability);
+
             builder.pop();
         }
 
@@ -449,10 +478,11 @@ public final class ConfigSpec {
         Config.commandRequireCreative = commandRequireCreative.get();
 
         // Execution. The stack depth is read when a computer's JS context is created, so it applies on the next boot.
-        CoreConfig.jsMaxStackDepth = jsMaxStackDepth.get();
         CoreConfig.jsMaxStringLength = jsMaxStringLength.get();
         CoreConfig.jsMaxArrayBufferSize = jsMaxArrayBufferSize.get();
         CoreConfig.advancedConsoles = advancedConsoles.get();
+        CoreConfig.scrollbackLines = scrollbackLines.get();
+        CoreConfig.maxProcesses = maxProcesses.get();
         CoreConfig.pipeCapacity = pipeCapacity.get();
 
         // Update our log filter if needed.
@@ -503,6 +533,7 @@ public final class ConfigSpec {
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.turtlesCanPush = turtlesCanPush.get();
+        Config.turtleToolDurability = turtleToolDurability.get();
 
         // Terminal size
         Config.monitorWidth = monitorWidth.get();

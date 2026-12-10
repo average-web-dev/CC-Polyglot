@@ -10,9 +10,11 @@ import dev.averagewebdev.ccrhino.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
+import dev.averagewebdev.ccrhino.shared.computer.core.ServerContext;
 import dev.averagewebdev.ccrhino.shared.computer.terminal.TerminalState;
 import dev.averagewebdev.ccrhino.shared.config.Config;
 import dev.averagewebdev.ccrhino.shared.peripheral.PeripheralEvents;
+import dev.averagewebdev.ccrhino.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccrhino.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccrhino.shared.util.TickScheduler;
 import net.minecraft.core.BlockPos;
@@ -20,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -29,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.function.Consumer;
 
 public class MonitorBlockEntity extends BlockEntity {
@@ -143,6 +147,7 @@ public class MonitorBlockEntity extends BlockEntity {
                 c.queueEvent(new CoreEvents.TtyResize(tty));
             });
         }
+        serverMonitor.tick();
         if (serverMonitor.pollTerminalChanged()) MonitorWatcher.enqueue(this);
     }
 
@@ -343,8 +348,13 @@ public class MonitorBlockEntity extends BlockEntity {
     }
 
     void resize(int width, int height) {
-        // If we're not already the origin then we'll need to generate a new terminal.
-        if (xIndex != 0 || yIndex != 0) serverMonitor = null;
+        // Keep the terminal (and the TTY programs write to) of the biggest old monitor whose origin is part of the new
+        // one, so a program on a monitor that grew to the left or upwards, or merged with another, goes on drawing.
+        // The other old monitors' terminals are dropped.
+        var kept = keptServerMonitor(width, height);
+        serverMonitor = kept;
+        if (kept != null) kept.moveTo(this);
+        keepDeviceIds(width, height);
 
         xIndex = 0;
         yIndex = 0;
@@ -401,6 +411,66 @@ public class MonitorBlockEntity extends BlockEntity {
         assertInvariant();
     }
 
+    /**
+     * The server monitor the monitor of {@code width × height} blocks with this block as its origin takes over: the one
+     * of the biggest old monitor whose origin block it covers. The others are reset.
+     */
+    private @Nullable ServerMonitor keptServerMonitor(int width, int height) {
+        ServerMonitor kept = null;
+        var keptArea = 0;
+        var others = new ArrayList<ServerMonitor>();
+        var pos = getBlockPos();
+        Direction down = getDown(), right = getRight();
+        for (var x = 0; x < width; x++) {
+            for (var y = 0; y < height; y++) {
+                var other = getLevel().getBlockEntity(pos.relative(right, x).relative(down, y));
+                if (!(other instanceof MonitorBlockEntity monitor) || !isCompatible(monitor)) continue;
+                var old = monitor.serverMonitor;
+                if (old == null || !old.hasOrigin(monitor)) continue;
+                var area = monitor.width * monitor.height;
+                if (kept == null || area > keptArea) {
+                    if (kept != null) others.add(kept);
+                    kept = old;
+                    keptArea = area;
+                } else {
+                    others.add(old);
+                }
+            }
+        }
+        for (var other : others) if (other != kept) other.reset();
+        return kept;
+    }
+
+    /**
+     * Give this block, the origin of a monitor of {@code width × height} blocks, the device id of the biggest old
+     * monitor it covers (a monitor's id is kept by its origin); the other old monitors' ids are dropped.
+     */
+    private void keepDeviceIds(int width, int height) {
+        if (!(getLevel() instanceof ServerLevel level)) return;
+        var ids = ServerContext.get(level.getServer()).deviceIds();
+
+        MonitorBlockEntity kept = null;
+        var keptArea = 0;
+        var holders = new ArrayList<MonitorBlockEntity>();
+        var pos = getBlockPos();
+        Direction down = getDown(), right = getRight();
+        for (var x = 0; x < width; x++) {
+            for (var y = 0; y < height; y++) {
+                var other = level.getBlockEntity(pos.relative(right, x).relative(down, y));
+                if (!(other instanceof MonitorBlockEntity monitor) || !isCompatible(monitor)) continue;
+                if (PlatformHelper.get().getDeviceIds(monitor) == null) continue;
+                holders.add(monitor);
+                var area = monitor.width * monitor.height;
+                if (kept == null || area > keptArea) {
+                    kept = monitor;
+                    keptArea = area;
+                }
+            }
+        }
+        for (var holder : holders) if (holder != kept) ids.forget(holder);
+        if (kept != null) ids.move(kept, this);
+    }
+
     void updateNeighborsDeferred() {
         needsUpdate = true;
     }
@@ -423,6 +493,17 @@ public class MonitorBlockEntity extends BlockEntity {
         if (xIndex < width - 1) toRight = tryResizeAt(pos.relative(right, 1), width - xIndex - 1, 1);
         if (yIndex < height - 1) {
             toBelow = tryResizeAt(origin.relative(down, yIndex + 1), width, height - yIndex - 1);
+        }
+
+        // The origin was removed: its device id goes to the biggest remaining part.
+        if (xIndex == 0 && yIndex == 0 && getLevel() instanceof ServerLevel level) {
+            MonitorBlockEntity biggest = null;
+            for (var part : new MonitorBlockEntity[]{ toRight, toBelow }) {
+                if (part != null && (biggest == null || part.width * part.height > biggest.width * biggest.height)) {
+                    biggest = part;
+                }
+            }
+            if (biggest != null) ServerContext.get(level.getServer()).deviceIds().move(this, biggest);
         }
 
         if (toLeft != null) toLeft.expand();
@@ -488,14 +569,17 @@ public class MonitorBlockEntity extends BlockEntity {
         Terminal originTerminal = serverTerminal.getTerminal();
         if (originTerminal == null) return;
 
-        var xCharWidth = (width - (RENDER_BORDER + RENDER_MARGIN) * 2.0) / originTerminal.getWidth();
-        var yCharHeight = (height - (RENDER_BORDER + RENDER_MARGIN) * 2.0) / originTerminal.getHeight();
+        // Where on the display (0–1 across the area inside the border and margin), then which pixel of its grid.
+        var inset = RENDER_BORDER + RENDER_MARGIN;
+        var pixelWidth = originTerminal.getWidth() * Terminal.CELL_WIDTH;
+        var pixelHeight = originTerminal.getHeight() * Terminal.CELL_HEIGHT;
+        var pixelX = Math.clamp((long) Math.floor((pair.x() - inset) / (width - inset * 2) * pixelWidth), 0, pixelWidth - 1);
+        var pixelY = Math.clamp((long) Math.floor((pair.y() - inset) / (height - inset * 2) * pixelHeight), 0, pixelHeight - 1);
+        var xCharPos = pixelX / Terminal.CELL_WIDTH + 1;
+        var yCharPos = pixelY / Terminal.CELL_HEIGHT + 1;
 
-        var xCharPos = (int) Math.min(originTerminal.getWidth(), Math.max((pair.x() - RENDER_BORDER - RENDER_MARGIN) / xCharWidth + 1.0, 1.0));
-        var yCharPos = (int) Math.min(originTerminal.getHeight(), Math.max((pair.y() - RENDER_BORDER - RENDER_MARGIN) / yCharHeight + 1.0, 1.0));
-
-        eachComputer(c -> c.queueEvent(new PeripheralEvents.MonitorTouch(c.getAttachmentName(), xCharPos, yCharPos)));
-        serverTerminal.touch(xCharPos, yCharPos);
+        eachComputer(c -> c.queueEvent(new PeripheralEvents.MonitorTouch(c.getAttachmentName(), xCharPos, yCharPos, pixelX, pixelY)));
+        serverTerminal.touch(pixelX, pixelY);
     }
 
     private void eachComputer(Consumer<IComputerAccess> fun) {

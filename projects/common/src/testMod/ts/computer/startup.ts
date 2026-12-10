@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Run by the gametest bios (see ManagedComputers.TEST_BIOS) on every JS computer in the test world. Runs the test
-// program for this computer's label, and reports the result through the global `test` API.
+// program for this computer's label, and reports the result through the global `test` API. The program is imported
+// as an ES module, so it may await at its top level (Phase 18.7a).
 (function () {
     let system = require('system');
     let fs = require('fs');
@@ -16,14 +17,13 @@
     // Not every computer in a test structure runs a test program: those without one just stay idle.
     if (!fs.existsSync(path)) return;
 
-    try {
-        require(path);
-    } catch (e) {
-        return test.fail(e != null && (e as Error).message !== undefined ? (e as Error).message : String(e));
-    }
+    const failed = (e: unknown) => test.fail(e != null && (e as Error).message !== undefined ? (e as Error).message : String(e));
+    const passed = () => {
+        console.log('Run ' + label);
+        test.ok();
+    };
 
-    console.log('Run ' + label);
-    test.ok();
+    import(path).then(passed, failed);
 })();
 
 export {};

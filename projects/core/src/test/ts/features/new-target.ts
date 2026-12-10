@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// new.target on Rhino: a syntax error (transform-new-target).
+// new.target in a call and with `new`.
 
 function Callable(this: unknown): string | undefined {
     if (!new.target) return "called";

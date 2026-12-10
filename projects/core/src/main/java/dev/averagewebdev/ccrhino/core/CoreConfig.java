@@ -23,19 +23,24 @@ public final class CoreConfig {
 
     public static int maximumFilesOpen = 128;
     public static int jsInstructionThreshold = 10_000;
-    /** Maximum number of interpreted JS call frames; deeper recursion throws a catchable error. */
-    public static int jsMaxStackDepth = 2_000;
     /** Maximum length (in UTF-16 units) of a JS string ({@code +}, {@code repeat}, {@code join}, {@code JSON.stringify}, …). */
     public static int jsMaxStringLength = 32 * 1024 * 1024;
-    /** Maximum size in bytes of a JS {@code ArrayBuffer} (including the buffers behind typed arrays). */
+    /**
+     * Maximum size in bytes of a JS {@code ArrayBuffer} (including the buffers behind typed arrays; on GraalJS also
+     * resizable buffers' {@code maxByteLength}, {@code SharedArrayBuffer} and {@code transfer}).
+     */
     public static int jsMaxArrayBufferSize = 64 * 1024 * 1024;
     /**
      * How many characters a pipe buffers before its writers are held back (a stream's write() returns false, a
      * blocking writer waits); a pipe never holds more than {@code 4 ×} this (further writes are dropped).
      */
     public static int pipeCapacity = 64 * 1024;
+    /** How many processes a computer on GraalJS may run at once ({@code spawn} fails with {@code EAGAIN} beyond). */
+    public static int maxProcesses = 64;
     /** The number of virtual consoles of an advanced (colour) computer; normal computers have one. */
     public static int advancedConsoles = 4;
+    /** How many lines that scrolled off the top each virtual console keeps (Shift+PageUp); 0 keeps none. */
+    public static int scrollbackLines = 500;
     public static String defaultComputerSettings = "";
 
     public static boolean httpEnabled = true;

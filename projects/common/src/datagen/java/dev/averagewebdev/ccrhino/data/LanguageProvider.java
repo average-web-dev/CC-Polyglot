@@ -122,6 +122,8 @@ public final class LanguageProvider implements DataProvider {
         add("upgrade.cc_rhino.wireless_modem_normal.adjective", "Wireless");
         add("upgrade.cc_rhino.wireless_modem_advanced.adjective", "Ender");
         add("upgrade.cc_rhino.speaker.adjective", "Noisy");
+        add("upgrade.cc_rhino.compass.adjective", "Navigating");
+        add("upgrade.cc_rhino.recovery_compass.adjective", "Recovering");
 
         add("chat.cc_rhino.wired_modem.peripheral_connected", "Peripheral \"%s\" connected to network");
         add("chat.cc_rhino.wired_modem.peripheral_disconnected", "Peripheral \"%s\" disconnected from network");
@@ -140,6 +142,12 @@ public final class LanguageProvider implements DataProvider {
         add("commands.cc_rhino.shutdown.synopsis", "Shutdown computers remotely.");
         add("commands.cc_rhino.shutdown.desc", "Shutdown the listed computers or all if none are specified. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_rhino.shutdown.done", "Shutdown %s/%s computers");
+        add("commands.cc_rhino.engine.synopsis", "Show or choose the JavaScript engine of computers.");
+        add("commands.cc_rhino.engine.desc", "Show the JavaScript engine the listed computers run on and the one they chose, or choose one (graaljs, the only one left since Rhino was removed, or default for the server's default) from their next boot on. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_rhino.engine.info", "Computer %s runs on %s; chosen: %s");
+        add("commands.cc_rhino.engine.default", "the default (%s)");
+        add("commands.cc_rhino.engine.done", "Set the engine of %s computers to %s; it takes effect when they reboot");
+        add("commands.cc_rhino.engine.unknown", "Unknown engine '%s' (expected graaljs or default; Rhino was removed)");
         add("commands.cc_rhino.turn_on.synopsis", "Turn computers on remotely.");
         add("commands.cc_rhino.turn_on.desc", "Turn on the listed computers. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_rhino.turn_on.done", "Turned on %s/%s computers");
@@ -233,12 +241,14 @@ public final class LanguageProvider implements DataProvider {
 
         addConfigGroup(ConfigSpec.serverSpec, "execution", "Execution");
         addConfigEntry(ConfigSpec.computerThreads, "Computer threads");
+        addConfigEntry(ConfigSpec.defaultEngine, "Default JavaScript engine");
         addConfigEntry(ConfigSpec.maxMainGlobalTime, "Server tick global time limit");
         addConfigEntry(ConfigSpec.maxMainComputerTime, "Server tick computer time limit");
-        addConfigEntry(ConfigSpec.jsMaxStackDepth, "Maximum JavaScript call depth");
         addConfigEntry(ConfigSpec.jsMaxStringLength, "Maximum JavaScript string length");
         addConfigEntry(ConfigSpec.jsMaxArrayBufferSize, "Maximum JavaScript ArrayBuffer size");
         addConfigEntry(ConfigSpec.advancedConsoles, "Virtual consoles (advanced computers)");
+        addConfigEntry(ConfigSpec.scrollbackLines, "Scrollback lines per console");
+        addConfigEntry(ConfigSpec.maxProcesses, "Maximum processes (GraalJS)");
         addConfigEntry(ConfigSpec.pipeCapacity, "Pipe capacity (bytes)");
 
         addConfigGroup(ConfigSpec.serverSpec, "http", "HTTP");
@@ -274,6 +284,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleMaxChargeRate, "Maximum charge rate");
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Maximum discharge rate");
         addConfigEntry(ConfigSpec.turtlesCanPush, "Turtles can push entities");
+        addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
 
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes", "Terminal sizes");
         addConfigGroup(ConfigSpec.serverSpec, "term_sizes.computer", "Computer");

@@ -17,6 +17,7 @@ import dev.averagewebdev.ccrhino.client.render.BoundedBlockEntityRenderer;
 import dev.averagewebdev.ccrhino.client.render.RenderTypes;
 import dev.averagewebdev.ccrhino.client.render.text.DirectFixedWidthFontRenderer;
 import dev.averagewebdev.ccrhino.client.render.text.FixedWidthFontRenderer;
+import dev.averagewebdev.ccrhino.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccrhino.client.render.vbo.DirectBuffers;
 import dev.averagewebdev.ccrhino.client.render.vbo.DirectVertexBuffer;
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
@@ -117,8 +118,14 @@ public class MonitorBlockEntityRenderer implements BoundedBlockEntityRenderer<Mo
             transform.scale((float) xScale, (float) -yScale, 1.0f);
 
             var matrix = transform.last().pose();
+            var xMargin = (float) (MARGIN / xScale);
+            var yMargin = (float) (MARGIN / yScale);
 
-            renderTerminal(matrix, originTerminal, renderState, terminal, (float) (MARGIN / xScale), (float) (MARGIN / yScale));
+            // A framebuffer's pixels (#91) are a texture, drawn the same way with every renderer.
+            var background = FixedWidthFontRenderer.toVertexConsumer(transform, bufferSource.getBuffer(RenderTypes.TERMINAL));
+            if (!TerminalPixels.draw(transform, bufferSource, background, 0, 0, terminal, yMargin, yMargin, xMargin, xMargin)) {
+                renderTerminal(matrix, originTerminal, renderState, terminal, xMargin, yMargin);
+            }
 
             transform.popPose();
         } else {

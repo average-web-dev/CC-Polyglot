@@ -34,6 +34,7 @@ import dev.averagewebdev.ccrhino.shared.computer.blocks.CommandComputerBlock;
 import dev.averagewebdev.ccrhino.shared.computer.blocks.ComputerBlock;
 import dev.averagewebdev.ccrhino.shared.computer.blocks.ComputerBlockEntity;
 import dev.averagewebdev.ccrhino.shared.computer.core.ComputerFamily;
+import dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccrhino.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccrhino.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccrhino.shared.computer.inventory.ComputerMenuWithoutInventory;
@@ -78,6 +79,7 @@ import dev.averagewebdev.ccrhino.shared.platform.RegistrationHelper;
 import dev.averagewebdev.ccrhino.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccrhino.shared.pocket.apis.PocketAPI;
 import dev.averagewebdev.ccrhino.shared.pocket.items.PocketComputerItem;
+import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccrhino.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccrhino.shared.pocket.recipes.PocketComputerUpgradeRecipe;
@@ -93,6 +95,7 @@ import dev.averagewebdev.ccrhino.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccrhino.shared.turtle.inventory.TurtleMenu;
 import dev.averagewebdev.ccrhino.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccrhino.shared.turtle.recipes.TurtleUpgradeRecipe;
+import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleSpeaker;
@@ -401,6 +404,15 @@ public final class ModRegistry {
         );
 
         /**
+         * The id and UUID of the device a turtle or pocket upgrade provides, kept in its upgrade data.
+         *
+         * @see dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds
+         */
+        public static final RegistryEntry<DataComponentType<DeviceIds.Stored>> DEVICE_ID = register("device_id", b -> b
+            .persistent(DeviceIds.Stored.CODEC).networkSynchronized(DeviceIds.Stored.STREAM_CODEC)
+        );
+
+        /**
          * The contents of a printed page/printed pages.
          *
          * @see PrintoutItem
@@ -420,6 +432,8 @@ public final class ModRegistry {
             REGISTRY.register("workbench", () -> UpgradeType.simpleWithCustomItem(TurtleCraftingTable::new));
         public static final RegistryEntry<UpgradeType<TurtleModem>> WIRELESS_MODEM =
             REGISTRY.register("wireless_modem", () -> UpgradeType.create(TurtleModem.CODEC));
+        public static final RegistryEntry<UpgradeType<TurtleCompass>> COMPASS =
+            REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(TurtleCompass::new));
 
         public static final RegistryEntry<UpgradeType<TurtleTool>> TOOL = REGISTRY.register("tool", () -> UpgradeType.create(TurtleTool.CODEC));
     }
@@ -430,6 +444,8 @@ public final class ModRegistry {
         public static final RegistryEntry<UpgradeType<PocketSpeaker>> SPEAKER =
             REGISTRY.register("speaker", () -> UpgradeType.simpleWithCustomItem(PocketSpeaker::new));
         public static final RegistryEntry<UpgradeType<PocketModem>> WIRELESS_MODEM = REGISTRY.register("wireless_modem", () -> UpgradeType.create(PocketModem.CODEC));
+        public static final RegistryEntry<UpgradeType<PocketCompass>> COMPASS =
+            REGISTRY.register("compass", () -> UpgradeType.simpleWithCustomItem(PocketCompass::new));
     }
 
     public static class Menus {
@@ -540,6 +556,7 @@ public final class ModRegistry {
         public static final Predicate<CommandSourceStack> PERMISSION_TRACK = REGISTRY.registerCommand("track", UserLevel.OWNER_OP);
         public static final Predicate<CommandSourceStack> PERMISSION_QUEUE = REGISTRY.registerCommand("queue", UserLevel.ANYONE);
         public static final Predicate<CommandSourceStack> PERMISSION_VIEW = REGISTRY.registerCommand("view", UserLevel.OP);
+        public static final Predicate<CommandSourceStack> PERMISSION_ENGINE = REGISTRY.registerCommand("engine", UserLevel.OWNER_OP);
     }
 
     static class CreativeTabs {

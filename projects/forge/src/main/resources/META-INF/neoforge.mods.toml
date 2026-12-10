@@ -19,7 +19,7 @@ displayURL="https://github.com/average-web-dev/CC-Rhino"
 credits="Created by Daniel Ratcliffe (@DanTwoHundred)"
 authors="Daniel Ratcliffe, Aaron Mills, SquidDev, average-web-dev"
 description='''
-CC: Rhino is a fork of CC: Tweaked that runs in-game computers on a Rhino JavaScript engine instead of Lua.
+CC: Rhino is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.
 '''
 
 [[dependencies.cc_rhino]]

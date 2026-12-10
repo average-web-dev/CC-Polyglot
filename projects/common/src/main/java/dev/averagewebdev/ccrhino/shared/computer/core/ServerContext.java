@@ -13,7 +13,7 @@ import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
-import dev.averagewebdev.ccrhino.core.engine.JSMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.methods.PeripheralMethod;
 import dev.averagewebdev.ccrhino.impl.AbstractCCRhinoAPI;
@@ -50,8 +50,9 @@ public final class ServerContext {
 
     private static final LevelResource FOLDER = new LevelResource(CCRhinoAPI.MOD_ID);
 
+    /** The default engine's factory, set by tests; {@code null}: the one {@link #defaultFactory()} names. */
     @VisibleForTesting
-    public static IMachine.Factory machineFactory = JSMachine::new;
+    public static IMachine.@Nullable Factory machineFactory = null;
 
     private static @Nullable ServerContext instance;
 
@@ -63,6 +64,7 @@ public final class ServerContext {
     private final MainThread mainThread;
     private final IDAssigner idAssigner;
     private final DeviceIds deviceIds;
+    private final ComputerSettings computerSettings;
     private final WirelessNetwork wirelessNetwork = new WirelessNetwork();
     private final Path storageDir;
 
@@ -70,14 +72,25 @@ public final class ServerContext {
         this.server = server;
         storageDir = server.getWorldPath(FOLDER);
         mainThread = new MainThread(mainThreadConfig);
+        var factory = machineFactory != null ? machineFactory : defaultFactory();
         context = ComputerContext.builder(new Environment(server))
             .computerThreads(ConfigSpec.computerThreads.get())
             .mainThreadScheduler(mainThread)
-            .machineFactory(machineFactory)
+            .machineFactory(factory)
             .genericMethods(GenericSources.getAllMethods())
             .build();
-        idAssigner = new IDAssigner(storageDir.resolve("ids.json"));
-        deviceIds = new DeviceIds(this, storageDir.resolve("device_ids.json"));
+        idAssigner = new IDAssigner(storageDir, () -> server.overworld().getDataStorage());
+        deviceIds = new DeviceIds(idAssigner);
+        computerSettings = new ComputerSettings(storageDir.resolve("computers.json"));
+        // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
+        factory.warmUp();
+        for (var engine : computerSettings.chosenEngines()) MachineEngines.byName(engine).warmUp();
+    }
+
+    /** The server's default engine: {@code -Dcc-rhino.engine} if set, else the config's {@code default_engine}. */
+    private static IMachine.Factory defaultFactory() {
+        var property = System.getProperty(MachineEngines.PROPERTY);
+        return MachineEngines.byName(property != null && !property.isBlank() ? property : ConfigSpec.defaultEngine.get());
     }
 
     /**
@@ -168,8 +181,8 @@ public final class ServerContext {
     /**
      * Return the next available ID for a particular kind (for instance, a computer or particular peripheral type).
      * <p>
-     * IDs are assigned incrementally, with the last assigned ID being stored in {@code ids.json} in our root
-     * {@linkplain    #storageDir() storage folder}.
+     * IDs are assigned incrementally, with one counter per kind in the overworld's saved data. An id whose folder
+     * ({@code <kind>/<id>} in our {@linkplain #storageDir() storage folder}) already exists is skipped.
      *
      * @param kind The kind we're assigning an ID for, for instance {@code "computer"} or {@code "peripheral.monitor"}.
      * @return The next available ID.
@@ -180,7 +193,8 @@ public final class ServerContext {
     }
 
     /**
-     * Get the ids of devices (peripherals), which stay the same wherever a device is attached.
+     * Get the ids of devices (peripherals), which stay the same wherever a device is attached. They are stored with
+     * the devices; this only makes new ones and keeps them unique.
      *
      * @return The device id store.
      */
@@ -189,8 +203,17 @@ public final class ServerContext {
     }
 
     /**
-     * Get the directory used for all CC: Rhino related information. This includes the computer/peripheral id store,
-     * and all computer data.
+     * Get the settings the server keeps per computer, such as the JavaScript engine it chose.
+     *
+     * @return The per-computer settings.
+     */
+    public ComputerSettings computerSettings() {
+        return computerSettings;
+    }
+
+    /**
+     * Get the directory used for all CC: Rhino related information: the computers' and disks' files and the
+     * per-computer settings.
      *
      * @return The storge directory for CC: Rhino.
      */

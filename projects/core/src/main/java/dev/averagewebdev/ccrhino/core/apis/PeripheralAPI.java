@@ -15,6 +15,7 @@ import dev.averagewebdev.ccrhino.core.computer.ComputerSide;
 import dev.averagewebdev.ccrhino.core.computer.GuardedContext;
 import dev.averagewebdev.ccrhino.core.filesystem.DevMount;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.methods.PeripheralMethod;
 import dev.averagewebdev.ccrhino.core.metrics.Metrics;
@@ -38,6 +39,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
 
     private final class PeripheralWrapper extends ComputerAccess implements GuardedContext.Guard {
         private final String id;
+        private final UUID uuid;
         private final IPeripheral peripheral;
         /** The device that attached this one ({@link #attachDevice}), or {@code null} for a device on a side. */
         private final @Nullable PeripheralWrapper owner;
@@ -52,6 +54,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
         PeripheralWrapper(IPeripheral peripheral, String id, @Nullable PeripheralWrapper owner) {
             super(environment);
             this.id = id;
+            uuid = environment.getComputerEnvironment().deviceUuid(id);
             this.peripheral = peripheral;
             this.owner = owner;
 
@@ -281,7 +284,7 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
         }
     }
 
-    /** The device in use with this id, or on this side. */
+    /** The device in use with this id, with this UUID, or on this side. */
     private @Nullable PeripheralWrapper find(String name) {
         synchronized (devices) {
             var attachments = devices.get(name);
@@ -289,9 +292,28 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
 
             var side = ComputerSide.valueOfInsensitive(name);
             var device = side == null ? null : sides[side.ordinal()];
-            if (device == null) return null;
-            attachments = devices.get(device.id);
-            return attachments == null ? null : attachments.getFirst();
+            if (device != null) {
+                attachments = devices.get(device.id);
+                return attachments == null ? null : attachments.getFirst();
+            }
+
+            var uuid = parseUuid(name);
+            if (uuid == null) return null;
+            for (var attachmentsOfId : devices.values()) {
+                if (!attachmentsOfId.isEmpty() && attachmentsOfId.getFirst().uuid.equals(uuid)) {
+                    return attachmentsOfId.getFirst();
+                }
+            }
+            return null;
+        }
+    }
+
+    private static @Nullable UUID parseUuid(String name) {
+        if (name.length() != 36) return null;
+        try {
+            return UUID.fromString(name);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -361,14 +383,29 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
     }
 
     /**
+     * The UUID of a device: kept with the device next to its id, like a Linux file system's UUID. Unlike the id it is
+     * hard to guess, and it stays the same as long as the id does.
+     *
+     * @param name The device's id (or a side, or its UUID).
+     * @return The device's UUID, or {@code null} if it is not attached.
+     */
+    @ScriptFunction
+    public final @Nullable String getUuid(String name) {
+        var device = find(name);
+        return device == null ? null : device.uuid.toString();
+    }
+
+    /**
      * Create or replace a device file in {@code /dev}. For the OS, which names the devices.
      *
-     * @param name     The file's name ({@code monitor0}).
+     * @param name     The file's name ({@code monitor0}), or a name in a directory of {@code /dev}
+     *                 ({@code by-uuid/<uuid>}).
      * @param contents Its contents.
      * @throws ScriptException If the name is not a plain file name.
      */
     @ScriptFunction
     public final void setDeviceFile(String name, String contents) throws ScriptException {
+        checkOs("setDeviceFile");
         devMount.put(deviceFileName(name), contents);
     }
 
@@ -381,12 +418,25 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
      */
     @ScriptFunction
     public final boolean removeDeviceFile(String name) throws ScriptException {
+        checkOs("removeDeviceFile");
         return devMount.remove(deviceFileName(name));
     }
 
+    /** {@code /dev} is the OS's (the root process): another program could spoof a device otherwise. */
+    private void checkOs(String operation) throws ScriptException {
+        if (environment.callingProcess() != Kernel.ROOT) {
+            throw new ScriptException("EPERM: operation not permitted, peripheral." + operation, Map.of("code", "EPERM"));
+        }
+    }
+
+    /** A plain file name, or one in a directory of {@code /dev} ({@code by-uuid/<uuid>}). */
     private static String deviceFileName(String name) throws ScriptException {
-        if (name.isEmpty() || name.contains("/") || name.equals(".") || name.equals("..")) {
-            throw new ScriptException("Bad device file name: " + name);
+        var parts = name.split("/", -1);
+        if (parts.length > 2) throw new ScriptException("Bad device file name: " + name);
+        for (var part : parts) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
+                throw new ScriptException("Bad device file name: " + name);
+            }
         }
         return name;
     }

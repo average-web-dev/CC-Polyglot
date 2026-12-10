@@ -21,6 +21,8 @@
 import * as manager from '/rom/lib/internal/services';
 import * as jobs from '/rom/lib/internal/tty';
 import { validateFunction, validateOneOf, validateString } from '/rom/lib/internal/validators';
+// The module itself (its namespace), which the listener functions return.
+import self from 'service';
 
 export const register = manager.register;
 export const unregister = manager.unregister;
@@ -107,7 +109,7 @@ export function on(event: ServiceEvent, listener: ServiceListener): ServiceModul
     } else if (manager.currentService() !== undefined) {
         setImmediate(listener);
     }
-    return module.exports as ServiceModule;
+    return self;
 }
 
 export function off(event: ServiceEvent, listener: ServiceListener): ServiceModule {
@@ -121,7 +123,7 @@ export function off(event: ServiceEvent, listener: ServiceListener): ServiceModu
         if (index >= 0) listeners.splice(index, 1);
         if (listeners.length === 0 && stopListeners.delete(job)) process.off('SIGTERM', onTerminate);
     }
-    return module.exports as ServiceModule;
+    return self;
 }
 
 // The exports implement the module's public type (types/service.d.ts).

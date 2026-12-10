@@ -20,6 +20,8 @@ import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.engine.MachineEnvironment;
 import dev.averagewebdev.ccrhino.core.engine.MachineException;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
@@ -40,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Predicate;
 
 /**
  * The main task queue and executor for a single computer. This handles turning on and off a computer, as well as
@@ -80,7 +83,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     private @Nullable FileSystem fileSystem;
 
-    private @Nullable IMachine machine;
+    /** The computer's kernel, which hosts the machine (the engine) while the computer is on. */
+    private @Nullable Kernel kernel;
 
     /**
      * Whether the computer is currently on. This is set to false when a shutdown starts, or when turning on completes
@@ -154,7 +158,10 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     private @Nullable WritableMount rootMount;
 
-    private final IMachine.Factory machineFactory;
+    /** The server's default engine. */
+    private final IMachine.Factory defaultFactory;
+    /** The engine of the current (or last) boot: the computer's choice or the default, fixed at {@link #turnOn}. */
+    private volatile IMachine.Factory machineFactory;
 
     private final ComputerScheduler.Executor executor;
 
@@ -179,7 +186,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         this.computer = computer;
         this.computerEnvironment = computerEnvironment;
         metrics = computerEnvironment.getMetrics();
-        machineFactory = context.machineFactory();
+        machineFactory = defaultFactory = context.machineFactory();
         scriptMethods = context.scriptMethods();
         executor = context.computerScheduler().createExecutor(this, metrics);
 
@@ -292,14 +299,25 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     private void immediateFail(StateCommand command) {
-        var machine = this.machine;
-        if (machine != null) machine.close();
+        var kernel = this.kernel;
+        if (kernel != null) kernel.close();
 
         synchronized (queueLock) {
             if (closed) return;
             this.command = command;
             if (isOn) enqueue();
         }
+    }
+
+    @Nullable
+    Kernel kernel() {
+        return kernel;
+    }
+
+    /** The process calling a native function now ({@link Kernel#caller}), the root without a kernel. */
+    int callingProcess() {
+        var kernel = this.kernel;
+        return kernel == null ? Kernel.ROOT : kernel.caller();
     }
 
     /**
@@ -321,6 +339,32 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             eventQueue.offer(new Event(event, args));
         }
         enqueue();
+    }
+
+    /** The queued events, for a machine that takes them all at once (see {@link MachineEnvironment#events()}). */
+    private MachineEnvironment.PendingEvents pendingEvents() {
+        return new MachineEnvironment.PendingEvents() {
+            @Override
+            public boolean next(Predicate<MachineEnvironment.PendingEvent> wanted) {
+                synchronized (queueLock) {
+                    var event = eventQueue.peek();
+                    return command == null && event != null && wanted.test(new MachineEnvironment.PendingEvent(event.name, event.args));
+                }
+            }
+
+            @Override
+            public MachineEnvironment.@Nullable PendingEvent poll(Predicate<MachineEnvironment.PendingEvent> wanted) {
+                synchronized (queueLock) {
+                    // A pending command (shutdown, reboot) goes first: the events behind it are dropped anyway.
+                    var event = eventQueue.peek();
+                    if (command != null || event == null) return null;
+                    var pending = new MachineEnvironment.PendingEvent(event.name, event.args);
+                    if (!wanted.test(pending)) return null;
+                    eventQueue.poll();
+                    return pending;
+                }
+            }
+        };
     }
 
     /**
@@ -357,9 +401,11 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     /**
-     * For developing the ROM: a directory with {@code bios.js} and {@code rom/} (the output of
-     * {@code :core:transpileTypeScript}) to load instead of the mod's resources, read afresh on every boot. The dev run
-     * configurations set it, so a rebuilt ROM only needs a reboot of the computer. Never set in production.
+     * For developing the ROM: a directory holding the build ({@code js/}, see {@link IMachine.Factory#romDirectory()})
+     * with {@code bios.js} and {@code rom/} (the output of {@code :core:transpileTypeScript}: the directory is
+     * {@code projects/core/build/generated}), to load instead of the mod's
+     * resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot of
+     * the computer. Never set in production.
      */
     private static final @Nullable Path DEV_ROM_DIR = devRomDir();
 
@@ -372,8 +418,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     @Nullable
     private Mount getRomMount() {
-        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve("rom"));
-        return computer.getGlobalEnvironment().createResourceMount("cc_rhino", "js/rom");
+        var directory = machineFactory.romDirectory();
+        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(directory).resolve("rom"));
+        return computer.getGlobalEnvironment().createResourceMount("cc_rhino", directory + "/rom");
     }
 
     @Nullable
@@ -412,13 +459,14 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     @Nullable
-    private IMachine createJSMachine() {
+    private Kernel createJSMachine() {
         // Load the bios resource
         InputStream biosStream = null;
         try {
+            var directory = machineFactory.romDirectory();
             biosStream = DEV_ROM_DIR != null
-                ? Files.newInputStream(DEV_ROM_DIR.resolve("bios.js"))
-                : computer.getGlobalEnvironment().createResourceFile("cc_rhino", "js/bios.js");
+                ? Files.newInputStream(DEV_ROM_DIR.resolve(directory).resolve("bios.js"))
+                : computer.getGlobalEnvironment().createResourceFile("cc_rhino", directory + "/bios.js");
         } catch (Exception e) {
             LOG.error("Failed to load BIOS", e);
         }
@@ -428,17 +476,22 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             return null;
         }
 
-        // Create the JS machine
+        // Create the kernel and the JS machine hosting its processes
+        var screen = computer.getScreen();
+        var kernel = new Kernel(() -> screen.visible().tty().id());
         try (var bios = biosStream) {
-            return machineFactory.create(new MachineEnvironment(
+            kernel.boot(machineFactory.create(new MachineEnvironment(
                 new MainThreadContext(computer), metrics, executor.timeoutState(),
                 () -> apis.stream().map(ApiWrapper::api).iterator(),
                 scriptMethods,
                 computer.getGlobalEnvironment().getHostString(),
                 computer.getFileSystem(),
                 () -> queueEvent("cc:js-tick", null),
-                computer.getEnvironment()
-            ), bios);
+                computer.getEnvironment(),
+                kernel,
+                pendingEvents()
+            ), bios));
+            return kernel;
         } catch (IOException e) {
             LOG.error("Failed to read bios.js", e);
             displayFailure("Error loading bios.js", null);
@@ -448,6 +501,25 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             displayFailure("Error loading bios.js", e.getMessage());
             return null;
         }
+    }
+
+    /** The engine this boot runs on: the computer's choice ({@link ComputerEnvironment#engine()}) or the default. */
+    private IMachine.Factory chooseFactory() {
+        var chosen = MachineEngines.canonical(computerEnvironment.engine());
+        if (chosen == null || chosen.equals(defaultFactory.name())) return defaultFactory;
+        var factory = MachineEngines.byName(chosen);
+        factory.warmUp();
+        return factory;
+    }
+
+    /** The name of the engine the computer runs on (or ran on last), {@link IMachine.Factory#name()}. */
+    String engine() {
+        return machineFactory.name();
+    }
+
+    /** The name of the server's default engine. */
+    String defaultEngine() {
+        return defaultFactory.name();
     }
 
     private void turnOn() throws InterruptedException {
@@ -460,6 +532,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
                 eventQueue.clear();
             }
 
+            machineFactory = chooseFactory();
+
             // Init filesystem
             if ((fileSystem = createFileSystem()) == null) {
                 shutdown();
@@ -471,7 +545,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             for (var api : apis) api.startup();
 
             // Init JavaScript
-            if ((machine = createJSMachine()) == null) {
+            if ((kernel = createJSMachine()) == null) {
                 shutdown();
                 return;
             }
@@ -496,9 +570,9 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             }
 
             // Shutdown machine
-            if (machine != null) {
-                machine.close();
-                machine = null;
+            if (kernel != null) {
+                kernel.close();
+                kernel = null;
             }
 
             // Shutdown our APIs
@@ -599,8 +673,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         out.append("Enqueued command: ").append(command).append('\n');
         out.append("Enqueued events: ").append(eventQueue.size()).append('\n');
 
-        var machine = this.machine;
-        if (machine != null) machine.printExecutionState(out);
+        var kernel = this.kernel;
+        if (kernel != null) kernel.printExecutionState(out);
     }
 
     private void displayFailure(String message, @Nullable String extra) {
@@ -620,7 +694,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     private void resumeMachine(@Nullable String event, @Nullable Object @Nullable [] args) throws InterruptedException {
-        var result = Nullability.assertNonNull(machine).handleEvent(event, args);
+        var result = Nullability.assertNonNull(kernel).handleEvent(event, args);
         if (result.isError()) {
             System.err.println("Error running computer: " + result.getMessage());
             displayFailure("Error running computer", result.getMessage());

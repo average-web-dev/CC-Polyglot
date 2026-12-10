@@ -11,8 +11,7 @@ import org.junit.jupiter.api.RepeatedTest;
 
 import java.util.Random;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests {@link TerminalState} round tripping works as expected.
@@ -27,6 +26,27 @@ public class TerminalStateTest {
 
         checkEqual(terminal, read(buffer));
         assertEquals(0, buffer.readableBytes());
+    }
+
+    @RepeatedTest(3)
+    public void testPixelsRoundTrip() {
+        var random = new Random();
+        var terminal = new NetworkedTerminal(7, 3, true);
+        var pixels = new byte[terminal.pixelWidth() * terminal.pixelHeight()];
+        for (var i = 0; i < pixels.length; i++) pixels[i] = (byte) random.nextInt(16);
+        terminal.setPixels(pixels);
+
+        var buffer = new FriendlyByteBuf(Unpooled.directBuffer());
+        TerminalState.STREAM_CODEC.encode(buffer, TerminalState.create(terminal));
+        var copy = read(buffer);
+        assertArrayEquals(pixels, copy.getPixels());
+        assertEquals(0, buffer.readableBytes());
+
+        terminal.setPixels(null);
+        buffer = new FriendlyByteBuf(Unpooled.directBuffer());
+        TerminalState.STREAM_CODEC.encode(buffer, TerminalState.create(terminal));
+        TerminalState.STREAM_CODEC.decode(buffer).apply(copy);
+        assertNull(copy.getPixels(), "back to text");
     }
 
     private static NetworkedTerminal randomTerminal() {

@@ -30,17 +30,20 @@ public final class PipeHandle {
     private final Consumer<Record> queue;
     private final Pipe pipe;
     private final Predicate<String> writer;
+    private final @Nullable Integer tty;
 
     /**
      * @param queue  Queues an event on the computer reading this pipe, to wake it when data arrives.
      * @param pipe   The pipe.
      * @param writer Where writes go: the pipe itself, or the line discipline for a TTY's {@code stdin}; returns
      *               whether the data was taken.
+     * @param tty    The TTY whose input this pipe carries (its {@code stdin}), or {@code null}.
      */
-    PipeHandle(Consumer<Record> queue, Pipe pipe, Predicate<String> writer) {
+    PipeHandle(Consumer<Record> queue, Pipe pipe, Predicate<String> writer, @Nullable Integer tty) {
         this.queue = queue;
         this.pipe = pipe;
         this.writer = writer;
+        this.tty = tty;
     }
 
     /**
@@ -132,6 +135,18 @@ public final class PipeHandle {
     }
 
     /**
+     * Queue a {@code pipe_readable} event for this pipe once something can be read, without waiting. Returns false (and
+     * queues nothing) if something can be read already. Lets one wait cover several pipes (GraalJS's
+     * {@code internal/kernel.waitChild}).
+     *
+     * @return Whether an event will follow.
+     */
+    @ScriptFunction
+    public boolean notifyReadable() {
+        return pipe.await(() -> queue.accept(new CoreEvents.PipeReadable(pipe.id())));
+    }
+
+    /**
      * Tell the pipe that the {@code pipe_data} event it pushed last has been handled, so it pushes the next one. A
      * flowing pipe has one event outstanding at a time: while its reader falls behind, the pipe fills up and its writer
      * is held back.
@@ -149,7 +164,7 @@ public final class PipeHandle {
      */
     @ScriptFunction
     public void setFlowing(boolean flowing) {
-        pipe.setFlow(flowing ? read -> queue.accept(new CoreEvents.PipeData(pipe.id(), read.data())) : null);
+        pipe.setFlow(flowing ? read -> queue.accept(new CoreEvents.PipeData(pipe.id(), read.data(), tty)) : null);
     }
 
     /**

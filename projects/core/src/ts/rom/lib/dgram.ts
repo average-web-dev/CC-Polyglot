@@ -266,7 +266,15 @@ export class Socket extends EventEmitter {
             done(notRunning());
             return;
         }
-        let packet = net.makePacket(dst, sport, dport, data, this.#ttl);
+        // The same rules on every path: the loopback hands other programs a structured clone, so the modems get one too.
+        let payload: unknown;
+        try {
+            payload = structuredClone(data);
+        } catch (error: unknown) {
+            done(error as Error);
+            return;
+        }
+        let packet = net.makePacket(dst, sport, dport, payload, this.#ttl);
         let own = net.computerId();
         if (dst === own || dst === net.BROADCAST) net.loopback(packet, this.#id);
         if (dst !== own) {

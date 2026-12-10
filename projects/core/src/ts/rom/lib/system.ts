@@ -16,14 +16,16 @@
 //
 // The bus is the native `internal/events`: a listener belongs to the thread that added it and goes away with its program;
 // `emit` calls the listeners at once (Node semantics), and those of the calling thread may block. `processStart` /
-// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table itself is internal/tty's; it is loaded on first use, so the bios
-// can use `system` before the ROM's job control exists.
+// `processEnd` are the bus events `process_start` / `process_end` under friendlier names. The process table is the
+// kernel's (`internal/kernel`, Phase 18.1).
 
 import native from 'internal/system';
 import bus from 'internal/events';
+import kernel from 'internal/kernel';
 import { validateFunction, validateInteger } from '/rom/lib/internal/validators';
 import { busName } from '/rom/lib/internal/event_names';
-import type * as Jobs from '/rom/lib/internal/tty';
+// The module itself (its namespace), which the listener functions return.
+import self from 'system';
 
 export const startTimer = native.startTimer;
 export const cancelTimer = native.cancelTimer;
@@ -36,6 +38,8 @@ export const computerID = native.computerID;
 export const getComputerLabel = native.getComputerLabel;
 export const computerLabel = native.computerLabel;
 export const setComputerLabel = native.setComputerLabel;
+export const getEngine = native.getEngine;
+export const setEngine = native.setEngine;
 export const getHost = native.getHost;
 export const clock = native.clock;
 export const time = native.time;
@@ -47,8 +51,8 @@ export { yield_ as yield };
 
 /**
  * The world's day and time of day as a Date in UTC: day 1 (system.day()) is 1970-01-01, its time of day
- * (system.time()) the UTC time, so `getUTCHours()` / `getUTCMinutes()` read the game clock. The local getters and
- * `toLocale…String` use the server's time zone (Rhino has no Intl and ignores their options).
+ * (system.time()) the UTC time, so `getUTCHours()` / `getUTCMinutes()` read the game clock. Computers run in UTC
+ * (GraalEngine), so the local getters and `toLocale…String` read it as well.
  */
 export function gameDate(): Date {
     // One read of day and time together (two calls could straddle the tick that moves them). epoch('ingame') counts
@@ -56,20 +60,13 @@ export function gameDate(): Date {
     return new Date(native.epoch('ingame') - 86400000);
 }
 
-function jobs(): typeof Jobs {
-    return require('/rom/lib/internal/tty') as typeof Jobs;
-}
-
 export function processes(): ProcessInfo[] {
-    let table = jobs();
-    return table.processes().map(table.infoOf);
+    return kernel.list();
 }
 
 export function process(pid: number): ProcessInfo | undefined {
     validateInteger(pid, 'pid');
-    let table = jobs();
-    let job = table.processOf(pid);
-    return job === undefined ? undefined : table.infoOf(job);
+    return kernel.info(pid);
 }
 
 /** The signals, by name, with their numbers on Linux (a constant group like Dye): process.kill(pid, Signal.SIGKILL). */
@@ -85,21 +82,21 @@ export function on(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.on(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function once(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.once(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function off(event: string, listener: BusListener): SystemModule {
     let name = busName(event);
     validateFunction(listener, 'listener');
     bus.off(name, listener);
-    return module.exports as SystemModule;
+    return self;
 }
 
 export function listenerCount(event: string): number {

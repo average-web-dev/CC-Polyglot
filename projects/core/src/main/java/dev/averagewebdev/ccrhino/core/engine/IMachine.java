@@ -4,13 +4,21 @@
 
 package dev.averagewebdev.ccrhino.core.engine;
 
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
+import dev.averagewebdev.ccrhino.core.kernel.ProcessRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Represents a machine which executes computer programs. The only current implementation is {@link JSMachine}.
+ * The engine's host of one computer: it boots the bios as the root process and delivers events to the computer's
+ * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
+ * {@link ProcessRuntime} per process (Phase 18.1).
+ * <p>
+ * The implementation is {@code GraalJSMachine} (GraalJS, Phase 18.2: a context and a virtual thread per process);
+ * tests use simpler machines that run on the caller's thread. The engine is chosen by
+ * {@link MachineEngines#selected()}.
  */
 public interface IMachine {
     /**
@@ -39,6 +47,16 @@ public interface IMachine {
      */
     void close();
 
+    /**
+     * Whether the machine runs its processes on threads of its own, each taking the computer's
+     * {@link dev.averagewebdev.ccrhino.core.kernel.CpuPermit} itself (GraalJS). Otherwise the whole computer runs on the
+     * caller's thread in {@link #handleEvent}, and the kernel holds the permit for it as the root process (the test
+     * machines).
+     */
+    default boolean ownsThreads() {
+        return false;
+    }
+
     interface Factory {
         /**
          * Attempt to create a machine.
@@ -51,5 +69,31 @@ public interface IMachine {
          * @throws MachineException An error occurred while creating the machine.
          */
         IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException;
+
+        /**
+         * The directory of the bios and ROM the machines of this factory run: {@code data/cc_rhino/<dir>/} in the mod,
+         * {@code <dir>/} below {@code -Dcc-rhino.rom-dir}.
+         *
+         * @return The directory's name, {@link MachineEngines#ROM_DIRECTORY} unless the factory says otherwise.
+         */
+        default String romDirectory() {
+            return MachineEngines.ROM_DIRECTORY;
+        }
+
+        /**
+         * The name of the engine this factory's machines run on, as {@link MachineEngines#byName} takes it.
+         *
+         * @return The engine's name, {@link MachineEngines#GRAALJS} unless the factory says otherwise.
+         */
+        default String name() {
+            return MachineEngines.GRAALJS;
+        }
+
+        /**
+         * Prepare the engine in the background, so that the first computer boots without paying for it (and its boot
+         * does not run into the time limit on a cold, busy server). Called when the server starts; returns at once.
+         */
+        default void warmUp() {
+        }
     }
 }

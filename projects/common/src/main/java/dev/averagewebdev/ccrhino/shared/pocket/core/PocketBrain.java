@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -110,6 +111,15 @@ public final class PocketBrain implements IPocketAccess {
         return position;
     }
 
+    /**
+     * The yaw and pitch of the pocket computer's holder, in degrees. Must be called on the server thread.
+     *
+     * @return The yaw and the pitch.
+     */
+    public Vec2 getRotation() {
+        return new Vec2(holder.yaw(), holder.pitch());
+    }
+
     @Override
     public @Nullable Entity getEntity() {
         return holder instanceof PocketHolder.EntityHolder entity && holder.isValid(computer) ? entity.entity() : null;
@@ -147,8 +157,9 @@ public final class PocketBrain implements IPocketAccess {
     @Override
     public void setUpgradeData(DataComponentPatch data) {
         var upgrade = this.upgrade;
-        if (upgrade == null) return;
+        if (upgrade == null || upgrade.data().equals(data)) return;
         this.upgrade = UpgradeData.of(upgrade.holder(), data);
+        dirty = true;
     }
 
     @Override

@@ -9,6 +9,8 @@ import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
 import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccrhino.core.ComputerContext;
+import dev.averagewebdev.ccrhino.core.engine.IMachine;
+import dev.averagewebdev.ccrhino.core.engine.MachineEngines;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccrhino.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccrhino.core.filesystem.MemoryMount;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
@@ -48,18 +51,43 @@ public final class TerminalHarness implements AutoCloseable {
 
     private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
                             Consumer<Computer> setup) {
+        this(mount, bios, width, height, colour, setup, ComputerBootstrap.factory());
+    }
+
+    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
+                            Consumer<Computer> setup, IMachine.@Nullable Factory factory) {
+        this(mount, bios, width, height, colour, setup, factory, null);
+    }
+
+    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
+                            Consumer<Computer> setup, IMachine.@Nullable Factory factory,
+                            @Nullable AtomicReference<@Nullable String> engine) {
+        var machines = factory == null ? MachineEngines.selected() : factory;
+        var biosPath = machines.romDirectory() + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var environment = new BasicEnvironment(mount) {
             @Override
             public InputStream createResourceFile(String domain, String subPath) {
-                if (bios != null && subPath.equals("js/bios.js")) {
+                if (bios != null && subPath.equals(biosPath)) {
                     return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
                 }
                 return super.createResourceFile(domain, subPath);
             }
+
+            @Override
+            public @Nullable String engine() {
+                return engine == null ? null : engine.get();
+            }
+
+            @Override
+            public boolean setEngine(@Nullable String chosen) {
+                if (engine == null) return false;
+                engine.set(chosen);
+                return true;
+            }
         };
-        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).build();
+        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(machines).build();
         computer = new Computer(context, environment, terminal, 0);
         input = new EventComputerInput(computer);
         computer.addApi(probe);
@@ -67,7 +95,10 @@ public final class TerminalHarness implements AutoCloseable {
         computer.turnOn();
     }
 
-    /** Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive. */
+    /**
+     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on GraalJS and its build of the
+     * bios and ROM.
+     */
     public static TerminalHarness boot(MemoryMount mount) {
         return boot(mount, x -> {
         });
@@ -84,10 +115,30 @@ public final class TerminalHarness implements AutoCloseable {
         });
     }
 
+    /** Boot GraalJS's build of the real bios (→ /rom/os → bash) on GraalJS, a context per process (Phase 18.5). */
+    public static TerminalHarness bootGraal(MemoryMount mount) {
+        return new TerminalHarness(mount, null, 51, 19, true, x -> {
+        }, MachineEngines.byName(MachineEngines.GRAALJS));
+    }
+
+    /**
+     * Boot the real bios on the default engine (GraalJS) as a computer that keeps its engine choice in {@code engine}
+     * ({@code null}: the default), which it reads at every boot.
+     */
+    public static TerminalHarness bootChoosingEngine(MemoryMount mount, AtomicReference<@Nullable String> engine) {
+        return new TerminalHarness(mount, null, 51, 19, true, x -> {
+        }, null, engine);
+    }
+
     /** Boot a custom bios, with the ROM mounted. */
     public static TerminalHarness boot(MemoryMount mount, String bios, int width, int height, boolean colour) {
         return new TerminalHarness(mount, bios, width, height, colour, x -> {
         });
+    }
+
+    /** The computer under test. */
+    public Computer computer() {
+        return computer;
     }
 
     public void tick() {
@@ -112,7 +163,22 @@ public final class TerminalHarness implements AutoCloseable {
             tick();
         }
         if (condition.test(this)) return;
-        Assertions.fail("Timed out waiting for " + description + "\n" + dump() + "\nprobe: " + probe.values);
+        Assertions.fail("Timed out waiting for " + description + "\n" + dump() + "\nprobe: " + probe.values + "\n" + machineState());
+    }
+
+    /** The computer's queue, the kernel's TTYs and processes, the machine's processes and the visible TTY's input pipe. */
+    private String machineState() {
+        var out = new StringBuilder();
+        try {
+            var field = Computer.class.getDeclaredField("executor");
+            field.setAccessible(true);
+            ((ComputerExecutor) field.get(computer)).writeState(out);
+        } catch (ReflectiveOperationException e) {
+            out.append("(no executor state: ").append(e).append(")\n");
+        }
+        out.append("visible TTY ").append(computer.getScreen().visible().tty().id()).append(" stdin ")
+            .append(computer.getScreen().visible().tty().stdin().describeState()).append('\n');
+        return out.toString();
     }
 
     public void waitFor(String description, Predicate<TerminalHarness> condition) {
@@ -160,17 +226,57 @@ public final class TerminalHarness implements AutoCloseable {
         input.keyUp(GlfwKeys.KEY_LEFT_ALT);
     }
 
+    /** Press a key while Shift is held (Shift+PageUp … scroll back). */
+    public void shift(int key) {
+        input.keyDown(GlfwKeys.KEY_LEFT_SHIFT, false);
+        input.keyDown(key, false);
+        input.keyUp(key);
+        input.keyUp(GlfwKeys.KEY_LEFT_SHIFT);
+    }
+
+    // The mouse methods take cells starting at 1 (the cell's top left pixel is used), the pixel ones pixels from 0.
+
+    /** Turn the mouse wheel by one notch over a cell: -1 up, 1 down. */
+    public void mouseScroll(int direction, int x, int y) {
+        input.mouseScroll(direction, cellX(x), cellY(y));
+    }
+
     /** Press a mouse button (1 = left, 2 = right, 3 = middle) at a cell. */
     public void mouseDown(int button, int x, int y) {
-        input.mouseClick(button, x, y);
+        input.mouseClick(button, cellX(x), cellY(y));
     }
 
     public void mouseDrag(int button, int x, int y) {
-        input.mouseDrag(button, x, y);
+        input.mouseDrag(button, cellX(x), cellY(y));
     }
 
     public void mouseUp(int button, int x, int y) {
+        input.mouseUp(button, cellX(x), cellY(y));
+    }
+
+    /** Press a mouse button at a pixel of the display (6 × 9 per cell), starting at 0. */
+    public void pixelDown(int button, int x, int y) {
+        input.mouseClick(button, x, y);
+    }
+
+    public void pixelDrag(int button, int x, int y) {
+        input.mouseDrag(button, x, y);
+    }
+
+    public void pixelUp(int button, int x, int y) {
         input.mouseUp(button, x, y);
+    }
+
+    public void pixelScroll(int direction, int x, int y) {
+        input.mouseScroll(direction, x, y);
+    }
+
+    private static int cellX(int x) {
+        return (x - 1) * Terminal.CELL_WIDTH;
+    }
+
+    private static int cellY(int y) {
+        return (y - 1) * Terminal.CELL_HEIGHT;
     }
 
     /** Type a line and press Enter. */
@@ -189,48 +295,67 @@ public final class TerminalHarness implements AutoCloseable {
         computer.terminate();
     }
 
+    /** The terminal as players see it: what the visible console rendered is copied once per tick. */
+    private Terminal shown() {
+        computer.getScreen().tick();
+        return terminal;
+    }
+
+    /**
+     * A pixel of the display while it shows a framebuffer (#91).
+     *
+     * @return Its palette index, or -1 while the display shows text.
+     */
+    public int pixel(int x, int y) {
+        var shown = shown();
+        synchronized (shown) {
+            var pixels = shown.getPixels();
+            return pixels == null ? -1 : pixels[y * shown.pixelWidth() + x];
+        }
+    }
+
     /** A row of the screen, without trailing spaces. */
     public String line(int y) {
-        return terminal.getLine(y).toString().stripTrailing();
+        return shown().getLine(y).toString().stripTrailing();
     }
 
     /** The text colours of a row, one blit character per cell ({@code 0} = white, {@code e} = red, …). */
     public String colours(int y) {
-        return terminal.getTextColourLine(y).toString();
+        return shown().getTextColourLine(y).toString();
     }
 
     /** The background colours of a row, one blit character per cell. */
     public String backgrounds(int y) {
-        return terminal.getBackgroundColourLine(y).toString();
+        return shown().getBackgroundColourLine(y).toString();
     }
 
     public String screen() {
         var out = new StringBuilder();
-        for (var y = 0; y < terminal.getHeight(); y++) out.append(line(y)).append('\n');
+        for (var y = 0; y < shown().getHeight(); y++) out.append(line(y)).append('\n');
         return out.toString();
     }
 
     /** The row containing {@code text}, or -1. */
     public int rowOf(String text) {
-        for (var y = 0; y < terminal.getHeight(); y++) if (line(y).contains(text)) return y;
+        for (var y = 0; y < shown().getHeight(); y++) if (line(y).contains(text)) return y;
         return -1;
     }
 
     public int cursorX() {
-        return terminal.getCursorX();
+        return shown().getCursorX();
     }
 
     public int cursorY() {
-        return terminal.getCursorY();
+        return shown().getCursorY();
     }
 
     /** Whether a program on the shown console asked for mouse reports. */
     public boolean mouseReporting() {
-        return terminal.getMouseReporting();
+        return shown().getMouseReporting();
     }
 
     public boolean cursorBlink() {
-        return terminal.getCursorBlink();
+        return shown().getCursorBlink();
     }
 
     public List<Object> probe() {
@@ -243,8 +368,8 @@ public final class TerminalHarness implements AutoCloseable {
 
     public String dump() {
         var out = new StringBuilder();
-        for (var y = 0; y < terminal.getHeight(); y++) {
-            out.append(String.format("%2d | %-" + terminal.getWidth() + "s |\n", y, terminal.getLine(y).toString()));
+        for (var y = 0; y < shown().getHeight(); y++) {
+            out.append(String.format("%2d | %-" + shown().getWidth() + "s |\n", y, shown().getLine(y).toString()));
         }
         return out.toString();
     }

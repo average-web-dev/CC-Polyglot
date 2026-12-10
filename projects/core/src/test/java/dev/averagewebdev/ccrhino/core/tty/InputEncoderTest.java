@@ -4,10 +4,12 @@
 
 package dev.averagewebdev.ccrhino.core.tty;
 
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import org.junit.jupiter.api.Test;
 
 import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.*;
 import static dev.averagewebdev.ccrhino.core.tty.InputEncoder.*;
+import static dev.averagewebdev.ccrhino.core.tty.TerminalEmulator.MouseEncoding;
 import static dev.averagewebdev.ccrhino.core.tty.TerminalEmulator.MouseMode;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -77,25 +79,54 @@ class InputEncoderTest {
         encoder.keyUp(KEY_LEFT_ALT);
     }
 
+    // Mouse positions are pixels from 0; a cell is 6 × 9 pixels.
+    private static int px(int column) {
+        return (column - 1) * Terminal.CELL_WIDTH;
+    }
+
+    private static int py(int row) {
+        return (row - 1) * Terminal.CELL_HEIGHT;
+    }
+
     @Test
     void mouse_only_when_requested() {
-        assertNull(encoder.mouse(Mouse.PRESS, 1, 1, 1, MouseMode.NONE, true));
-        assertNull(encoder.mouse(Mouse.DRAG, 1, 1, 1, MouseMode.CLICKS, true));
+        assertNull(encoder.mouse(Mouse.PRESS, 1, 0, 0, MouseMode.NONE, MouseEncoding.SGR));
+        assertNull(encoder.mouse(Mouse.DRAG, 1, 0, 0, MouseMode.CLICKS, MouseEncoding.SGR));
     }
 
     @Test
     void sgr_mouse() {
-        assertEquals("\u001b[<0;3;4M", encoder.mouse(Mouse.PRESS, 1, 3, 4, MouseMode.CLICKS, true));
-        assertEquals("\u001b[<2;3;4m", encoder.mouse(Mouse.RELEASE, 2, 3, 4, MouseMode.CLICKS, true));
-        assertEquals("\u001b[<33;5;6M", encoder.mouse(Mouse.DRAG, 3, 5, 6, MouseMode.DRAG, true));
-        assertEquals("\u001b[<64;1;1M", encoder.mouse(Mouse.SCROLL, -1, 1, 1, MouseMode.CLICKS, true));
-        assertEquals("\u001b[<65;1;1M", encoder.mouse(Mouse.SCROLL, 1, 1, 1, MouseMode.CLICKS, true));
+        assertEquals("\u001b[<0;3;4M", encoder.mouse(Mouse.PRESS, 1, px(3), py(4), MouseMode.CLICKS, MouseEncoding.SGR));
+        assertEquals("\u001b[<2;3;4m", encoder.mouse(Mouse.RELEASE, 2, px(3) + 5, py(4) + 8, MouseMode.CLICKS, MouseEncoding.SGR));
+        assertEquals("\u001b[<33;5;6M", encoder.mouse(Mouse.DRAG, 3, px(5), py(6), MouseMode.DRAG, MouseEncoding.SGR));
+        assertEquals("\u001b[<64;1;1M", encoder.mouse(Mouse.SCROLL, -1, 0, 0, MouseMode.CLICKS, MouseEncoding.SGR));
+        assertEquals("\u001b[<65;1;1M", encoder.mouse(Mouse.SCROLL, 1, 0, 0, MouseMode.CLICKS, MouseEncoding.SGR));
     }
 
     @Test
     void x10_mouse() {
-        assertEquals("\u001b[M" + (char) 32 + (char) 35 + (char) 36, encoder.mouse(Mouse.PRESS, 1, 3, 4, MouseMode.CLICKS, false));
-        assertEquals("\u001b[M" + (char) 35 + (char) 35 + (char) 36, encoder.mouse(Mouse.RELEASE, 1, 3, 4, MouseMode.CLICKS, false));
+        assertEquals("\u001b[M" + (char) 32 + (char) 35 + (char) 36, encoder.mouse(Mouse.PRESS, 1, px(3), py(4), MouseMode.CLICKS, MouseEncoding.X10));
+        assertEquals("\u001b[M" + (char) 35 + (char) 35 + (char) 36, encoder.mouse(Mouse.RELEASE, 1, px(3), py(4), MouseMode.CLICKS, MouseEncoding.X10));
+    }
+
+    @Test
+    void sgr_pixels_mouse() {
+        // SGR-Pixels (1016): the same reports, with pixel coordinates starting at 1.
+        assertEquals("\u001b[<0;1;1M", encoder.mouse(Mouse.PRESS, 1, 0, 0, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
+        assertEquals("\u001b[<32;14;23M", encoder.mouse(Mouse.DRAG, 1, 13, 22, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
+        assertEquals("\u001b[<0;14;23m", encoder.mouse(Mouse.RELEASE, 1, 13, 22, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
+        assertEquals("\u001b[<65;300;100M", encoder.mouse(Mouse.SCROLL, 1, 299, 99, MouseMode.CLICKS, MouseEncoding.SGR_PIXELS));
+    }
+
+    @Test
+    void drag_within_a_cell_is_not_reported() {
+        assertEquals("\u001b[<0;1;1M", encoder.mouse(Mouse.PRESS, 1, 0, 0, MouseMode.DRAG, MouseEncoding.SGR));
+        assertNull(encoder.mouse(Mouse.DRAG, 1, 5, 8, MouseMode.DRAG, MouseEncoding.SGR), "same cell");
+        assertEquals("\u001b[<32;2;1M", encoder.mouse(Mouse.DRAG, 1, 6, 8, MouseMode.DRAG, MouseEncoding.SGR));
+        // In pixels every pixel counts.
+        assertEquals("\u001b[<32;8;9M", encoder.mouse(Mouse.DRAG, 1, 7, 8, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
+        assertNull(encoder.mouse(Mouse.DRAG, 1, 7, 8, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
+        assertEquals("\u001b[<32;9;9M", encoder.mouse(Mouse.DRAG, 1, 8, 8, MouseMode.DRAG, MouseEncoding.SGR_PIXELS));
     }
 
     // ── Kitty keyboard protocol ──────────────────────────────────────────────────

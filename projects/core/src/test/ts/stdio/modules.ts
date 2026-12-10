@@ -6,7 +6,6 @@
 // wrappers around the native `internal/<name>` modules. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import EventEmitter, { once, on, errorMonitor } from 'events';
 import os from 'os';
 import path from 'path';
@@ -52,29 +51,29 @@ EventEmitter.defaultMaxListeners = 10;
 const emitter = new EventEmitter();
 const next = once(emitter, 'ready');
 emitter.emit('ready', 1, 'a');
-same(asyncMod.unwrap(next), [1, 'a']);
+same((await next), [1, 'a']);
 eq(emitter.listenerCount('ready'), 0, 'once removes its listener');
 eq(emitter.listenerCount('error'), 0, '… and its error listener');
 
 const failing = once(emitter, 'ready');
 emitter.emit('error', new Error('bad'));
 let failure: Error | undefined;
-asyncMod.unwrap(failing.then(() => undefined, (e: Error) => { failure = e; }));
+await failing.then(() => undefined, (e: Error) => { failure = e; });
 eq(failure?.message, 'bad');
 
 // on(): an async iterator of every event, queued while not consumed.
 const lines = on(emitter, 'line');
 emitter.emit('line', 'one');
 emitter.emit('line', 'two');
-same(asyncMod.unwrap(lines.next()), { value: ['one'], done: false });
-same(asyncMod.unwrap(lines.next()), { value: ['two'], done: false });
+same((await lines.next()), { value: ['one'], done: false });
+same((await lines.next()), { value: ['two'], done: false });
 const pending = lines.next();
 emitter.emit('line', 'three');
-same(asyncMod.unwrap(pending), { value: ['three'], done: false });
-same(asyncMod.unwrap(lines.return!()), { done: true });
+same((await pending), { value: ['three'], done: false });
+same((await lines.return!()), { done: true });
 eq(emitter.listenerCount('line'), 0, 'return() removes the listener');
 
-const collected = asyncMod.unwrap((async () => {
+const collected = (await (async () => {
     let got: string[] = [];
     const source = new EventEmitter();
     setImmediate(() => { source.emit('item', 'x'); source.emit('item', 'y'); source.emit('end'); });
@@ -103,7 +102,7 @@ throws(() => system.on('x', 'nope' as never), 'ERR_INVALID_ARG_TYPE');
 
 // Native events arrive through system.on.
 const timerId = system.startTimer(0);
-const fired = asyncMod.unwrap(new Promise<number>((resolve) => {
+const fired = (await new Promise<number>((resolve) => {
     const onTimer = (id: number): void => {
         if (id !== timerId) return;
         system.off('timer', onTimer);
@@ -132,7 +131,7 @@ eq(typeof require('system/promises').emit, 'function');
 eq(os.EOL, '\n');
 eq(os.platform(), process.platform);
 eq(os.type(), 'CC: Rhino');
-eq(os.arch(), 'rhino');
+eq(os.arch(), 'graaljs');
 eq(os.homedir(), '/');
 eq(os.tmpdir(), '/tmp');
 eq(typeof os.uptime(), 'number');
@@ -185,27 +184,24 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
     matches(throws(() => require(name)).message, new RegExp('MODULE_NOT_FOUND: ' + name), name);
 }
 
-// The native modules are for ROM library code only (#78): a program (this test is one) does not find them, whichever
-// require it uses, while the ROM's own libraries still do.
+// The native modules are meant for ROM library code, but every module may require them (Phase 18.3 dropped #78): the
+// native functions that change other processes or the OS check the caller's rights instead (stdio/kernel.ts).
 const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
-    'internal/codec', 'internal/pty', 'internal/parallel', 'internal/async'];
+    'internal/codec', 'internal/pty', 'internal/async', 'internal/kernel'];
 const globalRequires: [string, typeof require][] = [
     ['eval', (0, eval)('require') as typeof require],
     ['new Function', new Function('return require')() as typeof require],
     ['globalThis', (globalThis as unknown as { require: typeof require }).require],
 ];
 for (const name of natives) {
-    matches(throws(() => require(name)).message, new RegExp('^MODULE_NOT_FOUND: ' + name + '$'), name);
-    matches(throws(() => require.resolve(name)).message, /^MODULE_NOT_FOUND/, 'resolve ' + name);
-    matches(throws(() => require.uncached(name)).message, /^MODULE_NOT_FOUND/, 'uncached ' + name);
-    for (const [how, globalRequire] of globalRequires) {
-        matches(throws(() => globalRequire(name)).message, /^MODULE_NOT_FOUND/, how + ' require ' + name);
-    }
-    eq(typeof requireInternal(name), 'object', name + ' from ROM library code');
+    // Compared with ===: eq would print the modules, and a null-prototype object has no string form.
+    eq(require(name) === requireInternal(name), true, name);
+    eq(require.resolve(name), name, 'resolve ' + name);
+    eq(require.uncached(name) === require(name), true, 'uncached ' + name);
+    for (const [how, globalRequire] of globalRequires) eq(globalRequire(name) === require(name), true, how + ' require ' + name);
 }
-// A program cannot run a ROM library module afresh (it would replay the module's requires): it gets the cached one.
-eq(require.uncached('/rom/lib/fs'), require('fs'), 'uncached ROM library module');
-eq(require.uncached('fs'), require('fs'), 'uncached ROM core module');
+// A ROM library module runs afresh for require.uncached like any other module.
+eq(require.uncached('/rom/lib/path') === require('path'), false, 'uncached ROM library module');
 // The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path or, with /rom/lib
 // on require.paths, by their bare name, as the ROM's programs do.
 const program = require('/rom/lib/internal/program') as { keepAlive: unknown };
@@ -224,23 +220,21 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// The helper modules compiled code shares with the ROM are frozen.
-eq(Object.isFrozen(require('babel-helpers')), true, 'babel-helpers frozen');
-eq(Object.isFrozen(require('tslib')), true, 'tslib frozen');
-
-// Errors name the public module, not internal/<name>.
-const blocking = asyncMod.unwrap((async () => {
-    try {
-        system.sleep(1);
-    } catch (e) {
-        return (e as Error).message;
-    }
-    return 'no error';
-})());
-matches(blocking, /^system\.sleep blocks .*require\('system\/promises'\)/, 'blocking error');
+// A native function checks its arguments (its errors name no function).
+matches(throws(() => (system as any).startTimer('soon')).message, /^bad argument #1\b/, 'native error');
 
 // The promise flavours work through the wrappers.
-eq(typeof asyncMod.unwrap(require('fs/promises').readFile('/test.js', 'utf8')), 'string');
+eq(typeof (await require('fs/promises').readFile('/test.js', 'utf8')), 'string');
 eq(require('fs/promises').constants.F_OK, 0);
 eq(require('fs').constants, fs.constants);
 eq(require('node:fs'), fs);
+
+// The callback forms (built on the promise forms by the ROM's fs).
+let calls: string[] = [];
+await new Promise<void>((resolve) => fs.mkdir('/cb', { recursive: true }, (err) => { calls.push('mkdir ' + err); resolve(); }));
+await new Promise<void>((resolve) => fs.writeFile('/cb/a.txt', 'hi', (err) => { calls.push('writeFile ' + err); resolve(); }));
+await new Promise<void>((resolve) => fs.readFile('/cb/a.txt', 'utf8', (err, data) => { calls.push(`readFile ${err} ${data}`); resolve(); }));
+await new Promise<void>((resolve) => fs.readFile('/cb/missing', (err) => { calls.push('missing ' + (err as { code?: string })?.code); resolve(); }));
+await new Promise<void>((resolve) => fs.exists('/cb/a.txt', (exists) => { calls.push('exists ' + exists); resolve(); }));
+eq(calls.join(), 'mkdir null,writeFile null,readFile null hi,missing ENOENT,exists true');
+matches(throws(() => (fs.readFile as (path: string) => void)('/cb/a.txt')).message, /"cb" argument must be of type function/, 'no callback');

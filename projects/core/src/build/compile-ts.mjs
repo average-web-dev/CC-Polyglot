@@ -2,26 +2,26 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Compile a TypeScript project for Rhino: type-check it with tsc, emit it with Babel.
+// Compile a TypeScript project for the computers' JS engine (GraalJS): type-check it with tsc, emit it with Babel.
 //
 // - tsc type-checks the project (its tsconfig's compiler options, without emitting anything: the ROM's tsconfig sets
 //   `noEmit`, so that a plain `tsc -p` or an editor only checks).
-// - Babel compiles every source file of the project on its own: @babel/preset-typescript strips the types, then
-//   babel-preset-rhino (./babel-preset-rhino) lowers what Rhino lacks or gets wrong (async functions, classes, block
-//   scoping in loops, spread in calls, …) and turns ES modules into CommonJS. Its runtime helpers come from the
-//   engine's native `babel-helpers` module.
+// - Babel compiles every source file of the project on its own: @babel/preset-typescript strips the types and that is
+//   all, the output is native ES modules with no lowering and no helpers (./babel-preset-graaljs). A file using
+//   TypeScript's CommonJS forms (`import x = require()`, `export =`) becomes CommonJS, which GraalJS loads through its
+//   CommonJS face.
 //
-// The two run in parallel: Babel in a worker thread, which starts loading Babel right away and compiles the files as
-// soon as tsc has parsed the project, while tsc checks it.
+// tsc and Babel run in parallel: Babel in a worker thread, which starts loading Babel right away and compiles the files
+// as soon as tsc has parsed the project, while tsc checks it.
 //
 // Output files go where tsc would put them (`outDir` / `rootDir`), with source maps if the tsconfig asks for them
 // (`sourceMap` or `inlineSourceMap`, mapping straight to the .ts sources). As with tsc, `noEmitOnError` writes nothing
 // when there are errors.
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
-// (`import x = require("x")`, `export =`) still compile, unless the tsconfig opts out of them with a top-level
-// `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do; the option is not inherited through
-// `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
+// (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
+// tsconfig opts out of them with a top-level `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
+// the option is not inherited through `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
 //
 // Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
@@ -34,6 +34,10 @@ import path from "node:path";
 import process from "node:process";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 
+/** How the ES-module-only check tells a project to export. */
+const ES_EXPORTS_HINT = "Use ES module syntax: named exports (`export function f…`, `export const x`, `export { a, b }`; " +
+    "a module whose value is one object: `export { x as 'module.exports' }`)";
+
 if (isMainThread) {
     await main();
 } else {
@@ -41,21 +45,58 @@ if (isMainThread) {
 }
 
 /**
- * @typedef {{ fileName: string, text: string, outFile: string, module: boolean }} Source A file to compile.
+ * @typedef {{ fileName: string, text: string, outFile: string, module: boolean, commonJs: boolean }} Source A file
+ *     to compile; `commonJs`: it uses TypeScript's CommonJS forms.
  * @typedef {{ sources: Source[], sourceMaps: boolean | "inline", inlineSources: boolean }} Job
  * @typedef {{ outputs: [string, string][], errors: string[] }} Result Output files with their contents.
  */
+
+/**
+ * Drops import specifiers that are only used as types (tsc's import elision). Babel 8's TypeScript preset only removes
+ * those marked `type`; a type name left in an import is a link error in a native ES module. The import itself stays (as `import "m"`), so the module is still loaded.
+ * Runs before @babel/preset-typescript, while the type annotations are still there.
+ */
+function elideTypeOnlyImports() {
+    // The references @babel/plugin-transform-typescript counts as types (its isInType).
+    const isInType = (/** @type {import("@babel/core").NodePath} */ reference) => {
+        switch (reference.parent.type) {
+            case "TSTypeReference": case "TSClassImplements": case "TSInterfaceHeritage": case "TSTypeQuery":
+                return true;
+            case "TSQualifiedName":
+                return reference.parentPath.findParent(p => p.type !== "TSQualifiedName").type !== "TSImportEqualsDeclaration";
+            case "ExportSpecifier":
+                return reference.parent.exportKind === "type" || reference.parentPath.parent.exportKind === "type";
+            default:
+                return false;
+        }
+    };
+    return {
+        name: "elide-type-only-imports",
+        visitor: {
+            Program(program) {
+                for (const statement of program.get("body")) {
+                    if (!statement.isImportDeclaration() || statement.node.importKind === "type") continue;
+                    for (const specifier of statement.get("specifiers")) {
+                        if (specifier.node.importKind === "type") continue;
+                        const binding = statement.scope.getBinding(specifier.node.local.name);
+                        if (binding && binding.referencePaths.every(isInType)) specifier.remove();
+                    }
+                }
+            },
+        },
+    };
+}
 
 /** The worker: compile the files it is sent with Babel. */
 async function babelWorker() {
     const { transformSync } = await import("@babel/core");
     const { default: presetTypescript } = await import("@babel/preset-typescript");
-    const { default: babelPresetRhino } = await import("./babel-preset-rhino/index.mjs");
+    const { default: preset } = await import("./babel-preset-graaljs/index.mjs");
 
     parentPort.once("message", (/** @type {Job} */ { sources, sourceMaps, inlineSources }) => {
         /** @type {Result} */
         const result = { outputs: [], errors: [] };
-        for (const { fileName, text, outFile, module } of sources) {
+        for (const { fileName, text, outFile, module, commonJs } of sources) {
             let transformed;
             try {
                 transformed = transformSync(text, {
@@ -66,8 +107,9 @@ async function babelWorker() {
                     // A file that is not a module (e.g. the bios) runs in the global scope: Babel must not add
                     // top-level declarations to it.
                     sourceType: module ? "module" : "script",
-                    // Presets run last to first: types are stripped before the Rhino transforms.
-                    presets: [babelPresetRhino, presetTypescript],
+                    plugins: [elideTypeOnlyImports],
+                    // Presets run last to first: types are stripped before babel-preset-graaljs runs.
+                    presets: [[preset, { commonJs }], presetTypescript],
                     comments: true,
                     compact: false,
                     sourceMaps,
@@ -97,6 +139,9 @@ async function main() {
         process.stderr.write("Usage: compile-ts.mjs --project <tsconfig.json>\n");
         process.exit(2);
     }
+
+    const tsconfigPath = path.resolve(process.argv[projectIndex + 1]);
+    checkRemovedOptions(tsconfigPath);
 
     // Start the worker first: it loads Babel while we load tsc.
     const worker = new Worker(new URL(import.meta.url));
@@ -163,15 +208,13 @@ async function main() {
         const outFile = ts.getOutputFileNames(commandLine, file.fileName, ignoreCase)
             .find((name) => /\.[cm]?js$/.test(name));
         if (outFile !== undefined) {
-            jobs.push({ fileName: file.fileName, text: file.text, outFile, module: ts.isExternalModule(file) });
+            const commonJs = file.statements.some((statement) => isCommonJsForm(ts, statement));
+            jobs.push({ fileName: file.fileName, text: file.text, outFile, module: ts.isExternalModule(file), commonJs });
             sourceFiles.set(jobs[jobs.length - 1], file);
         }
     }
-    worker.postMessage(/** @type {Job} */ ({
-        sources: jobs,
-        sourceMaps: options.inlineSourceMap ? "inline" : options.sourceMap ? true : false,
-        inlineSources: options.inlineSources === true,
-    }));
+    const sourceMaps = options.inlineSourceMap ? "inline" : options.sourceMap ? true : false;
+    worker.postMessage(/** @type {Job} */ ({ sources: jobs, sourceMaps, inlineSources: options.inlineSources === true }));
 
     // Type-check meanwhile.
     const diagnostics = [...ts.getPreEmitDiagnostics(program)];
@@ -180,17 +223,18 @@ async function main() {
     if (config.raw?.ccRhino?.esModuleSyntaxOnly === true) {
         for (const file of sources) {
             for (const statement of file.statements) {
-                if (ts.isImportEqualsDeclaration(statement)
-                    && ts.isExternalModuleReference(statement.moduleReference)) {
+                if (ts.isImportEqualsDeclaration(statement) && isCommonJsForm(ts, statement)) {
                     diagnostics.push(error(file, statement,
                         "Use ES module syntax: `import x from \"m\"` (or `import * as x`, `import { a } from \"m\"`) " +
                         "instead of `import x = require(\"m\")`."));
                 } else if (ts.isExportAssignment(statement) && statement.isExportEquals) {
-                    diagnostics.push(error(file, statement,
-                        "Use ES module syntax: named exports (`export function f…`, `export { a, b }`) instead of " +
-                        "`export = …`. (A module whose value must be `module.exports` itself assigns " +
-                        "`module.exports`.)"));
+                    diagnostics.push(error(file, statement, ES_EXPORTS_HINT + " instead of `export = …`."));
                 }
+            }
+            const checker = program.getTypeChecker();
+            for (const node of commonJsExportAssignments(ts, checker, file)) {
+                diagnostics.push(error(file, node, ES_EXPORTS_HINT + " instead of assigning `module.exports` / " +
+                    "`exports`."));
             }
         }
     }
@@ -218,9 +262,9 @@ async function main() {
         for (const asset of ccRhino.assets) copy(path.join(rootDir, asset));
     }
 
-    const { outputs, errors } = await babelResult;
-    outputs.push(...extraOutputs);
-    diagnostics.push(...errors.map((message) => error(undefined, undefined, message)));
+    const result = await babelResult;
+    const outputs = [...result.outputs, ...extraOutputs];
+    diagnostics.push(...result.errors.map((message) => error(undefined, undefined, message)));
 
     const failed = diagnostics.some((d) => d.category === ts.DiagnosticCategory.Error);
     report(ts.sortAndDeduplicateDiagnostics(diagnostics));
@@ -235,6 +279,94 @@ async function main() {
         }
     }
     process.exit(failed ? 1 : 0);
+}
+
+/**
+ * Fails on `ccRhino` options of Rhino's build, which was removed in Phase 18.7d: `engine: "rhino"` and
+ * `graaljsOutDir`. `engine: "graaljs"` is the only build there is, so it is accepted. Read from the tsconfig itself, as
+ * the options are not inherited through `extends`.
+ */
+function checkRemovedOptions(tsconfigPath) {
+    let raw;
+    try {
+        raw = JSON.parse(stripJsonComments(fs.readFileSync(tsconfigPath, "utf8")));
+    } catch {
+        // tsc reports an unreadable tsconfig itself.
+        return;
+    }
+    const ccRhino = raw?.ccRhino ?? {};
+    const removed = [];
+    if (ccRhino.engine !== undefined && ccRhino.engine !== "graaljs") removed.push(`engine: ${JSON.stringify(ccRhino.engine)}`);
+    if (ccRhino.graaljsOutDir !== undefined) removed.push("graaljsOutDir");
+    if (removed.length > 0) {
+        process.stderr.write(`${tsconfigPath}: ccRhino.${removed.join(", ccRhino.")}: Rhino's build was removed ` +
+            "(Phase 18.7d); every project is built for GraalJS into outDir. Drop the option.\n");
+        process.exit(1);
+    }
+}
+
+/** A tsconfig's text without comments and trailing commas (tsconfig files are JSONC). */
+function stripJsonComments(text) {
+    let out = "";
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '"') {
+            let j = i + 1;
+            while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+            out += text.slice(i, j + 1);
+            i = j;
+        } else if (c === "/" && text[i + 1] === "/") {
+            while (i < text.length && text[i] !== "\n") i++;
+            out += "\n";
+        } else if (c === "/" && text[i + 1] === "*") {
+            i = text.indexOf("*/", i + 2) + 1;
+        } else {
+            out += c;
+        }
+    }
+    return out.replace(/,(\s*[}\]])/g, "$1");
+}
+
+/** Whether a top-level statement is one of TypeScript's CommonJS forms: `import x = require("m")` or `export = x`. */
+function isCommonJsForm(ts, statement) {
+    return (ts.isImportEqualsDeclaration(statement) && ts.isExternalModuleReference(statement.moduleReference))
+        || (ts.isExportAssignment(statement) && statement.isExportEquals === true);
+}
+
+/**
+ * The CommonJS export assignments in a file: `module.exports = …`, `module.exports.x = …`, `exports.x = …`,
+ * `exports = …` (also compound, e.g. `+=`), where `module` / `exports` are not declared by the file itself. Code in
+ * strings (programs a test writes to disk) is not code here.
+ */
+function commonJsExportAssignments(ts, checker, file) {
+    const found = [];
+    const isGlobal = (identifier, name) => {
+        if (!ts.isIdentifier(identifier) || identifier.text !== name) return false;
+        const symbol = checker.getSymbolAtLocation(identifier);
+        return !symbol?.declarations?.some((declaration) => !declaration.getSourceFile().isDeclarationFile);
+    };
+    const isExportsTarget = (target) => {
+        if (isGlobal(target, "exports")) return true;
+        if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) {
+            const object = target.expression;
+            if (isGlobal(object, "exports")) return true;
+            if (ts.isPropertyAccessExpression(target) && target.name.text === "exports" && isGlobal(object, "module")) {
+                return true;
+            }
+            return (ts.isPropertyAccessExpression(object) && object.name.text === "exports"
+                && isGlobal(object.expression, "module"));
+        }
+        return false;
+    };
+    const visit = (node) => {
+        if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+            && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment && isExportsTarget(node.left)) {
+            found.push(node);
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return found;
 }
 
 /** Copy the `.json` files under `from` (not tsconfigs) to the same relative paths under `to`. */

@@ -6,7 +6,6 @@
 // 22 HTTP error with -f.
 
 import fs from 'fs';
-import { unwrap } from 'async';
 import { resolve } from '/rom/lib/resolve';
 import { defineCommand } from 'util';
 import { fail } from '/rom/lib/internal/program';
@@ -28,7 +27,7 @@ export const command = defineCommand({
     examples: ['curl https://example.com', 'curl -X PUT -H "X-Test: yes" -d payload https://example.com/info'],
 });
 
-export function main(argv: string[], cwd: string): void {
+export async function main(argv: string[], cwd: string): Promise<void> {
     let args = command.parse(argv);
     let method = args.get('request') as string | undefined;
     let headers = new Headers();
@@ -47,13 +46,13 @@ export function main(argv: string[], cwd: string): void {
     let report = (message: string) => {
         if (!silent) fail('curl', message); else process.exitCode = 1;
     };
-    let response: Response;
-    let bytes: Uint8Array;
+    let response: Response, bytes: Uint8Array;
     try {
-        response = unwrap(fetch(url, {
-            method: method ?? (body !== undefined ? 'POST' : 'GET'), headers, body, redirect: follow ? 'follow' : 'manual',
-        })) as Response;
-        bytes = unwrap(response.bytes()) as Uint8Array;
+        response = await fetch(url, {
+            method: method ?? (body !== undefined ? 'POST' : 'GET'), headers, body,
+            redirect: follow ? 'follow' : 'manual',
+        });
+        bytes = await response.bytes();
     } catch (error: any) {
         return report(`${url}: ${error?.cause?.message ?? error?.message ?? error}`);
     }
@@ -70,13 +69,20 @@ export function main(argv: string[], cwd: string): void {
         console.log('');
     }
     if (output !== undefined) {
-        try {
-            fs.writeFileSync(resolve(cwd, output), bytes);
-        } catch (error: any) {
-            return report(`${output}: ${error?.message ?? error}`);
-        }
+        let failure = writeOut(resolve(cwd, output), bytes);
+        if (failure !== undefined) return report(`${output}: ${failure}`);
     } else {
         // The bytes as they are: a body is not necessarily text.
         process.stdout.write(bytes);
+    }
+}
+
+/** Write the body to `path`; the error message if that failed. */
+function writeOut(path: string, bytes: Uint8Array): string | undefined {
+    try {
+        fs.writeFileSync(path, bytes);
+        return undefined;
+    } catch (error: any) {
+        return String(error?.message ?? error);
     }
 }

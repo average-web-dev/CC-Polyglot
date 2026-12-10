@@ -10,10 +10,13 @@ import dev.averagewebdev.ccrhino.api.scripting.IContext;
 import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccrhino.core.computer.TimeoutState;
 import dev.averagewebdev.ccrhino.core.filesystem.FileSystem;
+import dev.averagewebdev.ccrhino.core.kernel.Kernel;
 import dev.averagewebdev.ccrhino.core.methods.ApiMethod;
 import dev.averagewebdev.ccrhino.core.methods.MethodSupplier;
 import dev.averagewebdev.ccrhino.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * Arguments used to construct an {@link IMachine}.
@@ -29,6 +32,11 @@ import org.jspecify.annotations.Nullable;
  *                     run even if no CC event arrives. The implementation should enqueue a synthetic tick event so
  *                     the machine's {@code handleEvent} is called again soon. No-op for non-JS runtimes.
  * @param timers       The computer's game-tick timers, used by the JS timers ({@code setTimeout} &amp; co.).
+ * @param kernel       The computer's kernel, which owns the process model (Phase 18.1): the machine hosts its processes
+ *                     and routes input through it.
+ * @param events       The events the computer has queued behind the one being handled. A machine whose processes run
+ *                     on threads of their own (GraalJS) takes them all at once: each of its slices may produce several
+ *                     events, so handling one per slice would overflow the computer's bounded queue and lose events.
  * @see IMachine.Factory
  */
 public record MachineEnvironment(
@@ -40,6 +48,42 @@ public record MachineEnvironment(
     String hostString,
     @Nullable FileSystem fileSystem,
     Runnable scheduleTick,
-    MachineTimers timers
+    MachineTimers timers,
+    Kernel kernel,
+    PendingEvents events
 ) {
+    /** An environment without a queue of its own (tests that drive a machine by hand). */
+    public MachineEnvironment(
+        IContext context, MetricsObserver metrics, TimeoutState timeout, Iterable<IComputerAPI> apis,
+        MethodSupplier<ApiMethod> apiMethods, String hostString, @Nullable FileSystem fileSystem, Runnable scheduleTick,
+        MachineTimers timers, Kernel kernel
+    ) {
+        this(context, metrics, timeout, apis, apiMethods, hostString, fileSystem, scheduleTick, timers, kernel, PendingEvents.NONE);
+    }
+
+    /** The computer's queued events. */
+    public interface PendingEvents {
+        PendingEvents NONE = new PendingEvents() {
+            @Override
+            public boolean next(Predicate<PendingEvent> wanted) {
+                return false;
+            }
+
+            @Override
+            public @Nullable PendingEvent poll(Predicate<PendingEvent> wanted) {
+                return null;
+            }
+        };
+
+        /** Whether the next waiting event is {@code wanted}. */
+        boolean next(Predicate<PendingEvent> wanted);
+
+        /** Take the next waiting event if it is {@code wanted}, else {@code null} (the queue keeps its order). */
+        @Nullable PendingEvent poll(Predicate<PendingEvent> wanted);
+    }
+
+    /** A queued event: its name and arguments. */
+    @SuppressWarnings("ArrayRecordComponent")
+    public record PendingEvent(String name, @Nullable Object @Nullable [] args) {
+    }
 }

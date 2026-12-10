@@ -98,14 +98,24 @@ cwd = '/';
 eq(repl.run('require("./work/answer")'), 42, 'the directory of the moment');
 eq(typeof repl.run('require("fs").readFileSync'), 'function', 'modules on require.paths');
 
-// The REPL's require is the root one, with a program's rights: the native internal/* modules do not exist for it (#78),
-// though internal/repl itself is ROM library code.
-const notFound = /^MODULE_NOT_FOUND: internal\/fs$/;
-prelude.matches(prelude.throws(() => repl.run('require("internal/fs")')).message, notFound, 'require');
-prelude.matches(prelude.throws(() => repl.run('require.resolve("internal/fs")')).message, notFound, 'resolve');
-prelude.matches(prelude.throws(() => repl.run('require.uncached("internal/fs")')).message, notFound, 'uncached');
+// ── import declarations (a promise, as imports load asynchronously) ─────────────────────────────────────────────────
+
+fs.writeFileSync('/work/named.js', 'exports.x = 1; exports.y = 2;\n');
+cwd = '/work';
+eq(await repl.run('import answer from "./answer"; answer'), 42, 'a default import of CommonJS is module.exports');
+eq(await repl.run('import { x, y as why } from "./named.js"\nx + why'), 3, 'named imports, renamed');
+eq(await repl.run('import * as named from "./named.js"; named.y'), 2, 'a namespace import');
+eq(await repl.run('import def, { x as ex } from "./named.js"; def.x + ex'), 2, 'default and named together');
+eq(await repl.run('import "./answer"'), undefined, 'a side-effect import');
+eq(typeof await repl.run("import { readFileSync } from 'fs'; readFileSync"), 'function', 'a module on require.paths');
+eq(repl.scope.why, 2, 'imported names land in the scope');
+cwd = '/';
+
+// The REPL's require is the root one; it finds the native modules like every require (Phase 18.3 dropped #78).
+eq(repl.run('require("internal/fs")') === requireInternal('internal/fs'), true, 'require');
+eq(repl.run('require.resolve("internal/fs")'), 'internal/fs', 'resolve');
 let fresh = new replModule.Repl().scope.require as (id: string) => unknown;
-prelude.matches(prelude.throws(() => fresh('internal/fs')).message, notFound, 'the require of a REPL a program made');
+eq(fresh('internal/fs') === requireInternal('internal/fs'), true, 'the require of a REPL a program made');
 
 // ── no globals left behind ──────────────────────────────────────────────────────────────────────────────────────────
 

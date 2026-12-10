@@ -93,6 +93,12 @@ public final class Pipe {
         readable();
     }
 
+    /** The pipe's state for a diagnostic dump. */
+    public synchronized String describeState() {
+        return "pipe " + id + ": buffered=" + buffered + " chunks=" + chunks.size() + " flowing=" + (flow != null)
+            + " unacknowledged=" + unacknowledged + " pushing=" + pushing + " ended=" + ended;
+    }
+
     public synchronized boolean isFlowing() {
         return flow != null;
     }
@@ -167,6 +173,30 @@ public final class Pipe {
     /** The number of characters waiting to be read. */
     public synchronized int buffered() {
         return buffered;
+    }
+
+    /**
+     * Take back up to {@code max} characters written last and not read yet (stopping at an end-of-file mark): the TTY
+     * handles the input typed in raw mode again when it switches to cooked mode.
+     */
+    public String takeLast(int max) {
+        var out = new StringBuilder();
+        synchronized (this) {
+            var left = max;
+            while (left > 0 && chunks.peekLast() instanceof String last) {
+                chunks.removeLast();
+                var taken = last;
+                if (last.length() > left) {
+                    chunks.addLast(last.substring(0, last.length() - left));
+                    taken = last.substring(last.length() - left);
+                }
+                out.insert(0, taken);
+                left -= taken.length();
+            }
+            buffered -= out.length();
+        }
+        notifyDrained();
+        return out.toString();
     }
 
     /**

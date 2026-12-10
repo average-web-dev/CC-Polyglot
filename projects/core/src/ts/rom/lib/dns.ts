@@ -40,10 +40,6 @@ export function lookup(hostname: string, ...args: unknown[]): void {
     }), (error: Error) => setImmediate(() => callback(error)));
 }
 
-// dns.promises, loaded on first use (dns/promises imports this module): a getter on the exports object.
-export declare const promises: typeof import('dns/promises');
-Object.defineProperty(exports, 'promises', {
-    get: function () { return require('/rom/lib/dns/promises'); },
-    enumerable: true, configurable: true,
-});
+import promises from 'dns/promises';
+export { promises };
 

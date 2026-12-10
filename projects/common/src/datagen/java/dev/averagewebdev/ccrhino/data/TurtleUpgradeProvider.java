@@ -8,6 +8,7 @@ import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
 import dev.averagewebdev.ccrhino.api.CCRhinoTags;
 import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccrhino.shared.ModRegistry;
+import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCompass;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleCraftingTable;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccrhino.shared.turtle.upgrades.TurtleSpeaker;
@@ -26,6 +27,7 @@ class TurtleUpgradeProvider {
         upgrades.register(vanilla("crafting_table"), new TurtleCraftingTable(new ItemStack(Items.CRAFTING_TABLE)));
         upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
+        upgrades.register(id("compass"), new TurtleCompass(new ItemStack(Items.COMPASS)));
 
         tool(vanilla("diamond_axe").location(), Items.DIAMOND_AXE).adjective(adjective("diamond_axe")).damageMultiplier(6.0f).register(upgrades);
         tool(vanilla("diamond_pickaxe"), Items.DIAMOND_PICKAXE).adjective(adjective("diamond_pickaxe")).register(upgrades);

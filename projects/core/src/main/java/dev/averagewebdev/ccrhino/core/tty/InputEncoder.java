@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccrhino.core.tty;
 
+import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.*;
@@ -22,7 +23,8 @@ import static dev.averagewebdev.ccrhino.core.tty.GlfwKeys.*;
  *   modifiers : event ; text u} (and the xterm forms with an event type for cursor and function keys), so programs
  *   also see repeats, releases, the keypad and each modifier key (left and right) — see the flag constants.</li>
  *   <li>Mouse events, only if the program asked for them (see {@link TerminalEmulator#mouseMode()}), as X10 ({@code ESC
- *   [ M b x y}) or SGR ({@code ESC [ < b ; x ; y M/m}) reports.</li>
+ *   [ M b x y}) or SGR ({@code ESC [ < b ; x ; y M/m}) reports in cells, or SGR reports in pixels (SGR-Pixels, see
+ *   {@link TerminalEmulator#mouseEncoding()}). A drag that stays in the same cell (pixel) is not reported.</li>
  * </ul>
  * Not thread-safe; used from the thread that delivers input.
  */
@@ -57,6 +59,11 @@ public final class InputEncoder {
     public enum Mouse {
         PRESS, RELEASE, DRAG, SCROLL,
     }
+
+    // The position of the last mouse report, in its unit (1-based), so a drag within it is not reported again.
+    private int lastMouseX = -1;
+    private int lastMouseY = -1;
+    private boolean lastMousePixels;
 
     private boolean shift;
     private boolean ctrlDown;
@@ -194,21 +201,32 @@ public final class InputEncoder {
      * @param kind   What happened.
      * @param button The button (1 = left, 2 = right, 3 = middle), or for {@link Mouse#SCROLL} the direction (-1 = up,
      *               1 = down).
-     * @param x      The column, starting at 1.
-     * @param y      The row, starting at 1.
-     * @param mode   The mouse events the program asked for.
-     * @param sgr    Whether to use the SGR encoding.
+     * @param x        The pixel column on the display, starting at 0 ({@link Terminal#CELL_WIDTH} pixels per cell).
+     * @param y        The pixel row, starting at 0 ({@link Terminal#CELL_HEIGHT} pixels per cell).
+     * @param mode     The mouse events the program asked for.
+     * @param encoding How the program asked for them to be encoded.
      * @return The report, or {@code null} if the program did not ask for this kind of event.
      */
-    public @Nullable String mouse(Mouse kind, int button, int x, int y, TerminalEmulator.MouseMode mode, boolean sgr) {
-        return join(flush(), mouseReport(kind, button, x, y, mode, sgr));
+    public @Nullable String mouse(
+        Mouse kind, int button, int x, int y, TerminalEmulator.MouseMode mode, TerminalEmulator.MouseEncoding encoding
+    ) {
+        return join(flush(), mouseReport(kind, button, x, y, mode, encoding));
     }
 
     private @Nullable String mouseReport(
-        Mouse kind, int button, int x, int y, TerminalEmulator.MouseMode mode, boolean sgr
+        Mouse kind, int button, int pixelX, int pixelY, TerminalEmulator.MouseMode mode,
+        TerminalEmulator.MouseEncoding encoding
     ) {
         if (mode == TerminalEmulator.MouseMode.NONE) return null;
         if (kind == Mouse.DRAG && mode == TerminalEmulator.MouseMode.CLICKS) return null;
+
+        var pixels = encoding == TerminalEmulator.MouseEncoding.SGR_PIXELS;
+        var x = (pixels ? pixelX : pixelX / Terminal.CELL_WIDTH) + 1;
+        var y = (pixels ? pixelY : pixelY / Terminal.CELL_HEIGHT) + 1;
+        if (kind == Mouse.DRAG && x == lastMouseX && y == lastMouseY && pixels == lastMousePixels) return null;
+        lastMouseX = x;
+        lastMouseY = y;
+        lastMousePixels = pixels;
 
         int code;
         if (kind == Mouse.SCROLL) {
@@ -225,7 +243,9 @@ public final class InputEncoder {
         if (alt()) code += 8;
         if (ctrl()) code += 16;
 
-        if (sgr) return ESC + "[<" + code + ";" + x + ";" + y + (kind == Mouse.RELEASE ? "m" : "M");
+        if (encoding != TerminalEmulator.MouseEncoding.X10) {
+            return ESC + "[<" + code + ";" + x + ";" + y + (kind == Mouse.RELEASE ? "m" : "M");
+        }
 
         // X10: releases do not say which button; coordinates are limited to 223.
         if (kind == Mouse.RELEASE) code = 3 + (code & ~3);
@@ -471,7 +491,7 @@ public final class InputEncoder {
 
     // ── State ────────────────────────────────────────────────────────────────────
 
-    private static boolean isModifierKey(int key) {
+    static boolean isModifierKey(int key) {
         return key >= KEY_LEFT_SHIFT && key <= KEY_RIGHT_SUPER;
     }
 

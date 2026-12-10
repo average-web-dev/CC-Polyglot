@@ -8,10 +8,12 @@ import dev.averagewebdev.ccrhino.api.CCRhinoAPI
 import dev.averagewebdev.ccrhino.api.CCRhinoTags
 import dev.averagewebdev.ccrhino.api.detail.ComponentDetailProvider
 import dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries
+import dev.averagewebdev.ccrhino.api.scripting.MethodResult
 import dev.averagewebdev.ccrhino.api.scripting.Result as ScriptResult
 import dev.averagewebdev.ccrhino.api.scripting.ScriptException
 import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccrhino.api.turtle.TurtleSide
+import dev.averagewebdev.ccrhino.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccrhino.api.upgrades.UpgradeData
 import dev.averagewebdev.ccrhino.core.apis.PeripheralAPI
 import dev.averagewebdev.ccrhino.core.computer.ComputerSide
@@ -23,6 +25,7 @@ import dev.averagewebdev.ccrhino.mixin.gametest.GameTestInfoAccessor
 import dev.averagewebdev.ccrhino.shared.ModRegistry
 import dev.averagewebdev.ccrhino.shared.config.Config
 import dev.averagewebdev.ccrhino.shared.media.items.PrintoutData
+import dev.averagewebdev.ccrhino.shared.peripheral.compass.CompassPeripheral
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableBlock
 import dev.averagewebdev.ccrhino.shared.peripheral.modem.wired.CableModemVariant
 import dev.averagewebdev.ccrhino.shared.peripheral.monitor.MonitorBlock
@@ -38,6 +41,9 @@ import dev.averagewebdev.ccrhino.test.core.computer.ScriptTaskContext
 import dev.averagewebdev.ccrhino.test.core.computer.getApi
 import dev.averagewebdev.ccrhino.test.shared.ItemStackMatcher.isStack
 import net.minecraft.core.BlockPos
+import net.minecraft.core.GlobalPos
+import net.minecraft.core.component.DataComponentPatch
+import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
@@ -47,6 +53,7 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
+import net.minecraft.world.item.component.LodestoneTracker
 import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.block.BeehiveBlock
 import net.minecraft.world.level.block.Blocks
@@ -121,6 +128,73 @@ class Turtle_Test {
         thenExecute {
             // Looking north-east (yaw -135°): the standing sign turns towards the turtle, rotation step 2 of 16.
             helper.assertBlockHas(BlockPos(2, 2, 1), StandingSignBlock.ROTATION, 2)
+        }
+    }
+
+    /**
+     * A turtle knows which way it faces only with a compass or a wireless modem equipped: without one, getFacing throws
+     * `ERR_NO_COMPASS`; with a wireless modem it works and follows the turtle's turns.
+     *
+     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     */
+    @GameTest
+    fun Facing_needs_compass(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer {
+            val error = assertThrows(ScriptException::class.java) { turtle.getFacing() }
+            assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.properties["code"], "Error code")
+        }
+        thenExecute {
+            helper.turtleAt(BlockPos(2, 2, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))
+        }
+        thenOnComputer {
+            assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
+            turtle.turnLeft().await()
+            assertEquals(TurtleAPI.DirectionVector(-1.0, 0.0, 0.0), turtle.getFacing(), "Faces west after turning left")
+        }
+    }
+
+    /**
+     * A compass on a turtle points horizontally towards the world spawn, a lodestone compass straight at its lodestone,
+     * and nowhere once the lodestone is gone (the compass then forgets it, as in an inventory).
+     *
+     * @see [#93](https://github.com/average-web-dev/CC-Rhino/issues/93)
+     */
+    @GameTest
+    fun Compass_target(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        val lodestonePos = BlockPos(2, 4, 0)
+        thenExecute {
+            helper.setBlock(lodestonePos, Blocks.LODESTONE)
+            helper.turtleAt(turtlePos).setUpgrade(TurtleSide.RIGHT, helper.turtleUpgrade("compass"))
+        }
+        thenIdle(2)
+        thenExecute {
+            val turtle = helper.turtleAt(turtlePos)
+            fun target() = (turtle.getPeripheral(TurtleSide.RIGHT) as CompassPeripheral).compassTarget
+
+            val spawn = checkNotNull(target()) { "A compass points at the world spawn" }
+            assertEquals(0.0, spawn.y, "A compass points horizontally")
+            assertEquals(1.0, Math.hypot(spawn.x, spawn.z), 1e-9, "The direction has length 1")
+
+            val lodestone = GlobalPos.of(helper.level.dimension(), helper.absolutePos(lodestonePos))
+            turtle.setUpgradeData(
+                TurtleSide.RIGHT,
+                DataComponentPatch.builder()
+                    .set(DataComponents.LODESTONE_TRACKER, LodestoneTracker(Optional.of(lodestone), true)).build(),
+            )
+            val up = checkNotNull(target()) { "A lodestone compass points at its lodestone" }
+            val half = Math.sqrt(0.5)
+            assertEquals(0.0, up.x, 1e-9, "x")
+            assertEquals(half, up.y, 1e-9, "Two up")
+            assertEquals(-half, up.z, 1e-9, "Two north")
+
+            helper.setBlock(lodestonePos, Blocks.AIR)
+            assertEquals(null, target(), "The lodestone is gone")
+            assertEquals(
+                LodestoneTracker(Optional.empty(), true),
+                turtle.getUpgradeWithData(TurtleSide.RIGHT)!!.upgradeItem.get(DataComponents.LODESTONE_TRACKER),
+                "The compass forgot the lodestone",
+            )
         }
     }
 
@@ -417,6 +491,131 @@ class Turtle_Test {
 
             helper.assertUpgradeItem(item, turtle.getUpgradeWithData(TurtleSide.LEFT)!!)
         }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, digging with a built-in tool (no `consumeDurability` of its own) wears
+     * it, and the wear shows in the item details scripts get from `getEquippedLeft`.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_dig")
+    fun Dig_config_consume_durability(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+
+            val upgrade = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!
+            val item = ItemStack(Items.DIAMOND_PICKAXE)
+            item.damageValue = 1
+            helper.assertUpgradeItem(item, upgrade)
+
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.upgradeItem)
+            assertEquals(1, details["damage"], "Damage in the item details")
+            assertEquals(Items.DIAMOND_PICKAXE.defaultInstance.maxDamage, details["maxDamage"], "Max damage in the item details")
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = never` (the default), digging leaves a built-in tool untouched.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest
+    fun Dig_config_never(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertUpgradeItem(ItemStack(Items.DIAMOND_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * A tool upgrade's own `consumeDurability` (here `never`) wins over `turtle.tool_durability`.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_datapack")
+    fun Dig_config_datapack_wins(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.dig(Optional.empty()).awaitValue().assertResult(true) }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertUpgradeItem(ItemStack(Items.STONE_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, a tool that breaks while digging is removed from the turtle, the
+     * computer gets `turtle_tool_broken`, and the next dig fails.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_breaks")
+    fun Dig_config_breaks_tool(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer {
+            val events = mutableListOf<List<Any?>>()
+            awaitRecording(turtle.dig(Optional.empty()), events).assertResult(true, message = "Dig with the last durability point")
+            assertEquals(
+                listOf(listOf("turtle_tool_broken", "left", "minecraft:diamond_pickaxe")),
+                events.filter { it[0] == "turtle_tool_broken" },
+                "Events while digging",
+            )
+
+            turtle.dig(Optional.empty()).awaitValue().assertResult(false, "No tool to dig with")
+        }
+        thenExecute {
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+            assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT), "Upgrade broke")
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, attacking wears a sword.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_attack")
+    fun Attack_config_consume_durability(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true, message = "Attacked entity") }
+        thenExecute {
+            helper.assertEntityNotPresent(EntityType.SHEEP)
+            val item = ItemStack(Items.DIAMOND_SWORD)
+            item.damageValue = 1
+            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = always`, a worn tool can be equipped and keeps its damage.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest(batch = "turtle_tool_durability_equip")
+    fun Equip_config_damaged(helper: GameTestHelper) = helper.sequence {
+        thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
+        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
+        thenExecute {
+            val item = ItemStack(Items.DIAMOND_PICKAXE)
+            item.damageValue = 100
+            helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
+        }
+    }
+
+    /**
+     * With `turtle.tool_durability = never` (the default), a worn tool cannot be equipped, as before.
+     *
+     * @see [average-web-dev/CC-Rhino#80](https://github.com/average-web-dev/CC-Rhino/issues/80)
+     */
+    @GameTest
+    fun Equip_damaged_never(helper: GameTestHelper) = helper.sequence {
+        thenOnComputer { turtle.equipLeft().awaitValue().assertResult(false, "Not a valid upgrade") }
+        thenExecute { assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)) }
     }
 
     private fun GameTestHelper.assertUpgradeItem(expected: ItemStack, upgrade: UpgradeData<ITurtleUpgrade>) {
@@ -842,14 +1041,27 @@ class Turtle_Test {
     fun Command_error(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
 
     /**
-     * Terminating (Ctrl+C) a program while a turtle command is in flight makes that call throw `Terminated`. The
-     * queued command still runs.
+     * Ctrl+C (SIGINT) ends a program while a turtle command it queued waits for the animation of the one before: the
+     * queued command is dropped with the program.
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Terminate_command(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
-        // Moved forward twice (the second move was terminated, but still ran), then back once.
-        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 1)) }
+        // Moved forward once (the second move was dropped), then back once.
+        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 0)) }
+    }
+
+    /**
+     * A process killed with SIGKILL leaves no queued turtle command behind: its second move, queued behind the first
+     * move's animation, never happens.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Kill_drops_queued_move(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 1))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 2))
+        }
     }
 
     /**
@@ -1298,6 +1510,13 @@ class Turtle_Test {
 
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
 
+private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
+private fun GameTestHelper.turtleUpgrade(id: String): UpgradeData<ITurtleUpgrade> = UpgradeData.ofDefault(
+    level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
+        .getHolder(ResourceLocation.fromNamespaceAndPath(CCRhinoAPI.MOD_ID, id)).orElseThrow(),
+)
+
 /** Call the main-thread `turtle.setChargeRate` function. */
 private suspend fun ScriptTaskContext.setChargeRate(side: ComputerSide, rate: Int) {
     context.executeMainThreadTask { turtle.setChargeRate(side, rate); null }.await()
@@ -1317,6 +1536,10 @@ private suspend fun ScriptTaskContext.absorbEnergy(side: ComputerSide, amount: I
     context.executeMainThreadTask { turtle.absorbEnergy(side, amount) }.awaitValue()
 
 /** The turtle under test in the energy tests. */
+/** The turtle of the tool tests, at the centre of the structure. */
+private fun GameTestHelper.getToolTurtle() =
+    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
     getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
 
@@ -1330,6 +1553,27 @@ private val BLAZE_POWDER_ENERGY get() = 2400 * Config.turtleFuelToEnergyFactor
 private val LAVA_BUCKET_ENERGY get() = 20000 * Config.turtleFuelToEnergyFactor
 
 /** Assert a turtle command returned the given [ScriptResult]. */
+/**
+ * Like [ScriptTaskContext.awaitValue], but collects the events (name first) that arrive before the one the call waits
+ * for, instead of dropping them.
+ */
+private suspend fun ScriptTaskContext.awaitRecording(result: MethodResult, events: MutableList<List<Any?>>): Any? {
+    var current = result
+    while (current.destination == MethodResult.Bucket.IO) {
+        val filter = current.result?.firstOrNull() as String?
+        while (true) {
+            val event = pullEvent()
+            if (filter == null || event[0] == filter) {
+                current = current.callback!!.resume(event)
+                break
+            }
+            events.add(event.toList())
+        }
+    }
+    assertEquals(null, current.destination, "Call finished")
+    return current.result?.firstOrNull()
+}
+
 private fun Any?.assertResult(success: Boolean, reason: String? = null, message: String? = null) =
     assertEquals(ScriptResult(success, reason), this, message)
 

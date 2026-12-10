@@ -24,14 +24,15 @@ import java.util.function.Consumer;
  * module and the ES module interop (#49). Readline runs against fake streams, so line editing can be driven with VT
  * input.
  * <p>
- * The programs are compiled by {@code :core:transpileTestTypeScript} into the {@code ts-fixtures/stdio/} test
- * resources. Each one runs as {@code /test.js}, next to the shared helpers in {@code /prelude.js}.
+ * The programs are compiled by {@code :core:transpileTestTypeScript}; the build of the test engine
+ * ({@link ComputerBootstrap#ENGINE}, GraalJS since Phase 18.7a) runs as the root process of a computer. Each one runs as
+ * {@code /test.js}, next to the shared helpers in {@code /prelude.js}; it may {@code await} at its top level.
  */
 class StdioLibraryTest {
     private static final int MAX_SECONDS = 20;
 
     private static String resource(String name) {
-        try (var stream = StdioLibraryTest.class.getClassLoader().getResourceAsStream("ts-fixtures/stdio/" + name)) {
+        try (var stream = StdioLibraryTest.class.getClassLoader().getResourceAsStream(ComputerBootstrap.fixtures() + "/stdio/" + name)) {
             return new String(Objects.requireNonNull(stream, name).readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -124,6 +125,12 @@ class StdioLibraryTest {
         run("jobs.js");
     }
 
+    /** The kernel (Phase 18.1): internal/kernel, and events between processes as structured clones. */
+    @Test
+    void kernel() {
+        run("kernel.js");
+    }
+
     /** Services: units, the service module, restart policies, logs, systemctl (#68). */
     @Test
     void services() {
@@ -212,6 +219,24 @@ class StdioLibraryTest {
     @Test
     void repl() {
         run("repl.js");
+    }
+
+    /** stripmine against a simulated world: pattern, veins, junk, fluids, unloading, resuming after restarts. */
+    /** The storage module (#95): atomic values, a restart between write and rename, journals, locks. */
+    @Test
+    void storage() {
+        run("storage.js");
+    }
+
+    @Test
+    void stripmine() {
+        run("stripmine.js");
+    }
+
+    /** The canvas module (#90) and the framebuffer of a TTY (#91). */
+    @Test
+    void canvas() {
+        run("canvas.js");
     }
 
     /** The rules of the games (worm, falling, paint), without a terminal. */

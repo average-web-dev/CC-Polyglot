@@ -56,6 +56,7 @@ object TestHooks {
 
     @JvmStatic
     fun init() {
+        // ManagedComputers runs the test programs on GraalJS.
         ServerContext.machineFactory = ManagedComputers
         CCRhinoAPI.registerAPIFactory(::TestAPI)
         StructureUtils.testStructuresDir = sourceDir.resolve("structures").toString()
@@ -132,8 +133,10 @@ object TestHooks {
         Turtle_Test::class.java,
         Turtle_Programs_Test::class.java,
         Devices_Test::class.java,
+        Device_Ids_Test::class.java,
         Pocket_Programs_Test::class.java,
         Audio_Test::class.java,
+        GraalJS_Test::class.java,
     )
 
     /**

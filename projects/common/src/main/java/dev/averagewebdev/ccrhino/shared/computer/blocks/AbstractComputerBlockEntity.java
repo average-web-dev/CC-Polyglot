@@ -474,6 +474,9 @@ public abstract class AbstractComputerBlockEntity extends BlockEntity implements
             BlockEntityHelpers.updateBlock(this);
         }
         copy.instanceID = null;
+
+        // A moving turtle keeps its id as a device.
+        if (getLevel() instanceof ServerLevel level) ServerContext.get(level.getServer()).deviceIds().move(copy, this);
     }
 
     @Override

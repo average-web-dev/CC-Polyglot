@@ -6,6 +6,7 @@ package dev.averagewebdev.ccrhino.core.tty;
 
 import dev.averagewebdev.ccrhino.core.terminal.Terminal;
 import java.util.HashSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -100,6 +101,63 @@ class TerminalEmulatorTest {
     }
 
     @Test
+    void truecolor_and_256_colours_take_the_nearest_palette_colour() {
+        emulator.writeOut("\u001b[38;2;204;76;76ma\u001b[48;2;255;255;255mb\u001b[0;38:2::51:102:204mc\u001b[38:2:240:240:240md");
+        assertEquals("eeb0", fg(0).substring(0, 4), "red, red, blue, white");
+        assertEquals("f0ff", bg(0).substring(0, 4), "white background for b only");
+
+        emulator.writeOut("\r\u001b[0;38;5;196ma\u001b[38;5;232mb\u001b[38;5;231mc\u001b[38;5;256md");
+        assertEquals("ef00", fg(0).substring(0, 4), "cube red, grey ramp black, cube white; 256 is out of range");
+    }
+
+    @Test
+    void truecolor_follows_the_palette() {
+        emulator.writeOut("\u001b[38;2;255;240;0ma");
+        assertEquals("1", fg(0).substring(0, 1), "the default palette has no such yellow: orange is nearest");
+        emulator.writeOut("\u001b]4;11;#fff000\u001b\\\u001b[38;2;255;240;0mb");
+        assertEquals("4", fg(0).substring(1, 2), "ANSI 11 (CC yellow) now shows it");
+    }
+
+    @Test
+    void underline_colour_and_other_colon_groups_are_ignored() {
+        emulator.writeOut("\u001b[58;2;31;32;33ma\u001b[4:3;58:2::1:2:3mb");
+        assertEquals("00", fg(0).substring(0, 2), "the default colour stays");
+    }
+
+    @Test
+    void every_sextant_maps_onto_its_own_pattern() {
+        var seen = new HashSet<Integer>();
+        for (var cp = 0x1FB00; cp <= 0x1FB3B; cp++) seen.add(TerminalEmulator.mosaicPattern(cp));
+        assertEquals(60, seen.size());
+        for (var pattern = 1; pattern <= 62; pattern++) {
+            if (pattern != 21 && pattern != 42) assertTrue(seen.contains(pattern), "pattern " + pattern);
+        }
+        assertEquals(21, TerminalEmulator.mosaicPattern('▌'));
+        assertEquals(42, TerminalEmulator.mosaicPattern('▐'));
+        assertEquals(63, TerminalEmulator.mosaicPattern('█'));
+        assertEquals(-1, TerminalEmulator.mosaicPattern('a'));
+    }
+
+    @Test
+    void mosaic_characters_become_cc_block_characters() {
+        // 🬀 (top left), 🬻 (all but the top left), █, ▌, ▀, ▄, then plain text.
+        emulator.writeOut("\u001b[38;6;14;48;6;11m🬀🬻█▌▀▄\u001b[0mx");
+        assertEquals("\u0081\u0081\u0080\u0095\u008f\u008fx", line(0).substring(0, 7));
+        assertEquals("ebbeeb0", fg(0).substring(0, 7),
+            "patterns with the bottom right pixel are drawn inverted with the colours swapped");
+        assertEquals("beebbef", bg(0).substring(0, 7));
+        assertCursor(7, 0);
+    }
+
+    @Test
+    void a_sextant_split_across_writes() {
+        emulator.writeOut("a\uD83E");
+        emulator.writeOut("\uDF00b");
+        assertEquals("a\u0081b", line(0).substring(0, 3));
+        assertCursor(3, 0);
+    }
+
+    @Test
     void cc_colour_extension() {
         emulator.writeOut("\u001b[38;6;12;48;6;4ma\u001b[38;6;16mb");
         assertEquals("cc", fg(0).substring(0, 2), "brown; 16 is ignored");
@@ -168,9 +226,22 @@ class TerminalEmulatorTest {
         emulator.writeOut("\u001b[?25l\u001b[?1002;1006h");
         assertFalse(terminal.getCursorBlink());
         assertEquals(TerminalEmulator.MouseMode.DRAG, emulator.mouseMode());
-        assertTrue(emulator.sgrMouse());
+        assertEquals(TerminalEmulator.MouseEncoding.SGR, emulator.mouseEncoding());
         emulator.writeOut("\u001b[?1002l");
         assertEquals(TerminalEmulator.MouseMode.NONE, emulator.mouseMode());
+    }
+
+    @Test
+    void sgr_pixels_mouse_mode() {
+        emulator.writeOut("\u001b[?1002;1006;1016h");
+        assertEquals(TerminalEmulator.MouseEncoding.SGR_PIXELS, emulator.mouseEncoding(), "the last encoding wins");
+        assertEquals("\u001b[?1002h\u001b[?1016h", emulator.modes());
+        emulator.writeOut("\u001b[?1006l");
+        assertEquals(TerminalEmulator.MouseEncoding.SGR_PIXELS, emulator.mouseEncoding(), "resetting another one");
+        emulator.writeOut("\u001b[?1016l");
+        assertEquals(TerminalEmulator.MouseEncoding.X10, emulator.mouseEncoding());
+        emulator.writeOut("\u001b[?1016h\u001bc");
+        assertEquals(TerminalEmulator.MouseEncoding.X10, emulator.mouseEncoding(), "a reset");
     }
 
     @Test
@@ -290,5 +361,74 @@ class TerminalEmulatorTest {
     void unknown_osc_sequences_are_swallowed() {
         emulator.writeOut("a\u001b]0;window title\u0007b\u001b]52;c;Zm9v\u001b\\c");
         assertEquals("abc       ", line(0));
+    }
+
+    // ── Scrollback ───────────────────────────────────────────────────────────────
+
+    private static String text(TerminalEmulator.Line line) {
+        return line.text();
+    }
+
+    @Test
+    void no_scrollback_by_default() {
+        emulator.writeOut("a\nb\nc\nd\n");
+        assertEquals(0, emulator.scrollbackSize());
+        assertEquals(0, emulator.scrolledOff());
+    }
+
+    @Test
+    void rows_that_scroll_off_the_top_are_kept_with_their_colours() {
+        emulator.setScrollbackLimit(3);
+        emulator.writeOut("\u001b[31ma\u001b[0m\nb\nc");
+        assertEquals(0, emulator.scrollbackSize(), "nothing scrolled yet");
+        emulator.writeOut("\nd");
+        var kept = emulator.scrollback();
+        assertEquals(1, kept.size());
+        assertEquals("a         ", kept.get(0).text());
+        assertEquals("e000000000", kept.get(0).textColour(), "the colours are kept");
+        assertEquals("ffffffffff", kept.get(0).backgroundColour());
+
+        emulator.writeOut("\n0123456789xy\ne\nf"); // wrapping scrolls too
+        assertEquals(List.of("c         ", "d         ", "0123456789"),
+            emulator.scrollback().stream().map(TerminalEmulatorTest::text).toList(), "at most the limit, oldest first");
+        assertEquals(5, emulator.scrolledOff(), "counts the dropped rows too");
+
+        emulator.setScrollbackLimit(1);
+        assertEquals(List.of("0123456789"), emulator.scrollback().stream().map(TerminalEmulatorTest::text).toList());
+    }
+
+    @Test
+    void erase_saved_lines_empties_the_scrollback_only() {
+        emulator.setScrollbackLimit(10);
+        emulator.writeOut("a\nb\nc\nd");
+        assertEquals(1, emulator.scrollbackSize());
+        emulator.writeOut("\u001b[3J");
+        assertEquals(0, emulator.scrollbackSize());
+        assertEquals("d         ", line(2), "the screen stays");
+
+        emulator.writeOut("\ne\u001bc");
+        assertEquals(0, emulator.scrollbackSize(), "ESC c empties it too");
+    }
+
+    @Test
+    void the_alternate_screen_keeps_no_scrollback() {
+        emulator.setScrollbackLimit(10);
+        emulator.writeOut("\u001b[?1049h1\n2\n3\n4\n5");
+        assertEquals(0, emulator.scrollbackSize());
+        emulator.writeOut("\u001b[?1049l\n\n\n");
+        assertEquals(1, emulator.scrollbackSize(), "the normal screen keeps its own again");
+    }
+
+    @Test
+    void alternate_scroll_mode() {
+        assertTrue(emulator.alternateScroll(), "on by default");
+        assertEquals("", emulator.modes());
+        emulator.writeOut("\u001b[?1007l");
+        assertFalse(emulator.alternateScroll());
+        assertEquals("\u001b[?1007l", emulator.modes(), "given back to a continued program");
+        emulator.writeOut("\u001b[?1007h");
+        assertTrue(emulator.alternateScroll());
+        emulator.writeOut("\u001b[?1007l\u001bc");
+        assertTrue(emulator.alternateScroll(), "ESC c switches it on again");
     }
 }

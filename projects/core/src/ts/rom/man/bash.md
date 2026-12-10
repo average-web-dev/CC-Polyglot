@@ -42,6 +42,15 @@ wait for a stopped job (status 148).
 Not supported yet: `if` / `for` / `while`, functions, `$(…)`, here documents, and multi-line input at the prompt.
 A command line run by `child_process.exec` ends only when the jobs it started in the background have ended.
 
+## History
+
+Up and Down browse the commands typed before; `history` lists them. Each command is added to `$HISTFILE` (default
+`~/.bash_history`; empty: none) as soon as it is entered, so the history survives a reboot, and shells on other
+consoles add to the same file without overwriting each other's lines: a shell sees the others' commands when it
+starts, or after `history -r`. As with Bash's `HISTCONTROL=ignoreboth`, a command starting with a space and the same
+command twice in a row are left out. `history -c` forgets the shell's history, `history -w` replaces the file with it
+(`history -cw` empties both).
+
 ## Builtins
 
 `cd`, `pwd`, `exit`, `export`, `unset`, `alias`, `unalias`, `history`, `source` (`.`), `type`, `help`, `jobs`,
@@ -49,5 +58,7 @@ A command line run by `child_process.exec` ends only when the jobs it started in
 
 ## Settings
 
-`bash.aliases` (the aliases `alias` saves), `bash.autocompleteHidden` (complete names starting with a dot) and
-`motd.enabled` (the tip when a console starts): see `config list`.
+`bash.aliases` (the aliases `alias` saves), `bash.autocompleteHidden` (complete names starting with a dot),
+`bash.historySize` (how many commands a shell remembers, default 500), `bash.historyFileSize` (how many the history
+file keeps, cut back once it is 25 % over, default 500) and `motd.enabled` (the tip when a console starts): see
+`config list`.

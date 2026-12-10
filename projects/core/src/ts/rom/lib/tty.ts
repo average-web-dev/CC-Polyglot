@@ -22,7 +22,6 @@
 // reading a TTY stays alive (as in Node).
 
 import events from 'internal/events';
-import loop from 'internal/loop';
 import pty from 'internal/pty';
 import { Color } from '/rom/lib/color';
 import { CSI } from '/rom/lib/internal/csi';
@@ -121,6 +120,9 @@ export class WriteStream implements TtyWriteStream {
     get columns(): number { return this.#tty.getSize().columns; }
     get rows(): number { return this.#tty.getSize().rows; }
 
+    /** @internal The native TTY (a child process on GraalJS gets it handed over). */
+    get nativeTty(): TtyHandle { return this.#tty; }
+
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') { callback = encoding; encoding = undefined; }
         let data = validateChunk(chunk);
@@ -165,6 +167,12 @@ export class WriteStream implements TtyWriteStream {
         let rgb = this.#tty.getPaletteColor(index);
         return rgb === undefined ? undefined : Color.from(rgb);
     }
+
+    /** CC extension: whether the device showing this TTY has a display to draw on directly (openFramebuffer()). */
+    hasFramebuffer(): boolean { return this.#tty.hasFramebuffer(); }
+
+    /** CC extension: take the display of the device showing this TTY for direct drawing (#91). */
+    openFramebuffer(): Framebuffer { return this.#tty.openFramebuffer(); }
 
     on(event: string, listener: Listener): this {
         if (event === RESIZE) this.#addResize(listener, false); else this.#local.add(event, listener);
@@ -277,8 +285,15 @@ export class ReadStream extends PipeReadStream {
 
     get isRaw(): boolean { return this.#tty.isRaw(); }
 
+    /** @internal The native TTY whose input this reads, or null when it reads another pipe. */
+    get nativeTty(): TtyHandle | null { return this.#ownPipe ? this.#tty : null; }
+
     protected override decodeData(data: string): string {
         return toLegacy(data);
+    }
+
+    override isMousePixels(): boolean {
+        return this.#tty.isMousePixels();
     }
 
     setRawMode(mode: boolean): this {
@@ -382,6 +397,12 @@ export class TTY {
 
     /** The cursor column of the device showing this TTY (0 at the start of a line), or undefined for a virtual one. */
     cursorColumn(): number | undefined { return this.handle.getCursorColumn(); }
+
+    /** Whether the device showing this TTY has a display to draw on directly (a screen console, a monitor). */
+    hasFramebuffer(): boolean { return this.handle.hasFramebuffer(); }
+
+    /** Take the display of the device showing this TTY for direct drawing (#91); see Framebuffer. */
+    openFramebuffer(): Framebuffer { return this.handle.openFramebuffer(); }
 }
 
 /**

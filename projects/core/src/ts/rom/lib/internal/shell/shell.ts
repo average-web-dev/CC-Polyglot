@@ -13,11 +13,11 @@
 
 import fs from 'fs';
 import env from 'env';
+import type { PersistentHistory } from '/rom/lib/internal/history';
 import system from 'system';
 import * as tty from '/rom/lib/internal/tty';
 import { createPipe, fileInput, FileWriteStream, PipeReadStream, PipeWriteStream } from '/rom/lib/internal/stream';
 import { resolveProgram } from '/rom/lib/internal/path';
-import { unwrap } from 'async';
 import { commandLines, parse, plainText, SyntaxError, type AndOr, type ListItem, type Pipeline, type Redirect, type SimpleCommand, type Word } from '/rom/lib/internal/shell/syntax';
 import { expandAssignment, expandWord } from '/rom/lib/internal/shell/expand';
 import { builtins, type Io } from '/rom/lib/internal/shell/builtins';
@@ -68,10 +68,8 @@ export class Shell {
     exitRequested = false;
     /** Interrupts a blocking builtin (`wait`) on Ctrl+C. */
     interruptWait: (() => void) | null = null;
-    /** The lines typed so far (bash fills it from its readline history). */
-    history: () => string[] = () => [];
-    /** `history -c`. */
-    clearHistory: () => void = () => {};
+    /** The interactive shell's history (its readline's, kept in $HISTFILE); null in a script. */
+    history: PersistentHistory | null = null;
     #aliases: () => Record<string, string>;
     #depth = 0;
 
@@ -233,13 +231,17 @@ export class Shell {
                 let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),
-                    background,
+                    // Otherwise inherited: the programs of a background subshell stay in the background.
+                    ...(background ? { background: true } : {}),
                 });
                 if (pgid === undefined) pgid = job.pgid;
                 stages.push({ kind: 'job', job, resolved, args, opened });
             }
         } catch (error: unknown) {
-            for (let stage of stages) closeAll(stage.opened);
+            for (let stage of stages) {
+                closeAll(stage.opened);
+                if (stage.kind === 'job') tty.discardJob(stage.job);
+            }
             throw error;
         }
 
@@ -247,9 +249,17 @@ export class Shell {
         for (let stage of stages) if (stage.kind === 'job') jobs.push(stage.job);
         let terminal = self.tty;
         if (!background && this.interactive && pgid !== undefined && terminal !== null) tty.setForeground(terminal, pgid);
-        for (let stage of stages) {
+        for (let [index, stage] of stages.entries()) {
             if (stage.kind !== 'job') continue;
-            tty.start(stage.job, stage.resolved, stage.args);
+            try {
+                tty.start(stage.job, stage.resolved, stage.args);
+            } catch (error: unknown) {
+                for (let rest of stages.slice(index)) {
+                    closeAll(rest.opened);
+                    if (rest.kind === 'job') tty.discardJob(rest.job);
+                }
+                throw error;
+            }
             let { job, opened } = stage;
             for (let output of opened) {
                 if (output instanceof PipeWriteStream) output.onBrokenPipe = () => tty.kill(job, 'SIGPIPE');
@@ -364,7 +374,7 @@ export class Shell {
         try {
             return builtin.run(outcome.args as never, io, this, inPipeline);
         } catch (error: unknown) {
-            if (tty.exitCodeOf(error) !== undefined || tty.signalOf(error) !== undefined) throw error;
+            if (tty.exitCodeOf(error) !== undefined) throw error;
             io.err(`bash: ${name}: ${(error as Error)?.message ?? error}\n`);
             return 1;
         }
@@ -488,11 +498,9 @@ export class Shell {
                 continue;
             }
             while (!interrupted && this.stateOf(entry) === 'running') {
-                let live = entry.jobs.filter((job) => job.result === undefined);
-                unwrap(new Promise<void>((resolve) => {
-                    this.interruptWait = () => { interrupted = true; resolve(); };
-                    for (let job of live) job.watchers.push(resolve);
-                }));
+                // Ctrl+C (the shell's SIGINT listener, which runs while the shell waits) ends the wait.
+                this.interruptWait = () => { interrupted = true; };
+                tty.waitOnce();
                 this.interruptWait = null;
             }
             if (interrupted) return signalExitCode(system.Signal.SIGINT);

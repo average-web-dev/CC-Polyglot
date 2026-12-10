@@ -10,6 +10,7 @@ import dev.averagewebdev.ccrhino.api.media.IMedia;
 import dev.averagewebdev.ccrhino.api.network.wired.WiredElement;
 import dev.averagewebdev.ccrhino.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccrhino.impl.Services;
+import dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccrhino.shared.config.ConfigFile;
 import dev.averagewebdev.ccrhino.shared.network.container.ContainerData;
 import dev.averagewebdev.ccrhino.shared.util.InventoryUtil;
@@ -48,6 +49,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -361,4 +363,22 @@ public interface PlatformHelper {
      */
     @Nullable
     IMedia getMedia(ItemStack stack);
+
+    /**
+     * Get the device ids stored with a block entity (a data attachment, see
+     * {@link dev.averagewebdev.ccrhino.shared.computer.core.DeviceIds}).
+     *
+     * @param entity The block entity, ours or another mod's.
+     * @return The ids by device type, or {@code null} if none are stored.
+     */
+    @Nullable
+    Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity);
+
+    /**
+     * Store device ids with a block entity, marking it as changed.
+     *
+     * @param entity The block entity.
+     * @param ids    The ids by device type, or {@code null} to remove them.
+     */
+    void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids);
 }

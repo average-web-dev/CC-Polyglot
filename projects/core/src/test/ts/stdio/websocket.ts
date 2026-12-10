@@ -7,12 +7,9 @@
 // 1, 2, 3 and `close` with a close frame (4001, "bye"). Run by WebGlobalsHttpTest.
 
 import * as prelude from './prelude';
-import asyncMod from 'async';
 import tp from 'timers/promises';
 
 const eq = prelude.eq, throws = prelude.throws;
-
-function wait<T>(promise: Promise<T>): T { return asyncMod.unwrap(promise) as T; }
 
 const { port } = require('/server.js') as { port: number };
 const url = 'ws://127.0.0.1:' + port + '/ws';
@@ -56,12 +53,12 @@ eq(Object.prototype.toString.call(socket), '[object WebSocket]');
 let order: string[] = [];
 socket.onopen = function (event) { order.push('onopen:' + event.type + ':' + (event.target === socket)); };
 socket.addEventListener('open', function () { order.push('listener'); });
-wait(next(socket, 'open'));
+await next(socket, 'open');
 eq(socket.readyState, WebSocket.OPEN);
 eq(order.join(), 'onopen:open:true,listener', 'the handler property keeps its place among the listeners');
 
 socket.send('hello');
-let message = wait(next<MessageEvent>(socket, 'message'));
+let message = (await next<MessageEvent>(socket, 'message'));
 eq(message.data, 'HELLO');
 eq(message instanceof MessageEvent, true);
 eq(message.origin, '');
@@ -69,23 +66,23 @@ eq(message.target, socket);
 
 let viaProperty = new Promise<string>(function (resolve) { socket.onmessage = function (event) { resolve(event.data as string); }; });
 socket.send('again');
-eq(wait(viaProperty), 'AGAIN', 'onmessage');
+eq((await viaProperty), 'AGAIN', 'onmessage');
 socket.onmessage = null;
 eq(socket.onmessage, null);
 
 // binary: ArrayBuffers in, ArrayBuffers out
 socket.send(new Uint8Array([9, 8, 7]));
-let binary = wait(next<MessageEvent>(socket, 'message'));
+let binary = (await next<MessageEvent>(socket, 'message'));
 eq(binary.data instanceof ArrayBuffer, true);
 eq(bytesOf(binary.data), '9,8,7');
 socket.send(new Uint8Array([1, 2, 3, 4, 5]).subarray(1, 4));
-eq(bytesOf(wait(next<MessageEvent>(socket, 'message')).data), '2,3,4', 'a view sends only what it covers');
+eq(bytesOf((await next<MessageEvent>(socket, 'message')).data), '2,3,4', 'a view sends only what it covers');
 socket.send(new Uint16Array([0x0201]).buffer);
-eq(bytesOf(wait(next<MessageEvent>(socket, 'message')).data), '1,2');
+eq(bytesOf((await next<MessageEvent>(socket, 'message')).data), '1,2');
 socket.send('binary');
-eq(bytesOf(wait(next<MessageEvent>(socket, 'message')).data), '1,2,3', 'a binary frame from the server');
+eq(bytesOf((await next<MessageEvent>(socket, 'message')).data), '1,2,3', 'a binary frame from the server');
 socket.send('héllo €');
-eq(wait(next<MessageEvent>(socket, 'message')).data, 'HÉLLO €');
+eq((await next<MessageEvent>(socket, 'message')).data, 'HÉLLO €');
 
 // messages in a burst arrive in order
 let received: string[] = [];
@@ -99,14 +96,14 @@ let burst = new Promise<void>(function (resolve) {
     });
 });
 for (let i = 1; i <= 5; i++) socket.send('m' + i);
-wait(burst);
+await burst;
 eq(received.join(), 'M1,M2,M3,M4,M5');
 
 // a client close
 let closing = next<CloseEvent>(socket, 'close');
 socket.close(1000, 'done');
 eq(socket.readyState, WebSocket.CLOSING);
-let closed = wait(closing);
+let closed = (await closing);
 eq(closed instanceof CloseEvent, true);
 eq(closed.code, 1000);
 eq(closed.reason, 'done');
@@ -119,38 +116,38 @@ socket.close();
 let other = new WebSocket(url);
 eq((throws(function () { other.close(1001); }) as any).name, 'InvalidAccessError', 'only 1000 and 3000-4999');
 eq((throws(function () { other.close(1000, 'x'.repeat(124)); }) as any).name, 'SyntaxError', 'reason: at most 123 bytes');
-wait(next(other, 'open'));
+await next(other, 'open');
 let plainClose = next<CloseEvent>(other, 'close');
 other.close();
-let plain = wait(plainClose);
+let plain = (await plainClose);
 eq(plain.code, 1005, 'no status given');
 eq(plain.reason, '');
 
 // the server closes
 socket = new WebSocket(url);
-wait(next(socket, 'open'));
+await next(socket, 'open');
 let serverClose = next<CloseEvent>(socket, 'close');
 socket.send('close');
-let byServer = wait(serverClose);
+let byServer = (await serverClose);
 eq(byServer.code, 4001);
 eq(byServer.reason, 'bye');
 eq(byServer.wasClean, true);
 eq(socket.readyState, WebSocket.CLOSED);
 
 // ── failing connections: error, then close with 1006 ──
-function failure(address: string): string {
+async function failure(address: string): Promise<string> {
     let failing = new WebSocket(address);
     let events: string[] = [];
     failing.onerror = function (event) { events.push('error:' + event.type); };
     let done = new Promise<void>(function (resolve) {
         failing.onclose = function (event) { events.push('close:' + event.code + ':' + event.wasClean); resolve(); };
     });
-    wait(done);
+    await done;
     eq(failing.readyState, WebSocket.CLOSED);
     return events.join();
 }
-eq(failure('ws://127.0.0.1:1/'), 'error:error,close:1006:false', 'connection refused');
-eq(failure('ws://127.0.0.1:' + port + '/not-a-socket'), 'error:error,close:1006:false', 'the handshake is refused');
+eq((await failure('ws://127.0.0.1:1/')), 'error:error,close:1006:false', 'connection refused');
+eq((await failure('ws://127.0.0.1:' + port + '/not-a-socket')), 'error:error,close:1006:false', 'the handshake is refused');
 
 // close() while connecting fails the connection
 let abandoned = new WebSocket(url);
@@ -160,18 +157,18 @@ abandoned.addEventListener('error', function () { abandonedEvents.push('error');
 let abandonedClose = next<CloseEvent>(abandoned, 'close');
 abandoned.close();
 eq(abandoned.readyState, WebSocket.CLOSING);
-eq(wait(abandonedClose).code, 1006);
-wait(tp.setTimeout(200));
+eq((await abandonedClose).code, 1006);
+await tp.setTimeout(200);
 eq(abandonedEvents.join(), 'error', 'it never opens');
 
 // ── several sockets at once keep their messages apart ──
 let sockets = [new WebSocket(url), new WebSocket(url), new WebSocket(url)];
-wait(Promise.all(sockets.map((s) => next(s, 'open'))));
+await Promise.all(sockets.map((s) => next(s, 'open')));
 let replies = sockets.map((s) => next<MessageEvent>(s, 'message'));
 sockets.forEach((s, i) => s.send('socket' + i));
-eq(wait(Promise.all(replies)).map((e) => e.data).join(), 'SOCKET0,SOCKET1,SOCKET2');
+eq((await Promise.all(replies)).map((e) => e.data).join(), 'SOCKET0,SOCKET1,SOCKET2');
 for (let s of sockets) s.close();
-wait(Promise.all(sockets.map((s) => next(s, 'close'))));
+await Promise.all(sockets.map((s) => next(s, 'close')));
 
 // ── the events are plain DOM events ──
 let ev = new MessageEvent('message', { data: 'd', origin: 'o' });

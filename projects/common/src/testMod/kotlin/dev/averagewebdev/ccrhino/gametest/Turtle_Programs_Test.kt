@@ -191,6 +191,29 @@ class Turtle_Programs_Test {
         }
     }
 
+    /**
+     * `stripmine --length 4 --tunnels 2`, killed in the middle and resumed: two tunnels (the second two to the right and
+     * two up), the iron beside the first and the vein behind it in the chest, the dirt from its path thrown away.
+     */
+    @GameTest(timeoutTicks = LONG * 3)
+    fun Stripmine(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            helper.assertBlockPresent(turtle, at(6, 2, 1))
+            for (z in 2..5) {
+                helper.assertBlockPresent(Blocks.AIR, at(6, 2, z))
+                helper.assertBlockPresent(Blocks.AIR, at(4, 4, z))
+                helper.assertBlockPresent(Blocks.STONE, at(5, 3, z))
+            }
+            helper.assertBlockPresent(Blocks.STONE, at(6, 2, 6))
+            for (ore in listOf(at(7, 2, 3), at(5, 2, 4), at(5, 1, 4))) helper.assertBlockPresent(Blocks.AIR, ore)
+            val chest = helper.getContainerAt(at(6, 2, 0))
+            assertEquals(3, count(chest, Items.RAW_IRON), "The iron is in the chest")
+            assertEquals(0, count(chest, Items.COBBLESTONE), "No junk in the chest")
+            assertEquals(0, count(chest, Items.DIRT), "No junk in the chest")
+        }
+    }
+
     private fun count(container: Container, item: net.minecraft.world.item.Item) =
         (0 until container.containerSize).map { container.getItem(it) }.filter { it.`is`(item) }.sumOf { it.count }
 }
