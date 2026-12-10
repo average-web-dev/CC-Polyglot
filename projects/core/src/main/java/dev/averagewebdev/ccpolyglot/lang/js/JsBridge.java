@@ -4,20 +4,19 @@
 
 package dev.averagewebdev.ccpolyglot.lang.js;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Callable;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectProperties;
+import dev.averagewebdev.ccpolyglot.core.methods.ValueArguments;
 import org.graalvm.polyglot.Value;
 import org.graalvm.polyglot.proxy.ProxyArray;
 import org.graalvm.polyglot.proxy.ProxyExecutable;
@@ -25,18 +24,20 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The host bridge of one GraalJS process: native modules and Java objects with script methods become plain JS objects
  * whose functions are JS arrow functions around a {@link HostCall} (made by {@code runtime.js}'s {@code makeObject}), so
  * no {@link ProxyExecutable} or host object ever reaches a script.
  * <p>
- * A call runs the {@link ApiMethod} on the process's thread. A {@link MethodResult} with a destination parks the
+ * A call converts its arguments to {@link ScriptValue}s at once ({@link JsValues}, by the rule of each parameter:
+ * {@link dev.averagewebdev.ccpolyglot.api.scripting.Cloned} ones as structured clones) and runs the {@link ApiMethod}
+ * over them ({@link ValueArguments}) on the process's thread. A {@link MethodResult} with a destination parks the
  * thread until the machine routes the event ({@link HostProcess#park}); in the {@code /promises} flavour it returns
  * a promise instead, settled by a task of the process's loop. Failures are mapped once, by {@link NativeError#of}; the
  * bridge only turns the {@link ScriptError} into a JS error ({@link #errorValue}). GraalJS's own exceptions (an interrupt, a cancel, a JS error
@@ -99,7 +100,7 @@ final class JsBridge {
         } else {
             if (!JsRuntime.KERNEL_MODULE.equals(base)) return null;
             var methods = GraalKernelModule.build(machine, process);
-            module = object(methods, base, promises);
+            module = object(methods, GraalKernelModule.CLONED, base, promises);
         }
         modules.put(name, module);
         return module;
@@ -123,7 +124,7 @@ final class JsBridge {
 
     /** A JS function around a function returned from Java. */
     Value function(IFunction function) {
-        var call = new HostCall(this, (target, context, args) -> function.call(args), function, "function", false, NO_CONTEXT);
+        var call = new HostCall(this, (target, context, args) -> function.call(args), function, "function", false, NO_CONTEXT, Set.of());
         return makeFunction.execute("function", call);
     }
 
@@ -154,8 +155,9 @@ final class JsBridge {
             var name = e.getKey();
             var entry = e.getValue();
             names.add(name);
+            var info = entry.info();
             calls.add(new HostCall(this, entry.method(), entry.target(), module == null ? name : module + "." + name, promises,
-                process.machine.context()));
+                process.machine.context(), info == null ? Set.of() : info.cloned()));
         }
 
         Value props = null;
@@ -166,12 +168,13 @@ final class JsBridge {
     }
 
     /** A JS object of engine functions (the GraalJS engine's own modules, e.g. {@code internal/kernel}). */
-    private Value object(Map<String, ApiMethod> methods, String module, boolean promises) {
+    private Value object(Map<String, ApiMethod> methods, Map<String, Set<Integer>> cloned, String module, boolean promises) {
         var names = new ArrayList<Object>();
         var calls = new ArrayList<Object>();
         for (var e : methods.entrySet()) {
             names.add(e.getKey());
-            calls.add(new HostCall(this, e.getValue(), methods, module + "." + e.getKey(), promises, process.machine.context()));
+            calls.add(new HostCall(this, e.getValue(), methods, module + "." + e.getKey(), promises, process.machine.context(),
+                cloned.getOrDefault(e.getKey(), Set.of())));
         }
         return makeObject.execute(ProxyArray.fromList(names), ProxyArray.fromList(calls), null, -1);
     }
@@ -197,7 +200,7 @@ final class JsBridge {
     /** A host function: an {@link ApiMethod} on its target. Only ever reachable through a JS wrapper function. */
     record HostCall(
         JsBridge bridge, ApiMethod method, Object target, String name, boolean promises,
-        dev.averagewebdev.ccpolyglot.api.scripting.IContext context
+        dev.averagewebdev.ccpolyglot.api.scripting.IContext context, Set<Integer> cloned
     ) implements ProxyExecutable {
         @Override
         public Object execute(Value... arguments) {
@@ -222,7 +225,7 @@ final class JsBridge {
 
     private Object callBlocking(HostCall call, Value[] arguments) {
         try {
-            var result = call.method().apply(call.target(), call.context(), new GraalArguments(this, arguments));
+            var result = call.method().apply(call.target(), call.context(), arguments(call, arguments));
             if (result.getDestination() == null) return values.toJsResult(result.getResult(), false);
             return values.toJsResult(process.park(result, call.name()), false);
         } catch (Throwable e) {
@@ -234,7 +237,7 @@ final class JsBridge {
 
     private Object callPromise(HostCall call, Value[] arguments) {
         try {
-            var result = call.method().apply(call.target(), call.context(), new GraalArguments(this, arguments));
+            var result = call.method().apply(call.target(), call.context(), arguments(call, arguments));
             if (result.getDestination() == null) return resolved.execute(values.toJsResult(result.getResult(), true));
             var id = process.parkPromise(result);
             pendingCalls.put(id, new PendingCall(call.name(), arguments));
@@ -246,13 +249,36 @@ final class JsBridge {
         }
     }
 
+    /** Convert the arguments of {@code call} (Phase 19.4: eagerly, on this thread). */
+    private ValueArguments arguments(HostCall call, Value[] arguments) throws ScriptException {
+        var converted = new ScriptValue[arguments.length];
+        var types = new String[arguments.length];
+        var cloned = call.cloned();
+        for (var i = 0; i < arguments.length; i++) {
+            var argument = arguments[i];
+            var value = converted[i] = values.toValue(argument, cloned.contains(i) ? JsValues.Mode.CLONE : JsValues.Mode.ARGUMENT);
+            types[i] = values.typeName(argument, value);
+        }
+        return new ValueArguments(converted, types, this::callback);
+    }
+
+    private @Nullable ScriptCallback<Object> callback(Callable function) {
+        return function.target() instanceof JsValues.Function guest ? new JsCallback(this, guest.value()) : null;
+    }
+
     /**
      * The JS value a settled promise operation hands its promise: its result, or the error, worded (for an argument
      * error) from the call that started it.
      */
     Value settled(int id, @Nullable ScriptException error, @Nullable Object @Nullable [] result) {
         var call = pendingCalls.remove(id);
-        if (error == null) return values.toJsResult(result, true);
+        if (error == null) {
+            try {
+                return values.toJsResult(result, true);
+            } catch (ScriptException e) {
+                error = e;
+            }
+        }
         var scriptError = NativeError.of(error);
         return call == null ? errorValue(scriptError) : errorValue(scriptError, call.name(), call.arguments());
     }
@@ -333,112 +359,5 @@ final class JsBridge {
     /** The process this bridge belongs to. */
     HostProcess process() {
         return process;
-    }
-
-    /**
-     * The arguments of a host call. They are JS values of the process's context, which only its own thread may touch:
-     * {@link #escapes()} (called before a main-thread task is issued) converts them all to Java at once. Converted
-     * arguments are kept, so choosing an overload and reading the argument convert it once.
-     */
-    static final class GraalArguments implements IArguments {
-        private static final Object UNSET = new Object();
-
-        private final JsBridge bridge;
-        private final JsValues values;
-        private final Value[] arguments;
-        private final int offset;
-        private @Nullable Object @Nullable [] escaped;
-        private String @Nullable [] types;
-        private @Nullable Object @Nullable [] converted;
-
-        GraalArguments(JsBridge bridge, Value[] arguments) {
-            this(bridge, arguments, 0, null, null);
-        }
-
-        private GraalArguments(JsBridge bridge, Value[] arguments, int offset, @Nullable Object @Nullable [] escaped, String @Nullable [] types) {
-            this.bridge = bridge;
-            this.values = bridge.values;
-            this.arguments = arguments;
-            this.offset = offset;
-            this.escaped = escaped;
-            this.types = types;
-        }
-
-        @Override
-        public int count() {
-            return arguments.length - offset;
-        }
-
-        @Override
-        public @Nullable Object get(int index) throws ScriptException {
-            if (index < 0 || index >= count()) return null;
-            var escaped = this.escaped;
-            return escaped != null ? escaped[offset + index] : convert(offset + index);
-        }
-
-        private @Nullable Object convert(int absolute) throws ScriptException {
-            var converted = this.converted;
-            if (converted == null) {
-                converted = this.converted = new Object[arguments.length];
-                Arrays.fill(converted, UNSET);
-            }
-            var value = converted[absolute];
-            if (value == UNSET) value = converted[absolute] = values.toJava(arguments[absolute]);
-            return value;
-        }
-
-        @Override
-        public ScriptValue.Type typeOf(int index) throws ScriptException {
-            var value = get(index);
-            return value instanceof JsValues.Function ? ScriptValue.Type.FUNCTION : ScriptValue.typeOf(value);
-        }
-
-        @Override
-        public ScriptValue getValue(int index) throws ScriptException {
-            if (index < 0 || index >= count()) return Absent.INSTANCE;
-            var escaped = this.escaped;
-            return escaped != null ? ScriptValue.from(escaped[offset + index])
-                : values.toValue(arguments[offset + index], JsValues.Mode.ARGUMENT);
-        }
-
-        @Override
-        public ScriptCallback<Object> getCallback(int index) throws ScriptException {
-            if (!(get(index) instanceof JsValues.Function function)) throw ScriptValues.badArgumentOf(this, index, "function");
-            return new JsCallback(bridge, function.value());
-        }
-
-        /** The unconverted JS value of an argument ({@code null} if missing). */
-        @Nullable Value raw(int index) {
-            if (escaped != null) throw new IllegalStateException("Arguments escaped: their JS values are gone");
-            return index < 0 || index >= count() ? null : arguments[offset + index];
-        }
-
-        @Override
-        public String getType(int index) {
-            if (index < 0 || index >= count()) return "undefined";
-            var types = this.types;
-            return types != null ? types[offset + index] : values.typeOf(arguments[offset + index]);
-        }
-
-        @Override
-        public IArguments drop(int count) {
-            if (count < 0) throw new IllegalArgumentException("count cannot be negative");
-            return count == 0 ? this : new GraalArguments(bridge, arguments, offset + count, escaped, types);
-        }
-
-        @Override
-        public void escapes() throws ScriptException {
-            if (escaped != null) return;
-            var converted = new Object[arguments.length];
-            var names = new String[arguments.length];
-            for (var i = 0; i < arguments.length; i++) {
-                var value = convert(i);
-                // A function cannot be called from another thread: it is dropped, as an unsupported value.
-                converted[i] = value instanceof JsValues.Function ? null : value;
-                names[i] = values.typeOf(arguments[i]);
-            }
-            escaped = converted;
-            types = names;
-        }
     }
 }

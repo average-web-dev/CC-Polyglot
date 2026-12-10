@@ -625,6 +625,21 @@ class GraalJSProcessTest {
     }
 
     @Test
+    void messages_carry_native_handles() throws Exception {
+        mount.addFile("child.js", "process.stdout.write('via message');");
+        boot(SPAWN + """
+            kernel.send(kernel.pid(), { out: require('test').sink(), zero: -0 });
+            const { data } = kernel.tryReceive();
+            probe.record('negative zero: ' + Object.is(data.zero, -0));
+            try { kernel.send(kernel.pid(), { f() {} }); } catch (e) { probe.record(e.name); }
+            run('/child.js', { stdout: data.out });
+            """);
+        run(1);
+        assertEquals(List.of("negative zero: true", "DataCloneError", "exit 0"), rec.values);
+        assertEquals(List.of("via message"), output);
+    }
+
+    @Test
     void modules_are_loaded_from_the_file_system() throws Exception {
         mount.addFile("lib/greet.js", "exports.greet = name => 'hi ' + name + ' from ' + __filename;");
         mount.addFile("child.js", "require('probe').record(require('./lib/greet').greet('x'));");

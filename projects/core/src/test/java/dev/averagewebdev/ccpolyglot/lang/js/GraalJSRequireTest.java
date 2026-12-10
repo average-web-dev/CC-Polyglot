@@ -57,7 +57,7 @@ class GraalJSRequireTest {
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "require of a filesystem module should succeed: " + result.getMessage());
-            // 42 is a JS number; JsValues.toJava normalises integral doubles to Long.
+            // 42 is a JS number: an integral number arrives as an Int, so as a Long.
             assertEquals(List.of(42L, "hi"), rec.values);
         } finally {
             machine.close();

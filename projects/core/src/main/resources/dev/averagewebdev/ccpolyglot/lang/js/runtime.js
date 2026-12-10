@@ -190,8 +190,9 @@
         return bytes;
     }
 
-    // The kinds JsValues converts: 0 nothing, 1 boolean, 2 number, 3 string, 4 array, 6 function, 7 object, 8 a
-    // value that cannot be converted (symbol, bigint). Binary data is recognised in Java (its interop buffer).
+    // The kinds JsValues converts: 0 nothing, 1 boolean, 2 number, 3 string, 4 array, 5 a typed array or DataView,
+    // 6 function, 7 object, 8 a value that cannot be converted (symbol, bigint), 9 a native object (makeObject with a
+    // handle). Binary data is recognised in Java (its interop buffer).
     /** [buffer, byteOffset, byteLength] of a typed array or DataView. */
     function viewOf(value) {
         return apply(typedArrayTag, value, []) !== undefined
@@ -206,7 +207,7 @@
             case 'number': return 2;
             case 'string': return 3;
             case 'function': return 6;
-            case 'object': return isArray(value) ? 4 : isView(value) ? 5 : 7;
+            case 'object': return isArray(value) ? 4 : isView(value) ? 5 : apply(weakMapHas, handles, [value]) ? 9 : 7;
             default: return 8;
         }
     }

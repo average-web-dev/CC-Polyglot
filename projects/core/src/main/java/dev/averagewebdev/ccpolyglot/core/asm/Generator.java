@@ -174,6 +174,31 @@ final class Generator<T> {
         return instanceCandidates.getUnchecked(method);
     }
 
+    /**
+     * The script argument positions of {@code method}'s {@link Cloned} parameters.
+     *
+     * @param generic Whether its first parameter is the target of a generic method.
+     */
+    Set<Integer> clonedArguments(Method method, boolean generic) {
+        var parameters = method.getParameters();
+        var cloned = new HashSet<Integer>();
+        var argument = 0;
+        for (var i = generic ? 1 : 0; i < parameters.length; i++) {
+            var parameter = parameters[i];
+            var type = parameter.getType();
+            if (type == IArguments.class || context.contains(type)) continue;
+            if (parameter.isAnnotationPresent(Cloned.class)) {
+                if (type != ScriptValue.class) {
+                    LOG.error("@Cloned parameter {} of {}.{} is no ScriptValue: ignored.", parameter.getName(), method.getDeclaringClass().getName(), method.getName());
+                } else {
+                    cloned.add(argument);
+                }
+            }
+            argument++;
+        }
+        return cloned;
+    }
+
     Optional<Candidate> getGenericCandidate(GenericMethod method) {
         return genericCandidates.getUnchecked(method);
     }

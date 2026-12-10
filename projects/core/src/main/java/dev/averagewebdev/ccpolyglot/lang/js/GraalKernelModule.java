@@ -17,7 +17,9 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.KernelProcess;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
-import org.graalvm.polyglot.Value;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +42,9 @@ import java.util.Set;
  */
 final class GraalKernelModule {
     private static final Logger LOG = LoggerFactory.getLogger(GraalKernelModule.class);
+
+    /** The arguments converted as structured clones ({@link dev.averagewebdev.ccpolyglot.api.scripting.Cloned}). */
+    static final Map<String, Set<Integer>> CLONED = Map.of("send", Set.of(1), "start", Set.of(1));
 
     private GraalKernelModule() {
     }
@@ -73,9 +78,7 @@ final class GraalKernelModule {
             return machine.waitChild(process, Set.copyOf(pipes));
         });
         methods.put("send", (target, context, args) -> {
-            var raw = ((JsBridge.GraalArguments) args).raw(1);
-            var bridge = bridge(process);
-            machine.send(process, args.getInt(0), bridge.values.toValue(raw, JsValues.Mode.CLONE));
+            machine.send(process, args.getInt(0), args.getValue(1));
             return MethodResult.of();
         });
         methods.put("receive", (target, context, args) -> machine.receive(process));
@@ -172,19 +175,13 @@ final class GraalKernelModule {
             return MethodResult.of(signals);
         });
         methods.put("setOutput", (target, context, args) -> {
-            var sink = sink(machine, process, ((JsBridge.GraalArguments) args).raw(0), null);
+            var sink = sink(machine, args.getValue(0), null);
             if (sink == null) throw new ScriptException("setOutput: expected a native stream with write()");
             process.setOutput(sink);
             if (process.isRoot()) machine.setRootOutput(sink);
             return MethodResult.of();
         });
         return methods;
-    }
-
-    private static JsBridge bridge(HostProcess process) throws ScriptException {
-        var bridge = process.guest() instanceof JsGuest js ? js.bridge() : null;
-        if (bridge == null) throw new ScriptException("No runtime");
-        return bridge;
     }
 
     private static ScriptException denied(String operation, String what) {
@@ -244,11 +241,10 @@ final class GraalKernelModule {
         if (!(args.get(1) instanceof Map<?, ?> options)) throw new ScriptException("start: expected an options object");
         if (!(options.get("program") instanceof String program)) throw new ScriptException("start: options.program must be a string");
         var environment = environment(options.get("env"), caller.environment());
-        var raw = ((JsBridge.GraalArguments) args).raw(1);
-        ScriptValue data = Absent.INSTANCE;
-        if (raw != null && raw.hasMember("data")) data = bridge(caller).values.toValue(raw.getMember("data"), JsValues.Mode.CLONE_WITH_HANDLES);
-        var out = stream(machine, caller, raw, "stdout", caller.out());
-        var err = stream(machine, caller, raw, "stderr", caller.err());
+        var raw = args.getValue(1) instanceof MapValue map ? map : MapValue.EMPTY;
+        var data = raw.getOrAbsent("data");
+        var out = stream(machine, raw, "stdout", caller.out());
+        var err = stream(machine, raw, "stderr", caller.err());
         machine.start(caller, pid, program, environment, data, out, err);
     }
 
@@ -272,34 +268,31 @@ final class GraalKernelModule {
         var group = Boolean.TRUE.equals(options.get("group"));
         var pgid = options.get("pgid") instanceof Number number ? Integer.valueOf(number.intValue()) : null;
 
-        var raw = ((JsBridge.GraalArguments) args).raw(0);
-        var out = stream(machine, parent, raw, "stdout", parent.out());
-        var err = stream(machine, parent, raw, "stderr", parent.err());
+        var raw = args.getValue(0) instanceof MapValue map ? map : MapValue.EMPTY;
+        var out = stream(machine, raw, "stdout", parent.out());
+        var err = stream(machine, raw, "stderr", parent.err());
         return machine.spawn(parent, program, argv, cwd, environment, session, group, pgid, out, err);
     }
 
-    private static HostProcess.Sink stream(
-        HostMachine machine, HostProcess parent, @Nullable Value options, String key, HostProcess.Sink inherit
-    ) throws ScriptException {
-        var value = options == null || !options.hasMember(key) ? null : options.getMember(key);
-        if (value == null || value.isNull()) return inherit;
-        if (value.isString()) {
-            return switch (value.asString()) {
+    private static HostProcess.Sink stream(HostMachine machine, MapValue options, String key, HostProcess.Sink inherit) throws ScriptException {
+        var value = options.getOrAbsent(key);
+        if (value instanceof Absent) return inherit;
+        if (value instanceof Text(var text)) {
+            return switch (text) {
                 case "inherit" -> inherit;
                 case "ignore" -> HostProcess.Sink.NONE;
                 default -> throw new ScriptException("spawn: options." + key + " must be 'inherit', 'ignore' or a stream");
             };
         }
-        var sink = sink(machine, parent, value, key);
+        var sink = sink(machine, value, key);
         if (sink == null) throw new ScriptException("spawn: options." + key + " must be 'inherit', 'ignore' or a stream");
         return sink;
     }
 
     /** A sink writing to a native stream (a Java object with a {@code write} script method), or {@code null}. */
-    private static HostProcess.@Nullable Sink sink(HostMachine machine, HostProcess process, @Nullable Value value, @Nullable String key) {
-        var bridge = process.guest() instanceof JsGuest js ? js.bridge() : null;
-        var target = bridge == null ? null : bridge.handleTarget(value);
-        if (target == null) return null;
+    private static HostProcess.@Nullable Sink sink(HostMachine machine, ScriptValue value, @Nullable String key) {
+        if (!(value instanceof Handle handle)) return null;
+        var target = handle.target();
         var write = new ApiMethod[1];
         var receiver = new Object[1];
         machine.methods().forEachMethod(target, (object, name, method, info) -> {

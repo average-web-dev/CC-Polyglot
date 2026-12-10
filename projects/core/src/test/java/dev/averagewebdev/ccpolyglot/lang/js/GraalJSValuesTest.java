@@ -33,6 +33,11 @@ class GraalJSValuesTest {
     }
 
     private List<Object> run(String bios, Map<String, ApiMethod> extra) throws Exception {
+        return run(bios, extra, 0);
+    }
+
+    /** {@link #run(String, Map)}, giving the bios more slices until it recorded {@code expected} values. */
+    private List<Object> run(String bios, Map<String, ApiMethod> extra, int expected) throws Exception {
         var rec = new GraalJSMachineBuilder.Recorder();
         var echo = new HashMap<String, ApiMethod>(extra);
         echo.put("echo", (target, context, args) -> MethodResult.of(args.get(0)));
@@ -45,6 +50,11 @@ class GraalJSValuesTest {
         try {
             var result = machine.handleEvent(null, null);
             assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+            var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+            while (rec.values.size() < expected && System.nanoTime() < deadline) {
+                result = machine.handleEvent(null, null);
+                assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+            }
             return List.copyOf(rec.values);
         } finally {
             machine.close();
@@ -149,19 +159,20 @@ class GraalJSValuesTest {
     }
 
     @Test
-    void shared_references_are_not_recursive() throws Exception {
+    void shared_references_are_copies() throws Exception {
         var values = run("""
             var x = { v: 1 };
             var r = e.echo({ a: x, b: x, c: [x, x] });
             probe.record(r.a.v + r.b.v + r.c[0].v + r.c[1].v);
-            probe.record(r.a === r.b && r.c[0] === r.a);
-            // A DAG with 2^100 paths: conversion must visit each shared node once, not once per path.
+            // Values are trees (D2): a shared reference arrives as a copy.
+            probe.record(r.a === r.b);
+            // A DAG with 2^100 paths is too large as a tree: refused once the limit is reached, not walked.
             var dag = { leaf: true };
             for (var i = 0; i < 100; i++) dag = { l: dag, r: dag };
-            var d = e.echo(dag);
-            probe.record(d.l === d.r);
-            """);
-        assertEquals(List.of(4L, true, true), values);
+            try { e.echo(dag); probe.record('no error'); } catch (err) { probe.record(String(err.message)); }
+            """, Map.of(), 3);
+        assertEquals(List.of(4L, false), values.subList(0, 2));
+        assertContains((String) values.get(2), "too many values");
     }
 
     @Test
@@ -193,17 +204,16 @@ class GraalJSValuesTest {
     }
 
     @Test
-    void cyclic_java_map_preserves_identity() throws Exception {
+    void cyclic_java_map_is_refused() throws Exception {
         var values = run("""
-            var r = e.cyclic();
-            probe.record(r.self === r && r.self.self.name === 'root');
+            try { e.cyclic(); probe.record('no error'); } catch (err) { probe.record(String(err.message)); }
             """, Map.of("cyclic", (target, context, args) -> {
             var map = new HashMap<String, Object>();
             map.put("name", "root");
             map.put("self", map);
             return MethodResult.of(map);
         }));
-        assertEquals(List.of(true), values);
+        assertContains((String) values.get(0), "recursive");
     }
 
     private static byte[] allBytes() {
