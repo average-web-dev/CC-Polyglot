@@ -395,8 +395,6 @@ class KernelTest {
         assertFalse(Signal.SIGKILL.catchable());
         assertFalse(Signal.SIGSTOP.catchable());
         assertTrue(Signal.SIGCONT.catchable());
-        assertFalse(kernel.sharesObjects(1, 2));
-        assertTrue(kernel.sharesObjects(1, 1));
     }
 
     @Test

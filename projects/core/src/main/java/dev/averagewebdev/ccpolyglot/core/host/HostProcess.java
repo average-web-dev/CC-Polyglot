@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -68,7 +69,7 @@ public final class HostProcess implements ProcessRuntime {
     record Main() implements Task {
     }
 
-    record Event(String name, List<@Nullable Object> arguments) implements Task {
+    record Event(String name, ListValue arguments) implements Task {
     }
 
     record Timer(int ccId) implements Task {

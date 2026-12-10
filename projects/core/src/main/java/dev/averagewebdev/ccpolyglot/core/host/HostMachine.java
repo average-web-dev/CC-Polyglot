@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.KernelAPI;
@@ -238,11 +239,14 @@ public final class HostMachine implements IMachine {
             }
             takeIo(event, io);
             for (var operation : io) deliver(operation, full);
+            ListValue values = null;
             for (var process : processes.values()) {
                 // A process between starting an operation and parking it would miss the event that completes it.
                 process.recordMissed(full);
                 if (!TICK_EVENT.equals(event) && process.listensTo(event) && !refused.contains(process.pid)) {
-                    process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList(arguments)));
+                    // Converted once, for the first listener; every listener shares the immutable value.
+                    if (values == null && (values = eventValues(event, java.util.Arrays.asList(arguments))) == null) break;
+                    process.queueLocked(new HostProcess.Event(event, values));
                 }
             }
             changed.signalAll();
@@ -263,6 +267,19 @@ public final class HostMachine implements IMachine {
             if (!kernel.acceptsInput(tty.intValue(), process.pid())) refused.add(process.pid());
         }
         return refused;
+    }
+
+    /**
+     * The arguments of a native event as one neutral value, shared by every process listening to it; {@code null}
+     * (logged) if they cannot be converted, and the event is then dropped.
+     */
+    private static @Nullable ListValue eventValues(String event, List<@Nullable Object> arguments) {
+        try {
+            return (ListValue) ScriptValue.from(arguments);
+        } catch (ScriptException e) {
+            LOG.warn("Dropping event {}: its arguments cannot be converted ({})", event, e.getMessage());
+            return null;
+        }
     }
 
     /** Take the IO operations waiting for {@code event} (under the lock). */
@@ -621,7 +638,7 @@ public final class HostMachine implements IMachine {
             }
         }
         if (process.listensTo(event)) {
-            process.queueLocked(new HostProcess.Event(event, List.of()));
+            process.queueLocked(new HostProcess.Event(event, ListValue.EMPTY));
             woken = true;
         }
         changed.signalAll();
@@ -756,9 +773,11 @@ public final class HostMachine implements IMachine {
     private void emitAll(String event, List<@Nullable Object> arguments) {
         var tick = withLock(() -> {
             var any = false;
+            ListValue values = null;
             for (var process : processes.values()) {
                 if (process.state == HostProcess.State.ENDED || !process.listensTo(event)) continue;
-                process.queueLocked(new HostProcess.Event(event, arguments));
+                if (values == null && (values = eventValues(event, arguments)) == null) break;
+                process.queueLocked(new HostProcess.Event(event, values));
                 any = true;
             }
             if (any) changed.signalAll();
@@ -823,7 +842,6 @@ public final class HostMachine implements IMachine {
         return ready != null ? ready : wait.park();
     }
 
-    /** {@code system.emit} to the listeners of other processes: each gets the converted arguments as an event. */
     /** Whether a process other than {@code from} listens to {@code event}. */
     boolean othersListen(HostProcess from, String event) {
         return withLock(() -> {
@@ -834,12 +852,14 @@ public final class HostMachine implements IMachine {
         });
     }
 
+    /** {@code system.emit} to the listeners of other processes: they share the arguments, one immutable value. */
     boolean emitOthers(HostProcess from, String event, ScriptValue[] arguments) {
+        var values = ListValue.of(arguments);
         return withLock(() -> {
             var any = false;
             for (var process : processes.values()) {
                 if (process == from || !process.listensTo(event)) continue;
-                process.queueLocked(new HostProcess.Event(event, java.util.Arrays.asList((Object[]) arguments)));
+                process.queueLocked(new HostProcess.Event(event, values));
                 any = true;
             }
             if (any) changed.signalAll();

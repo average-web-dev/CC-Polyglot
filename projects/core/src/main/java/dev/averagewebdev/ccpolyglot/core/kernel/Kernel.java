@@ -605,15 +605,4 @@ public final class Kernel {
         killGroup(ROOT, state.foreground, signal);
         return true;
     }
-
-    // ── Events ─────────────────────────────────────────────────────────────────────
-
-    /**
-     * Whether a value one process passes in an event may reach a listener of another process as it is. Processes
-     * share nothing (Phase 18): across processes events are copied (structured clones), within one they are passed by
-     * reference, as in Node.
-     */
-    public synchronized boolean sharesObjects(int fromPid, int toPid) {
-        return fromPid == toPid;
-    }
 }

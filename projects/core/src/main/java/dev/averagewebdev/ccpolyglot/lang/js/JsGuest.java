@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.lang.js;
 import dev.averagewebdev.ccpolyglot.api.scripting.Events;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
@@ -141,9 +142,9 @@ final class JsGuest implements Guest {
     }
 
     @Override
-    public void dispatchEvent(String name, List<@Nullable Object> arguments) {
+    public void dispatchEvent(String name, ListValue arguments) {
         var bridge = requireBridge();
-        bridge.runtime.invokeMember("event", name, bridge.values.toJs(arguments, false));
+        bridge.runtime.invokeMember("event", name, bridge.values.fromValue(arguments, false));
     }
 
     @Override
