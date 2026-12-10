@@ -15,8 +15,8 @@ publishing {
             suppressAllPomMetadataWarnings()
 
             pom {
-                name = "CC: Rhino"
-                description = "CC: Rhino is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (GraalJS) runtime."
+                name = "CC: Polyglot"
+                description = "CC: Polyglot is a fork of CC: Tweaked that runs programmable computers and turtles on a JavaScript (GraalJS) runtime."
                 url = "https://github.com/average-web-dev/CC-Rhino"
 
                 scm {

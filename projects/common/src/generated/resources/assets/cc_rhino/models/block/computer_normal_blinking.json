@@ -1,9 +1,0 @@
-{
-  "parent": "cc_rhino:block/computer_on",
-  "textures": {
-    "cursor": "cc_rhino:block/computer_blink",
-    "front": "cc_rhino:block/computer_normal_front",
-    "side": "cc_rhino:block/computer_normal_side",
-    "top": "cc_rhino:block/computer_normal_top"
-  }
-}

@@ -1,11 +1,11 @@
 package com.example.examplemod;
 
-import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
-import dev.averagewebdev.ccrhino.api.component.ComputerComponents;
-import dev.averagewebdev.ccrhino.api.scripting.Coerced;
-import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
-import dev.averagewebdev.ccrhino.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccrhino.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
+import dev.averagewebdev.ccpolyglot.api.scripting.Coerced;
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,7 +30,7 @@ public class ExampleAPI implements IComputerAPI {
 
     public static void register() {
         // @start region=register
-        CCRhinoAPI.registerAPIFactory(computer -> {
+        CCPolyglotAPI.registerAPIFactory(computer -> {
             // Read the turtle component.
             var turtle = computer.getComponent(ComputerComponents.TURTLE);
             // If present then add our API.

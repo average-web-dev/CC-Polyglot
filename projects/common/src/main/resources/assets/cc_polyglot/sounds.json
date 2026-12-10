@@ -1,0 +1,10 @@
+{
+    "speaker.dfpwm_fake_audio_should_not_be_played": {
+        "sounds": [
+            {
+                "name": "cc_polyglot:empty",
+                "stream": true
+            }
+        ]
+    }
+}

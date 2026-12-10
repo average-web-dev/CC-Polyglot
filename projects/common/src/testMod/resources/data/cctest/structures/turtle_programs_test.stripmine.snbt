@@ -505,7 +505,7 @@
         {pos: [8, 6, 5], state: "minecraft:stone"},
         {pos: [8, 6, 6], state: "minecraft:stone"},
         {pos: [8, 6, 7], state: "minecraft:stone"},
-        {pos: [6, 2, 1], state: "cc_rhino:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 96000, Items: [], Label: "turtle_programs_test.stripmine", LeftUpgrade: "minecraft:diamond_pickaxe", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_rhino:turtle_normal"}}
+        {pos: [6, 2, 1], state: "cc_polyglot:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 0, Fuel: 96000, Items: [], Label: "turtle_programs_test.stripmine", LeftUpgrade: "minecraft:diamond_pickaxe", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_polyglot:turtle_normal"}}
     ],
     entities: [],
     palette: [
@@ -514,6 +514,6 @@
         "minecraft:iron_ore",
         "minecraft:dirt",
         "minecraft:chest{facing:south,type:single,waterlogged:false}",
-        "cc_rhino:turtle_normal{facing:south,waterlogged:false}"
+        "cc_polyglot:turtle_normal{facing:south,waterlogged:false}"
     ]
 }

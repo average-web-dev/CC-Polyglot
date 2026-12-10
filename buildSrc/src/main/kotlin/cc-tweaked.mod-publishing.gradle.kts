@@ -23,7 +23,7 @@ val isUnstable = project.properties["isUnstable"] == "true"
 val modVersion: String by extra
 val mcVersion: String by extra
 
-// CC: Rhino has no Modrinth project yet: the project id is left unset (gu7yAYhd is CC: Tweaked's), and `publish` does
+// CC: Polyglot has no Modrinth project yet: the project id is left unset (gu7yAYhd is CC: Tweaked's), and `publish` does
 // not upload anything to Modrinth until it has one.
 modrinth {
     token = findProperty("modrinthApiKey") as String? ?: ""

@@ -12,7 +12,7 @@ import java.util.Deque;
 /**
  * A {@link Closeable} implementation which can be used to combine other {@link Closeable} instances.
  * <p>
- * This is mostly identical to the version in {@link dev.averagewebdev.ccrhino.test.core.CloseScope}. Really they should be
+ * This is mostly identical to the version in {@link dev.averagewebdev.ccpolyglot.test.core.CloseScope}. Really they should be
  * merged, but not sure where/how to do that!
  */
 public final class CloseScope implements Closeable {

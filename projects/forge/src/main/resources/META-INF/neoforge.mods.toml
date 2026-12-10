@@ -11,18 +11,18 @@ logoFile="pack.png"
 license="ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)"
 
 [[mods]]
-modId="cc_rhino"
+modId="cc_polyglot"
 version="${file.jarVersion}"
-displayName="CC: Rhino"
+displayName="CC: Polyglot"
 displayURL="https://github.com/average-web-dev/CC-Rhino"
 
 credits="Created by Daniel Ratcliffe (@DanTwoHundred)"
 authors="Daniel Ratcliffe, Aaron Mills, SquidDev, average-web-dev"
 description='''
-CC: Rhino is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.
+CC: Polyglot is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.
 '''
 
-[[dependencies.cc_rhino]]
+[[dependencies.cc_polyglot]]
     modId="neoforge"
     type="required"
     versionRange="[${neoVersion},21.2)"
@@ -30,10 +30,10 @@ CC: Rhino is a fork of CC: Tweaked whose in-game computers run JavaScript (Graal
     side="BOTH"
 
 [[mixins]]
-config = "cc_rhino.mixins.json"
+config = "cc_polyglot.mixins.json"
 
 [[mixins]]
-config = "cc_rhino.forge.mixins.json"
+config = "cc_polyglot.forge.mixins.json"
 
 [[mixins]]
-config = "cc_rhino-client.forge.mixins.json"
+config = "cc_polyglot-client.forge.mixins.json"

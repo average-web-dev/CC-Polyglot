@@ -1,0 +1,37 @@
+// Copyright Daniel Ratcliffe, 2011-2022. Do not distribute without permission.
+//
+// SPDX-License-Identifier: LicenseRef-CCPL
+
+package dev.averagewebdev.ccpolyglot.shared.turtle.core;
+
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleAnimation;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+
+public class TurtleTurnCommand implements TurtleCommand {
+    private final TurnDirection direction;
+
+    public TurtleTurnCommand(TurnDirection direction) {
+        this.direction = direction;
+    }
+
+    @Override
+    public TurtleCommandResult execute(ITurtleAccess turtle) {
+        switch (direction) {
+            case LEFT -> {
+                turtle.setDirection(turtle.getDirection().getCounterClockWise());
+                turtle.playAnimation(TurtleAnimation.TURN_LEFT);
+                return TurtleCommandResult.success();
+            }
+            case RIGHT -> {
+                turtle.setDirection(turtle.getDirection().getClockWise());
+                turtle.playAnimation(TurtleAnimation.TURN_RIGHT);
+                return TurtleCommandResult.success();
+            }
+            default -> {
+                return TurtleCommandResult.failure("Unknown direction");
+            }
+        }
+    }
+}

@@ -1,9 +1,9 @@
 {
   "values": [
-    "cc_rhino:computer_advanced",
-    "cc_rhino:turtle_advanced",
-    "cc_rhino:wireless_modem_advanced",
-    "cc_rhino:pocket_computer_advanced",
-    "cc_rhino:monitor_advanced"
+    "cc_polyglot:computer_advanced",
+    "cc_polyglot:turtle_advanced",
+    "cc_polyglot:wireless_modem_advanced",
+    "cc_polyglot:pocket_computer_advanced",
+    "cc_polyglot:monitor_advanced"
   ]
 }

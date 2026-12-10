@@ -1,0 +1,9 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "computercraft"}],
+  "type": "cc_polyglot:conversion",
+  "category": "misc",
+  "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
+  "group": "cc_polyglot:conversion",
+  "ingredients": [{"item": "cc_polyglot:cable"}],
+  "result": {"count": 1, "id": "computercraft:cable"}
+}

@@ -21,11 +21,11 @@ A test framework for ensuring CC: Tweaked works correctly.
 '''
 
 [[dependencies.cctest]]
-modId="cc_rhino"
+modId="cc_polyglot"
 type="required"
 versionRange="[0.1,)"
 ordering="AFTER"
 side="BOTH"
 
 [[mixins]]
-config="cc_rhino-gametest.mixins.json"
+config="cc_polyglot-gametest.mixins.json"

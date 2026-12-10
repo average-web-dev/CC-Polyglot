@@ -1,8 +1,8 @@
 package com.example.examplemod.data;
 
 import com.example.examplemod.ExampleMod;
-import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccrhino.api.turtle.TurtleToolBuilder;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;

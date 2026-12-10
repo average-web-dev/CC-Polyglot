@@ -18,7 +18,7 @@
             "/rom/*": ["./rom/*"]
         }
     },
-    "ccRhino": {
+    "ccPolyglot": {
         "esModuleSyntaxOnly": true,
         "copyJson": true,
         "commandManifest": "rom/commands.json",

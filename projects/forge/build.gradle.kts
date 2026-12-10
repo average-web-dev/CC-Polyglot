@@ -40,13 +40,13 @@ cct {
 }
 
 neoForge {
-    val cc_rhino by mods.registering {
+    val cc_polyglot by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
     }
 
-    val ccRhinoDatagen by mods.registering {
+    val ccPolyglotDatagen by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
@@ -68,24 +68,24 @@ neoForge {
             ideName = "Forge - ${name.capitalise()}"
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "debug")
-            loadedMods.add(cc_rhino)
+            loadedMods.add(cc_polyglot)
         }
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
         // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
-        // in js/, as data/cc_rhino/ in the jar does.
+        // in js/, as data/cc_polyglot/ in the jar does.
         val romDir = project.project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         register("client") {
             client()
-            systemProperty("cc-rhino.rom-dir", romDir)
+            systemProperty("cc-polyglot.rom-dir", romDir)
         }
 
         register("server") {
             server()
             gameDirectory = file("run/server")
             programArgument("--nogui")
-            systemProperty("cc-rhino.rom-dir", romDir)
+            systemProperty("cc-polyglot.rom-dir", romDir)
         }
 
         fun RunModel.configureForData(mod: String, sourceSet: SourceSet) {
@@ -102,8 +102,8 @@ neoForge {
         }
 
         register("data") {
-            configureForData("cc_rhino", sourceSets.main.get())
-            loadedMods = listOf(ccRhinoDatagen.get())
+            configureForData("cc_polyglot", sourceSets.main.get())
+            loadedMods = listOf(ccPolyglotDatagen.get())
         }
 
         fun RunModel.configureForGameTest() {
@@ -117,7 +117,7 @@ neoForge {
                 project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
-            programArgument("--mixin.config=cc_rhino-gametest.mixins.json")
+            programArgument("--mixin.config=cc_polyglot-gametest.mixins.json")
             loadedMods.add(testMod)
 
             jvmArgument("-ea")
@@ -143,7 +143,7 @@ neoForge {
             gameDirectory = file("run/gametest")
         }
 
-        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        // The gametests again, with CC: Tweaked installed next to CC: Polyglot (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
             type = "gameTestServer"
             configureForGameTest()
@@ -305,7 +305,7 @@ val runGametest = tasks.named<JavaExec>("runGametest") {
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
-    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Polyglot (#76)."
     usesService(MinecraftRunnerService.get(gradle))
     withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"), provided = setOf("jzlib"))
 }

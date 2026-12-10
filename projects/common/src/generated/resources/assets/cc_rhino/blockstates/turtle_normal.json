@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=east": {"model": "cc_rhino:block/turtle_normal", "y": 90},
-    "facing=north": {"model": "cc_rhino:block/turtle_normal", "y": 0},
-    "facing=south": {"model": "cc_rhino:block/turtle_normal", "y": 180},
-    "facing=west": {"model": "cc_rhino:block/turtle_normal", "y": 270}
-  }
-}

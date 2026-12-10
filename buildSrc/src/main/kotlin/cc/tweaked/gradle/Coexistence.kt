@@ -22,7 +22,7 @@ private val SHARED_STATE = Regex(
 )
 
 /**
- * Run a game with additional mods installed, such as CC: Tweaked next to CC: Rhino (#76), and check the two do not
+ * Run a game with additional mods installed, such as CC: Tweaked next to CC: Polyglot (#76), and check the two do not
  * clash.
  *
  * Before the task runs, the [mods] jars replace the `mods` folder of [gameDir] (both loaders load production mod

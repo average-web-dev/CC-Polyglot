@@ -11,13 +11,13 @@
         {pos: [2, 0, 0], state: "minecraft:polished_andesite"},
         {pos: [2, 0, 1], state: "minecraft:polished_andesite"},
         {pos: [2, 0, 2], state: "minecraft:polished_andesite"},
-        {pos: [1, 1, 0], state: "cc_rhino:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [{Count: 1b, Slot: 0b, id: "cc_rhino:turtle_normal", tag: {Color: 13388876, ComputerId: 0, display: {Name: '{"text":"Clean turtle"}'}}}], Label: "turtle_test.cleaned_with_cauldrons", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_rhino:turtle_normal"}},
+        {pos: [1, 1, 0], state: "cc_polyglot:turtle_normal{facing:south,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [{Count: 1b, Slot: 0b, id: "cc_polyglot:turtle_normal", tag: {Color: 13388876, ComputerId: 0, display: {Name: '{"text":"Clean turtle"}'}}}], Label: "turtle_test.cleaned_with_cauldrons", On: 1b, Owner: {LowerId: -6876936588741668278L, Name: "Dev", UpperId: 4039158846114182220L}, Slot: 0, id: "cc_polyglot:turtle_normal"}},
         {pos: [1, 1, 1], state: "minecraft:water_cauldron{level:3}"}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
         "minecraft:water_cauldron{level:3}",
-        "cc_rhino:turtle_normal{facing:south,waterlogged:false}"
+        "cc_polyglot:turtle_normal{facing:south,waterlogged:false}"
     ]
 }

@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: 2023 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.core.asm;
+
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
+import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
+import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
+import org.jspecify.annotations.Nullable;
+import org.teavm.metaprogramming.*;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
+
+/**
+ * Compile-time generation of {@link ApiMethod} methods.
+ *
+ * @see TApiMethodSupplier
+ * @see StaticGenerator
+ */
+@CompileTime
+public class MethodReflection {
+    @Meta
+    public static native boolean getMethods(Class<?> type, Consumer<NamedMethod<ApiMethod>> make);
+
+    private static void getMethods(ReflectClass<?> klass, Value<Consumer<NamedMethod<ApiMethod>>> make) {
+        var result = getMethodsImpl(klass, make);
+        //  Using "unsupportedCase" here causes us to skip generating any code and just return null. While null isn't
+        // a boolean, it's still false-y and thus has the same effect in the generated JS!
+        if (!result) Metaprogramming.unsupportedCase();
+        Metaprogramming.exit(() -> result);
+    }
+
+    private static boolean getMethodsImpl(ReflectClass<?> klass, Value<Consumer<NamedMethod<ApiMethod>>> make) {
+        if (!klass.getName().startsWith("dev.averagewebdev.ccpolyglot.") && !klass.getName().startsWith("cc.tweaked.web.peripheral")) {
+            return false;
+        }
+        if (klass.getName().contains("lambda")) return false;
+
+        Class<?> actualClass;
+        try {
+            actualClass = Metaprogramming.getClassLoader().loadClass(klass.getName());
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+
+        var methods = Internal.getMethods(actualClass);
+        for (var method : methods) {
+            var name = method.name();
+            var nonYielding = method.nonYielding();
+            var actualField = method.method().getField("INSTANCE");
+
+            Metaprogramming.emit(() -> make.get().accept(new NamedMethod<>(name, (ApiMethod) actualField.get(null), nonYielding, null)));
+        }
+
+        return !methods.isEmpty();
+    }
+
+    private static final class Internal {
+        private static final LoadingCache<Class<?>, List<NamedMethod<ReflectClass<ApiMethod>>>> CLASS_CACHE = CacheBuilder
+            .newBuilder()
+            .build(CacheLoader.from(Internal::getMethodsImpl));
+
+        private static final StaticGenerator<ApiMethod> GENERATOR = new StaticGenerator<>(
+            ApiMethod.class, List.of(IContext.class), Internal::createClass
+        );
+
+        static List<NamedMethod<ReflectClass<ApiMethod>>> getMethods(Class<?> klass) {
+            try {
+                return CLASS_CACHE.get(klass);
+            } catch (ExecutionException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        private static ReflectClass<?> createClass(byte[] bytes) {
+            /*
+             StaticGenerator is not declared to be @CompileTime, to ensure it loads in the same module/classloader as
+             other files in this package. This means it can't call Metaprogramming.createClass directly, as that's
+             only available to @CompileTime classes.
+
+             We need to use an explicit call (rather than a MethodReference), as TeaVM doesn't correctly rewrite the
+             latter.
+            */
+            return Metaprogramming.createClass(bytes);
+        }
+
+        private static List<NamedMethod<ReflectClass<ApiMethod>>> getMethodsImpl(Class<?> klass) {
+            ArrayList<NamedMethod<ReflectClass<ApiMethod>>> methods = null;
+
+            // Find all methods on the current class
+            for (var method : klass.getMethods()) {
+                var annotation = method.getAnnotation(ScriptFunction.class);
+                if (annotation == null) continue;
+
+                if (Modifier.isStatic(method.getModifiers())) {
+                    System.err.printf("ScriptFunction method %s.%s should be an instance method.\n", method.getDeclaringClass(), method.getName());
+                    continue;
+                }
+
+                var instance = GENERATOR.getMethod(method).orElse(null);
+                if (instance == null) continue;
+
+                if (methods == null) methods = new ArrayList<>();
+                addMethod(methods, method, annotation, null, instance);
+            }
+
+            if (methods == null) return List.of();
+            methods.trimToSize();
+            return Collections.unmodifiableList(methods);
+        }
+
+        private static void addMethod(List<NamedMethod<ReflectClass<ApiMethod>>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, ReflectClass<ApiMethod> instance) {
+            var names = annotation.value();
+            var isSimple = method.getReturnType() != MethodResult.class && !annotation.mainThread();
+            if (names.length == 0) {
+                methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType));
+            } else {
+                for (var name : names) {
+                    methods.add(new NamedMethod<>(name, instance, isSimple, genericType));
+                }
+            }
+        }
+    }
+}

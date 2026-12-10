@@ -45,7 +45,7 @@ function detectDevice(): 'turtle' | 'pocket' | 'command' | 'standard' {
 
 // ── Boot sequence ──────────────────────────────────────────────────────────────
 
-klog('info', 'CC: Rhino  kernel  v1.21.0');
+klog('info', 'CC: Polyglot  kernel  v1.21.0');
 
 const device = detectDevice();
 klog('ok', `Computer ${system.getComputerID()} - ${device}`);

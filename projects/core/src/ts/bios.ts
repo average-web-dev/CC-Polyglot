@@ -55,7 +55,7 @@ require('/rom/lib/internal/globals');
   function discoverBootEntries(): BootEntry[] {
       const entries: BootEntry[] = [];
 
-      entries.push({ label: "CC: Rhino", detail: "/rom/os/index", path: "/rom/os/index" });
+      entries.push({ label: "CC: Polyglot", detail: "/rom/os/index", path: "/rom/os/index" });
 
       if (fs.existsSync(LOCAL_BOOT_FILE)) {
           entries.push({
@@ -102,7 +102,7 @@ require('/rom/lib/internal/globals');
 
       term.setCursorPos({ x: 0, y: 0 });
       if (canColor) term.setTextColor(ColorIndex.WHITE);
-      term.write("  CC: Rhino  Boot Selection");
+      term.write("  CC: Polyglot  Boot Selection");
 
       term.setCursorPos({ x: 0, y: 1 });
       if (canColor) term.setTextColor(ColorIndex.LIGHT_GRAY);
@@ -213,7 +213,7 @@ require('/rom/lib/internal/globals');
   if (bootEntries.length === 1) {
       // Fast path — boot directly, no menu needed.
       const target = bootEntries[0];
-      console.log("CC: Rhino");
+      console.log("CC: Polyglot");
       console.log(`Computer ${system.getComputerID()}`);
       console.log("");
       try {

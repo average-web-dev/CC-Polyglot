@@ -138,10 +138,10 @@ dependencies {
 }
 
 loom {
-    accessWidenerPath = project(":common").file("src/main/resources/cc_rhino.accesswidener")
+    accessWidenerPath = project(":common").file("src/main/resources/cc_polyglot.accesswidener")
 
     mods {
-        register("cc_rhino") {
+        register("cc_polyglot") {
             // Configure sources when running via the IDE. Note these don't add build dependencies (hence why it's safe
             // to use common), only change how the launch.cfg file is generated.
             cct.sourceDirectories.get().forEach { sourceSet(it.sourceSet) }
@@ -170,18 +170,18 @@ loom {
 
         // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
         // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
-        // in js/, as data/cc_rhino/ in the jar does.
+        // in js/, as data/cc_polyglot/ in the jar does.
         val romDir = project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
 
         named("client") {
             configName = "Client"
-            property("cc-rhino.rom-dir", romDir)
+            property("cc-polyglot.rom-dir", romDir)
         }
 
         named("server") {
             configName = "Server"
             runDir("run/server")
-            property("cc-rhino.rom-dir", romDir)
+            property("cc-polyglot.rom-dir", romDir)
         }
 
         fun RunConfigSettings.configureForData(sourceSet: SourceSet) {
@@ -240,7 +240,7 @@ loom {
             runDir("run/gametest")
         }
 
-        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        // The gametests again, with CC: Tweaked installed next to CC: Polyglot (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
             configName = "Game Test with CC: Tweaked"
             server()
@@ -306,7 +306,7 @@ val runGametest = tasks.named<JavaExec>("runGametest") {
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
-    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Polyglot (#76)."
     usesService(MinecraftRunnerService.get(gradle))
     withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"))
 }

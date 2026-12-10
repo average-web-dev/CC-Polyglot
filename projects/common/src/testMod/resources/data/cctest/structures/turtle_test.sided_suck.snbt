@@ -27,13 +27,13 @@
         {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
-        {pos: [2, 1, 2], state: "cc_rhino:turtle_normal{facing:north,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [], Label: "turtle_test.sided_suck", On: 1b, Slot: 0, id: "cc_rhino:turtle_normal"}},
+        {pos: [2, 1, 2], state: "cc_polyglot:turtle_normal{facing:north,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [], Label: "turtle_test.sided_suck", On: 1b, Slot: 0, id: "cc_polyglot:turtle_normal"}},
         {pos: [2, 2, 2], state: "minecraft:furnace{facing:north,lit:false}", nbt: {BurnTime: 0s, CookTime: 0s, CookTimeTotal: 200s, Items: [{Count: 64b, Slot: 1b, id: "minecraft:coal"}, {Count: 8b, Slot: 2b, id: "minecraft:iron_ingot"}], RecipesUsed: {"minecraft:iron_ingot_from_smelting_raw_iron": 8}, id: "minecraft:furnace"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "cc_rhino:turtle_normal{facing:north,waterlogged:false}",
+        "cc_polyglot:turtle_normal{facing:north,waterlogged:false}",
         "minecraft:furnace{facing:north,lit:false}"
     ]
 }

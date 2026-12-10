@@ -1,0 +1,178 @@
+// Copyright Daniel Ratcliffe, 2011-2022. Do not distribute without permission.
+//
+// SPDX-License-Identifier: LicenseRef-CCPL
+
+package dev.averagewebdev.ccpolyglot.shared.pocket.apis;
+
+import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
+import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccpolyglot.api.scripting.Result;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
+import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
+
+/**
+ * Control the current pocket computer: add or remove its upgrade, and find out which way it faces.
+ * <p>
+ * This API is only available on pocket computers. As such, you may use its presence to determine what kind of computer
+ * you are using:
+ *
+ * <pre>{@code
+ * if pocket then
+ *   print("On a pocket computer")
+ * else
+ *   print("On something else")
+ * end
+ * }</pre>
+ * <p>
+ * ## Recipes
+ * <div class="recipe-container">
+ *  <mc-recipe recipe="cc_polyglot:pocket_computer_normal"></mc-recipe>
+ *  <mc-recipe recipe="cc_polyglot:pocket_computer_advanced"></mc-recipe>
+ * </div>
+ *
+ * @cc.module internal/pocket
+ */
+public class PocketAPI implements IComputerAPI {
+    private final IPocketAccess pocket;
+
+    public PocketAPI(IPocketAccess pocket) {
+        this.pocket = pocket;
+    }
+
+    @Override
+    public String[] getNames() {
+        return new String[]{ "internal/pocket" };
+    }
+
+    /**
+     * Search the player's inventory for another upgrade, replacing the existing one with that item if found.
+     * <p>
+     * This inventory search starts from the player's currently selected slot, allowing you to prioritise upgrades.
+     *
+     * @return Whether an item was equipped, and if not, why.
+     */
+    @ScriptFunction(mainThread = true)
+    public final Result equipBack() {
+        var entity = pocket.getEntity();
+        if (!(entity instanceof Player player)) return Result.fail("Cannot find player");
+        var inventory = player.getInventory();
+        var previousUpgrade = pocket.getUpgrade();
+
+        // Attempt to find the upgrade, starting in the main segment, and then looking in the opposite
+        // one. We start from the position the item is currently in and loop round to the start.
+        var newUpgrade = findUpgrade(inventory.items, inventory.selected, previousUpgrade);
+        if (newUpgrade == null) {
+            newUpgrade = findUpgrade(inventory.offhand, 0, previousUpgrade);
+        }
+        if (newUpgrade == null) return Result.fail("Cannot find a valid upgrade");
+
+        // Remove the current upgrade
+        if (previousUpgrade != null) storeItem(player, previousUpgrade.getUpgradeItem());
+
+        // Set the new upgrade
+        pocket.setUpgrade(newUpgrade);
+
+        return Result.succeed();
+    }
+
+    /**
+     * Remove the pocket computer's current upgrade.
+     *
+     * @return Whether the upgrade was unequipped, and if not, why.
+     */
+    @ScriptFunction(mainThread = true)
+    public final Result unequipBack() {
+        var entity = pocket.getEntity();
+        if (!(entity instanceof Player player)) return Result.fail("Cannot find player");
+        var previousUpgrade = pocket.getUpgrade();
+
+        if (previousUpgrade == null) return Result.fail("Nothing to unequip");
+
+        pocket.setUpgrade(null);
+
+        storeItem(player, previousUpgrade.getUpgradeItem());
+
+        return Result.succeed();
+    }
+
+    /**
+     * Which way the pocket computer faces: the way its holder looks. The pocket computer needs a compass or a wireless
+     * modem (which has a compass needle inside) on its back to know this.
+     * <p>
+     * {@code x}, {@code y} and {@code z} are the nearest of north, south, east and west as a vector, like
+     * {@code turtle.getFacing()} ({@code { x: 0, y: 0, z: -1 }} is north). {@code yaw} and {@code pitch} are the exact
+     * angles in degrees, as Minecraft's debug screen shows them: yaw 0 is south, 90 west, -90 east and -180 north;
+     * pitch -90 is straight up, 90 straight down. On a lectern it is the way someone reading it looks.
+     *
+     * @return The facing.
+     * @throws ScriptException With code {@code ERR_NO_COMPASS} if neither a compass nor a wireless modem is equipped.
+     */
+    @ScriptFunction(mainThread = true)
+    public final PocketFacing getFacing() throws ScriptException {
+        var upgrade = pocket.getUpgrade();
+        if (upgrade == null || !(upgrade.upgrade() instanceof PocketCompass || upgrade.upgrade() instanceof PocketModem)) {
+            throw CompassPeripheral.noCompass("pocket computer");
+        }
+        if (!(pocket instanceof PocketBrain brain)) throw new ScriptException("Cannot find the pocket computer's holder");
+
+        var rotation = brain.getRotation();
+        var yaw = Mth.wrapDegrees(rotation.x);
+        var direction = Direction.fromYRot(yaw);
+        return new PocketFacing(direction.getStepX(), 0, direction.getStepZ(), yaw, rotation.y);
+    }
+
+    /**
+     * Which way a pocket computer faces.
+     *
+     * @param x     East (+1) or west (-1), if that is the nearest direction.
+     * @param y     Always 0.
+     * @param z     South (+1) or north (-1), if that is the nearest direction.
+     * @param yaw   The exact horizontal angle in degrees: 0 south, 90 west, -90 east, -180 north.
+     * @param pitch The exact vertical angle in degrees: -90 up, 90 down.
+     * @cc-r.interface
+     */
+    public record PocketFacing(double x, double y, double z, double yaw, double pitch) {
+    }
+
+    private static void storeItem(Player player, ItemStack stack) {
+        if (!stack.isEmpty() && !player.getInventory().add(stack)) {
+            var drop = player.drop(stack, false);
+            if (drop != null) drop.setNoPickUpDelay();
+        }
+    }
+
+    private @Nullable UpgradeData<IPocketUpgrade> findUpgrade(NonNullList<ItemStack> inv, int start, @Nullable UpgradeData<IPocketUpgrade> previous) {
+        for (var i = 0; i < inv.size(); i++) {
+            var invStack = inv.get((i + start) % inv.size());
+            if (!invStack.isEmpty()) {
+                var newUpgrade = PocketUpgrades.instance().get(pocket.getLevel().registryAccess(), invStack);
+
+                if (newUpgrade != null && !Objects.equals(newUpgrade, previous)) {
+                    // Consume an item from this stack and exit the loop
+                    invStack = invStack.copy();
+                    invStack.shrink(1);
+                    inv.set((i + start) % inv.size(), invStack.isEmpty() ? ItemStack.EMPTY : invStack);
+
+                    return newUpgrade;
+                }
+            }
+        }
+
+        return null;
+    }
+}

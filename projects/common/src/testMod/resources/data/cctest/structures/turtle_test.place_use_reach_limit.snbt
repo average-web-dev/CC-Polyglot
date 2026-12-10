@@ -45,7 +45,7 @@
         {pos: [1, 4, 2], state: "minecraft:light_gray_stained_glass"},
         {pos: [1, 4, 3], state: "minecraft:light_gray_stained_glass"},
         {pos: [2, 4, 1], state: "minecraft:light_gray_stained_glass"},
-        {pos: [2, 4, 2], state: "cc_rhino:turtle_normal{facing:north,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [{Count: 1b, Slot: 0b, id: "minecraft:water_bucket"}], Label: "turtle_test.place_use_reach_limit", On: 1b, Slot: 0, id: "cc_rhino:turtle_normal"}},
+        {pos: [2, 4, 2], state: "cc_polyglot:turtle_normal{facing:north,waterlogged:false}", nbt: {ComputerId: 1, Fuel: 0, Items: [{Count: 1b, Slot: 0b, id: "minecraft:water_bucket"}], Label: "turtle_test.place_use_reach_limit", On: 1b, Slot: 0, id: "cc_polyglot:turtle_normal"}},
         {pos: [2, 4, 3], state: "minecraft:light_gray_stained_glass"},
         {pos: [3, 4, 1], state: "minecraft:light_gray_stained_glass"},
         {pos: [3, 4, 2], state: "minecraft:light_gray_stained_glass"},
@@ -56,6 +56,6 @@
         "minecraft:polished_andesite",
         "minecraft:light_gray_stained_glass",
         "minecraft:ladder{facing:north,waterlogged:false}",
-        "cc_rhino:turtle_normal{facing:north,waterlogged:false}"
+        "cc_polyglot:turtle_normal{facing:north,waterlogged:false}"
     ]
 }

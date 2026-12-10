@@ -7,7 +7,7 @@ modId="examplemod"
 version="1.0.0"
 
 [[dependencies.examplemod]]
-modId="cc_rhino"
+modId="cc_polyglot"
 mandatory=true
 versionRange="[0.1,)"
 ordering="AFTER"

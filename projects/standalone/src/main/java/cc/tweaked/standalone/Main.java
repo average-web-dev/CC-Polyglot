@@ -5,19 +5,19 @@
 package cc.tweaked.standalone;
 
 
-import dev.averagewebdev.ccrhino.api.scripting.IComputerAPI;
-import dev.averagewebdev.ccrhino.core.ComputerContext;
-import dev.averagewebdev.ccrhino.core.CoreConfig;
-import dev.averagewebdev.ccrhino.core.apis.IAPIEnvironment;
-import dev.averagewebdev.ccrhino.core.apis.http.options.Action;
-import dev.averagewebdev.ccrhino.core.apis.http.options.AddressRule;
-import dev.averagewebdev.ccrhino.core.computer.Computer;
-import dev.averagewebdev.ccrhino.core.filesystem.FileMount;
-import dev.averagewebdev.ccrhino.core.filesystem.FileSystemException;
-import dev.averagewebdev.ccrhino.core.filesystem.WritableFileMount;
-import dev.averagewebdev.ccrhino.core.terminal.Terminal;
-import dev.averagewebdev.ccrhino.core.terminal.TextBuffer;
-import dev.averagewebdev.ccrhino.core.util.Colour;
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccpolyglot.core.ComputerContext;
+import dev.averagewebdev.ccpolyglot.core.CoreConfig;
+import dev.averagewebdev.ccpolyglot.core.apis.IAPIEnvironment;
+import dev.averagewebdev.ccpolyglot.core.apis.http.options.Action;
+import dev.averagewebdev.ccpolyglot.core.apis.http.options.AddressRule;
+import dev.averagewebdev.ccpolyglot.core.computer.Computer;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
+import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
+import dev.averagewebdev.ccpolyglot.core.terminal.TextBuffer;
+import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import org.apache.commons.cli.*;
 import org.apache.commons.cli.help.HelpFormatter;
 import org.jetbrains.annotations.Contract;
@@ -50,7 +50,7 @@ import static org.lwjgl.opengl.GL45C.*;
 import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
- * A standalone UI for CC: Rhino computers.
+ * A standalone UI for CC: Polyglot computers.
  * <p>
  * This displays a computer terminal using OpenGL and GLFW, without having to load all of Minecraft.
  * <p>
@@ -283,7 +283,7 @@ public class Main {
         var window = glfwCreateWindow(
             SCALE * (MARGIN * 2 + PIXEL_WIDTH * terminal.getWidth()),
             SCALE * (MARGIN * 2 + PIXEL_HEIGHT * terminal.getHeight()),
-            "CC: Rhino - Standalone", NULL, NULL
+            "CC: Polyglot - Standalone", NULL, NULL
         );
         if (window == NULL) throw new RuntimeException("Failed to create the GLFW window");
         gl.add(() -> {
@@ -328,7 +328,7 @@ public class Main {
         }
 
         // Load the font texture and bind it.
-        var fontTexture = gl.loadTexture("assets/cc_rhino/textures/gui/term_font.png");
+        var fontTexture = gl.loadTexture("assets/cc_polyglot/textures/gui/term_font.png");
         glBindTextureUnit(TEXTURE_FONT, fontTexture);
 
         // Create a texture and backing buffer for our TBO and bind it.

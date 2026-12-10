@@ -94,7 +94,7 @@ val illuaminateDocs by tasks.registering(cc.tweaked.gradle.IlluaminateExecToDir:
     inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate config")
     // Sources
     inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
-    // TODO(rhino): luaJavadoc is disabled because the external cct-javadoc doclet still expects the upstream
+    // TODO(polyglot): luaJavadoc is disabled because the external cct-javadoc doclet still expects the upstream
     //  @LuaFunction / api.lua API, which this fork renamed to @ScriptFunction / api.scripting. Until a doclet
     //  that understands the new API is available, the Java-defined Lua API docs are omitted from the website.
     //  Re-add this input (and the /projects/common/build/docs/luaJavadoc/ entries in illuaminate.sexp) once fixed.
@@ -151,6 +151,6 @@ val docWebsite by tasks.registering(Copy::class) {
     into(layout.buildDirectory.dir("site"))
 }
 
-// TODO(rhino): the docs website needs the TeaVM emulator (classes.wasm), which cannot compile the GraalJS runtime,
+// TODO(polyglot): the docs website needs the TeaVM emulator (classes.wasm), which cannot compile the GraalJS runtime,
 //  so it is not part of `assemble` until #17 is resolved. Build it explicitly with `./gradlew :web:docWebsite`.
 // tasks.assemble { dependsOn(docWebsite) }

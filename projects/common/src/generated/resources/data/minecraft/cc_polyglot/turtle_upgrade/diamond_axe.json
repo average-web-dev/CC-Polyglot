@@ -1,0 +1,6 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_axe.adjective"},
+  "damageMultiplier": 6.0,
+  "item": "minecraft:diamond_axe"
+}

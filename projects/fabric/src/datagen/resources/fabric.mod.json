@@ -4,13 +4,13 @@
     "version": "1.0.0",
     "entrypoints": {
         "fabric-datagen": [
-            "dev.averagewebdev.ccrhino.data.FabricDataProviders"
+            "dev.averagewebdev.ccpolyglot.data.FabricDataProviders"
         ]
     },
     "depends": {
-        "cc_rhino": "*"
+        "cc_polyglot": "*"
     },
     "mixins": [
-        "cc_rhino-datagen.fabric.mixins.json"
+        "cc_polyglot-datagen.fabric.mixins.json"
     ]
 }

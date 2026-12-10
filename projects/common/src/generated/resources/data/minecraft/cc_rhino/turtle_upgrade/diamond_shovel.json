@@ -1,6 +1,0 @@
-{
-  "type": "cc_rhino:tool",
-  "adjective": {"translate": "upgrade.cc_rhino.diamond_shovel.adjective"},
-  "breakable": "cc_rhino:turtle_shovel_harvestable",
-  "item": "minecraft:diamond_shovel"
-}

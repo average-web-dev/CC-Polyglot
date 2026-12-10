@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "cc_polyglot:item/pocket_computer_frame",
+    "layer1": "cc_polyglot:item/pocket_computer_colour"
+  }
+}

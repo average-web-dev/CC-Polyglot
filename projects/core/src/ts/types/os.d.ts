@@ -15,7 +15,7 @@ interface OsModule {
     uptime(): number;
     /** The platform, as `process.platform` reports it. */
     platform(): 'computercraft';
-    /** The operating system's name: `'CC: Rhino'`. */
+    /** The operating system's name: `'CC: Polyglot'`. */
     type(): string;
     /** The mod version (`''` if the host does not say). */
     release(): string;

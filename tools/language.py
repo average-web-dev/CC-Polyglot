@@ -18,9 +18,9 @@ ensure language files are mostly correct.
 import json
 import pathlib
 
-root = pathlib.Path("projects/common/src/main/resources/assets/cc_rhino/lang")
+root = pathlib.Path("projects/common/src/main/resources/assets/cc_polyglot/lang")
 
-with open("projects/common/src/generated/resources/assets/cc_rhino/lang/en_us.json", encoding="utf-8") as file:
+with open("projects/common/src/generated/resources/assets/cc_polyglot/lang/en_us.json", encoding="utf-8") as file:
     en_us = json.load(file)
 
 for path in root.glob("*.json"):

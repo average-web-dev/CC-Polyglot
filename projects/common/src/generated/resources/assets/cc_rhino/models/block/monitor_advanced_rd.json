@@ -1,9 +1,0 @@
-{
-  "parent": "cc_rhino:block/monitor_base",
-  "textures": {
-    "back": "cc_rhino:block/monitor_advanced_47",
-    "front": "cc_rhino:block/monitor_advanced_29",
-    "side": "cc_rhino:block/monitor_advanced_7",
-    "top": "cc_rhino:block/monitor_advanced_3"
-  }
-}

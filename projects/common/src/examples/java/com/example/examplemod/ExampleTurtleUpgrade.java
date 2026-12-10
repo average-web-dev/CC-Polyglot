@@ -1,8 +1,8 @@
 package com.example.examplemod;
 
-import dev.averagewebdev.ccrhino.api.turtle.AbstractTurtleUpgrade;
-import dev.averagewebdev.ccrhino.api.turtle.TurtleUpgradeType;
-import dev.averagewebdev.ccrhino.api.upgrades.UpgradeType;
+import dev.averagewebdev.ccpolyglot.api.turtle.AbstractTurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import net.minecraft.world.item.ItemStack;
 
 /**

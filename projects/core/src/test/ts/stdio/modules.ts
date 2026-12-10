@@ -130,7 +130,7 @@ eq(typeof require('system/promises').emit, 'function');
 
 eq(os.EOL, '\n');
 eq(os.platform(), process.platform);
-eq(os.type(), 'CC: Rhino');
+eq(os.type(), 'CC: Polyglot');
 eq(os.arch(), 'graaljs');
 eq(os.homedir(), '/');
 eq(os.tmpdir(), '/tmp');

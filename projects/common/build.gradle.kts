@@ -13,8 +13,8 @@ plugins {
 
 minecraft {
     accessWideners(
-        "src/main/resources/cc_rhino.accesswidener",
-        "src/main/resources/cc_rhino-common.accesswidener",
+        "src/main/resources/cc_polyglot.accesswidener",
+        "src/main/resources/cc_polyglot-common.accesswidener",
     )
 }
 

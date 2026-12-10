@@ -35,7 +35,7 @@
         {pos: [1, 1, 0], state: "minecraft:barrier"},
         {pos: [1, 1, 4], state: "minecraft:barrier"},
         {pos: [2, 1, 0], state: "minecraft:barrier"},
-        {pos: [2, 1, 2], state: "cc_rhino:computer_normal{facing:east,state:off}", nbt: {On: 0b, id: "cc_rhino:computer_normal"}},
+        {pos: [2, 1, 2], state: "cc_polyglot:computer_normal{facing:east,state:off}", nbt: {On: 0b, id: "cc_polyglot:computer_normal"}},
         {pos: [2, 1, 4], state: "minecraft:barrier"},
         {pos: [3, 1, 0], state: "minecraft:barrier"},
         {pos: [3, 1, 4], state: "minecraft:barrier"},
@@ -64,6 +64,6 @@
     palette: [
         "minecraft:obsidian",
         "minecraft:barrier",
-        "cc_rhino:computer_normal{facing:east,state:off}"
+        "cc_polyglot:computer_normal{facing:east,state:off}"
     ]
 }

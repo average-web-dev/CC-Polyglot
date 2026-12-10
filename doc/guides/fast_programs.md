@@ -16,7 +16,7 @@ globals and its own event loop, on a virtual thread. Processes share no objects.
 to write programs that are cheap for the server. How to set up the server itself (JDK, GraalVM, the JIT) is in
 [Running GraalJS fast](performance.md).
 
-The numbers come from `GraalJSStartBenchmark` (`CC_RHINO_BENCHMARK=1`) on a Ryzen 9 5900X with a stock JDK 25, GraalJS
+The numbers come from `GraalJSStartBenchmark` (`CC_POLYGLOT_BENCHMARK=1`) on a Ryzen 9 5900X with a stock JDK 25, GraalJS
 in its interpreter. With the JIT on a matching GraalVM, JavaScript itself runs 20–100 times
 faster; the costs of crossing into the host or into another process shrink much less.
 
