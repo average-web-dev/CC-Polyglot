@@ -16,8 +16,8 @@ import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
  * the runtime reports how the process ended with {@link Kernel#exited}.
  * <p>
  * A runtime on the shared engine host ({@link HostMachine}) also makes the guest of each of its processes
- * ({@link #newGuest}). Phase 19.5 makes {@link Kernel} call {@link #start} for every process it starts; until then the
- * host machine starts its processes itself.
+ * ({@link #newGuest}). The kernel calls {@link #start} for every process it starts
+ * ({@link Kernel#start(int, Kernel.Exec)}).
  */
 public interface LanguageRuntime {
     /**

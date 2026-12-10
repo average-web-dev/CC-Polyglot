@@ -36,4 +36,18 @@ public interface ProcessRuntime {
      * @return Whether there was running code to end (see {@link #terminate}).
      */
     boolean close();
+
+    /** What the kernel tells a process about its {@link KernelProcess#inbox() inbox}. */
+    enum Notice {
+        /** A child changed state ({@link Kernel#reap}). */
+        CHILD,
+        /** A message arrived ({@link Kernel#send}). */
+        MESSAGE,
+    }
+
+    /**
+     * Something arrived in the process's inbox: wake what waits for it. Called under the kernel's lock, so it only
+     * records and wakes. The root process gets these too.
+     */
+    void wake(Notice notice);
 }

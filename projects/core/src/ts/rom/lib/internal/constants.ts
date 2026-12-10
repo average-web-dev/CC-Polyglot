@@ -20,6 +20,8 @@ export const ExitCode = Object.freeze({
     FAILURE: 1,
     /** A wrong command line. */
     USAGE: 2,
+    /** The command was found, but cannot be run (no language runs it: `ENOEXEC`). */
+    CANNOT_EXECUTE: 126,
     /** The command (or job) was not found. */
     NOT_FOUND: 127,
 } as const);

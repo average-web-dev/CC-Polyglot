@@ -70,6 +70,6 @@ public class PtyAPI implements IComputerAPI {
     public final PipeHandle createPipe(Optional<Integer> capacity) {
         var size = Math.max(CoreConfig.pipeCapacity, Math.min(capacity.orElse(0), CoreConfig.jsMaxStringLength));
         var pipe = new Pipe(size);
-        return new PipeHandle(environment::queueEvent, pipe, pipe::write, null);
+        return PipeHandle.of(environment::queueEvent, pipe);
     }
 }

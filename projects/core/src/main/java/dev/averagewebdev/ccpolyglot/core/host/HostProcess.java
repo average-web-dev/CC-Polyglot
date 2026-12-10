@@ -7,10 +7,12 @@ package dev.averagewebdev.ccpolyglot.core.host;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
+import dev.averagewebdev.ccpolyglot.core.kernel.Inbox;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
-import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -68,7 +70,7 @@ public final class HostProcess implements ProcessRuntime {
     record Main() implements Task {
     }
 
-    record Event(String name, List<@Nullable Object> arguments) implements Task {
+    record Event(String name, ListValue arguments) implements Task {
     }
 
     record Timer(int ccId) implements Task {
@@ -126,8 +128,8 @@ public final class HostProcess implements ProcessRuntime {
     private final List<String> argv;
     private final String cwd;
     private final Map<String, String> environment;
-    /** What its parent gave it to start with ({@code internal/kernel.startData}): plain Java values and handles. */
-    private final ScriptValue data;
+    /** Its inbox in the kernel (child statuses, messages); read under the machine's lock, as its lock is a leaf. */
+    private final Inbox inbox;
     Sink out;
     Sink err;
     private final Thread thread;
@@ -175,18 +177,12 @@ public final class HostProcess implements ProcessRuntime {
     private long timerSequence;
 
     /**
-     * @param program The program's path, or {@code null} for the root process (the machine's bios).
+     * @param runtime The runtime of its language, which makes its guest.
+     * @param program The module its guest runs, or {@code null} for the root process (the machine's bios).
      */
     HostProcess(
-        HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
-        Map<String, String> environment, Sink out, Sink err
-    ) {
-        this(machine, pid, ppid, program, argv, cwd, environment, out, err, Absent.INSTANCE);
-    }
-
-    HostProcess(
-        HostMachine machine, int pid, int ppid, @Nullable String program, List<String> argv, String cwd,
-        Map<String, String> environment, Sink out, Sink err, ScriptValue data
+        HostMachine machine, LanguageRuntime runtime, int pid, int ppid, @Nullable String program, List<String> argv,
+        String cwd, Map<String, String> environment, Sink out, Sink err
     ) {
         this.machine = machine;
         this.pid = pid;
@@ -195,10 +191,10 @@ public final class HostProcess implements ProcessRuntime {
         this.argv = List.copyOf(argv);
         this.cwd = cwd;
         this.environment = Map.copyOf(environment);
-        this.data = data;
         this.out = out;
         this.err = err;
-        guest = machine.newGuest(this);
+        inbox = Objects.requireNonNull(machine.kernel().inbox(pid), "the kernel has not started the process");
+        guest = runtime.newGuest(this);
         thread = Thread.ofVirtual().name("cc-graal-" + machine.name() + "-" + pid).unstarted(this::run);
     }
 
@@ -242,15 +238,13 @@ public final class HostProcess implements ProcessRuntime {
                 releasePermit();
             }
 
-            if (!isRoot()) {
-                var signal = machine.kernel().attach(pid, this);
-                if (signal != null) {
-                    // Killed before it could run: its code never runs.
-                    listenersDone = true;
-                    endSignal = signal;
-                    code = signal.exitCode();
-                    return;
-                }
+            var signal = machine.kernel().attach(pid, this);
+            if (signal != null) {
+                // Killed before it could run: its code never runs.
+                listenersDone = true;
+                endSignal = signal;
+                code = signal.exitCode();
+                return;
             }
 
             machine.locked(() -> tasks.addFirst(new Main()));
@@ -579,8 +573,13 @@ public final class HostProcess implements ProcessRuntime {
         return environment;
     }
 
-    public ScriptValue data() {
-        return data;
+    Inbox inbox() {
+        return inbox;
+    }
+
+    @Override
+    public void wake(Notice notice) {
+        machine.notified(this, notice);
     }
 
     /** Where the process's standard output goes. */

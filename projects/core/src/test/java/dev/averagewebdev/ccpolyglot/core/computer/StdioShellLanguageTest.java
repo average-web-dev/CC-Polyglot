@@ -181,6 +181,10 @@ class StdioShellLanguageTest {
             waitForPrompt(h, "/");
             enter(h, "kill -s KILL %1");
             waitForPrompt(h, "/");
+            enter(h, "true");
+            h.waitForText("[1]+  Killed                  /count.js");
+            waitForPrompt(h, "/");
+            assertEquals(0, lines(h, "Killed"), "reported by the shell only\n" + h.dump());
 
             clear(h);
             enter(h, "sleep 10 &");
@@ -192,6 +196,39 @@ class StdioShellLanguageTest {
             h.waitForText("status 130");
             waitForPrompt(h, "/");
         }
+    }
+
+    /**
+     * A job stopped with Ctrl+Z belongs to the shell: when it is killed, the shell reports it at its next prompt, once,
+     * whether the kernel's news comes before that prompt or after it.
+     */
+    @Test
+    void killed_stopped_job_is_reported_at_a_prompt() {
+        try (var h = TerminalHarness.boot(files(), 51, 30)) {
+            waitForPrompt(h, "/");
+            for (var command : new String[]{ "kill -s KILL %1; sleep 0.2", "kill -s KILL %1" }) {
+                clear(h);
+                h.enter("/count.js");
+                h.ticks(4);
+                h.ctrl('Z');
+                h.waitForText("[1]+  Stopped                 /count.js");
+                waitForPrompt(h, "/");
+                enter(h, command);
+                waitForPrompt(h, "/");
+                enter(h, "true");
+                h.waitForText("[1]+  Killed                  /count.js");
+                waitForPrompt(h, "/");
+                assertEquals(1, h.screen().split("Killed", -1).length - 1, command + "\n" + h.dump());
+                assertEquals(0, lines(h, "Killed"), command + "\n" + h.dump());
+            }
+        }
+    }
+
+    /** How many lines of the screen are exactly {@code text}. */
+    private static int lines(TerminalHarness h, String text) {
+        var n = 0;
+        for (var y = 0; y < 30; y++) if (h.line(y).equals(text)) n++;
+        return n;
     }
 
     @Test

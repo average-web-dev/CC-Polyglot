@@ -47,6 +47,22 @@ public final class PipeHandle {
     }
 
     /**
+     * A handle on a plain pipe (not a TTY's input).
+     *
+     * @param queue Queues an event on the computer reading the pipe.
+     * @param pipe  The pipe.
+     * @return The handle.
+     */
+    public static PipeHandle of(Consumer<Record> queue, Pipe pipe) {
+        return new PipeHandle(queue, pipe, pipe::write, null);
+    }
+
+    /** The pipe itself (for runtimes that read and write it natively). */
+    public Pipe pipe() {
+        return pipe;
+    }
+
+    /**
      * The id of this pipe, as carried by the {@code pipe_data} and {@code pipe_readable} events.
      *
      * @return The id.

@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  *     <li>the file extension;</li>
  *     <li>the main language.</li>
  * </ol>
- * A shebang that names no known language is ignored, and the extension decides. Explicit registrations are kept per
- * computer, as long as it runs.
+ * A first line starting with {@code #!} that names no known language makes the program one that cannot be run
+ * ({@link ExecFormatException}, {@code ENOEXEC}). Explicit registrations are kept per computer, as long as it runs.
  */
 public final class LanguageRegistry {
     /** The language of the OS, the shell and the system programs until the boot target configures it (19.6). */
@@ -142,16 +142,20 @@ public final class LanguageRegistry {
      * @param path      The program's absolute path.
      * @param firstLine The program's first line (more is ignored), or {@code null} if it has none or cannot be read.
      * @return The language; the main language when nothing else decides.
+     * @throws ExecFormatException If the first line is a shebang that names no known language.
      */
-    public LanguageProvider resolve(String path, @Nullable String firstLine) {
+    public LanguageProvider resolve(String path, @Nullable String firstLine) throws ExecFormatException {
         var normalised = normalise(path);
         synchronized (this) {
             var provider = registered.get(normalised);
             if (provider != null) return provider;
         }
 
-        var shebang = firstLine == null ? null : shebang(firstLine);
-        if (shebang != null) return shebang;
+        if (firstLine != null && firstLine.startsWith("#!")) {
+            var shebang = shebang(firstLine);
+            if (shebang == null) throw new ExecFormatException(normalised, firstLine.lines().findFirst().orElse("#!").strip());
+            return shebang;
+        }
 
         var extension = extension(normalised);
         var provider = extension == null ? null : byExtension.get(extension);
@@ -159,7 +163,6 @@ public final class LanguageRegistry {
     }
 
     private @Nullable LanguageProvider shebang(String line) {
-        if (!line.startsWith("#!")) return null;
         var end = line.indexOf('\n');
         if (end >= 0) line = line.substring(0, end);
         var words = WHITESPACE.split(line.substring(2).strip());
