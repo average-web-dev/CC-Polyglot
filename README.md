@@ -35,7 +35,7 @@ CC: Polyglot has no community channels of its own yet. For questions or feedback
 For ComputerCraft in general, the CC: Tweaked [GitHub discussions page][GitHub discussions] and the `#computercraft`
 IRC channel on [EsperNet] ([KiwiIRC]) are good places to ask. Note that the documentation at
 [tweaked.cc](https://tweaked.cc/ "The CC: Tweaked website") describes CC: Tweaked's **Lua** API; the JavaScript API of
-CC: Polyglot is described in [JS_API_REDESIGN.md](JS_API_REDESIGN.md).
+CC: Polyglot is described in [its documentation](projects/docs/src/index.md) (the [API reference](projects/docs/src/api/index.md)).
 
 ## Using
 CC: Polyglot is not published to a Maven repository yet. To depend on it, build it from source and publish it to your

@@ -43,9 +43,9 @@ prompt back; `fg` continues it in front, `bg` in the background. A command with 
 background right away. `jobs` lists them, `kill %1` ends one.
 
 ## Consoles
-The computer's screen has several consoles, each with a shell of its own: <kbd>Alt</kbd>+<kbd>1</kbd> to
+An advanced computer's screen has several consoles, each with a shell of its own: <kbd>Alt</kbd>+<kbd>1</kbd> to
 <kbd>Alt</kbd>+<kbd>9</kbd> switch between them (or `chvt 2`). A program that runs long in one console leaves the
-others free.
+others free. A normal computer has one console.
 
 ## Services
 Programs that should run all the time, from the moment the computer boots, are *services*. `systemctl` starts and stops
