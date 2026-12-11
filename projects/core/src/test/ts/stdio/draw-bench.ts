@@ -22,10 +22,11 @@ const BATCH = 20;
 
 const tty = new TTY(WIDTH, HEIGHT);
 const pipe = tty.handle.getStdout();
-let writes = 0;
+let writes = 0, bytes = 0;
 const counting = {
     write(data: string): boolean {
         writes++;
+        bytes += data.length;
         return pipe.write(data);
     },
 } as unknown as PipeHandle;
@@ -45,6 +46,7 @@ async function measure(name: string, frame: () => void): Promise<void> {
     for (let i = 0; i < WARMUP; i++) { frame(); drain(); }
     await yieldNow();
     writes = 0;
+    bytes = 0;
     let total = 0n;
     for (let i = 0; i < FRAMES; i++) {
         let start = process.hrtime.bigint();
@@ -53,7 +55,8 @@ async function measure(name: string, frame: () => void): Promise<void> {
         drain();
         if (i % BATCH === BATCH - 1) await yieldNow();
     }
-    let line = `${name.padEnd(26)} ${String(writes / FRAMES).padStart(6)} writes/frame ${String(total / BigInt(FRAMES)).padStart(10)} ns/frame`;
+    let line = `${name.padEnd(26)} ${String(writes / FRAMES).padStart(6)} writes/frame ${String(Math.round(bytes / FRAMES)).padStart(6)} B/frame `
+        + `${String(total / BigInt(FRAMES)).padStart(10)} ns/frame`;
     results.push(line);
 }
 
@@ -69,6 +72,15 @@ await measure('vi one changed row', () => {
     toggle = !toggle;
     editor.buffer.delete({ line: 0, col: 0 }, { line: 0, col: 1 });
     editor.buffer.insert({ line: 0, col: 0 }, toggle ? 'C' : 'c');
+    view.draw();
+});
+
+// vi scrolling: the view moves one line down and back up (Ctrl+E / Ctrl+Y).
+let down = false;
+editor.cursor = { line: 10, col: 0 };
+await measure('vi scroll one line', () => {
+    down = !down;
+    editor.top = down ? 1 : 0;
     view.draw();
 });
 

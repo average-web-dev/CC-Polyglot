@@ -26,3 +26,11 @@ export function batched<T>(term: object, draw: () => T): T {
         output.uncork();
     }
 }
+
+/** Write control sequences to the output of `term` as they are; false when `term` is no Term (nothing written). */
+export function writeRaw(term: object, data: string): boolean {
+    let output = outputs.get(term);
+    if (output === undefined) return false;
+    output.write(data);
+    return true;
+}

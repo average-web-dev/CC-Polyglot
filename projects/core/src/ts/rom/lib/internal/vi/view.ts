@@ -14,7 +14,8 @@ import type { Editor } from '/rom/lib/internal/vi/editor';
 import { Highlighter, kindsOf, languageNamed, SYNTAX_COLORS, type Span } from '/rom/lib/internal/syntax/index';
 import { compile, matchesOn } from '/rom/lib/internal/vi/search';
 import { displayCol, expandTabs } from '/rom/lib/internal/vi/tabs';
-import { batched } from '/rom/lib/internal/term_output';
+import { batched, writeRaw } from '/rom/lib/internal/term_output';
+import { CSI } from '/rom/lib/internal/csi';
 
 /** A run of cells in one color. */
 interface Segment {
@@ -144,6 +145,7 @@ export class View {
         // One write per frame: the whole redraw reaches the terminal at once.
         batched(term, () => {
             term.setCursorBlink(false);
+            this.#scrollRows(rows, height - 1);
             for (let y = 0; y < rows.length; y++) {
                 let next = rows[y];
                 if (this.#rows[y]?.key === next.key) continue;
@@ -166,6 +168,39 @@ export class View {
             }
             term.setCursorBlink(true);
         });
+    }
+
+    /**
+     * When the text rows on screen only moved (the view scrolled), scroll them on the terminal within a scroll region
+     * over the text rows and shift what is known to be on screen, so only the rows that came in are drawn again.
+     */
+    #scrollRows(next: Row[], textRows: number): void {
+        let shown = this.#rows;
+        if (shown.length !== next.length) return;
+        let matches = (shift: number) => {
+            let count = 0;
+            for (let y = 0; y < textRows; y++) {
+                let from = y + shift;
+                if (from >= 0 && from < textRows && shown[from]?.key === next[y].key) count++;
+            }
+            return count;
+        };
+        let best = 0, bestMatches = matches(0);
+        for (let shift = 1 - textRows; shift < textRows; shift++) {
+            if (shift === 0) continue;
+            let count = matches(shift);
+            if (count > bestMatches) {
+                best = shift;
+                bestMatches = count;
+            }
+        }
+        if (best === 0 || !writeRaw(this.#term, CSI.scrollRegion(0, textRows - 1) + CSI.scroll(best) + CSI.scrollRegion())) {
+            return;
+        }
+        // Rows that came in are blank on screen: unknown, so they are drawn.
+        let moved: Row[] = [];
+        for (let y = 0; y < textRows; y++) moved.push(shown[y + best]);
+        this.#rows = [...moved, ...shown.slice(textRows)];
     }
 
     /** The spans of lines `first` to `last` when they are highlighted (on a color screen, with a known filetype). */

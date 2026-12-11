@@ -443,4 +443,100 @@ class TerminalEmulatorTest {
         emulator.writeOut("\u001b[?1007l\u001bc");
         assertTrue(emulator.alternateScroll(), "ESC c switches it on again");
     }
+
+    // ── Scroll regions and editing (#57) ─────────────────────────────────────────
+
+    /** A 10×5 terminal with the rows "0" to "4". */
+    private static TerminalEmulator rows(Terminal terminal) {
+        var emulator = new TerminalEmulator(terminal);
+        emulator.writeOut("0\n1\n2\n3\n4");
+        return emulator;
+    }
+
+    private static String column(Terminal terminal) {
+        var out = new StringBuilder();
+        for (var y = 0; y < terminal.getHeight(); y++) out.append(terminal.getLine(y).toString().charAt(0));
+        return out.toString();
+    }
+
+    @Test
+    void scroll_region_scrolls_only_its_rows() {
+        var terminal = new Terminal(10, 5, true);
+        var emulator = rows(terminal);
+        emulator.setScrollbackLimit(10);
+        emulator.writeOut("\u001b[2;4r");
+        assertEquals(0, terminal.getCursorX());
+        assertEquals(0, terminal.getCursorY(), "DECSTBM moves the cursor home");
+        emulator.writeOut("\u001b[4;1H\nx");
+        assertEquals("023x4", column(terminal), "a newline on the region's last row scrolls the region, not row 5");
+        assertEquals(0, emulator.scrollbackSize(), "a partial region keeps no scrollback");
+
+        emulator.writeOut("\u001b[2;1H\u001bM");
+        assertEquals("0 234", column(terminal), "RI on the region's first row scrolls it down");
+
+        emulator.writeOut("\u001b[S");
+        assertEquals("023 4", column(terminal), "SU scrolls the region");
+        emulator.writeOut("\u001b[r\u001b[5;1H\n");
+        assertEquals(1, emulator.scrollbackSize(), "without a region the whole screen scrolls into the scrollback");
+    }
+
+    @Test
+    void alternate_screen_switch_drops_the_region() {
+        var terminal = new Terminal(10, 5, true);
+        var emulator = rows(terminal);
+        emulator.writeOut("\u001b[2;3r\u001b[?1049h\u001b[?1049l\u001b[5;1H\n");
+        assertEquals("1234 ", column(terminal), "the whole screen scrolled");
+    }
+
+    @Test
+    void insert_and_delete_lines() {
+        var terminal = new Terminal(10, 5, true);
+        var emulator = rows(terminal);
+        emulator.writeOut("\u001b[2;3H\u001b[2L");
+        assertEquals("0  12", column(terminal), "IL inserts blank rows, pushing the rest down");
+        assertEquals(0, terminal.getCursorX(), "IL goes to the first column");
+        emulator.writeOut("\u001b[M");
+        assertEquals("0 12 ", column(terminal), "DL deletes a row, pulling the rest up");
+        emulator.writeOut("\u001b[1;4r\u001b[1;1H\u001b[L");
+        assertEquals(" 0 1 ", column(terminal), "within the region only");
+    }
+
+    @Test
+    void insert_delete_and_erase_characters() {
+        emulator.writeOut("abcdefghij\u001b[1;3H\u001b[2@");
+        assertEquals("ab  cdefgh", line(0), "ICH pushes the rest right");
+        assertCursor(2, 0);
+        emulator.writeOut("\u001b[3P");
+        assertEquals("abdefgh   ", line(0), "DCH pulls the rest left");
+        emulator.writeOut("\u001b[41m\u001b[2X");
+        assertEquals("ab  fgh   ", line(0), "ECH blanks cells");
+        assertEquals("ffeeffffff", bg(0), "in the current background");
+        assertCursor(2, 0);
+    }
+
+    @Test
+    void repeat_the_last_character() {
+        emulator.writeOut("a\u001b[3bz\u001b[b");
+        assertEquals("aaaazz    ", line(0));
+    }
+
+    @Test
+    void fill_and_erase_rectangles() {
+        emulator.writeOut("\u001b[42m\u001b[35;1;2;2;4$x");
+        assertEquals(" ###      ", line(0));
+        assertEquals(" ###      ", line(1));
+        assertEquals("          ", line(2));
+        assertEquals("fdddffffff", bg(0), "in the current colours");
+        assertCursor(0, 0);
+        emulator.writeOut("\u001b[2;3;2$z");
+        assertEquals(" #        ", line(1), "DECERA blanks a rectangle, here to the right edge");
+        emulator.writeOut("\u001b[$z");
+        assertEquals("          ", line(0), "without parameters: the whole screen");
+    }
+
+    @Test
+    void unknown_intermediate_sequences_are_swallowed() {
+        emulator.writeOut("a\u001b[2 qb");
+        assertEquals("ab        ", line(0), "DECSCUSR (CSI 2 SP q) prints nothing");
+    }
 }
