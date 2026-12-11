@@ -294,8 +294,10 @@ Is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline` (+`/pr
 `TTY` class. While a `ReadStream` flows, the TTY pushes what can be read as `pipe_data` events; input typed while
 stdin is paused stays in the TTY. Keys: browser-like `'keydown'` / `'keyup'` (`TtyKeyInput`; compare `code`
 against the `Key` constants); no Node `'keypress'`. In raw mode on a device TTY the stream asks for the kitty
-protocol, while `'data'` / `readSync` still get legacy bytes. `readline.Interface#question` without a callback
-blocks; `readline/promises` returns a promise.
+protocol, while `'data'` / `readSync` still get legacy bytes. The decoding (keys, mouse reports, pastes, input in
+pieces, back to the legacy encoding) is Java's `KeyDecoder` behind the native `internal/input`, shared by every
+language (Q21); `/rom/lib/internal/keys` holds the constants and wraps it. `readline.Interface#question` without a
+callback blocks; `readline/promises` returns a promise.
 
 ## TTYs (#50)
 

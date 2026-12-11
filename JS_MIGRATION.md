@@ -1191,6 +1191,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
     `toUSVString`; the web classes and `aborted` (L6); `defineCommand` (L3, a candidate for Java).
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
+  - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
+    stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
