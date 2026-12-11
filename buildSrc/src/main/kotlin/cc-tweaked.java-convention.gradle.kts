@@ -57,8 +57,16 @@ repositories {
             includeModule("maven.modrinth", "sodium")
             includeGroup("me.shedaniel.cloth")
             includeGroup("me.shedaniel")
-            includeGroup("mezz.jei")
             includeModule("com.terraformersmc", "modmenu")
+        }
+    }
+
+    // JEI for 1.21.1 (jei-1.21.1-*) and its config library, which the mirror does not have.
+    exclusiveContent {
+        forRepository { maven("https://maven.blamejared.com") { name = "BlameJared" } }
+        filter {
+            includeGroup("mezz.jei")
+            includeGroup("net.mezzdev.config")
         }
     }
 

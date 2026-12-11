@@ -48,7 +48,11 @@ iris-fabric = "1.8.0-beta.3+1.21-fabric"
 iris-forge = "1.8.0-beta.3+1.21-neoforge"
 jade-fabric = "15.10.6+fabric"
 jade-forge = "15.10.6+neoforge"
-jei = "19.8.2.99"
+# Fabric: newer JEI builds (and their config library) need Loom 1.17 or later (we use 1.16), so Fabric stays at the
+# last ones built with 1.13. That JEI needs mezz_config without declaring it.
+jei = "19.76.1.484"
+jei-fabric = "19.56.0.441"
+mezzConfig-fabric = "0.5.9"
 modmenu = "11.0.0-rc.4"
 moreRed = "6.0.0.3"
 rei = "16.0.729"
@@ -137,9 +141,10 @@ iris-fabric = { module = "maven.modrinth:iris", version.ref = "iris-fabric" }
 iris-forge = { module = "maven.modrinth:iris", version.ref = "iris-forge" }
 jade-fabric = { module = "maven.modrinth:jade", version.ref = "jade-fabric" }
 jade-forge = { module = "maven.modrinth:jade", version.ref = "jade-forge" }
-jei-api = { module = "mezz.jei:jei-1.21-common-api", version.ref = "jei" }
-jei-fabric = { module = "mezz.jei:jei-1.21-fabric", version.ref = "jei" }
-jei-forge = { module = "mezz.jei:jei-1.21-neoforge", version.ref = "jei" }
+jei-api = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
+jei-fabric = { module = "mezz.jei:jei-1.21.1-fabric", version.ref = "jei-fabric" }
+jei-forge = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
+mezzConfig-fabric = { module = "net.mezzdev.config:mezz_config-1.21.1-fabric", version.ref = "mezzConfig-fabric" }
 mixin = { module = "org.spongepowered:mixin", version.ref = "mixin" }
 mixinExtra = { module = "io.github.llamalad7:mixinextras-common", version.ref = "mixinExtra" }
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
@@ -212,7 +217,7 @@ externalMods-common = ["iris-forge", "jei-api", "nightConfig-core", "nightConfig
 externalMods-forge-compile = ["moreRed", "iris-forge", "jei-api"]
 externalMods-forge-runtime = ["jade-forge", "jei-forge"]
 externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jei-api", "rei-api", "rei-builtin"]
-externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "modmenu"]
+externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "mezzConfig-fabric", "modmenu"]
 
 # Testing
 test = ["junit-jupiter-api", "junit-jupiter-params", "hamcrest", "jqwik-api"]
