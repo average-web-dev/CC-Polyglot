@@ -32,7 +32,9 @@ class StdioLuaTest {
                 print("exists " .. tostring(fs.exists("/hello.lua")) .. " " .. tostring(fs.exists("/nothing")))
                 print(fs.readFile("/data.txt", { encoding = "utf8" }))
                 local ok, err = pcall(fs.readFile)
-                print("error " .. tostring(err) .. " " .. err.kind)
+                print("error " .. tostring(err))
+                print("kind " .. err.kind)
+                print("code " .. err.code .. " " .. tostring(err.traceback:find("natives.lua:", 1, true) ~= nil))
                 local _, missing = pcall(require, "internal/nothing")
                 print("missing " .. missing.code .. " " .. tostring(missing))
                 -- A parameter that takes bytes gets the string's bytes, not its UTF-8 text read as Latin-1.
@@ -105,6 +107,7 @@ class StdioLuaTest {
             waitForPrompt(h);
             h.enter("/fail.lua; echo status $?");
             h.waitForText("fail.lua:2: attempt to index");
+            h.waitForText("stack traceback:");
             h.waitForText("status 1");
             waitForPrompt(h);
             h.enter("/syntax.lua; echo status $?");
@@ -121,7 +124,9 @@ class StdioLuaTest {
             h.enter("/natives.lua");
             h.waitForText("exists true false");
             h.waitForText("some data");
-            h.waitForText("error bad argument #1 to 'readFile' (string expected, got nil) ARGUMENT_TYPE");
+            h.waitForText("error TypeError: bad argument #1 to 'readFile' (string expected, got nil)");
+            h.waitForText("kind ARGUMENT_TYPE");
+            h.waitForText("code ERR_INVALID_ARG_TYPE true");
             h.waitForText("missing MODULE_NOT_FOUND Error: Cannot find module 'internal/nothing'");
             h.waitForText("hex c3a921");
             waitForPrompt(h);

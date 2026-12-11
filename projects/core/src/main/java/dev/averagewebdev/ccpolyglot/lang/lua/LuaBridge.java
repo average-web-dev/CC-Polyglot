@@ -30,6 +30,7 @@ import org.squiddev.cobalt.LuaTable;
 import org.squiddev.cobalt.LuaValue;
 import org.squiddev.cobalt.ValueFactory;
 import org.squiddev.cobalt.Varargs;
+import org.squiddev.cobalt.debug.DebugHelpers;
 import org.squiddev.cobalt.function.LibFunction;
 import org.squiddev.cobalt.function.VarArgFunction;
 
@@ -46,15 +47,15 @@ import java.util.WeakHashMap;
 /**
  * The natives of a Lua process: an {@link dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI} as a table of
  * functions ({@link #module}), and the objects native methods return ({@link Handle}s) as tables of their methods,
- * called with a dot as in CC ({@code handle.readLine()}).
+ * called with {@code :} ({@code handle:readLine()}, Q27 of 20.L) or with a dot as in CC ({@code handle.readLine()}).
  * <p>
  * A call converts its arguments on the process's thread ({@link LuaValues}, as the JS binding does since 19.4). A
  * blocking call parks the process until the host completes it ({@link HostProcess#park}), as in JS (Q22 of 20.L);
  * {@link #callAsync} starts it without waiting ({@code internal/loop.call}), settled later as a task of the loop.
  * Results are CC's: one value per result, an {@link Outcome.Nothing} as {@code value, reason}
- * ({@code false, "Nothing to dig here"}, D9). A failed call raises an error object ({@link #errorObject}: kind, code,
- * message and fields) whose {@code tostring} reads as CC's message
- * ({@code bad argument #1 to 'open' (string expected, got nil)}; design question Q12 of Phase 20).
+ * ({@code false, "Nothing to dig here"}, D9). A failed call raises an error object ({@link #errorObject}: name, code,
+ * message in Lua's words, fields and traceback), whose {@code tostring} is {@code name: message}
+ * ({@code TypeError: bad argument #1 to 'open' (string expected, got nil)}; Q12 of Phase 20, Q26 of 20.L).
  */
 final class LuaBridge {
     /** The language whose names {@code @ScriptFunction(names = …)} may override. */
@@ -63,6 +64,7 @@ final class LuaBridge {
     private static final String TEXT_KEY = "__text";
 
     private final HostProcess process;
+    private final LuaState state;
     private final LuaValues values;
     private final Map<String, LuaTable> modules = new HashMap<>();
 
@@ -73,8 +75,9 @@ final class LuaBridge {
      */
     private final Map<LuaTable, Object> handles = Collections.synchronizedMap(new WeakHashMap<>());
 
-    LuaBridge(HostProcess process) {
+    LuaBridge(HostProcess process, LuaState state) {
         this.process = process;
+        this.state = state;
         values = new LuaValues(new LuaValues.Handles() {
             @Override
             public LuaValue toLua(Handle handle) throws LuaError {
@@ -148,8 +151,8 @@ final class LuaBridge {
         var table = new LuaTable(0, entries.size());
         var context = process.machine.context();
         for (var entry : entries.entrySet()) {
-            var call = entry.getValue();
-            table.rawset(entry.getKey(), new Native(call, context));
+            // A handle's methods take ":" (Q27 of 20.L): called with the handle first, they drop it.
+            table.rawset(entry.getKey(), new Native(entry.getValue(), context, module == null ? table : null));
         }
         return table;
     }
@@ -160,14 +163,23 @@ final class LuaBridge {
     private final class Native extends VarArgFunction {
         private final Entry entry;
         private final IContext context;
+        /** The handle whose method this is, or {@code null} for a module's function. */
+        private final @Nullable LuaTable self;
 
-        Native(Entry entry, IContext context) {
+        Native(Entry entry, IContext context, @Nullable LuaTable self) {
             this.entry = entry;
             this.context = context;
+            this.self = self;
+        }
+
+        /** The arguments without the handle, for a method called with {@code :}. */
+        Varargs withoutSelf(Varargs args) {
+            return self != null && args.count() > 0 && args.first() == self ? args.subargs(2) : args;
         }
 
         @Override
-        protected Varargs invoke(LuaState state, Varargs args) throws LuaError {
+        protected Varargs invoke(LuaState state, Varargs given) throws LuaError {
+            var args = withoutSelf(given);
             @Nullable Object @Nullable [] values;
             process.enterHostCall();
             try {
@@ -196,7 +208,7 @@ final class LuaBridge {
         Varargs out;
         process.enterHostCall();
         try {
-            var result = entry.method().apply(entry.target(), call.context, arguments(args.subargs(2), entry));
+            var result = entry.method().apply(entry.target(), call.context, arguments(call.withoutSelf(args.subargs(2)), entry));
             out = result.getDestination() == null
                 ? ValueFactory.varargsOf(Constants.TRUE, results(result.getResult()))
                 : ValueFactory.varargsOf(Constants.FALSE, ValueFactory.valueOf(process.parkPromise(result)));
@@ -286,23 +298,53 @@ final class LuaBridge {
     // ── Errors ──────────────────────────────────────────────────────────────────────
 
     /**
-     * A native failure as Lua sees it: a table with {@code kind} ({@link ScriptError.Kind} by name), {@code code},
-     * {@code message} (the native message) and the error's fields; its {@code tostring} is the CC-style message
-     * ({@link #message}). The metatable is hidden.
+     * A native failure as Lua sees it (Q26 of 20.L): a table with {@code name} (as JS's error class: {@code TypeError},
+     * {@code RangeError}, {@code DataCloneError}, else {@code Error}), {@code code} (an argument error without one gets
+     * JS's: {@code ERR_INVALID_ARG_TYPE}, {@code ERR_INVALID_ARG_VALUE}, {@code ERR_OUT_OF_RANGE}), {@code message} in
+     * Lua's words ({@link #message}), {@code kind} ({@link ScriptError.Kind} by name), the error's fields, and
+     * {@code traceback}, the Lua stack where it was raised. Its {@code tostring} is {@code name: message}. The
+     * metatable is hidden.
      */
     LuaTable errorObject(ScriptError error, String function) throws LuaError {
         var object = new LuaTable();
         for (var field : error.fields().entrySet()) object.rawset(LuaValues.utf8(field.getKey()), values.toLua(field.getValue()));
+        var name = errorName(error);
+        var message = message(error, function);
+        object.rawset("name", LuaValues.utf8(name));
         object.rawset("kind", ValueFactory.valueOf(error.kind().name()));
-        if (error.code() != null) object.rawset("code", LuaValues.utf8(error.code()));
-        object.rawset("message", LuaValues.utf8(error.message()));
-        var text = LuaValues.utf8(message(error, function));
+        var code = errorCode(error);
+        if (code != null) object.rawset("code", LuaValues.utf8(code));
+        object.rawset("message", LuaValues.utf8(message));
+        var traceback = DebugHelpers.traceback(state.getCurrentThread(), 0);
+        if (traceback.contains("\n")) object.rawset("traceback", LuaValues.utf8(traceback));
+        var text = LuaValues.utf8(name + ": " + message);
         var meta = new LuaTable();
         meta.rawset(TEXT_KEY, text);
-        meta.rawset("__tostring", LibFunction.create((state, self) -> text));
+        meta.rawset("__tostring", LibFunction.create((s, self) -> text));
         meta.rawset("__metatable", ValueFactory.valueOf(false));
         object.setMetatable(null, meta);
         return object;
+    }
+
+    /** The error's name, as JS's error class for it. */
+    static String errorName(ScriptError error) {
+        if (DATA_CLONE_CODE.equals(error.code())) return "DataCloneError";
+        return switch (error.kind()) {
+            case ARGUMENT_TYPE, ARGUMENT_VALUE -> "TypeError";
+            case ARGUMENT_RANGE, LIMIT -> "RangeError";
+            default -> "Error";
+        };
+    }
+
+    /** The error's code: its own, or for an argument error JS's ({@code ERR_INVALID_ARG_TYPE} &amp; co.). */
+    static @Nullable String errorCode(ScriptError error) {
+        if (error.code() != null) return error.code();
+        return switch (error.kind()) {
+            case ARGUMENT_TYPE -> "ERR_INVALID_ARG_TYPE";
+            case ARGUMENT_VALUE -> "ERR_INVALID_ARG_VALUE";
+            case ARGUMENT_RANGE -> "ERR_OUT_OF_RANGE";
+            default -> null;
+        };
     }
 
     /** The text of an error value raised in Lua: an error object's message, a string, or what Lua prints for it. */

@@ -9,7 +9,8 @@
 local host = ...
 local write = host.write
 local select, tostring, tonumber, type, error, pcall = select, tostring, tonumber, type, error, pcall
-local setmetatable, getmetatable, rawequal, ipairs, pairs = setmetatable, getmetatable, rawequal, ipairs, pairs
+local setmetatable, getmetatable, rawequal, ipairs, pairs, xpcall = setmetatable, getmetatable, rawequal, ipairs,
+    pairs, xpcall
 local concat, pack, unpack, remove = table.concat, table.pack, table.unpack, table.remove
 local create, resume, yield, status, running = coroutine.create, coroutine.resume, coroutine.yield, coroutine.status,
     coroutine.running
@@ -31,10 +32,13 @@ local function expect(index, value, wanted, name)
     end
 end
 
---- An error object of the runtime: `name: message` as text, with a `code` (Q26).
+--- An error object of the runtime (Q26): `name`, `code`, `message` and the `traceback` of where it was made (level:
+--- of the function that makes it, as for error); `name: message` as text.
 local errorMeta = { __tostring = function(e) return e.name .. ": " .. e.message end }
-local function makeError(name, code, message)
-    return setmetatable({ name = name, code = code, message = message }, errorMeta)
+local function makeError(name, code, message, level)
+    local e = { name = name, code = code, message = message }
+    if level ~= nil then e.traceback = traceback(nil, level + 1) end
+    return setmetatable(e, errorMeta)
 end
 
 --- The text of an error value, for a report.
@@ -46,9 +50,27 @@ local function describe(e)
     return "(error object is a " .. type(e) .. " value)"
 end
 
---- An uncaught error: the process ends with 1, the error's text on its stderr.
-local function uncaught(e)
-    host.uncaught(describe(e))
+--- The lines of a traceback that belong to the script: without the runtime's own frames.
+local function scriptTraceback(text)
+    local lines = {}
+    for line in string.gmatch(text, "[^\n]+") do
+        if not find(line, "runtime.lua:", 1, true) and not find(line, "in function 'xpcall'", 1, true)
+            and not find(line, "^%s*%[C%]: in %?$") then
+            lines[#lines + 1] = line
+        end
+    end
+    if #lines <= 1 then return nil end
+    return concat(lines, "\n")
+end
+
+--- An uncaught error: the process ends with 1, the error's text and traceback on its stderr. `fallback`: where a
+--- value without a traceback of its own was raised.
+local function uncaught(e, fallback)
+    local text = describe(e)
+    local trace = type(e) == "table" and type(e.traceback) == "string" and e.traceback or fallback
+    trace = trace and scriptTraceback(trace)
+    if trace then text = text .. "\n" .. trace end
+    host.uncaught(text)
 end
 
 -- ── Tasks (internal/async, Q22 / Q23) ─────────────────────────────────────────────────
@@ -73,7 +95,16 @@ local function newTask(name, fn, args, parent)
         name = name, _args = args, _parent = parent, _children = {}, _childCount = 0, _status = "pending",
         _observers = {}, _observed = false,
     }, Task)
-    task._co = create(function(...) return fn(...) end)
+    -- Where the body failed: the traceback at the error, for a value that carries none (a string).
+    local function failed(e)
+        if not rawequal(e, CLOSED) then task._traceback = traceback(nil, 2) end
+        return e
+    end
+    task._co = create(function(...)
+        local result = pack(xpcall(fn, failed, ...))
+        if result[1] then return unpack(result, 2, result.n) end
+        error(result[2], 0)
+    end)
     if parent then
         parent._children[task] = true
         parent._childCount = parent._childCount + 1
@@ -101,7 +132,8 @@ local function step(task, args)
     elseif rawequal(result[2], SUSPEND) then
         task._status = "suspended"
     else
-        bodyDone(task, false, makeError("Error", "ERR_TASK_YIELD", "coroutine.yield in a task: wait with async.await"))
+        bodyDone(task, false, makeError("Error", "ERR_TASK_YIELD", "coroutine.yield in a task: wait with async.await",
+            1))
     end
 end
 
@@ -120,7 +152,7 @@ local function drain()
         local failed = unhandled
         unhandled = {}
         for _, task in ipairs(failed) do
-            if not task._observed then uncaught(task._value) end
+            if not task._observed then uncaught(task._value, task._traceback) end
         end
     end
 end
@@ -188,7 +220,7 @@ local function tryComplete(task)
         if parent then
             failChild(parent, task._value)
         elseif task._raise then
-            uncaught(task._value)
+            uncaught(task._value, task._traceback)
         else
             unhandled[#unhandled + 1] = task
         end
@@ -462,7 +494,7 @@ local function timeout(ms, other)
         if not ok then error(err, 0) end
         if timedOut then
             closeTask(other)
-            error(makeError("TimeoutError", "ERR_TIMEOUT", "timed out after " .. tostring(ms) .. " ms"), 0)
+            error(makeError("TimeoutError", "ERR_TIMEOUT", "timed out after " .. tostring(ms) .. " ms", 1), 0)
         end
     end
     other._observed = true
@@ -624,7 +656,7 @@ local events = {
         event = tostring(event)
         if host.isNativeEvent(event) or sub(event, 1, 3) == "cc:" then
             error(makeError("Error", "ERR_RESERVED_EVENT",
-                "Cannot emit '" .. event .. "': it is a native event, only the computer can fire it"), 2)
+                "Cannot emit '" .. event .. "': it is a native event, only the computer can fire it", 2), 0)
         end
         local others = host.emitOthers(event, ...)
         local here = callListeners(event, pack(...))
@@ -946,7 +978,7 @@ local function callerDir(level)
 end
 
 local function notFound(name, level)
-    error(makeError("Error", "MODULE_NOT_FOUND", "Cannot find module '" .. name .. "'"), level + 1)
+    error(makeError("Error", "MODULE_NOT_FOUND", "Cannot find module '" .. name .. "'", level + 1), 0)
 end
 
 local function resolve(name, dir)

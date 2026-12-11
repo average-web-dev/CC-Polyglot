@@ -101,7 +101,7 @@ final class LuaGuest implements Guest {
             .interruptHandler(this::interrupted)
             .errorReporter((error, message) -> LOG.error("Lua process {}: {}", process.pid, message.get(), error))
             .build();
-        bridge = new LuaBridge(process);
+        bridge = new LuaBridge(process, state);
         try {
             // debug (traceback, getinfo) and bit32 are not among Cobalt's standard libraries.
             CoreLibraries.debugGlobals(state);
