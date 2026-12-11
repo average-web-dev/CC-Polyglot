@@ -112,6 +112,10 @@ interface TurtleAPIPromises {
     isMiningTool(side: TurtleSide): Promise<boolean>;
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
     isMiningTool(slot: number): Promise<boolean>;
+    /** Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem. */
+    isTool(side: TurtleSide): Promise<boolean>;
+    /** Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped. */
+    isTool(slot: number): Promise<boolean>;
     /** Get information about the block in front of the turtle. */
     inspect(): Promise<BlockDetail | null>;
     /** Get information about the block above the turtle. */
@@ -119,8 +123,7 @@ interface TurtleAPIPromises {
     /** Get information about the block below the turtle. */
     inspectDown(): Promise<BlockDetail | null>;
     /** Get information about the items in the given slot. */
-    getItemDetail(slot?: number, detailed?: false): Promise<ItemBasicDetail | null>;
-    getItemDetail(slot: number | undefined, detailed: boolean): Promise<ItemDetail | null>;
+    getItemDetail(slot?: number, detailed?: boolean): Promise<ItemDetail | null>;
 }
 declare function require(id: "internal/turtle/promises"): TurtleAPIPromises;
 declare module "internal/turtle/promises" { const turtlePromises: TurtleAPIPromises; export = turtlePromises; }

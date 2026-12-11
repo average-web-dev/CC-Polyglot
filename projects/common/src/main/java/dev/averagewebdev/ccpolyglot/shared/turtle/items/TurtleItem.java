@@ -12,16 +12,21 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 public class TurtleItem extends BlockItem {
     public TurtleItem(TurtleBlock block, Properties settings) {
@@ -42,6 +47,27 @@ public class TurtleItem extends BlockItem {
         } else {
             return Component.translatable(baseString);
         }
+    }
+
+    /** The translation key of the energy line in a turtle's tooltip. */
+    public static final String ENERGY_TOOLTIP = "item.cc_polyglot.turtle.energy";
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        var energy = stack.get(ModRegistry.DataComponents.FUEL.get());
+        if (energy != null) {
+            tooltip.add(Component.translatable(ENERGY_TOOLTIP, energy, getEnergyCapacity()).withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    /**
+     * The energy a turtle of this kind holds at most.
+     *
+     * @return Its capacity, from the server config.
+     */
+    public int getEnergyCapacity() {
+        return getBlock() == ModRegistry.Blocks.TURTLE_ADVANCED.get() ? Config.advancedTurtleEnergieLimit : Config.turtleEnergieLimit;
     }
 
     private static Component adjective(UpgradeData<ITurtleUpgrade> upgrade) {

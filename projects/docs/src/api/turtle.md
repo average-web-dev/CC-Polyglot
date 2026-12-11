@@ -361,6 +361,12 @@ Whether the tool on a side, or the item in a slot once it is equipped, digs what
 `c:tools/mining_tool`, or another tool that harvests stone (another mod's drill). Digging programs find their tool
 with it.
 
+## isTool {#isTool}
+
+Whether the upgrade on a side, or the item in a slot once it is equipped, is a tool (a pickaxe, shears, another mod's
+drill) rather than equipment such as a battery or a peripheral such as a modem. `refuel` takes energy from equipped
+batteries but leaves energy tools alone, since they charge themselves from the turtle.
+
 ## inspect {#inspect}
 
 The block in front, described as [block details](../reference/block-details.md) (its name, state and tags), or
@@ -377,7 +383,8 @@ The block below, as `inspect` describes it.
 ## getItemDetail {#getItemDetail}
 
 The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or
-nothing for an empty slot. The detailed description holds much more and takes longer.
+nothing for an empty slot. It returns at once with everything but the components, the tooltip and the fields other
+mods add; the detailed description adds those and waits for the next server tick.
 
 ## DirectionVector {#DirectionVector}
 

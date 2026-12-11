@@ -111,6 +111,10 @@ interface TurtleAPI {
     isMiningTool(side: TurtleSide): boolean;
     /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
     isMiningTool(slot: number): boolean;
+    /** Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem. */
+    isTool(side: TurtleSide): boolean;
+    /** Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped. */
+    isTool(slot: number): boolean;
     /** Get information about the block in front of the turtle. */
     inspect(): BlockDetail | null;
     /** Get information about the block above the turtle. */
@@ -118,8 +122,7 @@ interface TurtleAPI {
     /** Get information about the block below the turtle. */
     inspectDown(): BlockDetail | null;
     /** Get information about the items in the given slot. */
-    getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null;
-    getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null;
+    getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null;
 }
 /** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
 declare function require(id: "internal/turtle"): TurtleAPI;

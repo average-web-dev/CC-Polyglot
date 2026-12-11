@@ -18,9 +18,12 @@ A turtle has two sides for upgrades: a pickaxe to dig, a sword to fight, a craft
 other computers, a shulker box, a tank or a battery to carry more. Put the item into the turtle's inventory and run
 `equip` (or `equip 3 left` for slot 3 on the left).
 
-Moving costs energy (FE). `refuel` burns fuel items from the inventory, as a furnace does; `refuel --battery` and
-`refuel --tank` take energy from an equipped battery or lava from an equipped tank. Energy blocks of other mods can
-charge a turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
+Moving costs energy (FE); `energy` shows how much the turtle holds, and a turtle item shows its energy in its
+tooltip. `refuel` burns a fuel item from the selected slot (as a furnace does), or charges the turtle from a battery
+there, which it equips for a moment and puts back. `refuel all` fills the turtle up from everything it has: fuel
+items, batteries and other energy items in the inventory, equipped batteries and lava from equipped tanks (energy
+tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
+turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
 
 ## The turtle programs
 | Command | What it does |
@@ -31,7 +34,8 @@ charge a turtle too, and `turtle.absorbEnergy` pulls energy from the block next 
 | `excavate 5` | Dig a 5 × 5 pit down to bedrock and bring everything up. |
 | `stripmine` | Dig a pattern of tunnels and mine the ores along them. |
 | `craft` | Craft the recipe laid out in the inventory (needs a crafting table). |
-| `refuel` | Burn fuel; `refuel all`, `refuel --until 1000`. |
+| `refuel` | Burn fuel or charge from a battery in the selected slot; `refuel all`, `refuel --until 1000`. |
+| `energy` | Show the energy level; `energy --json` for scripts. |
 
 Each has `--help` and a `man` page.
 

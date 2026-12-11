@@ -10,7 +10,7 @@
 /** A tag set: every tag id the object has, mapped to `true`. */
 type TagSet = Record<string, boolean>;
 
-/** Basic item information, as returned by inventory `list()` and `turtle.getItemDetail()` without `detailed`. */
+/** Basic item information, as returned by inventory `list()`. */
 interface ItemBasicDetail {
     /** The item id, e.g. `"minecraft:dirt"`. */
     name: string;
@@ -19,7 +19,11 @@ interface ItemBasicDetail {
     nbt?: string;
 }
 
-/** Full item information (`getItemDetail`, `turtle.getItemDetail(slot, true)`, `turtle.getEquippedLeft()`, …). */
+/**
+ * Item information (`getItemDetail`, `turtle.getItemDetail()`, `turtle.getEquippedLeft()`, …). `components`, `tooltip`
+ * and other mods' fields only come with the detailed form (`turtle.getItemDetail(slot, true)`, an inventory's
+ * `getItemDetail`, the equipped items).
+ */
 interface ItemDetail extends ItemBasicDetail {
     displayName: string;
     maxCount: number;
@@ -27,6 +31,8 @@ interface ItemDetail extends ItemBasicDetail {
     maxDamage?: number;
     /** Remaining durability between 0 and 1, when the item shows a durability bar. */
     durability?: number;
+    /** The energy (FE) an item that holds energy (a battery) stores, and how much it holds at most. */
+    energy?: { stored: number; capacity: number };
     tags: TagSet;
     itemGroups: { id?: string; displayName: string }[];
     lore?: string[];
@@ -34,6 +40,25 @@ interface ItemDetail extends ItemBasicDetail {
     /** `duration` is in seconds (`Infinity` for an endless effect) and missing for an instant one. */
     potionEffects?: { name: string; displayName: string; potency?: number; duration?: number }[];
     unbreakable?: boolean;
+    /** The attribute modifiers (`+7 Attack Damage`), hidden ones too. */
+    attributes?: {
+        /** The attribute id, e.g. `"minecraft:generic.attack_damage"`. */
+        attribute: string;
+        displayName: string;
+        /** The modifier's id. */
+        id: string;
+        amount: number;
+        operation: 'add_value' | 'add_multiplied_base' | 'add_multiplied_total';
+        /** Where the item must be, e.g. `"mainhand"`, `"armor"`, `"any"`. */
+        slot: string;
+    }[];
+    /** How many components the item has, its kind's defaults included. */
+    componentCount: number;
+    /**
+     * The tooltip as with advanced tooltips (F3 + H), one line per string, without colours; in the server's language.
+     * Missing when it cannot be built on the server.
+     */
+    tooltip?: string[];
     /**
      * The components that make the item differ from a plain one of its kind, by id, as they are saved (e.g.
      * `{ "minecraft:damage": 5, "mekanism:disassembler_mode": "VEIN" }`). Missing when the server turned them off

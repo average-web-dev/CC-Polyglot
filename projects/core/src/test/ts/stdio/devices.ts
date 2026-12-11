@@ -15,7 +15,7 @@ function run(path: string, ...args: string[]): { status: number | null; err: str
     return { status: result.status, err: result.stderr, out: result.stdout };
 }
 
-for (let name of ['go', 'turn', 'refuel', 'tunnel', 'excavate', 'craft', 'dance']) {
+for (let name of ['go', 'turn', 'refuel', 'energy', 'tunnel', 'excavate', 'craft', 'dance']) {
     let args = ({ go: ['forward'], turn: ['left'], tunnel: ['3'], excavate: ['3'] } as Record<string, string[]>)[name] ?? [];
     let result = run('/rom/bin/turtle/' + name, ...args);
     eq(result.err, `${name}: requires a turtle\n`, name);

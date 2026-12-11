@@ -58,7 +58,9 @@ Generated from the declarations of the native module `internal/turtle`.
 - `getEquippedRight(): ItemDetail | null`: Get the upgrade currently equipped on the right of the turtle.
 - `isMiningTool(side: TurtleSide): boolean`: Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
 - `isMiningTool(slot: number): boolean`: Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+- `isTool(side: TurtleSide): boolean`: Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
+- `isTool(slot: number): boolean`: Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
 - `inspect(): BlockDetail | null`: Get information about the block in front of the turtle.
 - `inspectUp(): BlockDetail | null`: Get information about the block above the turtle.
 - `inspectDown(): BlockDetail | null`: Get information about the block below the turtle.
-- `getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null`, `getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null`: Get information about the items in the given slot.
+- `getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null`: Get information about the items in the given slot.

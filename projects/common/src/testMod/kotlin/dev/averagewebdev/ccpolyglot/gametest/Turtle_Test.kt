@@ -68,6 +68,8 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.TooltipFlag
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
@@ -268,9 +270,7 @@ class Turtle_Test {
     fun Place_into_composter(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:pumpkin_pie", "count" to 1),
-            )
+            assertItem(null, "minecraft:pumpkin_pie", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), ComposterBlock.LEVEL, 2)
@@ -302,12 +302,8 @@ class Turtle_Test {
     fun Place_into_beehive(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
-            turtle.getItemDetail(context, Optional.of(1), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:glass_bottle", "count" to 63),
-            )
-            turtle.getItemDetail(context, Optional.of(2), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:honey_bottle", "count" to 1),
-            )
+            assertItem(1, "minecraft:glass_bottle", 63)
+            assertItem(2, "minecraft:honey_bottle", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), BeehiveBlock.HONEY_LEVEL, 0)
@@ -1500,6 +1496,24 @@ class Turtle_Test {
     }
 
     /**
+     * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
+     */
+    @GameTest(template = "default")
+    fun Item_tooltip_energy(helper: GameTestHelper) = helper.immediate {
+        fun energyLine(stack: ItemStack) = stack.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)
+            .map { it.contents }.filterIsInstance<TranslatableContents>().find { it.key == TurtleItem.ENERGY_TOOLTIP }
+
+        val normal = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+        assertEquals(null, energyLine(normal), "No energy line without the component")
+        normal.set(ModRegistry.DataComponents.FUEL.get(), 1234)
+        assertEquals(listOf(1234, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Energy of a turtle")
+
+        val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+        advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
+        assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
+    }
+
+    /**
      * The mechanical hand flips a lever with an empty hand, as a player's right click does.
      */
     @GameTest
@@ -2059,9 +2073,7 @@ class Turtle_Test {
     fun Sided_suck(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.suckUp(Optional.empty()).awaitValue().assertResult(true)
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:iron_ingot", "count" to 8),
-            )
+            assertItem(null, "minecraft:iron_ingot", 8)
 
             turtle.suckUp(Optional.empty()).awaitValue().assertResult(false, "No items to take")
         }
@@ -2074,9 +2086,7 @@ class Turtle_Test {
     fun Sided_drop(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.dropDown(Optional.empty()).awaitValue().assertResult(true)
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:coal", "count" to 8),
-            )
+            assertItem(null, "minecraft:coal", 8)
 
             assertFails("ERR_TURTLE_NO_SPACE", "No space for items") { turtle.dropDown(Optional.empty()).awaitValue() }
         }
@@ -2439,6 +2449,14 @@ private suspend fun assertFails(code: String, message: String, call: suspend () 
         e.error
     }
     assertEquals(code to message, error?.let { it.code() to it.message() }, "Fails with $code")
+}
+
+/** The item in a slot (the selected one for `null`) is `count` of `name`, as the basic `getItemDetail` says. */
+private suspend fun ScriptTaskContext.assertItem(slot: Int?, name: String, count: Int) {
+    val item = turtle.getItemDetail(context, Optional.ofNullable(slot), Optional.empty()).await()
+    @Suppress("UNCHECKED_CAST")
+    val details = item?.get(0) as Map<String, *>?
+    assertEquals(name to count, details?.let { it["name"] to (it["count"] as Number).toInt() }, "The item in slot ${slot ?: "selected"}")
 }
 
 private suspend fun ScriptTaskContext.getTurtleItemDetail(slot: Int = 1, detailed: Boolean = false): Map<String, *> {
