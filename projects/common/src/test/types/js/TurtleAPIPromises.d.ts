@@ -123,8 +123,7 @@ interface TurtleAPIPromises {
     /** Get information about the block below the turtle. */
     inspectDown(): Promise<BlockDetail | null>;
     /** Get information about the items in the given slot. */
-    getItemDetail(slot?: number, detailed?: false): Promise<ItemBasicDetail | null>;
-    getItemDetail(slot: number | undefined, detailed: boolean): Promise<ItemDetail | null>;
+    getItemDetail(slot?: number, detailed?: boolean): Promise<ItemDetail | null>;
 }
 declare function require(id: "internal/turtle/promises"): TurtleAPIPromises;
 declare module "internal/turtle/promises" { const turtlePromises: TurtleAPIPromises; export = turtlePromises; }

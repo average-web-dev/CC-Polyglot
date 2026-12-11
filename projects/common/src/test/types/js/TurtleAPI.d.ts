@@ -122,8 +122,7 @@ interface TurtleAPI {
     /** Get information about the block below the turtle. */
     inspectDown(): BlockDetail | null;
     /** Get information about the items in the given slot. */
-    getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null;
-    getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null;
+    getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null;
 }
 /** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
 declare function require(id: "internal/turtle"): TurtleAPI;

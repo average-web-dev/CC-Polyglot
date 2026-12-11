@@ -15,16 +15,19 @@ Several functions in CC: Polyglot describe an item stack as a plain object: `tur
 device (a chest, a barrel, another mod's storage, a shulker box equipped on a turtle). This page lists the fields those
 objects may have. The TypeScript types are `ItemBasicDetail` and `ItemDetail`.
 
-Some functions only return the [basic information](#basic-information): an inventory's `list()`, and
-`turtle.getItemDetail()` without its `detailed` flag. The others return everything below. An empty slot is `null`.
+An inventory's `list()` only returns the [basic information](#basic-information). `turtle.getItemDetail()` returns
+everything below except the [components](#components), the [tooltip](#tooltip) and the fields other mods add, and it
+returns at once. With its `detailed` flag it adds those three, as do an inventory's `getItemDetail()` and the equipped
+items of a turtle; these wait for the next server tick, as the tooltip and other mods' fields are written on the
+server thread. An empty slot is `null`.
 
 ```js
 import turtle from 'turtle';
 import peripheral from 'peripheral';
 
-// The selected slot of a turtle: basic, then detailed.
-let basic = turtle.getItemDetail();
-let item = turtle.getItemDetail(3, true);
+// The selected slot of a turtle, then slot 3 with its components and tooltip.
+let item = turtle.getItemDetail();
+let detailed = turtle.getItemDetail(3, true);
 
 // A chest next to the computer, or behind a wired modem. Slots count from 1.
 let [chest] = peripheral.find('inventory');
@@ -196,6 +199,14 @@ An item that holds energy (a battery, an energy tool; Forge Energy or Tech Rebor
 
 A turtle charges from such an item through `refuel`, which equips it for a moment.
 
+## Attributes
+The attribute modifiers of an item (a sword's attack damage, armour's protection), as its tooltip shows them (`+7
+Attack Damage`), hidden ones too:
+ - `attributes?: { attribute: string, displayName: string, id: string, amount: number, operation: string, slot: string }[]`:
+   One entry per modifier: the attribute's id (`minecraft:generic.attack_damage`) and translated name, the modifier's
+   id, its amount, how it applies (`add_value`, `add_multiplied_base` or `add_multiplied_total`) and where the item must
+   be (`mainhand`, `armor`, `any`, …). Missing when the item has none.
+
 ## Enchantments
 The enchantments this item has. This includes both tools and enchanted books.
 
@@ -301,8 +312,11 @@ A stack of Stripped Acacia Logs:
 ```
 
 ## Components
+ - `componentCount: number`: How many components the item has, its kind's defaults included (`N component(s)` in an
+   advanced tooltip).
+
 The [components][item components] that make the stack differ from a plain item of its kind (another mod's tool mode,
-a shulker box's contents), as they are saved:
+a shulker box's contents), as they are saved; only in the detailed information:
 
  - `components?: { [id: string]: unknown }`: Each component's value by its id: objects, arrays, numbers, strings and
    booleans.
@@ -326,6 +340,36 @@ A damaged, renamed diamond sword:
         "minecraft:custom_name": "Edge",
         "minecraft:damage": 5,
     },
+}
+```
+
+## Tooltip
+Only in the detailed information: the item's tooltip as a player sees it with advanced tooltips (F3 + H), one string
+per line without colours. It holds what the item and other mods write there (a shulker box's contents, a book's author,
+another mod's energy or mode), the enchantments, attributes, the durability and the item id.
+ - `tooltip?: string[]`: The lines, the name first.
+
+The text is in the server's language: English on a dedicated server (a mod without an English translation shows its
+translation keys), the player's language in a single player world. Lines that mods add only on the client (in their
+tooltip events) are missing on a dedicated server. An item whose tooltip cannot be built on the server has no
+`tooltip`.
+
+### Example
+A diamond pickaxe on Fabric (NeoForge writes the attribute lines as ` 4 Attack Damage [0 + 4]`):
+
+```js no-check
+{
+    name: "minecraft:diamond_pickaxe",
+    count: 1,
+    tooltip: [
+        "Diamond Pickaxe",
+        "",
+        "When in Main Hand:",
+        "+4 Attack Damage",
+        "-2.8 Attack Speed",
+        "minecraft:diamond_pickaxe",
+        "9 component(s)",
+    ],
 }
 ```
 

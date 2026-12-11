@@ -383,7 +383,8 @@ The block below, as `inspect` describes it.
 ## getItemDetail {#getItemDetail}
 
 The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or
-nothing for an empty slot. The detailed description holds much more and takes longer.
+nothing for an empty slot. It returns at once with everything but the components, the tooltip and the fields other
+mods add; the detailed description adds those and waits for the next server tick.
 
 ## DirectionVector {#DirectionVector}
 

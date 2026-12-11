@@ -41,6 +41,18 @@ test.eq(false, turtle.isTool(1), 'a battery is equipment');
 test.eq(false, turtle.isTool(4), 'a modem is a peripheral');
 test.eq(false, turtle.isTool(5), 'an empty slot');
 
+// getItemDetail without `true` has all but the components and the tooltip; with it, the tooltip as with F3 + H.
+let pickaxe = turtle.getItemDetail(3)!;
+test.eq('Diamond Pickaxe', pickaxe.displayName);
+test.assert(pickaxe.attributes?.some((a) => a.attribute === 'minecraft:generic.attack_damage') === true, 'attributes');
+test.assert(pickaxe.componentCount > 0, 'componentCount');
+test.eq(undefined, pickaxe.tooltip, 'no tooltip without detailed');
+let tooltip = turtle.getItemDetail(3, true)?.tooltip ?? [];
+test.eq('Diamond Pickaxe', tooltip[0], tooltip.join('|'));
+test.assert(tooltip.includes('minecraft:diamond_pickaxe'), tooltip.join('|'));
+test.assert(tooltip.some((line) => line.includes('Attack Damage')), tooltip.join('|'));
+test.log(tooltip.join('|'));
+
 // A free side: the battery goes on and comes back into slot 1, with `refuel` on the selected slot and with --slot.
 charge(1, 1000, 1);
 test.eq(4000, turtle.getEnergy());

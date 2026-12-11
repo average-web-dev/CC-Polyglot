@@ -16,6 +16,7 @@ import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
@@ -1195,19 +1196,19 @@ public class TurtleAPI implements IComputerAPI {
      *
      * @param context  The script context
      * @param slot     The slot to get information about. Defaults to the {@link #select selected slot}.
-     * @param detailed Whether to include "detailed" information. When {@code true} the method will contain much
-     *                 more information about the item at the cost of taking longer to run.
+     * @param detailed Whether to add the item's components, its tooltip as with advanced tooltips (F3 + H) and the
+     *                 fields other mods add. Without it the call returns at once; with it, it waits for the next
+     *                 server tick.
      * @return Information about the item, or {@code null} if the slot is empty.
      * @throws ScriptException If the slot is out of range.
-     * @cc-r.overload {@code (slot?: number, detailed?: false): ItemBasicDetail | null}
-     * @cc-r.overload {@code (slot: number | undefined, detailed: boolean): ItemDetail | null}
+     * @cc-r.return ItemDetail | null
      * @cc.since 1.64
      * @cc.changed 1.90.0 Added detailed parameter.
-     * @cc.usage Print the current slot, assuming it contains 13 dirt.
+     * @cc.usage Print the name of the item in the selected slot, assuming it holds dirt.
      *
      * <pre>{@code
-     * console.log(turtle.getItemDetail());
-     * // { name: 'minecraft:dirt', count: 13 }
+     * console.log(turtle.getItemDetail()?.displayName);
+     * // Dirt
      * }</pre>
      * @cc.see item_details
      */
@@ -1222,8 +1223,12 @@ public class TurtleAPI implements IComputerAPI {
                 return stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
             });
         } else {
+            // A copy of the slot: our own fields are safe to read here, other mods' providers are not.
             var stack = turtle.getItemSnapshot(actualSlot);
-            return MethodResult.of(stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack));
+            if (stack.isEmpty()) return MethodResult.of((Object) null);
+            var details = VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack);
+            ItemDetails.fill(details, stack);
+            return MethodResult.of(details);
         }
     }
 }

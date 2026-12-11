@@ -16,6 +16,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -30,7 +31,8 @@ import java.util.Map;
 import java.util.stream.StreamSupport;
 
 /**
- * Data providers for items.
+ * Data providers for items. {@link #fill} reads only the stack and fixed game data, so a turtle's basic
+ * {@code getItemDetail} runs it on the computer thread, on a copy of the slot.
  */
 public class ItemDetails {
     public static void fillBasic(Map<? super String, Object> data, ItemStack stack) {
@@ -86,6 +88,10 @@ public class ItemDetails {
 
         var unbreakable = stack.get(DataComponents.UNBREAKABLE);
         if (unbreakable != null && unbreakable.showInTooltip()) data.put("unbreakable", true);
+
+        var attributes = getAttributes(stack);
+        if (!attributes.isEmpty()) data.put("attributes", attributes);
+        data.put("componentCount", stack.getComponents().size());
 
         DetailHelpers.fillMapColour(data, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Block.byItem(stack.getItem()).defaultBlockState());
     }
@@ -146,6 +152,29 @@ public class ItemDetails {
             enchant.put("displayName", Enchantment.getFullname(enchantment, level).getString());
             enchants.add(enchant);
         }
+    }
+
+    /**
+     * The attribute modifiers of an item ({@code +7 Attack Damage} in its tooltip), hidden ones too.
+     *
+     * @param stack Stack to analyse.
+     * @return One entry per modifier.
+     */
+    private static List<Map<String, Object>> getAttributes(ItemStack stack) {
+        var modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers();
+        var attributes = new ArrayList<Map<String, Object>>(modifiers.size());
+        for (var entry : modifiers) {
+            var modifier = entry.modifier();
+            attributes.add(Map.of(
+                "attribute", entry.attribute().getRegisteredName(),
+                "displayName", Component.translatable(entry.attribute().value().getDescriptionId()).getString(),
+                "id", modifier.id().toString(),
+                "amount", modifier.amount(),
+                "operation", modifier.operation().getSerializedName(),
+                "slot", entry.slot().getSerializedName()
+            ));
+        }
+        return attributes;
     }
 
     /**

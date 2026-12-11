@@ -270,9 +270,7 @@ class Turtle_Test {
     fun Place_into_composter(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:pumpkin_pie", "count" to 1),
-            )
+            assertItem(null, "minecraft:pumpkin_pie", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), ComposterBlock.LEVEL, 2)
@@ -304,12 +302,8 @@ class Turtle_Test {
     fun Place_into_beehive(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
-            turtle.getItemDetail(context, Optional.of(1), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:glass_bottle", "count" to 63),
-            )
-            turtle.getItemDetail(context, Optional.of(2), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:honey_bottle", "count" to 1),
-            )
+            assertItem(1, "minecraft:glass_bottle", 63)
+            assertItem(2, "minecraft:honey_bottle", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), BeehiveBlock.HONEY_LEVEL, 0)
@@ -2079,9 +2073,7 @@ class Turtle_Test {
     fun Sided_suck(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.suckUp(Optional.empty()).awaitValue().assertResult(true)
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:iron_ingot", "count" to 8),
-            )
+            assertItem(null, "minecraft:iron_ingot", 8)
 
             turtle.suckUp(Optional.empty()).awaitValue().assertResult(false, "No items to take")
         }
@@ -2094,9 +2086,7 @@ class Turtle_Test {
     fun Sided_drop(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.dropDown(Optional.empty()).awaitValue().assertResult(true)
-            turtle.getItemDetail(context, Optional.empty(), Optional.empty()).await().assertArrayEquals(
-                mapOf("name" to "minecraft:coal", "count" to 8),
-            )
+            assertItem(null, "minecraft:coal", 8)
 
             assertFails("ERR_TURTLE_NO_SPACE", "No space for items") { turtle.dropDown(Optional.empty()).awaitValue() }
         }
@@ -2459,6 +2449,14 @@ private suspend fun assertFails(code: String, message: String, call: suspend () 
         e.error
     }
     assertEquals(code to message, error?.let { it.code() to it.message() }, "Fails with $code")
+}
+
+/** The item in a slot (the selected one for `null`) is `count` of `name`, as the basic `getItemDetail` says. */
+private suspend fun ScriptTaskContext.assertItem(slot: Int?, name: String, count: Int) {
+    val item = turtle.getItemDetail(context, Optional.ofNullable(slot), Optional.empty()).await()
+    @Suppress("UNCHECKED_CAST")
+    val details = item?.get(0) as Map<String, *>?
+    assertEquals(name to count, details?.let { it["name"] to (it["count"] as Number).toInt() }, "The item in slot ${slot ?: "selected"}")
 }
 
 private suspend fun ScriptTaskContext.getTurtleItemDetail(slot: Int = 1, detailed: Boolean = false): Map<String, *> {

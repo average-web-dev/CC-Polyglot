@@ -63,4 +63,4 @@ Generated from the declarations of the native module `internal/turtle`.
 - `inspect(): BlockDetail | null`: Get information about the block in front of the turtle.
 - `inspectUp(): BlockDetail | null`: Get information about the block above the turtle.
 - `inspectDown(): BlockDetail | null`: Get information about the block below the turtle.
-- `getItemDetail(slot?: number, detailed?: false): ItemBasicDetail | null`, `getItemDetail(slot: number | undefined, detailed: boolean): ItemDetail | null`: Get information about the items in the given slot.
+- `getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null`: Get information about the items in the given slot.

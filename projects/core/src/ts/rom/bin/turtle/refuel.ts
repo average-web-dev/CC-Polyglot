@@ -99,7 +99,7 @@ function chargeFromBatteries(turtle: TurtleModule, limit: number | undefined, ta
 /** The energy an item in `slot` stores, or undefined if it holds no energy (or is a fuel). */
 function storedEnergy(turtle: TurtleModule, slot: number): number | undefined {
     if (turtle.getItemCount(slot) === 0) return undefined;
-    return turtle.getItemDetail(slot, true)?.energy?.stored;
+    return turtle.getItemDetail(slot)?.energy?.stored;
 }
 
 /**
