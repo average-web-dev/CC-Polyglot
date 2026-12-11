@@ -1,0 +1,6 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_pickaxe.adjective"},
+  "allowEnchantments": true,
+  "item": "minecraft:wooden_pickaxe"
+}

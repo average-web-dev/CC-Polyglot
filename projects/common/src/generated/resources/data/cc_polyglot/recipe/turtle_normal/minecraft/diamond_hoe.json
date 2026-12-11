@@ -1,0 +1,17 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_normal",
+  "key": {"#": {"item": "minecraft:diamond_hoe"}, "T": {"item": "cc_polyglot:turtle_normal"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "minecraft:diamond_hoe",
+        "item": {"count": 1, "id": "minecraft:diamond_hoe"}
+      }
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_normal"
+  }
+}

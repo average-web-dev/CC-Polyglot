@@ -46,7 +46,6 @@ const TIME_UPDATE_MS = 250;
 const EMPTY_TIMEOUT_MS = 2000;
 /** The speaker applies a stop on its next server tick: audio sent sooner would be thrown away with the old. */
 const STOP_SETTLE_TICKS = 2;
-const BUFFER_FULL = 'Audio buffer is full';
 
 export class MediaError {
     static readonly MEDIA_ERR_ABORTED = 1;
@@ -74,11 +73,6 @@ for (let [name, value] of [['ABORTED', 1], ['NETWORK', 2], ['DECODE', 3], ['SRC_
 export interface AudioOptions {
     /** Which speakers play (ids, /dev paths or sides); default: every speaker of the computer. */
     speakers?: string | readonly string[];
-}
-
-interface SpeakerResult {
-    success: boolean;
-    reason?: string;
 }
 
 function noSpeaker(message: string): Error {
@@ -142,9 +136,9 @@ export function speakersOf(options?: AudioTargetOptions): string[] {
     return resolveSpeakers(optionsOf(options).speakers);
 }
 
-/** The first failure of the speakers, or success. */
-export function firstFailure(results: Result[]): Result {
-    return results.find((result) => !result.success) ?? { success: true };
+/** Whether every speaker played. */
+export function allPlayed(results: unknown[]): boolean {
+    return results.every((played) => played === true);
 }
 
 /** Tell speakers to stop everything they play. Does not wait and never throws (a speaker may be gone). */
@@ -579,16 +573,16 @@ export class Audio extends EventTarget {
         let volume = this.#muted ? 0 : this.#volume;
         await Promise.all(session.speakers.map(async (id) => {
             while (!session.dead && session.speakers.includes(id)) {
-                let result: SpeakerResult;
+                let played: boolean;
                 try {
-                    result = await peripheralPromises.call(id, 'playAudio', chunk, volume) as SpeakerResult;
+                    played = await peripheralPromises.call(id, 'playAudio', chunk, volume) as boolean;
                 } catch (e) {
                     // The speaker is gone: the others play on.
                     session.drop(id);
                     return;
                 }
-                if (result.success) return;
-                if (result.reason !== BUFFER_FULL) throw new Error(`${id}: ${result.reason}`);
+                // false: the buffer is full.
+                if (played) return;
                 await session.waitEmpty(id);
             }
         }));

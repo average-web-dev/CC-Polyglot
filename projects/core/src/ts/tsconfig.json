@@ -6,11 +6,11 @@
         "isolatedModules": true,
         "target": "es2022",
         "useDefineForClassFields": true,
-        "lib": ["es2017", "es2018.asyncgenerator", "es2018.asynciterable"],
+        "lib": ["es2024"],
         "strict": true,
         "noEmit": true,
         "noEmitOnError": true,
-        "outDir": "../../build/generated/js",
+        "outDir": "../../build/generated/romData",
         "rootDir": ".",
         "newLine": "LF",
         "types": [],
@@ -18,12 +18,24 @@
             "/rom/*": ["./rom/*"]
         }
     },
-    "ccRhino": {
+    "ccPolyglot": {
         "esModuleSyntaxOnly": true,
         "copyJson": true,
         "commandManifest": "rom/commands.json",
-        "assets": ["rom/man", "rom/motd.txt"]
+        "assets": ["rom/man", "rom/motd.txt"],
+        "manModules": {
+            "references": "../../../common/build/types/js/man/lib",
+            "pages": {
+                "rom/man/lib/commands.md": "internal/commands",
+                "rom/man/lib/fs.md": "internal/fs",
+                "rom/man/lib/pocket.md": "internal/pocket",
+                "rom/man/lib/redstone.md": "internal/redstone",
+                "rom/man/lib/screen.md": "internal/screen",
+                "rom/man/lib/system.md": "internal/system",
+                "rom/man/lib/turtle.md": "internal/turtle"
+            }
+        }
     },
-    "include": [".", "./../../../common/build/tsTypes"],
+    "include": [".", "./../../../common/build/types/js"],
     "exclude": ["node_modules"]
 }

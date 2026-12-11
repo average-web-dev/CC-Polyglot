@@ -14,9 +14,6 @@ import * as prelude from './prelude';
 
 const eq = prelude.eq;
 
-// The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 // Every ROM program exports its command line (util.defineCommand) and main.
 const main = ['command', 'main'];
 const expected: Record<string, [string, string[]]> = {
@@ -44,7 +41,7 @@ const expected: Record<string, [string, string[]]> = {
         'formatError', 'groupExists', 'handleSignals', 'inUse', 'kill', 'killGroup', 'killPid', 'processOf', 'processes', 'requestExit',
         'root', 'run', 'runChild', 'runForeground', 'setForeground', 'signalName', 'signalsChanged', 'start', 'terminal',
         'ttyOf', 'ttyStdio', 'wait', 'waitAll', 'waitFor', 'waitForeground', 'waitOnce', 'whenEnded']],
-    '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
+    '/rom/lib/internal/stream': ['object', ['CorkedWrites', 'FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
         'PipeWriteStream', 'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
     '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'bootAsync',
         'brokenUnits', 'currentService', 'disable', 'enable', 'list', 'loadUnits', 'logPath', 'logs', 'normalize',
@@ -56,8 +53,9 @@ const expected: Record<string, [string, string[]]> = {
         'restart', 'start', 'status', 'stop', 'unregister']],
     'storage': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
     'storage/promises': ['object', ['DIR', 'StorageError', 'journal', 'lock', 'open']],
-    '/rom/lib/internal/keys': ['object', ['InputType', 'Key', 'MouseAction', 'MouseButton', 'decodeFirst',
-        'decodeInput', 'hasSgrMouse', 'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
+    '/rom/lib/internal/keys': ['object', ['InputDecoder', 'InputType', 'Key', 'MouseAction', 'MouseButton',
+        'SEQUENCE_TIMEOUT_MS', 'SEQUENCE_TIMEOUT_TICKS', 'decodeFirst', 'decodeInput', 'hasSgrMouse', 'incompleteAt',
+        'isModifierKey', 'mouseReportAt', 'stripMouse', 'toLegacy']],
     '/rom/lib/internal/csi': ['object', ['CSI']],
     '/rom/lib/internal/constants': ['object', ['BASH', 'Dir', 'ExitCode', 'JAVA_INT_MAX', 'MS_PER_TICK', 'TIMEOUT_MAX',
         'signalExitCode']],
@@ -84,14 +82,15 @@ const expected: Record<string, [string, string[]]> = {
     'image': ['object', ['blitDigit', 'drawBox', 'drawFilledBox', 'drawImage', 'drawLine', 'drawPixel', 'loadNfp',
         'loadNft', 'parseNfp', 'parseNft']],
     'color': ['object', ['Color', 'Dye']],
+    'snbt': ['object', ['SnbtSyntaxError', 'parse', 'stringify']],
     'canvas': ['object', ['CHAR_HEIGHT', 'CHAR_WIDTH', 'Canvas']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getEngine', 'getHost', 'listenerCount',
-        'off', 'on', 'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'setEngine', 'shutdown',
+        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount',
+        'off', 'on', 'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'shutdown',
         'sleep', 'startTimer', 'time', 'yield']],
     'system/promises': ['object', ['cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getEngine', 'getHost', 'process', 'processes', 'reboot',
-        'setAlarm', 'setComputerLabel', 'setEngine', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
+        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot',
+        'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
     'peripheral': ['object', ['call', 'find', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'getUuid',
         'hasType', 'isPresent', 'list', 'off', 'on', 'once', 'wrap']],
     '/rom/lib/internal/devices': ['object', ['infoOf', 'start']],
@@ -164,7 +163,10 @@ const wrappers: [string, string, string[] | null, string[]][] = [
     ['system', 'internal/system', null, []], ['system/promises', 'internal/system/promises', null, []],
     ['peripheral', 'internal/peripheral', null, ['setDeviceFile', 'removeDeviceFile']],
     ['peripheral/promises', 'internal/peripheral/promises', null, ['setDeviceFile', 'removeDeviceFile']],
-    ['fs', 'internal/fs', [], []],
+    // fs adds Node's blocking `fooSync` names for the native `foo` (whose `foo` is the callback form there).
+    ['fs', 'internal/fs', ['accessSync', 'appendFileSync', 'copyFileSync', 'cpSync', 'existsSync', 'lstatSync', 'mkdirSync',
+        'readdirSync', 'readFileSync', 'realpathSync', 'renameSync', 'rmSync', 'rmdirSync', 'statSync', 'unlinkSync',
+        'writeFileSync'], []],
     // Node's fs/promises has `constants` but not the access modes at the top level.
     ['fs/promises', 'internal/fs/promises', [], ['F_OK', 'R_OK', 'W_OK', 'X_OK']],
     ['redstone', 'internal/redstone', [], []], ['redstone/promises', 'internal/redstone/promises', [], []],

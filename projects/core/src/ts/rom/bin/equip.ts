@@ -11,7 +11,7 @@
 
 import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
-import { fail, parseCount } from '/rom/lib/internal/program';
+import { actionFailed, fail, parseCount } from '/rom/lib/internal/program';
 
 const sides = (partial: string) => ['left', 'right', 'back'].filter((side) => side.startsWith(partial));
 
@@ -46,8 +46,11 @@ export function main(argv: string[]): void {
     if (device.kind === 'pocket') {
         if (slot !== undefined) return fail('equip', 'a pocket computer takes no slot');
         if (side !== undefined && side !== 'back') return fail('equip', `${side}: A pocket computer only has a back`);
-        let result = device.pocket.equipBack();
-        if (!result.success) return fail('equip', result.reason);
+        try {
+            device.pocket.equipBack();
+        } catch (e) {
+            return actionFailed('equip', e);
+        }
         console.log('Equipped the back');
         return;
     }
@@ -65,8 +68,13 @@ export function main(argv: string[]): void {
     }
     let at = side as 'left' | 'right';
     turtle.select(target);
-    let result = at === 'left' ? turtle.equipLeft() : turtle.equipRight();
-    turtle.select(selected);
-    if (!result.success) return fail('equip', result.reason);
+    try {
+        if (at === 'left') turtle.equipLeft();
+        else turtle.equipRight();
+    } catch (e) {
+        return actionFailed('equip', e);
+    } finally {
+        turtle.select(selected);
+    }
     console.log(`Equipped ${equipped(turtle, at)?.displayName ?? 'the item'} on the ${at}`);
 }

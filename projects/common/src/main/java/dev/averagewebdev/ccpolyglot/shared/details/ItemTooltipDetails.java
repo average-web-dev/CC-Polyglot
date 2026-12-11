@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.shared.details;
+
+import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.Map;
+
+/**
+ * The tooltip of an item in its detailed information, as a player sees it with advanced tooltips (F3 + H): {@code
+ * tooltip}, one string per line, without formatting. Items and mods write these lines, so this runs on the server
+ * thread like every detail provider; an item whose tooltip fails (client-only code on a dedicated server) has none.
+ */
+public final class ItemTooltipDetails {
+    private static final Logger LOG = LoggerFactory.getLogger(ItemTooltipDetails.class);
+
+    private ItemTooltipDetails() {
+    }
+
+    public static void fill(Map<? super String, Object> data, ItemStack stack) {
+        @SuppressWarnings("deprecation")
+        var server = CommonHooks.getServer();
+        var context = server == null ? Item.TooltipContext.EMPTY : Item.TooltipContext.of(server.overworld());
+        try {
+            var lines = stack.getTooltipLines(context, null, TooltipFlag.ADVANCED);
+            data.put("tooltip", lines.stream().map(Component::getString).toList());
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("Cannot build the tooltip of {}", stack, e);
+        }
+    }
+}

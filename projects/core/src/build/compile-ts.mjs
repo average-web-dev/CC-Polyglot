@@ -20,12 +20,16 @@
 //
 // Projects write ES module syntax (`import fs from "fs"`, `export function main…`). TypeScript's CommonJS forms
 // (`import x = require("x")`, `export =`) and assignments to `module.exports` / `exports` still compile, unless the
-// tsconfig opts out of them with a top-level `"ccRhino": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
-// the option is not inherited through `extends`). `"ccRhino": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
+// tsconfig opts out of them with a top-level `"ccPolyglot": { "esModuleSyntaxOnly": true }` (the ROM and the tests do;
+// the option is not inherited through `extends`). `"ccPolyglot": { "copyJson": true }` also copies the project's `.json` files (the ROM's service units).
 //
-// Two more `ccRhino` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
+// Two more `ccPolyglot` options for the ROM: `commandManifest` (a path below `outDir`) writes the command metadata of
 // every program that exports `const command = defineCommand({…})` as JSON (see `commandManifest` below), and `assets`
-// (paths below `rootDir`) copies those files or directories unchanged to `outDir`.
+// (paths below `rootDir`) copies those files or directories unchanged to `outDir`. `manModules`
+// (`{ "references": <dir>, "pages": { <page below rootDir>: <native module id> } }`) completes the hand-written man
+// pages of ROM modules among the assets: each named page gets the reference part generated from its native module's
+// declarations (`<references>/<id>.md`, written by :common:generateTsTypes), before its `## See also` section if it
+// has one, else at its end.
 //
 // Usage: npx tsx src/build/compile-ts.mjs --project <tsconfig.json>
 
@@ -104,7 +108,7 @@ async function babelWorker() {
                     sourceFileName: path.relative(path.dirname(outFile), fileName).split(path.sep).join("/"),
                     babelrc: false,
                     configFile: false,
-                    // A file that is not a module (e.g. the bios) runs in the global scope: Babel must not add
+                    // A file that is not a module (a plain script) runs in the global scope: Babel must not add
                     // top-level declarations to it.
                     sourceType: module ? "module" : "script",
                     plugins: [elideTypeOnlyImports],
@@ -220,7 +224,7 @@ async function main() {
     const diagnostics = [...ts.getPreEmitDiagnostics(program)];
 
     // TypeScript's CommonJS module forms: rejected where the project asks for ES module syntax only.
-    if (config.raw?.ccRhino?.esModuleSyntaxOnly === true) {
+    if (config.raw?.ccPolyglot?.esModuleSyntaxOnly === true) {
         for (const file of sources) {
             for (const statement of file.statements) {
                 if (ts.isImportEqualsDeclaration(statement) && isCommonJsForm(ts, statement)) {
@@ -239,27 +243,42 @@ async function main() {
         }
     }
 
-    const ccRhino = config.raw?.ccRhino ?? {};
+    const ccPolyglot = config.raw?.ccPolyglot ?? {};
     /** @type {[string, string | Buffer][]} */
     const extraOutputs = [];
-    if (typeof ccRhino.commandManifest === "string") {
+    if (typeof ccPolyglot.commandManifest === "string") {
         const outDir = options.outDir ?? path.dirname(process.argv[projectIndex + 1]);
         const manifest = commandManifest(ts, program.getTypeChecker(),
             jobs.map((job) => ({ ...job, sourceFile: sourceFiles.get(job) })), outDir, diagnostics, error);
-        extraOutputs.push([path.join(outDir, ccRhino.commandManifest), JSON.stringify(manifest, null, 1) + "\n"]);
+        extraOutputs.push([path.join(outDir, ccPolyglot.commandManifest), JSON.stringify(manifest, null, 1) + "\n"]);
     }
-    if (Array.isArray(ccRhino.assets)) {
+    if (Array.isArray(ccPolyglot.assets)) {
         const rootDir = options.rootDir ?? path.dirname(process.argv[projectIndex + 1]);
         const outDir = options.outDir ?? rootDir;
+        const manPages = manModulePages(ccPolyglot.manModules, path.dirname(path.resolve(process.argv[projectIndex + 1])));
         const copy = (from) => {
             const stat = fs.statSync(from);
             if (stat.isDirectory()) {
                 for (const name of fs.readdirSync(from)) copy(path.join(from, name));
-            } else {
-                extraOutputs.push([path.join(outDir, path.relative(rootDir, from)), fs.readFileSync(from)]);
+                return;
             }
+            const relative = path.relative(rootDir, from).split(path.sep).join("/");
+            let contents = fs.readFileSync(from);
+            const reference = manPages.get(relative);
+            if (reference !== undefined) {
+                manPages.delete(relative);
+                if (!fs.existsSync(reference)) {
+                    diagnostics.push(error(undefined, undefined, `manModules: no generated reference ${reference} for ${relative}`));
+                } else {
+                    contents = withReference(contents.toString("utf8"), fs.readFileSync(reference, "utf8"));
+                }
+            }
+            extraOutputs.push([path.join(outDir, relative), contents]);
         };
-        for (const asset of ccRhino.assets) copy(path.join(rootDir, asset));
+        for (const asset of ccPolyglot.assets) copy(path.join(rootDir, asset));
+        for (const page of manPages.keys()) {
+            diagnostics.push(error(undefined, undefined, `manModules: the page ${page} is not among the assets`));
+        }
     }
 
     const result = await babelResult;
@@ -274,7 +293,7 @@ async function main() {
             fs.writeFileSync(fileName, text);
         }
         // Data files that belong to the program (the ROM's service units) are copied as they are.
-        if (config.raw?.ccRhino?.copyJson === true && options.outDir && options.rootDir) {
+        if (config.raw?.ccPolyglot?.copyJson === true && options.outDir && options.rootDir) {
             copyJson(options.rootDir, options.outDir);
         }
     }
@@ -282,9 +301,40 @@ async function main() {
 }
 
 /**
- * Fails on `ccRhino` options of Rhino's build, which was removed in Phase 18.7d: `engine: "rhino"` and
- * `graaljsOutDir`. `engine: "graaljs"` is the only build there is, so it is accepted. Read from the tsconfig itself, as
- * the options are not inherited through `extends`.
+ * The pages of `ccPolyglot.manModules`: page (below `rootDir`, `/`-separated) → the path of its generated reference.
+ *
+ * @param {unknown} manModules The option's value.
+ * @param {string} configDir The tsconfig's directory, which `references` is relative to.
+ * @returns {Map<string, string>}
+ */
+function manModulePages(manModules, configDir) {
+    const pages = new Map();
+    if (manModules === undefined) return pages;
+    if (typeof manModules?.references !== "string" || typeof manModules?.pages !== "object") {
+        throw new Error("ccPolyglot.manModules needs { references: <dir>, pages: { <page>: <module id> } }");
+    }
+    for (const [page, id] of Object.entries(manModules.pages)) {
+        pages.set(page, path.join(configDir, manModules.references, `${id}.md`));
+    }
+    return pages;
+}
+
+/**
+ * A hand-written man page with the generated reference part: before its `## See also` section, else at the end.
+ *
+ * @param {string} page The hand-written Markdown.
+ * @param {string} reference The generated Markdown.
+ * @returns {string}
+ */
+function withReference(page, reference) {
+    const seeAlso = /^## See also\s*$/m.exec(page);
+    if (seeAlso === null) return page.trimEnd() + "\n\n" + reference.trimEnd() + "\n";
+    return page.slice(0, seeAlso.index).trimEnd() + "\n\n" + reference.trimEnd() + "\n\n" + page.slice(seeAlso.index);
+}
+
+/**
+ * Fails on the key `ccRhino`, which became `ccPolyglot` when the mod was renamed (Phase 19.0a). Read from the tsconfig
+ * itself, as the options are not inherited through `extends`.
  */
 function checkRemovedOptions(tsconfigPath) {
     let raw;
@@ -294,13 +344,8 @@ function checkRemovedOptions(tsconfigPath) {
         // tsc reports an unreadable tsconfig itself.
         return;
     }
-    const ccRhino = raw?.ccRhino ?? {};
-    const removed = [];
-    if (ccRhino.engine !== undefined && ccRhino.engine !== "graaljs") removed.push(`engine: ${JSON.stringify(ccRhino.engine)}`);
-    if (ccRhino.graaljsOutDir !== undefined) removed.push("graaljsOutDir");
-    if (removed.length > 0) {
-        process.stderr.write(`${tsconfigPath}: ccRhino.${removed.join(", ccRhino.")}: Rhino's build was removed ` +
-            "(Phase 18.7d); every project is built for GraalJS into outDir. Drop the option.\n");
+    if (raw?.ccRhino !== undefined) {
+        process.stderr.write(`${tsconfigPath}: the option ccRhino was renamed to ccPolyglot.\n`);
         process.exit(1);
     }
 }

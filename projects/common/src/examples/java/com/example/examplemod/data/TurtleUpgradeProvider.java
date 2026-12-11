@@ -2,7 +2,7 @@ package com.example.examplemod.data;
 
 import com.example.examplemod.ExampleMod;
 import com.example.examplemod.ExampleTurtleUpgrade;
-import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import net.minecraft.Util;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;

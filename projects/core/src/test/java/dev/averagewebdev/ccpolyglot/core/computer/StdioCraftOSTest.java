@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.core.computer;
+
+import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
+import org.junit.jupiter.api.Test;
+
+/**
+ * CraftOS (Phase 20.2): the {@code craftos} program runs CC's bios and ROM over the machine layer
+ * ({@code /rom/craftos/boot.lua}), with its shell or one script.
+ */
+class StdioCraftOSTest {
+    private static MemoryMount files() {
+        return new MemoryMount()
+            .addFile("cc.lua", """
+                print("args " .. table.concat({ ... }, ","))
+                print("serialised " .. textutils.serialise({ 1, 2 }, { compact = true }))
+                print("rom " .. tostring(fs.exists("rom/programs/shell.lua")) .. " " .. tostring(fs.isReadOnly("rom")))
+                print("id " .. os.getComputerID() .. " " .. tostring(shell ~= nil) .. " " .. type(bit32.band))
+                local ok, err = pcall(fs.list, "nothing")
+                print("error " .. type(err) .. " " .. tostring(err))
+                os.queueEvent("mine", 7)
+                local _, n = os.pullEvent("mine")
+                print("event " .. n)
+                local h = fs.open("note.txt", "w")
+                h.writeLine("written")
+                h.close()
+                print("read " .. fs.open("note.txt", "r").readLine())
+                """)
+            .addFile("bad.lua", "error(\"boom\")")
+            .addFile("echo.lua", "print(\"x\" .. (...))")
+            .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())")
+            .addFile("wait.lua", "while true do os.pullEvent() end");
+    }
+
+    private static void waitForPrompt(TerminalHarness h) {
+        h.waitFor("an empty '/ $' prompt", x -> x.line(x.cursorY()).equals("/ $"));
+    }
+
+    @Test
+    void a_cc_script_runs_in_craftos() {
+        try (var h = TerminalHarness.boot(files(), 80, 30)) {
+            waitForPrompt(h);
+            h.enter("craftos -s cc.lua a 'b c'; echo status $?");
+            h.waitForText("args a,b c");
+            h.waitForText("serialised {1,2,}");
+            h.waitForText("rom true true");
+            h.waitForText("id 0 true function");
+            h.waitForText("error string /nothing: Not a directory");
+            h.waitForText("event 7");
+            h.waitForText("read written");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+            h.enter("craftos -s bad.lua; echo status $?");
+            h.waitForText("bad.lua:1: boom");
+            h.waitForText("status 1");
+            waitForPrompt(h);
+            // Into a pipe only the text; the working directory is shell.dir().
+            h.enter("craftos -s echo.lua z | cat; echo piped $?");
+            h.waitForText("xz");
+            h.waitForText("piped 0");
+            waitForPrompt(h);
+            h.enter("cd /sub; craftos -s where.lua; cd /");
+            h.waitForText("dir sub");
+            waitForPrompt(h);
+            h.enter("craftos -s nothing.lua; echo status $?");
+            h.waitForText("No such program");
+            h.waitForText("status 1");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void the_craftos_shell_runs_programs() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos; echo status $?");
+            h.waitForText("CraftOS");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            h.enter("echo.lua y");
+            h.waitForText("xy");
+            h.enter("exit");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+        }
+    }
+
+    /**
+     * CraftOS reads keys through the kitty keyboard protocol, so CC programs see a modifier key alone: edit's menu
+     * opens with Ctrl. Ctrl+T held for a second and Ctrl+C terminate.
+     */
+    @Test
+    void keys_reach_craftos_programs() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos; echo status $?");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("edit note.txt");
+            h.waitFor("edit's menu hint", x -> x.screen().contains("Ctrl"));
+            h.type("hi");
+            h.key(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitFor("edit's menu", x -> x.screen().contains("Exit"));
+            h.type("s");
+            h.waitForText("Saved to note.txt");
+            h.key(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitFor("edit's menu", x -> x.screen().contains("Exit"));
+            h.key(GlfwKeys.KEY_RIGHT);
+            h.type("e");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("wait.lua");
+            h.press(GlfwKeys.KEY_LEFT_CONTROL);
+            h.press('T');
+            h.ticks(30);
+            h.release('T');
+            h.release(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitForText("Terminated");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("wait.lua");
+            h.ticks(2);
+            h.ctrl('C');
+            h.waitFor("a second termination", x -> x.screen().split("Terminated", -1).length == 3);
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("exit");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+            h.enter("cat note.txt");
+            h.waitFor("the saved file", x -> x.line(x.cursorY() - 1).equals("hi"));
+        }
+    }
+}

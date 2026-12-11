@@ -4,12 +4,13 @@
 
 package cc.tweaked.web.peripheral;
 
-import dev.averagewebdev.ccrhino.api.scripting.ScriptException;
-import dev.averagewebdev.ccrhino.api.scripting.ScriptTable;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import org.jspecify.annotations.Nullable;
 import org.teavm.jso.webaudio.AudioBuffer;
 import org.teavm.jso.webaudio.AudioContext;
 
+import java.util.List;
 import java.util.Optional;
 
 import static cc.tweaked.web.peripheral.SpeakerPeripheral.SAMPLE_RATE;
@@ -30,13 +31,16 @@ final class AudioState {
         nextTime = audioContext.getCurrentTime();
     }
 
-    boolean pushBuffer(ScriptTable<?, ?> table, int size, Optional<Double> volume) throws ScriptException {
+    boolean pushBuffer(List<?> samples, int size, Optional<Double> volume) throws ScriptException {
         if (nextBuffer != null) return false;
 
         var buffer = nextBuffer = audioContext.createBuffer(1, size, SAMPLE_RATE);
         var contents = buffer.getChannelData(0);
 
-        for (var i = 0; i < size; i++) contents.set(i, table.getInt(i + 1) / 128.0f);
+        for (var i = 0; i < size; i++) {
+            if (!(samples.get(i) instanceof Number sample)) throw ScriptValues.badItem(i, "number", ScriptValues.getType(samples.get(i)));
+            contents.set(i, sample.intValue() / 128.0f);
+        }
 
         // So we really should go via DFPWM here, but I do not have enough faith in our performance to do this properly.
 

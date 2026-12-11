@@ -13,8 +13,8 @@ plugins {
 
 minecraft {
     accessWideners(
-        "src/main/resources/cc_rhino.accesswidener",
-        "src/main/resources/cc_rhino-common.accesswidener",
+        "src/main/resources/cc_polyglot.accesswidener",
+        "src/main/resources/cc_polyglot-common.accesswidener",
     )
 }
 
@@ -49,6 +49,8 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
 
+    testImplementation(libs.asm)
+    testImplementation(libs.asm.commons)
     testImplementation(libs.jmh)
     testAnnotationProcessor(libs.jmh.processor)
 
@@ -67,7 +69,7 @@ illuaminate {
 }
 
 val generateTsTypes by tasks.registering(Javadoc::class) {
-    description = "Generate TypeScript .d.ts declarations from @ScriptFunction methods."
+    description = "Generate the TypeScript .d.ts declarations and module man page references from @ScriptFunction methods."
     group = JavaBasePlugin.DOCUMENTATION_GROUP
 
     val sourceSets = listOf(sourceSets.main.get(), project(":core").sourceSets.main.get(), project(":core-api").sourceSets.main.get())
@@ -76,7 +78,8 @@ val generateTsTypes by tasks.registering(Javadoc::class) {
         classpath += sourceSet.compileClasspath
     }
 
-    val tsTypesDir = layout.buildDirectory.dir("tsTypes").get().asFile
+    // The TypeScript backend's output; other languages' backends would write build/types/<language>.
+    val tsTypesDir = layout.buildDirectory.dir("types/js").get().asFile
     destinationDir = tsTypesDir
     doFirst { delete(tsTypesDir) } // remove stale outputs so renamed/removed types don't linger
 
@@ -86,11 +89,61 @@ val generateTsTypes by tasks.registering(Javadoc::class) {
 
     val options = options as StandardJavadocDocletOptions
     options.docletpath = tsDoclet.files.toList()
-    options.doclet = "cc.tweaked.tsdoclet.TypeScriptDoclet"
+    options.doclet = "dev.averagewebdev.ccpolyglot.doclet.ApiDoclet"
     options.noTimestamp(false)
 
     javadocTool = javaToolchains.javadocToolFor { languageVersion = CCTweakedPlugin.JDK_VERSION }
 }
+
+// The generated types and man page references, checked in (19.7): a change of the script API shows up as a change of
+// its declarations. checkTsTypes (part of check and test) fails when the build's output differs; updateTsTypes accepts
+// it.
+val tsTypesGolden = layout.projectDirectory.dir("src/test/types/js")
+
+val checkTsTypes by tasks.registering {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Check that the generated types match the checked-in copy (src/test/types/js)."
+
+    val generated = layout.buildDirectory.dir("types/js")
+    inputs.dir(generated).withPropertyName("generated")
+    inputs.dir(tsTypesGolden).withPropertyName("golden")
+    dependsOn(generateTsTypes)
+
+    doLast {
+        val actualDir = generated.get().asFile
+        val expectedDir = tsTypesGolden.asFile
+        fun files(dir: File) = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath }.toSortedSet()
+        val actual = files(actualDir)
+        val expected = files(expectedDir)
+        val problems = mutableListOf<String>()
+        for (path in expected - actual) problems.add("removed: $path")
+        for (path in actual - expected) problems.add("added: $path")
+        for (path in actual.intersect(expected)) {
+            val now = actualDir.resolve(path).readLines()
+            val before = expectedDir.resolve(path).readLines()
+            if (now == before) continue
+            val line = (0 until maxOf(now.size, before.size)).first { now.getOrNull(it) != before.getOrNull(it) }
+            problems.add("changed: $path, line ${line + 1}\n  was: ${before.getOrNull(line) ?: "(end)"}\n  now: ${now.getOrNull(line) ?: "(end)"}")
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "The generated types differ from src/test/types/js:\n" + problems.joinToString("\n") +
+                    "\nIf the change is intended, run :common:updateTsTypes and commit the result.",
+            )
+        }
+    }
+}
+
+val updateTsTypes by tasks.registering(Sync::class) {
+    group = JavaBasePlugin.DOCUMENTATION_GROUP
+    description = "Accept the generated types: copy them to src/test/types/js."
+    from(generateTsTypes)
+    into(tsTypesGolden)
+}
+
+checkTsTypes { mustRunAfter(updateTsTypes) }
+tasks.check { dependsOn(checkTsTypes) }
+tasks.test { dependsOn(checkTsTypes) }
 
 // The programs run by the gametest computers (src/testMod/ts/computer/: startup.js and tests/<label>.js), type-checked
 // against the ROM and API types and compiled with the ROM's compiler settings. The gametest runs copy the output into
@@ -104,7 +157,7 @@ val transpileTestModTypeScript by tasks.registering(NpxExecToDir::class) {
     val core = project(":core")
     inputs.file(core.file("src/ts/tsconfig.json")).withPropertyName("baseTsconfig")
     inputs.files(core.fileTree("src/ts/types") { include("**/*.ts") }).withPropertyName("romTypes")
-    inputs.dir(layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
+    inputs.dir(layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
     // Node modules are installed once for the whole repository, by :core (whose node project root is the root
     // project), so depend on that instead of this project's (non-existent) npmInstall.
@@ -121,12 +174,12 @@ val transpileTestModTypeScript by tasks.registering(NpxExecToDir::class) {
 
 val lintLua by tasks.registering(IlluaminateExec::class) {
     group = JavaBasePlugin.VERIFICATION_GROUP
-    description = "Lint Lua (and Lua docs) with illuaminate"
+    description = "Lint Lua with illuaminate"
 
     // Config files
     inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate.sexp")
     // Sources
-    inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
+    inputs.files(rootProject.fileTree("projects/web/src/frontend/mount")).withPropertyName("sources")
 
     args = listOf("lint")
     workingDir = rootProject.projectDir

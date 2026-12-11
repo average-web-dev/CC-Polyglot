@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Shared types used across the CC: Rhino API declarations.
+// Shared types used across the CC: Polyglot API declarations.
 // This file is a script (no top-level import/export), so all declarations are global.
 
 /** One of the six sides of a computer. */

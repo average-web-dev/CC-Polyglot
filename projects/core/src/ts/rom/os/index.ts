@@ -15,7 +15,7 @@ import { spawn } from '/rom/lib/child_process';
 import { CSI } from '/rom/lib/tty';
 import * as devices from '/rom/lib/internal/devices';
 import peripheral from 'peripheral';
-import { pathFor } from '/rom/lib/internal/path';
+import { DEFAULT_MANPATH, pathFor } from '/rom/lib/internal/path';
 import * as services from '/rom/lib/internal/services';
 import { hostname } from '/rom/lib/internal/hostname';
 import * as netd from '/rom/lib/internal/netd';
@@ -45,7 +45,7 @@ function detectDevice(): 'turtle' | 'pocket' | 'command' | 'standard' {
 
 // ── Boot sequence ──────────────────────────────────────────────────────────────
 
-klog('info', 'CC: Rhino  kernel  v1.21.0');
+klog('info', 'CC: Polyglot  kernel  v1.21.0');
 
 const device = detectDevice();
 klog('ok', `Computer ${system.getComputerID()} - ${device}`);
@@ -60,6 +60,7 @@ jobs.handleSignals();
 // module's name (the `redstone` program, the native `redstone` module).
 // Programs of one kind of device live in /rom/bin/<device> and are on PATH only there (internal/path).
 env.set('PATH', pathFor(device));
+env.set('MANPATH', DEFAULT_MANPATH);
 require.paths = ['/rom/lib'];
 klog('ok', 'PATH: ' + env.get('PATH'));
 klog('ok', 'Module paths: ' + require.paths.join(', '));

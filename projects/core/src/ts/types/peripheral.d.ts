@@ -19,17 +19,32 @@ interface DeviceInfo {
     readonly path?: string;
 }
 
+/**
+ * An item equipped on a turtle (a shulker box, a tank, a battery). Its methods depend on what the item holds, as its
+ * `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with {@link EquipmentTankExtras},
+ * `energy_storage` with {@link EquipmentEnergyExtras}.
+ */
+type TurtleEquipmentDevice = IPeripheral & Partial<
+    AbstractInventoryMethods & EquipmentInventoryExtras &
+    AbstractFluidMethods & EquipmentTankExtras &
+    AbstractEnergyMethods & EquipmentEnergyExtras
+>;
+
 /** The device types the mod knows, for typed wrap() / find(). */
 interface PeripheralTypeMap {
     command: CommandBlockPeripheral;
     compass: CompassPeripheral;
     computer: ComputerPeripheral;
     drive: DiskDrivePeripheral;
+    energy_storage: IPeripheral & AbstractEnergyMethods;
+    fluid_storage: IPeripheral & AbstractFluidMethods;
+    inventory: IPeripheral & AbstractInventoryMethods;
     modem: ModemPeripheral;
     monitor: MonitorPeripheral;
     printer: PrinterPeripheral;
     redstone_relay: RedstoneRelayPeripheral;
     speaker: SpeakerPeripheral;
+    turtle_equipment: TurtleEquipmentDevice;
     workbench: CraftingTablePeripheral;
 }
 

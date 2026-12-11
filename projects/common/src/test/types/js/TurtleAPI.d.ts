@@ -1,0 +1,129 @@
+interface TurtleAPI {
+    /** Move the turtle forward one block. */
+    forward(): boolean;
+    /** Move the turtle backwards one block. */
+    back(): boolean;
+    /** Move the turtle up one block. */
+    up(): boolean;
+    /** Move the turtle down one block. */
+    down(): boolean;
+    /** Rotate the turtle 90 degrees to the left. */
+    turnLeft(): boolean;
+    /** Rotate the turtle 90 degrees to the right. */
+    turnRight(): boolean;
+    /** The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north). */
+    getFacing(): DirectionVector;
+    /** Attempt to break the block in front of the turtle. */
+    dig(side?: TurtleSide, options?: DigOptions): boolean;
+    /** Attempt to break the block above the turtle. */
+    digUp(side?: TurtleSide, options?: DigOptions): boolean;
+    /** Attempt to break the block below the turtle. */
+    digDown(side?: TurtleSide, options?: DigOptions): boolean;
+    /** Right-click the block in front of the turtle, as a player does. */
+    use(side?: TurtleSide, options?: UseOptions): boolean;
+    /** Right-click the block above the turtle. */
+    useUp(side?: TurtleSide, options?: UseOptions): boolean;
+    /** Right-click the block below the turtle. */
+    useDown(side?: TurtleSide, options?: UseOptions): boolean;
+    /** Place a block or item into the world in front of the turtle. */
+    place(options?: PlaceOptions): boolean;
+    /** Place a block or item into the world above the turtle. */
+    placeUp(options?: PlaceOptions): boolean;
+    /** Place a block or item into the world below the turtle. */
+    placeDown(options?: PlaceOptions): boolean;
+    /** Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory. */
+    drop(count?: number): number;
+    /** Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory. */
+    dropUp(count?: number): number;
+    /** Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory. */
+    dropDown(count?: number): number;
+    /** Change the currently selected slot. */
+    select(slot: number): void;
+    /** Get the number of items in the given slot. */
+    getItemCount(slot?: number): number;
+    /** Get the remaining number of items which may be stored in this stack. */
+    getItemSpace(slot?: number): number;
+    /** Check if there is a solid block in front of the turtle. */
+    detect(): boolean;
+    /** Check if there is a solid block above the turtle. */
+    detectUp(): boolean;
+    /** Check if there is a solid block below the turtle. */
+    detectDown(): boolean;
+    /** Check if the block in front of the turtle is equal to the item in the currently selected slot. */
+    compare(): boolean;
+    /** Check if the block above the turtle is equal to the item in the currently selected slot. */
+    compareUp(): boolean;
+    /** Check if the block below the turtle is equal to the item in the currently selected slot. */
+    compareDown(): boolean;
+    /** Attack the entity in front of the turtle. */
+    attack(side?: TurtleSide): boolean;
+    /** Attack the entity above the turtle. */
+    attackUp(side?: TurtleSide): boolean;
+    /** Attack the entity below the turtle. */
+    attackDown(side?: TurtleSide): boolean;
+    /** Suck an item from the inventory in front of the turtle, or from an item floating in the world. */
+    suck(count?: number): number;
+    /** Suck an item from the inventory above the turtle, or from an item floating in the world. */
+    suckUp(count?: number): number;
+    /** Suck an item from the inventory below the turtle, or from an item floating in the world. */
+    suckDown(count?: number): number;
+    /** Get the amount of energy (Forge Energy) this turtle currently holds. */
+    getEnergy(): number;
+    /** Determine whether this turtle consumes energy to move. */
+    isEnergyNeeded(): boolean;
+    /** Refuel this turtle. */
+    refuel(count?: number): boolean;
+    /** Compare the item in the currently selected slot to the item in another slot. */
+    compareTo(slot: number): boolean;
+    /** Move an item from the selected slot to another one. */
+    transferTo(slot: number, count?: number): number;
+    /** Get the currently selected slot. */
+    getSelectedSlot(): number;
+    /** Get the maximum amount of energy (Forge Energy) this turtle can hold. */
+    getEnergyCapacity(): number;
+    /** Get the amount of fuel (Forge Energy) a single movement consumes. */
+    getEnergyPerMovement(): number;
+    /** Set how much Forge Energy (FE/t) this turtle accepts from the given side when charged by an adjacent block. */
+    setChargeRate(side: ComputerSide, rate: number): void;
+    /** Get how much Forge Energy (FE/t) this turtle accepts from the given side. */
+    getChargeRate(side: ComputerSide): number;
+    /** Set how much Forge Energy (FE/t) this turtle emits to the given side when discharged by an adjacent block. */
+    setDischargeRate(side: ComputerSide, rate: number): void;
+    /** Get how much Forge Energy (FE/t) this turtle emits to the given side. */
+    getDischargeRate(side: ComputerSide): number;
+    /** Get the server-configured maximum charge rate (FE/t). */
+    getMaxChargeRate(): number;
+    /** Get the server-configured maximum discharge rate (FE/t). */
+    getMaxDischargeRate(): number;
+    /** Push energy out of this turtle into the energy store of the block on the given side. */
+    transferEnergy(side: ComputerSide, amount: number): number;
+    /** Pull energy from the energy store of the block on the given side into this turtle. */
+    absorbEnergy(side: ComputerSide, amount: number): number;
+    /** Equip (or unequip) an item on the left side of this turtle. */
+    equipLeft(): boolean;
+    /** Equip (or unequip) an item on the right side of this turtle. */
+    equipRight(): boolean;
+    /** Get the upgrade currently equipped on the left of the turtle. */
+    getEquippedLeft(): ItemDetail | null;
+    /** Get the upgrade currently equipped on the right of the turtle. */
+    getEquippedRight(): ItemDetail | null;
+    /** Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill). */
+    isMiningTool(side: TurtleSide): boolean;
+    /** Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped. */
+    isMiningTool(slot: number): boolean;
+    /** Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem. */
+    isTool(side: TurtleSide): boolean;
+    /** Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped. */
+    isTool(slot: number): boolean;
+    /** Get information about the block in front of the turtle. */
+    inspect(): BlockDetail | null;
+    /** Get information about the block above the turtle. */
+    inspectUp(): BlockDetail | null;
+    /** Get information about the block below the turtle. */
+    inspectDown(): BlockDetail | null;
+    /** Get information about the items in the given slot. */
+    getItemDetail(slot?: number, detailed?: boolean): ItemDetail | null;
+}
+/** Meant for ROM library code (`/rom/lib`); programs use the public module around it. */
+declare function require(id: "internal/turtle"): TurtleAPI;
+declare module "internal/turtle" { const turtle: TurtleAPI; export = turtle; }

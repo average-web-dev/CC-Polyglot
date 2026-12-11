@@ -13,13 +13,11 @@ SPDX-License-Identifier = "CC0-1.0"
 path = [
     # Generated/data files are CC0.
     "gradle/gradle-daemon-jvm.properties",
-    "projects/common/src/main/resources/assets/cc_rhino/sounds.json",
-    "projects/common/src/main/resources/assets/cc_rhino/sounds/empty.ogg",
-    "projects/common/src/testMod/resources/data/cctest/cc_rhino/turtle_upgrade/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/sounds.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/sounds/empty.ogg",
+    "projects/common/src/testMod/resources/data/cctest/cc_polyglot/turtle_upgrade/**",
     "projects/common/src/testMod/resources/data/cctest/structures/**",
     "projects/*/src/generated/**",
-    "projects/web/src/htmlTransform/export/index.json",
-    "projects/web/src/htmlTransform/export/items/minecraft/**",
     # GitHub build scripts are CC0. While we could add a header to each file,
     # it's unclear if it will break actions or issue templates in some way.
     ".github/**",
@@ -33,11 +31,12 @@ SPDX-FileCopyrightText = "The CC: Tweaked Developers"
 SPDX-License-Identifier = "MPL-2.0"
 path = [
     "doc/images/**",
+    "projects/docs/src/public/images/**",
     "package.json",
     "package-lock.json",
     "projects/*/src/*/resources/*.mixins.json",
     "projects/fabric/src/*/resources/fabric.mod.json",
-    "projects/common/src/main/resources/assets/minecraft/shaders/core/cc_rhino/monitor_tbo.json",
+    "projects/common/src/main/resources/assets/minecraft/shaders/core/cc_polyglot/monitor_tbo.json",
     "projects/common/src/testMod/resources/pack.mcmeta",
     "projects/web/src/frontend/mount/.settings",
     "projects/web/src/frontend/mount/example.nfp",
@@ -47,18 +46,37 @@ path = [
 ]
 
 [[annotations]]
+# The CraftOS ROM (Phase 20.2), restored from the tag lua-rom-last: its files without a header of their own.
+SPDX-FileCopyrightText = "The CC: Tweaked Developers"
+SPDX-License-Identifier = "MPL-2.0"
+path = [
+    "projects/core/src/lua/craftos/rom/modules/command/.ignoreme",
+    "projects/core/src/lua/craftos/rom/modules/main/.ignoreme",
+    "projects/core/src/lua/craftos/rom/modules/turtle/.ignoreme",
+    "projects/core/src/lua/craftos/rom/motd.txt",
+]
+
+[[annotations]]
+# The CraftOS ROM's original help pages and levels (as in CC: Tweaked).
+SPDX-FileCopyrightText = "2011 Daniel Ratcliffe"
+SPDX-License-Identifier = "LicenseRef-CCPL"
+path = [
+    "projects/core/src/lua/craftos/rom/autorun/.ignoreme",
+    "projects/core/src/lua/craftos/rom/help/**",
+    "projects/core/src/lua/craftos/rom/programs/fun/advanced/levels/**",
+]
+
+[[annotations]]
 # Bulk-license original assets as CCPL.
 SPDX-FileCopyrightText = "2011 Daniel Ratcliffe"
 SPDX-License-Identifier = "LicenseRef-CCPL"
 path = [
-    "doc/logo.png",
-    "doc/logo-darkmode.png",
-    "projects/common/src/main/resources/assets/cc_rhino/models/**",
-    "projects/common/src/main/resources/assets/cc_rhino/textures/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/models/**",
+    "projects/common/src/main/resources/assets/cc_polyglot/textures/**",
     "projects/common/src/main/resources/pack.mcmeta",
     "projects/common/src/main/resources/pack.png",
-    "projects/core/src/main/resources/assets/cc_rhino/textures/gui/term_font.png",
-    "projects/web/src/htmlTransform/export/items/cc_rhino/**",
+    "projects/docs/src/public/logo.png",
+    "projects/core/src/main/resources/assets/cc_polyglot/textures/gui/term_font.png",
 ]
 
 [[annotations]]
@@ -66,20 +84,20 @@ path = [
 SPDX-FileCopyrightText = "2017 The CC: Tweaked Developers"
 SPDX-License-Identifier = "LicenseRef-CCPL"
 path = [
-    "projects/common/src/main/resources/assets/cc_rhino/lang/cs_cz.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/ko_kr.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/pl_pl.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/pt_br.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/ru_ru.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/uk_ua.json",
-    "projects/common/src/main/resources/assets/cc_rhino/lang/zh_cn.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/cs_cz.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/ko_kr.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/pl_pl.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/pt_br.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/ru_ru.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/uk_ua.json",
+    "projects/common/src/main/resources/assets/cc_polyglot/lang/zh_cn.json",
 ]
 
 [[annotations]]
 # Community-contributed language files
 SPDX-FileCopyrightText = "2017 The CC: Tweaked Developers"
 SPDX-License-Identifier = "MPL-2.0"
-path = "projects/common/src/main/resources/assets/cc_rhino/lang/**"
+path = "projects/common/src/main/resources/assets/cc_polyglot/lang/**"
 
 [[annotations]]
 path = ["gradle/wrapper/**"]
@@ -87,10 +105,33 @@ SPDX-FileCopyrightText = "Gradle Inc"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-# The JS ROM's man pages and tips: plain text shown as it is, where a header would be in the way.
+# The ROM's man pages and tips: plain text shown as it is, where a header would be
+# in the way.
 SPDX-FileCopyrightText = "2026 average-web-dev"
 SPDX-License-Identifier = "MPL-2.0"
 path = [
     "projects/core/src/ts/rom/man/**",
     "projects/core/src/ts/rom/motd.txt",
+]
+
+[[annotations]]
+# The checked-in copy of the generated types and man page references (:common:updateTsTypes), compared
+# byte for byte with the build's output.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = ["projects/common/src/test/types/**"]
+
+[[annotations]]
+# Textures drawn for CC: Polyglot.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = ["projects/common/src/main/resources/assets/cc_polyglot/textures/item/mechanical_hand.png"]
+
+[[annotations]]
+# The npm package @cc-polyglot/types (projects/types-package): JSON without comments and the README shown on npm.
+SPDX-FileCopyrightText = "2026 average-web-dev"
+SPDX-License-Identifier = "MPL-2.0"
+path = [
+    "projects/types-package/src/package/**",
+    "projects/types-package/src/test/example/tsconfig.json",
 ]

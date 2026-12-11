@@ -39,6 +39,49 @@ t.stdout.write(new Uint8Array([104, 0xe9, 0x21]));
 t.stdout.write(new Uint8Array([0, 0x41, 0x42, 0]).subarray(1, 3));
 eq(t.readOutput(), 'h\u00e9!AB');
 throws(() => t.stdout.write(42 as unknown as string), 'ERR_INVALID_ARG_TYPE');
+
+// cork / uncork (Node's): corked writes are kept, nested corks need as many uncorks, and the kept writes go out as one
+// native write (text joined, bytes on their own); their callbacks run once they are sent.
+{
+    let native = t.handle.getStdout();
+    let sent: string[] = [];
+    let counting = { write(data: string) { sent.push(typeof data === 'string' ? data : 'bytes'); return native.write(data); } } as unknown as PipeHandle;
+    let corkable = new WriteStream(t.handle, counting, 1);
+    let called: string[] = [];
+    corkable.cork();
+    corkable.cork();
+    eq(corkable.writableCorked, 2);
+    corkable.write('a', () => called.push('a'));
+    corkable.write('b');
+    corkable.write(new Uint8Array([0x63]));
+    corkable.write('d');
+    corkable.uncork();
+    eq(sent.length, 0, 'still corked once');
+    corkable.uncork();
+    eq(corkable.writableCorked, 0);
+    eq(sent.join('|'), 'ab|bytes|d', 'text joined, bytes on their own');
+    eq(t.readOutput(), 'abcd');
+    eq(called.length, 0, 'the callback runs later');
+    await Promise.resolve();
+    eq(called.join(), 'a', 'then the callback');
+    corkable.uncork();
+    eq(corkable.writableCorked, 0, 'an extra uncork does nothing');
+    corkable.write('e');
+    eq(sent.length, 4, 'not corked: written at once');
+    t.readOutput();
+}
+// A pipe's write stream corks the same way, and end() sends what is kept.
+{
+    let { readable, writable } = (require('/rom/lib/internal/stream') as any).createPipe();
+    let chunks: string[] = [];
+    readable.on('data', (chunk: string) => chunks.push(chunk));
+    writable.cork();
+    writable.write('x');
+    writable.write('y');
+    writable.end();
+    await new Promise<void>((resolve) => readable.on('end', resolve));
+    eq(chunks.join('|'), 'xy', 'one write when the pipe ends');
+}
 // 'resize' fires (on a later tick) when the TTY changes its size, and only on the streams of that TTY.
 const other = new TTY(5, 2);
 let otherResized = 0;
@@ -161,9 +204,17 @@ const [pixelPress, pixelX10] = decodeInput('\x1b[<0;14;23M\x1b[M#!!', { mousePix
 same(pixelPress.type === InputType.MOUSE && [pixelPress.action, pixelPress.x, pixelPress.y, pixelPress.pixels],
     [MouseAction.PRESS, 13, 22, true]);
 same(pixelX10.type === InputType.MOUSE && [pixelX10.x, pixelX10.pixels], [0, false], 'X10 reports are never pixels');
+// Motion without a button (any-event tracking, mode 1003): code 3 + 32, in SGR and X10.
+const [move, moveX10, ctrlMove] = decodeInput('\x1b[<35;8;9M\x1b[MC#$\x1b[<51;1;1M', { mousePixels: true });
+same(move.type === InputType.MOUSE && [move.action, move.button, move.x, move.y, move.pixels],
+    [MouseAction.MOVE, undefined, 7, 8, true]);
+same(moveX10.type === InputType.MOUSE && [moveX10.action, moveX10.button, moveX10.x, moveX10.y], [MouseAction.MOVE, undefined, 2, 3]);
+same(ctrlMove.type === InputType.MOUSE && [ctrlMove.action, ctrlMove.ctrlKey], [MouseAction.MOVE, true]);
 eq(CSI.mouse(true), '\x1b[?1002;1006h');
 eq(CSI.mouse(true, { pixels: true }), '\x1b[?1002;1006;1016h');
-eq(CSI.mouse(false), '\x1b[?1002;1006;1016l');
+eq(CSI.mouse(false), '\x1b[?1002;1003;1006;1016l');
+eq(CSI.mouse(true, { move: true }), '\x1b[?1003;1006h');
+eq(CSI.mouse(true, { pixels: true, move: true }), '\x1b[?1003;1006;1016h');
 eq(t.stdin.isMousePixels(), false, 'a virtual TTY reports cells');
 
 /** A decoded key as `type code key modifiers`, for compact checks. */
@@ -328,3 +379,58 @@ pager.input('q');
 eq(pagerTerm.page('1\n2\n3\n4'), false, 'q stops');
 eq(util.stripVTControlCharacters(pager.readOutput() ?? '').indexOf('3') < 0, true, 'nothing after q');
 eq(pager.stdin.isRaw, true, 'raw mode stays as it was');
+
+// ── Keys that arrive in pieces ──────────────────────────────────────────────────────────────────────────────────────
+
+// A program writing a virtual TTY (or a pipe) may split a key's sequence. The decoder holds an incomplete one back
+// until its rest comes; a reader takes it as it is once nothing came for a tick (a lone ESC is the Escape key); a
+// bracketed paste waits for its end.
+const keysModule = require('/rom/lib/internal/keys') as {
+    InputDecoder: new () => {
+        feed(data: string): TtyInput[]; flush(): TtyInput[]; readonly pending: string; readonly timesOut: boolean;
+    };
+};
+const describe = (inputs: TtyInput[]) => inputs.map((i) => i.type === InputType.PASTE ? `paste ${i.text}`
+    : i.type === InputType.MOUSE ? `mouse ${i.action} ${i.x},${i.y}` : `${i.type} ${i.code}`);
+const decoder = new keysModule.InputDecoder();
+same(describe(decoder.feed('a\x1b')), ['keydown KeyA']);
+same([decoder.pending, decoder.timesOut], ['\x1b', true], 'a lone ESC at the end is held back');
+same(describe(decoder.feed('[A')), ['keydown ArrowUp'], 'its rest completes it');
+same(describe(decoder.feed('\x1b[13')), []);
+same(describe(decoder.feed(';1:3u')), ['keyup Enter'], 'a kitty release in two pieces');
+same(describe(decoder.feed('\x1b[<0;3')), []);
+same(describe(decoder.feed(';4M')), ['mouse press 2,3'], 'a mouse report in two pieces');
+same(describe(decoder.feed('\x1b[200~hi \x1b[')), []);
+same(decoder.timesOut, false, 'a paste waits for its end');
+same(describe(decoder.feed('A\x1b[201~b')), ['paste hi \x1b[A', 'keydown KeyB']);
+same(describe(decoder.feed('\x1b')), []);
+same(describe(decoder.flush()), ['keydown Escape'], 'taken as it is: the Escape key');
+same(decoder.pending, '');
+
+// On a virtual TTY's stream: a lone ESC becomes the Escape key once nothing follows; a paste waits however long.
+const pieces = new TTY(10, 3);
+pieces.setRawMode(true);
+const pieceInputs: string[] = [];
+pieces.stdin.on('keydown', (k: TtyKeyInput) => { pieceInputs.push(`key ${k.code}`); });
+pieces.stdin.on('paste', (p: TtyPasteInput) => { pieceInputs.push(`paste ${p.text}`); });
+const ticks = (n: number) => new Promise<void>((resolve) => setTimeout(resolve, n * 50));
+pieces.input('x\x1b');
+await ticks(3);
+same(pieceInputs, ['key KeyX', 'key Escape']);
+pieceInputs.length = 0;
+pieces.input('\x1b[200~one');
+await ticks(3);
+same(pieceInputs, [], 'the paste is not over');
+pieces.input(' two\x1b[201~');
+await ticks(1);
+same(pieceInputs, ['paste one two']);
+pieces.stdin.removeAllListeners('keydown');
+pieces.stdin.removeAllListeners('paste');
+pieces.setRawMode(false);
+pieces.stdin.pause();
+
+// Term.readInput on a virtual TTY: a lone ESC is the Escape key after the wait.
+const escTty = new TTY(10, 3);
+escTty.setRawMode(true);
+escTty.input('\x1b');
+eq(new Term(escTty).readKey()!.code, Key.ESCAPE);

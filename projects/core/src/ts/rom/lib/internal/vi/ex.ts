@@ -11,12 +11,14 @@
 //   :[range]> :[range]<  :[range]j     shift, join
 //   :[range]m {line}  :[range]t {line} move / copy the lines below a line (0: to the top)
 //   :set opt  :set noopt  :set opt=n   options (number, relativenumber, ignorecase, smartcase, hlsearch, wrapscan,
-//                                      shiftwidth); :set opt? shows one, :set opt! toggles it
+//                                      shiftwidth, filetype); :set opt? shows one, :set opt! toggles it
 //   :noh                               stop highlighting the last search
+//   :syntax on|off                     syntax highlighting (its language: 'filetype')
+//   :marks                             list the marks
 //   :[range]                           go to the range's last line
 //
-// A range is one or two addresses (n, ., $, '<, '>, each with +n / -n) or %; without one most commands work on the
-// cursor's line, :s and the others on that line too.
+// A range is one or two addresses (n, ., $, 'x for a mark, each with +n / -n) or %; without one most commands work on
+// the cursor's line, :s and the others on that line too.
 
 import type { Editor } from '/rom/lib/internal/vi/editor';
 import { compile, matchesOn } from '/rom/lib/internal/vi/search';
@@ -31,7 +33,8 @@ interface Range {
 /** Ex command names with the shortest form vim accepts. */
 const NAMES: [string, number][] = [
     ['write', 1], ['quit', 1], ['wq', 2], ['xit', 1], ['exit', 3], ['edit', 1], ['substitute', 1], ['delete', 1],
-    ['yank', 1], ['join', 1], ['move', 1], ['copy', 2], ['t', 1], ['set', 2], ['nohlsearch', 3],
+    ['yank', 1], ['join', 1], ['move', 1], ['copy', 2], ['t', 1], ['set', 2], ['nohlsearch', 3], ['syntax', 2],
+    ['marks', 5],
 ];
 
 function commandName(name: string): string | undefined {
@@ -59,7 +62,10 @@ function run(editor: Editor, text: string): void {
     if (text === '') return;
     let [range, rest] = parseRange(editor, text);
     if (rest === '') {
-        if (range !== undefined) editor.gotoLine(range.last);
+        if (range !== undefined) {
+            editor.jumped(editor.cursor);
+            editor.gotoLine(range.last);
+        }
         return;
     }
     if (rest.startsWith('>') || rest.startsWith('<')) {
@@ -129,6 +135,16 @@ function run(editor: Editor, text: string): void {
         case 'nohlsearch':
             editor.highlight = false;
             return;
+        case 'syntax':
+            if (argument === 'on' || argument === 'enable') editor.syntax = true;
+            else if (argument === 'off' || argument === 'clear') editor.syntax = false;
+            else if (argument === '') editor.message = `syntax ${editor.syntax ? 'on' : 'off'}`
+                + (editor.options.filetype === '' ? '' : `, filetype=${editor.options.filetype}`);
+            else throw new ExError(`E410: Invalid :syntax subcommand: ${argument}`);
+            return;
+        case 'marks':
+            listMarks(editor);
+            return;
         default:
     }
 }
@@ -152,11 +168,10 @@ function parseAddress(editor: Editor, text: string, i: number): { line: number; 
         line = parseInt(match[0], 10) - 1;
         i += match[0].length;
     }
-    else if (text.charAt(i) === "'" && (text.charAt(i + 1) === '<' || text.charAt(i + 1) === '>')) {
-        let visual = editor.lastVisual;
-        if (visual === undefined) throw new ExError('E20: Mark not set');
-        let lines = [visual.anchor.line, visual.cursor.line].sort((a, b) => a - b);
-        line = text.charAt(i + 1) === '<' ? lines[0] : lines[1];
+    else if (text.charAt(i) === "'" && /^[a-z'<>`]$/.test(text.charAt(i + 1))) {
+        let mark = editor.mark(text.charAt(i + 1));
+        if (mark === undefined) throw new ExError('E20: Mark not set');
+        line = mark.line;
         i += 2;
     }
     while ((match = /^\s*([+-])(\d*)/.exec(text.slice(i))) !== null && match[0].trim() !== '') {
@@ -289,18 +304,36 @@ function expandReplacement(replacement: string, groups: RegExpExecArray): string
     return out;
 }
 
-/** :set: options on (opt), off (noopt), toggled (opt!), shown (opt?) or given a value (opt=n). */
+/** :marks: the marks set, with their line and column, as vim lists them (in one line). */
+function listMarks(editor: Editor): void {
+    let names = Array.from(editor.marks.keys()).sort((a, b) => (a === "'" ? -1 : b === "'" ? 1 : a < b ? -1 : 1));
+    if (names.length === 0) throw new ExError('E283: No marks matching ""');
+    editor.message = names.map((name) => {
+        let pos = editor.mark(name)!;
+        return `${name} ${pos.line + 1}:${pos.col}`;
+    }).join('  ');
+}
+
+/** :set: options on (opt), off (noopt), toggled (opt!), shown (opt?) or given a value (opt=n, filetype=name). */
 function setOptions(editor: Editor, argument: string): void {
     let shown: string[] = [];
     for (let item of argument.split(/\s+/).filter((s) => s !== '')) {
-        let match = /^(no)?([a-z]+)([!?]|[=:]\d+)?$/.exec(item);
+        let match = /^(no)?([a-z]+)([!?]|[=:]\S*)?$/.exec(item);
         let name = match === null ? undefined : OPTION_NAMES[match[2]];
         if (match === null || name === undefined) throw new ExError(`E518: Unknown option: ${item}`);
         let value = editor.options[name];
         let suffix = match[3];
-        if (typeof value === 'number') {
+        if (typeof value === 'string') {
             if (suffix === undefined || suffix === '?') { shown.push(`${name}=${value}`); continue; }
             if (suffix === '!' || match[1] !== undefined) throw new ExError(`E474: Invalid argument: ${item}`);
+            (editor.options as any)[name] = suffix.slice(1).toLowerCase();
+            continue;
+        }
+        if (typeof value === 'number') {
+            if (suffix === undefined || suffix === '?') { shown.push(`${name}=${value}`); continue; }
+            if (suffix === '!' || match[1] !== undefined || !/^.\d+$/.test(suffix)) {
+                throw new ExError(`E474: Invalid argument: ${item}`);
+            }
             (editor.options as any)[name] = Math.max(1, parseInt(suffix.slice(1), 10));
             continue;
         }
@@ -312,7 +345,7 @@ function setOptions(editor: Editor, argument: string): void {
     if (argument.trim() === '') {
         let o = editor.options;
         for (let [key, value] of Object.entries(o)) {
-            shown.push(typeof value === 'number' ? `${key}=${value}` : value ? key : `no${key}`);
+            shown.push(typeof value !== 'boolean' ? `${key}=${value}` : value ? key : `no${key}`);
         }
     }
     if (shown.length > 0) editor.message = shown.join('  ');
@@ -323,4 +356,5 @@ const OPTION_NAMES: Record<string, keyof Editor['options']> = {
     number: 'number', nu: 'number', relativenumber: 'relativenumber', rnu: 'relativenumber',
     ignorecase: 'ignorecase', ic: 'ignorecase', smartcase: 'smartcase', scs: 'smartcase', hlsearch: 'hlsearch',
     hls: 'hlsearch', wrapscan: 'wrapscan', ws: 'wrapscan', shiftwidth: 'shiftwidth', sw: 'shiftwidth',
+    filetype: 'filetype', ft: 'filetype',
 };

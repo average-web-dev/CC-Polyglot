@@ -25,8 +25,6 @@ const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
 const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
 const net = require('/rom/lib/internal/net') as any;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
         await promise;
@@ -271,6 +269,44 @@ let wrong = computers.map((p, i) => ({ p: announced[i], d: fixAt(turtle, p).d })
 eq(solve(wrong), 'inconsistent', 'no point at those distances: not a wrong position in the plane');
 eq(JSON.stringify(solve(computers.map((p) => fixAt(turtle, p)))), JSON.stringify([turtle]), 'the computers\' positions');
 eq(solve([...fixes.slice(0, 3), { p: hosts[3], d: fixes[3].d + 3 }]), 'inconsistent', 'a fourth host that does not fit');
+
+// ── GPS properties: random block positions and hosts (seeded, so a failure repeats) ──
+type P = [number, number, number];
+function random(seed: number): () => number {
+    // mulberry32: a small PRNG with a fixed sequence per seed
+    return () => {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+const SEED = 87;
+const CASES = 300;
+const RANGE = 200;
+const next = random(SEED);
+const block = (): number => Math.floor(next() * 2 * RANGE) - RANGE;
+const point = (): P => [block(), block(), block()];
+const minus = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const norm = (a: P): number => Math.hypot(a[0], a[1], a[2]);
+const crossOf = (a: P, b: P): P => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// Well-conditioned hosts only: the first three clearly not on a line, the fourth clearly off their plane.
+const MIN_SINE = 0.3;
+const MIN_PLANE_DISTANCE = 4;
+let checked = 0;
+while (checked < CASES) {
+    let target = point();
+    let [a, b, c, d] = [point(), point(), point(), point()];
+    let normal = crossOf(minus(b, a), minus(c, a));
+    if (norm(normal) < MIN_SINE * norm(minus(b, a)) * norm(minus(c, a))) continue;
+    let planeDistance = Math.abs(normal[0] * (d[0] - a[0]) + normal[1] * (d[1] - a[1]) + normal[2] * (d[2] - a[2])) / norm(normal);
+    if (planeDistance < MIN_PLANE_DISTANCE) continue;
+    checked++;
+    let caseName = `seed ${SEED}, case ${checked}: target ${target}, hosts ${[a, b, c, d].map((p) => `[${p}]`).join(' ')}`;
+    let three = solve([a, b, c].map((p) => fixAt(target, p))) as P[];
+    assert(Array.isArray(three) && three.some((p) => p.join() === target.join()), 'three hosts: the target is a candidate, ' + caseName);
+    eq(JSON.stringify(solve([a, b, c, d].map((p) => fixAt(target, p)))), JSON.stringify([target]), 'four hosts: ' + caseName);
+}
 
 // ── chat rules ──
 const { Room } = require('/rom/lib/internal/chat') as any;

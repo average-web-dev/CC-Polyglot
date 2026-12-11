@@ -227,7 +227,7 @@ export function spawn(program: string, args: string[] = [], options: SpawnOption
     let child: ChildProcess;
     try {
         child = new ChildProcess(job, ends);
-        jobs.start(job, resolved, args);
+        jobs.start(job, resolved);
     } catch (error: unknown) {
         jobs.discardJob(job);
         throw error;
@@ -330,7 +330,7 @@ export function spawnSync(program: string, args: string[] = [], options: SpawnSy
         // This process blocks while the child runs (no listener runs): it reads the pipes itself.
         stdout = reader(ends.stdout);
         stderr = reader(ends.stderr);
-        jobs.start(job, resolved, args);
+        jobs.start(job, resolved);
     } catch (error: unknown) {
         jobs.discardJob(job);
         throw error;

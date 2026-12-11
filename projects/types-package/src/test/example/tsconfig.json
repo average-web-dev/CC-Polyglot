@@ -1,0 +1,10 @@
+{
+  "extends": "@cc-polyglot/types/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": false,
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["src"]
+}

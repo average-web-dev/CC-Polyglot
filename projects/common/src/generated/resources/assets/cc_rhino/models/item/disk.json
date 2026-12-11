@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {"layer0": "cc_rhino:item/disk_frame", "layer1": "cc_rhino:item/disk_colour"}
-}

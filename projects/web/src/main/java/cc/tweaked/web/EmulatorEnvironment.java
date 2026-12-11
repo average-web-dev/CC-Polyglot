@@ -5,8 +5,8 @@
 package cc.tweaked.web;
 
 import cc.tweaked.web.js.Callbacks;
-import dev.averagewebdev.ccrhino.api.filesystem.Mount;
-import dev.averagewebdev.ccrhino.core.computer.GlobalEnvironment;
+import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
+import dev.averagewebdev.ccpolyglot.core.computer.GlobalEnvironment;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
@@ -33,12 +33,12 @@ final class EmulatorEnvironment implements GlobalEnvironment {
 
     @Override
     public String getUserAgent() {
-        return "cc_rhino/" + version;
+        return "cc_polyglot/" + version;
     }
 
     @Override
     public Mount createResourceMount(String domain, String subPath) {
-        if (domain.equals("cc_rhino") && subPath.equals("lua/rom")) {
+        if (domain.equals("cc_polyglot") && subPath.equals("lua/rom")) {
             return romMount != null ? romMount : (romMount = new ResourceMount());
         } else {
             throw new IllegalArgumentException("Unknown domain or subpath");
@@ -47,7 +47,7 @@ final class EmulatorEnvironment implements GlobalEnvironment {
 
     @Override
     public InputStream createResourceFile(String domain, String subPath) {
-        if (domain.equals("cc_rhino") && subPath.equals("lua/bios.lua")) {
+        if (domain.equals("cc_polyglot") && subPath.equals("lua/bios.lua")) {
             var biosContents = bios != null ? bios : (bios = Callbacks.getResource("bios.lua"));
             return new ByteArrayInputStream(biosContents);
         } else {

@@ -32,7 +32,7 @@ val javadocOverview by tasks.registering(Copy::class) {
 
 tasks.javadoc {
     title = "CC: Tweaked $version for Minecraft $mcVersion"
-    include("dev/averagewebdev/ccrhino/api/**/*.java")
+    include("dev/averagewebdev/ccpolyglot/api/**/*.java")
 
     options {
         (this as StandardJavadocDocletOptions)
@@ -42,15 +42,15 @@ tasks.javadoc {
 
         groups = mapOf(
             "Common" to listOf(
-                "dev.averagewebdev.ccrhino.api",
-                "dev.averagewebdev.ccrhino.api.scripting",
-                "dev.averagewebdev.ccrhino.api.peripheral",
+                "dev.averagewebdev.ccpolyglot.api",
+                "dev.averagewebdev.ccpolyglot.api.scripting",
+                "dev.averagewebdev.ccpolyglot.api.peripheral",
             ),
             "Upgrades" to listOf(
-                "dev.averagewebdev.ccrhino.api.client.turtle",
-                "dev.averagewebdev.ccrhino.api.pocket",
-                "dev.averagewebdev.ccrhino.api.turtle",
-                "dev.averagewebdev.ccrhino.api.upgrades",
+                "dev.averagewebdev.ccpolyglot.api.client.turtle",
+                "dev.averagewebdev.ccpolyglot.api.pocket",
+                "dev.averagewebdev.ccpolyglot.api.turtle",
+                "dev.averagewebdev.ccpolyglot.api.upgrades",
             ),
         )
 
@@ -62,12 +62,6 @@ tasks.javadoc {
             <link href=" https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism.min.css " rel="stylesheet">
             """.trimIndent(),
         )
-
-        val snippetSources = listOf(":common", ":fabric", ":forge").flatMap {
-            project(it).sourceSets["examples"].allSource.sourceDirectories
-        }
-        inputs.files(snippetSources)
-        addPathOption("-snippet-path").value = snippetSources
     }
 
     // Include the core-api in our javadoc export. This is wrong, but it means we can export a single javadoc dump.
@@ -85,3 +79,5 @@ tasks.javadoc {
         )
     }
 }
+
+cct.javadocExampleSnippets()

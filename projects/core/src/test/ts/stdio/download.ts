@@ -11,8 +11,6 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 const { port } = require('/server.js') as { port: number };
 const base = 'http://127.0.0.1:' + port;
 

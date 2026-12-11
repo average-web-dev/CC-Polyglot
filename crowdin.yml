@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: MPL-2.0
 
 files:
-  - source: projects/common/src/generated/resources/assets/cc_rhino/lang/en_us.json
-    translation: /projects/common/src/main/resources/assets/cc_rhino/lang/%locale_with_underscore%.json
+  - source: projects/common/src/generated/resources/assets/cc_polyglot/lang/en_us.json
+    translation: /projects/common/src/main/resources/assets/cc_polyglot/lang/%locale_with_underscore%.json
     languages_mapping:
       locale_with_underscore:
         cs: cs_cz    # Czech

@@ -4,7 +4,7 @@
 
 // /rom/lib/path.ts — Node's `path` module (POSIX flavour: CC paths are `/`-separated).
 //
-//   path.join('/rom', 'bin', '../lib')      '/rom/lib'
+//   path.join('/rom', 'lang', '../man')     '/rom/man'
 //   path.resolve('notes.txt')               against process.cwd()
 //   path.basename('/a/b.txt', '.txt')       'b'
 //   path.parse('/a/b.txt')                  { root: '/', dir: '/a', base: 'b.txt', ext: '.txt', name: 'b' }

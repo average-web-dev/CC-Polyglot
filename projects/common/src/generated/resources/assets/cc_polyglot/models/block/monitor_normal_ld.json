@@ -1,0 +1,9 @@
+{
+  "parent": "cc_polyglot:block/monitor_base",
+  "textures": {
+    "back": "cc_polyglot:block/monitor_normal_45",
+    "front": "cc_polyglot:block/monitor_normal_31",
+    "side": "cc_polyglot:block/monitor_normal_7",
+    "top": "cc_polyglot:block/monitor_normal_1"
+  }
+}

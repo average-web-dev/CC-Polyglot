@@ -14,19 +14,25 @@ const pending = turtleP.forward();
 pending.then(function () { settledWhileRunning = running; });
 running = false;
 test.assert(pending instanceof Promise, 'forward() returns a promise');
-test.eq(true, (await pending).success, 'Moved forward');
+test.eq(true, await pending, 'Moved forward');
 test.eq<boolean | null>(false, settledWhileRunning, 'The program kept running while the move was in flight');
 
 // Several commands at once: they are queued, and Promise.all waits for all of them.
 const turns = await Promise.all([turtleP.turnLeft(), turtleP.turnRight()]);
-test.eq(true, turns[0].success && turns[1].success, 'Turned left and right');
+test.eq(true, turns[0] && turns[1], 'Turned left and right');
 
-// A plain generator function driven by async.run (yield = await), rather than a TypeScript `async` function.
+// A plain generator function driven by async.run (yield = await), rather than a TypeScript `async` function. A blocked
+// move rejects with the error (D9), which the generator sees thrown at its yield.
 const result = await async.run(function* () {
-    let blocked: Result = yield turtleP.forward();
-    return { blocked: blocked };
+    try {
+        yield turtleP.forward();
+        return null;
+    } catch (e) {
+        return e as Error & { code?: string };
+    }
 });
-test.eq(false, result.blocked.success, 'Blocked move fails');
-test.eq('Movement obstructed', (result.blocked as { reason?: string }).reason);
+test.assert(result instanceof Error, 'Blocked move fails');
+test.eq('ERR_TURTLE_OBSTRUCTED', result!.code);
+test.eq('Movement obstructed', result!.message);
 
 export {};

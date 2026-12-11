@@ -1,0 +1,754 @@
+-- SPDX-FileCopyrightText: 2026 average-web-dev
+--
+-- SPDX-License-Identifier: MPL-2.0
+
+-- CraftOS's machine layer (Phase 20.2): what CC's bios.lua expects from Java (fs, term, os, redstone, peripheral), as
+-- Lua over our native modules, and then the bios itself. `craftos` runs this file as a Lua process:
+--   boot.lua               the CraftOS shell
+--   boot.lua -s <script> … the script in CraftOS, then the process ends with its outcome
+-- It invents no rights: whatever was native in CC goes through a native module, whose checks in Java apply to this
+-- process. Until CraftOS is a boot target (20.8), shutting down or rebooting ends the process.
+
+local args = table.pack(...)
+local script
+if args[1] == "-s" then
+    if args[2] == nil then
+        io.write("craftos: -s needs a script\n")
+        os.exit(2)
+    end
+    script = { path = args[2], args = table.pack(table.unpack(args, 3, args.n)) }
+end
+local native = {
+    fs = require("internal/fs"),
+    system = require("internal/system"),
+    redstone = require("internal/redstone"),
+    peripheral = require("internal/peripheral"),
+    kernel = require("internal/kernel"),
+}
+if script then
+    -- The script's directory is the process's: relative paths resolve as they would from bash.
+    local info = native.kernel.startInfo()
+    script.dir = info and info.cwd or "/"
+end
+local exit, write = os.exit, io.write
+local streams = native.kernel.stdio()
+
+-- ── CC's event queue, over our loop ───────────────────────────────────────────────
+-- Every native event, CC's timers (as ref'd timers of the loop) and the events the process queues itself go into one
+-- queue, in the order the loop delivers them. The main task waits for the next one (holding the process alive).
+
+local events, loop, async = require("internal/events"), require("internal/loop"), require("internal/async")
+local queue, queueFirst, queueLast = {}, 1, 0
+local wakeMain
+
+local function hostQueue(...)
+    queueLast = queueLast + 1
+    queue[queueLast] = table.pack(...)
+    if wakeMain then
+        local wake = wakeMain
+        wakeMain = nil
+        wake()
+    end
+end
+
+--- The next event of the queue: the main task waits for one, kept alive by a handle meanwhile.
+local function hostPull()
+    if queueFirst > queueLast then
+        local handle = loop.handle()
+        async.await(function(callback) wakeMain = callback end)
+        loop.handleClose(handle)
+    end
+    local event = queue[queueFirst]
+    queue[queueFirst] = nil
+    queueFirst = queueFirst + 1
+    return table.unpack(event, 1, event.n)
+end
+
+events.listenAll(hostQueue)
+
+local function hostStartTimer(seconds)
+    if type(seconds) ~= "number" then error("bad argument #1 (number expected, got " .. type(seconds) .. ")", 2) end
+    local id
+    -- A tick is 50 ms; a timer fires at the earliest on the next one.
+    id = loop.schedule(function() hostQueue("timer", id) end, math.max(1, math.ceil(seconds * 20)), false, true, 0)
+    return id
+end
+
+local function hostCancelTimer(id)
+    if type(id) ~= "number" then error("bad argument #1 (number expected, got " .. type(id) .. ")", 2) end
+    loop.cancel(id)
+end
+
+--- Where CraftOS's own ROM is: `rom/…` in CraftOS.
+local ROM = "/rom/craftos/rom"
+
+--- A native error as the plain string CC programs get (they match on it).
+local function message(e)
+    if type(e) == "table" then return tostring(e.message or e) end
+    return tostring(e)
+end
+
+--- Call a native, with its failure as CC's error string at `level`.
+local function call(level, f, ...)
+    local result = table.pack(pcall(f, ...))
+    if not result[1] then error(message(result[2]), level + 1) end
+    return table.unpack(result, 2, result.n)
+end
+
+-- ── fs ──────────────────────────────────────────────────────────────────────────
+
+local fs = {}
+
+local function split(path)
+    local parts = {}
+    for part in string.gmatch(path, "[^/\\]+") do
+        if part == ".." then
+            if #parts > 0 and parts[#parts] ~= ".." then parts[#parts] = nil else parts[#parts + 1] = ".." end
+        elseif part ~= "." then
+            parts[#parts + 1] = part
+        end
+    end
+    return parts
+end
+
+--- Join paths and drop `.` and `..` as CC does: no leading slash.
+function fs.combine(...)
+    local all = {}
+    for i = 1, select("#", ...) do
+        local part = select(i, ...)
+        if type(part) ~= "string" then
+            error("bad argument #" .. i .. " (string expected, got " .. type(part) .. ")", 2)
+        end
+        all[#all + 1] = part
+    end
+    return table.concat(split(table.concat(all, "/")), "/")
+end
+
+function fs.getName(path)
+    local parts = split(path)
+    return parts[#parts] or "root"
+end
+
+function fs.getDir(path)
+    local parts = split(path)
+    if #parts == 0 then return ".." end
+    parts[#parts] = nil
+    return table.concat(parts, "/")
+end
+
+--- The path on the computer: `rom/…` is CraftOS's ROM; the rest is the computer's own file system.
+local function real(path)
+    local parts = split(path)
+    if parts[1] == ".." then error("/" .. table.concat(parts, "/") .. ": Invalid Path", 3) end
+    if parts[1] == "rom" then return ROM .. (#parts > 1 and "/" .. table.concat(parts, "/", 2) or "") end
+    return "/" .. table.concat(parts, "/")
+end
+
+local S_IFMT, S_IFDIR = 0xF000, 0x4000
+
+local function stat(path)
+    local ok, info = pcall(native.fs.stat, real(path), { throwIfNoEntry = false })
+    if ok then return info end
+    return nil
+end
+
+local function isDir(info)
+    return info ~= nil and bit32.band(info.mode, S_IFMT) == S_IFDIR
+end
+
+function fs.exists(path) return stat(path) ~= nil end
+function fs.isDir(path) return isDir(stat(path)) end
+
+function fs.isReadOnly(path)
+    local parts = split(path)
+    if parts[1] == "rom" then return true end
+    local ok, result = pcall(native.fs.isReadOnly, real(path))
+    return ok and result or false
+end
+
+function fs.list(path)
+    local info = stat(path)
+    if not isDir(info) then error("/" .. fs.combine(path) .. ": Not a directory", 2) end
+    local names = call(1, native.fs.readdir, real(path))
+    table.sort(names)
+    return names
+end
+
+function fs.getSize(path)
+    local info = stat(path)
+    if info == nil then error("/" .. fs.combine(path) .. ": No such file", 2) end
+    return isDir(info) and 0 or info.size
+end
+
+function fs.attributes(path)
+    local info = stat(path)
+    if info == nil then error("/" .. fs.combine(path) .. ": No such file", 2) end
+    return {
+        size = isDir(info) and 0 or info.size, isDir = isDir(info), isReadOnly = fs.isReadOnly(path),
+        created = info.birthtimeMs, modified = info.mtimeMs, modification = info.mtimeMs,
+    }
+end
+
+function fs.getDrive(path)
+    if fs.combine(path):match("^rom/?") or fs.combine(path) == "rom" then return "rom" end
+    if not fs.exists(path) then return nil end
+    return call(1, native.fs.getDrive, real(path))
+end
+
+function fs.getFreeSpace(path)
+    if split(path)[1] == "rom" then return 0 end
+    return call(1, native.fs.getFreeSpace, real(path))
+end
+
+function fs.getCapacity(path)
+    if split(path)[1] == "rom" then return nil end
+    return call(1, native.fs.getCapacity, real(path))
+end
+
+local function writable(path)
+    if fs.isReadOnly(path) then error("/" .. fs.combine(path) .. ": Access denied", 3) end
+end
+
+function fs.makeDir(path)
+    writable(path)
+    call(1, native.fs.mkdir, real(path), { recursive = true })
+end
+
+function fs.delete(path)
+    writable(path)
+    call(1, native.fs.rm, real(path), { recursive = true, force = true })
+end
+
+function fs.move(from, to)
+    writable(from)
+    writable(to)
+    if fs.exists(to) then error("/" .. fs.combine(to) .. ": File exists", 2) end
+    call(1, native.fs.rename, real(from), real(to))
+end
+
+function fs.copy(from, to)
+    writable(to)
+    if fs.exists(to) then error("/" .. fs.combine(to) .. ": File exists", 2) end
+    call(1, native.fs.cp, real(from), real(to), { recursive = true })
+end
+
+-- CC's handles over whole-file reads and writes: a read handle holds the file's bytes, a write handle what is
+-- written until it is flushed or closed.
+local function readHandle(content, binary)
+    local position, open = 1, true
+    local handle = {}
+    local function check() if not open then error("attempt to use a closed file", 3) end end
+    function handle.read(count)
+        check()
+        if position > #content then return nil end
+        if count == nil then
+            local byte = content:sub(position, position)
+            position = position + 1
+            return binary and byte:byte() or byte
+        end
+        local text = content:sub(position, position + count - 1)
+        position = position + count
+        return text
+    end
+    function handle.readLine(withTrailing)
+        check()
+        if position > #content then return nil end
+        local stop = content:find("\n", position, true)
+        local line
+        if stop then
+            line = content:sub(position, withTrailing and stop or stop - 1)
+            position = stop + 1
+        else
+            line = content:sub(position)
+            position = #content + 1
+        end
+        return (line:gsub("\r$", ""))
+    end
+    function handle.readAll()
+        check()
+        local rest = content:sub(position)
+        position = #content + 1
+        return rest
+    end
+    function handle.seek(whence, offset)
+        check()
+        whence, offset = whence or "cur", offset or 0
+        local base = whence == "set" and 0 or whence == "end" and #content or position - 1
+        position = math.max(0, base + offset) + 1
+        return position - 1
+    end
+    function handle.close()
+        check()
+        open = false
+    end
+    return handle
+end
+
+local function writeHandle(path, append, binary)
+    local buffer, open = {}, true
+    local handle = {}
+    local function check() if not open then error("attempt to use a closed file", 3) end end
+    function handle.write(value)
+        check()
+        if binary and type(value) == "number" then value = string.char(value) end
+        buffer[#buffer + 1] = tostring(value)
+    end
+    function handle.writeLine(value)
+        check()
+        buffer[#buffer + 1] = tostring(value) .. "\n"
+    end
+    function handle.flush()
+        check()
+        local data = table.concat(buffer)
+        buffer = {}
+        if append then
+            call(2, native.fs.appendFile, path, data)
+        else
+            call(2, native.fs.writeFile, path, data)
+            append = true
+        end
+    end
+    function handle.close()
+        handle.flush()
+        open = false
+    end
+    return handle
+end
+
+function fs.open(path, mode)
+    if type(path) ~= "string" then error("bad argument #1 (string expected, got " .. type(path) .. ")", 2) end
+    if type(mode) ~= "string" then error("bad argument #2 (string expected, got " .. type(mode) .. ")", 2) end
+    local binary = mode:sub(2, 2) == "b"
+    local kind = mode:sub(1, 1)
+    local ok, where = pcall(real, path)
+    if not ok then return nil, message(where) end
+    local name = "/" .. fs.combine(path)
+    if kind == "r" then
+        local info = stat(path)
+        if info == nil then return nil, name .. ": No such file" end
+        if isDir(info) then return nil, name .. ": Not a file" end
+        local read, content = pcall(native.fs.readFile, where)
+        if not read then return nil, name .. ": " .. message(content) end
+        return readHandle(content, binary)
+    elseif kind == "w" or kind == "a" then
+        if fs.isReadOnly(path) then return nil, name .. ": Access denied" end
+        if isDir(stat(path)) then return nil, name .. ": Cannot write to directory" end
+        if kind == "w" then
+            local made, err = pcall(native.fs.writeFile, where, "")
+            if not made then return nil, name .. ": " .. message(err) end
+        end
+        return writeHandle(where, true, binary)
+    end
+    error("Unsupported mode", 2)
+end
+
+-- ── term (the minimal native terminal: CSI sequences on stdout; the grid and its palette come with 20.5) ─────
+-- The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is already
+-- there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line is a
+-- line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the text
+-- and its line breaks are written.
+
+local ESC = "\27"
+local tty = streams.tty
+local plain = streams.stdout.tty == nil
+local relative = script ~= nil or plain
+local cursorX, cursorY, blink = 1, 1, false
+local textColour, backgroundColour = 0, 15
+local HEX = "0123456789abcdef"
+local palette = {
+    0xF0F0F0, 0xF2B233, 0xE57FD8, 0x99B2F2, 0xDEDE6C, 0x7FCC19, 0xF2B2CC, 0x4C4C4C,
+    0x999999, 0x4C99B2, 0xB266E5, 0x3366CC, 0x7F664C, 0x57A64E, 0xCC4C4C, 0x111111,
+}
+
+local function index(colour, n)
+    if type(colour) ~= "number" then error("bad argument #" .. n .. " (number expected, got " .. type(colour) .. ")", 3) end
+    local i = math.floor(math.log(colour, 2) + 0.5)
+    if i < 0 or i > 15 then error("Colour out of range", 3) end
+    return i
+end
+
+local term = {}
+
+function term.getSize()
+    if tty then
+        local size = tty.getSize()
+        return size.columns, size.rows
+    end
+    return 51, 19
+end
+
+function term.write(text)
+    text = tostring(text)
+    cursorX = cursorX + #text
+    if plain then return write(text) end
+    local digit = HEX:sub(textColour + 1, textColour + 1)
+    local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
+    write(ESC .. "Pcc-blit;" .. digit:rep(#text) .. ";" .. back:rep(#text) .. ";" .. text .. ESC .. "\\")
+end
+
+function term.blit(text, fg, bg)
+    if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
+    if plain then
+        cursorX = cursorX + #text
+        return write(text)
+    end
+    write(ESC .. "Pcc-blit;" .. fg:lower() .. ";" .. bg:lower() .. ";" .. text .. ESC .. "\\")
+    cursorX = cursorX + #text
+end
+
+function term.setCursorPos(x, y)
+    x, y = math.floor(x), math.floor(y)
+    if plain then
+        if y > cursorY then write(("\n"):rep(y - cursorY)) end
+    elseif relative then
+        local dy = y - cursorY
+        if dy < 0 then write(ESC .. "[" .. -dy .. "A") elseif dy > 0 then write(ESC .. "[" .. dy .. "B") end
+        write(ESC .. "[" .. math.max(x, 1) .. "G")
+    else
+        write(ESC .. "[" .. y .. ";" .. x .. "H")
+    end
+    cursorX, cursorY = x, y
+end
+
+function term.getCursorPos() return cursorX, cursorY end
+
+function term.setCursorBlink(on)
+    blink = on and true or false
+    if not plain then write(ESC .. (blink and "[?25h" or "[?25l")) end
+end
+
+function term.getCursorBlink() return blink end
+
+local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
+
+function term.clear() if not plain then write(sgr() .. ESC .. "[2J") end end
+function term.clearLine() if not plain then write(sgr() .. ESC .. "[2K") end end
+
+function term.scroll(n)
+    n = math.floor(n)
+    if plain then
+        if n > 0 then write(("\n"):rep(n)) end
+    elseif relative and n > 0 then
+        write(sgr() .. ("\n"):rep(n) .. ESC .. "[" .. math.max(cursorX, 1) .. "G")
+    elseif n > 0 then
+        write(sgr() .. ESC .. "[" .. n .. "S")
+    elseif n < 0 then
+        write(sgr() .. ESC .. "[" .. -n .. "T")
+    end
+end
+
+function term.isColour() return not plain and tty ~= nil and tty.isColor() end
+
+function term.setTextColour(colour)
+    textColour = index(colour, 1)
+    if not plain then write(sgr()) end
+end
+
+function term.setBackgroundColour(colour)
+    backgroundColour = index(colour, 1)
+    if not plain then write(sgr()) end
+end
+
+function term.getTextColour() return 2 ^ textColour end
+function term.getBackgroundColour() return 2 ^ backgroundColour end
+
+function term.getPaletteColour(colour)
+    local rgb = palette[index(colour, 1) + 1]
+    return bit32.rshift(rgb, 16) / 255, bit32.band(bit32.rshift(rgb, 8), 0xFF) / 255, bit32.band(rgb, 0xFF) / 255
+end
+
+function term.setPaletteColour(colour, r, g, b)
+    local i = index(colour, 1)
+    if g == nil then
+        palette[i + 1] = r
+    else
+        palette[i + 1] = math.floor(r * 255) * 0x10000 + math.floor(g * 255) * 0x100 + math.floor(b * 255)
+    end
+end
+
+term.nativePaletteColour = term.getPaletteColour
+
+if relative then
+    local column = not plain and tty and tty.getCursorColumn()
+    local _, rows = term.getSize()
+    cursorX, cursorY = (column or 0) + 1, rows
+end
+term.isColor, term.setTextColor, term.setBackgroundColor = term.isColour, term.setTextColour, term.setBackgroundColour
+term.getTextColor, term.getBackgroundColor = term.getTextColour, term.getBackgroundColour
+term.getPaletteColor, term.setPaletteColor, term.nativePaletteColor = term.getPaletteColour, term.setPaletteColour,
+    term.getPaletteColour
+
+-- ── os ──────────────────────────────────────────────────────────────────────────
+
+local system = native.system
+
+function os.getComputerID() return system.getComputerID() end
+function os.getComputerLabel() return system.getComputerLabel() end
+function os.setComputerLabel(label) call(1, system.setComputerLabel, label) end
+os.computerID, os.computerLabel = os.getComputerID, os.getComputerLabel
+
+-- Events queued by the process itself go to its own queue only, as on a CC computer.
+os.queueEvent = hostQueue
+os.startTimer, os.cancelTimer = hostStartTimer, hostCancelTimer
+function os.setAlarm(time) return call(1, system.setAlarm, time) end
+function os.cancelAlarm(id) system.cancelAlarm(id) end
+function os.clock() return system.clock() end
+function os.time(locale) return call(1, system.time, locale) end
+function os.day(locale) return call(1, system.day, locale) end
+function os.epoch(locale) return call(1, system.epoch, locale) end
+
+--- What CraftOS's bios ends with (20.2): the process ends, with the outcome of a script run with -s.
+local exitCode = 0
+local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.getStdin())
+
+--- End the process, giving the terminal back as it was.
+local raw = false
+local restoreTerminal
+local function finish(code)
+    if restoreTerminal then restoreTerminal() end
+    if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
+    exit(code)
+end
+function os.shutdown() finish(exitCode) end
+function os.reboot() finish(exitCode) end
+
+-- ── redstone and peripheral (thin: the full APIs are 20.3) ─────────────────────────
+
+local redstone = {}
+for name, f in pairs(native.redstone) do redstone[name] = f end
+
+local peripheral = {
+    isPresent = native.peripheral.isPresent,
+    hasType = native.peripheral.hasType,
+    getMethods = native.peripheral.getMethods,
+    call = native.peripheral.call,
+}
+function peripheral.getType(name)
+    local types = native.peripheral.getType(name)
+    if types == nil then return nil end
+    return table.unpack(types)
+end
+
+-- ── The globals CC's bios expects, then the bios ──────────────────────────────────
+
+local globals = _G
+globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
+globals._HOST = system.getHost()
+-- Our runtime's helpers that CC has no counterpart of.
+os.exit, os.getenv = nil, nil
+globals.process, globals.console = nil, nil
+globals.setTimeout, globals.setInterval, globals.clearTimeout, globals.clearInterval = nil, nil, nil, nil
+globals.setImmediate, globals.clearImmediate = nil, nil
+-- CC programs get their require from the shell (cc.require), whose package.loaded starts as a copy of the registry's
+-- _LOADED: the native modules put there are found by name (`require("internal/fs")`), without a change to CC's files.
+local registry = debug.getregistry()
+registry._LOADED = registry._LOADED or {}
+for _, name in ipairs(require("internal/process").natives()) do
+    local ok, module = pcall(require, name)
+    if ok and module ~= nil then registry._LOADED[name] = module end
+end
+globals.require, globals.io = nil, nil
+
+
+--- What the bios reads and then removes: the script to run, and how its outcome reaches the exit code.
+globals._CRAFTOS = {
+    script = script,
+    finished = function(ok) exitCode = ok and 0 or 1 end,
+}
+
+-- The bios is not under rom/ (CraftOS's fs would look in its ROM): it is read from the computer directly.
+local source = native.fs.readFile("/rom/craftos/bios.lua")
+local bios, err = load(source, "@bios.lua", "t", globals)
+if not bios then
+    write("craftos: " .. tostring(err) .. "\n")
+    exit(1)
+end
+
+-- ── Input: the terminal's keys as CC's key, key_up, char and paste events ─────────────────────────────
+
+-- Once raw, CraftOS asks the terminal for the kitty keyboard protocol (presses, repeats and releases of every key,
+-- the modifier keys too, with the text a key types): CC programs see Ctrl or Alt alone (edit's menu). Pasted text
+-- comes bracketed. Plain bytes (a pipe, typed text without a key) are decoded as a terminal sends them.
+local KITTY_FLAGS = 27 -- disambiguate (1), event types (2), all keys (8), their text (16)
+
+-- GLFW key codes, as CC's keys API has them.
+local KEY = { space = 32, escape = 256, enter = 257, tab = 258, backspace = 259, insert = 260, delete = 261,
+    right = 262, left = 263, down = 264, up = 265, pageUp = 266, pageDown = 267, home = 268, ["end"] = 269,
+    f1 = 290, leftCtrl = 341, rightCtrl = 345, c = 67, t = 84 }
+local CONTROL = { ["\r"] = KEY.enter, ["\n"] = KEY.enter, ["\t"] = KEY.tab, ["\127"] = KEY.backspace, ["\8"] = KEY.backspace }
+-- The final character (and number) of CSI / SS3 sequences: cursor, editing and function keys.
+local FINAL = { A = KEY.up, B = KEY.down, C = KEY.right, D = KEY.left, H = KEY.home, F = KEY["end"],
+    P = KEY.f1, Q = KEY.f1 + 1, R = KEY.f1 + 2, S = KEY.f1 + 3 }
+local TILDE = { [1] = KEY.home, [2] = KEY.insert, [3] = KEY.delete, [4] = KEY["end"], [5] = KEY.pageUp,
+    [6] = KEY.pageDown, [7] = KEY.home, [8] = KEY["end"], [11] = KEY.f1, [12] = KEY.f1 + 1, [13] = KEY.f1 + 2,
+    [14] = KEY.f1 + 3, [15] = KEY.f1 + 4, [17] = KEY.f1 + 5, [18] = KEY.f1 + 6, [19] = KEY.f1 + 7, [20] = KEY.f1 + 8,
+    [21] = KEY.f1 + 9, [23] = KEY.f1 + 10, [24] = KEY.f1 + 11 }
+-- The kitty protocol's numbers for keys without a character (InputEncoder.kittyCode).
+local KITTY = { [27] = KEY.escape, [13] = KEY.enter, [9] = KEY.tab, [127] = KEY.backspace, [57358] = 280,
+    [57359] = 281, [57360] = 282, [57361] = 283, [57362] = 284, [57363] = 348, [57441] = 340, [57442] = 341,
+    [57443] = 342, [57444] = 343, [57447] = 344, [57448] = 345, [57449] = 346, [57450] = 347 }
+local PRESS, REPEAT, RELEASE = 1, 2, 3
+local MOD_CTRL = 4
+
+--- The GLFW key of a kitty key number.
+local function kittyKey(code)
+    if code >= 97 and code <= 122 then return code - 32 end -- a–z are A–Z
+    if code >= 32 and code <= 96 then return code end -- the other text keys are their ASCII code
+    if code >= 57399 and code <= 57416 then return 320 + code - 57399 end -- the keypad
+    if code >= 57376 and code <= 57388 then return 302 + code - 57376 end -- F13–F25
+    return KITTY[code]
+end
+
+-- Ctrl+T held for a second terminates, as on a CC computer (Ctrl+R / Ctrl+S held reboot or shut down the computer
+-- itself, in the client).
+local terminateTimer
+
+--- A key event with its modifiers and kind (PRESS, REPEAT, RELEASE), and the text it typed, as CC's events.
+local function keyEvent(into, key, mods, kind, text)
+    if key == nil then return end
+    local ctrl = bit32.band(mods - 1, MOD_CTRL) ~= 0
+    if ctrl and key == KEY.c and kind == PRESS then
+        into[#into + 1] = { "terminate" }
+        return
+    end
+    if kind == RELEASE then
+        if terminateTimer and (key == KEY.t or key == KEY.leftCtrl or key == KEY.rightCtrl) then
+            hostCancelTimer(terminateTimer)
+            terminateTimer = nil
+        end
+        into[#into + 1] = { "key_up", key }
+        return
+    end
+    if ctrl and key == KEY.t and kind == PRESS and terminateTimer == nil then terminateTimer = hostStartTimer(1) end
+    into[#into + 1] = { "key", key, kind == REPEAT }
+    if text and text ~= "" then into[#into + 1] = { "char", text } end
+end
+
+--- `CSI params final`: a kitty key report or a cursor / function key.
+local function csiKey(into, params, final)
+    local fields = {}
+    for field in (params .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = field end
+    local modifiers = fields[2] or ""
+    local mods, kind = modifiers:match("^(%d*):?(%d*)$")
+    mods, kind = tonumber(mods) or 1, tonumber(kind) or PRESS
+    if final == "u" then
+        local code = tonumber((fields[1] or ""):match("^%d+"))
+        if code == nil then return end
+        local text
+        if fields[3] then
+            local chars = {}
+            for point in fields[3]:gmatch("%d+") do chars[#chars + 1] = utf8.char(tonumber(point)) end
+            text = table.concat(chars)
+        end
+        keyEvent(into, kittyKey(code), mods, kind, text)
+    elseif final == "~" then
+        keyEvent(into, TILDE[tonumber(fields[1])], mods, kind)
+    else
+        keyEvent(into, FINAL[final], mods, kind)
+    end
+end
+
+--- The events of one piece of input, in `into`.
+local function decode(data, into)
+    local i = 1
+    while i <= #data do
+        local c = data:sub(i, i)
+        local byte = c:byte()
+        if c == "\27" then
+            local params, final = data:match("^%[([%d;:]*)([~A-Za-z])", i + 1)
+            local ss3 = data:match("^O([A-Za-z])", i + 1)
+            if params == "200" and final == "~" then
+                -- Bracketed paste: CC pastes the first line only.
+                local close = data:find("\27[201~", i, true)
+                local text = data:sub(i + 6, (close or #data + 1) - 1)
+                into[#into + 1] = { "paste", text:match("^[^\r\n]*") }
+                i = close and close + 6 or #data + 1
+            elseif params then
+                csiKey(into, params, final)
+                i = i + 2 + #params + 1
+            elseif ss3 then
+                keyEvent(into, FINAL[ss3], 1, PRESS)
+                i = i + 3
+            else
+                keyEvent(into, KEY.escape, 1, PRESS)
+                i = i + 1
+            end
+        elseif CONTROL[c] then
+            keyEvent(into, CONTROL[c], 1, PRESS)
+            i = i + 1
+        elseif byte == 3 or byte == 20 then
+            -- Ctrl+C, and CC's own Ctrl+T, without the keyboard protocol.
+            into[#into + 1] = { "terminate" }
+            i = i + 1
+        elseif byte < 32 then
+            i = i + 1
+        else
+            -- One character, all of its UTF-8 bytes; a letter, digit or space also as its key.
+            local length = byte >= 0xF0 and 4 or byte >= 0xE0 and 3 or byte >= 0xC0 and 2 or 1
+            local char = data:sub(i, i + length - 1)
+            local upper = char:upper()
+            if #char == 1 and upper:match("[%w ]") then into[#into + 1] = { "key", upper:byte(), false } end
+            into[#into + 1] = { "char", char }
+            i = i + length
+        end
+    end
+end
+
+--- Raw mode, the keyboard protocol and bracketed paste, on or off; finish() turns them off.
+local function setRaw(on)
+    if on == raw then return end
+    pcall(tty.setRaw, on)
+    raw = on
+    if plain then return end
+    write(on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l")
+end
+restoreTerminal = function() setRaw(false) end
+
+local pending, first = {}, 1
+local function nextEvent(filter)
+    -- Keys reach CraftOS once it waits for an event. Until then the terminal stays cooked, so Ctrl+C still interrupts a
+    -- busy script (SIGINT), which raw mode would only hand over as a key.
+    if not raw and tty and streams.stdin.tty then setRaw(true) end
+    while first > #pending do
+        pending, first = {}, 1
+        local event = table.pack(hostPull())
+        if event[1] == "pipe_data" and stdin and event[2] == stdin.getId() then
+            if event[3] ~= nil then decode(event[3], pending) end
+            stdin.acknowledge()
+        elseif event[1] == "timer" and event[2] == terminateTimer then
+            terminateTimer = nil
+            pending[1] = { "terminate" }
+        else
+            pending[1] = event
+        end
+    end
+    first = first + 1
+    return pending[first - 1]
+end
+
+if stdin then stdin.setFlowing(true) end
+
+-- The bios runs as a coroutine that gets the events it waits for, as on a CC computer.
+local main = coroutine.create(bios)
+local resume = {}
+--- Run the bios until it ends: the process's exit code.
+local function run()
+    while true do
+        local result = table.pack(coroutine.resume(main, table.unpack(resume, 1, resume.n or #resume)))
+        if not result[1] then
+            write(ESC .. "[0m\ncraftos: " .. tostring(result[2]) .. "\n")
+            return 1
+        end
+        if coroutine.status(main) == "dead" then return exitCode end
+        local filter = result[2]
+        repeat resume = nextEvent(filter) until filter == nil or resume[1] == filter or resume[1] == "terminate"
+    end
+end
+
+-- A failure of the machine layer itself still gives the terminal back.
+local ok, code = pcall(run)
+if not ok then
+    write(ESC .. "[0m\ncraftos: " .. tostring(code) .. "\n")
+    code = 1
+end
+finish(code)

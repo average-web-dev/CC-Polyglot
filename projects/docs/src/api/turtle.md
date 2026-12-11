@@ -1,0 +1,421 @@
+---
+module: turtle
+group: Devices
+---
+
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# turtle
+
+A turtle's body: moving, turning, digging, placing, using items, its 16 inventory slots, its fuel and energy, and its
+two upgrade sides. The module exists only on turtles. Every action waits until it is done; the promise flavour
+(`turtle/promises`) gives a promise instead.
+
+### Results and errors
+An action has three outcomes. When there is nothing to do, it gives a value that says so: digging, attacking, using
+and placing give false (and true when they did something), dropping, sucking and moving items between slots the
+number of items moved (0), inspecting nothing. When the world refuses an action, it fails with an error whose code
+says why and whose message gives the reason ("Movement obstructed"):
+
+| Code | Why |
+|---|---|
+| `ERR_TURTLE_OBSTRUCTED` | Something is in the way (a move, a block to place) |
+| `ERR_TURTLE_NO_FUEL` | No fuel to move |
+| `ERR_TURTLE_WORLD_LIMIT` | Too high or low, out of the loaded world, the world border |
+| `ERR_TURTLE_PROTECTED` | A protected block or area |
+| `ERR_TURTLE_UNBREAKABLE` | A block that cannot be broken (bedrock) |
+| `ERR_TURTLE_TOOL` | No tool, or a tool or item that cannot do it |
+| `ERR_TURTLE_NO_SPACE` | No room for the items |
+| `ERR_TURTLE_NO_RECIPE` | No recipe (crafting) |
+| `ERR_TURTLE_NOT_FUEL` | Nothing to burn, or items that do not burn (refuelling) |
+| `ERR_TURTLE_UPGRADE` | The item is no upgrade (equipping) |
+| `ERR_TURTLE_INTERRUPTED` | A dig stopped: the turtle moved, the block or the tool changed |
+| `ERR_TURTLE_BUSY` | More than 16 commands are waiting |
+
+A program that does not handle the error stops with it, which is usually right: handle only the codes the program
+can do something about (a mob in the way).
+
+### Fuel and energy
+Moving costs fuel; turning and everything else is free. Fuel is energy, counted in FE: refuelling burns items from the
+selected slot as a furnace does, one at a time, so other mods' fuels work, and what an item leaves (an empty bucket)
+goes back into its slot. A turtle also exchanges energy with the blocks around it and with equipped batteries. When
+the server lets turtles move without fuel, only moving is free: storing, refuelling and exchanging energy work as
+before, and energy that leaves the turtle is taken from what it stores.
+
+### Tools
+Every vanilla pickaxe, axe, shovel, hoe and sword (wooden to netherite) and shears can be equipped, enchanted or not.
+A tool digs only what it can harvest: an iron pickaxe does not dig obsidian, an axe does not dig stone. Shears harvest
+leaves, cobwebs, vines, grass and wool as themselves, and attacking with them shears a sheep, a mooshroom, a snow golem
+or a bogged instead of hurting it. Using a tool is its right click (a hoe tills, a shovel makes a path, an axe strips
+a log); digging only breaks blocks.
+
+Other mods' tools are equipped too: any item with the `minecraft:tool` component or in the `c:tools` tag (not those in
+the item tag `cc_polyglot:turtle_tool_excluded`). The turtle is named after its tool. A tool that holds energy is
+charged from the turtle before every dig, attack and use and on every tick of a dig, up to its capacity or the
+server's `tool_charge` (10,000 FE by default; 0 never charges). A tool that holds items, fluids or energy is also a
+[`turtle_equipment`](devices/turtle_equipment.md) device on its side, with the methods of what it holds; other tools
+are no device. Bows, crossbows, tridents, fishing rods and shields are not equipped as tools: a turtle neither aims
+nor blocks.
+
+A tool's energy is the loader's item energy: Forge Energy (`IEnergyStorage`) on NeoForge, Tech Reborn Energy on
+Fabric. Most tech mods offer it for their energy tools (on NeoForge for example Thermal, Powah, Immersive Engineering,
+Ender IO, Applied Energistics 2, and Mekanism with its Forge Energy compatibility switched on, as it is by default; on
+Fabric Tech Reborn and Modern Industrialization). A mod with only an energy system of its own, such as GregTech's EU,
+is not charged by the turtle. This list is not checked in game: a mod may
+offer more or less than described.
+
+Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
+Aspect, Knockback, Unbreaking and Mending, which repairs the tool with the experience its work drops. Sweeping Edge
+and curses have no effect. By default plain tools never wear out and enchanted ones do; a server changes that with
+`tool_durability` (`never`, `when_enchanted`, `always`). A tool that breaks is removed, and the bus announces
+`turtle_tool_broken` with the side and the tool's item.
+
+### Digging takes time
+A turtle breaks a block as a player with the same tool would, but in three quarters of the time: a diamond pickaxe
+breaks stone in 5 ticks, deepslate in 9 and obsidian in 141, a wooden pickaxe stone in 17. Efficiency makes it
+faster; Haste and water do not matter. Players see the block crack meanwhile. A dig fails when something else breaks
+or replaces the block, or the tool is unequipped meanwhile; a program that ends stops its dig, and the block heals.
+The server sets the pace with `dig_speed` (percent; 0 breaks every block at once).
+
+### The mechanical hand
+The mechanical hand acts with the item in the selected slot, as a player's hand does. Using is a right click: on an
+entity in front first (shear a sheep, milk a cow, saddle a pig), then on the block in front, or the one behind it
+when the space in front is empty (press a button, flip a lever, place a block, fill a bucket, brush suspicious sand),
+then into the air. An empty hand uses the block itself. What the item leaves goes back into the selected slot, else
+the inventory, else the ground. The hand can click while sneaking and hold an item in use for a number of ticks (a
+brush until the block is done by default). Digging with it breaks what the item harvests, or anything a player could
+break by hand when forced (without drops then). The item wears as in a hand. The hand refuses items one aims with,
+food and drink, beds and respawn anchors, and blocks that open a screen do nothing.
+
+### Equipment and the compass
+An equipped item that holds items, fluids or energy is a [`turtle_equipment`](devices/turtle_equipment.md) device. A
+compass or a wireless modem lets the turtle tell which way it faces.
+
+## absorbUntil {#absorbUntil}
+
+Takes energy from the block on a side until an amount of FE arrived or nothing moves any more (the source is empty,
+the turtle full, the rate 0), so it never waits forever. Gives the energy taken.
+
+## transferUntil {#transferUntil}
+
+Gives energy to the block on a side until an amount of FE arrived or nothing moves any more. Gives the energy moved.
+
+## chargeToFull {#chargeToFull}
+
+Fills the turtle's energy from the block on a side, as far as it gives. Gives the energy taken.
+
+## drainEmpty {#drainEmpty}
+
+Empties the turtle's energy into the block on a side, as far as it takes. Gives the energy moved.
+
+## forward {#forward}
+
+Moves the turtle one block forward. Fails with `ERR_TURTLE_OBSTRUCTED`, `ERR_TURTLE_NO_FUEL`, `ERR_TURTLE_WORLD_LIMIT`
+or `ERR_TURTLE_PROTECTED` when it cannot move there.
+
+## back {#back}
+
+Moves the turtle one block back, without turning. Fails as `forward` does.
+
+## up {#up}
+
+Moves the turtle one block up. Fails as `forward` does.
+
+## down {#down}
+
+Moves the turtle one block down. Fails as `forward` does.
+
+## turnLeft {#turnLeft}
+
+Turns the turtle 90 degrees to the left. Free of fuel.
+
+## turnRight {#turnRight}
+
+Turns the turtle 90 degrees to the right. Free of fuel.
+
+## getFacing {#getFacing}
+
+The direction the turtle faces: north, south, east or west, as a vector of length 1 (east is +x, south is +z, so north
+is z = -1). GPS says where a turtle is, this which way it looks. Needs a compass or a wireless modem equipped on
+either side; fails with `ERR_NO_COMPASS` otherwise.
+
+## dig {#dig}
+
+Breaks the block in front with a tool (or the given side's tool), taking the time a player would (see Digging takes
+time). True when a block was broken, false when there is none (or only a fluid). Fails with `ERR_TURTLE_TOOL` (no
+tool, or one that cannot break the block), `ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_PROTECTED` or
+`ERR_TURTLE_INTERRUPTED`. A mechanical hand digs with the selected item, and can be told to force it.
+
+## digUp {#digUp}
+
+Breaks the block above, as `dig` does.
+
+## digDown {#digDown}
+
+Breaks the block below, as `dig` does.
+
+## use {#use}
+
+Right-clicks with a tool or the mechanical hand (or the given side's), as a player does: a tool on the block in front,
+a hand with the selected item on an entity, a block or the air (see The mechanical hand). Downwards, a hoe or shovel
+also reaches the block below an empty one. True when something was used, false when nothing happened. Fails with
+`ERR_TURTLE_TOOL` (no tool or hand, or an item a turtle cannot use) or `ERR_TURTLE_PROTECTED`.
+
+## useUp {#useUp}
+
+Right-clicks upwards, as `use` does.
+
+## useDown {#useDown}
+
+Right-clicks downwards, as `use` does.
+
+## place {#place}
+
+Places the block or uses the item of the selected slot in front: a block is placed, a bucket picks up or pours a
+fluid, wheat breeds cows. A sign gets the given text; a block can be placed as if the turtle looked another way (a
+furnace then faces back towards that way, stairs away from it). True when something was placed, false when the slot
+is empty or the item did nothing. Fails with `ERR_TURTLE_OBSTRUCTED` when the block cannot go there and
+`ERR_TURTLE_PROTECTED` in a protected area. Buttons and levers are used with `use`, not placed on.
+
+## placeUp {#placeUp}
+
+Places above, as `place` does.
+
+## placeDown {#placeDown}
+
+Places below, as `place` does.
+
+## drop {#drop}
+
+Puts items of the selected slot (all of them, or a number up to 64) into the inventory in front, or onto the ground
+when there is none. Gives the number of items moved, 0 for an empty slot. Fails with `ERR_TURTLE_NO_SPACE` when the
+inventory is full.
+
+## dropUp {#dropUp}
+
+Drops upwards, as `drop` does.
+
+## dropDown {#dropDown}
+
+Drops downwards, as `drop` does.
+
+## select {#select}
+
+Selects one of the 16 slots: the slot that placing, dropping, refuelling and the other item actions use.
+
+## getItemCount {#getItemCount}
+
+The number of items in a slot (by default the selected one).
+
+## getItemSpace {#getItemSpace}
+
+How many more items fit into a slot (by default the selected one): 51 for a slot with 13 dirt.
+
+## detect {#detect}
+
+Whether there is a block in front: anything but air or a fluid.
+
+## detectUp {#detectUp}
+
+Whether there is a block above.
+
+## detectDown {#detectDown}
+
+Whether there is a block below.
+
+## compare {#compare}
+
+Whether the block in front is the block of the item in the selected slot.
+
+## compareUp {#compareUp}
+
+Whether the block above is the block of the item in the selected slot.
+
+## compareDown {#compareDown}
+
+Whether the block below is the block of the item in the selected slot.
+
+## attack {#attack}
+
+Attacks the entity in front with a tool (or the given side's). A mechanical hand hits with the selected item. True
+when an entity was attacked, false when there is none. Fails with `ERR_TURTLE_TOOL` when there is nothing to attack
+with.
+
+## attackUp {#attackUp}
+
+Attacks the entity above, as `attack` does.
+
+## attackDown {#attackDown}
+
+Attacks the entity below, as `attack` does.
+
+## suck {#suck}
+
+Takes items (a stack, or a number up to 64) from the inventory in front, or picks up items lying there, into the first
+slot with room, starting at the selected one. Gives the number of items taken, 0 when there are none. Fails with
+`ERR_TURTLE_NO_SPACE` when the turtle has no room.
+
+## suckUp {#suckUp}
+
+Takes items from above, as `suck` does.
+
+## suckDown {#suckDown}
+
+Takes items from below, as `suck` does.
+
+## getEnergy {#getEnergy}
+
+The energy the turtle holds, in FE.
+
+## isEnergyNeeded {#isEnergyNeeded}
+
+Whether moving costs energy. False when the server lets turtles move without fuel (see Fuel and energy).
+
+## refuel {#refuel}
+
+Burns fuel items of the selected slot (all of them, or a number) into energy, until the turtle is full or the items are
+used up. A count of 0 only checks that the items are fuel. Fails with `ERR_TURTLE_NOT_FUEL` when the slot is empty or
+holds no fuel.
+
+## compareTo {#compareTo}
+
+Whether the selected slot holds the same item as another slot.
+
+## transferTo {#transferTo}
+
+Moves items (all, or a number) from the selected slot into another slot. Gives the number moved, 0 for an empty slot.
+Fails with `ERR_TURTLE_NO_SPACE` when the other slot has no room.
+
+## getSelectedSlot {#getSelectedSlot}
+
+The selected slot, from 1 to 16.
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+The most energy the turtle can hold, in FE: by default 1,200,000 for a turtle and 6,000,000 for an advanced one.
+
+## getEnergyPerMovement {#getEnergyPerMovement}
+
+The energy one move costs, in FE. The energy held divided by it is the number of moves left.
+
+## setChargeRate {#setChargeRate}
+
+Sets how much energy per tick the turtle takes in on a side (front, back, left, right, top, bottom) when a block next
+to it charges it; 0 stops charging there. Capped by the server's maximum.
+
+## getChargeRate {#getChargeRate}
+
+How much energy per tick the turtle takes in on a side.
+
+## setDischargeRate {#setDischargeRate}
+
+Sets how much energy per tick the turtle gives out on a side when a block next to it draws from it; 0 stops it.
+Capped by the server's maximum.
+
+## getDischargeRate {#getDischargeRate}
+
+How much energy per tick the turtle gives out on a side.
+
+## getMaxChargeRate {#getMaxChargeRate}
+
+The server's maximum charge rate, in FE per tick: the fastest a turtle can be charged.
+
+## getMaxDischargeRate {#getMaxDischargeRate}
+
+The server's maximum discharge rate, in FE per tick.
+
+## transferEnergy {#transferEnergy}
+
+Gives energy, once, to the block on a side: at most the given amount, the energy held, the server's maximum discharge
+rate and what the block takes. Gives the energy moved. The side's discharge rate does not apply.
+
+## absorbEnergy {#absorbEnergy}
+
+Takes energy, once, from the block on a side: at most the given amount, the room left, the server's maximum charge
+rate and what the block gives. Gives the energy moved. The side's charge rate does not apply.
+
+## equipLeft {#equipLeft}
+
+Equips the item of the selected slot on the turtle's left side, putting what was there into the inventory; with an
+empty slot it only takes the old upgrade off. Fails with `ERR_TURTLE_UPGRADE` when the item is no upgrade.
+
+## equipRight {#equipRight}
+
+Equips on the right side, as `equipLeft` does.
+
+## getEquippedLeft {#getEquippedLeft}
+
+What is equipped on the left side, described as an item (with its wear for a tool that wears), or nothing.
+
+## getEquippedRight {#getEquippedRight}
+
+What is equipped on the right side, or nothing.
+
+## isMiningTool {#isMiningTool}
+
+Whether the tool on a side, or the item in a slot once it is equipped, digs what a pickaxe digs: a pickaxe, a tool in
+`c:tools/mining_tool`, or another tool that harvests stone (another mod's drill). Digging programs find their tool
+with it.
+
+## isTool {#isTool}
+
+Whether the upgrade on a side, or the item in a slot once it is equipped, is a tool (a pickaxe, shears, another mod's
+drill) rather than equipment such as a battery or a peripheral such as a modem. `refuel` takes energy from equipped
+batteries but leaves energy tools alone, since they charge themselves from the turtle.
+
+## inspect {#inspect}
+
+The block in front, described as [block details](../reference/block-details.md) (its name, state and tags), or
+nothing when there is none.
+
+## inspectUp {#inspectUp}
+
+The block above, as `inspect` describes it.
+
+## inspectDown {#inspectDown}
+
+The block below, as `inspect` describes it.
+
+## getItemDetail {#getItemDetail}
+
+The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or
+nothing for an empty slot. It returns at once with everything but the components, the tooltip and the fields other
+mods add; the detailed description adds those and waits for the next server tick.
+
+## DirectionVector {#DirectionVector}
+
+A direction in the world, as a vector of length 1: east is +x, up +y, south +z (north is z = -1).
+
+- `x` (number): along west to east.
+- `y` (number): along down to up.
+- `z` (number): along north to south.
+
+## DigOptions {#DigOptions}
+
+How `dig` digs.
+
+- `force` (boolean, optional): with a mechanical hand, break whatever a player could break by hand, even with an item
+  that does not harvest the block (its drops are then lost, as for a player). Without a hand, a forced dig fails.
+
+## UseOptions {#UseOptions}
+
+How `use` uses the item in a mechanical hand; the options change nothing for other tools.
+
+- `sneak` (boolean, optional): click while sneaking: the block's own interaction is skipped, so the item is used on it
+  instead (a block is placed against a chest rather than opening it).
+- `ticks` (number, optional): how long to hold the item in use, from 1 to 200 ticks. If not given, as long as the item
+  needs: a brush brushes until the block is done, a shield, spyglass or goat horn is held for 1 tick, anything else
+  for its use time. The call returns when the turtle lets go.
+
+## PlaceOptions {#PlaceOptions}
+
+How `place` places.
+
+- `text` (string, optional): when placing a sign, its text.
+- `look` (direction, optional): place as if the turtle looked this way, as a player looking in that direction: any
+  vector but the zero vector (north-east is x = 1, z = -1). The block decides what that means: a furnace faces back at
+  the turtle, stairs face away, a standing sign turns in 16 steps. Where the turtle looks if not given.

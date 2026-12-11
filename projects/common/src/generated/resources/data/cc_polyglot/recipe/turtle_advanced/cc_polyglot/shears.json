@@ -1,0 +1,17 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_advanced",
+  "key": {"#": {"item": "minecraft:shears"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:shears",
+        "item": {"count": 1, "id": "minecraft:shears"}
+      }
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_advanced"
+  }
+}

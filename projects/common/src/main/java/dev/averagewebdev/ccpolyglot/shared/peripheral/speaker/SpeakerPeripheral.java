@@ -1,0 +1,410 @@
+// SPDX-FileCopyrightText: 2017 The CC: Tweaked Developers
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.shared.peripheral.speaker;
+
+import dev.averagewebdev.ccpolyglot.api.peripheral.AttachedComputerSet;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
+import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
+import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.MaxLength;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
+import dev.averagewebdev.ccpolyglot.core.util.Nullability;
+import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.network.client.SpeakerAudioClientMessage;
+import dev.averagewebdev.ccpolyglot.shared.network.client.SpeakerMoveClientMessage;
+import dev.averagewebdev.ccpolyglot.shared.network.client.SpeakerPlayClientMessage;
+import dev.averagewebdev.ccpolyglot.shared.network.client.SpeakerStopClientMessage;
+import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
+import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
+import dev.averagewebdev.ccpolyglot.shared.util.PauseAwareTimer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+import org.jspecify.annotations.Nullable;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+
+/**
+ * The speaker peripheral allows your computer to play notes and other sounds.
+ * <p>
+ * The speaker can play three kinds of sound, in increasing orders of complexity:
+ * - {@link #playNote} allows you to play noteblock note.
+ * - {@link #playSound} plays any Minecraft sound, such as block sounds or mob noises.
+ * - {@link #playAudio} can play arbitrary audio.
+ * <p>
+ * ## Recipe
+ * <div class="recipe-container">
+ *     <mc-recipe recipe="cc_polyglot:speaker"></mc-recipe>
+ * </div>
+ *
+ * @cc.module speaker
+ * @cc.since 1.80pr1
+ */
+public abstract class SpeakerPeripheral implements IPeripheral {
+    /**
+     * Number of samples/s in a dfpwm1a audio track.
+     */
+    public static final int SAMPLE_RATE = 48000;
+
+    /**
+     * The maximum length of a {@link ResourceLocation} played by {@link #playSound(IContext, String, Optional, Optional)}.
+     */
+    private static final int MAX_SOUND_LENGTH = 512;
+
+    private final UUID source = UUID.randomUUID();
+    private final AttachedComputerSet computers = new AttachedComputerSet();
+
+    private long clock = 0;
+    private long lastPositionTime;
+    private @Nullable SpeakerPosition lastPosition;
+
+    private long lastPlayTime;
+
+    private final List<PendingSound<Holder<SoundEvent>>> pendingNotes = new ArrayList<>();
+
+    private final Object lock = new Object();
+    private boolean shouldStop;
+    private @Nullable PendingSound<ResourceLocation> pendingSound = null;
+    private @Nullable DfpwmState dfpwmState;
+
+    public void update() {
+        clock++;
+
+        var position = getPosition();
+        var level = position.level();
+        var pos = position.position();
+        if (level == null) return;
+        var server = Nullability.assertNonNull(level.getServer());
+
+        synchronized (pendingNotes) {
+            for (var sound : pendingNotes) {
+                lastPlayTime = clock;
+                server.getPlayerList().broadcast(
+                    null, pos.x, pos.y, pos.z, sound.volume * 16, level.dimension(),
+                    new ClientboundSoundPacket(sound.sound, SoundSource.RECORDS, pos.x, pos.y, pos.z, sound.volume, sound.pitch, level.getRandom().nextLong())
+                );
+            }
+            pendingNotes.clear();
+        }
+
+        // The audio dispatch logic here is pretty messy, which I'm not proud of. The general logic here is that we hold
+        // the main "lock" when modifying the dfpwmState/pendingSound variables and no other time.
+        // dfpwmState will only ever transition from having a buffer to not having a buffer on the main thread (so this
+        // method), so we don't need to bother locking that.
+        boolean shouldStop;
+        PendingSound<ResourceLocation> sound;
+        DfpwmState dfpwmState;
+        synchronized (lock) {
+            sound = pendingSound;
+            dfpwmState = this.dfpwmState;
+            pendingSound = null;
+
+            shouldStop = this.shouldStop;
+            if (shouldStop) {
+                dfpwmState = this.dfpwmState = null;
+                sound = null;
+                this.shouldStop = false;
+            }
+        }
+
+        // Stop the speaker and nuke the position, so we don't update it again.
+        if (shouldStop && lastPosition != null) {
+            lastPosition = null;
+            ServerNetworking.sendToAllPlayers(new SpeakerStopClientMessage(getSource()), server);
+            return;
+        }
+
+        var now = PauseAwareTimer.getTime();
+        if (sound != null) {
+            lastPlayTime = clock;
+            ServerNetworking.sendToAllAround(
+                new SpeakerPlayClientMessage(getSource(), position, sound.sound, sound.volume, sound.pitch),
+                (ServerLevel) level, pos, sound.volume * 16
+            );
+            syncedPosition(position);
+        } else if (dfpwmState != null && dfpwmState.shouldSendPending(now)) {
+            // If clients need to receive another batch of audio, send it and then notify computers our internal buffer is
+            // free again.
+            ServerNetworking.sendToAllTracking(
+                new SpeakerAudioClientMessage(getSource(), position, dfpwmState.getVolume(), dfpwmState.pullPending(now)),
+                level.getChunkAt(BlockPos.containing(pos))
+            );
+            syncedPosition(position);
+
+            // And notify computers that we have space for more audio.
+            computers.forEach(c -> c.queueEvent(new PeripheralEvents.SpeakerAudioEmpty(c.getAttachmentName())));
+        }
+
+        // Push position updates to any speakers which have ever played a note,
+        // have moved by a non-trivial amount and haven't had a position update
+        // in the last second.
+        if (lastPosition != null && (clock - lastPositionTime) >= 20 && !lastPosition.withinDistance(position, 0.1)) {
+            // TODO: What to do when entities move away? How do we notify people left behind that they're gone.
+            ServerNetworking.sendToAllTracking(
+                new SpeakerMoveClientMessage(getSource(), position),
+                level.getChunkAt(BlockPos.containing(pos))
+            );
+            syncedPosition(position);
+        }
+    }
+
+    protected abstract ServerLevel getLevel();
+
+    protected abstract SpeakerPosition getPosition();
+
+    public UUID getSource() {
+        return source;
+    }
+
+    public boolean madeSound() {
+        var state = dfpwmState;
+        return clock - lastPlayTime <= 20 || (state != null && state.isPlaying());
+    }
+
+    @Override
+    public String getType() {
+        return "speaker";
+    }
+
+    /**
+     * Plays a note block note through the speaker.
+     * <p>
+     * This takes the name of a note to play, as well as optionally the volume
+     * and pitch to play the note at.
+     * <p>
+     * The pitch argument uses semitones as the unit. This directly maps to the
+     * number of clicks on a note block. For reference, 0, 12, and 24 map to F#,
+     * and 6 and 18 map to C.
+     * <p>
+     * A maximum of 8 notes can be played in a single tick. If this limit is hit, nothing is played and this function
+     * returns {@code false}.
+     * <p>
+     * ### Valid instruments
+     * The speaker supports [all of Minecraft's noteblock instruments](https://minecraft.wiki/w/Note_Block#Instruments).
+     * These are:
+     * <p>
+     * {@code "harp"}, {@code "basedrum"}, {@code "snare"}, {@code "hat"}, {@code "bass"}, {@code "flute"},
+     * {@code "bell"}, {@code "guitar"}, {@code "chime"}, {@code "xylophone"}, {@code "iron_xylophone"},
+     * {@code "cow_bell"}, {@code "didgeridoo"}, {@code "bit"}, {@code "banjo"} and {@code "pling"}.
+     *
+     * @param context     The script context
+     * @param instrumentA The instrument to use to play this note.
+     * @param volumeA     The volume to play the note at, from 0.0 to 3.0. Defaults to 1.0.
+     * @param pitchA      The pitch to play the note at in semitones, from 0 to 24. Defaults to 12.
+     * @return Whether the note could be played: {@code false} if too many notes were played this tick.
+     * @throws ScriptException If the instrument doesn't exist.
+     */
+    @ScriptFunction
+    public final Outcome<Boolean> playNote(
+        IContext context, String instrumentA, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
+    ) throws ScriptException {
+        var volume = (float) clampVolume(volumeA.orElse(1.0));
+        var pitch = (float) (double) pitchA.orElse(1.0);
+
+        NoteBlockInstrument instrument = null;
+        for (var testInstrument : NoteBlockInstrument.values()) {
+            if (testInstrument.getSerializedName().equalsIgnoreCase(instrumentA)) {
+                instrument = testInstrument;
+                break;
+            }
+        }
+
+        // Check if the note exists
+        if (instrument == null) throw new ScriptException("Invalid instrument, \"" + instrumentA + "\"!");
+
+        synchronized (pendingNotes) {
+            if (pendingNotes.size() >= Config.maxNotesPerTick) return Outcome.nothing(false, "Too many notes");
+            pendingNotes.add(new PendingSound<>(instrument.getSoundEvent(), volume, (float) Math.pow(2.0, (pitch - 12.0) / 12.0)));
+        }
+        return Outcome.done(true);
+    }
+
+    /**
+     * Plays a Minecraft sound through the speaker.
+     * <p>
+     * This takes the name of a [vanilla Minecraft](https://minecraft.wiki/w/Sounds.json) or modded sound, such as
+     * {@code "minecraft:block.note_block.harp"}, as well as an optional volume and pitch.
+     * <p>
+     * Only one sound can be played at once. This function returns {@code false} if another sound was started this tick,
+     * or if some {@link #playAudio audio} is still playing. Music discs cannot be played.
+     *
+     * @param context The script context
+     * @param name    The name of the sound to play.
+     * @param volumeA The volume to play the sound at, from 0.0 to 3.0. Defaults to 1.0.
+     * @param pitchA  The speed to play the sound at, from 0.5 to 2.0. Defaults to 1.0.
+     * @return Whether the sound could be played: {@code false} if another sound is already playing.
+     * @throws ScriptException If the sound name was invalid, or names a music disc.
+     * @cc.usage Play a creeper hiss with the speaker.
+     *
+     * <pre data-peripheral="speaker">{@code
+     * import peripheral from 'peripheral';
+     *
+     * const [speaker] = peripheral.find('speaker');
+     * speaker.playSound('entity.creeper.primed');
+     * }</pre>
+     */
+    @ScriptFunction
+    public final Outcome<Boolean> playSound(
+        IContext context, @MaxLength(MAX_SOUND_LENGTH) String name, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
+    ) throws ScriptException {
+        var volume = (float) clampVolume(volumeA.orElse(1.0));
+        var pitch = (float) (double) pitchA.orElse(1.0);
+
+        var identifier = ResourceLocation.tryParse(name);
+        if (identifier == null) throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "must be a sound name (a resource location)");
+
+        // Prevent playing music discs.
+        var soundEvent = BuiltInRegistries.SOUND_EVENT.get(identifier);
+        // TODO: Build a set of sound events at server startup, and cache this.
+        var level = getLevel();
+        if (soundEvent != null && level.registryAccess().registryOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
+            throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "cannot be a music disc");
+        }
+
+        synchronized (lock) {
+            if (pendingSound != null || (dfpwmState != null && dfpwmState.isPlaying())) {
+                return Outcome.nothing(false, "Another sound is already playing");
+            }
+            dfpwmState = null;
+            pendingSound = new PendingSound<>(identifier, volume, pitch);
+            return Outcome.done(true);
+        }
+    }
+
+    /**
+     * Attempt to stream some audio data to the speaker.
+     * <p>
+     * This accepts audio samples as amplitudes between -128 and 127: an {@code Int8Array} (or other binary data, whose
+     * bytes are taken as signed samples) or an array of numbers. These are stored in an internal buffer
+     * and played back at 48kHz. If this buffer is full, this function returns {@code false}.
+     * Programs should wait for a {@code speaker_audio_empty} event before trying to play audio again.
+     * <p>
+     * The speaker only buffers a single call to {@link #playAudio} at once. This means if you try to play a small
+     * number of samples, you'll have a lot of stutter. You should try to play as many samples in one call as possible
+     * (up to 128×1024), as this reduces the chances of audio stuttering or halting, especially when the server or
+     * computer is lagging.
+     * <p>
+     * While the speaker accepts 8-bit PCM audio, the audio stream is re-encoded before being played. This means that
+     * the supplied samples may not be played out exactly.
+     * <p>
+     * The {@code audio} module (and the global {@code Audio}) plays through every speaker of the computer and is easier
+     * to use.
+     *
+     * @param context The script context.
+     * @param audio   The audio data to play.
+     * @param volume  The volume to play this audio at. If not given, defaults to the previous volume given to
+     *                {@link #playAudio}.
+     * @return Whether there was room to accept this audio data.
+     * @throws ScriptException If the audio data is malformed.
+     * @cc-r.param audio {@code Int8Array | number[]}
+     * @cc.since 1.100
+     * @cc.usage Read an audio file, decode it using {@code audio/dfpwm}, and play it using the speaker.
+     *
+     * <pre data-peripheral="speaker">{@code
+     * import fs from 'fs';
+     * import peripheral from 'peripheral';
+     * import system from 'system';
+     * import { Decoder } from 'audio/dfpwm';
+     *
+     * const [speaker] = peripheral.find('speaker');
+     * const decoder = new Decoder();
+     * const data = fs.readFileSync('data/example.dfpwm');
+     * for (let i = 0; i < data.length; i += 16 * 1024) {
+     *     const buffer = decoder.decode(data.subarray(i, i + 16 * 1024));
+     *     // Wait until the speaker has room for more audio.
+     *     while (!speaker.playAudio(buffer)) system.sleep(1);
+     * }
+     * }</pre>
+     * @cc.see audio/dfpwm Provides utilities for decoding DFPWM audio files into a format which can be played by
+     * the speaker.
+     * @cc.see speaker_audio For a more complete introduction to the {@link #playAudio} function.
+     */
+    @ScriptFunction
+    public final Outcome<Boolean> playAudio(IContext context, Object audio, @Range Optional<Double> volume) throws ScriptException {
+
+        int length;
+        DfpwmState.Samples samples;
+        if (audio instanceof ByteBuffer bytes) {
+            // Binary data (an Int8Array): every byte is one signed sample.
+            var start = bytes.position();
+            length = bytes.remaining();
+            samples = i -> bytes.get(start + i - 1);
+        } else if (audio instanceof List<?> list) {
+            length = list.size();
+            samples = i -> {
+                if (!(list.get(i - 1) instanceof Number number)) {
+                    throw ScriptValues.badItem(i - 1, "number", ScriptValues.getType(list.get(i - 1)));
+                }
+                return number.intValue();
+            };
+        } else {
+            throw ScriptValues.badArgument(0, "Int8Array or array", ScriptValues.getType(audio));
+        }
+        if (length <= 0) throw new ScriptException("Cannot play empty audio");
+        if (length > 128 * 1024) throw new ScriptException("Audio data is too large");
+
+        DfpwmState state;
+        synchronized (lock) {
+            if (dfpwmState == null || !dfpwmState.isPlaying()) dfpwmState = new DfpwmState();
+            state = dfpwmState;
+
+            pendingSound = null;
+        }
+
+        return state.pushBuffer(samples, length, volume) ? Outcome.done(true) : Outcome.nothing(false, "Audio buffer is full");
+    }
+
+    /**
+     * Stop all audio being played by this speaker.
+     * <p>
+     * This clears any audio that {@link #playAudio} had queued and stops the latest sound played by {@link #playSound}.
+     *
+     * @cc.since 1.100
+     */
+    @ScriptFunction
+    public final void stop() {
+        shouldStop = true;
+    }
+
+    private void syncedPosition(SpeakerPosition position) {
+        lastPosition = position;
+        lastPositionTime = clock;
+    }
+
+    @Override
+    public void attach(IComputerAccess computer) {
+        computers.add(computer);
+    }
+
+    @Override
+    public void detach(IComputerAccess computer) {
+        computers.remove(computer);
+    }
+
+    static double clampVolume(double volume) {
+        return Mth.clamp(volume, 0, 3);
+    }
+
+    private record PendingSound<T>(T sound, float volume, float pitch) {
+    }
+}

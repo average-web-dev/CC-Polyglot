@@ -51,6 +51,8 @@ export const inspect = native.inspect;
 export const inspectDown = native.inspectDown;
 export const inspectUp = native.inspectUp;
 export const isEnergyNeeded = native.isEnergyNeeded;
+export const isMiningTool = native.isMiningTool;
+export const isTool = native.isTool;
 export const place = native.place;
 export const placeDown = native.placeDown;
 export const placeUp = native.placeUp;
@@ -66,6 +68,9 @@ export const transferTo = native.transferTo;
 export const turnLeft = native.turnLeft;
 export const turnRight = native.turnRight;
 export const up = native.up;
+export const use = native.use;
+export const useDown = native.useDown;
+export const useUp = native.useUp;
 
 /** The natives take an int. */
 const MAX_AMOUNT = JAVA_INT_MAX;

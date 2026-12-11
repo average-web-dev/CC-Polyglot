@@ -1,0 +1,12 @@
+{
+  "type": "cc_polyglot:printout",
+  "category": "redstone",
+  "ingredients": [{"tag": "c:leathers"}, {"tag": "c:strings"}],
+  "min_printouts": 1,
+  "printout": [
+    {"item": "cc_polyglot:printed_page"},
+    {"item": "cc_polyglot:printed_pages"},
+    {"item": "minecraft:paper"}
+  ],
+  "result": {"count": 1, "id": "cc_polyglot:printed_book"}
+}

@@ -1,0 +1,46 @@
+// Copyright Daniel Ratcliffe, 2011-2022. Do not distribute without permission.
+//
+// SPDX-License-Identifier: LicenseRef-CCPL
+
+package dev.averagewebdev.ccpolyglot.shared.turtle.core;
+
+import dev.averagewebdev.ccpolyglot.api.turtle.*;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
+import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
+
+public class TurtleEquipCommand implements TurtleCommand {
+    private final TurtleSide side;
+
+    public TurtleEquipCommand(TurtleSide side) {
+        this.side = side;
+    }
+
+    @Override
+    public TurtleCommandResult execute(ITurtleAccess turtle) {
+        // Determine the upgrade to replace
+        var oldUpgrade = turtle.getUpgradeWithData(side);
+
+        // Determine the upgrade to equipLeft
+        UpgradeData<ITurtleUpgrade> newUpgrade;
+        var selectedStack = turtle.getInventory().getItem(turtle.getSelectedSlot());
+        if (!selectedStack.isEmpty()) {
+            newUpgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), selectedStack);
+            if (newUpgrade == null) return TurtleCommandResult.failure(TurtleErrorCodes.UPGRADE, "Not a valid upgrade");
+        } else {
+            newUpgrade = null;
+        }
+
+        // Do the swapping:
+        if (newUpgrade != null) turtle.getInventory().removeItem(turtle.getSelectedSlot(), 1);
+        if (oldUpgrade != null) TurtleUtil.storeItemOrDrop(turtle, oldUpgrade.getUpgradeItem());
+        turtle.setUpgrade(side, newUpgrade);
+
+        // Animate
+        if (newUpgrade != null || oldUpgrade != null) {
+            turtle.playAnimation(TurtleAnimation.WAIT);
+        }
+
+        return TurtleCommandResult.success();
+    }
+}

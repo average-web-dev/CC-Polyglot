@@ -1,0 +1,27 @@
+{
+  "type": "cc_polyglot:transform_shapeless",
+  "category": "redstone",
+  "function": [
+    {
+      "type": "cc_polyglot:copy_components",
+      "exclude": ["cc_polyglot:overlay"],
+      "from": {"item": "cc_polyglot:turtle_advanced"}
+    }
+  ],
+  "group": "cc_polyglot:turtle_advanced_overlay",
+  "ingredients": [
+    {"tag": "c:dyes/red"},
+    {"tag": "c:dyes/orange"},
+    {"tag": "c:dyes/yellow"},
+    {"tag": "c:dyes/green"},
+    {"tag": "c:dyes/blue"},
+    {"tag": "c:dyes/purple"},
+    {"item": "minecraft:stick"},
+    {"item": "cc_polyglot:turtle_advanced"}
+  ],
+  "result": {
+    "components": {"cc_polyglot:overlay": "cc_polyglot:rainbow_flag"},
+    "count": 1,
+    "id": "cc_polyglot:turtle_advanced"
+  }
+}

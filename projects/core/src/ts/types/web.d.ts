@@ -7,35 +7,7 @@
 // module loads on first use). Not covered: streams (`Response#body`), `Blob`, `FormData`, `Headers` guards other than
 // the immutable one of fetched responses.
 
-// --- ES additions the runtime has but the type-checking library level does not know ---
-
-interface ErrorOptions {
-    cause?: unknown;
-}
-
-interface Error {
-    cause?: unknown;
-}
-
-interface ErrorConstructor {
-    new (message?: string, options?: ErrorOptions): Error;
-}
-interface TypeErrorConstructor {
-    new (message?: string, options?: ErrorOptions): TypeError;
-}
-interface RangeErrorConstructor {
-    new (message?: string, options?: ErrorOptions): RangeError;
-}
-interface SyntaxErrorConstructor {
-    new (message?: string, options?: ErrorOptions): SyntaxError;
-}
-
-interface String {
-    /** Whether the string has no lone surrogates. */
-    isWellFormed(): boolean;
-    /** The string with every lone surrogate replaced by U+FFFD. */
-    toWellFormed(): string;
-}
+// --- ES2026 additions the runtime has but the type-checking library level (es2024) does not know ---
 
 /** Options of `Uint8Array.fromBase64` and `setFromBase64`. */
 interface Uint8ArrayFromBase64Options {

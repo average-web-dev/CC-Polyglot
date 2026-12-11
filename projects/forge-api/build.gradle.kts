@@ -8,6 +8,7 @@ plugins {
 }
 
 cct.inlineProject(":common-api")
+cct.javadocExampleSnippets()
 
 dependencies {
     api(project(":core-api"))
@@ -19,5 +20,5 @@ dependencies {
 }
 
 tasks.javadoc {
-    include("dev/averagewebdev/ccrhino/api/**/*.java")
+    include("dev/averagewebdev/ccpolyglot/api/**/*.java")
 }

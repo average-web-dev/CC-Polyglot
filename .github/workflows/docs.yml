@@ -1,0 +1,78 @@
+name: Documentation
+
+# Builds the documentation website (projects/docs) and publishes it to GitHub Pages
+# (https://average-web-dev.github.io/CC-Polyglot/): on every published release, and by hand (Actions → Documentation
+# → Run workflow). Every CI run builds the site too (:docs:buildDocs is part of assemble and test), so a broken page
+# fails there first.
+#
+# A release builds the site of its tag: actions/checkout checks out GITHUB_REF, which is refs/tags/<tag> for a release.
+# A run by hand builds the branch it was started on.
+#
+# Set up once by the maintainer:
+# - Settings → Pages → Source "GitHub Actions". That creates the environment github-pages.
+# - Settings → Environments → github-pages → Deployment branches and tags: by default only the default branch may
+#   deploy, so a release (a tag) is refused. Add a tag rule for the release tags (v*). Runs by hand deploy only from a
+#   branch the rule allows (the default branch).
+# - Releases must be published by a person or with a token other than GITHUB_TOKEN: events made with GITHUB_TOKEN start
+#   no workflows.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the website
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 📥 Clone repository
+      uses: actions/checkout@v4
+
+    - name: 📥 Set up Java
+      uses: actions/setup-java@v4
+      with:
+        java-version: 25
+        distribution: 'temurin'
+
+    - name: 📥 Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        cache-read-only: true
+
+    - name: ⚒️ Build the website
+      run: ./gradlew --no-daemon :docs:buildDocs
+      env:
+        # The site is served below the repository's name.
+        DOCS_BASE: /CC-Polyglot/
+
+    - name: 📤 Upload the website
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: projects/docs/build/site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: 🚀 Deploy
+      id: deployment
+      uses: actions/deploy-pages@v4

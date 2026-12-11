@@ -10,7 +10,7 @@
 fabric-api = "0.116.12+1.21.1"
 fabric-loader = "0.18.4"
 teamRebornEnergy = "4.1.0"
-neoForge = "21.1.9"
+neoForge = "21.1.268"
 neoMergeTool = "2.0.0"
 mixin = "0.8.5"
 parchment = "2024.07.28"
@@ -27,6 +27,8 @@ slf4j = "2.0.9"
 asm = "9.9.1"
 autoService = "1.1.1"
 checkerFramework = "4.0.0"
+# Cobalt (Phase 20): Lua 5.2 for CraftOS, the version CC: Tweaked uses.
+cobalt = { strictly = "0.9.10" }
 # GraalJS (Phase 18, #83): the newest release, decided by the user; the JIT works on GraalVM 25.1 … this version.
 graaljs = "25.6.5.1"
 commonsCli = "1.11.0"
@@ -38,13 +40,19 @@ kotlin-coroutines = "1.10.2"
 nightConfig = "3.8.4"
 
 # Minecraft mods
-# CC: Tweaked itself, installed next to CC: Rhino by runGametestWithCCTweaked (#76). The release CC: Rhino forked from.
+# CC: Tweaked itself, installed next to CC: Polyglot by runGametestWithCCTweaked (#76). The release CC: Polyglot forked from.
 ccTweaked = "1.119.0"
 emi = "1.1.7+1.21"
 fabricPermissions = "0.3.1"
 iris-fabric = "1.8.0-beta.3+1.21-fabric"
 iris-forge = "1.8.0-beta.3+1.21-neoforge"
-jei = "19.8.2.99"
+jade-fabric = "15.10.6+fabric"
+jade-forge = "15.10.6+neoforge"
+# Fabric: newer JEI builds (and their config library) need Loom 1.17 or later (we use 1.16), so Fabric stays at the
+# last ones built with 1.13. That JEI needs mezz_config without declaring it.
+jei = "19.76.1.484"
+jei-fabric = "19.56.0.441"
+mezzConfig-fabric = "0.5.9"
 modmenu = "11.0.0-rc.4"
 moreRed = "6.0.0.3"
 rei = "16.0.729"
@@ -86,6 +94,7 @@ asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 autoService = { module = "com.google.auto.service:auto-service", version.ref = "autoService" }
 checkerFramework = { module = "org.checkerframework:checker-qual", version.ref = "checkerFramework" }
+cobalt = { module = "cc.tweaked:cobalt", version.ref = "cobalt" }
 graal-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "graaljs" }
 # The jars of org.graalvm.polyglot:js-community (a POM), listed one by one in the graaljs bundle.
 graal-jsLanguage = { module = "org.graalvm.js:js-language", version.ref = "graaljs" }
@@ -130,9 +139,12 @@ teamRebornEnergy = { module = "teamreborn:energy", version.ref = "teamRebornEner
 fabricPermissions = { module = "me.lucko:fabric-permissions-api", version.ref = "fabricPermissions" }
 iris-fabric = { module = "maven.modrinth:iris", version.ref = "iris-fabric" }
 iris-forge = { module = "maven.modrinth:iris", version.ref = "iris-forge" }
-jei-api = { module = "mezz.jei:jei-1.21-common-api", version.ref = "jei" }
-jei-fabric = { module = "mezz.jei:jei-1.21-fabric", version.ref = "jei" }
-jei-forge = { module = "mezz.jei:jei-1.21-neoforge", version.ref = "jei" }
+jade-fabric = { module = "maven.modrinth:jade", version.ref = "jade-fabric" }
+jade-forge = { module = "maven.modrinth:jade", version.ref = "jade-forge" }
+jei-api = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
+jei-fabric = { module = "mezz.jei:jei-1.21.1-fabric", version.ref = "jei-fabric" }
+jei-forge = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
+mezzConfig-fabric = { module = "net.mezzdev.config:mezz_config-1.21.1-fabric", version.ref = "mezzConfig-fabric" }
 mixin = { module = "org.spongepowered:mixin", version.ref = "mixin" }
 mixinExtra = { module = "io.github.llamalad7:mixinextras-common", version.ref = "mixinExtra" }
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
@@ -203,9 +215,9 @@ kotlin = ["kotlin-stdlib", "kotlin-coroutines"]
 # Minecraft
 externalMods-common = ["iris-forge", "jei-api", "nightConfig-core", "nightConfig-toml"]
 externalMods-forge-compile = ["moreRed", "iris-forge", "jei-api"]
-externalMods-forge-runtime = ["jei-forge"]
+externalMods-forge-runtime = ["jade-forge", "jei-forge"]
 externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jei-api", "rei-api", "rei-builtin"]
-externalMods-fabric-runtime = ["jei-fabric", "modmenu"]
+externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "mezzConfig-fabric", "modmenu"]
 
 # Testing
 test = ["junit-jupiter-api", "junit-jupiter-params", "hamcrest", "jqwik-api"]

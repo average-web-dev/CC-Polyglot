@@ -1,0 +1,17 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:pocket_normal",
+  "key": {"#": {"item": "minecraft:recovery_compass"}, "P": {"item": "cc_polyglot:pocket_computer_normal"}},
+  "pattern": ["#", "P"],
+  "result": {
+    "components": {
+      "cc_polyglot:pocket_upgrade": {
+        "id": "cc_polyglot:recovery_compass",
+        "item": {"count": 1, "id": "minecraft:recovery_compass"}
+      }
+    },
+    "count": 1,
+    "id": "cc_polyglot:pocket_computer_normal"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:pocket_advanced",
+  "key": {"#": {"item": "minecraft:compass"}, "P": {"item": "cc_polyglot:pocket_computer_advanced"}},
+  "pattern": ["#", "P"],
+  "result": {
+    "components": {
+      "cc_polyglot:pocket_upgrade": {"id": "cc_polyglot:compass", "item": {"count": 1, "id": "minecraft:compass"}}
+    },
+    "count": 1,
+    "id": "cc_polyglot:pocket_computer_advanced"
+  }
+}

@@ -27,14 +27,14 @@
         {pos: [4, 0, 2], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 3], state: "minecraft:polished_andesite"},
         {pos: [4, 0, 4], state: "minecraft:polished_andesite"},
-        {pos: [1, 1, 2], state: "cc_rhino:speaker{facing:north}", nbt: {id: "cc_rhino:speaker"}},
-        {pos: [3, 1, 2], state: "cc_rhino:speaker{facing:north}", nbt: {id: "cc_rhino:speaker"}},
-        {pos: [2, 1, 2], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 0, Label: "audio_test.plays_dfpwm", On: 1b, id: "cc_rhino:computer_advanced"}}
+        {pos: [1, 1, 2], state: "cc_polyglot:speaker{facing:north}", nbt: {id: "cc_polyglot:speaker"}},
+        {pos: [3, 1, 2], state: "cc_polyglot:speaker{facing:north}", nbt: {id: "cc_polyglot:speaker"}},
+        {pos: [2, 1, 2], state: "cc_polyglot:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 0, Label: "audio_test.plays_dfpwm", On: 1b, id: "cc_polyglot:computer_advanced"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "cc_rhino:speaker{facing:north}",
-        "cc_rhino:computer_advanced{facing:north,state:on}"
+        "cc_polyglot:speaker{facing:north}",
+        "cc_polyglot:computer_advanced{facing:north,state:on}"
     ]
 }

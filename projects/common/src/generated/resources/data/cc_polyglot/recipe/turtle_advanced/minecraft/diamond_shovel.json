@@ -1,0 +1,17 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_advanced",
+  "key": {"#": {"item": "minecraft:diamond_shovel"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "minecraft:diamond_shovel",
+        "item": {"count": 1, "id": "minecraft:diamond_shovel"}
+      }
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_advanced"
+  }
+}

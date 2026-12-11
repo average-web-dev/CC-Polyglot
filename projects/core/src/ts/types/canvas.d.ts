@@ -57,6 +57,11 @@ declare module "canvas" {
      *   for mouse reports in pixels (`CSI.mouse(true, { pixels: true })`); removing the last one or close() switches
      *   them off again. On a monitor (`monitor right prog`) a touch is a press and a release. The input must be a
      *   TTY (`ENOTTY` otherwise).
+     * - `'mousemove'`: the mouse moved without a button held (`action: 'move'`, `button` undefined, `x` / `y` in canvas
+     *   pixels), at most once a tick and only to another pixel. The first listener asks the terminal for every motion
+     *   as well (`CSI.mouse(true, { pixels: true, move: true })`, mode 1003), the last one's removal, close() or the
+     *   program's end stop it; 'mouse' listeners never get moves. Only a computer's screen and a pocket computer (in
+     *   the hand or on a lectern) have a pointer that moves: a monitor sends no moves.
      */
     export class Canvas extends EventEmitter {
         /** A canvas on the display of `options.output` (default process.stdout), which it takes until close(). */
@@ -119,9 +124,11 @@ declare module "canvas" {
         /** Give the display back to the TTY, with its palette; the program's end does this too. */
         close(): void;
         on(event: "mouse", listener: (event: TtyMouseInput) => void): this;
+        on(event: "mousemove", listener: (event: TtyMouseInput) => void): this;
         on(event: "resize", listener: () => void): this;
         on(event: string | symbol, listener: (...args: any[]) => void): this;
         once(event: "mouse", listener: (event: TtyMouseInput) => void): this;
+        once(event: "mousemove", listener: (event: TtyMouseInput) => void): this;
         once(event: "resize", listener: () => void): this;
         once(event: string | symbol, listener: (...args: any[]) => void): this;
     }

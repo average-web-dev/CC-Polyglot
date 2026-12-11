@@ -23,7 +23,7 @@ val mcVersion: String by extra
 githubRelease {
     token(findProperty("githubApiKey") as String? ?: "")
     owner = "average-web-dev"
-    repo = "CC-Rhino"
+    repo = "CC-Polyglot"
     targetCommitish = cct.gitBranch
 
     tagName = "v$mcVersion-$modVersion"

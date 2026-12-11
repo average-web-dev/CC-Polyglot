@@ -1,0 +1,13 @@
+{
+    "required": true,
+    "package": "dev.averagewebdev.ccpolyglot.mixin.client",
+    "minVersion": "0.8",
+    "compatibilityLevel": "JAVA_21",
+    "injectors": {
+        "defaultRequire": 1
+    },
+    "client": [
+        "BlockRenderDispatcherMixin",
+        "ClientPacketListenerMixin"
+    ]
+}

@@ -9,7 +9,7 @@
 
 import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
-import { fail } from '/rom/lib/internal/program';
+import { actionFailed, fail } from '/rom/lib/internal/program';
 import { emptySlot } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
@@ -28,8 +28,13 @@ export function main(argv: string[]): void {
 
     if (device.kind === 'pocket') {
         if (side !== undefined && side !== 'back') return fail('unequip', `${side}: A pocket computer only has a back`);
-        let result = device.pocket.unequipBack();
-        if (!result.success) return fail('unequip', result.reason);
+        let unequipped: boolean;
+        try {
+            unequipped = device.pocket.unequipBack();
+        } catch (e) {
+            return actionFailed('unequip', e);
+        }
+        if (!unequipped) return fail('unequip', 'Nothing to unequip');
         console.log('Unequipped the back');
         return;
     }
@@ -51,8 +56,13 @@ export function main(argv: string[]): void {
     if (free === 0) return fail('unequip', 'no free slot in the inventory');
     let selected = turtle.getSelectedSlot();
     turtle.select(free);
-    let result = at === 'left' ? turtle.equipLeft() : turtle.equipRight();
-    turtle.select(selected);
-    if (!result.success) return fail('unequip', result.reason);
+    try {
+        if (at === 'left') turtle.equipLeft();
+        else turtle.equipRight();
+    } catch (e) {
+        return actionFailed('unequip', e);
+    } finally {
+        turtle.select(selected);
+    }
     console.log(`Unequipped ${previous.displayName} from the ${at}`);
 }

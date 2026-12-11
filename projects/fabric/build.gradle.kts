@@ -11,7 +11,7 @@ plugins {
     id("cc-tweaked.fabric")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
-    id("cc-tweaked.graaljs-bundle")
+    id("cc-tweaked.isolated-libraries")
 }
 
 val modVersion: String by extra
@@ -99,7 +99,7 @@ dependencies {
     "modTestWithIris"(libs.iris.fabric)
     "modTestWithIris"(libs.sodium.fabric)
 
-    // GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle, Phase 18.6). With
+    // GraalJS: isolated in its own class loader by default (cc-tweaked.isolated-libraries, Phase 18.6). With
     // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
     if (!graaljsIsolated) {
         for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }
@@ -111,6 +111,8 @@ dependencies {
 
     "includeImplementation"(libs.nightConfig.core)
     "includeImplementation"(libs.nightConfig.toml)
+    // ScriptUtil reads jspecify's @Nullable at run time (options records); Minecraft 1.21.1 does not ship it.
+    "includeRuntimeOnly"(libs.jspecify)
 
     // Tech Reborn's "Energy" API — Fabric's de-facto Forge Energy equivalent. Bundled (jar-in-jar) so turtles
     // can be charged/discharged without the player installing it separately.
@@ -138,10 +140,10 @@ dependencies {
 }
 
 loom {
-    accessWidenerPath = project(":common").file("src/main/resources/cc_rhino.accesswidener")
+    accessWidenerPath = project(":common").file("src/main/resources/cc_polyglot.accesswidener")
 
     mods {
-        register("cc_rhino") {
+        register("cc_polyglot") {
             // Configure sources when running via the IDE. Note these don't add build dependencies (hence why it's safe
             // to use common), only change how the launch.cfg file is generated.
             cct.sourceDirectories.get().forEach { sourceSet(it.sourceSet) }
@@ -168,20 +170,20 @@ loom {
             property("fabric-tag-conventions-v2.missingTagTranslationWarning", "VERBOSE")
         }
 
-        // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
-        // in js/, as data/cc_rhino/ in the jar does.
-        val romDir = project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
+        // The ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory has the
+        // layout of data/cc_polyglot/ in the jar (rom/).
+        val romDir = project(":core").layout.buildDirectory.dir("generated/romData").getAbsolutePath()
 
         named("client") {
             configName = "Client"
-            property("cc-rhino.rom-dir", romDir)
+            property("cc-polyglot.rom-dir", romDir)
         }
 
         named("server") {
             configName = "Server"
             runDir("run/server")
-            property("cc-rhino.rom-dir", romDir)
+            property("cc-polyglot.rom-dir", romDir)
         }
 
         fun RunConfigSettings.configureForData(sourceSet: SourceSet) {
@@ -240,7 +242,7 @@ loom {
             runDir("run/gametest")
         }
 
-        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        // The gametests again, with CC: Tweaked installed next to CC: Polyglot (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
             configName = "Game Test with CC: Tweaked"
             server()
@@ -306,7 +308,7 @@ val runGametest = tasks.named<JavaExec>("runGametest") {
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
-    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Polyglot (#76)."
     usesService(MinecraftRunnerService.get(gradle))
     withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"))
 }

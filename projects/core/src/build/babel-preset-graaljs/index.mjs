@@ -6,7 +6,7 @@
 // classes with fields, #private and static blocks, block scoping, spread, destructuring, new.target, async generators)
 // and loads ES modules natively (Phase 18.3), so after @babel/preset-typescript has stripped the types nothing is
 // lowered and no runtime helper is used: an ES module stays an ES module. The JavaScript feature matrix the ROM relies
-// on is pinned by GraalJSFeatureTest (projects/core/src/test/java/dev/averagewebdev/ccrhino/core/engine/graal/).
+// on is pinned by GraalJSFeatureTest (projects/core/src/test/java/dev/averagewebdev/ccpolyglot/lang/js/).
 //
 // What the preset does:
 // - It refuses CommonJS's free variables in an ES module (`module`, `exports`, `__filename`, `__dirname`): GraalJS's

@@ -321,7 +321,7 @@ export const builtins: Record<string, Builtin> = {
     help: builtin(help, (args, io, shell) => {
         let name: string | undefined = args.positionals.name;
         if (name === undefined) {
-            io.out('bash: the shell of CC: Rhino. Type `help <name>` for a builtin or a program, `man <name>` for a '
+            io.out('bash: the shell of CC: Polyglot. Type `help <name>` for a builtin or a program, `man <name>` for a '
                 + 'manual page, `programs` for the programs.\n\nBuiltins:\n');
             let names = Object.keys(builtins).sort();
             let width = Math.max(...names.map((n) => n.length)) + 2;

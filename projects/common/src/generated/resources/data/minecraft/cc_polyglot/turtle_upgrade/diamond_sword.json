@@ -1,0 +1,8 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.diamond_sword.adjective"},
+  "allowEnchantments": true,
+  "breakable": "cc_polyglot:turtle_sword_harvestable",
+  "damageMultiplier": 9.0,
+  "item": "minecraft:diamond_sword"
+}

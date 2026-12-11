@@ -5,8 +5,8 @@
 // `internal/kernel` — the computer's kernel (Phase 18.1): the process table, sessions and process groups, the TTYs'
 // foreground groups, signals and their default actions, Ctrl+C / Ctrl+Z. Meant for ROM library code; the ROM's job
 // control (/rom/lib/internal/tty) is built on it, programs use `system`, `process` and `child_process`. Hand-written
-// (the Java side is `Kernel` + the engine's `GraalKernelModule`). Only waitChild, waitpid and receive block. pid 0 is
-// the root process (the bios and the OS), which cannot be signalled. Every program can require it (Phase 18.3 dropped
+// (the Java side is `Kernel` + `KernelAPI`). Only waitChild, waitpid and receive block. pid 0 is
+// the root process (init and the OS), which cannot be signalled. Every program can require it (Phase 18.3 dropped
 // #78): what changes a process is refused with EPERM unless the caller is that process, one of its ancestors or the
 // root; setForeground needs the TTY's session; the hooks (handleSignals, endBoot) are the root's.
 
@@ -23,7 +23,7 @@ interface KernelSpawnOptions {
      * process group of its own, which becomes the TTY's foreground; if a running session controls `tty` already, the
      * process joins it as a background group.
      */
-    session?: { tty: number | null };
+    session?: { tty: TtyHandle | null };
     /** A process group of its own. */
     group?: boolean;
     /** Join this process group. */
@@ -51,17 +51,48 @@ interface KernelChildStatus {
     signal?: SignalName;
 }
 
-/** What starts a created process on GraalJS (a context of its own): the program and what it is handed. */
+/**
+ * A standard stream of a process to start: the caller's ('inherit', the default), none ('ignore'), a TTY, a native
+ * pipe (its read end for stdin, its write end for stdout and stderr) or a file.
+ */
+type KernelStreamOption =
+    | 'inherit'
+    | 'ignore'
+    | TtyHandle
+    | PipeHandle
+    | { file: string; mode?: 'read' | 'write' | 'append'; maxSize?: number };
+
+/** A standard stream of the calling process (`stdio()`). */
+type KernelStream =
+    | { tty: TtyHandle }
+    | { pipe: PipeHandle }
+    | { file: string; mode: 'read' | 'write' | 'append'; maxSize?: number }
+    | { ignore: true };
+
+/** What a created process runs: the kernel picks the runtime of its language from the program (path, first line). */
 interface KernelStartOptions {
-    /** The module to run (its exported main(args, cwd) is called). */
+    /** The program's absolute path. A JS program's exported main(args, cwd) gets `argv.slice(2)`. */
     program: string;
-    /** Its environment variables. */
+    /** Its command line (default: as it was created). */
+    argv?: readonly string[];
+    /** Its working directory (default: as it was created). */
+    cwd?: string;
+    /** Its environment variables (default: the caller's). */
     env?: Record<string, string>;
-    /** Data for it (`startData()`): structured-clonable, native handles (TTYs, pipes) included. */
+    stdin?: KernelStreamOption;
+    stdout?: KernelStreamOption;
+    stderr?: KernelStreamOption;
+    /** Data for a runtime of the caller's language (`startInfo().data`); other runtimes ignore it. */
     data?: unknown;
-    /** Where its runtime's own output goes (an error before its program set up its streams); default: the caller's. */
-    stdout?: PipeHandle | 'inherit' | 'ignore';
-    stderr?: PipeHandle | 'inherit' | 'ignore';
+}
+
+/** What the calling process was started with (`startInfo()`). */
+interface KernelStartInfo {
+    program: string;
+    argv: string[];
+    cwd: string;
+    env: Record<string, string>;
+    data: unknown;
 }
 
 interface KernelModule {
@@ -73,10 +104,11 @@ interface KernelModule {
      */
     spawn(options: KernelSpawnOptions): ProcessInfo;
     /**
-     * The process starts: it is in the table from now on. Returns false for an unknown pid. It runs `options.program`
-     * in a context of its own (required).
+     * Start the created process: it is in the table from now on and runs `options.program` in the runtime of its
+     * language. Throws `ESRCH` (no such process waiting to start), `EPERM`, `ENOEXEC` (a shebang that names no
+     * language; the process is discarded) or `EAGAIN` (too many processes).
      */
-    start(pid: number, options?: KernelStartOptions): boolean;
+    start(pid: number, options: KernelStartOptions): boolean;
     /** The calling process (0: the root). */
     self(): number;
     /** The process has ended: out of the table. Returns the id of the TTY this released (no process uses it), or -1. */
@@ -126,8 +158,10 @@ interface KernelModule {
 
     /** The calling process's pid. */
     pid(): number;
-    /** What the parent passed to `start` as `data`. */
-    startData(): unknown;
+    /** What the calling process was started with; undefined for the root. */
+    startInfo(): KernelStartInfo | undefined;
+    /** The calling process's standard streams and controlling TTY. */
+    stdio(): { stdin: KernelStream; stdout: KernelStream; stderr: KernelStream; tty: TtyHandle | null };
     /** The state changes of the calling process's children since the last call (the `cc:child` event says when). */
     reap(): KernelChildStatus[];
     /**

@@ -65,9 +65,6 @@ function play(source: string, speakers: string[], volume: number): void {
     sound.play().catch((e: Error) => failWith(e.message));
 }
 
-function report(program: string, result: Result): void {
-    if (!result.success) fail(program, result.reason);
-}
 
 export async function main(argv: string[]): Promise<void> {
     let sub = command.parse(argv).subcommand;
@@ -80,12 +77,16 @@ export async function main(argv: string[]): Promise<void> {
             case 'play':
                 return play(args.positionals.source, speakers, args.get('volume') ?? 1);
             case 'note':
-                report('speaker', await audioPromises.playNote(args.positionals.instrument,
-                    { pitch: args.positionals.pitch, volume: args.get('volume'), speakers: targets }));
+                if (!await audioPromises.playNote(args.positionals.instrument,
+                    { pitch: args.positionals.pitch, volume: args.get('volume'), speakers: targets })) {
+                    fail('speaker', 'Too many notes');
+                }
                 return;
             case 'sound':
-                report('speaker', await audioPromises.playSound(args.positionals.name,
-                    { pitch: args.get('pitch'), volume: args.get('volume'), speakers: targets }));
+                if (!await audioPromises.playSound(args.positionals.name,
+                    { pitch: args.get('pitch'), volume: args.get('volume'), speakers: targets })) {
+                    fail('speaker', 'Another sound is already playing');
+                }
                 return;
             case 'stop':
                 await audioPromises.stop({ speakers: targets });

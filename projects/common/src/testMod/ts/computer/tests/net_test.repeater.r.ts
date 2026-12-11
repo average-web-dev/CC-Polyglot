@@ -8,7 +8,7 @@ import fs from 'fs';
 import service from 'service/promises';
 import { spawn } from 'child_process';
 
-// Without the OS (the gametest bios) nobody started the service manager yet: start it in the root process (this test
+// Without the OS (the gametest init) nobody started the service manager yet: start it in the root process (this test
 // program), as init does at boot. A program like systemctl may not.
 // The manager answers in this process, so it may not block on systemctl (spawnSync): it waits for it asynchronously.
 (require('/rom/lib/internal/services') as { startManager(): void }).startManager();

@@ -5,9 +5,11 @@
 // /rom/os/bin/man.ts — manual pages.
 //
 //   man <name>          a program's page (section 1: its `command` metadata — usage, arguments, options, examples —
-//                       then /rom/man/<name>.md), else a module's (section 3: /rom/man/lib/<name>.md)
+//                       then <dir>/<name>.md), else a module's (section 3: <dir>/lib/<name>.md)
 //   man -s 3 <name>     only that section (`man -s 3 config`: the module, not the program)
 //   man -k <word>       the programs and modules whose name or summary contains the word
+//
+// Pages are in the directories on MANPATH (internal/path: /rom/man), modules' pages in their `lib/`.
 //
 // Pages are Markdown, shown paged on a terminal (internal/pager) and as plain text in a pipe.
 
@@ -15,17 +17,25 @@ import fs from 'fs';
 import { defineCommand } from 'util';
 import { ColorIndex } from '/rom/lib/term';
 import { page, wrapSpans, type Line, type Span } from '/rom/lib/internal/pager';
-import { commandOf, manifestEntries } from '/rom/lib/internal/shell/metadata';
+import { commandAt, manifestEntries } from '/rom/lib/internal/shell/metadata';
 import { builtins } from '/rom/lib/internal/shell/builtins';
-import { programNames } from '/rom/lib/internal/path';
+import { findProgram, manDirs, programNames } from '/rom/lib/internal/path';
 
-/** Where the pages are: section 1 (programs, topics) and 3 (modules). */
-const DIRS: Record<string, string> = { 1: '/rom/man', 3: '/rom/man/lib' };
+type Section = '1' | '3';
 
-function pagesIn(section: string): string[] {
-    let dir = DIRS[section]!;
+/** The directories on MANPATH. */
+function pageDirs(): string[] {
+    return manDirs().map((dir) => dir.replace(/\/+$/, ''));
+}
+
+function pagePath(dir: string, section: Section, name: string): string {
+    return `${dir}${section === '3' ? '/lib' : ''}/${name}.md`;
+}
+
+function pagesIn(dir: string, section: Section): string[] {
     try {
-        return (fs.readdirSync(dir) as string[]).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
+        return (fs.readdirSync(section === '3' ? dir + '/lib' : dir) as string[])
+            .filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
     } catch {
         return [];
     }
@@ -37,9 +47,9 @@ function allNames(section?: string): string[] {
     if (section !== '3') {
         for (let name of programNames()) names.add(name);
         for (let name of Object.keys(builtins)) names.add(name);
-        for (let name of pagesIn('1')) names.add(name);
+        for (let dir of pageDirs()) for (let name of pagesIn(dir, '1')) names.add(name);
     }
-    if (section !== '1') for (let name of pagesIn('3')) names.add(name);
+    if (section !== '1') for (let dir of pageDirs()) for (let name of pagesIn(dir, '3')) names.add(name);
     return [...names].sort();
 }
 
@@ -166,11 +176,22 @@ function readPage(path: string): string | undefined {
     }
 }
 
+/** The first of `dirs` with a page of `name` in `section`. */
+function pageIn(dirs: string[], section: Section, name: string): string | undefined {
+    for (let dir of dirs) {
+        let markdown = readPage(pagePath(dir, section, name));
+        if (markdown !== undefined) return markdown;
+    }
+    return undefined;
+}
+
 function findPage(name: string, section: string | undefined): Page | undefined {
+    let named = /^[\w.-]+$/.test(name);
     if (section !== '3') {
         let builtin = builtins[name];
-        let metadata = builtin !== undefined ? builtin.command : commandOf(name);
-        let markdown = /^[\w.-]+$/.test(name) ? readPage(`${DIRS[1]}/${name}.md`) : undefined;
+        let program = builtin !== undefined ? undefined : name.includes('/') ? name : findProgram(name);
+        let metadata = builtin !== undefined ? builtin.command : program !== undefined ? commandAt(program) : undefined;
+        let markdown = named ? pageIn(pageDirs(), '1', name) : undefined;
         if (metadata !== undefined || markdown !== undefined) {
             let label = builtin !== undefined ? `${name}(1, bash builtin)` : `${name}(1)`;
             return {
@@ -187,9 +208,9 @@ function findPage(name: string, section: string | undefined): Page | undefined {
             };
         }
     }
-    if (section !== '1' && /^[\w.-]+$/.test(name)) {
-        let markdown = readPage(`${DIRS[3]}/${name}.md`);
-        if (markdown !== undefined) return { title: `${name}(3)`, render: (width) => renderMarkdown(markdown!, width) };
+    if (section !== '1' && named) {
+        const markdown = pageIn(pageDirs(), '3', name);
+        if (markdown !== undefined) return { title: `${name}(3)`, render: (width) => renderMarkdown(markdown, width) };
     }
     return undefined;
 }
@@ -208,9 +229,10 @@ function apropos(word: string, section: string | undefined): number {
     let found: string[] = [];
     let seen = new Set<string>();
     if (section !== '3') {
-        for (let key of Object.keys(manifestEntries())) {
+        let entries = manifestEntries();
+        for (let key of Object.keys(entries)) {
             let name = key.replace(/^.*\//, '');
-            let description = manifestEntries()[key]!.definition.description ?? '';
+            let description = entries[key]!.definition.description ?? '';
             seen.add(name);
             if ((name + ' ' + description).toLowerCase().includes(needle)) found.push(`${name} (1) - ${description}`);
         }
@@ -222,9 +244,14 @@ function apropos(word: string, section: string | undefined): number {
         }
     }
     if (section !== '1') {
-        for (let name of pagesIn('3')) {
-            let summary = summaryOf(readPage(`${DIRS[3]}/${name}.md`) ?? '');
-            if ((name + ' ' + summary).toLowerCase().includes(needle)) found.push(`${name} (3) - ${summary}`);
+        let listed = new Set<string>();
+        for (let dir of pageDirs()) {
+            for (let name of pagesIn(dir, '3')) {
+                if (listed.has(name)) continue;
+                listed.add(name);
+                let summary = summaryOf(readPage(pagePath(dir, '3', name)) ?? '');
+                if ((name + ' ' + summary).toLowerCase().includes(needle)) found.push(`${name} (3) - ${summary}`);
+            }
         }
     }
     if (found.length === 0) {

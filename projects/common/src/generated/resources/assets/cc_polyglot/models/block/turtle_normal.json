@@ -1,0 +1,12 @@
+{
+  "parent": "cc_polyglot:block/turtle_base",
+  "textures": {
+    "back": "cc_polyglot:block/turtle_normal_back",
+    "backpack": "cc_polyglot:block/turtle_normal_backpack",
+    "bottom": "cc_polyglot:block/turtle_normal_bottom",
+    "front": "cc_polyglot:block/turtle_normal_front",
+    "left": "cc_polyglot:block/turtle_normal_left",
+    "right": "cc_polyglot:block/turtle_normal_right",
+    "top": "cc_polyglot:block/turtle_normal_top"
+  }
+}

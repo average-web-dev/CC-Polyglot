@@ -42,14 +42,19 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     inputs.files(fileTree("src/ts") { include("**/*.ts", "rom/**/*.json") }).withPropertyName("sources")
     inputs.file("src/ts/tsconfig.json").withPropertyName("tsconfig")
-    // Copied as they are (the tsconfig's ccRhino.assets): man pages, the motd tips.
+    // Copied as they are (the tsconfig's ccPolyglot.assets): man pages, the motd tips.
     inputs.files(fileTree("src/ts/rom") { include("man/**", "motd.txt") }).withPropertyName("assets")
 
     // The ROM type-checks against the .d.ts generated from the Java API (see tsconfig.json "include").
     dependsOn(":common:generateTsTypes")
-    inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
+    inputs.dir(project(":common").layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
-    output = layout.buildDirectory.dir("generated/js")
+    // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom).
+    output = layout.buildDirectory.dir("generated/romData")
+    // CraftOS (Phase 20.2): its bios, machine layer and CC's ROM are Lua, copied as they are to /rom/craftos; the Lua
+    // libraries (20.L) to /rom/lib, beside the JS ones.
+    copy(layout.projectDirectory.dir("src/lua/craftos"), "rom/craftos")
+    copy(layout.projectDirectory.dir("src/lua/rom/lib"), "rom/lib")
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")
@@ -69,7 +74,7 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
     inputs.file("src/ts/tsconfig.json").withPropertyName("baseTsconfig")
     inputs.files(fileTree("src/ts/types") { include("**/*.ts") }).withPropertyName("romTypes")
     dependsOn(":common:generateTsTypes")
-    inputs.dir(project(":common").layout.buildDirectory.dir("tsTypes")).withPropertyName("apiTypes")
+    inputs.dir(project(":common").layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
     output = layout.buildDirectory.dir("generated/testJs")
 
@@ -80,12 +85,15 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 dependencies {
     api(project(":core-api"))
     // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
-    // bundle it and GraalJSLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
+    // bundle it and IsolatedLoader loads it (cc-tweaked.isolated-libraries), so the published core does not pull GraalJS into
     // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
     // rejects.
     compileOnly(libs.graal.polyglot)
     testImplementation(libs.graal.polyglot)
     testRuntimeOnly(libs.bundles.graaljs)
+    // Cobalt (Phase 20), Lua for lang.lua: only compiled against, as GraalJS (the mod jars bundle it for IsolatedLoader).
+    compileOnly(libs.cobalt)
+    testImplementation(libs.cobalt)
     implementation(libs.fastutil)
     implementation(libs.guava)
     implementation(libs.jzlib)
@@ -103,7 +111,7 @@ dependencies {
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
     testRuntimeOnly(libs.slf4j.simple)
-    // ScriptUtil reads @Nullable reflectively; Minecraft provides jspecify at run time, the tests need it too.
+    // ScriptUtil reads @Nullable reflectively; the mod jars bundle jspecify, the tests need it too.
     testRuntimeOnly(libs.jspecify)
 }
 
@@ -112,7 +120,7 @@ kotlin.compilerOptions.jvmTarget = CCTweakedPlugin.KOTLIN_TARGET
 tasks.processResources {
     inputs.property("gitHash", cct.gitHash)
 
-    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_rhino/js") }
+    from(transpileTypeScript.flatMap { it.output }) { into("data/cc_polyglot") }
 }
 
 tasks.processTestResources {
@@ -126,7 +134,7 @@ tasks.test {
 cct.linters(minecraft = false, loader = null)
 
 // We configure the shadow jar to ship netty-codec and all its dependencies, relocating them under the
-// dev.averagewebdev.ccrhino.core package.
+// dev.averagewebdev.ccpolyglot.core package.
 // This is used as part of the Forge build, so that our version of netty-codec is loaded under the GAME layer, and so
 // has access to our jar-in-jar'ed jzlib.
 tasks.shadowJar {
@@ -140,6 +148,6 @@ tasks.shadowJar {
     }
 
     for (pkg in listOf("io.netty.handler.codec", "io.netty.handler.proxy")) {
-        relocate(pkg, "dev.averagewebdev.ccrhino.core.vendor.$pkg")
+        relocate(pkg, "dev.averagewebdev.ccpolyglot.core.vendor.$pkg")
     }
 }

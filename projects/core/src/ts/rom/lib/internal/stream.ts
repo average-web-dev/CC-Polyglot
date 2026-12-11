@@ -23,7 +23,8 @@ import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import fs from 'fs';
-import { decodeInput, hasSgrMouse } from '/rom/lib/internal/keys';
+import { decodeInput, hasSgrMouse, InputDecoder, SEQUENCE_TIMEOUT_MS } from '/rom/lib/internal/keys';
+import * as timers from '/rom/lib/timers';
 import { ERR_INVALID_ARG_TYPE, ERR_STREAM_WRITE_AFTER_END } from '/rom/lib/internal/errors';
 import { validateFunction } from '/rom/lib/internal/validators';
 
@@ -38,6 +39,54 @@ export function validateChunk(chunk: unknown): string | ArrayBufferView {
 /** Call a write callback asynchronously, as Node does. */
 export function later(callback: unknown, error: Error | null = null): void {
     if (typeof callback === 'function') events.queueMicrotask(() => (callback as (err: Error | null) => void)(error));
+}
+
+/**
+ * Node's cork() / uncork() for a write stream: while corked, writes are kept and their callbacks wait; the last
+ * uncork() (or end()) sends them, consecutive text as one write. Corks nest.
+ */
+export class CorkedWrites {
+    #count = 0;
+    #chunks: (string | ArrayBufferView)[] = [];
+    #callbacks: unknown[] = [];
+
+    get count(): number { return this.#count; }
+
+    cork(): void { this.#count++; }
+
+    /** Keep a write while corked; false (nothing kept) when the stream is not corked. */
+    hold(data: string | ArrayBufferView, callback: unknown): boolean {
+        if (this.#count === 0) return false;
+        this.#chunks.push(data);
+        this.#callbacks.push(callback);
+        return true;
+    }
+
+    /** One uncork(): true when it was the last one, and the kept writes must be flushed. */
+    uncork(): boolean {
+        if (this.#count === 0) return false;
+        return --this.#count === 0;
+    }
+
+    /** Uncork completely and send the kept writes through `send`, then call their callbacks. */
+    flush(send: (data: string | ArrayBufferView) => void): void {
+        this.#count = 0;
+        let chunks = this.#chunks, callbacks = this.#callbacks;
+        this.#chunks = [];
+        this.#callbacks = [];
+        let text = '';
+        for (let chunk of chunks) {
+            if (typeof chunk === 'string') {
+                text += chunk;
+                continue;
+            }
+            if (text !== '') send(text);
+            text = '';
+            send(chunk);
+        }
+        if (text !== '') send(text);
+        for (let callback of callbacks) later(callback);
+    }
 }
 
 /**
@@ -142,6 +191,8 @@ export class PipeReadStream {
     #subscriptions: Subscription[] = [];
     #local = new LocalListeners();
     #closed = false;
+    /** Per owner: the decoder of its keys, and the timer that ends the wait for the rest of a sequence. */
+    #decoders = new Map<number, { decoder: InputDecoder; timer?: Timeout }>();
 
     constructor(pipe: PipeHandle, options: ReadStreamOptions = {}) {
         this.#pipe = pipe;
@@ -221,6 +272,19 @@ export class PipeReadStream {
     /** Like readSync, but on a TTY keys as the terminal reported them (kitty sequences included), for decoders. */
     readRawSync(): string | undefined {
         return this.#pipe.read();
+    }
+
+    /** @internal Like readRawSync, without waiting: '' when nothing came, `undefined` at end of input. */
+    tryReadRawSync(): string | undefined {
+        return this.#pipe.tryRead();
+    }
+
+    /**
+     * @internal Whether a key's sequence may arrive in pieces, so that a decoder waits for its rest: anything but a
+     * device's TTY, whose keys the terminal writes whole (a virtual TTY or a pipe gets what another program writes).
+     */
+    mayArriveSplit(): boolean {
+        return true;
     }
 
     /** Drop what was written but not read yet. */
@@ -332,8 +396,28 @@ export class PipeReadStream {
      */
     #deliverKeys(owner: number, data: string): void {
         // Asked only when there is a report the answer matters for.
-        let mousePixels = hasSgrMouse(data) && this.isMousePixels();
-        for (let input of decodeInput(data, { mousePixels })) {
+        let pixels = (text: string) => ({ mousePixels: hasSgrMouse(text) && this.isMousePixels() });
+        if (!this.mayArriveSplit()) {
+            this.#dispatchKeys(owner, decodeInput(data, pixels(data)));
+            return;
+        }
+        const state = this.#decoders.get(owner) ?? { decoder: new InputDecoder() };
+        this.#decoders.set(owner, state);
+        if (state.timer !== undefined) timers.clearTimeout(state.timer);
+        state.timer = undefined;
+        let decoder = state.decoder;
+        this.#dispatchKeys(owner, decoder.feed(data, pixels(decoder.pending + data)));
+        if (decoder.timesOut) {
+            state.timer = timers.setTimeout(() => {
+                state.timer = undefined;
+                this.#dispatchKeys(owner, decoder.flush(pixels(decoder.pending)));
+            }, SEQUENCE_TIMEOUT_MS);
+            state.timer.unref();
+        }
+    }
+
+    #dispatchKeys(owner: number, inputs: TtyInput[]): void {
+        for (let input of inputs) {
             for (let sub of this.#subscriptions.slice()) {
                 if (sub.owner !== owner || sub.event !== input.type || !this.#alive(sub)) continue;
                 if (sub.once) this.#unsubscribe(sub);
@@ -382,6 +466,9 @@ export class PipeReadStream {
     /** Remove the stream listeners added by `owner` (job control: what a program left behind). */
     removeListenersOf(owner: number): void {
         for (let sub of this.#subscriptions.slice()) if (sub.owner === owner) this.#unsubscribe(sub);
+        let state = this.#decoders.get(owner);
+        if (state?.timer !== undefined) timers.clearTimeout(state.timer);
+        this.#decoders.delete(owner);
     }
 
     on(event: string, listener: Listener): this {
@@ -461,6 +548,7 @@ abstract class WritableBase {
     readonly isTTY: boolean = false;
     #local = new LocalListeners();
     #ended = false;
+    #corked = new CorkedWrites();
 
     constructor(fd: number) {
         this.fd = fd;
@@ -468,6 +556,14 @@ abstract class WritableBase {
 
     get writable(): boolean { return !this.#ended; }
     get writableEnded(): boolean { return this.#ended; }
+    get writableCorked(): number { return this.#corked.count; }
+
+    /** Keep the following writes until uncork() (as many as cork() calls), then send them as one. */
+    cork(): void { this.#corked.cork(); }
+
+    uncork(): void {
+        if (this.#corked.uncork()) this.#corked.flush((data) => this.writeChunk(data));
+    }
 
     /** Write the validated chunk. */
     protected abstract writeChunk(data: string | ArrayBufferView): void;
@@ -496,6 +592,7 @@ abstract class WritableBase {
             events.queueMicrotask(() => this.#local.emit(this, 'error', [error]));
             return false;
         }
+        if (this.#corked.hold(data, callback)) return !this.needsDrain();
         this.writeChunk(data);
         later(callback);
         return !this.needsDrain();
@@ -509,6 +606,7 @@ abstract class WritableBase {
             return this;
         }
         if (chunk !== undefined) this.write(chunk);
+        this.#corked.flush((data) => this.writeChunk(data));
         this.#ended = true;
         this.endStream();
         events.queueMicrotask(() => {

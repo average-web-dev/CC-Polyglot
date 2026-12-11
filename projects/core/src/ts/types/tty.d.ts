@@ -117,6 +117,16 @@ interface TtyEscapes {
     resetPalette(index?: number): string;
     /** Scroll the contents up by `n` rows (down if negative). */
     scroll(n: number): string;
+    /**
+     * Limit scrolling to rows `top` to `bottom` (from 0, inclusive; DECSTBM): newlines and scroll() then move only
+     * those rows. Without arguments, the whole screen again. Either way the cursor goes to the top left. Leaving the
+     * alternate screen (as a program's end does) also gives the whole screen back.
+     */
+    scrollRegion(top?: number, bottom?: number): string;
+    /** Insert `n` blank rows at the cursor's row, pushing the rows below down within the scroll region (IL). */
+    insertLines(n: number): string;
+    /** Delete `n` rows at the cursor's row, pulling the rows below up within the scroll region (DL). */
+    deleteLines(n: number): string;
     /** Write `text` with one text and one background colour (blit digits) per character, without wrapping. */
     blit(text: string, fg: string, bg: string): string;
     /**
@@ -137,7 +147,8 @@ interface TtyEscapes {
     /**
      * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
      * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
-     * framebuffer.
+     * framebuffer. With `move` the mouse also reports where it moves without a button (`action: 'move'`; xterm's
+     * any-event tracking, mode 1003): once a tick at most, and only on a computer's screen or a pocket computer.
      */
     mouse(on: boolean, options?: TtyMouseOptions): string;
     /**
@@ -162,7 +173,11 @@ interface TtyKeyInput {
     type: "keydown" | "keyup";
     /** What the key types (`"a"`, `"A"`, `"ä"`), or its name (`"Enter"`, `"ArrowUp"`, `"Shift"`, `"F1"`, …). */
     key: string;
-    /** The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). */
+    /**
+     * The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). With Ctrl or Alt
+     * held it is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is `Key.KEY_Z` on QWERTZ
+     * too).
+     */
     code: string;
     /** Whether the key is held and repeats. */
     repeat: boolean;
@@ -178,6 +193,11 @@ interface TtyKeyInput {
 interface TtyMouseOptions {
     /** Report positions in pixels instead of cells (xterm's SGR-Pixels, mode 1016). */
     pixels?: boolean;
+    /**
+     * Also report motion without a button held, as `action: 'move'` (xterm's any-event tracking, mode 1003). A
+     * monitor has no pointer: it reports touches only.
+     */
+    move?: boolean;
 }
 
 interface TtyDecodeOptions {
@@ -194,6 +214,7 @@ type TtyMouseButton = "left" | "middle" | "right";
  */
 interface TtyMouseInput {
     type: "mouse";
+    /** What happened; `'move'` (no button held) only after `CSI.mouse(true, { move: true })`. */
     action: TtyMouseAction;
     /** The button pressed, released or dragged with (undefined for scroll, move and an X10 release). */
     button: TtyMouseButton | undefined;

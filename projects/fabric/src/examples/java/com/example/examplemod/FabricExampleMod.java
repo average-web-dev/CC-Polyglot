@@ -1,9 +1,9 @@
 package com.example.examplemod;
 
 import com.example.examplemod.peripheral.BrewingStandPeripheral;
-import dev.averagewebdev.ccrhino.api.peripheral.PeripheralLookup;
-import dev.averagewebdev.ccrhino.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccrhino.api.upgrades.UpgradeType;
+import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,7 +22,7 @@ public class FabricExampleMod implements ModInitializer {
         Registry.register(turtleUpgradeSerialisers, ResourceLocation.fromNamespaceAndPath(ExampleMod.MOD_ID, "example_turtle_upgrade"), ExampleMod.EXAMPLE_TURTLE_UPGRADE);
         // @end region=turtle_upgrades
 
-        ExampleMod.registerCCRhino();
+        ExampleMod.registerCCPolyglot();
 
         // @start region=peripherals
         PeripheralLookup.get().registerForBlockEntity((f, s) -> new BrewingStandPeripheral(f), BlockEntityType.BREWING_STAND);

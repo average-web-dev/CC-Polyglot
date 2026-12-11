@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// A turtle movement suspends the program until the standard task_complete event arrives, and returns a Result.
+// A turtle movement suspends the program until the standard task_complete event arrives, and returns true; a blocked
+// move rejects with an error with a code (D9).
 import system from 'system';
 import turtle from 'turtle/promises';
 
@@ -15,13 +16,12 @@ setImmediate(function () { ranWhileSuspended = true; });
 
 const moved = await turtle.forward();
 test.assert(ranWhileSuspended, 'Other work ran while the move was in flight');
-test.eq(true, moved.success, 'Moved forward');
-// Read the raw property: the Result type has no `reason` on success, which is what this checks.
-test.assert((moved as { reason?: string | null }).reason == null, 'A successful move has no reason');
+test.eq(true, moved, 'Moved forward');
 
-const blocked = await turtle.forward();
-test.eq(false, blocked.success, 'Blocked move fails');
-test.eq('Movement obstructed', (blocked as { reason?: string }).reason);
+const blocked = await turtle.forward().then(() => null, (e: Error & { code?: string }) => e);
+test.assert(blocked instanceof Error, 'Blocked move fails');
+test.eq('ERR_TURTLE_OBSTRUCTED', blocked!.code);
+test.eq('Movement obstructed', blocked!.message);
 
 test.assert(completions >= 1, 'Moves completed through task_complete events');
 

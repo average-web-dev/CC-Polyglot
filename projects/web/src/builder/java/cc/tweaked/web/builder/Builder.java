@@ -90,7 +90,7 @@ public class Builder {
 
         tool.generate();
         TeaVMProblemRenderer.describeProblems(tool.getDependencyInfo().getCallGraph(), tool.getProblemProvider(), new ConsoleTeaVMToolLog(false));
-        // TODO(rhino): The JS machine runs on GraalJS, which TeaVM cannot compile for the browser (Truffle, virtual
+        // TODO(polyglot): The JS machine runs on GraalJS, which TeaVM cannot compile for the browser (Truffle, virtual
         //  threads). These surface as severe problems here. Until the emulator has a JS machine that works under
         //  TeaVM (#17) we log them but do not fail the build, so the docs website (which embeds the compiled
         //  emulator) can still be assembled. Re-enable the hard failure then.
@@ -107,7 +107,7 @@ public class Builder {
             out.write("export const resources = {\n");
 
             Stream.of(input, classpath).flatMap(Collection::stream).forEach(root -> {
-                var start = root.resolve("data/cc_rhino/lua");
+                var start = root.resolve("data/cc_polyglot/lua");
                 if (!Files.exists(start)) return;
 
                 try (var walker = Files.find(start, Integer.MAX_VALUE, (p, a) -> a.isRegularFile())) {

@@ -23,6 +23,21 @@ fuel it finds is burnt when the fuel runs low.
 Filters are block or item ids (`minecraft:diamond_ore`) or tags (`c:ores`, `c:ores/diamond`; a leading `#` is
 allowed). Giving `--ore` or `--junk` replaces the default list; repeat the option for several.
 
+## Shulker boxes
+
+A shulker box equipped on the side without the pickaxe, or carried in the inventory, is the turtle's storage: what it
+mines goes straight into the box after every dig, and it no longer walks to the chest when its inventory fills up.
+When the box is full, the turtle swaps it for the next box it carries on the same side (partly filled boxes first,
+then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every
+box into the chest; the boxes stay with the turtle. The chest is still needed.
+
+Buckets, the sealing stack and the boxes stay in the inventory. Fuel it finds is burnt as far as the way home and
+another tunnel need; the rest goes into the box, and the turtle takes it out again when its fuel runs low.
+
+Without a free side (a modem or a compass beside the pickaxe) the turtle fills its inventory as usual. When it is
+nearly full, it takes the pickaxe off for a moment, equips a box in its place, empties the inventory into it and puts
+the pickaxe back on. Should the computer stop in the middle of this, the pickaxe goes back on when the job resumes.
+
 ## The pattern
 
 Tunnel column c lies `c × spacing` blocks to the side and `(c × rise) mod height` blocks higher. With the defaults

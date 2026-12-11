@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The global `test` API of the gametest computers: the native `test` module (TestAPI.java) wrapped and extended with
-// assertion helpers by the gametest bios (ManagedComputers.TEST_BIOS).
+// assertion helpers by the gametest computers' init (../computer/startup.ts).
 
 interface TestGlobal {
     /**
@@ -13,6 +13,8 @@ interface TestGlobal {
     ok(marker?: string): void;
     /** Fail the test with `message`. Throws, so the program stops here. */
     fail(message: unknown): never;
+    /** Whether this computer's test has already passed or failed (the computer was booted again afterwards). */
+    isFinished(): boolean;
     /** Write `message` to the server log. */
     log(message: unknown): void;
     /** Queue an event on this computer, as if it came from outside (for instance `terminate` from Ctrl+C). */
@@ -21,7 +23,7 @@ interface TestGlobal {
      * Run a turtle command whose `execute()` throws `message`, as a buggy addon command might. The call throws instead
      * of returning; throws "Not a turtle" on other computers.
      */
-    runFaultyTurtleCommand(message: string): Result;
+    runFaultyTurtleCommand(message: string): boolean;
     /** Fail the test with `message` (default "Assertion failed") unless `value` is truthy. */
     assert(value: unknown, message?: string): asserts value;
     /** Fail the test unless `expected === actual`. */

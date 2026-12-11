@@ -1,7 +1,9 @@
 # pocket
 
-A pocket computer's upgrade (only on pocket computers): `equipBack()` puts the first other upgrade from the player's
-inventory on, `unequipBack()` takes it off.
+A pocket computer's upgrade (only on pocket computers): `import pocket from 'pocket'`. `equipBack()` puts the first
+other upgrade from the player's inventory on and returns `true`, `unequipBack()` takes it off and returns `false` if
+there was none. Both throw an error with code `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer;
+`equipBack()` throws `ERR_POCKET_UPGRADE` when the player carries no upgrade it can use.
 
 `getFacing()` tells which way the pocket computer faces, the way its holder looks: `{ x, y, z }` is the nearest of
 north, south, east and west as a vector (as `turtle.getFacing()`), `yaw` and `pitch` the exact angles in degrees as

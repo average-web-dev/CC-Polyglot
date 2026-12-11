@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/path.ts — finding programs on PATH (bash, child_process, programs).
+// /rom/lib/internal/path.ts — finding programs on PATH (bash, child_process, programs) and manual pages on
+// MANPATH (man).
 //
 // PATH lists the directories with programs, separated by ':'; it is not require.paths (the module search path), so a
-// program found here is never a native or ROM core module of the same name.
+// program found here is never a native or ROM core module of the same name. MANPATH lists the directories with
+// manual pages the same way (/rom/man).
 
 import fs from 'fs';
 import { resolve } from 'path';
@@ -13,7 +15,7 @@ import { resolve } from 'path';
 /** The ROM's program directories, in PATH order. */
 const ROM_PROGRAM_DIRS = ['/rom/os/bin', '/rom/bin', '/rom/games'];
 
-/** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
+/** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from a test init). */
 export const DEFAULT_PATH = ROM_PROGRAM_DIRS.join(':');
 
 /** The device kinds with their own program directory (`/rom/bin/<device>`), on PATH only on that device. */
@@ -22,6 +24,14 @@ const DEVICE_DIRS: Record<string, string | undefined> = { turtle: '/rom/bin/turt
 /** The PATH of a computer of kind `device` ('turtle', 'pocket', 'command', 'standard'). */
 export function pathFor(device: string): string {
     return [DEVICE_DIRS[device], ...ROM_PROGRAM_DIRS].filter((dir) => dir !== undefined).join(':');
+}
+
+/** MANPATH when it is not set (the OS sets it). */
+export const DEFAULT_MANPATH = '/rom/man';
+
+/** The directories on `manpath` (default: the calling program's MANPATH). */
+export function manDirs(manpath: string | undefined = process.env.MANPATH): string[] {
+    return (manpath ?? DEFAULT_MANPATH).split(':').filter((dir) => dir.length > 0);
 }
 
 /** The directories on `path` (default: the calling program's PATH). */

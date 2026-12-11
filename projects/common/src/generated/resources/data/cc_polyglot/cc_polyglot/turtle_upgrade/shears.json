@@ -1,0 +1,7 @@
+{
+  "type": "cc_polyglot:tool",
+  "adjective": {"translate": "upgrade.cc_polyglot.shears.adjective"},
+  "allowEnchantments": true,
+  "breakable": "cc_polyglot:turtle_shears_harvestable",
+  "item": "minecraft:shears"
+}

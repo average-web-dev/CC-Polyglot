@@ -1,6 +1,6 @@
 # JS ROM Features — Design Spec
 
-> **Audience**: implementers of CC: Rhino's ROM (`projects/core/src/ts/`).
+> **Audience**: implementers of CC: Polyglot's ROM (`projects/core/src/ts/`).
 > **Purpose**: what the ROM provides — boot, libraries and programs — implemented and planned.
 > **API details** of modules live in [JS_API_REDESIGN.md](JS_API_REDESIGN.md); milestones, order and acceptance
 > criteria in [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) → Phase 17.
@@ -15,34 +15,37 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 
 | Path | Contents |
 |---|---|
-| `bios.ts` → `/bios.js` | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/os` |
-| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
+| `rom/os/init.ts` | the JS OS's init (pid 0, started by the Java firmware): the Node globals, `require.paths`, the banner, then `/rom/os/index.ts` or the chosen boot entry |
+| `rom/os/index.ts` | the OS: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
 | `rom/games/` | games, on `PATH` |
 | `rom/lib/` | libraries; ROM core modules resolve before `require.paths` and with `node:` (`JSRequire.ROM_CORE_MODULES`); only code here can require the native `internal/*` modules (#78): `internal/codec`, `internal/http` & co. are not reachable from programs, which use `TextEncoder` / `atob` / `fetch` / `WebSocket` / `audio/dfpwm` |
 | `rom/services/` | system service units (read by init; none shipped yet) |
-| `rom/man/` | man pages: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3); `rom/motd.txt` the tips |
-| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccRhino.commandManifest`) |
+| `rom/man/` | man pages, on `MANPATH`: `<program>.md` (section 1, after the generated help), `lib/<module>.md` (section 3) |
+| `rom/motd.txt` | the tips |
+| `rom/commands.json` | the programs' command metadata, generated at build time (`compile-ts.mjs`, `ccPolyglot.commandManifest`) |
 | `types/` | hand-written `.d.ts` for ROM modules; native modules' types are generated |
 
 ## Boot
 
-1. **bios**: resets the screen, shows the boot menu when a disk drive holds a disk with `boot.js`, sets
-   `require.paths` (`/rom/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
-   requires `/rom/os`.
-2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
+1. **firmware** (Java, `core.computer.Firmware`, 19.6): picks the boot target (`os` in `computers.json`, else
+   `default_os`), shows the boot menu when the computer or a disk has a `/boot.js` (or another language's `/boot.*`),
+   and starts pid 0 with the chosen init.
+2. **init** (`rom/os/init.ts`): installs `process`, `console`, the timer functions and `queueMicrotask`, sets
+   `require.paths` (`/rom/lib`), prints the banner and imports `/rom/os/index.ts` (or runs the boot entry).
+3. **OS** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
    (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
-3. Before the first shell, init starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
+4. Before the first shell, the OS starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
    (#68); a unit that fails is reported and never holds up the boot. `motd` is shown by the console login (M7).
    There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program that should run at boot is
    a service (`systemctl enable <program>`).
 
-## Lua ROM → CC: Rhino
+## Lua ROM → CC: Polyglot
 
-| CC: Tweaked | CC: Rhino | Status |
+| CC: Tweaked | CC: Polyglot | Status |
 |---|---|---|
 | `print`, `write`, `read`, `printError`, `io` | `console`, `process.stdout/stdin`, `readline`, `fs` | done (#34) |
 | `os` | `system` (incl. the event bus: `system.on`), timers, `process`, Node's `os` | done |
@@ -99,7 +102,7 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 | `peripheral` (+`/promises`) | devices by id or `/dev` path, `wrap`, `find`, attach / detach (#61) |
 | `color`, `geometry`, `image`, `env`, `resolve` | colours, points / vectors, nfp / nft images, environment variables, path resolution |
 | `storage` (+`/promises`) | program state that survives restarts (#95): `open(name)` → JSON value replaced atomically (`get` falls back to a replacement a restart left), `journal(name, { limit })` → append-only lines cut back atomically once 25 % over the limit, `lock(name, fn)` (lock file with pid + start time); relative names under `/var/lib`. Used by `config`, the bash / js histories, `stripmine` |
-| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); `on('mouse')`: clicks, drags and the wheel in canvas pixels (raw mode + SGR-Pixels while listened to); the `clock` game uses it |
+| `canvas` | `Canvas`: pixel graphics on a display's framebuffer (#90, #91): pixels, lines, rects, circles, flood fill, text in the terminal font, images with dithering, `getPixels` / `putPixels`, adaptive palette; `render()` sends the changed rectangle; displays only (`ENODEV` elsewhere); `on('mouse')`: clicks, drags and the wheel in canvas pixels (raw mode + SGR-Pixels while listened to), `on('mousemove')`: moves without a button (mode 1003 while listened to); the `clock` game uses it |
 | internal | `internal/tty` (jobs), `internal/devices` (`/dev` names), `internal/errors`, `internal/validators`, `internal/vi/*`, … |
 
 ### Planned
@@ -124,7 +127,7 @@ Specified in JS_API_REDESIGN.md → "Planned: ROM completion (Phase 17)":
 | Program | Summary |
 |---|---|
 | `bash` | interactive shell on `readline`: history, Tab completion, `$VAR`, builtins `cd exit export unset` (and those of M7), programs as jobs |
-| `edit` | simple full-screen editor (like nano), event driven |
+| `edit` | simple full-screen editor (like nano), event driven, syntax colors as in `vi` |
 | `vi` / `vim` | modal editor (#10), see below |
 | `js` | JavaScript REPL, see below |
 | `about`, `id`, `label`, `time`, `reboot`, `shutdown` | computer info and control |
@@ -158,7 +161,15 @@ bracketed paste and mouse reports while it runs. Quitting is `process.exit()`: t
   wrapscan shiftwidth`.
 - Insert mode: `Ctrl+W`, `Ctrl+U`, `Ctrl+Left / Right`. Mouse (`mouse=a`): click, drag, double / triple click,
   wheel; Shift+middle pastes.
-- **Not yet** (#10): syntax highlighting, completion, marks, macros, `:!`, windows / buffers, `d/pattern`.
+- Syntax highlighting (#10) on color screens: JavaScript, TypeScript, JSON, shell, Markdown, by extension or `#!`
+  line (`:set filetype=`, `:syntax on|off`). The tokenizer `/rom/lib/internal/syntax/` works line by line
+  with a state carried to the next line, re-scanning only changed lines; fixed colors (comments gray, strings red,
+  constants magenta, keywords yellow, types green, regexes orange, the rest cyan). `edit` uses it too.
+- Completion (#10) in Insert mode: Ctrl+N / Ctrl+P (words of the text, nearest first; module names inside
+  `require('…')` / `import … from '…'`), Ctrl+X Ctrl+F (file names); a menu, Ctrl+Y / Ctrl+E.
+- Marks `m{a-z}`, `'` / `` ` `` motions, `''`, `:marks`, `'a` in ranges; macros `q{reg}` / `@{reg}` / `@@` / `@:`
+  (keys as text in the register); a search as an operator's motion (`d/pattern`, `c?pattern`, `dn`).
+- **Not supported:** `:!`, windows / buffers, file marks, the `js` REPL's input colored by the tokenizer (later).
 
 #### js
 
@@ -241,7 +252,9 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   - `turn <left|right> [n]`.
   - `refuel [count|all] [--until <level>]`: one item from the selected slot by default; `all` and `--until` use
     every slot (`--until` burns only what the level needs). Prints the level; `Turtle does not need fuel` when the
-    config disables fuel.
+    config disables fuel. `-t` / `--tank` burns fluid (lava) from the equipped tanks instead (a count is in mB;
+    `refuel: the tanks are empty`, `refuel: <fluid> is not a fuel`, `refuel: no tank equipped`; #81). `-b` / `--battery` charges
+    from the equipped batteries (`refuel: the batteries are empty`, `refuel: no battery equipped`).
   - `tunnel <length> [-t|--torches]`: 1 wide, 2 high, burns fuel items when low; a torch every 6 blocks behind the
     turtle with `-t`. Stops with `tunnel: reached bedrock | inventory full | out of fuel after N of L blocks`
     (exit code 1); "inventory full" means no empty slot is left.
@@ -262,6 +275,14 @@ that dig and fight, `Stop`), `internal/equip.ts`.
     journaled and checked against the fuel, or GPS without fuel use; the heading kept by the job, turns journaled too, a turn cut short by a restart resolved by detecting the four sides against the known dug blocks, else `--resume --facing-ahead`), and a service unit
     `stripmine` (registered through `service`, disabled when the job ends or stops) resumes it at boot on the first
     console (`--console 1`). Ctrl+C stops it until `--resume`.
+  - Shulker boxes in `excavate` and `stripmine` (#86, `internal/turtle_stash`): a box equipped on the side without the
+    pickaxe, or carried, takes what is dug after every dig (onto same-kind stacks first); a full box is swapped for the
+    next carried one on the same side (partly filled before empty), and the turtle walks to the chest only once no box
+    has room. Kept back: buckets, the sealing stack, the boxes; found fuel is burnt for the way home plus the next
+    layer / tunnel, the rest goes into the box and is taken out again on low fuel. At the chest the inventory and then
+    every box are emptied (the boxes stay). Without a free side (a modem or compass beside the pickaxe) the pickaxe comes
+    off for a moment once the inventory is (nearly) full, a box takes its place and is filled; a swap cut short by a
+    restart is undone when the job starts. No option; the man pages describe it.
   - `craft [count]` (default 64; needs a crafting table upgrade), `dance`.
 - **`eject`** `[drive]` (the only drive, or the only one with a disk), **`umount`** `<drive|path>` (removes the mount
   with the new `drive.unmount()`; the disk stays inserted and is mounted again at the next disk change).
@@ -277,8 +298,8 @@ that dig and fight, `Stop`), `internal/equip.ts`.
   `source`, `type`, `help`; completion from program metadata.
 - Job control (#59): `cmd &`, Ctrl+Z (stop), `jobs`, `fg [%n]`, `bg [%n]`, `wait`; `process.on('SIGTSTP' |
   'SIGCONT')`.
-- **`man`** `[-s 1|3] <name>` (paged; section 1: program metadata + `/rom/man/<name>.md`, section 3: modules,
-  `/rom/man/lib/<name>.md`; `man -k <word>` searches), **`help`** (the builtins; `help <builtin>`, else `man`).
+- **`man`** `[-s 1|3] <name>` (paged; pages from the directories on `MANPATH`, `/rom/man`. Section 1: program
+  metadata + `<dir>/<name>.md`; section 3: modules, `<dir>/lib/<name>.md`; `man -k <word>` searches the same pages), **`help`** (the builtins; `help <builtin>`, else `man`).
   Done (M7).
 - **`motd`**: `/etc/motd` (or a random tip from the ROM) shown when a console's shell starts (`motd.enabled`).
 - **`import`**: waits for files dropped onto the computer (`file_transfer`) and saves them in the working directory.
@@ -347,11 +368,13 @@ TTY. Notable ones: `timer`, `alarm`, `terminate` (Ctrl+C on a TTY, with its id),
 Script APIs use **0-indexed** `{ x, y }` (`Term` cursor, decoded mouse events, the printer). ANSI on the wire is
 1-indexed; `tty.CSI` and `tty.decodeInput` convert. Mouse events are in cells, or in pixels of the display (6 × 9 per
 cell, `event.pixels`) once a program asked for xterm's SGR-Pixels (`CSI.mouse(true, { pixels: true })`, mode 1016);
-`canvas.on('mouse')` always reports canvas pixels.
+`canvas.on('mouse')` always reports canvas pixels. Moves without a button (`action: 'move'`) only after
+`CSI.mouse(true, { move: true })` (any-event tracking, mode 1003; at most once a tick, not on monitors) or through
+`canvas.on('mousemove')`.
 
 ## Concurrency
 
-| CC concept | CC: Rhino |
+| CC concept | CC: Polyglot |
 |---|---|
 | `os.pullEvent()` | listeners (`system.on`, stream events); blocking calls wait for their own events |
 | `parallel.waitForAny/All` | promises (`Promise.race` / `Promise.all`) or child processes |

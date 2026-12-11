@@ -1,0 +1,4 @@
+{
+  "parent": "cc_polyglot:block/turtle_upgrade_base_right",
+  "textures": {"texture": "minecraft:block/blue_shulker_box"}
+}

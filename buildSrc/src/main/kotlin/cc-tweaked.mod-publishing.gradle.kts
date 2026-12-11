@@ -23,7 +23,7 @@ val isUnstable = project.properties["isUnstable"] == "true"
 val modVersion: String by extra
 val mcVersion: String by extra
 
-// CC: Rhino has no Modrinth project yet: the project id is left unset (gu7yAYhd is CC: Tweaked's), and `publish` does
+// CC: Polyglot has no Modrinth project yet: the project id is left unset (gu7yAYhd is CC: Tweaked's), and `publish` does
 // not upload anything to Modrinth until it has one.
 modrinth {
     token = findProperty("modrinthApiKey") as String? ?: ""
@@ -33,7 +33,7 @@ modrinth {
     versionType = if (isUnstable) "alpha" else "release"
     uploadFile.setProvider(modPublishing.output)
     gameVersions.add(mcVersion)
-    changelog = "Release notes can be found on the [GitHub repository](https://github.com/average-web-dev/CC-Rhino/releases/tag/v$mcVersion-$modVersion)."
+    changelog = "Release notes can be found on the [GitHub repository](https://github.com/average-web-dev/CC-Polyglot/releases/tag/v$mcVersion-$modVersion)."
 
     syncBodyFrom = provider { rootProject.file("doc/mod-page.md").readText() }
 }

@@ -1,0 +1,16 @@
+{
+  "name": "@cc-polyglot/types",
+  "version": "${version}",
+  "description": "TypeScript declarations and a tsconfig base for programs written for CC: Polyglot computers (JavaScript on GraalJS in Minecraft).",
+  "keywords": ["cc-polyglot", "computercraft", "minecraft", "typescript", "types"],
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/average-web-dev/CC-Polyglot#readme",
+  "bugs": "https://github.com/average-web-dev/CC-Polyglot/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/average-web-dev/CC-Polyglot.git",
+    "directory": "projects/types-package"
+  },
+  "types": "index.d.ts",
+  "files": ["index.d.ts", "api/", "rom/", "tsconfig.json"]
+}

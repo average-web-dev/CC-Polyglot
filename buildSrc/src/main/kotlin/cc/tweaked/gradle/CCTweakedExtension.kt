@@ -17,6 +17,7 @@ import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.javadoc.Javadoc
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.JavaForkOptions
@@ -104,6 +105,21 @@ abstract class CCTweakedExtension(private val project: Project) {
     }
 
     /**
+     * Put the example mods (the `examples` source sets of `:common`, `:fabric` and `:forge`) on the snippet path of
+     * this project's javadoc, so the API's `{@snippet}` tags resolve wherever its sources are documented.
+     */
+    fun javadocExampleSnippets() {
+        project.tasks.named("javadoc", Javadoc::class.java) {
+            val snippetSources = listOf(":common", ":fabric", ":forge").flatMap {
+                project.project(it).extensions.getByType(JavaPluginExtension::class.java)
+                    .sourceSets.getByName(MinecraftConfigurations.EXAMPLES).allSource.sourceDirectories
+            }
+            inputs.files(snippetSources)
+            (options as StandardJavadocDocletOptions).addPathOption("-snippet-path").value = snippetSources
+        }
+    }
+
+    /**
      * Extend a source set with files from another project.
      *
      * This actually extends the original compile tasks, as extending the source sets does not play well with IDEs.
@@ -166,10 +182,10 @@ abstract class CCTweakedExtension(private val project: Project) {
             jacoco.applyTo(this)
 
             extensions.configure(JacocoTaskExtension::class.java) {
-                includes = listOf("dev.averagewebdev.ccrhino.*")
+                includes = listOf("dev.averagewebdev.ccpolyglot.*")
                 excludes = listOf(
-                    "dev.averagewebdev.ccrhino.mixin.*", // Exclude mixins, as they're not executed at runtime.
-                    "dev.averagewebdev.ccrhino.shared.Capabilities$*", // Exclude capability tokens, as Forge rewrites them.
+                    "dev.averagewebdev.ccpolyglot.mixin.*", // Exclude mixins, as they're not executed at runtime.
+                    "dev.averagewebdev.ccpolyglot.shared.Capabilities$*", // Exclude capability tokens, as Forge rewrites them.
                 )
             }
         }

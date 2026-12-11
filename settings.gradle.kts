@@ -31,7 +31,7 @@ plugins {
 }
 
 val mcVersion: String by settings
-rootProject.name = "cc-rhino-$mcVersion"
+rootProject.name = "cc-polyglot-$mcVersion"
 
 include(":core-api")
 include(":core")
@@ -45,6 +45,8 @@ include(":forge")
 
 include(":lints")
 include(":tsdoclet")
+include(":types-package")
+include(":docs")
 include(":standalone")
 include(":web")
 

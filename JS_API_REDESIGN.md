@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 average-web-dev
 SPDX-License-Identifier: MPL-2.0
 -->
 
-# JS API Redesign (CC: Rhino)
+# JS API Redesign (CC: Polyglot)
 
 Redesign of the `*API.java` surfaces for the JavaScript version — Node.js-oriented, **blocking by default**, with
 callback variants and an engine-generated promise flavour of every module (`require('<module>/promises')`, see
@@ -32,7 +32,8 @@ programs or Lua file formats.
 | **Which API?** | – | **Standard first:** an ECMAScript or web-platform API if one exists (`fetch`, `TextEncoder`, `URL`, `Audio`, …), otherwise Node's, only otherwise an own design |
 
 Chosen default conventions (overridable):
-- Result of "can-fail" actions = `{success: boolean, reason?: string}`
+- Actions in the world (D9, 19.3c): "nothing to do" is a value (`false`, `0`, `null`), a failure throws an `Error`
+  with a `code` (`ERR_TURTLE_*`, `ERR_POCKET_*`, `ERR_PRINTER_*`, …); there is no `{success, reason}` result object
 - Coordinates/sizes = object instead of tuple
 
 ---
@@ -85,9 +86,10 @@ symlinks/hard links (`symlink`/`link`/`readlink`), `utimes`, `truncate`, `watch`
 Errors are `Error`s with Node's properties and messages:
 `ENOENT: no such file or directory, open '/missing.txt'`, `code` (`ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`,
 `ENOTEMPTY`, `EROFS` for read-only mounts, `EACCES`, `ENOSPC`, `EMFILE`, `EINVAL`, `EIO`), `errno` (negative Linux
-value), `syscall`, `path` (absolute) and `dest` for two-path operations. Argument errors carry Node's `ERR_*` codes
-(`ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_UNKNOWN_ENCODING`). Implementation: `ScriptException`
-can carry extra properties, which `JSMethodBridge` / `JSErrors` copy onto the JS `Error`.
+value), `syscall`, `path` (absolute) and `dest` for two-path operations. Argument errors are Node's
+(`ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` — also for an unknown encoding —, `ERR_OUT_OF_RANGE`, with Node's
+messages): `FSAPI` declares its parameters and the generator checks them (#82). Implementation: a `ScriptError`
+carries the code and fields, which the binding copies onto the JS `Error`.
 
 ### `Stats` object (return of `stat`) — replaces `attributes`
 
@@ -156,12 +158,13 @@ the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsMod
 for conversions and Node-style validation. Each has a `<name>/promises` flavour that wraps the engine-generated
 `internal/<name>/promises`. The generated `.d.ts` (`:common:generateTsTypes`) declare the `internal/<name>` modules.
 
-Only ROM library code (a module under `/rom/lib`, on the ROM mount) can require the native `internal/*` modules (#78);
-the OS and the programs use the public modules. For programs and user modules, and for the global `require` (`eval`,
-the `js` REPL), they do not exist: `require('internal/fs')` fails with `MODULE_NOT_FOUND`, as Node's own `internal/*`
-modules do. The ROM's JS helpers under `/rom/lib/internal` stay plain modules, requirable by path or by their bare
-name with `/rom/lib` on `require.paths`. This keeps programs from using the native modules by accident; it is no
-security boundary while programs and the ROM share mutable built-ins.
+Every module may require the native `internal/*` modules (#78 was dropped in 18.3); the OS and the programs use the
+public modules, which own the types and the Node-style validation. The ROM's JS helpers under `/rom/lib/internal` are
+plain modules, requirable by path or by their bare name with `/rom/lib` on `require.paths`. The security boundary is
+the process: each has a GraalJS context of its own, so a program that changes its built-ins (`Function.prototype.apply`,
+`Object.prototype`) changes only its own, and the native functions check the rights of the calling process in Java
+(`EPERM`). The ROM libraries a program loads run in its process and share its built-ins, so a program that bends them
+can break only itself, never widen its rights. Built-ins are not frozen (#84): programs may polyfill and extend them.
 
 | Public module | What it is |
 |---|---|
@@ -173,6 +176,19 @@ security boundary while programs and the ROM share mutable built-ins.
 | `http` | none: `internal/http` only; programs use `fetch` / `WebSocket` (M2) |
 
 Errors from a native function name the public module (`fs.readFileSync blocks … — use require('fs/promises')`).
+
+**Thin standard library (19.6).** The line between the standard library and the OS is drawn so that another language
+(Phase 20) gets the same computer without rebuilding the JS ROM:
+
+- A `/rom/lib` module that only passes a native API on stays a thin wrapper: it renames, converts values and validates
+  arguments Node's way, but keeps no state and makes no policy. What a program can do is decided in Java (the native
+  module, the kernel), so a Lua binding over the same natives behaves the same.
+- OS services belong to the JS *OS* (`/rom/os`, `/rom/lib/internal/*`), not to the standard library: the service
+  manager, jobs and job control, the `/dev` names, `netd` (echo, hostname queries), `config`'s files. Another OS
+  brings its own or talks to them through kernel messages and files; nothing in a public module may require them to
+  run in the same process.
+- What every language needs (processes, signals, TTYs, pipes, devices, the event bus, timers) is native, under
+  `internal/<name>`; the JS OS's init (`/rom/os/init.ts`) only installs the Node globals and the module paths.
 
 The old CC `os` is split up: **`system`** (computer control/info and the event bus), Node's **`os`**, and global
 **timer functions** (Node style, `setTimeout` & co.). Node's `process` exists as well, but for the terminal streams, argv,
@@ -187,7 +203,7 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 |---|---|---|---|
 | `sleep` | `ticks` | `void` | **blocking**; `system/promises` for a promise |
 | `yield` | – | `void` | let other processes and events run |
-| `getHost` | – | `string` | e.g. `CC: Rhino 0.1.0 (Minecraft 1.21.1)` |
+| `getHost` | – | `string` | e.g. `CC: Polyglot 0.1.0 (Minecraft 1.21.1)` |
 | `gameDate` | – | `Date` | in-game day and time in UTC, day 1 = 1970-01-01 (#63); read with `getUTCHours()` & co. |
 | `processes` / `process` | – / `pid` | `ProcessInfo[]` / `ProcessInfo \| undefined` | pid, ppid, argv, cwd, tty, … |
 | `on` / `once` / `off` | `event, listener` | the module | the event bus (see below); `'processStart'` / `'processEnd'` are `process_start` / `process_end` |
@@ -198,8 +214,6 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getComputerID` | – | `number` | kept |
 | `getComputerLabel` | – | `string \| null` | returns `null` directly instead of a `nil` array |
 | `setComputerLabel` | `label?` | `void` | kept |
-| `getEngine` | – | `{ running, selected, serverDefault }` | the engine it runs on, its choice (`null`: the server's default), the default |
-| `setEngine` | `engine` | `void` | `'graaljs' \| 'default' \| null`, from the next boot on |
 | `clock` | – | `number` (seconds uptime) | like Node `process.uptime()` |
 | `time` | – | `number` (in-game 0–24) | **ingame** only; `utc`/`local` dropped |
 | `day` | – | `number` (in-game day) | **ingame** only |
@@ -241,8 +255,10 @@ unchanged, and `emit` returns whether there were any. Details:
 - **Own listeners** (of the emitting process) run before `emit` returns and get the arguments themselves; they may
   block (`turtle.dig()`, `sleep`, …), which blocks the caller. An error they throw is thrown from `emit` (remaining
   listeners are skipped, as in Node).
-- **Listeners of other processes** (another program) get a structured clone of the arguments, made once per process
-  before any listener runs (an uncloneable value throws `DataCloneError` at the emitter). They run later, as a task of
+- **Listeners of other processes** (another program) get a structured clone of the arguments: one immutable value is
+  made before any listener runs and shared by those processes, each making its own objects from it (an uncloneable
+  value throws `DataCloneError` at the emitter). The clone is plain data, a
+  tree: a cycle cannot be cloned, a value reached twice arrives as two copies, `undefined` in an array as `null`. They run later, as a task of
   their own process; an error there fails that process instead of the caller.
 - `require('system/promises').emit(...)` does the same and returns a settled `Promise<boolean>`.
 - Java code queues native events on the computer (`queueEvent(record)`); there is no synchronous delivery from Java.
@@ -265,7 +281,7 @@ A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os
 | `hostname()` | the computer's label, or `computer-<id>` |
 | `uptime()` | seconds since the computer started (`system.clock()`) |
 | `platform()` | `'computercraft'` (as `process.platform`) |
-| `type()` / `release()` / `version()` | `'CC: Rhino'` / the mod version / the full host string (`system.getHost()`) |
+| `type()` / `release()` / `version()` | `'CC: Polyglot'` / the mod version / the full host string (`system.getHost()`) |
 | `arch()` | `'graaljs'` |
 | `EOL` | `'\n'` |
 | `homedir()` / `tmpdir()` | `HOME` or `/` / `TMPDIR` or `/tmp` |
@@ -274,7 +290,7 @@ A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os
 
 ## Timers: `setTimeout` & co. (Node style, #45)
 
-Like in Node these are **globals** (installed by the bios, `/rom/lib/internal/globals`), and also
+Like in Node these are **globals** (installed by init, `/rom/lib/internal/globals`), and also
 `require('timers')` / `require('node:timers')` (the same functions). ROM TypeScript in `/rom/lib/timers` on top of a
 native timer queue (`JSTimers` in the event loop, reached through the engine-internal `internal/loop` module).
 
@@ -323,7 +339,7 @@ are services.
 ## Node-style stdio: `process`, `console`, `util`, `readline` (#34)
 
 There are no `print`/`write` globals. Like Node, the globals are `require` (engine), `process` and `console`
-(installed by the bios); `require('process')` / `require('console')` return the same objects. All four modules are
+(installed by init, `/rom/os/init.ts`); `require('process')` / `require('console')` return the same objects. All four modules are
 TypeScript in the ROM (`/rom/lib`), ported from Node's JS sources, and resolve as "ROM core modules": before
 `require.paths`, also with a `node:` prefix (`require('node:readline')`). Things a computer does not have (memory
 usage, CPU usage, users, …) are absent rather than faked.
@@ -454,7 +470,8 @@ them has the handle's `id` as its first argument** (then the URL, as before), so
 `websocket_failure(id, url, reason)`, `websocket_closed(id, url, reason?, code?)`, `websocket_message(id, url,
 message, binary)`. `HttpResponseHandle` is a `ReadHandle` plus `getResponseCode()` → `HttpStatus`,
 `getResponseHeaders()`; `WebsocketHandle` (`id`, `send`, `receive(timeout?)` — matches by id —, `close`).
-`checkURL(url)` → `Result`, answered by `http_check(url, success, reason?)` (no id, unchanged).
+`checkURL(url)` → `true`, throws `ERR_INVALID_URL` for an invalid or blocked URL; answered by
+`http_check(url, success, reason?)` (no id, unchanged).
 
 **Aborting:** `HttpRequestHandle.abort()` cancels a pending request — the Netty work (connect, redirects, response) is
 closed, its slot in the request limiter is freed (a request still waiting in the queue never starts) and **no event is
@@ -542,40 +559,49 @@ through `IComputerAccess.attachDevice` / `detachDevice`. Events (`peripheral`, `
 
 ---
 
-## `turtle` — result object instead of `(bool, string)` tuple
+## `turtle` — outcomes of world actions (D9)
 
-All functions **block** (world interaction). "Can-fail" return → `{success: boolean, reason?: string}`.
+All functions **block** (world interaction); `turtle/promises` returns promises. An action has three outcomes (D9,
+19.3c): *nothing to do* is a value (`false`, `0`, `null`), *a failure in the world* throws an `Error` with a `code`
+and CC's message (the promise rejects with it), a programming error (bad arguments) throws as everywhere. The codes:
+`ERR_TURTLE_OBSTRUCTED` (Movement obstructed / failed, a block in the way of `place`), `ERR_TURTLE_NO_FUEL`,
+`ERR_TURTLE_WORLD_LIMIT` (too high / low, the loaded world, the world border), `ERR_TURTLE_PROTECTED`,
+`ERR_TURTLE_UNBREAKABLE`, `ERR_TURTLE_TOOL` (no tool, a tool or item that cannot do it), `ERR_TURTLE_NO_SPACE`,
+`ERR_TURTLE_NO_RECIPE`, `ERR_TURTLE_NOT_FUEL`, `ERR_TURTLE_UPGRADE`, `ERR_TURTLE_INTERRUPTED` (a dig over several
+ticks stopped: the turtle moved, the block or the tool changed), `ERR_TURTLE_BUSY` (more than 16 queued commands).
+Java declares the kind (`TurtleCommandResult.nothing` / `failure(code, message)`, `Outcome<T>`).
 
 | Function | Parameters | Return |
 |---|---|---|
-| `forward` / `back` / `up` / `down` | – | `{success, reason?}` |
-| `turnLeft` / `turnRight` | – | `{success, reason?}` |
+| `forward` / `back` / `up` / `down` | – | `true`; throws `OBSTRUCTED`, `NO_FUEL`, `WORLD_LIMIT`, `PROTECTED` |
+| `turnLeft` / `turnRight` | – | `true` |
 | `getFacing` | – | `{x, y, z}`: the world direction the turtle faces (north = `{x: 0, y: 0, z: -1}`; `Vector.from(…)`); needs a compass or a wireless modem equipped, else throws `ERR_NO_COMPASS` (#93) |
-| `dig` / `digUp` / `digDown` | `side?` | `{success, reason?}` |
-| `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `{success, reason?}` |
-| `drop` / `dropUp` / `dropDown` | `count?` | `{success, reason?}` |
-| `suck` / `suckUp` / `suckDown` | `count?` | `{success, reason?}` |
-| `attack` / `attackUp` / `attackDown` | `side?` | `{success, reason?}` |
+| `dig` / `digUp` / `digDown` | `side?`, `{ force? }` | `true`, `false` when there is no block (or a fluid); throws `TOOL`, `UNBREAKABLE`, `PROTECTED`, `INTERRUPTED`. Only breaks blocks (#81), over 3/4 of the ticks a player with the same tool would need (Efficiency counts, at least 1; config `turtle.dig_speed`), the block cracking meanwhile; fails (`INTERRUPTED`) when the block or the tool changes, stops when the program ends. `force`: only with the mechanical hand, breaks what a player could by hand, without drops when the item does not harvest it |
+| `use` / `useUp` / `useDown` | `side?`, `{ sneak?, ticks? }` | `true`, `false` when there is nothing to use or nothing happened; throws `TOOL` (no tool, an item to aim with, food / drink), `PROTECTED`. The tool's right click — till (hoe), path (shovel), strip (axe); was part of `dig` until #81. With the mechanical hand: a player's right click with the selected slot's item (entity, then the block in front or behind an empty space, then the air); `sneak` skips the block's own interaction, `ticks` (1–200, default per item: brush until the block is done, shield / spyglass / horn 1, else its use time) holds the item in use over real ticks; no aimed items (bows, crossbows, tridents, projectiles, item tag `cc_polyglot:turtle_hand_cannot_use`), no eating / drinking, no blocks of `cc_polyglot:turtle_hand_cannot_use` (#81) |
+| `place` / `placeUp` / `placeDown` | `{ text?, look? }` (`look`: place as if looking that way, any non-zero vector, like a player) | `true`, `false` for an empty slot or an item that did nothing; throws `OBSTRUCTED` (no room for the block), `PROTECTED` |
+| `drop` / `dropUp` / `dropDown` | `count?` (0–64) | the number of items dropped, `0` for an empty slot; throws `NO_SPACE` |
+| `suck` / `suckUp` / `suckDown` | `count?` (0–64) | the number of items taken, `0` when there are none; throws `NO_SPACE` |
+| `attack` / `attackUp` / `attackDown` | `side?` | `true`, `false` when there is nothing to attack; throws `TOOL`. `dig` / `attack` with the mechanical hand act with the selected slot's item (a block only when the item harvests it; the item's attack damage; it wears always) |
 | `detect` / `detectUp` / `detectDown` | – | `boolean` |
 | `compare` / `compareUp` / `compareDown` | – | `boolean` |
-| `inspect` / `inspectUp` / `inspectDown` | – | `{success: true, data: BlockDetail} \| {success: false, reason}` |
-| `select` | `slot` | `void` (or throws) |
+| `inspect` / `inspectUp` / `inspectDown` | – | `BlockDetail \| null` |
+| `select` | `slot` (1–16) | `void` |
 | `getSelectedSlot` | – | `number` |
 | `getItemCount` / `getItemSpace` | `slot?` | `number` |
 | `getItemDetail` | `slot?, detailed?` | `ItemBasicDetail \| null` (`ItemDetail \| null` with `detailed`) |
 | `compareTo` | `slot` | `boolean` |
-| `transferTo` | `slot, count?` | `{success, reason?}` |
-| `refuel` | `count?` | `{success, reason?}` |
+| `transferTo` | `slot, count?` | the number of items moved, `0` for an empty slot; throws `NO_SPACE` |
+| `refuel` | `count?` | `true`; throws `NOT_FUEL` (an empty slot, items that do not burn; `refuel(0)` only checks). Burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
 | `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
-| `equipLeft` / `equipRight` | – | `{success, reason?}` |
-| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so, #80; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
+| `equipLeft` / `equipRight` | – | `true`; throws `UPGRADE` |
+| `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
 | `transferEnergy` / `absorbEnergy` | `side?, amount?` | amount moved, capped by the charge / discharge rates |
 | `absorbUntil` / `transferUntil` (ROM, `turtle` + `turtle/promises`) | `side, amount` | loops the one-shot transfers (one tick apart) until `amount` moved or a transfer moves 0; returns the total |
 | `chargeToFull` / `drainEmpty` (ROM) | `side` | `absorbUntil(side, capacity − energy)` / `transferUntil(side, energy)` |
 | `getChargeRate` / `setChargeRate`, `getDischargeRate` / `setDischargeRate`, `getMaxChargeRate` / `getMaxDischargeRate` | – / `rate` | `number` / `void` |
 
-`if (turtle.forward())` is always truthy: test `.success`.
+Slots and counts are checked as declared constraints (`ERR_OUT_OF_RANGE`).
 
 ---
 
@@ -583,8 +609,9 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 
 | Function | Parameters | Return (new) | today |
 |---|---|---|---|
-| `exec` | `command` | `CommandResult` `{success: boolean, output: string[], affected: number \| null}` | 3 returns |
-| `execAsync` | `command` | `number` (taskId; `task_complete` carries the `CommandResult`) | same |
+| `exec` | `command` | `CommandOutput` `{stdout: string, stderr: string, affected: number}`; a failure throws `ERR_COMMAND_FAILED` with `command`, `stdout`, `stderr`, `status` (1), `affected` (#108) | 3 returns |
+| `spawn` (ROM) | `command` | `CommandProcess` (ChildProcess-like: `stdout` / `stderr` `'data'` + `'end'`, `'exit'` / `'close'` 0 or 1, `'error'` for `ERR_COMMANDS_DISABLED`) (#108) | – |
+| ~~`execAsync`~~ | | removed (#108): `commands/promises.exec` or `spawn` | taskId |
 | `list` | `...subcmd` | `string[]` | same |
 | `getDimension` | – | `string` | same |
 | `getBlockPosition` | – | `{x, y, z}` | was 3 returns |
@@ -594,13 +621,28 @@ All functions **block** (world interaction). "Can-fail" return → `{success: bo
 
 ---
 
-## `pocket` — result object
+## `pocket`
 
 | Function | Parameters | Return |
 |---|---|---|
-| `equipBack` | – | `{success: boolean, reason?: string}` |
-| `unequipBack` | – | `{success: boolean, reason?: string}` |
+| `equipBack` | – | `true`; throws `ERR_POCKET_NO_PLAYER` (no player holds it) or `ERR_POCKET_UPGRADE` (no upgrade to equip) |
+| `unequipBack` | – | `boolean` (`false`: nothing to unequip); throws `ERR_POCKET_NO_PLAYER` |
 | `getFacing` | – | `PocketFacing` `{x, y, z, yaw, pitch}`: the holder's nearest cardinal direction as a vector plus Minecraft's yaw / pitch in degrees (0 = south, 90 = west; pitch -90 = up); on a lectern, the reader's view. Needs a compass or a wireless modem on the back, else throws `ERR_NO_COMPASS` (#93) |
+
+### Generic storages: `inventory`, `fluid_storage`, `energy_storage` (#81)
+
+On NeoForge and Fabric alike (Fabric through the Transfer API and Tech Reborn Energy); fluids in mB, energy in FE /
+TR-E (1 : 1). A computer moves things only between devices; it holds nothing itself.
+
+| Type | Methods |
+|---|---|
+| `inventory` | `size`, `list`, `getItemDetail`, `getItemLimit`, `pushItems`, `pullItems` (unchanged) |
+| `fluid_storage` | `tanks()` (non-empty, keyed by tank), `getTanks()` → `{ name: string \| null, amount, capacity }[]`, `getCapacity()`, `getFluidLimits(fluid?)` → `{ fluid, canInsert, canExtract, maxInsert, maxExtract }`, `pushFluid` / `pullFluid` (any mB) |
+| `energy_storage` | `getEnergy`, `getEnergyCapacity`, `getEnergyLimits()` → `{ canInsert, canExtract, maxInsert, maxExtract }`, `pushEnergy(to, limit?)` / `pullEnergy(from, limit?)` → amount moved |
+
+`can*` is the storage's own flag (NeoForge's fluid handlers have none: always `true`); `max*` is what one transfer
+would move now (a simulated transfer). Transfers throw when the other device does not exist or is not a storage of
+that kind, or the limit is not positive.
 
 ### `compass` peripheral (#93)
 
@@ -612,11 +654,38 @@ it is the `compass` peripheral:
 |---|---|---|
 | `getTarget` | – | `DirectionVector \| null`: where the needle points, length 1, never a position or distance. Compass → world spawn and recovery compass → last death point, horizontal (`y` = 0); lodestone compass → straight at the lodestone (3D). `null` where the needle spins (no spawn in this dimension, target in another dimension, lodestone destroyed — the compass then forgets it, as in an inventory) |
 
+### `turtle_equipment` peripheral (#81, #86)
+
+An item that holds items, fluids or energy (also from a stack: the turtle takes one; never when tagged
+`cc_polyglot:turtle_equipment_excluded`, as the buckets are), equipped on a turtle's side with
+`turtle.equipLeft()` / `equipRight()`, by the upgrade slots or by crafting. The upgrade keeps the whole item, so it
+comes back with what it holds. The device's primary type is `turtle_equipment`; its additional types are what the
+item holds, and it has those generic types' methods (`inventory`, `fluid_storage`, `energy_storage`: transfers with
+other devices by name; "push" out of the item, "pull" into it), plus the turtle's own:
+
+| Function | Type | Parameters | Return |
+|---|---|---|---|
+| `pushItemsToTurtle` | `inventory` | `fromSlot, limit?, toSlot?` | items moved item → turtle, `0` when none (D9: nothing to do is a value) |
+| `pullItemsFromTurtle` | `inventory` | `fromSlot? = selected, limit?, toSlot?` | items moved turtle → item, `0` when none |
+| `pushEnergyToTurtle` | `energy_storage` | `limit?` | energy moved item → turtle, `0` when the turtle needs none |
+| `pullEnergyFromTurtle` | `energy_storage` | `limit?` | energy moved turtle → item, `0` when the turtle needs none |
+| `pump` / `pumpUp` / `pumpDown` | `fluid_storage` | `limit?` | mB taken from a fluid storage, or a source block (whole buckets only), `0` when none; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` |
+| `pour` / `pourUp` / `pourDown` | `fluid_storage` | `limit?` | mB put into a fluid storage, or placed as a source block (whole buckets), `0` when the item is empty; throws `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` |
+| `fill` / `drain` | `fluid_storage` | `slot? = selected, limit?` | mB moved item → slot / slot → item (one item of a stack; the result back into the slot or the inventory), `0` for an empty slot; throws when the slot's item is no fluid container or out of range |
+| `refuel` | `fluid_storage` | `limit?` | mB burnt as energy (a fluid is fuel when its bucket is: 1000 mB = one bucket's burn time), at most what the turtle has room for; throws `ERR_TURTLE_NOT_FUEL` |
+
+Energy moves only when a program asks (no charging on its own). Slots count from 1; a slot out of range throws, as
+with any `inventory`. Amounts in mB (Fabric's droplets are converted, 81 per mB). The mod's fluid tank
+(`cc_polyglot:tank`: 8000 mB of one fluid, the item component `cc_polyglot:tank_contents`) is a fluid container for
+other mods through NeoForge's `IFluidHandlerItem` / Fabric's `FluidStorage.ITEM`. Placed, it is a block with the
+same contents (kept when broken and placed again) and a plain `fluid_storage` device (`IFluidHandler` /
+`FluidStorage.SIDED` on every side).
+
 ---
 
-## `http` handles, peripherals — tuples and booleans → records / `Result` (#12)
+## `http` handles, peripherals — tuples and booleans → records, outcomes (#12, D9)
 
-Everything a script can call has a precise generated type (`common/build/tsTypes`, checked by `tsc` on every
+Everything a script can call has a precise generated type (`common/build/types/js`, checked by `tsc` on every
 build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
 
 | Function | Return (new) | was |
@@ -630,9 +699,9 @@ build); the tsdoclet fails the build on an `unknown` it cannot justify. Shapes:
 | `peripheral.hasType` / `getMethods` | `boolean \| null` / `string[] \| null` | `unknown` |
 | `printer.getCursorPos()` / `setCursorPos(pos)` | `{x, y}` **0-based** like `term` | `[x, y]` 1-based / `(x, y)` |
 | `printer.getPageSize()` | `{width, height}` | `[width, height]` |
-| `printer.newPage()` / `endPage()` | `Result` (`"No ink"`, `"No paper"`, `"Output tray is full"`) | `boolean` |
-| `speaker.playNote/playSound/playAudio` | `Result` (`"Too many notes"`, `"Another sound is already playing"`, `"Cannot play music discs"`, `"Audio buffer is full"`) | `boolean` |
-| `command.runCommand()` (command block) | `Result` (`"Command failed"`) | `boolean` |
+| `printer.newPage()` / `endPage()` | `true`; throws `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER`, `ERR_PRINTER_FULL` (output tray), `ERR_PRINTER_NO_PAGE` (also every page method without a page) | `boolean` |
+| `speaker.playNote/playSound/playAudio` | `boolean`: `false` for too many notes this tick, another sound playing, a full audio buffer; a music disc throws `ERR_INVALID_ARG_VALUE` | `boolean` |
+| `command.runCommand()` (command block) | `true`; throws `ERR_COMMAND_FAILED` | `boolean` |
 | inventory `list()` / `getItemDetail(slot)` | `Record<number, ItemBasicDetail>` / `ItemDetail \| null` | `Record<string, unknown>` |
 | fluid `tanks()` | `Record<number, FluidBasicDetail>` | `Record<string, unknown>` |
 | `system.time()` | `number` | `Object` |
@@ -652,18 +721,18 @@ calling process; `async` / `await` is native.
 | Style | How | Use when |
 |---|---|---|
 | **Blocking** (default) | `require('turtle').dig()` returns the result; the calling process waits | Straight-line programs; concurrency through child processes |
-| **Promises** | `require('turtle/promises').dig()` returns `Promise<Result>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
+| **Promises** | `require('turtle/promises').dig()` returns `Promise<boolean>` immediately | Starting several operations at once (`Promise.all`), composing with promise-based libraries |
 | **Async functions** | `async`/`await`, or plain JS `require('async').run(function* () { var r = yield p; })` | Sequential code over promises |
 
 - **`<module>/promises`** is generated by the engine for every native module (`internal/turtle/promises`, …) and
   passed on by the ROM wrapper (`turtle/promises`, `fs/promises`, `system/promises`, …): same
   function names, each returning a `Promise` of what the blocking form returns.
   Functions that never block return an already-settled promise; failures reject with the same `Error` the blocking
-  form would throw (including properties like fs `code`). Node-style pairs collapse as in Node's `fs/promises`:
-  `fooSync` + callback `foo` → promise-returning `foo` (`fsP.readFile(path)`). Objects returned through a
-  `/promises` module get promise-returning methods too. Each has its own generated `.d.ts` (`TurtleAPIPromises`, …),
-  and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`, …), which the promise
-  modules' return types use. A pending operation runs as a task of the process's loop.
+  form would throw (including properties like fs `code`). `internal/fs` defines `readFile` once (blocking), so
+  `fsP.readFile(path)` is its promise form; the ROM's `fs` adds Node's `readFileSync` and callback forms. Objects
+  returned through a `/promises` module get promise-returning methods too. Each has its own generated `.d.ts`
+  (`TurtleAPIPromises`, …), and so does every object type (`HttpResponseHandlePromises`, `TransferredFilePromises`,
+  …), which the promise modules' return types use. A pending operation runs as a task of the process's loop.
 - **`require('async')`**: `run(genFn, ...args)` runs a generator function as an async function — `yield promise`
   awaits it (rejections are thrown at the `yield`). Returns a `Promise` of the return value.
 - **Blocking works everywhere**: in callbacks, `async` functions and promise reactions. While a process is blocked it
@@ -679,12 +748,12 @@ var turtleP = require('turtle/promises');
 var async = require('async');
 
 // Promise style: start two moves at once, continue when both are done.
-Promise.all([turtleP.dig(), turtleP.digUp()]).then(function (r) { console.log(r[0].success && r[1].success); });
+Promise.all([turtleP.dig(), turtleP.digUp()]).then(function (r) { console.log(r[0] && r[1]); });
 
 // Generator style: a promise of the result.
 var mined = async.run(function* () {
     var n = 0;
-    while ((yield turtleP.dig()).success) n++;
+    while (yield turtleP.dig()) n++;
     return n;
 });
 ```
@@ -694,7 +763,7 @@ import turtleP from "turtle/promises";
 
 async function mine(): Promise<number> {
     let n = 0;
-    while ((await turtleP.dig()).success) n++;
+    while (await turtleP.dig()) n++;
     return n;
 }
 ```
@@ -710,14 +779,14 @@ async function mine(): Promise<number> {
 3. **`http`:** the low-level native module is `internal/http`; programs use the web-standard `fetch` / `WebSocket`
    (Phase 17).
 4. **Tuples → objects everywhere:** `getCursorPos`→`{x,y}`, `getBlockPosition`→`{x,y,z}`,
-   turtle/pocket→`{success, reason}`.
+   turtle/pocket: *nothing to do* is a value, a failure throws with a `code` (D9).
 5. **`term` coordinates 0-based** (JS-idiomatic, diverging from CC).
 6. **No native `term`:** TTYs, a terminal emulator and the ROM `Term` over ANSI (#50).
 7. **Devices by id** and `/dev` instead of sides (#61); **processes** with pids and signals (#60).
 
 ## Decisions
 
-- **(a)** turtle/pocket result as **`{success, reason}`** ✅ (tuple `[ok, reason]` rejected)
+- **(a)** turtle/pocket result as **`{success, reason}`** ✅ (tuple `[ok, reason]` rejected); replaced by D9 in 19.3c (a value, or an error with a `code`)
 - **(b)** `term` coordinates **0-based** ✅
 - **(c)** path helpers in a **dedicated `path` module** ✅
 - **(d)** computer control named **`system`** ✅ (`process` is Node's process object, see #34)
@@ -730,7 +799,7 @@ async function mine(): Promise<number> {
 - **(j)** every native module is internal with a ROM wrapper; public module names mean what they mean in Node
   (`events`, `os`, `http`) ✅ (Phase 17, M1)
 - **(k)** program metadata (`usage`) only for programs exporting `main` ✅
-- **(l)** CC: Rhino runs next to CC: Tweaked: mod id `cc_rhino`, Java `dev.averagewebdev.ccrhino`, no shared state;
+- **(l)** CC: Polyglot runs next to CC: Tweaked: mod id `cc_polyglot`, Java `dev.averagewebdev.ccpolyglot`, no shared state;
   only the compatibility layer (#33) uses `dan200.computercraft.api` ✅ (Phase 17, M11)
 
 ---
@@ -780,7 +849,7 @@ Implemented (#68):
 
 ### Web-standard globals (M2)
 
-Installed by the bios like `console` (and pinned by `GraalJSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
+Installed by init like `console` (and pinned by `GraalJSSandboxTest.INIT_GLOBALS`), implemented in ROM TypeScript
 (`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
 replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lib/internal/globals`).
 There is no Node `Buffer`: bytes are `Uint8Array`s.
@@ -894,7 +963,7 @@ network reports the cable path's length), so GPS ignores answers that came over 
   distances). Hosts are the service `gps-host` (unit `/rom/services/gps-host.json`, not enabled by default; program
   `/rom/os/sbin/gps-host`, position from the config key `gps.position`).
 - **`/rom/os/sbin/`** holds the programs of services (not on `PATH`): `gps-host`, `rednet-repeat`. ROM data files
-  (`.json`, the units) are copied next to the compiled `.js` (`"ccRhino": { "copyJson": true }` in the ROM's tsconfig).
+  (`.json`, the units) are copied next to the compiled `.js` (`"ccPolyglot": { "copyJson": true }` in the ROM's tsconfig).
 
 ### Audio (M9)
 
@@ -924,7 +993,7 @@ Implemented (`src/ts/types/audio.d.ts`):
   the other plays. Ctrl+Z (SIGTSTP) does not stop the speakers: they play their buffer out and go silent, and the sound
   goes on from the next chunk after `fg`; `paused` stays false.
 - **`audio`** module (`audio/promises` too): `speakers(spec?)` (ids), `playNote(instrument, { pitch = 12, volume = 1,
-  speakers })`, `playSound(name, { pitch, volume, speakers })` → `Result` (the first failure of the speakers, all
+  speakers })`, `playSound(name, { pitch, volume, speakers })` → `boolean` (whether every speaker played, all
   called in the same tick), `stop({ speakers })`; `Audio`, `MediaError`. Throws `ERR_NO_SPEAKER` for no / a wrong speaker.
 - **`audio/dfpwm`**: `Encoder` (`encode(Int8Array)` — samples that do not fill a byte wait for the next call —,
   `flush()`), `Decoder` (`decode(Uint8Array)` → `Int8Array`), one-shot `encode` / `decode`, `SAMPLE_RATE`.

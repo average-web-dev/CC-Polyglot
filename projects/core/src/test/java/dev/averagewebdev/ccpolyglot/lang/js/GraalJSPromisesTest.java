@@ -1,0 +1,346 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.lang.js;
+
+import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Issue #35 — the async model: every native module has a {@code <module>/promises} flavour whose operations run as
+ * tasks of the process's loop, and {@code async.run} drives generators as async functions.
+ */
+class GraalJSPromisesTest {
+    /** Runs main-thread tasks immediately and hands back incrementing task ids (see {@code GraalJSBlockingAPITest}). */
+    private static final class ImmediateContext implements IContext {
+        long lastTaskId = 0;
+
+        @Override
+        public long issueMainThreadTask(ScriptTask task) throws ScriptException {
+            task.execute();
+            return ++lastTaskId;
+        }
+    }
+
+    /** A handle returned by {@link WaitAPI#open()}. */
+    public static final class Handle {
+        @ScriptFunction
+        public final MethodResult await(long id) {
+            return TaskCompletion.await(id);
+        }
+    }
+
+    /** The {@code w} module: methods with known blocking behaviour, generated from {@code @ScriptFunction}s. */
+    public static final class WaitAPI implements IComputerAPI {
+        int calls = 0;
+
+        @Override
+        public String[] getNames() {
+            return new String[]{ "w" };
+        }
+
+        /** Blocks until {@code task_complete} for {@code id}. */
+        @ScriptFunction
+        public final MethodResult await(long id) {
+            calls++;
+            return TaskCompletion.await(id);
+        }
+
+        /** Runs on the main thread, i.e. blocks until its own task completes. */
+        @ScriptFunction(mainThread = true)
+        public final String main() {
+            calls++;
+            return "main";
+        }
+
+        /** Never blocks. */
+        @ScriptFunction
+        public final int value() {
+            return 42;
+        }
+
+        @ScriptFunction
+        public final void fail() throws ScriptException {
+            throw new ScriptException("ENOENT: no such file", Map.of("code", "ENOENT"));
+        }
+
+        /** Fails once the {@code go} event arrives. */
+        @ScriptFunction
+        public final MethodResult failLater() {
+            return MethodResult.pullEvent("go", event -> {
+                throw new ScriptException("EIO: later", Map.of("code", "EIO"));
+            });
+        }
+
+        @ScriptFunction
+        public final String readSync(String path) {
+            return "read " + path;
+        }
+
+        @ScriptFunction
+        public final Handle open() {
+            return new Handle();
+        }
+
+        /** May block (returns a MethodResult), but returns immediately. */
+        @ScriptFunction
+        public final MethodResult quick(int value) {
+            calls++;
+            return MethodResult.of(value);
+        }
+
+        /** A dynamic object: {@code slow} may block, {@code fast} is declared non-yielding. */
+        @ScriptFunction
+        public final IDynamicObject dynamic() {
+            return new IDynamicObject() {
+                @Override
+                public String[] getMethodNames() {
+                    return new String[]{ "slow", "fast" };
+                }
+
+                @Override
+                public MethodResult callMethod(IContext context, int method, IArguments arguments) {
+                    calls++;
+                    return MethodResult.of(method == 0 ? "slow" : "fast");
+                }
+
+                @Override
+                public boolean isNonYielding(int method) {
+                    return method == 1;
+                }
+            };
+        }
+
+        /** Functions of unknown kind (treated as blocking) and declared non-yielding. */
+        @ScriptFunction
+        public final Map<String, IFunction> functions() {
+            return Map.of(
+                "unknown", args -> {
+                    calls++;
+                    return MethodResult.of("unknown");
+                },
+                "known", IFunction.nonYielding(args -> MethodResult.of("known"))
+            );
+        }
+    }
+
+    private final ImmediateContext context = new ImmediateContext();
+    private final WaitAPI api = new WaitAPI();
+    private final GraalJSMachineBuilder.Recorder rec = new GraalJSMachineBuilder.Recorder();
+    private @Nullable IMachine machine;
+
+    private IMachine boot(String init) throws IOException {
+        var machine = this.machine = new GraalJSMachineBuilder()
+            .context(context)
+            .api(api)
+            .api(rec, rec.methods())
+            .init("""
+                var w = require('w');
+                var wp = require('w/promises');
+                var async = require('internal/async');
+                var events = require('internal/events');
+                var probe = require('probe');
+                function record(v) { probe.record(v); }
+                """ + init)
+            .build();
+        assertOk(machine.handleEvent(null, null));
+        return machine;
+    }
+
+    @AfterEach
+    void close() {
+        if (machine != null) machine.close();
+    }
+
+    private static void assertOk(MachineResult result) {
+        assertFalse(result.isError(), () -> "machine failed: " + result.getMessage());
+    }
+
+    private MachineResult complete(long id, boolean ok, Object value) {
+        assertNotNull(machine);
+        return machine.handleEvent("task_complete", new Object[]{ id, ok, value });
+    }
+
+    // ------------------------------------------------------------------ promise jobs
+
+    @Test
+    void promise_jobs_run_after_the_current_code() throws Exception {
+        boot("""
+            Promise.resolve(1).then(function (v) { record('then ' + v); return v + 1; })
+                .then(function (v) { record('then ' + v); });
+            record('sync');
+            """);
+        assertEquals(List.of("sync", "then 1", "then 2"), rec.values);
+    }
+
+    @Test
+    void promise_jobs_and_queue_microtask_share_one_fifo_queue() throws Exception {
+        boot("""
+            events.queueMicrotask(function () { record('task 1'); });
+            Promise.resolve().then(function () { record('job 1'); });
+            events.queueMicrotask(function () { record('task 2'); });
+            Promise.resolve().then(function () { record('job 2'); });
+            """);
+        assertEquals(List.of("task 1", "job 1", "task 2", "job 2"), rec.values);
+    }
+
+    @Test
+    void rejections_reach_catch() throws Exception {
+        boot("""
+            Promise.reject(new Error('nope'))['catch'](function (e) { record(e.message); });
+            new Promise(function () { throw new TypeError('bad'); })['catch'](function (e) { record(e.name); });
+            """);
+        assertEquals(List.of("nope", "TypeError"), rec.values);
+    }
+
+    // ------------------------------------------------------------------ /promises modules
+
+    @Test
+    void promises_module_settles_when_the_operation_completes() throws Exception {
+        boot("""
+            var p = wp.await(7);
+            record(p instanceof Promise);
+            p.then(function (v) { record('done ' + v); });
+            record('after');
+            """);
+        assertEquals(List.of(true, "after"), rec.values, "the caller keeps running");
+        assertOk(complete(7, true, "v"));
+        assertEquals(List.of(true, "after", "done v"), rec.values);
+    }
+
+    @Test
+    void non_blocking_methods_return_settled_promises() throws Exception {
+        boot("""
+            wp.value().then(function (v) { record(v); });
+            wp.fail().then(null, function (e) { record(e instanceof Error); record(e.message); record(e.code); });
+            """);
+        assertEquals(List.of(42L, true, "ENOENT: no such file", "ENOENT"), rec.values);
+    }
+
+    @Test
+    void failures_reject_with_the_error_the_blocking_form_throws() throws Exception {
+        boot("""
+            wp.await(7).then(null, function (e) { record('task ' + e.message); });
+            wp.failLater().then(null, function (e) { record('later ' + e.message + ' ' + e.code); });
+            events.on('go', function () {
+                try { w.failLater(); } catch (e) { record('blocking ' + e.message + ' ' + e.code); }
+            });
+            """);
+        assertOk(complete(7, false, "boom"));
+        assertNotNull(machine);
+        assertOk(machine.handleEvent("go", new Object[0]));
+        assertOk(machine.handleEvent("go", new Object[0]));
+        // The order of the blocking call's catch and the rejection's reaction is the event loop's: compare the set.
+        assertEquals(Set.of("task boom", "later EIO: later EIO", "blocking EIO: later EIO"), Set.copyOf(rec.values));
+        assertEquals("task boom", rec.values.getFirst());
+    }
+
+    @Test
+    void main_thread_methods_return_promises() throws Exception {
+        boot("wp.main().then(record);");
+        assertEquals(List.of(), rec.values);
+        assertOk(complete(context.lastTaskId, true, "main"));
+        assertEquals(List.of("main"), rec.values);
+    }
+
+    @Test
+    void names_are_kept_as_declared() throws Exception {
+        boot("""
+            record(typeof wp.read);
+            wp.readSync('/a').then(record);
+            """);
+        assertEquals(List.of("undefined", "read /a"), rec.values);
+    }
+
+    @Test
+    void objects_from_promise_calls_have_promise_methods() throws Exception {
+        boot("""
+            record(typeof w.open().await);
+            wp.open().then(function (h) {
+                var p = h.await(3);
+                record(p instanceof Promise);
+                p.then(record);
+            });
+            """);
+        assertOk(complete(3, true, "handle"));
+        assertEquals(List.of("function", true, "handle"), rec.values);
+    }
+
+    @Test
+    void promise_all_runs_operations_concurrently() throws Exception {
+        boot("""
+            Promise.all([wp.await(1), wp.await(2)]).then(function (vs) { record(vs.join(',')); });
+            record('started');
+            """);
+        assertEquals(2, api.calls, "both operations started before either completed");
+        assertOk(complete(2, true, "b"));
+        assertEquals(List.of("started"), rec.values);
+        assertOk(complete(1, true, "a"));
+        assertEquals(List.of("started", "a,b"), rec.values);
+    }
+
+    // ------------------------------------------------------------------ async.run / async.unwrap
+
+    @Test
+    void run_awaits_yielded_promises() throws Exception {
+        boot("""
+            async.run(function* (x) {
+                var a = yield wp.await(1);
+                var b = yield 'plain';
+                try { yield wp.await(2); } catch (e) { record('caught ' + e.message); }
+                return x + a + b;
+            }, 'x').then(record);
+            """);
+        assertOk(complete(1, true, "a"));
+        assertOk(complete(2, false, "boom"));
+        assertEquals(List.of("caught boom", "xaplain"), rec.values);
+    }
+
+    // ------------------------------------------------------------------ blocking inside async code
+
+    @Test
+    void methods_that_may_block_but_return_immediately_work_everywhere_outside_async_code() throws Exception {
+        boot("""
+            var total = 0;
+            function add(n) { if (n > 0) { total += w.quick(n); add(n - 1); } }
+            for (var i = 0; i < 200; i++) total += w.quick(1);
+            add(20);
+            try { total += w.quick(1); throw new Error('x'); } catch (e) { total += w.quick(1); }
+            var fns = [function () { return w.quick(2); }, function () { return w.quick(3); }];
+            for (var j = 0; j < fns.length; j++) total += fns[j]();
+            record(total);
+            record(w.await(1));
+            record(total + w.quick(1));
+            """);
+        assertOk(complete(1, true, "a"));
+        assertEquals(List.of(417L, "a", 418L), rec.values);
+    }
+
+    @Test
+    void blocking_calls_outside_async_code_are_unchanged() throws Exception {
+        boot("""
+            function* gen() { yield w.value(); }
+            for (var v of gen()) record(v);
+            record(w.await(1));
+            """);
+        assertOk(complete(1, true, "a"));
+        assertEquals(List.of(42L, "a"), rec.values);
+    }
+
+    // ------------------------------------------------------------------ unhandled rejections
+
+    // ------------------------------------------------------------------ threads
+
+}

@@ -20,12 +20,13 @@ import { resolve } from '/rom/lib/resolve';
 import { Editor, type FileIO } from '/rom/lib/internal/vi/editor';
 import { View } from '/rom/lib/internal/vi/view';
 import { defineCommand } from 'util';
+import { suspend } from '/rom/lib/internal/program';
 
 /** vi's command line (vim's too). */
 export const VI_DEFINITION = {
     name: 'vi',
     description: 'A modal text editor like vi / vim: Normal mode moves and changes text, Insert mode (i, a, o) types '
-        + 'it, `:` runs commands (:w, :q, :wq, :q!, :help).',
+        + 'it, `:` runs commands (:w, :q, :wq, :q!; `man vi` lists them).',
     positionals: [{ name: 'file', description: 'Without one: a new buffer (:w name writes it)' }],
     examples: ['vi startup.js'],
 } as const;
@@ -40,8 +41,15 @@ export function main(argv: string[], cwd: string): void {
             return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
         },
         write: (path, text) => { fs.writeFileSync(resolve(cwd, path), text); },
+        list: (path) => {
+            let dir = resolve(cwd, path);
+            if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+            return fs.readdirSync(dir, { withFileTypes: true })
+                .map((entry) => (entry.isDirectory() ? entry.name + '/' : entry.name));
+        },
     };
     let editor = new Editor(io, args[0]);
+    editor.modulePaths = require.paths;
     let term = new Term();
     let view = new View(term, editor);
     let stdin = process.stdin;
@@ -51,6 +59,10 @@ export function main(argv: string[], cwd: string): void {
     let update = (change: () => void): void => {
         change();
         if (editor.quit) process.exit();
+        if (editor.suspend) {
+            editor.suspend = false;
+            suspend();
+        }
         view.draw();
     };
 

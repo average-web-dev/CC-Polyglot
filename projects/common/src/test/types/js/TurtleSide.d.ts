@@ -1,0 +1,1 @@
+type TurtleSide = "left" | "right";

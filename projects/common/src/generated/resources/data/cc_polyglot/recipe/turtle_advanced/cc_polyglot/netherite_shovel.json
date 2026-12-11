@@ -1,0 +1,17 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:turtle_advanced",
+  "key": {"#": {"item": "minecraft:netherite_shovel"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
+  "pattern": ["#T"],
+  "result": {
+    "components": {
+      "cc_polyglot:right_turtle_upgrade": {
+        "id": "cc_polyglot:netherite_shovel",
+        "item": {"count": 1, "id": "minecraft:netherite_shovel"}
+      }
+    },
+    "count": 1,
+    "id": "cc_polyglot:turtle_advanced"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "cc_polyglot:transform_shaped",
+  "category": "redstone",
+  "function": [{"type": "cc_polyglot:copy_components", "from": {"item": "cc_polyglot:turtle_normal"}}],
+  "key": {
+    "#": {"tag": "c:ingots/gold"},
+    "B": {"tag": "c:storage_blocks/gold"},
+    "C": {"item": "cc_polyglot:turtle_normal"}
+  },
+  "pattern": ["###", "#C#", " B "],
+  "result": {"count": 1, "id": "cc_polyglot:turtle_advanced"}
+}

@@ -29,18 +29,18 @@
         {pos: [8, 0, 0], state: "minecraft:polished_andesite"},
         {pos: [8, 0, 1], state: "minecraft:polished_andesite"},
         {pos: [8, 0, 2], state: "minecraft:polished_andesite"},
-        {pos: [0, 1, 1], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 4, Label: "net_test.repeater.a", On: 1b, id: "cc_rhino:computer_advanced"}},
-        {pos: [1, 1, 1], state: "cc_rhino:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_rhino:wired_modem_full"}},
-        {pos: [2, 1, 1], state: "cc_rhino:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_rhino:wired_modem_full"}},
-        {pos: [3, 1, 1], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 6, Label: "net_test.repeater.r", On: 1b, id: "cc_rhino:computer_advanced"}},
-        {pos: [4, 1, 1], state: "cc_rhino:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_rhino:wired_modem_full"}},
-        {pos: [5, 1, 1], state: "cc_rhino:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_rhino:wired_modem_full"}},
-        {pos: [6, 1, 1], state: "cc_rhino:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 5, Label: "net_test.repeater.b", On: 1b, id: "cc_rhino:computer_advanced"}}
+        {pos: [0, 1, 1], state: "cc_polyglot:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 4, Label: "net_test.repeater.a", On: 1b, id: "cc_polyglot:computer_advanced"}},
+        {pos: [1, 1, 1], state: "cc_polyglot:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_polyglot:wired_modem_full"}},
+        {pos: [2, 1, 1], state: "cc_polyglot:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_polyglot:wired_modem_full"}},
+        {pos: [3, 1, 1], state: "cc_polyglot:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 6, Label: "net_test.repeater.r", On: 1b, id: "cc_polyglot:computer_advanced"}},
+        {pos: [4, 1, 1], state: "cc_polyglot:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_polyglot:wired_modem_full"}},
+        {pos: [5, 1, 1], state: "cc_polyglot:wired_modem_full{modem:false,peripheral:true}", nbt: {PeripheralAccess: 1b, id: "cc_polyglot:wired_modem_full"}},
+        {pos: [6, 1, 1], state: "cc_polyglot:computer_advanced{facing:north,state:on}", nbt: {ComputerId: 5, Label: "net_test.repeater.b", On: 1b, id: "cc_polyglot:computer_advanced"}}
     ],
     entities: [],
     palette: [
         "minecraft:polished_andesite",
-        "cc_rhino:computer_advanced{facing:north,state:on}",
-        "cc_rhino:wired_modem_full{modem:false,peripheral:true}"
+        "cc_polyglot:computer_advanced{facing:north,state:on}",
+        "cc_polyglot:wired_modem_full{modem:false,peripheral:true}"
     ]
 }

@@ -31,10 +31,16 @@
 //   fire monitor_touch.
 
 import { TTY, CSI } from '/rom/lib/tty';
-import { decodeFirst, hasSgrMouse, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton } from '/rom/lib/internal/keys';
+import {
+    decodeFirst, hasSgrMouse, incompleteAt, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton,
+    SEQUENCE_TIMEOUT_TICKS,
+} from '/rom/lib/internal/keys';
+import { PipeReadStream } from '/rom/lib/internal/stream';
+import native from 'internal/system';
 import { Color } from '/rom/lib/color';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateString } from '/rom/lib/internal/validators';
+import { batched, registerOutput } from '/rom/lib/internal/term_output';
 
 /** The physical keys (`event.code`), and the constants for readInput()'s results. */
 export { Key, InputType, MouseAction, MouseButton };
@@ -74,6 +80,7 @@ export class Term {
         this.#tty = tty;
         this.#input = (tty?.stdin ?? process.stdin) as TtyStdin;
         this.#output = tty?.stdout ?? process.stdout;
+        registerOutput(this, this.#output);
     }
 
     /** The TTY this Term draws on, if it was given one. */
@@ -274,23 +281,25 @@ export class Term {
         let column = Math.max(width / 8, longest + 1);
         let columns = Math.max(1, Math.floor(width / column));
         let saved = this.#fg;
-        try {
-            for (let group of groups) {
-                if (typeof group === 'number') {
-                    this.#fg = group;
-                    continue;
-                }
-                for (let start = 0; start < group.length; start += columns) {
-                    let line = '';
-                    for (let i = 0; i < columns && start + i < group.length; i++) {
-                        line = line.padEnd(Math.floor(i * column), ' ') + group[start + i];
+        batched(this, () => {
+            try {
+                for (let group of groups) {
+                    if (typeof group === 'number') {
+                        this.#fg = group;
+                        continue;
                     }
-                    this.write(line + '\n');
+                    for (let start = 0; start < group.length; start += columns) {
+                        let line = '';
+                        for (let i = 0; i < columns && start + i < group.length; i++) {
+                            line = line.padEnd(Math.floor(i * column), ' ') + group[start + i];
+                        }
+                        this.write(line + '\n');
+                    }
                 }
+            } finally {
+                this.#fg = saved;
             }
-        } finally {
-            this.#fg = saved;
-        }
+        });
     }
 
     /**
@@ -348,6 +357,29 @@ export class Term {
     }
 
     /**
+     * When keys may arrive in pieces (not on a device's TTY, see InputDecoder), wait for the rest of a sequence the
+     * buffered input starts with: a paste until its end, any other one until nothing came for SEQUENCE_TIMEOUT_TICKS.
+     */
+    #completeSequence(): void {
+        let input = this.#input as unknown;
+        if (!(input instanceof PipeReadStream) || !input.mayArriveSplit()) return;
+        let waited = false;
+        for (let kind = incompleteAt(this.#text, 0); kind !== undefined; kind = incompleteAt(this.#text, 0)) {
+            let more = kind === 'paste' ? input.readRawSync() : input.tryReadRawSync();
+            if (more === undefined) return;
+            if (more !== '') {
+                this.#text += more;
+                waited = false;
+            } else if (waited) {
+                return;
+            } else {
+                native.sleep(SEQUENCE_TIMEOUT_TICKS);
+                waited = true;
+            }
+        }
+    }
+
+    /**
      * Drop the mouse reports, key releases and paste brackets from the buffered input, keys as text (for the readers
      * of text).
      */
@@ -366,6 +398,7 @@ export class Term {
         while (this.#text.length === 0) {
             if (!this.#fill()) return undefined;
         }
+        this.#completeSequence();
         let mousePixels = hasSgrMouse(this.#text) && this.#input.isMousePixels();
         let [input, length] = decodeFirst(this.#text, { mousePixels })!;
         this.#text = this.#text.slice(length);

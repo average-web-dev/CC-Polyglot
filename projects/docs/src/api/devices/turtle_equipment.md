@@ -1,0 +1,164 @@
+---
+module: devices/turtle_equipment
+group: Device types
+---
+
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# turtle_equipment
+
+An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
+equipped on a turtle. Its other types say what it holds (`inventory`, `fluid_storage`, `energy_storage`); it has their
+functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
+moves out of the equipped item, pulling into it. Transfers start from the equipped item only: another device cannot
+name it yet.
+
+The item keeps what it holds when it is unequipped and when the turtle is broken. Any item that holds something can be
+equipped, also from a stack (the turtle takes one item, with what it holds); a data pack excludes items with the item
+tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+
+### Items: a shulker box
+27 slots, counted from 1, as in the turtle. Items move between the box and the turtle's slots (by default the
+selected one); a shulker box does not take another one.
+
+### Fluids: the tank
+The fluid tank (crafted from copper, glass and a bucket) holds 8000 millibuckets of one fluid. Placed as a block it
+keeps its fluid and is a `fluid_storage` of its own. Equipped, it pumps fluid from the block in front (above, below):
+a source block as a whole bucket, or from a block that holds fluid; pours it back into such a block or as a source
+block where a bucket could place one; fills and empties fluid containers in the turtle's slots (one of a stack of
+buckets); and burns fuel fluids as the turtle's energy (1000 millibuckets of lava give as much as a lava bucket). Other
+mods' pipes and tanks see the tank item as a fluid container.
+
+### Energy: a battery
+Energy moves between the item and the turtle, in either direction, only when a program asks: nothing is charged on
+its own.
+
+### Results and errors
+A move gives the amount moved, 0 when there was nothing to do (an empty tank or slot, no room, a source block and a
+limit below 1000). A world that refuses fails with a code: `ERR_TURTLE_NO_SPACE` (another fluid or full),
+`ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` (no fluid can be placed there), `ERR_TURTLE_NOT_FUEL` (burning a fluid
+that does not burn).
+
+## size {#size}
+
+As on an [inventory](./inventory.md#size), for the equipped item.
+
+## list {#list}
+
+As on an [inventory](./inventory.md#list), for the equipped item.
+
+## getItemDetail {#getItemDetail}
+
+As on an [inventory](./inventory.md#getItemDetail), for the equipped item.
+
+## getItemLimit {#getItemLimit}
+
+As on an [inventory](./inventory.md#getItemLimit), for the equipped item.
+
+## pushItems {#pushItems}
+
+As on an [inventory](./inventory.md#pushItems), for the equipped item.
+
+## pullItems {#pullItems}
+
+As on an [inventory](./inventory.md#pullItems), for the equipped item.
+
+## pushItemsToTurtle {#pushItemsToTurtle}
+
+Moves items from a slot of the equipped item into the turtle: at most a limit (by default a stack), into a slot of the turtle or wherever they fit. Gives the number moved, 0 when nothing moved. Fails for a slot out of range.
+
+## pullItemsFromTurtle {#pullItemsFromTurtle}
+
+Moves items from a slot of the turtle (by default the selected one) into the equipped item: at most a limit, into a slot or wherever they fit. Gives the number moved, 0 when nothing moved.
+
+## tanks {#tanks}
+
+As on a [fluid storage](./fluid_storage.md#tanks), for the equipped item.
+
+## getTanks {#getTanks}
+
+As on a [fluid storage](./fluid_storage.md#getTanks), for the equipped item.
+
+## getCapacity {#getCapacity}
+
+As on a [fluid storage](./fluid_storage.md#getCapacity), for the equipped item.
+
+## getFluidLimits {#getFluidLimits}
+
+As on a [fluid storage](./fluid_storage.md#getFluidLimits), for the equipped item.
+
+## pushFluid {#pushFluid}
+
+As on a [fluid storage](./fluid_storage.md#pushFluid), for the equipped item.
+
+## pullFluid {#pullFluid}
+
+As on a [fluid storage](./fluid_storage.md#pullFluid), for the equipped item.
+
+## pump {#pump}
+
+Pumps fluid into the tank from the block in front: from a block that holds fluid (a tank, a cauldron), or a source block of the world as a whole bucket (1000 millibuckets, which needs that much room). At most a limit. Gives the amount pumped, 0 when there was nothing to pump. Fails with `ERR_TURTLE_NO_SPACE` or `ERR_TURTLE_PROTECTED`.
+
+## pumpUp {#pumpUp}
+
+Pumps from the block above, as `pump` does.
+
+## pumpDown {#pumpDown}
+
+Pumps from the block below, as `pump` does.
+
+## pour {#pour}
+
+Pours fluid from the tank into the block in front: into a block that holds fluid, or as a source block into the world (a whole bucket, following a bucket's rules: it waterlogs, and water evaporates in the Nether). At most a limit. Gives the amount poured, 0 when the tank is empty or holds less than a bucket for the world. Fails with `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` or `ERR_TURTLE_OBSTRUCTED`.
+
+## pourUp {#pourUp}
+
+Pours into the block above, as `pour` does.
+
+## pourDown {#pourDown}
+
+Pours into the block below, as `pour` does.
+
+## fill {#fill}
+
+Fills a fluid container in a slot of the turtle (by default the selected one) from the tank: an empty bucket becomes a full one (one of a stack), a tank item takes what fits. Gives the amount moved, 0 when the tank or the slot is empty. Fails when the slot holds no fluid container or the item has no room.
+
+## drain {#drain}
+
+Empties a fluid container in a slot of the turtle into the tank: a full bucket becomes an empty one. Gives the amount moved, 0 when the item or the slot is empty. Fails when the slot holds no fluid container or the tank has no room.
+
+## refuel {#refuel}
+
+Burns fluid from the tank as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
+
+## getEnergy {#getEnergy}
+
+As on an [energy storage](./energy_storage.md#getEnergy), for the equipped item.
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+As on an [energy storage](./energy_storage.md#getEnergyCapacity), for the equipped item.
+
+## getEnergyLimits {#getEnergyLimits}
+
+As on an [energy storage](./energy_storage.md#getEnergyLimits), for the equipped item.
+
+## pushEnergy {#pushEnergy}
+
+As on an [energy storage](./energy_storage.md#pushEnergy), for the equipped item.
+
+## pullEnergy {#pullEnergy}
+
+As on an [energy storage](./energy_storage.md#pullEnergy), for the equipped item.
+
+## pushEnergyToTurtle {#pushEnergyToTurtle}
+
+Charges the turtle from the equipped item, at most a limit (by default as much as the turtle has room for). Gives the energy moved, 0 when the item is empty or the turtle full.
+
+## pullEnergyFromTurtle {#pullEnergyFromTurtle}
+
+Charges the equipped item from the turtle's energy, at most a limit (by default as much as the item has room for). Gives the energy moved, 0 when the item is full or the turtle empty.

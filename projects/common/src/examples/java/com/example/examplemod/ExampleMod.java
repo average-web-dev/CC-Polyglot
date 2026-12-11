@@ -2,9 +2,9 @@ package com.example.examplemod;
 
 import com.example.examplemod.data.TurtleUpgradeProvider;
 import com.example.examplemod.peripheral.FurnacePeripheral;
-import dev.averagewebdev.ccrhino.api.CCRhinoAPI;
-import dev.averagewebdev.ccrhino.api.detail.VanillaDetailRegistries;
-import dev.averagewebdev.ccrhino.api.upgrades.UpgradeType;
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import net.minecraft.core.component.DataComponents;
 
 /**
@@ -31,9 +31,9 @@ public final class ExampleMod {
     );
     // @end region=turtle_upgrades
 
-    public static void registerCCRhino() {
+    public static void registerCCPolyglot() {
         // @start region=generic_source
-        CCRhinoAPI.registerGenericSource(new FurnacePeripheral());
+        CCPolyglotAPI.registerGenericSource(new FurnacePeripheral());
         // @end region=generic_source
 
         // @start region=details

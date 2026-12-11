@@ -1,15 +1,15 @@
 {
     "schemaVersion": 1,
-    "id": "cc_rhino",
-    "name": "CC: Rhino",
+    "id": "cc_polyglot",
+    "name": "CC: Polyglot",
     "version": "${version}",
-    "description": "CC: Rhino is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.",
+    "description": "CC: Polyglot is a fork of CC: Tweaked whose in-game computers run JavaScript (GraalJS) instead of Lua.",
     "license": "ComputerCraft Public License (https://raw.githubusercontent.com/dan200/ComputerCraft/master/LICENSE)",
     "icon": "pack.png",
     "contact": {
-        "homepage": "https://github.com/average-web-dev/CC-Rhino",
-        "sources": "https://github.com/average-web-dev/CC-Rhino",
-        "issues": "https://github.com/average-web-dev/CC-Rhino/issues"
+        "homepage": "https://github.com/average-web-dev/CC-Polyglot",
+        "sources": "https://github.com/average-web-dev/CC-Polyglot",
+        "issues": "https://github.com/average-web-dev/CC-Polyglot/issues"
     },
     "authors": [
         "Daniel Ratcliffe",
@@ -20,26 +20,26 @@
     "environment": "*",
     "entrypoints": {
         "main": [
-            "dev.averagewebdev.ccrhino.shared.CCRhino::init"
+            "dev.averagewebdev.ccpolyglot.shared.CCPolyglot::init"
         ],
         "client": [
-            "dev.averagewebdev.ccrhino.client.CCRhinoClient::init"
+            "dev.averagewebdev.ccpolyglot.client.CCPolyglotClient::init"
         ],
         "jei_mod_plugin": [
-            "dev.averagewebdev.ccrhino.client.integration.jei.JEICCRhino"
+            "dev.averagewebdev.ccpolyglot.client.integration.jei.JEICCPolyglot"
         ],
         "rei_client": [
-            "dev.averagewebdev.ccrhino.client.integration.rei.REICCRhino"
+            "dev.averagewebdev.ccpolyglot.client.integration.rei.REICCPolyglot"
         ],
         "emi": [
-            "dev.averagewebdev.ccrhino.client.integration.emi.EMICCRhino"
+            "dev.averagewebdev.ccpolyglot.client.integration.emi.EMICCPolyglot"
         ]
     },
     "mixins": [
-        "cc_rhino.mixins.json",
-        "cc_rhino.fabric.mixins.json",
+        "cc_polyglot.mixins.json",
+        "cc_polyglot.fabric.mixins.json",
         {
-            "config": "cc_rhino-client.fabric.mixins.json",
+            "config": "cc_polyglot-client.fabric.mixins.json",
             "environment": "client"
         }
     ],
@@ -48,5 +48,5 @@
         "fabric-api": ">=0.116.12",
         "minecraft": "=1.21.1"
     },
-    "accessWidener": "cc_rhino.accesswidener"
+    "accessWidener": "cc_polyglot.accesswidener"
 }

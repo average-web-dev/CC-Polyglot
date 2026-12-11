@@ -1,4 +1,0 @@
-{
-  "parent": "cc_rhino:block/modem",
-  "textures": {"back": "cc_rhino:block/modem_back", "front": "cc_rhino:block/wireless_modem_advanced_face_on"}
-}

@@ -130,7 +130,7 @@ eq(typeof require('system/promises').emit, 'function');
 
 eq(os.EOL, '\n');
 eq(os.platform(), process.platform);
-eq(os.type(), 'CC: Rhino');
+eq(os.type(), 'CC: Polyglot');
 eq(os.arch(), 'graaljs');
 eq(os.homedir(), '/');
 eq(os.tmpdir(), '/tmp');
@@ -148,7 +148,7 @@ eq('run' in os, false, 'run moved to child_process');
 eq(path.sep, '/');
 eq(path.delimiter, ':');
 eq(path.posix, path);
-eq(path.join('/rom', 'bin', '../lib'), '/rom/lib');
+eq(path.join('/rom', 'lang', '../man'), '/rom/man');
 eq(path.join('a', '', 'b/'), 'a/b/');
 eq(path.join(), '.');
 eq(path.normalize('/a//b/./c/..'), '/a/b');
@@ -203,12 +203,10 @@ for (const name of natives) {
 // A ROM library module runs afresh for require.uncached like any other module.
 eq(require.uncached('/rom/lib/path') === require('path'), false, 'uncached ROM library module');
 // The ROM's JS helpers under /rom/lib/internal are plain modules: programs may require them by path or, with /rom/lib
-// on require.paths, by their bare name, as the ROM's programs do.
+// on require.paths (init puts it there), by their bare name, as the ROM's programs do.
 const program = require('/rom/lib/internal/program') as { keepAlive: unknown };
 eq(typeof program.keepAlive, 'function', 'internal/program');
-require.paths.push('/rom/lib');
 eq(require('internal/program'), program, 'internal/program by its bare name');
-require.paths.pop();
 // ROM code finds programs by absolute path, also on a relative PATH: a bare `internal/loop` would be the native module.
 fs.mkdirSync('/tmp/m1/internal', { recursive: true });
 fs.writeFileSync('/tmp/m1/internal/loop.js', 'exports.command = 1;');
@@ -220,8 +218,11 @@ eq(paths.findProgram('loop', 'internal', '/tmp/m1'), '/tmp/m1/internal/loop', 'r
 matches(paths.resolveProgram('loop', '/tmp/m1', 'internal'), /^\/?tmp\/m1\/internal\/loop\.js$/, 'resolved on a relative PATH');
 fs.rmSync('/tmp/m1', { recursive: true });
 
-// A native function checks its arguments (its errors name no function).
-matches(throws(() => (system as any).startTimer('soon')).message, /^bad argument #1\b/, 'native error');
+// A native function checks its arguments, with Node's errors (#82).
+let badTimer = throws(() => (system as any).startTimer('soon')) as Error & { code?: string };
+eq(badTimer.message, 'The "time" argument must be of type number. Received type string (\'soon\')', 'native error');
+eq(badTimer.code, 'ERR_INVALID_ARG_TYPE', 'native error code');
+eq(badTimer instanceof TypeError, true, 'native error class');
 
 // The promise flavours work through the wrappers.
 eq(typeof (await require('fs/promises').readFile('/test.js', 'utf8')), 'string');

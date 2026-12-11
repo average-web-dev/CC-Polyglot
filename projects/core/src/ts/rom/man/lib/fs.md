@@ -2,22 +2,16 @@
 
 Files and directories, with Node's `fs` API: `import fs from 'fs'`.
 
-## Synchronous and callback functions
+## Synchronous, callback and promise forms
 
-- `readFileSync(path, encoding?)` reads a file: a `Uint8Array`, or a string with an encoding (`'utf8'`).
-- `writeFileSync(path, data)`, `appendFileSync(path, data)` write and append (strings or binary data).
-- `existsSync(path)`, `statSync(path, { throwIfNoEntry? })`, `lstatSync`, `accessSync`, `realpathSync`.
-- `readdirSync(path, { withFileTypes?, recursive? })` lists a directory.
-- `mkdirSync(path, { recursive? })`, `rmSync(path, { recursive?, force? })`, `rmdirSync`, `unlinkSync`.
-- `renameSync(from, to)`, `copyFileSync(from, to)`, `cpSync(from, to, { recursive? })`.
+The functions below are the native operations under their own names. The module offers each operation `x` three
+ways, as Node does: `xSync(…)` blocks and returns the result (`readFileSync`, `mkdirSync`, …), `x(…, callback)` calls
+`callback(err, result)` later, and `require('fs/promises')` has `x(…)` returning a promise. `readFileSync(path)`
+returns a `Uint8Array`, with an encoding (`'utf8'`) a string. Errors carry Node's codes (`ENOENT`, `EEXIST`,
+`EISDIR`, …).
 
-Every `xSync` function also exists as `x(…, callback)`, and `require('fs/promises')` has them returning promises.
-Errors carry Node's codes (`ENOENT`, `EEXIST`, `EISDIR`, …).
-
-## Computer extensions
-
-- `getDrive(path)`: `hdd`, `rom` or the mount of a disk.
-- `getFreeSpace(path)`, `getCapacity(path)`, `isReadOnly(path)`.
+The computer's extensions (`getDrive`: `hdd`, `rom` or the mount of a disk; `getFreeSpace`, `getCapacity`,
+`isReadOnly`) keep their names.
 
 ## See also
 

@@ -10,14 +10,14 @@ plugins {
     id("cc-tweaked.forge")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
-    id("cc-tweaked.graaljs-bundle")
+    id("cc-tweaked.isolated-libraries")
 }
 
 val modVersion: String by extra
 
 val allProjects = listOf(":core-api", ":core", ":forge-api").map { evaluationDependsOn(it) }
 
-// GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle). -PgraaljsIsolated=false jar-in-jars
+// GraalJS: isolated in its own class loader by default (cc-tweaked.isolated-libraries). -PgraaljsIsolated=false jar-in-jars
 // the jars instead; -PgraaljsForGraalVM=true then leaves out the modules a GraalVM JDK has itself (that jar does not
 // start on a stock JDK).
 val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(true)
@@ -40,13 +40,13 @@ cct {
 }
 
 neoForge {
-    val cc_rhino by mods.registering {
+    val cc_polyglot by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
     }
 
-    val ccRhinoDatagen by mods.registering {
+    val ccPolyglotDatagen by mods.registering {
         cct.sourceDirectories.get().forEach {
             if (it.classes) sourceSet(it.sourceSet)
         }
@@ -68,24 +68,26 @@ neoForge {
             ideName = "Forge - ${name.capitalise()}"
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "debug")
-            loadedMods.add(cc_rhino)
+            loadedMods.add(cc_polyglot)
         }
 
-        // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
-        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory holds the build
-        // in js/, as data/cc_rhino/ in the jar does.
-        val romDir = project.project(":core").layout.buildDirectory.dir("generated").getAbsolutePath()
+        // The ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
+        // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory has the
+        // layout of data/cc_polyglot/ in the jar (rom/).
+        val romDir = project.project(":core").layout.buildDirectory.dir("generated/romData").getAbsolutePath()
 
         register("client") {
             client()
-            systemProperty("cc-rhino.rom-dir", romDir)
+            // The client source set's classpath: main's plus the client-only mods (clientRuntimeOnly: JEI, Jade).
+            sourceSet = sourceSets.client
+            systemProperty("cc-polyglot.rom-dir", romDir)
         }
 
         register("server") {
             server()
             gameDirectory = file("run/server")
             programArgument("--nogui")
-            systemProperty("cc-rhino.rom-dir", romDir)
+            systemProperty("cc-polyglot.rom-dir", romDir)
         }
 
         fun RunModel.configureForData(mod: String, sourceSet: SourceSet) {
@@ -102,8 +104,8 @@ neoForge {
         }
 
         register("data") {
-            configureForData("cc_rhino", sourceSets.main.get())
-            loadedMods = listOf(ccRhinoDatagen.get())
+            configureForData("cc_polyglot", sourceSets.main.get())
+            loadedMods = listOf(ccPolyglotDatagen.get())
         }
 
         fun RunModel.configureForGameTest() {
@@ -117,7 +119,7 @@ neoForge {
                 project.project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
-            programArgument("--mixin.config=cc_rhino-gametest.mixins.json")
+            programArgument("--mixin.config=cc_polyglot-gametest.mixins.json")
             loadedMods.add(testMod)
 
             jvmArgument("-ea")
@@ -143,7 +145,7 @@ neoForge {
             gameDirectory = file("run/gametest")
         }
 
-        // The gametests again, with CC: Tweaked installed next to CC: Rhino (see runGametestWithCCTweaked).
+        // The gametests again, with CC: Tweaked installed next to CC: Polyglot (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
             type = "gameTestServer"
             configureForGameTest()
@@ -222,8 +224,10 @@ dependencies {
     clientImplementation(clientClasses(project(":forge-api")))
 
     jarJar(libs.jzlib)
+    // ScriptUtil reads jspecify's @Nullable at run time (options records); neither Minecraft nor NeoForge ships it.
+    jarJar(libs.jspecify)
     // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
-    // GraalJSLoader, see cc-tweaked.graaljs-bundle).
+    // IsolatedLoader, see cc-tweaked.isolated-libraries).
     if (!graaljsIsolated) {
         for (lib in libs.bundles.graaljs.get()) {
             if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue
@@ -281,7 +285,11 @@ tasks.jar {
 
     // Include core separately, along with the relocated netty classes.
     from(zipTree(project(":core").tasks.named("shadowJar", AbstractArchiveTask::class).map { it.archiveFile })) {
-        exclude("META-INF/**")
+        // Only our own service registrations (the language providers) of core's META-INF.
+        exclude {
+            it.path.startsWith("META-INF/") && it.path != "META-INF/services" &&
+                !it.path.startsWith("META-INF/services/dev.averagewebdev.ccpolyglot.")
+        }
     }
 }
 
@@ -305,7 +313,7 @@ val runGametest = tasks.named<JavaExec>("runGametest") {
 }
 
 val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked") {
-    description = "Runs the gametests with CC: Tweaked installed next to CC: Rhino (#76)."
+    description = "Runs the gametests with CC: Tweaked installed next to CC: Polyglot (#76)."
     usesService(MinecraftRunnerService.get(gradle))
     withInstalledMods(configurations["ccTweaked"], file("run/gametestWithCCTweaked"), provided = setOf("jzlib"))
 }

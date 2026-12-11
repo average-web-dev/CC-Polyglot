@@ -24,10 +24,10 @@ plugins {
 val modVersion: String by extra
 val mcVersion: String by extra
 
-group = "dev.averagewebdev.ccrhino"
+group = "dev.averagewebdev.ccpolyglot"
 version = modVersion
 
-base.archivesName.convention("cc-rhino-$mcVersion-${project.name}")
+base.archivesName.convention("cc-polyglot-$mcVersion-${project.name}")
 
 java {
     toolchain { languageVersion = CCTweakedPlugin.JDK_VERSION }
@@ -53,12 +53,27 @@ repositories {
             includeGroup("net.commoble.morered")
             includeGroup("dev.architectury")
             includeGroup("dev.emi")
-            includeGroup("maven.modrinth")
+            includeModule("maven.modrinth", "iris")
+            includeModule("maven.modrinth", "sodium")
             includeGroup("me.shedaniel.cloth")
             includeGroup("me.shedaniel")
-            includeGroup("mezz.jei")
             includeModule("com.terraformersmc", "modmenu")
         }
+    }
+
+    // JEI for 1.21.1 (jei-1.21.1-*) and its config library, which the mirror does not have.
+    exclusiveContent {
+        forRepository { maven("https://maven.blamejared.com") { name = "BlameJared" } }
+        filter {
+            includeGroup("mezz.jei")
+            includeGroup("net.mezzdev.config")
+        }
+    }
+
+    // Mods only the dev clients run (Jade), which the mirror does not have.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+        filter { includeModule("maven.modrinth", "jade") }
     }
 }
 
@@ -99,6 +114,8 @@ sourceSets.all {
                 "-Xlint:-processing",
                 // We violate this pattern too often for it to be a helpful warning. Something to improve one day!
                 "-Xlint:-this-escape",
+                // Script functions name their parameters in argument errors (#82).
+                "-parameters",
             ),
         )
 
@@ -117,10 +134,10 @@ sourceSets.all {
             check("NullAway", CheckSeverity.ERROR)
             option(
                 "NullAway:AnnotatedPackages",
-                listOf("dev.averagewebdev.ccrhino", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
+                listOf("dev.averagewebdev.ccpolyglot", "cc.tweaked", "net.fabricmc.fabric.api").joinToString(","),
             )
             option("NullAway:ExcludedFieldAnnotations", listOf("org.spongepowered.asm.mixin.Shadow").joinToString(","))
-            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccrhino.core.util.Nullability.assertNonNull")
+            option("NullAway:CastToNonNullMethod", "dev.averagewebdev.ccpolyglot.core.util.Nullability.assertNonNull")
             option("NullAway:CheckOptionalEmptiness")
             option("NullAway:AcknowledgeRestrictiveAnnotations")
 
@@ -154,10 +171,10 @@ tasks.withType(AbstractArchiveTask::class.java).configureEach {
 tasks.jar {
     manifest {
         attributes(
-            "Specification-Title" to "cc_rhino",
+            "Specification-Title" to "cc_polyglot",
             "Specification-Vendor" to "average-web-dev",
             "Specification-Version" to "1",
-            "Implementation-Title" to "cc-rhino-${project.name}",
+            "Implementation-Title" to "cc-polyglot-${project.name}",
             "Implementation-Version" to modVersion,
             "Implementation-Vendor" to "average-web-dev",
         )
@@ -168,7 +185,8 @@ tasks.javadoc {
     options {
         val stdOptions = this as StandardJavadocDocletOptions
         stdOptions.addBooleanOption("Xdoclint:all,-missing", true)
-        // Script-API tags are consumed by the TypeScript doclet (projects/tsdoclet); hide them from the HTML javadoc.
+        // Script-API tags: @cc.* are read by the type model, @cc-r.* are overrides of its TypeScript backend
+        // (projects/tsdoclet); hide them from the HTML javadoc.
         stdOptions.tags(
             listOf(
                 "cc.since", "cc.changed", "cc.module", "cc.usage", "cc.see", "cc.param", "cc.tparam", "cc.treturn",
@@ -182,9 +200,12 @@ tasks.javadoc {
 
 tasks.test {
     finalizedBy("jacocoTestReport")
-    // Benchmarks measure without the coverage agent, which instruments every class as it loads: -PnoCoverage.
-    if (project.hasProperty("noCoverage")) {
-        extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) { isEnabled = false }
+    // Benchmarks measure without the coverage agent, which instruments our classes as they load: -PnoCoverage.
+    extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+        if (project.hasProperty("noCoverage")) isEnabled = false
+        // Only our classes are reported. Instrumenting Truffle and GraalJS too made scripts run about three times
+        // slower, and timing-sensitive tests (the watchdog's budget, a machine's slice) flaky on CI.
+        includes = listOf("dev.averagewebdev.*", "cc.tweaked.*", "com.example.*")
     }
 
     useJUnitPlatform()

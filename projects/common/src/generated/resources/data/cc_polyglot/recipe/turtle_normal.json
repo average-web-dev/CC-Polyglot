@@ -1,0 +1,12 @@
+{
+  "type": "cc_polyglot:transform_shaped",
+  "category": "redstone",
+  "function": [{"type": "cc_polyglot:copy_components", "from": {"item": "cc_polyglot:computer_normal"}}],
+  "key": {
+    "#": {"tag": "c:ingots/iron"},
+    "C": {"item": "cc_polyglot:computer_normal"},
+    "I": {"tag": "c:chests/wooden"}
+  },
+  "pattern": ["###", "#C#", "#I#"],
+  "result": {"count": 1, "id": "cc_polyglot:turtle_normal"}
+}

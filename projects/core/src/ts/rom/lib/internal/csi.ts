@@ -75,6 +75,24 @@ export const CSI = {
         n = Math.trunc(n);
         return n > 0 ? `${ESC}[${n}S` : n < 0 ? `${ESC}[${-n}T` : '';
     },
+    /**
+     * Limit scrolling to rows `top` to `bottom` (from 0, inclusive; DECSTBM): newlines and scroll() then move only
+     * those rows. Without arguments, the whole screen again. Either way the cursor goes to the top left.
+     */
+    scrollRegion(top?: number, bottom?: number): string {
+        if (top === undefined || bottom === undefined) return `${ESC}[r`;
+        return `${ESC}[${Math.trunc(top) + 1};${Math.trunc(bottom) + 1}r`;
+    },
+    /** Insert `n` blank rows at the cursor's row, pushing the rows below down within the scroll region (IL). */
+    insertLines(n: number): string {
+        n = Math.trunc(n);
+        return n > 0 ? `${ESC}[${n}L` : '';
+    },
+    /** Delete `n` rows at the cursor's row, pulling the rows below up within the scroll region (DL). */
+    deleteLines(n: number): string {
+        n = Math.trunc(n);
+        return n > 0 ? `${ESC}[${n}M` : '';
+    },
     /** Write `text` with one text and one background colour (blit digits) per character, without wrapping. */
     blit(text: string, fg: string, bg: string): string {
         return `${ESC}Pcc-blit;${fg};${bg};${text}${ESC}\\`;
@@ -103,12 +121,15 @@ export const CSI = {
     /**
      * Ask for mouse reports in stdin (SGR encoding, presses, releases and drags), or stop them. With `pixels` the
      * reports are in pixels of the display (6 × 9 per cell; xterm's SGR-Pixels, mode 1016), with or without a
-     * framebuffer.
+     * framebuffer. With `move` the mouse also reports where it moves without a button (`action: 'move'`; xterm's
+     * any-event tracking, mode 1003): once a tick at most, and only on a computer's screen or a pocket computer.
      */
     mouse(on: boolean, options: TtyMouseOptions = {}): string {
-        // The encoding set last wins (1006 after 1016 means cells again).
-        if (!on) return `${ESC}[?1002;1006;1016l`;
-        return options.pixels === true ? `${ESC}[?1002;1006;1016h` : `${ESC}[?1002;1006h`;
+        // One tracking mode at a time (1003 replaces 1002 and back); the encoding set last wins (1006 after 1016 means
+        // cells again).
+        if (!on) return `${ESC}[?1002;1003;1006;1016l`;
+        let tracking = options.move === true ? 1003 : 1002;
+        return options.pixels === true ? `${ESC}[?${tracking};1006;1016h` : `${ESC}[?${tracking};1006h`;
     },
     /**
      * Ask for the kitty keyboard protocol with these flags (KeyboardFlag, combined with `|`); the terminal keeps a
