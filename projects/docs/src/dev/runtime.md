@@ -439,6 +439,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     native module, or a Lua file relative to the requiring chunk (`./x`), absolute, or on `require.paths`
     (`/rom/lib`), as `name.lua` or `name/init.lua`. The chunk gets `name, path` and returns the module. The
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
+  - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
+    `path`, `env`, `os`, `system`, `fs` and `fs/async` so far. A JS module's `/promises` flavour is `/async` in Lua,
+    whose functions wait in a task (`async.await`) and return the value or raise the error; the callback forms keep
+    Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).
+    `require("os")` is Node's `os`, the global `os` stays Lua's standard library. Their errors are the error objects
+    above, with JS's codes and messages (`internal/errors`, `internal/validators`). File offsets count from 0 as in
+    JS, character positions in strings from 1;
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and
@@ -474,6 +481,8 @@ Lua is the second built-in language (other languages come from addon mods). It r
   [Architecture](architecture.md#layers-of-the-runtime)).
 
 Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
+`core/computer/StdioLuaLibraryTest` (the ROM libraries, programs in `src/test/lua/stdio/`, the twins of
+`src/test/ts/stdio/`),
 `core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell),
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
 (`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).

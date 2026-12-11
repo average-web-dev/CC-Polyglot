@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.doclet;
 
 import dev.averagewebdev.ccpolyglot.lang.js.types.TypeScriptBackend;
+import dev.averagewebdev.ccpolyglot.lang.lua.types.LuaBackend;
 import jdk.javadoc.doclet.Doclet;
 import jdk.javadoc.doclet.DocletEnvironment;
 import jdk.javadoc.doclet.Reporter;
@@ -17,17 +18,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * A javadoc {@link Doclet} that builds the neutral type model of the script API ({@link ModelBuilder}) and renders it
- * with the TypeScript backend ({@link TypeScriptBackend}): {@code .d.ts} declarations and the reference parts of the
- * module man pages, written to the output directory ({@code -d}, {@code build/types/js}). Fails when the backend cannot
- * type something precisely.
+ * with one language's backend ({@code -language}, {@code js} by default), written to the output directory ({@code -d},
+ * {@code build/types/<language>}): the TypeScript backend ({@link TypeScriptBackend}) writes {@code .d.ts}
+ * declarations and the reference parts of the module man pages, and fails when it cannot type something precisely;
+ * the Lua backend ({@link LuaBackend}) writes LuaLS stubs, and fails on a name that is a Lua keyword.
  */
 public class ApiDoclet implements Doclet {
     private Reporter reporter;
     private Path outputDir = Path.of("build/types/js");
+    private String language = TypeScriptBackend.LANGUAGE;
 
     @Override
     public void init(Locale locale, Reporter reporter) {
@@ -53,9 +57,17 @@ public class ApiDoclet implements Doclet {
                 return true;
             }
         };
+        Option language = new BasicOption(1, List.of("-language", "--language")) {
+            @Override
+            public boolean process(String option, List<String> arguments) {
+                ApiDoclet.this.language = arguments.get(0);
+                return true;
+            }
+        };
         // Accept (and ignore) the standard-doclet flags Gradle's Javadoc task always emits.
         return Set.of(
             output,
+            language,
             new BasicOption(1, List.of("-windowtitle")),
             new BasicOption(1, List.of("-doctitle")),
             new BasicOption(1, List.of("-header")),
@@ -115,10 +127,28 @@ public class ApiDoclet implements Doclet {
     public boolean run(DocletEnvironment env) {
         var model = new ModelBuilder(env.getDocTrees(), env.getElementUtils())
             .build(ElementFilter.typesIn(env.getIncludedElements()));
-        var output = TypeScriptBackend.render(model);
-        for (var problem : output.problems()) reporter.print(Diagnostic.Kind.ERROR, problem.element(), problem.message());
+        Map<String, String> files;
+        var ok = true;
+        switch (language) {
+            case TypeScriptBackend.LANGUAGE -> {
+                var output = TypeScriptBackend.render(model);
+                for (var problem : output.problems()) reporter.print(Diagnostic.Kind.ERROR, problem.element(), problem.message());
+                files = output.files();
+                ok = output.problems().isEmpty();
+            }
+            case LuaBackend.LANGUAGE -> {
+                var output = LuaBackend.render(model);
+                for (var problem : output.problems()) reporter.print(Diagnostic.Kind.ERROR, problem.element(), problem.message());
+                files = output.files();
+                ok = output.problems().isEmpty();
+            }
+            default -> {
+                reporter.print(Diagnostic.Kind.ERROR, "No backend for the language " + language);
+                return false;
+            }
+        }
         try {
-            for (var file : output.files().entrySet()) {
+            for (var file : files.entrySet()) {
                 var path = outputDir.resolve(file.getKey());
                 Files.createDirectories(path.getParent());
                 Files.writeString(path, file.getValue());
@@ -127,6 +157,6 @@ public class ApiDoclet implements Doclet {
             reporter.print(Diagnostic.Kind.ERROR, "Cannot write the types: " + e.getMessage());
             return false;
         }
-        return output.problems().isEmpty();
+        return ok;
     }
 }

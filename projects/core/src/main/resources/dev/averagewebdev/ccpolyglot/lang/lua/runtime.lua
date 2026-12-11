@@ -454,13 +454,17 @@ local loop = {
     immediate = function(fn, ...) return setImmediateCallback(fn, pack(...)) end,
     clearImmediate = clearImmediateCallback,
     --- Call a native function without blocking: `callback(nil, results…)` or `callback(err)` later, as a task.
+    --- Start the native `fn(…)` without waiting: `callback(nil, results…)` or `callback(err)`, always later, also
+    --- for a failure the call raises at once (a bad argument), as the callback forms of JS's modules do.
     call = function(callback, fn, ...)
         expect(1, callback, "function", "call")
-        local result = pack(host.callAsync(fn, ...))
-        if result[1] then
-            setImmediateCallback(callback, pack(nil, unpack(result, 2, result.n)))
+        local result = pack(pcall(host.callAsync, fn, ...))
+        if not result[1] then
+            setImmediateCallback(callback, pack(result[2]))
+        elseif result[2] then
+            setImmediateCallback(callback, pack(nil, unpack(result, 3, result.n)))
         else
-            operations[result[2]] = callback
+            operations[result[3]] = callback
         end
     end,
 }

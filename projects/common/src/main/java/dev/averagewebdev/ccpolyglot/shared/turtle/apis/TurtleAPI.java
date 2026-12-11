@@ -22,7 +22,6 @@ import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.*;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
@@ -757,10 +756,10 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Determine whether this turtle consumes energy to move.
      * <p>
-     * When this is {@code false} (the {@code turtlesNeedFuel} config is disabled) movement is free. Everything else
-     * works as with fuel: the turtle still stores energy, refuels, and exchanges it with neighbouring blocks and
-     * equipped items ({@link #transferEnergy}, {@link #absorbEnergy}, the charge and discharge rates), and energy
-     * which leaves the turtle is taken from what it stores, so a turtle is no source of free energy.
+     * When this is {@code false} (the server's {@code need_fuel} option is off) only movement is free. The turtle still
+     * stores energy and uses it for everything else: it refuels, charges its tools, and exchanges energy with
+     * neighbouring blocks and equipped items ({@link #transferEnergy}, {@link #absorbEnergy}, the charge and discharge
+     * rates), and energy which leaves the turtle is taken from what it stores. {@link #getEnergy()} is always a number.
      *
      * @return Whether this turtle needs energy to move.
      * @see #getEnergy()
@@ -975,7 +974,7 @@ public class TurtleAPI implements IComputerAPI {
         var moved = Math.min(handle.receiveEnergy(available, false), available);
         if (moved <= 0) return 0;
         // moved <= available <= our energy level, so this always succeeds and drains exactly what was delivered.
-        TurtleUtil.withdrawEnergy(turtle, moved);
+        turtle.consumeEnergy(moved);
         return moved;
     }
 

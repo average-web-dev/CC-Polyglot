@@ -41,10 +41,11 @@ can do something about (a mob in the way).
 
 ### Fuel and energy
 Moving costs fuel; turning and everything else is free. Fuel is energy, counted in FE: refuelling burns items from the
-selected slot as a furnace does, one at a time, so other mods' fuels work, and what an item leaves (an empty bucket)
+selected slot as a furnace does (by default 5 FE per tick of burn time, 8,000 FE for a coal; server option `fuel_to_energy_factor`), one at a time, so other mods' fuels work, and what an item leaves (an empty bucket)
 goes back into its slot. A turtle also exchanges energy with the blocks around it and with equipped batteries. When
-the server lets turtles move without fuel, only moving is free: storing, refuelling and exchanging energy work as
-before, and energy that leaves the turtle is taken from what it stores.
+the server lets turtles move without fuel (`need_fuel = false`), only moving is free: the turtle still stores energy
+and uses it for everything else (charging tools, exchanging it with blocks and equipped items), and `getEnergy()` is
+always a number.
 
 ### Tools
 Every vanilla pickaxe, axe, shovel, hoe and sword (wooden to netherite) and shears can be equipped, enchanted or not.
@@ -273,7 +274,8 @@ The energy the turtle holds, in FE.
 
 ## isEnergyNeeded {#isEnergyNeeded}
 
-Whether moving costs energy. False when the server lets turtles move without fuel (see Fuel and energy).
+Whether moving costs energy. False when the server lets turtles move without fuel: then only moving is free (see Fuel
+and energy).
 
 ## refuel {#refuel}
 
@@ -296,16 +298,18 @@ The selected slot, from 1 to 16.
 
 ## getEnergyCapacity {#getEnergyCapacity}
 
-The most energy the turtle can hold, in FE: by default 1,200,000 for a turtle and 6,000,000 for an advanced one.
+The most energy the turtle can hold, in FE: by default 400,000 for a turtle and 2,000,000 for an advanced one (server
+options `normal_fuel_limit` and `advanced_fuel_limit`).
 
 ## getEnergyPerMovement {#getEnergyPerMovement}
 
-The energy one move costs, in FE. The energy held divided by it is the number of moves left.
+The energy one move costs, in FE (20 by default, server option `energy_per_movement`). The energy held divided by it is the number of moves left.
 
 ## setChargeRate {#setChargeRate}
 
 Sets how much energy per tick the turtle takes in on a side (front, back, left, right, top, bottom) when a block next
-to it charges it; 0 stops charging there. Capped by the server's maximum.
+to it charges it; 0 stops charging there. Capped by the server's maximum. A new turtle takes in as much as the
+server's maximum allows on every side (server option `default_charge_rate`).
 
 ## getChargeRate {#getChargeRate}
 
@@ -314,7 +318,7 @@ How much energy per tick the turtle takes in on a side.
 ## setDischargeRate {#setDischargeRate}
 
 Sets how much energy per tick the turtle gives out on a side when a block next to it draws from it; 0 stops it.
-Capped by the server's maximum.
+Capped by the server's maximum. A new turtle gives out nothing (server option `default_discharge_rate`).
 
 ## getDischargeRate {#getDischargeRate}
 
@@ -322,11 +326,11 @@ How much energy per tick the turtle gives out on a side.
 
 ## getMaxChargeRate {#getMaxChargeRate}
 
-The server's maximum charge rate, in FE per tick: the fastest a turtle can be charged.
+The server's maximum charge rate, in FE per tick (1,000 by default, server option `max_charge_rate`): the fastest a turtle can be charged.
 
 ## getMaxDischargeRate {#getMaxDischargeRate}
 
-The server's maximum discharge rate, in FE per tick.
+The server's maximum discharge rate, in FE per tick (1,000 by default, server option `max_discharge_rate`).
 
 ## transferEnergy {#transferEnergy}
 

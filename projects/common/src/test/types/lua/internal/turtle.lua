@@ -1,0 +1,304 @@
+---@meta internal/turtle
+
+---Meant for ROM library code (`/rom/lib`); programs use the public module around it.
+---Turtles are a robotic device, which can break and place blocks, attack mobs, and move about the world.
+---@class TurtleAPI
+local turtle = {}
+
+---Move the turtle forward one block.
+---@return boolean
+function turtle.forward() end
+
+---Move the turtle backwards one block.
+---@return boolean
+function turtle.back() end
+
+---Move the turtle up one block.
+---@return boolean
+function turtle.up() end
+
+---Move the turtle down one block.
+---@return boolean
+function turtle.down() end
+
+---Rotate the turtle 90 degrees to the left.
+---@return boolean
+function turtle.turnLeft() end
+
+---Rotate the turtle 90 degrees to the right.
+---@return boolean
+function turtle.turnRight() end
+
+---The direction the turtle faces in the world: north, south, east or west, as a vector ({ x: 0, y: 0, z: -1 } is north).
+---@return DirectionVector
+function turtle.getFacing() end
+
+---Attempt to break the block in front of the turtle.
+---@param side? TurtleSide
+---@param options? DigOptions
+---@return boolean
+function turtle.dig(side, options) end
+
+---Attempt to break the block above the turtle.
+---@param side? TurtleSide
+---@param options? DigOptions
+---@return boolean
+function turtle.digUp(side, options) end
+
+---Attempt to break the block below the turtle.
+---@param side? TurtleSide
+---@param options? DigOptions
+---@return boolean
+function turtle.digDown(side, options) end
+
+---Right-click the block in front of the turtle, as a player does.
+---@param side? TurtleSide
+---@param options? UseOptions
+---@return boolean
+function turtle.use(side, options) end
+
+---Right-click the block above the turtle.
+---@param side? TurtleSide
+---@param options? UseOptions
+---@return boolean
+function turtle.useUp(side, options) end
+
+---Right-click the block below the turtle.
+---@param side? TurtleSide
+---@param options? UseOptions
+---@return boolean
+function turtle.useDown(side, options) end
+
+---Place a block or item into the world in front of the turtle.
+---@param options? PlaceOptions
+---@return boolean
+function turtle.place(options) end
+
+---Place a block or item into the world above the turtle.
+---@param options? PlaceOptions
+---@return boolean
+function turtle.placeUp(options) end
+
+---Place a block or item into the world below the turtle.
+---@param options? PlaceOptions
+---@return boolean
+function turtle.placeDown(options) end
+
+---Drop the currently selected stack into the inventory in front of the turtle, or as an item into the world if there is no inventory.
+---@param count? number
+---@return number
+function turtle.drop(count) end
+
+---Drop the currently selected stack into the inventory above the turtle, or as an item into the world if there is no inventory.
+---@param count? number
+---@return number
+function turtle.dropUp(count) end
+
+---Drop the currently selected stack into the inventory below the turtle, or as an item into the world if there is no inventory.
+---@param count? number
+---@return number
+function turtle.dropDown(count) end
+
+---Change the currently selected slot.
+---@param slot number
+function turtle.select(slot) end
+
+---Get the number of items in the given slot.
+---@param slot? number
+---@return number
+function turtle.getItemCount(slot) end
+
+---Get the remaining number of items which may be stored in this stack.
+---@param slot? number
+---@return number
+function turtle.getItemSpace(slot) end
+
+---Check if there is a solid block in front of the turtle.
+---@return boolean
+function turtle.detect() end
+
+---Check if there is a solid block above the turtle.
+---@return boolean
+function turtle.detectUp() end
+
+---Check if there is a solid block below the turtle.
+---@return boolean
+function turtle.detectDown() end
+
+---Check if the block in front of the turtle is equal to the item in the currently selected slot.
+---@return boolean
+function turtle.compare() end
+
+---Check if the block above the turtle is equal to the item in the currently selected slot.
+---@return boolean
+function turtle.compareUp() end
+
+---Check if the block below the turtle is equal to the item in the currently selected slot.
+---@return boolean
+function turtle.compareDown() end
+
+---Attack the entity in front of the turtle.
+---@param side? TurtleSide
+---@return boolean
+function turtle.attack(side) end
+
+---Attack the entity above the turtle.
+---@param side? TurtleSide
+---@return boolean
+function turtle.attackUp(side) end
+
+---Attack the entity below the turtle.
+---@param side? TurtleSide
+---@return boolean
+function turtle.attackDown(side) end
+
+---Suck an item from the inventory in front of the turtle, or from an item floating in the world.
+---@param count? number
+---@return number
+function turtle.suck(count) end
+
+---Suck an item from the inventory above the turtle, or from an item floating in the world.
+---@param count? number
+---@return number
+function turtle.suckUp(count) end
+
+---Suck an item from the inventory below the turtle, or from an item floating in the world.
+---@param count? number
+---@return number
+function turtle.suckDown(count) end
+
+---Get the amount of energy (Forge Energy) this turtle currently holds.
+---@return number
+function turtle.getEnergy() end
+
+---Determine whether this turtle consumes energy to move.
+---@return boolean
+function turtle.isEnergyNeeded() end
+
+---Refuel this turtle.
+---@param count? number
+---@return boolean
+function turtle.refuel(count) end
+
+---Compare the item in the currently selected slot to the item in another slot.
+---@param slot number
+---@return boolean
+function turtle.compareTo(slot) end
+
+---Move an item from the selected slot to another one.
+---@param slot number
+---@param count? number
+---@return number
+---@return string|nil
+function turtle.transferTo(slot, count) end
+
+---Get the currently selected slot.
+---@return number
+function turtle.getSelectedSlot() end
+
+---Get the maximum amount of energy (Forge Energy) this turtle can hold.
+---@return number
+function turtle.getEnergyCapacity() end
+
+---Get the amount of fuel (Forge Energy) a single movement consumes.
+---@return number
+function turtle.getEnergyPerMovement() end
+
+---Set how much Forge Energy (FE/t) this turtle accepts from the given side when charged by an adjacent block.
+---@param side ComputerSide
+---@param rate number
+function turtle.setChargeRate(side, rate) end
+
+---Get how much Forge Energy (FE/t) this turtle accepts from the given side.
+---@param side ComputerSide
+---@return number
+function turtle.getChargeRate(side) end
+
+---Set how much Forge Energy (FE/t) this turtle emits to the given side when discharged by an adjacent block.
+---@param side ComputerSide
+---@param rate number
+function turtle.setDischargeRate(side, rate) end
+
+---Get how much Forge Energy (FE/t) this turtle emits to the given side.
+---@param side ComputerSide
+---@return number
+function turtle.getDischargeRate(side) end
+
+---Get the server-configured maximum charge rate (FE/t).
+---@return number
+function turtle.getMaxChargeRate() end
+
+---Get the server-configured maximum discharge rate (FE/t).
+---@return number
+function turtle.getMaxDischargeRate() end
+
+---Push energy out of this turtle into the energy store of the block on the given side.
+---@param side ComputerSide
+---@param amount number
+---@return number
+function turtle.transferEnergy(side, amount) end
+
+---Pull energy from the energy store of the block on the given side into this turtle.
+---@param side ComputerSide
+---@param amount number
+---@return number
+function turtle.absorbEnergy(side, amount) end
+
+---Equip (or unequip) an item on the left side of this turtle.
+---@return boolean
+function turtle.equipLeft() end
+
+---Equip (or unequip) an item on the right side of this turtle.
+---@return boolean
+function turtle.equipRight() end
+
+---Get the upgrade currently equipped on the left of the turtle.
+---@return any
+function turtle.getEquippedLeft() end
+
+---Get the upgrade currently equipped on the right of the turtle.
+---@return any
+function turtle.getEquippedRight() end
+
+---Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
+---@param side TurtleSide
+---@return boolean
+function turtle.isMiningTool(side) end
+
+---Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
+---@param slot number
+---@return boolean
+function turtle.isMiningTool(slot) end
+
+---Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
+---@param side TurtleSide
+---@return boolean
+function turtle.isTool(side) end
+
+---Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+---@param slot number
+---@return boolean
+function turtle.isTool(slot) end
+
+---Get information about the block in front of the turtle.
+---@return any
+---@return string|nil
+function turtle.inspect() end
+
+---Get information about the block above the turtle.
+---@return any
+---@return string|nil
+function turtle.inspectUp() end
+
+---Get information about the block below the turtle.
+---@return any
+---@return string|nil
+function turtle.inspectDown() end
+
+---Get information about the items in the given slot.
+---@param slot? number
+---@param detailed? boolean
+---@return any
+function turtle.getItemDetail(slot, detailed) end
+
+return turtle

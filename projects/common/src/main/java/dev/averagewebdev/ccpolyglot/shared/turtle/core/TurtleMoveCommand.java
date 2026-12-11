@@ -52,9 +52,9 @@ public class TurtleMoveCommand implements TurtleCommand {
             return TurtleCommandResult.failure(TurtleErrorCodes.OBSTRUCTED, "Movement obstructed");
         }
 
-        // Check fuel level
-        var energyPerMovement = Config.turtleEnergyPerMovement;
-        if (turtle.isEnergyNeeded() && turtle.getEnergyLevel() < energyPerMovement) {
+        // Check fuel level. Without need_fuel moving is free, and only moving.
+        var energyPerMovement = turtle.isEnergyNeeded() ? Config.turtleEnergyPerMovement : 0;
+        if (turtle.getEnergyLevel() < energyPerMovement) {
             return TurtleCommandResult.failure(TurtleErrorCodes.NO_FUEL, "Out of fuel");
         }
 

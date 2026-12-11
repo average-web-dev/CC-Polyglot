@@ -71,7 +71,7 @@ public enum ConformanceCase {
         "map", MapValue.of(Map.of("deep", MapValue.of(Map.of("deeper", MapValue.of(Map.of("deepest", Bool.of(true))))))))))),
     /**
      * Receive one message {@code {pipe}}: a native pipe. Write {@code through the handle\n} into it with its
-     * {@code write} method, then end with 0.
+     * {@code write} method, end the pipe with its {@code end} method (in Lua {@code close}), then end with 0.
      */
     VALUE_HANDLE("value.handle", run -> {
         var pipe = new Pipe();
@@ -81,6 +81,7 @@ public enum ConformanceCase {
         run.send(MapValue.of(Map.of("pipe", Handle.of(PipeHandle.of(run.computer()::queueEvent, pipe)))));
         run.assertExit(0, null);
         assertEquals("through the handle\n", written.toString());
+        assertTrue(pipe.isEnded(), "the program ended the pipe (in Lua: close)");
     }),
     /** Try to send a function of the language to pid 0; it must be refused. Then reply {@code refused} and end with 0. */
     VALUE_CALLABLE("value.callable", run -> {

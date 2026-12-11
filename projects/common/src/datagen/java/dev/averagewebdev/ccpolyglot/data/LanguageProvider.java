@@ -249,6 +249,13 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.upload.no_response.msg", "Your computer has not used your transferred files. You may need to run the %s program and try again.");
         add("gui.cc_polyglot.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
+        // Jade's tooltip and its switches (shared/integration/jade)
+        add("gui.cc_polyglot.jade.upgrade.left", "Left: %s");
+        add("gui.cc_polyglot.jade.upgrade.right", "Right: %s");
+        add("config.jade.plugin_cc_polyglot.computer", "Computer ID");
+        add("config.jade.plugin_cc_polyglot.turtle_upgrades", "Turtle upgrades");
+        add("config.jade.plugin_cc_polyglot.disk_drive", "Disk ID in a disk drive");
+
         // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other
         // characters than letters and digits become dots). Without them it falls back to "Server Settings" & co.
         var configScreen = CCPolyglotAPI.MOD_ID + ".configuration.";
@@ -314,6 +321,8 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleFuelToEnergyFactor, "Fuel to energy factor");
         addConfigEntry(ConfigSpec.turtleMaxChargeRate, "Maximum charge rate");
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Maximum discharge rate");
+        addConfigEntry(ConfigSpec.turtleDefaultChargeRate, "Default charge rate");
+        addConfigEntry(ConfigSpec.turtleDefaultDischargeRate, "Default discharge rate");
         addConfigEntry(ConfigSpec.turtlesCanPush, "Turtles can push entities");
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");

@@ -1,0 +1,51 @@
+{
+    "modules": {
+        "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
+        "globals": "L2 (Q20): Lua's globals are its standard library plus process, console, require and the timers; the web globals wait for L6.",
+        "process": "L2: not written in Lua yet.",
+        "console": "L2: not written in Lua yet.",
+        "events": "L2: not written in Lua yet.",
+        "timers": "L2: not written in Lua yet.",
+        "util": "L2: not written in Lua yet (a subset, Q21).",
+        "tty": "L3: not written in Lua yet.",
+        "term": "L3: not written in Lua yet.",
+        "readline": "L3: not written in Lua yet.",
+        "child_process": "L3: not written in Lua yet.",
+        "peripheral": "L4: not written in Lua yet.",
+        "redstone": "L4: not written in Lua yet.",
+        "rs": "L4: not written in Lua yet.",
+        "turtle": "L4: not written in Lua yet.",
+        "pocket": "L4: not written in Lua yet.",
+        "commands": "L4: not written in Lua yet.",
+        "screen": "L4: not written in Lua yet.",
+        "dgram": "L5: not written in Lua yet.",
+        "dns": "L5: not written in Lua yet.",
+        "rednet": "L5: not written in Lua yet.",
+        "gps": "L5: not written in Lua yet.",
+        "storage": "L5: not written in Lua yet.",
+        "config": "L5: not written in Lua yet.",
+        "service": "L5: not written in Lua yet.",
+        "canvas": "L6: not written in Lua yet.",
+        "image": "L6: not written in Lua yet.",
+        "audio": "L6: not written in Lua yet.",
+        "audio/dfpwm": "L6: not written in Lua yet.",
+        "color": "L6: not written in Lua yet.",
+        "geometry": "L6: not written in Lua yet.",
+        "snbt": "L6: not written in Lua yet."
+    },
+    "members": {
+        "types#FluidBasicDetail": "L4: the item / fluid / block details are hand-written in TS (details.d.ts); Lua's stubs for them come with the device modules.",
+        "types#ItemBasicDetail": "L4: the item / fluid / block details are hand-written in TS (details.d.ts); Lua's stubs for them come with the device modules.",
+        "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is."
+    },
+    "renamed": {
+        "types#PipeHandle.end": {
+            "lua": "close",
+            "reason": "end is a Lua keyword: pipe:end() would not parse (the user's decision, 2026-12-11)."
+        },
+        "types#FsError.stack": {
+            "lua": "traceback",
+            "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
+        }
+    }
+}

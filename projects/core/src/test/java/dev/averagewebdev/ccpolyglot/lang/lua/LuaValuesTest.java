@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.lang.lua;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bool;
@@ -115,6 +116,11 @@ class LuaValuesTest {
             @Override
             public @Nullable Object target(LuaTable candidate) {
                 return candidate == table ? target : null;
+            }
+
+            @Override
+            public LuaValue function(IFunction function, @Nullable LuaTable owner) {
+                throw new AssertionError("no functions here");
             }
         });
         assertSame(table, values.toLua(Handle.of(target)));

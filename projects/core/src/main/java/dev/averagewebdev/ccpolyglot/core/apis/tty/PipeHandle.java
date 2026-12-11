@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ICallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptName;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.tty.Pipe;
 import org.jspecify.annotations.Nullable;
@@ -203,8 +204,8 @@ public final class PipeHandle {
         return pipe.isFlowing();
     }
 
-    /** Close the pipe: readers get end of input once the buffered data is read. */
-    @ScriptFunction
+    /** Close the pipe: readers get end of input once the buffered data is read. In Lua {@code close} ({@code end} is a keyword there). */
+    @ScriptFunction(names = @ScriptName(language = "lua", value = "close"))
     public void end() {
         pipe.end();
     }

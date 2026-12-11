@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.lang.lua;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
+import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectProperties;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -89,6 +90,11 @@ final class LuaBridge {
             @Override
             public @Nullable Object target(LuaTable table) {
                 return handleTarget(table);
+            }
+
+            @Override
+            public LuaValue function(IFunction function, @Nullable LuaTable owner) {
+                return new JavaFunction(function, owner);
             }
         });
     }
@@ -193,6 +199,45 @@ final class LuaBridge {
             // A process that ended itself (os.exit, a signal it sent itself) does not return to its code.
             process.afterHostCall();
             return results(values);
+        }
+    }
+
+    /**
+     * A Java function in a returned value ({@code isFile} of {@code fs.stat}'s result) as a Lua function. As a field
+     * of a table it takes ":" too: called with that table first, it drops it.
+     */
+    private final class JavaFunction extends VarArgFunction {
+        private static final String NAME = "function";
+        private final IFunction function;
+        private final @Nullable LuaTable self;
+
+        JavaFunction(IFunction function, @Nullable LuaTable self) {
+            this.function = function;
+            this.self = self;
+        }
+
+        @Override
+        protected Varargs invoke(LuaState state, Varargs given) throws LuaError {
+            var args = self != null && given.count() > 0 && given.first() == self ? given.subargs(2) : given;
+            @Nullable Object @Nullable [] results;
+            process.enterHostCall();
+            try {
+                var count = args.count();
+                var converted = new ScriptValue[count];
+                var types = new String[count];
+                for (var i = 0; i < count; i++) {
+                    converted[i] = values.toValue(args.arg(i + 1));
+                    types[i] = args.arg(i + 1).typeName();
+                }
+                var result = function.call(new ValueArguments(converted, types, null));
+                results = result.getDestination() == null ? result.getResult() : process.park(result, NAME);
+            } catch (Throwable e) {
+                throw failure(e, NAME);
+            } finally {
+                process.leaveHostCall();
+            }
+            process.afterHostCall();
+            return results(results);
         }
     }
 

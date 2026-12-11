@@ -125,6 +125,8 @@ tasks.processResources {
 
 tasks.processTestResources {
     from(transpileTestTypeScript.flatMap { it.output }) { into("ts-fixtures") }
+    // The Lua library tests (20.L), the twins of src/test/ts/stdio.
+    from("src/test/lua") { into("lua-fixtures") }
 }
 
 tasks.test {

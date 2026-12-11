@@ -64,7 +64,7 @@ public class TurtleEnergyStorage extends SnapshotParticipant<Integer> implements
         var extracted = Math.min(Math.min(maxAmount, dischargeRate()), (long) turtle.getEnergyLevel());
         if (extracted <= 0) return 0;
         updateSnapshots(transaction);
-        TurtleUtil.withdrawEnergy(turtle, (int) extracted);
+        turtle.consumeEnergy((int) extracted);
         return extracted;
     }
 

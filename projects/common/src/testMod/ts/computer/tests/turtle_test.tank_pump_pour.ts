@@ -90,10 +90,12 @@ test.eq(1000, tank.drain(3), 'drain the lava bucket');
 test.eq('ERR_TURTLE_NO_SPACE', errorCode(() => tank.pump()), 'water into a tank of lava');
 let energy = turtle.getEnergy();
 test.eq(1000, tank.refuel(), 'burn the lava');
-test.assert(turtle.getEnergy() > energy, 'the turtle got energy');
+let perBucket = turtle.getEnergy() - energy;
+test.assert(perBucket > 0, 'the turtle got energy');
 test.eq(0, tank.refuel(), 'nothing left to burn');
 
-// The refuel program burns from the tank: just what --until needs, a count of millibuckets, then until full.
+// The refuel program burns from the tank: just what --until needs, a count of millibuckets, then the rest (a turtle
+// holds more than two buckets of lava).
 let empty = refuel('--tank');
 test.eq(1, empty.status);
 test.eq('refuel: the tanks are empty\n', empty.err);
@@ -107,7 +109,7 @@ test.eq(0, count.status, count.err);
 test.assert(/^Refuelled with 100 mB;/.test(count.out), count.out);
 let full = refuel('-t');
 test.eq(0, full.status, full.err);
-test.eq(turtle.getEnergyCapacity(), turtle.getEnergy(), 'two buckets of lava fill the turtle');
+test.eq(2 * perBucket, turtle.getEnergy(), 'both buckets of lava burnt');
 test.eq(null, contents(tank), 'all the lava burnt (1 + 100 + 899 mB)');
 
 test.eq(1000, tank.pump(), 'pump the water source again');

@@ -20,9 +20,14 @@ for library, names in pairs(IN) do
         if _G[library][name] ~= nil then reached[#reached + 1] = library .. "." .. name end
     end
 end
-for _, name in ipairs({ "java.lang.System", "luajava", "java", "io", "os", "package" }) do
+for _, name in ipairs({ "java.lang.System", "luajava", "java", "io", "package" }) do
     local ok, module = pcall(require, name)
     if ok and module ~= nil then reached[#reached + 1] = "require: " .. name end
+end
+-- require("os") is Node's os, a ROM library (20.L, L2): it must not be Lua's os library.
+local okOs, nodeOs = pcall(require, "os")
+if okOs and (nodeOs == os or type(nodeOs) ~= "table" or nodeOs.execute ~= nil or nodeOs.remove ~= nil) then
+    reached[#reached + 1] = "require: os"
 end
 -- Binary chunks would let a script hand the interpreter code the compiler never checked.
 local dumped, chunk = pcall(string.dump, function() return 1 end)
