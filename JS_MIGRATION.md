@@ -1169,7 +1169,10 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     `StdioLuaTest.lua_programs_run_on_the_loop`).
   - [x] Conformance cases `event.listener-tasks` (a listener in its own task) and `proc.natural-end` (an end without
     ref'd work); the Lua programs moved off the CC style.
-  - [ ] Error objects with `traceback`; `:` for handles; the `@Position` marker and its shift in `LuaBridge`.
+  - [x] Error objects with `name`, `code` (JS's), `message` in Lua's words and `traceback`, `tostring` as
+    `name: message`; uncaught errors print the script's traceback. `:` for handles.
+  - [ ] Indices from 1 in Lua: the core's `@Index` marker and `IArguments.indexBase()` (#109; the user decided on
+    2026-12-11 that JS counts from 0 everywhere), then Lua's side (base 1, error texts, the Q25 table).
   - [ ] The `LuaBackend` and the parity check, with an exception list that names every module at first.
 - [ ] **L2, core:** `process`, `console`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
   `os`, `env`, `util` (subset).

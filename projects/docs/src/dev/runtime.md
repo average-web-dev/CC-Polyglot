@@ -366,11 +366,19 @@ Lua is the second built-in language (other languages come from addon mods). It r
   starts a native call without waiting (`LuaBridge.callAsync`, `HostProcess.parkPromise`) and calls
   `callback(nil, results…)` or `callback(err)` as a task once it settles; `async.await(1, loop.call, fn, …)` waits
   for it. Results follow CC: an `Outcome.Nothing` is `value, reason`.
-- A failed native call raises an error object: a table with `kind` (`ScriptError.Kind` by name), `code`, `message`
-  (the native message) and the error's fields. Its `tostring` is CC's message, for example
-  `bad argument #1 to 'readFile' (string expected, got nil)`. An uncaught one prints that message. A `@Cloned`
-  argument with a function in it fails with the code `ERR_DATA_CLONE`. The CraftOS APIs (20.3) hand CC programs
-  plain strings instead, so `pcall` with `err:match` works as in CC.
+- Errors are always raised, never returned as `nil, msg` (Q26 of 20.L; that stays in CraftOS). A failed native call
+  raises an error object: a table with `name` (JS's class for it: `TypeError`, `RangeError`, `DataCloneError`, else
+  `Error`), `code` (an argument error without one gets JS's `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`,
+  `ERR_OUT_OF_RANGE`), `message` in Lua's words (an argument error as CC words it:
+  `bad argument #1 to 'readFile' (string expected, got nil)`), `kind` (`ScriptError.Kind` by name), the error's
+  fields, and `traceback` (the Lua stack where it was raised, `DebugHelpers.traceback`). Its `tostring` is
+  `name: message`. The runtime's own errors (`ERR_TASK_CLOSED`, `ERR_TIMEOUT`, `MODULE_NOT_FOUND`, …) have the same
+  shape. A `@Cloned` argument with a function in it fails with the code `ERR_DATA_CLONE`. An uncaught error prints its
+  text and the script's part of the traceback (a task's body runs under `xpcall`, which keeps the traceback of a
+  string error). The CraftOS APIs (20.3) hand CC programs plain strings instead, so `pcall` with `err:match` works
+  as in CC.
+- A handle's methods take `:` (`pipe:write(text)`; the bridge drops the handle when it comes first) and still `.`, as
+  in CC (Q27). Modules take `.`.
 - `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
   whose metatable has a true `__list`. Other tables are maps with string keys. Metamethods never run.
 - Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
