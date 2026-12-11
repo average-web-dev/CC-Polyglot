@@ -6,8 +6,8 @@ SPDX-License-Identifier: MPL-2.0
 
 # The documentation website
 
-This website is a [VitePress](https://vitepress.dev/) site in `projects/docs`. The guides and the pages under
-`reference/` and `dev/` are written by hand. The [API](../api/) and [program](../programs/) references are made from
+This website is a [VitePress](https://vitepress.dev/) site in `projects/docs`. The guides, the tutorials and the pages
+under `reference/` and `dev/` are written by hand. The [API](../api/) and [program](../programs/) references are made from
 the sources and checked against them.
 
 ```sh
@@ -23,8 +23,11 @@ npm run docs:dev              # serve the site with live reload
 ## Code on the other pages
 
 The switch also applies to the guides and the reference: every ` ```ts ` block is shown as JavaScript (its types
-stripped, as in the API examples) or as TypeScript (`codeLanguagesPlugin` in `.vitepress/api.mts`). Other blocks
-(` ```js `, ` ```sh `, …) and the blocks of a `::: code-group` are shown as written. A page about TypeScript itself
+stripped, as in the API examples) or as TypeScript (`codeLanguagesPlugin` in `.vitepress/api.mts`). A block of
+another language of the site right after it (only blank lines between) is its twin: a ` ```lua ` block after a
+` ```ts ` block is what Lua shows. A language without a twin sees the TypeScript block, marked "No Lua version of
+this example yet". Lua's twins count from 1 where JavaScript counts from 0. Other blocks (` ```js `, ` ```sh `, …)
+and the blocks of a `::: code-group` are shown as written. A page about TypeScript itself
 keeps its blocks as they are with `languageSwitch: false` in its front matter (`guide/editor.md`).
 
 ## The API reference
@@ -97,10 +100,18 @@ of its own from 12 members on. A type that a class extends is described by the c
 `ReadStream`); the promise flavour of a type (`TtyHandlePromises`) gives the promise forms of its members. JavaScript is printed from the same model: its signatures as JSDoc, its
 examples as the TypeScript examples without their types.
 
+Lua's model comes from its LuaLS stubs: `scripts/extract-lua.mjs` reads them (`build/lua/lua.json`, which the parity
+check compares), and `scripts/lua-api.mjs` lays that out as the TypeScript model lays out the same members, by the
+parity check's rules: the forms of `x/async` join the members of `x` (shown as "In a task"), `C.new` is the class
+`C`, a member Lua names differently (`renamed` in `parity-exceptions.json`) keeps JavaScript's id, and a data shape or
+object is placed on the module where TypeScript has it. What Lua does not have gets a note instead of a block, with
+the reason of its exception (`missing` in the model). Lua's blocks show LuaLS annotations (`---@param`, `---@return`,
+`---@class`) above the call; methods take `:`. `scripts/extract-api.mjs` (`:docs:extractApi`) writes both models.
+
 ### The fragments
 `lang/ts/<module>.md` has the same anchors as the neutral page. What a section holds is shown in the member's
 TypeScript and JavaScript blocks. Examples are written in TypeScript; the JavaScript block gets them without the
-types. The section `{#_intro}` belongs to the page's introduction.
+types. `lang/lua/<module>.md` holds Lua's examples, written by hand; they count from 1. The section `{#_intro}` belongs to the page's introduction.
 
 ### Another language
 A language is a model and its fragments: `build/api/<language>.json` (the format of `ts.json`: modules → members →
@@ -130,6 +141,20 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
   another block imports a file name (` ```js file=lib/banner.js `).
+- `checkLuaDocs` (`scripts/check-lua-snippets.mjs`): every ` ```lua ` block of the pages and fragments parses as Lua
+  5.2 (Cobalt's dialect; `luaparse`), and what it takes from our modules exists in Lua's API (`build/lua/lua.json`):
+  `require('x')` names one of our modules or one of Lua's own, and `m.member` / `m:member` of a module bound with
+  `local m = require('x')` is a member of it. Mark a block that is not meant to be checked `no-check`, with the reason
+  in the text (Lua code Cobalt runs but `luaparse` rejects). The tutorials (`src/tutorials/`) give every TypeScript
+  block a Lua twin; a page that cannot have one yet, because Lua lacks a module it uses, is listed in
+  `lua-twin-exceptions.json` with the reason, a list that may only shrink. Its note for Lua readers goes into a
+  `<div class="lang-only" data-lang="lua">`, which only that language shows.
+- `checkExamples` (`scripts/check-examples.mjs`): every member of a language (a function, class, property or event)
+  has an example in that language's fragment: a code block of the language in its section (` ```ts ` for TypeScript
+  and JavaScript, ` ```lua ` for Lua). `example-exceptions.json` lists the members still `missing` one, a list that
+  may only shrink (`--prune` removes the entries that have an example now), and the `excused` ones with the reason
+  (described by another member's example, or nothing a program calls). Write examples that a program would really
+  contain, short, and counting from 0 in JavaScript and from 1 in Lua.
 - `checkParity` (`scripts/check-parity.mjs`, Q31 of 20.L): Lua has JavaScript's modules and members, member by
   member, the data shapes and objects by name across modules. Lua's side comes from its LuaLS stubs
   (`scripts/extract-lua.mjs` → `build/lua/lua.json`: the checked-in stubs of the natives and the hand-written ones in

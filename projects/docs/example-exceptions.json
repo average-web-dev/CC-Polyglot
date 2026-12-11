@@ -1,0 +1,165 @@
+{
+  "excused": {
+    "ts": {
+      "events#EmitterLike.off": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off.",
+      "events#EmitterLike.removeListener": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off.",
+      "events#AbortSignalLike.aborted": "Describes what the signal options accept; programs pass an AbortController's signal (see the AbortSignal global).",
+      "events#AbortSignalLike.reason": "Describes what the signal options accept; programs pass an AbortController's signal (see the AbortSignal global).",
+      "events#AbortSignalLike.addEventListener": "Describes what the signal options accept; programs pass an AbortController's signal (see the AbortSignal global).",
+      "events#AbortSignalLike.removeEventListener": "Describes what the signal options accept; programs pass an AbortController's signal (see the AbortSignal global).",
+      "globals#module": "CommonJS only, for code written for Node; programs and modules export with ES syntax (export function …)",
+      "globals#exports": "CommonJS only, for code written for Node; programs and modules export with ES syntax (export function …)"
+    },
+    "lua": {
+      "events#EmitterLike.off": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off.",
+      "events#EmitterLike.removeListener": "Describes what once and on accept; the example of EmitterLike.on shows an object with on and off."
+    }
+  },
+  "missing": {
+    "lua": {
+      "devices/command": [
+        "getCommand",
+        "setCommand",
+        "runCommand"
+      ],
+      "devices/compass": [
+        "getTarget"
+      ],
+      "devices/computer": [
+        "turnOn",
+        "shutdown",
+        "reboot",
+        "getID",
+        "isOn",
+        "getLabel"
+      ],
+      "devices/drive": [
+        "isDiskPresent",
+        "getDiskLabel",
+        "setDiskLabel",
+        "hasData",
+        "getMountPath",
+        "setMountPath",
+        "unmount",
+        "hasAudio",
+        "getAudioTitle",
+        "playAudio",
+        "stopAudio",
+        "ejectDisk",
+        "getDiskID"
+      ],
+      "devices/energy_storage": [
+        "getEnergy",
+        "getEnergyCapacity",
+        "getEnergyLimits",
+        "pushEnergy",
+        "pullEnergy"
+      ],
+      "devices/fluid_storage": [
+        "tanks",
+        "getTanks",
+        "getCapacity",
+        "getFluidLimits",
+        "pushFluid",
+        "pullFluid"
+      ],
+      "devices/inventory": [
+        "size",
+        "list",
+        "getItemDetail",
+        "getItemLimit",
+        "pushItems",
+        "pullItems"
+      ],
+      "devices/modem": [
+        "open",
+        "isOpen",
+        "close",
+        "closeAll",
+        "transmit",
+        "isWireless"
+      ],
+      "devices/monitor": [
+        "setTextScale",
+        "getTextScale",
+        "getTty"
+      ],
+      "devices/printer": [
+        "write",
+        "getCursorPos",
+        "setCursorPos",
+        "getPageSize",
+        "newPage",
+        "endPage",
+        "setPageTitle",
+        "getInkLevel",
+        "getPaperLevel"
+      ],
+      "devices/redstone_relay": [
+        "setOutput",
+        "getOutput",
+        "getInput",
+        "setAnalogOutput",
+        "setAnalogueOutput",
+        "getAnalogOutput",
+        "getAnalogueOutput",
+        "getAnalogInput",
+        "getAnalogueInput",
+        "setBundledOutput",
+        "setAllBundledOutput",
+        "getBundledOutput",
+        "getBundledInput"
+      ],
+      "devices/speaker": [
+        "playNote",
+        "playSound",
+        "playAudio",
+        "stop"
+      ],
+      "devices/turtle_equipment": [
+        "getEnergy",
+        "getEnergyCapacity",
+        "getEnergyLimits",
+        "pushEnergy",
+        "pullEnergy",
+        "tanks",
+        "getTanks",
+        "getCapacity",
+        "getFluidLimits",
+        "pushFluid",
+        "pullFluid",
+        "size",
+        "list",
+        "getItemDetail",
+        "getItemLimit",
+        "pushItems",
+        "pullItems",
+        "pushEnergyToTurtle",
+        "pullEnergyFromTurtle",
+        "setFillRate",
+        "getFillRate",
+        "setDrainRate",
+        "getDrainRate",
+        "getMaxFillRate",
+        "getMaxDrainRate",
+        "transferFluid",
+        "absorbFluid",
+        "pushItemsToTurtle",
+        "pullItemsFromTurtle",
+        "pump",
+        "pumpUp",
+        "pumpDown",
+        "pour",
+        "pourUp",
+        "pourDown",
+        "fill",
+        "drain",
+        "refuel"
+      ],
+      "devices/workbench": [
+        "craft"
+      ]
+    },
+    "ts": {}
+  }
+}

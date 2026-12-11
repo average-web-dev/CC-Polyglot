@@ -55,7 +55,8 @@ Cancels a function of `setImmediate` before it runs.
 
 ## promises {#promises}
 
-The promise flavour of the module, also available as `timers/promises`.
+The flavour of the module that waits: with promises in JavaScript (also available as `timers/promises`), in the
+current task in Lua (`timers.async`, also available as `timers/async`).
 
 ## scheduler {#scheduler}
 
@@ -109,3 +110,13 @@ Only changes what `hasRef` says: a pending immediate always runs before the prog
 ## Immediate.hasRef {#Immediate.hasRef}
 
 Whether the immediate counts as keeping the program running.
+
+## IntervalIterator {#IntervalIterator}
+
+The ticks of an interval as a `for` loop goes through them, as the waiting flavour of `setInterval` gives them in Lua
+(JavaScript's is an async iterator). Each step waits for the next tick and gives its count, from 1, and the value.
+Leaving the loop early leaves the interval running until the iterator is closed.
+
+## IntervalIterator.close {#IntervalIterator.close}
+
+Stops the interval; the loop ends.

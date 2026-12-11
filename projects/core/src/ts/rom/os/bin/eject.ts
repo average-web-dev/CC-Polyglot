@@ -20,7 +20,6 @@ export function main(argv: string[]): void {
     let drive = command.parse(argv).positionals.drive;
     if (drive === undefined) {
         let drives = peripheral.find('drive');
-        // Plain loops: device calls block and cannot run inside Array.prototype callbacks.
         let loaded = [];
         for (let candidate of drives) if (candidate.isDiskPresent()) loaded.push(candidate);
         let candidates = drives.length === 1 ? drives : loaded;

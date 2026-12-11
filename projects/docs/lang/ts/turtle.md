@@ -37,3 +37,582 @@ import system from 'system';
 
 system.on('turtle_tool_broken', (side, item) => console.log(`The ${side} tool (${item}) broke`));
 ```
+
+## absorbUntil {#absorbUntil}
+
+```ts
+import turtle from 'turtle';
+
+const got = turtle.absorbUntil('back', 100_000);   // from the energy cell behind
+console.log(`absorbed ${got} FE`);
+```
+
+## transferUntil {#transferUntil}
+
+```ts
+import turtle from 'turtle';
+
+turtle.transferUntil('front', 50_000);   // charge the machine in front
+```
+
+## chargeToFull {#chargeToFull}
+
+```ts
+import turtle from 'turtle';
+
+if (turtle.getEnergy() < turtle.getEnergyCapacity() / 2) turtle.chargeToFull('bottom');
+```
+
+## drainEmpty {#drainEmpty}
+
+```ts
+import turtle from 'turtle';
+
+console.log(`gave back ${turtle.drainEmpty('back')} FE`);
+```
+
+## forward {#forward}
+
+```ts
+import turtle from 'turtle';
+
+for (let i = 0; i < 10; i++) {
+    while (turtle.detect()) turtle.dig();
+    turtle.forward();   // throws ERR_TURTLE_OBSTRUCTED if a mob stands there
+}
+```
+
+## back {#back}
+
+```ts
+import turtle from 'turtle';
+
+try {
+    turtle.back();
+} catch {
+    turtle.turnLeft();
+    turtle.turnLeft();
+    turtle.dig();
+    turtle.forward();
+}
+```
+
+## up {#up}
+
+```ts
+import turtle from 'turtle';
+
+while (turtle.detectUp()) turtle.digUp();
+turtle.up();
+```
+
+## down {#down}
+
+```ts
+import turtle from 'turtle';
+
+let depth = 0;
+while (!turtle.detectDown()) {
+    turtle.down();
+    depth++;
+}
+console.log(`landed ${depth} blocks lower`);
+```
+
+## turnLeft {#turnLeft}
+
+```ts
+import turtle from 'turtle';
+
+turtle.turnLeft();
+turtle.forward();
+```
+
+## turnRight {#turnRight}
+
+```ts
+import turtle from 'turtle';
+
+for (let i = 0; i < 4; i++) turtle.turnRight();   // a full turn
+```
+
+## getFacing {#getFacing}
+
+```ts
+import turtle from 'turtle';
+
+const { x, z } = turtle.getFacing();   // needs a compass or a wireless modem equipped
+console.log(z === -1 ? 'north' : z === 1 ? 'south' : x === 1 ? 'east' : 'west');
+```
+
+## dig {#dig}
+
+```ts
+import turtle from 'turtle';
+
+if (!turtle.dig()) console.log('nothing to dig');
+```
+
+## digUp {#digUp}
+
+```ts
+import turtle from 'turtle';
+
+while (turtle.digUp()) {}   // gravel keeps falling
+```
+
+## digDown {#digDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.digDown('right');   // with the tool on the right
+```
+
+## use {#use}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);   // seeds
+turtle.use();      // plant them on the farmland in front
+```
+
+## useUp {#useUp}
+
+```ts
+import turtle from 'turtle';
+
+turtle.useUp();   // flip the lever above
+```
+
+## useDown {#useDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.useDown('left', { ticks: 40 });   // hold the item for two seconds
+```
+
+## place {#place}
+
+```ts
+import turtle from 'turtle';
+
+import { Vector } from 'geometry';
+
+turtle.select(1);
+turtle.place({ text: 'Mine entrance' });   // a sign
+turtle.select(2);
+turtle.place({ look: Vector.EAST });       // stairs facing east
+```
+
+## placeUp {#placeUp}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(3);   // torches
+turtle.placeUp();
+```
+
+## placeDown {#placeDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(4);   // cobblestone
+if (!turtle.detectDown()) turtle.placeDown();   // bridge the gap
+```
+
+## drop {#drop}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);
+turtle.drop(16);   // 16 items into the chest in front
+```
+
+## dropUp {#dropUp}
+
+```ts
+import turtle from 'turtle';
+
+for (let slot = 0; slot < 16; slot++) {
+    turtle.select(slot);
+    turtle.dropUp();
+}
+```
+
+## dropDown {#dropDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(5);
+console.log(`dropped ${turtle.dropDown()} items`);
+```
+
+## select {#select}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(15);   // slots count from 0
+```
+
+## getItemCount {#getItemCount}
+
+```ts
+import turtle from 'turtle';
+
+let total = 0;
+for (let slot = 0; slot < 16; slot++) total += turtle.getItemCount(slot);
+console.log(`${total} items`);
+```
+
+## getItemSpace {#getItemSpace}
+
+```ts
+import turtle from 'turtle';
+
+if (turtle.getItemSpace(0) === 0) console.log('slot 0 is full');
+```
+
+## detect {#detect}
+
+```ts
+import turtle from 'turtle';
+
+if (turtle.detect()) console.log('a block in front');
+```
+
+## detectUp {#detectUp}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.detectUp() ? 'roof' : 'open sky');
+```
+
+## detectDown {#detectDown}
+
+```ts
+import turtle from 'turtle';
+
+while (!turtle.detectDown()) turtle.down();
+```
+
+## compare {#compare}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);   // a block of the kind we want
+if (turtle.compare()) turtle.dig();
+```
+
+## compareUp {#compareUp}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);
+if (!turtle.compareUp()) turtle.digUp();
+```
+
+## compareDown {#compareDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);   // stone
+console.log(turtle.compareDown() ? 'standing on stone' : 'something else');
+```
+
+## attack {#attack}
+
+```ts
+import turtle from 'turtle';
+
+while (turtle.attack()) {}   // until nothing is left to hit
+```
+
+## attackUp {#attackUp}
+
+```ts
+import turtle from 'turtle';
+
+turtle.attackUp();
+```
+
+## attackDown {#attackDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.attackDown('left');
+```
+
+## suck {#suck}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);
+const got = turtle.suck(32);   // from the chest in front
+console.log(`took ${got} items`);
+```
+
+## suckUp {#suckUp}
+
+```ts
+import turtle from 'turtle';
+
+while (turtle.suckUp() > 0) {}   // empty the chest above
+```
+
+## suckDown {#suckDown}
+
+```ts
+import turtle from 'turtle';
+
+turtle.suckDown();   // pick up the items lying below
+```
+
+## getEnergy {#getEnergy}
+
+```ts
+import turtle from 'turtle';
+
+console.log(`${turtle.getEnergy()} FE: ${Math.floor(turtle.getEnergy() / turtle.getEnergyPerMovement())} moves`);
+```
+
+## isEnergyNeeded {#isEnergyNeeded}
+
+```ts
+import turtle from 'turtle';
+
+if (turtle.isEnergyNeeded() && turtle.getEnergy() < 1000) console.error('refuel me');
+```
+
+## refuel {#refuel}
+
+```ts
+import turtle from 'turtle';
+
+for (let slot = 0; slot < 16; slot++) {
+    turtle.select(slot);
+    try {
+        turtle.refuel();   // burns the whole stack
+    } catch {
+        // not fuel: leave it
+    }
+}
+```
+
+## compareTo {#compareTo}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);
+for (let slot = 1; slot < 16; slot++) {
+    if (turtle.compareTo(slot)) turtle.transferTo(slot);   // stack equal items together
+}
+```
+
+## transferTo {#transferTo}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);
+turtle.transferTo(15, 8);   // move 8 items to the last slot
+```
+
+## getSelectedSlot {#getSelectedSlot}
+
+```ts
+import turtle from 'turtle';
+
+const before = turtle.getSelectedSlot();
+turtle.select(3);
+turtle.placeUp();
+turtle.select(before);
+```
+
+## getEnergyCapacity {#getEnergyCapacity}
+
+```ts
+import turtle from 'turtle';
+
+console.log(`${Math.round((100 * turtle.getEnergy()) / turtle.getEnergyCapacity())} % full`);
+```
+
+## getEnergyPerMovement {#getEnergyPerMovement}
+
+```ts
+import turtle from 'turtle';
+
+const movesLeft = Math.floor(turtle.getEnergy() / turtle.getEnergyPerMovement());
+console.log(movesLeft);
+```
+
+## setChargeRate {#setChargeRate}
+
+```ts
+import turtle from 'turtle';
+
+turtle.setChargeRate('back', 2000);   // accept 2000 FE/t from a cable behind
+```
+
+## getChargeRate {#getChargeRate}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.getChargeRate('back'));
+```
+
+## setDischargeRate {#setDischargeRate}
+
+```ts
+import turtle from 'turtle';
+
+turtle.setDischargeRate('bottom', 500);   // let the machine below draw 500 FE/t
+```
+
+## getDischargeRate {#getDischargeRate}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.getDischargeRate('bottom'));
+```
+
+## getMaxChargeRate {#getMaxChargeRate}
+
+```ts
+import turtle from 'turtle';
+
+turtle.setChargeRate('back', turtle.getMaxChargeRate());   // as fast as the server allows
+```
+
+## getMaxDischargeRate {#getMaxDischargeRate}
+
+```ts
+import turtle from 'turtle';
+
+console.log(`at most ${turtle.getMaxDischargeRate()} FE/t out`);
+```
+
+## transferEnergy {#transferEnergy}
+
+```ts
+import turtle from 'turtle';
+
+const sent = turtle.transferEnergy('front', 10_000);   // once, as much as fits
+console.log(sent);
+```
+
+## absorbEnergy {#absorbEnergy}
+
+```ts
+import turtle from 'turtle';
+
+const got = turtle.absorbEnergy('back', 10_000);
+console.log(`got ${got} FE`);
+```
+
+## equipLeft {#equipLeft}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(0);   // a diamond pickaxe
+turtle.equipLeft();   // what was there before lands in slot 0
+```
+
+## equipRight {#equipRight}
+
+```ts
+import turtle from 'turtle';
+
+turtle.select(1);   // a wireless modem
+turtle.equipRight();
+```
+
+## getEquippedLeft {#getEquippedLeft}
+
+```ts
+import turtle from 'turtle';
+
+const tool = turtle.getEquippedLeft();
+console.log(tool ? tool.displayName : 'nothing on the left');
+```
+
+## getEquippedRight {#getEquippedRight}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.getEquippedRight()?.name);   // e.g. 'cc_polyglot:wireless_modem_normal'
+```
+
+## isMiningTool {#isMiningTool}
+
+```ts
+import turtle from 'turtle';
+
+const side = turtle.isMiningTool('left') ? 'left' : 'right';
+for (let slot = 0; slot < 16; slot++) if (turtle.isMiningTool(slot)) console.log(`a spare pickaxe in slot ${slot}`);
+turtle.dig(side);
+```
+
+## isTool {#isTool}
+
+```ts
+import turtle from 'turtle';
+
+if (!turtle.isTool('left') && !turtle.isTool('right')) console.error('equip a tool first');
+```
+
+## inspect {#inspect}
+
+```ts
+import turtle from 'turtle';
+
+const block = turtle.inspect();
+if (block?.tags?.has('minecraft:logs')) turtle.dig();
+```
+
+## inspectUp {#inspectUp}
+
+```ts
+import turtle from 'turtle';
+
+console.log(turtle.inspectUp()?.name ?? 'air');
+```
+
+## inspectDown {#inspectDown}
+
+```ts
+import turtle from 'turtle';
+
+const below = turtle.inspectDown();
+if (below?.name === 'minecraft:wheat' && below.state.age === 7) turtle.digDown();   // ripe
+```
+
+## getItemDetail {#getItemDetail}
+
+```ts
+import turtle from 'turtle';
+
+const item = turtle.getItemDetail(0);
+if (item) console.log(`${item.count} × ${item.name}`);
+const detailed = turtle.getItemDetail(0, true);   // also components and the tooltip
+console.log(detailed?.displayName);
+```
+

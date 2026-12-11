@@ -81,6 +81,12 @@ all functions with that code.
 A function that prints debug messages for a section (`SECTION pid: message`, to the error output) while the
 environment variable `NODE_DEBUG` names that section (with `*` as a wildcard), and does nothing otherwise.
 
+## DebugLogger {#DebugLogger}
+
+The function `debuglog` gives: called with a format and values, it prints a debug message.
+
+- `enabled` (boolean): whether `NODE_DEBUG` names the logger's section, so that it prints.
+
 ## debug {#debug}
 
 The same as `debuglog`.
@@ -217,6 +223,17 @@ The parameters as text, for JSON.
 
 Node.js's command line parser: options in the GNU style (long and short, grouped short options, values), `--` before
 positional arguments, and the tokens it read.
+
+## ParseArgsToken {#ParseArgsToken}
+
+An argument as `parseArgs` read it, in the list of tokens.
+
+- `kind` (string): `"option"`, `"positional"` or `"option-terminator"` (the `--`).
+- `index` (number): the argument's position in the list of arguments.
+- `name` (string, optional): an option's name, long.
+- `rawName` (string, optional): an option as written (`-n`, `--name`).
+- `value` (string, optional): an option's value, or a positional argument.
+- `inlineValue` (boolean, optional): whether the option's value was written in the same argument (`--name=value`).
 
 ## defineCommand {#defineCommand}
 
