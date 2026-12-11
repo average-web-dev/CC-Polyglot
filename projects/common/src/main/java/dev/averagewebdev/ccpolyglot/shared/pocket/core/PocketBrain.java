@@ -48,7 +48,6 @@ public final class PocketBrain implements IPocketAccess {
         this.position = holder.pos();
         this.upgrade = upgrade;
         this.colour = colour;
-        invalidatePeripheral();
     }
 
     /**

@@ -36,6 +36,7 @@ No remote is added; the refs live under `refs/upstream/*`. Never push to or open
 | Computer | 39315f55e, a5b78b164 | Start debouncing moved into `ComputerExecutor` (`queueDelayedStart`); shutdown clears a pending start (open/close/open the GUI + shutdown restarted the computer). Tests: `ComputerTest.testTurnOnShutdown`, `MockComputerScheduler`, `MockMachine` |
 | Computer | 93e4ecd35, 1a7f9ce99 | Redstone output pushed on the first tick; position set in `transferStateFrom` |
 | Pocket | 6f16cd6b0 (1.21 form), e4bf24ef4, d81f7c8ce, aca072b20 | Crafting normal → advanced closes the old computer; no re-equip swing on reboot / upgrade changes; the map renderer uses the stack's terminal size |
+| Pocket (#88, 2026-12-11) | 459f5ac64 | The back peripheral is made once the instance id is on the stack (the holder is valid, so the upgrade can read its data), not in `PocketBrain`'s constructor. Gametest `Pocket_Computer_Test.Turns_on_in_inventory` |
 | Loader | 89c686857, f2314178a, e83fdd2d5 | Fabric: `ServerChunkEvents.CHUNK_LEVEL_TYPE_CHANGE` instead of the unregistered `ChunkMapMixin` (monitors froze on unload); `BoundedBlockEntityRenderer` (Entity Culling); monitor / lectern render boxes |
 | Blocks | 7b7039c67, c71d486a6, 1d44b99d8 | `turtle.place()` respects "deny item use"; cable break sound once; only the modem part of a cable activates the modem |
 | WebSocket | 5f69f7acd (adapted) | `close(code?, reason?)` runs the closing handshake: sends a close frame, `send` fails at once, `websocket_closed` carries the server's answer (1005 for a frame without a code), or 1006 after 5 s without one. The ROM `WebSocket` follows the WHATWG states (`CLOSING`, `wasClean`); a program that ends closes its sockets with 1001. The request handle's `close()` still drops a pending connection without a handshake. The GC part (`GlobalCleaner`) was not taken: our `registerCleanable` stays |
@@ -44,14 +45,18 @@ No remote is added; the refs live under `refs/upstream/*`. Never push to or open
 
 ## Not taken
 
-- **Optional:** NeoForge config GUI, creative-tab upgrades, Curios / Trinkets, library bumps, `d37793d29`, `459f5ac64`,
-  HTTP internals, HTTP traffic tests, `mc-26.x` ideas → #88.
+- **Optional:** NeoForge config GUI, Curios / Trinkets, library bumps, HTTP internals, HTTP traffic tests, `mc-26.x`
+  ideas → #88.
+- **Open:** every upgrade variant in the creative search tab (f2161f076, c8b3f6af2) needs a decision: which variants
+  after #81 (the equipment and generic tool upgrades take any suitable item, so the variants cannot all be listed).
 - **ROM ideas** from the Lua ROM and docs commits (parallel groups, SNBT, GPS tests, docs templates) → #87.
 - **Skipped for good** unless the area is reworked:
   - Upgrade API rework and its crash fixes (5c6e8e434 apart from the item kept with the upgrade, see above;
     4f07d2d02, d5d8fc291, ea8b744ec, 75d794801, 7e8ede217, 0d9a12179, e3b26c841): new addon API; our `UpgradeManager`
     keeps no stack, so #2533 cannot happen. Only for #33.
   - Peripheral targets API (807ab862b): #33.
+  - `TurtlePlaceCommand` cleanup (d37793d29, 2026-12-11; proposed, user to confirm): not only readability, the entity
+    search moves from the block in front to the turtle's position; little gain.
   - HTTP internals refactors (7c60ed109, 5dcbdced1, f0cfd0929, 832800bab, 34631dd41, 2eec02fd6, 2ec32a577): see #88.
   - Build / CI / static analysis / TeaVM (`buildSrc` → `build-logic`, NullAway, ErrorProne, …): our build differs.
   - Lua ROM, Cobalt, Lua tests; docs, changelogs, translations, version bumps; test-only commits.
