@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.GlobalEnvironment;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.methods.PeripheralMethod;
@@ -50,7 +50,7 @@ public final class ServerContext {
 
     private static final LevelResource FOLDER = new LevelResource(CCPolyglotAPI.MOD_ID);
 
-    /** The default engine's factory, set by tests; {@code null}: the one {@link #defaultFactory()} names. */
+    /** The machine factory, set by tests; {@code null}: {@link HostMachine#FACTORY}. */
     @VisibleForTesting
     public static IMachine.@Nullable Factory machineFactory = null;
 
@@ -72,7 +72,7 @@ public final class ServerContext {
         this.server = server;
         storageDir = server.getWorldPath(FOLDER);
         mainThread = new MainThread(mainThreadConfig);
-        var factory = machineFactory != null ? machineFactory : defaultFactory();
+        var factory = machineFactory != null ? machineFactory : HostMachine.FACTORY;
         context = ComputerContext.builder(new Environment(server))
             .computerThreads(ConfigSpec.computerThreads.get())
             .mainThreadScheduler(mainThread)
@@ -84,13 +84,6 @@ public final class ServerContext {
         computerSettings = new ComputerSettings(storageDir.resolve("computers.json"));
         // GraalJS: load and warm the engine while the world loads, not when the first computer boots.
         factory.warmUp();
-        for (var engine : computerSettings.chosenEngines()) MachineEngines.byName(engine).warmUp();
-    }
-
-    /** The server's default engine: {@code -Dcc-polyglot.engine} if set, else the config's {@code default_engine}. */
-    private static IMachine.Factory defaultFactory() {
-        var property = System.getProperty(MachineEngines.PROPERTY);
-        return MachineEngines.byName(property != null && !property.isBlank() ? property : ConfigSpec.defaultEngine.get());
     }
 
     /**
@@ -203,7 +196,7 @@ public final class ServerContext {
     }
 
     /**
-     * Get the settings the server keeps per computer, such as the JavaScript engine it chose.
+     * Get the settings the server keeps per computer, such as the operating system it boots.
      *
      * @return The per-computer settings.
      */

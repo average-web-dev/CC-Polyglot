@@ -7,7 +7,7 @@
 
 /** A running program, as system.processes() reports it (a snapshot). */
 interface ProcessInfo {
-    /** Its id (process.pid); 0 is the root process (the bios and OS). */
+    /** Its id (process.pid); 0 is the root process (init and the OS). */
     readonly pid: number;
     /** The pid of the program that started it (0: the OS). */
     readonly ppid: number;

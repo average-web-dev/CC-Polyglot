@@ -42,7 +42,7 @@ public class GraalJSSandboxTest {
         "Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError",
         "AggregateError");
 
-    /** What GraalJS adds on top (standard, without host access) and what the runtime defines (as the bios does). */
+    /** What GraalJS adds on top (standard, without host access) and what the runtime defines (as init does). */
     public static final Set<String> ALLOWED_EXTRA = Set.of(
         "SharedArrayBuffer", "Atomics", "WeakRef", "FinalizationRegistry", "Intl", "Float16Array", "SuppressedError",
         "DisposableStack", "AsyncDisposableStack",
@@ -50,12 +50,12 @@ public class GraalJSSandboxTest {
         "clearImmediate", "queueMicrotask");
 
     /**
-     * The globals the bios adds, like Node's: {@code process}, {@code console}, the timer functions,
+     * The globals init (/rom/os/init.ts) adds, like Node's: {@code process}, {@code console}, the timer functions,
      * {@code queueMicrotask} and the web-standard globals (installed lazily, M2); ROM modules, see
      * {@code /rom/lib/internal/globals}. The real boot is checked against {@link #ECMA_GLOBALS} and
      * {@link #ALLOWED_EXTRA} plus these by {@code StdioShellTest}.
      */
-    public static final List<String> BIOS_GLOBALS = List.of(
+    public static final List<String> INIT_GLOBALS = List.of(
         "console", "process",
         "setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "queueMicrotask",
         // Encoding, DOM, URL, structuredClone, Fetch and WebSocket
@@ -87,7 +87,7 @@ public class GraalJSSandboxTest {
         if (machine != null) machine.close();
     }
 
-    private List<Object> run(String bios) throws Exception {
+    private List<Object> run(String init) throws Exception {
         machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .api("test", Map.<String, ApiMethod>of(
@@ -106,10 +106,10 @@ public class GraalJSSandboxTest {
                     return MethodResult.of();
                 }
             ))
-            .bios(bios)
+            .init(init)
             .build();
         var result = machine.handleEvent(null, null);
-        assertFalse(result.isError(), "the bios failed: " + result.getMessage());
+        assertFalse(result.isError(), "the init failed: " + result.getMessage());
         return rec.values;
     }
 

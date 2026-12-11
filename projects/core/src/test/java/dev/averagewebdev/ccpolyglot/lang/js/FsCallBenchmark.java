@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.lang.js;
 
 import dev.averagewebdev.ccpolyglot.core.apis.FSAPI;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -111,7 +112,7 @@ class FsCallBenchmark {
                 }
             }, List.of(bench, fsApi), ApiMethodSupplier.create(List.of()), "bench", fileSystem, () -> {
             }, timers, kernel);
-        var machine = new HostMachine(environment, PROGRAM);
+        var machine = new HostMachine(environment, ComputerBootstrap.mountInit(fileSystem, PROGRAM));
         kernel.boot(machine);
         try {
             var result = machine.handleEvent(null, null);

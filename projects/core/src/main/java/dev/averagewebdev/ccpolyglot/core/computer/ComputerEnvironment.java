@@ -6,7 +6,6 @@ package dev.averagewebdev.ccpolyglot.core.computer;
 
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
@@ -75,22 +74,12 @@ public interface ComputerEnvironment {
     }
 
     /**
-     * The JavaScript engine this computer boots with (one of {@link MachineEngines#NAMES}), or {@code null} for the
-     * server's default ({@link dev.averagewebdev.ccpolyglot.core.ComputerContext#machineFactory()}). Read at every boot.
+     * The operating system this computer boots (a {@link BootTarget}'s id), or {@code null} for the server's default.
+     * Read at every boot by the {@link Firmware}.
      *
-     * @return The chosen engine, or {@code null}.
+     * @return The chosen operating system, or {@code null}.
      */
-    default @Nullable String engine() {
+    default @Nullable String os() {
         return null;
-    }
-
-    /**
-     * Choose the engine of the next boots ({@link #engine()}). Computers outside a world cannot keep a choice.
-     *
-     * @param engine One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
-     * @return Whether the choice was kept.
-     */
-    default boolean setEngine(@Nullable String engine) {
-        return false;
     }
 }

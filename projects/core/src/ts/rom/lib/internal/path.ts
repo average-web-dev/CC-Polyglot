@@ -15,7 +15,7 @@ import { resolve } from 'path';
 /** The ROM's program directories, in PATH order. */
 const ROM_PROGRAM_DIRS = ['/rom/os/bin', '/rom/bin', '/rom/games'];
 
-/** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from the bios). */
+/** PATH when it is not set (the OS sets it; this is for programs run without it, e.g. from a test init). */
 export const DEFAULT_PATH = ROM_PROGRAM_DIRS.join(':');
 
 /** The device kinds with their own program directory (`/rom/bin/<device>`), on PATH only on that device. */

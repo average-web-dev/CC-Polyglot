@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Programs of two languages on one computer (Phase 19.5): JavaScript and the test language ({@code lang.test}, a
- * runtime off the shared host with a thread per process), typed into the real bios, OS and bash. The kernel starts each
+ * runtime off the shared host with a thread per process), typed into the real init, OS and bash. The kernel starts each
  * in the runtime of its language; they share pipes and TTYs, signals, job control, the process table and messages.
  */
 class StdioCrossRuntimeTest {

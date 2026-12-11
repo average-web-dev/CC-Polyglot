@@ -170,9 +170,9 @@ loom {
             property("fabric-tag-conventions-v2.missingTagTranslationWarning", "VERBOSE")
         }
 
-        // The bios and ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
+        // The ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
         // (./gradlew :core:transpileTypeScript --continuous) only needs a `reboot` in game. The directory has the
-        // layout of data/cc_polyglot/ in the jar (rom/, lang/js/bios.js).
+        // layout of data/cc_polyglot/ in the jar (rom/).
         val romDir = project(":core").layout.buildDirectory.dir("generated/romData").getAbsolutePath()
 
         named("client") {

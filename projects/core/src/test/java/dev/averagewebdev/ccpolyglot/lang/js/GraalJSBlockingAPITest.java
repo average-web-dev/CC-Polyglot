@@ -51,7 +51,7 @@ class GraalJSBlockingAPITest {
             .context(ctx)
             .api("turtle", diggingTurtle())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var turtle = require('turtle');
                 var probe = require('probe');
                 probe.record("before");
@@ -82,7 +82,7 @@ class GraalJSBlockingAPITest {
             .context(ctx)
             .api("turtle", diggingTurtle())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var turtle = require('turtle');
                 var probe = require('probe');
                 var ok = turtle.dig();
@@ -111,7 +111,7 @@ class GraalJSBlockingAPITest {
         var machine = new GraalJSMachineBuilder()
             .api("t", awaitingTask())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var p = require('probe');
                 try {
                     require('t').wait(7);
@@ -140,7 +140,7 @@ class GraalJSBlockingAPITest {
         var machine = new GraalJSMachineBuilder()
             .api("t", awaitingTask())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 require('t').wait(7);
                 require('probe').record('ok');
                 """)
@@ -163,7 +163,7 @@ class GraalJSBlockingAPITest {
             .api("t", awaitingTask())
             .api("events", Map.of())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var t = require('t');
                 var events = require('internal/events');
                 var p = require('probe');

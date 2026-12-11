@@ -13,8 +13,6 @@ import type { TTY } from 'tty';
 
 const { eq, throws } = prelude;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 const kernel = requireInternal('internal/kernel') as KernelModule;
 
 async function waitExit(child: ChildProcess): Promise<number | null> {

@@ -51,13 +51,13 @@ class GraalJSEventEmitTest {
         "sleep", (target, context, args) -> MethodResult.timer(args.getInt(0))
     );
 
-    private IMachine boot(String bios) throws IOException {
+    private IMachine boot(String init) throws IOException {
         var machine = this.machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .api("wait", WAIT)
             .api("test", testApi)
             .scheduleTick(ticksRequested::incrementAndGet)
-            .bios(PRELUDE + bios)
+            .init(PRELUDE + init)
             .build();
         fire(null);
         return machine;

@@ -11,9 +11,6 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-// bash (for the programs) needs `env` from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 eq(system.day(), 3);
 eq(system.time(), 18.5);
 

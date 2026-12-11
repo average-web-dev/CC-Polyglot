@@ -11,9 +11,6 @@ import fs from 'fs';
 
 const eq = prelude.eq;
 
-// Module names are completed from require.paths, which the test bios leaves without /rom/lib.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 /** The part of the (internal, untyped here) module the tests use. */
 interface Repl {
     readonly scope: Record<string, unknown>;

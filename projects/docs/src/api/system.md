@@ -119,16 +119,6 @@ The same as `getComputerLabel`.
 Sets the computer's label, or removes it when given nothing. A labelled computer keeps its files and label when it is
 broken and placed again.
 
-## getEngine {#getEngine}
-
-The script engines of the computer: the one it runs on, the one chosen for its next boots (nothing: the server's
-default) and the server's default.
-
-## setEngine {#setEngine}
-
-Chooses the script engine the computer runs on from its next boot on, or the server's default. GraalJS is the only
-engine left; `rhino`, the engine of earlier versions, is refused.
-
 ## clock {#clock}
 
 The time the computer has been running, in seconds.
@@ -175,11 +165,3 @@ A running program, as `processes` reports it at the time of the call.
 - `state` (string): `running`, or `stopped` after `SIGSTOP` or `SIGTSTP` (Ctrl+Z) until `SIGCONT`.
 - `service` (string, optional): the service it runs as, if it is one.
 - `startTime` (number): when it started, in milliseconds since the epoch.
-
-## EngineInfo {#EngineInfo}
-
-The script engines of a computer, as `getEngine` reports them.
-
-- `running` (string): the engine the computer runs on now: `graaljs`.
-- `selected` (string, or nothing): the engine chosen for its next boots; nothing for the server's default.
-- `serverDefault` (string): the server's default engine: `graaljs`.

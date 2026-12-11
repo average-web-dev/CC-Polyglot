@@ -13,7 +13,7 @@ import java.util.Collections;
 import java.util.function.Function;
 
 /**
- * Phase 18.6: how long bash takes to run a small program on the real bios and ROM (a process per program). Not part of
+ * Phase 18.6: how long bash takes to run a small program on the real init and ROM (a process per program). Not part of
  * the normal run:
  * {@code CC_POLYGLOT_BENCHMARK=1 tools/gradle-agent.sh :core:test --tests '*ProgramStartBenchmark*'}; the numbers are in
  * the test's standard output. The harness ticks every 50 ms, as the game does.

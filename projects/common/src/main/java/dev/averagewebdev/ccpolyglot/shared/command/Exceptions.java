@@ -24,7 +24,6 @@ public final class Exceptions {
 
     public static final DynamicCommandExceptionType UNKNOWN_FAMILY = translated1("argument.cc_polyglot.unknown_computer_family");
 
-    static final DynamicCommandExceptionType UNKNOWN_ENGINE = translated1("commands.cc_polyglot.engine.unknown");
 
     public static final DynamicCommandExceptionType ERROR_EXPECTED_OPTION_VALUE = EntitySelectorParser.ERROR_EXPECTED_OPTION_VALUE;
     public static final SimpleCommandExceptionType ERROR_EXPECTED_END_OF_OPTIONS = EntitySelectorParser.ERROR_EXPECTED_END_OF_OPTIONS;

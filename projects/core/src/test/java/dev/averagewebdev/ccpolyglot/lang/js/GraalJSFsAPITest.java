@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class GraalJSFsAPITest {
     private static final String TICK = "cc:js-tick";
 
-    /** Helper prepended to every bios: runs {@code fn} and records {@code name:ok} or {@code name:<error message>}. */
+    /** Helper prepended to every init: runs {@code fn} and records {@code name:ok} or {@code name:<error message>}. */
     private static final String PRELUDE = """
         var fs = require('internal/fs');
         var probe = require('probe');
@@ -38,7 +38,7 @@ class GraalJSFsAPITest {
 
     private final GraalJSMachineBuilder.Recorder probe = new GraalJSMachineBuilder.Recorder();
 
-    private IMachine machine(String bios) throws Exception {
+    private IMachine machine(String init) throws Exception {
         var fileSystem = new FileSystem("hdd", new MemoryMount());
         fileSystem.mountRom("rom", "rom", new MemoryMount().addFile("readme.txt", "hello"));
         var fsApi = new FSAPI(new BasicApiEnvironment(new BasicEnvironment()) {
@@ -58,7 +58,7 @@ class GraalJSFsAPITest {
             .api(probe, probe.methods())
             // pause() parks the caller until the next tick, standing in for any blocking API.
             .api("sleepy", Map.of("pause", (target, context, args) -> MethodResult.yield()))
-            .bios(PRELUDE + bios)
+            .init(PRELUDE + init)
             .build();
     }
 
@@ -145,9 +145,9 @@ class GraalJSFsAPITest {
         }
     }
 
-    /** Run a bios and return what it recorded, failing if the machine errors. */
-    private List<Object> runSync(String bios) throws Exception {
-        var machine = machine(bios);
+    /** Run a init and return what it recorded, failing if the machine errors. */
+    private List<Object> runSync(String init) throws Exception {
+        var machine = machine(init);
         try {
             run(machine, null);
             return List.copyOf(probe.values);

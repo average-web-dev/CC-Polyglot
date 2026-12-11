@@ -3,9 +3,44 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Run by the gametest bios (see ManagedComputers.TEST_BIOS) on every JS computer in the test world. Runs the test
-// program for this computer's label, and reports the result through the global `test` API. The program is imported
-// as an ES module, so it may await at its top level (Phase 18.7a).
+// The init of every JS computer in the test world that has a label (ManagedComputers boots it as pid 0, after
+// /rom/os/init installed the `process` and `console` globals), in place of the JS OS. It exposes the `test` API as a
+// global with assertion helpers (declared in ../types/test.d.ts), runs the test program for this computer's label and
+// reports the result through it. The program is imported as an ES module, so it may await at its top level.
+const native = require('test') as {
+    ok(marker?: string): void;
+    fail(message: string): never;
+    isFinished(): boolean;
+    log(message: string): void;
+    queueEvent(event: string): void;
+    runFaultyTurtleCommand(message: string): boolean;
+};
+
+const describe = (value: unknown) => typeof value === 'string' ? JSON.stringify(value) : String(value);
+
+const testApi: TestGlobal = {
+    ok: marker => native.ok(marker),
+    fail: message => native.fail(String(message)),
+    isFinished: () => native.isFinished(),
+    log: message => native.log(String(message)),
+    queueEvent: event => native.queueEvent(String(event)),
+    runFaultyTurtleCommand: message => native.runFaultyTurtleCommand(String(message)),
+    assert(value: unknown, message?: string): asserts value {
+        if (!value) testApi.fail(message !== undefined ? message : 'Assertion failed');
+    },
+    eq(expected, actual, message) {
+        if (expected === actual) return;
+        let text = 'Assertion failed:\nExpected ' + describe(expected) + ',\ngot ' + describe(actual);
+        testApi.fail(message !== undefined ? message + ' - ' + text : text);
+    },
+    neq(expected, actual, message) {
+        if (expected !== actual) return;
+        let text = 'Assertion failed:\nExpected something different to ' + describe(expected);
+        testApi.fail(message !== undefined ? message + ' - ' + text : text);
+    },
+};
+(globalThis as { test?: TestGlobal }).test = testApi;
+
 (function () {
     let system = require('system');
     let fs = require('fs');

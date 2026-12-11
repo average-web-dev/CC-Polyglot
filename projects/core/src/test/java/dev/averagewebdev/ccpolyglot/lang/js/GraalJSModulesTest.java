@@ -8,8 +8,10 @@ import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleSources;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -60,7 +62,7 @@ class GraalJSModulesTest {
     private final AtomicInteger ticks = new AtomicInteger();
     private @Nullable HostMachine machine;
 
-    private HostMachine boot(FileSystem fileSystem, String bios) throws MachineException {
+    private HostMachine boot(FileSystem fileSystem, String init) throws MachineException, FileSystemException {
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
 
@@ -81,7 +83,7 @@ class GraalJSModulesTest {
                 }
             }, List.of(probe), ApiMethodSupplier.create(List.of()), "test", fileSystem, ticks::incrementAndGet,
             timers, kernel);
-        var machine = this.machine = new HostMachine(environment, bios);
+        var machine = this.machine = new HostMachine(environment, ComputerBootstrap.mountInit(fileSystem, init));
         kernel.boot(machine);
         return machine;
     }

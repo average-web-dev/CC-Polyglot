@@ -8,6 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -105,6 +106,7 @@ class ValueBenchmark {
 
     @Test
     void payloads() throws Exception {
+        var fileSystem = new FileSystem("hdd", new MemoryMount());
         var bench = new Bench();
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
@@ -124,9 +126,9 @@ class ValueBenchmark {
                 @Override
                 public void refresh() {
                 }
-            }, List.of(bench), ApiMethodSupplier.create(List.of()), "bench", new FileSystem("hdd", new MemoryMount()), () -> {
+            }, List.of(bench), ApiMethodSupplier.create(List.of()), "bench", fileSystem, () -> {
             }, timers, kernel);
-        var machine = new HostMachine(environment, PROGRAM);
+        var machine = new HostMachine(environment, ComputerBootstrap.mountInit(fileSystem, PROGRAM));
         kernel.boot(machine);
         try {
             var result = machine.handleEvent(null, null);

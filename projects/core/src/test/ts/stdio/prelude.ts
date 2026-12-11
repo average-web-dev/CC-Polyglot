@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Helpers for the stdio library tests (StdioLibraryTest), which mounts this module as /prelude.js next to the test
-// program (/test.js). Run by ComputerBootstrap's test bios, which installs the `process` and `console` globals and
-// provides `assert(value, message)`.
+// program (/test.js). Run by ComputerBootstrap's test init (after /rom/os/init, which installs the `process` and `console`
+// globals), which provides `assert(value, message)`.
 
 const { EventEmitter } = require('/rom/lib/internal/emitter');
 

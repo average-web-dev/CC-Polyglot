@@ -27,17 +27,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * crosses as {@code Uint8Array} ⇄ {@link ByteBuffer} / {@code byte[]} (#66).
  */
 class GraalJSValuesTest {
-    /** Run a bios with the {@code probe} recorder and an {@code echo} module, asserting it finishes without error. */
-    private List<Object> run(String bios) throws Exception {
-        return run(bios, Map.of());
+    /** Run a init with the {@code probe} recorder and an {@code echo} module, asserting it finishes without error. */
+    private List<Object> run(String init) throws Exception {
+        return run(init, Map.of());
     }
 
-    private List<Object> run(String bios, Map<String, ApiMethod> extra) throws Exception {
-        return run(bios, extra, 0);
+    private List<Object> run(String init, Map<String, ApiMethod> extra) throws Exception {
+        return run(init, extra, 0);
     }
 
-    /** {@link #run(String, Map)}, giving the bios more slices until it recorded {@code expected} values. */
-    private List<Object> run(String bios, Map<String, ApiMethod> extra, int expected) throws Exception {
+    /** {@link #run(String, Map)}, giving the init more slices until it recorded {@code expected} values. */
+    private List<Object> run(String init, Map<String, ApiMethod> extra, int expected) throws Exception {
         var rec = new GraalJSMachineBuilder.Recorder();
         var echo = new HashMap<String, ApiMethod>(extra);
         echo.put("echo", (target, context, args) -> MethodResult.of(args.get(0)));
@@ -45,15 +45,15 @@ class GraalJSValuesTest {
         var machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .api("echo", echo)
-            .bios("var probe = require('probe'); var e = require('echo');\n" + bios)
+            .init("var probe = require('probe'); var e = require('echo');\n" + init)
             .build();
         try {
             var result = machine.handleEvent(null, null);
-            assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+            assertFalse(result.isError(), "init should succeed: " + result.getMessage());
             var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
             while (rec.values.size() < expected && System.nanoTime() < deadline) {
                 result = machine.handleEvent(null, null);
-                assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+                assertFalse(result.isError(), "init should succeed: " + result.getMessage());
             }
             return List.copyOf(rec.values);
         } finally {

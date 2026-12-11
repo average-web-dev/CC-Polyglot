@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class MockMachine implements IMachine {
     public static IMachine.Factory factory() {
-        return (environment, bios) -> new MockMachine();
+        return (environment, init) -> new MockMachine();
     }
 
     @Override

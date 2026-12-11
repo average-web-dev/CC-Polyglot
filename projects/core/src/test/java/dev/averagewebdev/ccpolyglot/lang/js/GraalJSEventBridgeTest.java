@@ -24,7 +24,7 @@ class GraalJSEventBridgeTest {
         var machine = new GraalJSMachineBuilder()
             .api("events", java.util.Map.of())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var events = require('internal/events');
                 var probe = require('probe');
                 events.on("foo", function (v) { probe.record(v); });
@@ -49,7 +49,7 @@ class GraalJSEventBridgeTest {
         var machine = new GraalJSMachineBuilder()
             .api("events", java.util.Map.of())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var events = require('internal/events');
                 var probe = require('probe');
                 events.once("tick", function (v) { probe.record(v); });
@@ -72,7 +72,7 @@ class GraalJSEventBridgeTest {
         var machine = new GraalJSMachineBuilder()
             .api("os", java.util.Map.of())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var events = require('internal/events');
                 var probe = require('probe');
                 function cb(v) { probe.record(v); }

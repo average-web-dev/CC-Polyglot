@@ -49,7 +49,7 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
     dependsOn(":common:generateTsTypes")
     inputs.dir(project(":common").layout.buildDirectory.dir("types/js")).withPropertyName("apiTypes")
 
-    // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom) and lang/js/bios.js.
+    // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom).
     output = layout.buildDirectory.dir("generated/romData")
 
     // tsc (type-check) plus Babel (emit), see the script.

@@ -14,8 +14,6 @@ import { spawn } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 /** The message of the error `promise` rejects with, or ''. */
 async function rejectsMessage(promise: Promise<unknown>): Promise<string> {
     try {

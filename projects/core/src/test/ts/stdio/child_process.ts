@@ -16,9 +16,6 @@ function same(actual: unknown, expected: unknown, message?: string): void {
     eq(JSON.stringify(actual), JSON.stringify(expected), message);
 }
 
-// bash (for exec) needs `env` and `util` from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 fs.mkdirSync('/progs', { recursive: true });
 fs.mkdirSync('/progs/sub', { recursive: true });
 fs.writeFileSync('/progs/hello.js', `

@@ -8,8 +8,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IContext;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
@@ -20,9 +23,7 @@ import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -30,7 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Test helper for constructing {@link HostMachine}s with custom bios source, native APIs, a filesystem, a
+ * Test helper for constructing {@link HostMachine}s with an init program, native APIs, a filesystem, a
  * {@link IContext} (for main-thread tasks) and a {@link TimeoutState}.
  *
  * <p>APIs are registered by name with a fixed set of {@link ApiMethod}s; the generated {@link MethodSupplier}
@@ -49,7 +50,7 @@ final class GraalJSMachineBuilder {
         throw new UnsupportedOperationException();
     };
 
-    private String bios = "";
+    private String init = "";
     private TimeoutState timeout = NO_TIMEOUT;
     private IContext context = NO_CONTEXT;
     private @Nullable FileSystem fileSystem;
@@ -60,8 +61,9 @@ final class GraalJSMachineBuilder {
     private final List<IComputerAPI> apis = new ArrayList<>();
     private final Map<Object, Map<String, ApiMethod>> methods = new HashMap<>();
 
-    GraalJSMachineBuilder bios(String js) {
-        this.bios = js;
+    /** The root process's program, booted from a file ({@link ComputerBootstrap#mountInit}). */
+    GraalJSMachineBuilder init(String js) {
+        this.init = js;
         return this;
     }
 
@@ -120,23 +122,21 @@ final class GraalJSMachineBuilder {
         return this;
     }
 
-    /** A host machine running JS (Phase 18.2): every process a context of its own; the kernel boots it. */
+    /** A host machine running JS: every process a context of its own; the kernel boots it with the init file. */
     HostMachine build() throws IOException {
+        var fileSystem = this.fileSystem;
         HostMachine machine;
         try {
-            machine = new HostMachine(environment(), biosStream());
-        } catch (MachineException e) {
+            if (fileSystem == null) fileSystem = new FileSystem("hdd", new MemoryMount());
+            machine = new HostMachine(environment(fileSystem), ComputerBootstrap.mountInit(fileSystem, init));
+        } catch (FileSystemException | MachineException e) {
             throw new IllegalStateException(e);
         }
         kernel.boot(machine);
         return machine;
     }
 
-    private ByteArrayInputStream biosStream() {
-        return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private MachineEnvironment environment() {
+    private MachineEnvironment environment(FileSystem fileSystem) {
         // Objects without registered methods (e.g. the engine's own `events` module) use the real generator.
         var generated = ApiMethodSupplier.create(List.of());
         MethodSupplier<ApiMethod> supplier = new MethodSupplier<>() {

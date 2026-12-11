@@ -10,8 +10,6 @@ import { spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 const PATH = '/rom/os/bin:/rom/bin';
 const ENV = { PATH, MANPATH: '/rom/man:/extra/man' };
 

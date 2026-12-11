@@ -5,7 +5,7 @@
 // /rom/lib/process.ts — Node's `process`, for what a computer has: the program's streams (stdin/stdout/stderr: a
 // TTY, a pipe or a file), its arguments and working directory, environment variables, exit codes, signals and timing.
 //
-// One object for the whole computer, installed as the global `process` by the bios (and returned by
+// One object for the whole computer, installed as the global `process` by init (and returned by
 // `require('process')`); it always means the *calling* program (see the jobs in /rom/lib/internal/tty): each program
 // has its own streams, argv, working directory and exit code, so chdir() in a program does not move its shell. Signals
 // work as in Node: process.on('SIGTERM', …) replaces the default action, process.kill(pid, signal) sends one. Things a
@@ -209,7 +209,7 @@ const proc: Process = {
     exit(code?: number): never {
         if (code !== undefined) proc.exitCode = code;
         let exitCode = typeof proc.exitCode === 'number' ? proc.exitCode : 0;
-        // Outside of a program (the bios, the OS layer) the whole computer is the process.
+        // Outside of a program (init, the OS layer) the whole computer is the process.
         if (jobs.current() === jobs.root) system.shutdown();
         throw jobs.requestExit(exitCode);
     },
