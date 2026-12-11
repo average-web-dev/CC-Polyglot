@@ -150,10 +150,6 @@ class GraalJSEventEmitTest {
         assertEquals(List.of("caught listener failed"), rec.values);
     }
 
-    private static final String BLOCKING_ERROR = "wait.pull blocks and cannot be used inside async code or callbacks "
-        + "run by native code (such as Array.prototype.forEach, or a listener of another thread called by system.emit) "
-        + "— use require('wait/promises') instead";
-
     @Test
     void an_own_listener_may_block_and_emit_returns_once_it_finished() throws Exception {
         // Like a turtle call: an I/O wait (MethodResult.pullEvent), then a timer.

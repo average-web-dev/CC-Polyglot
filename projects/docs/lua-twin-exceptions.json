@@ -1,0 +1,17 @@
+{
+  "lua": {
+    "tutorials/todo/command-line.md": "util.defineCommand comes to Lua with stage L3",
+    "tutorials/todo/storage.md": "storage comes to Lua with stage L5",
+    "tutorials/todo/config.md": "storage and config come to Lua with stage L5",
+    "tutorials/furnace/devices.md": "peripheral (devices) comes to Lua with stage L4",
+    "tutorials/furnace/moving.md": "peripheral (devices) comes to Lua with stage L4",
+    "tutorials/furnace/robust.md": "peripheral (devices) comes to Lua with stage L4",
+    "tutorials/furnace/monitor.md": "peripheral (devices) comes to Lua with stage L4",
+    "tutorials/furnace/config.md": "peripheral (devices) comes to Lua with stage L4, config with L5",
+    "tutorials/miner/first-steps.md": "turtle comes to Lua with stage L4",
+    "tutorials/miner/tunnel.md": "turtle comes to Lua with stage L4, defineCommand with L3",
+    "tutorials/miner/position.md": "turtle comes to Lua with stage L4, storage and gps with L5",
+    "tutorials/miner/radio.md": "turtle comes to Lua with stage L4, storage, gps and rednet with L5",
+    "tutorials/miner/remote.md": "turtle comes to Lua with stage L4, storage, gps and rednet with L5"
+  }
+}

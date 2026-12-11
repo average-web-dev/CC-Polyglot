@@ -25,18 +25,25 @@ const chooseLanguage = `(() => {
   try { if (ids.includes(id)) localStorage.setItem('${LANGUAGE_KEY}', id); else id = localStorage.getItem('${LANGUAGE_KEY}'); } catch {}
   document.documentElement.dataset.lang = ids.includes(id) ? id : ids[0];
 })();`;
-// Only the chosen language's block of each API member is shown.
+// Only the chosen language's block of each API member is shown, and only its notes (`.lang-only`, e.g. on a page whose
+// examples that language cannot run yet).
 const languageRules = languageIds
-    .map((id) => `html[data-lang="${id}"] .api-lang:not([data-lang="${id}"])`)
+    .map((id) => `html[data-lang="${id}"] :is(.api-lang, .lang-only):not([data-lang="${id}"])`)
     .join(',\n') + ' { display: none; }';
-// The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy: JavaScript for JavaScript, TypeScript
-// for every other language (until a page brings blocks of its own for it).
-const codeRules = 'html[data-lang="js"] .code-lang[data-lang="ts"],\n'
-    + 'html:not([data-lang="js"]) .code-lang[data-lang="js"] { display: none; }';
+// The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy, and maybe twins in other languages
+// (codeLanguagesPlugin): each language sees its own block, a language without a twin the TypeScript one, marked.
+const codeRules = languageIds.map((id) => id === 'js' || id === 'ts'
+    ? `html[data-lang="${id}"] .code-lang:not([data-lang="${id}"])`
+    : `html[data-lang="${id}"] .code-langs[data-has~="${id}"] .code-lang:not([data-lang="${id}"]),\n`
+        + `html[data-lang="${id}"] .code-langs:not([data-has~="${id}"]) .code-lang:not([data-lang="ts"])`)
+    .join(',\n') + ' { display: none; }\n'
+    + languages.filter(({ id }) => id !== 'js' && id !== 'ts').map(({ id, label }) =>
+        `html[data-lang="${id}"] .code-langs:not([data-has~="${id}"]) .code-lang[data-lang="ts"]::before`
+        + ` { content: ${JSON.stringify(`No ${label} version of this example yet: TypeScript`)}; }`).join('\n');
 
 export default defineConfig({
     title: 'CC: Polyglot',
-    description: 'Programmable computers and turtles for Minecraft, programmed in JavaScript and TypeScript.',
+    description: 'Programmable computers and turtles for Minecraft, programmed in JavaScript, TypeScript and Lua.',
     lang: 'en-GB',
     base,
     srcDir: 'src',
@@ -52,19 +59,58 @@ export default defineConfig({
 
     markdown: {
         theme: { light: 'github-light', dark: 'github-dark' },
-        config: (md) => md.use(apiPlugin(languages)).use(codeLanguagesPlugin()),
+        config: (md) => md.use(apiPlugin(languages)).use(codeLanguagesPlugin(languages)),
     },
 
     themeConfig: {
         logo: { src: '/logo.png', alt: '' },
         nav: [
             { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
+            { text: 'Tutorials', link: '/tutorials/', activeMatch: '^/tutorials/' },
             { text: 'API', link: '/api/', activeMatch: '^/api/' },
             { text: 'Programs', link: '/programs/', activeMatch: '^/programs/' },
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
             { text: 'Development', link: '/dev/', activeMatch: '^/dev/' },
         ],
         sidebar: {
+            '/tutorials/': [
+                { text: 'Tutorials', items: [{ text: 'Overview', link: '/tutorials/' }] },
+                {
+                    text: 'A to-do list',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/todo/' },
+                        { text: '1. The first program', link: '/tutorials/todo/first-program' },
+                        { text: '2. Keeping the list in a file', link: '/tutorials/todo/files' },
+                        { text: '3. Reminders', link: '/tutorials/todo/reminders' },
+                        { text: '4. A real command line', link: '/tutorials/todo/command-line' },
+                        { text: '5. Saving safely', link: '/tutorials/todo/storage' },
+                        { text: '6. Settings', link: '/tutorials/todo/config' },
+                    ],
+                },
+                {
+                    text: 'A furnace feeder',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/furnace/' },
+                        { text: '1. Finding the devices', link: '/tutorials/furnace/devices' },
+                        { text: '2. Moving items', link: '/tutorials/furnace/moving' },
+                        { text: '3. Devices that come and go', link: '/tutorials/furnace/robust' },
+                        { text: '4. A status monitor', link: '/tutorials/furnace/monitor' },
+                        { text: '5. Running as a service', link: '/tutorials/furnace/service' },
+                        { text: '6. Settings that change', link: '/tutorials/furnace/config' },
+                    ],
+                },
+                {
+                    text: 'A mining turtle',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/miner/' },
+                        { text: '1. First steps', link: '/tutorials/miner/first-steps' },
+                        { text: '2. A tunnel program', link: '/tutorials/miner/tunnel' },
+                        { text: '3. Knowing where it is', link: '/tutorials/miner/position' },
+                        { text: '4. Reporting by radio', link: '/tutorials/miner/radio' },
+                        { text: '5. Orders from afar', link: '/tutorials/miner/remote' },
+                    ],
+                },
+            ],
             '/guide/': [
                 {
                     text: 'Introduction',
