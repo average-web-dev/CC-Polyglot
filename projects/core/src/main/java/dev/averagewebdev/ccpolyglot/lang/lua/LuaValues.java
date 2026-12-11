@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bool;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bytes;
+import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Callable;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
@@ -55,12 +56,20 @@ final class LuaValues {
         LuaValue toLua(Handle handle) throws LuaError;
 
         @Nullable Object target(LuaTable table);
+
+        /** A Java function as a Lua function; {@code owner}: the table it is a field of, which a ":" call drops. */
+        LuaValue function(IFunction function, @Nullable LuaTable owner);
     }
 
     static final Handles NO_HANDLES = new Handles() {
         @Override
         public LuaValue toLua(Handle handle) throws LuaError {
             throw new LuaError("Cannot convert a " + handle.target().getClass().getSimpleName() + " to Lua");
+        }
+
+        @Override
+        public LuaValue function(IFunction function, @Nullable LuaTable owner) {
+            return Constants.NIL;
         }
 
         @Override
@@ -92,11 +101,16 @@ final class LuaValues {
             }
             case MapValue map -> {
                 var table = new LuaTable(0, map.size());
-                for (var entry : map.entries().entrySet()) table.rawset(entry.getKey(), toLua(entry.getValue()));
+                for (var entry : map.entries().entrySet()) {
+                    var item = entry.getValue();
+                    table.rawset(entry.getKey(), item instanceof Callable callable && callable.function() != null
+                        ? handles.function(callable.function(), table) : toLua(item));
+                }
                 yield table;
             }
             case Handle handle -> handles.toLua(handle);
-            case Callable callable -> callable.target() instanceof LuaFunction function ? function : Constants.NIL;
+            case Callable callable -> callable.target() instanceof LuaFunction function ? function
+                : callable.function() != null ? handles.function(callable.function(), null) : Constants.NIL;
         };
     }
 
