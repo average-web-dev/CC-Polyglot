@@ -878,7 +878,7 @@ process = {
         else
             message, name = tostring(warning), kind or "Warning"
         end
-        write(2, (code ~= nil and "[" .. tostring(code) .. "] " or "") .. name .. ": " .. message .. "\n")
+        process.stderr:write((code ~= nil and "[" .. tostring(code) .. "] " or "") .. name .. ": " .. message .. "\n")
     end,
     on = function(event, fn)
         checkProcessEvent(event, 2)
@@ -1015,7 +1015,7 @@ function clearImmediate(immediate)
     clearImmediateCallback(immediate.id)
 end
 
--- ── Output: print, io, console ─────────────────────────────────────────────────────
+-- ── Output: print, io ─────────────────────────────────────────────────────────────
 
 --- Write the arguments to standard output, separated by tabs, with a newline.
 function print(...)
@@ -1051,25 +1051,6 @@ io = {
     stdout = file(1),
     stderr = file(2),
 }
-
-local function log(fd)
-    return function(...) write(fd, joined(" ", ...) .. "\n") end
-end
---- `require` (below): the global console loads the ROM's on first use.
-local requireTable
-
---- The ROM's `console` (/rom/lib/console.lua), loaded on first use; without a ROM, plain writers.
-console = setmetatable({}, {
-    __index = function(self, key)
-        local ok, full = pcall(requireTable, "console")
-        if not ok or type(full) ~= "table" then
-            full = { log = log(1), info = log(1), debug = log(1), warn = log(2), error = log(2) }
-        end
-        setmetatable(self, nil)
-        for name, value in pairs(full) do rawset(self, name, value) end
-        return rawget(self, key)
-    end,
-})
 
 -- ── os ─────────────────────────────────────────────────────────────────────────
 
@@ -1138,6 +1119,7 @@ local engineModules = {
 }
 local cache = {}
 local LOADING = {}
+local requireTable
 
 --- The directory of the chunk that called require (level: of the caller), or "".
 local function callerDir(level)

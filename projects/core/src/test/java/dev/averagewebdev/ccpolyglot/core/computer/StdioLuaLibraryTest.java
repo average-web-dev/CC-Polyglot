@@ -87,7 +87,7 @@ class StdioLuaLibraryTest {
     }
 
     @Test
-    void console() {
-        run("console.lua");
+    void util() {
+        run("util.lua");
     }
 }

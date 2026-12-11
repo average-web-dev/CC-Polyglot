@@ -1048,7 +1048,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     - `os.time`, `os.date`, `os.clock`, `os.exit`, `os.getenv` (from `process.env`);
     - no `io.open` (files go through `fs`, as in JS);
     - `debug` only with `traceback` and `getinfo`.
-  - Plus the JS globals `process`, `console`, `require` and the timers.
+  - Plus the JS globals `process`, `require` and the timers. No `console` (the user's decision in L2c: JS-specific;
+    Lua prints with `print` / `io.write`).
   - Gone from our Lua, kept only in CraftOS: `printError`, `os.pullEvent*`, `queueEvent`, `startTimer`,
     `cancelTimer`, `sleep`, `getpid`, `parallel` and the CC event model (`listenAll`).
 - **Q21, how the libraries come over (a mix):**
@@ -1056,7 +1057,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - Thin public modules by hand in Lua.
   - Language-neutral logic of more than ~300 lines moves to Java, case by case, with TS becoming a wrapper and its
     tests green: `internal/keys`, `storage`, the validation of `config`, `snbt`, later the `readline` editor.
-  - Parts bound to the language are written as idiomatic Lua: `events`, `timers`, `process`, `console`,
+  - Parts bound to the language are written as idiomatic Lua: `events`, `timers`, `process`,
     `child_process`, `tty` / streams, `term`, `readline`, `dgram`, `service`, and a subset of `util`.
   - Rejected: TypeScriptToLua, and a bridge process to the JS libraries.
 - **Q22, async without promises (after Neovim's `vim.async`, the user's direction):**
@@ -1177,14 +1178,18 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     check (`:docs:checkParity`, `parity-exceptions.json` naming every module not in Lua yet). Open: the `@Index`
     marker in both (with #109), Lua blocks in the reference (`checkApiDocs` per language, `lua.json` into
     `build/api`) once L2 brings public modules.
-- [ ] **L2, core:** `process`, `console`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
+- [x] **L2, core:** `process`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
   `os`, `env`, `util` (subset).
   - [x] `path`, `env`, `os`, `system`, `fs` + `fs/async` (L2a), with LuaLS stubs (`src/lua/types/`), the helpers
     `internal/errors` / `internal/validators`, and tests as twins in `src/test/lua/stdio/` (`StdioLuaLibraryTest`).
-  - [x] `events`, `process`, `console`, `timers` + `timers/async` (L2b); `inspect` / `format` in Lua's syntax (the
+  - [x] `events`, `process`, `timers` + `timers/async` (L2b); `inspect` / `format` in Lua's syntax (the
     user's decision: `{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`); `events.on` and `timers/async.setInterval` as
     `for` iterators with `close()`. Open: `process.stdin` and real streams (L3), AbortSignal options (L6).
-  - [ ] `util`, a subset (L2c).
+  - [x] `util`, a subset (L2c): format / inspect (+ `colors`, `maxArrayLength`, `maxStringLength`), styleText,
+    isDeepStrictEqual, callbackify (a task function), deprecate, debuglog, parseEnv, the system errors, parseArgs
+    (`internal/parse_args.lua`). `console`, written in L2b, is gone again: the user decided it is JS-specific (Lua
+    prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
+    `toUSVString`; the web classes and `aborted` (L6); `defineCommand` (L3, a candidate for Java).
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
