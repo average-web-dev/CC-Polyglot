@@ -11,19 +11,19 @@ SPDX-License-Identifier: MPL-2.0
 
 # dns
 
-<!-- seed -->
+Names for computers, as Node.js's `dns` has them for hosts: a hostname becomes a computer's id. A name is tried as an
+id, as `localhost`, as this computer's hostname (`/etc/hostname`), in `/etc/hosts`, and then by asking the network,
+where every computer answers for its own name (port 53). The module calls back; its promise flavour is `dns/promises`.
 
 ## lookup {#lookup}
 
-<!-- seed -->
-Resolve a hostname: an id, `localhost`, this computer's hostname, /etc/hosts, then the network.
+The id of a hostname, with family 0 (there are no IP families), or every answer (waiting for the whole timeout). Waits
+for the network at most a timeout (`net.timeout`, 1 second by default).
 
 ## resolve {#resolve}
 
-<!-- seed -->
-Like `lookup`, for the ids only.
+The ids of a hostname, as `lookup` finds them.
 
 ## promises {#promises}
 
-<!-- seed -->
-
+The promise flavour, `dns/promises`.

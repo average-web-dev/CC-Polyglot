@@ -11,58 +11,48 @@ SPDX-License-Identifier: MPL-2.0
 
 # image
 
-<!-- seed -->
-Pictures on a terminal: `import image from 'image'`.
-
-- `loadNfp(path)` / `parseNfp(text)` and `loadNft` / `parseNft` read paint's `.nfp` and text `.nft` images.
-- `drawImage(term, image, { x, y })`, `drawPixel`, `drawLine(term, from, to, color)`, `drawBox`, `drawFilledBox`.
+Pictures in character cells on a [`Term`](./term/Term.md): pixel images, where each cell is one pixel of a colour, and
+text images, where each cell has a character, a text colour and a background. The module reads the `.nfp` (paint) and
+`.nft` (text) formats and draws pixels, lines, boxes and images. Cells outside the terminal are skipped.
 
 ## parseNfp {#parseNfp}
 
-<!-- seed -->
-Parse .nfp text: one blit digit (`0` white … `f` black) per pixel; anything else is transparent.
+A pixel image from `.nfp` text: one digit per pixel (`0` white to `f` black, as blit colours go); anything else is
+transparent.
 
 ## loadNfp {#loadNfp}
 
-<!-- seed -->
-Read and parse an .nfp file.
+Reads an `.nfp` file into a pixel image.
 
 ## parseNft {#parseNft}
 
-<!-- seed -->
-Parse .nft text: `\x1F<digit>` sets the text colour, `\x1E<digit>` the background; each line starts white on black.
+A text image from `.nft` text: the control character 0x1F followed by a digit sets the text colour, 0x1E followed by a
+digit the background; every line starts white on black.
 
 ## loadNft {#loadNft}
 
-<!-- seed -->
-Read and parse an .nft file.
+Reads an `.nft` file into a text image.
 
 ## blitDigit {#blitDigit}
 
-<!-- seed -->
-The blit digit of a color index (`ColorIndex.WHITE` → `'0'`, `ColorIndex.BLACK` → `'f'`).
+The blit digit of a colour index: white is `0`, black `f`.
 
 ## drawPixel {#drawPixel}
 
-<!-- seed -->
-Colour one cell. Cells outside the Term are skipped, as by every function here.
+Colours one cell.
 
 ## drawLine {#drawLine}
 
-<!-- seed -->
-A straight line from `from` to `to` (both included).
+Draws a straight line of cells between two cells, both included.
 
 ## drawBox {#drawBox}
 
-<!-- seed -->
-The outline of the box with the corners `from` and `to`.
+Draws the outline of the box with two corners.
 
 ## drawFilledBox {#drawFilledBox}
 
-<!-- seed -->
-The box with the corners `from` and `to`, filled.
+Draws the box with two corners, filled.
 
 ## drawImage {#drawImage}
 
-<!-- seed -->
-A pixel or text image with its top left corner at `at` (transparent pixels keep what is there).
+Draws a pixel or text image from a top left cell; transparent pixels keep what is there.

@@ -8,7 +8,6 @@ SPDX-License-Identifier: MPL-2.0
 
 ## run {#run}
 
-<!-- seed -->
 ```ts
 import async from 'async';
 import turtle from 'turtle/promises';

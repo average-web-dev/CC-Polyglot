@@ -11,61 +11,49 @@ SPDX-License-Identifier: MPL-2.0
 
 # os
 
-<!-- seed -->
-Node's `os` module: `hostname()`, `uptime()`, `platform()`, `type()`, `release()`, `version()`, `arch()`, `EOL`,
-`homedir()`, `tmpdir()`, and `constants.signals`.
+The operating system's details, as Node.js's `os` gives them: the computer's name, uptime, platform and version, the
+home and temporary directories, the end of line and the signals.
 
 ## EOL {#EOL}
 
-<!-- seed -->
-The end-of-line marker (`'\n'`).
+The end of a line: a line feed.
 
 ## constants {#constants}
 
-<!-- seed -->
-The signals by name (`os.constants.signals.SIGTERM` is 15).
+The signals by name and number (SIGTERM is 15).
 
 ## hostname {#hostname}
 
-<!-- seed -->
-The computer's name: its label, or `computer-<id>` if it has none.
+The computer's name: its label, or `computer-<id>` without one.
 
 ## uptime {#uptime}
 
-<!-- seed -->
-Seconds since the computer started.
+The seconds since the computer started.
 
 ## platform {#platform}
 
-<!-- seed -->
-The platform, as `process.platform` reports it.
+The platform, as the process reports it: `computercraft`.
 
 ## type {#type}
 
-<!-- seed -->
-The operating system's name: `'CC: Polyglot'`.
+The operating system's name: `CC: Polyglot`.
 
 ## release {#release}
 
-<!-- seed -->
-The mod version (`''` if the host does not say).
+The mod's version, or empty when the host does not say.
 
 ## version {#version}
 
-<!-- seed -->
-The full host string: mod and Minecraft version (`system.getHost()`).
+The host in full: the mod's and Minecraft's version.
 
 ## arch {#arch}
 
-<!-- seed -->
-The CPU architecture: `'graaljs'`, the engine computers run JavaScript on.
+The architecture: `graaljs`, the engine computers run JavaScript on.
 
 ## homedir {#homedir}
 
-<!-- seed -->
-`HOME` if set, otherwise `/`.
+The home directory: the environment variable `HOME`, else `/`.
 
 ## tmpdir {#tmpdir}
 
-<!-- seed -->
-`TMPDIR` if set, otherwise `/tmp`.
+The directory for temporary files: the environment variable `TMPDIR`, else `/tmp`.

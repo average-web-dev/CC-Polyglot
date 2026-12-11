@@ -11,46 +11,42 @@ SPDX-License-Identifier: MPL-2.0
 
 # commands
 
-<!-- seed -->
-Minecraft commands (only on command computers): `import commands from 'commands'`. `exec(command)` runs a command
-and returns `{ success, output, affected }`; `list(...path)` lists the commands and what may follow a path.
+Minecraft commands, on command computers only: running them, listing them, and reading blocks and entities of the
+world. A command's result says whether it succeeded, its output as lines, and how many things it affected (nothing
+when it could not run at all).
 
 ## exec {#exec}
 
-<!-- seed -->
-Execute a specific command.
+Runs a command and gives its result, once it ran on the server's main thread.
 
 ## execAsync {#execAsync}
 
-<!-- seed -->
-Asynchronously execute a command.
+Starts a command and gives a task id at once; when it ran, the bus announces `task_complete` with that id and the
+result `exec` would give.
 
 ## list {#list}
 
-<!-- seed -->
-List all available commands which the computer has permission to execute.
+The commands the computer may run, or, after a path of words, what may follow it.
 
 ## getDimension {#getDimension}
 
-<!-- seed -->
-Get the name of the dimension the current command computer is in, such as minecraft:overworld.
+The dimension the command computer is in, such as `minecraft:overworld`.
 
 ## getBlockPosition {#getBlockPosition}
 
-<!-- seed -->
-Get the position of the current command computer.
+Where the command computer is: x, y and z.
 
 ## getBlockInfos {#getBlockInfos}
 
-<!-- seed -->
-Get information about a range of blocks.
+The details of every block in a box between two corners (in a dimension, by default this one), at most 4096 blocks:
+by ascending y, then z, then x. Fails when the box is outside the world or too large.
 
 ## getBlockInfo {#getBlockInfo}
 
-<!-- seed -->
-Get some basic information about a block.
+The details of one block (in a dimension, by default this one): its name, state and tags, and its data. Fails when the
+position is outside the world or not loaded.
 
 ## getEntities {#getEntities}
 
-<!-- seed -->
-Get all entities matching the given selector.
+The details of every entity a [target selector](https://minecraft.wiki/w/Target_selectors) such as `@p` or `@a`
+matches. Fails when the selector cannot be read.
