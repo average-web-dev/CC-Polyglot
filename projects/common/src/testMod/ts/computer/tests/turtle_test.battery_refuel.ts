@@ -4,7 +4,7 @@
 
 // A battery equipped on a turtle (#81): its turtle_equipment device (an energy_storage) is charged from the turtle and
 // charges it back (`refuel --battery`), and keeps its energy when it is unequipped.
-// The turtle starts with 2000 fuel; slot 1 holds an empty cctest:battery (10000 FE).
+// The turtle starts with 2000 fuel; slot 0 holds an empty cctest:battery (10000 FE).
 import { spawnSync } from 'child_process';
 import peripheral from 'peripheral';
 import turtle from 'turtle';
@@ -22,7 +22,7 @@ function findBattery(): Battery | undefined {
     return device as Battery | undefined;
 }
 
-turtle.select(1);
+turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the battery');
 
 let battery = findBattery()!;
@@ -49,11 +49,11 @@ let empty = refuel('-b');
 test.eq(1, empty.status);
 test.eq('refuel: the batteries are empty\n', empty.err);
 
-// Unequip into slot 2: the battery keeps its charge, and has it again once equipped.
+// Unequip into slot 1: the battery keeps its charge, and has it again once equipped.
 test.eq(300, battery.pullEnergyFromTurtle(300));
-turtle.select(2);
+turtle.select(1);
 test.eq(true, turtle.equipLeft(), 'unequip');
-test.eq('cctest:battery', turtle.getItemDetail(2)?.name);
+test.eq('cctest:battery', turtle.getItemDetail(1)?.name);
 test.eq(true, turtle.equipLeft(), 'equip again');
 let again = findBattery();
 test.assert(again !== undefined, 'a turtle_equipment device again');

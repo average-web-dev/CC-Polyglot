@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
 import org.jspecify.annotations.Nullable;
 
@@ -43,17 +44,17 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
      * Each tank either contains some amount of fluid or is empty. Tanks with fluids inside will return some basic
      * information about the fluid, including its name and amount.
      * <p>
-     * The returned map is keyed by (1-based) tank number and only has entries for non-empty tanks.
+     * The returned map is keyed by tank (from 0) and only has entries for non-empty tanks.
      *
      * @param fluids The current fluid storage.
      * @return All tanks.
      * @cc-r.hide fluids
      */
     @ScriptFunction(mainThread = true)
-    public abstract Map<Integer, Detail<FluidBasicDetail>> tanks(T fluids) throws ScriptException;
+    public abstract Map<@Index Integer, Detail<FluidBasicDetail>> tanks(T fluids) throws ScriptException;
 
     /**
-     * Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of
+     * Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 0 of
      * {@link #tanks}).
      *
      * @param fluids The current fluid storage.

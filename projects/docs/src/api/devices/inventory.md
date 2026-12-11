@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
 # inventory
 
 A block that holds items: a chest, a barrel, a furnace or a block of another mod, on NeoForge and Fabric alike.
-Slots count from 1. Items move between this inventory and another device of the computer (next to it or behind a
+Slots count from 0 (from 1 in Lua). Items move between this inventory and another device of the computer (next to it or behind a
 wired modem), which is named by its id: a computer holds nothing itself, so it moves things between devices.
 
 ## size {#size}

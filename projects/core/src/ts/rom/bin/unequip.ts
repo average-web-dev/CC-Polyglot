@@ -53,7 +53,7 @@ export function main(argv: string[]): void {
 
     // Equipping from an empty slot takes the upgrade off and puts it into the inventory.
     let free = emptySlot(turtle);
-    if (free === 0) return fail('unequip', 'no free slot in the inventory');
+    if (free === -1) return fail('unequip', 'no free slot in the inventory');
     let selected = turtle.getSelectedSlot();
     turtle.select(free);
     try {

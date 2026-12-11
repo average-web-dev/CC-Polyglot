@@ -16,12 +16,12 @@ let full = tanks.find((tank) => tank.tanks().size > 0);
 let empty = tanks.find((tank) => tank !== full);
 if (full === undefined || empty === undefined) throw new Error('expected a full and an empty tank');
 
-test.eq('minecraft:water', full.tanks().get(1)?.name);
-test.eq(3000, full.tanks().get(1)?.amount);
+test.eq('minecraft:water', full.tanks().get(0)?.name);
+test.eq(3000, full.tanks().get(0)?.amount);
 test.eq(8000, empty.getCapacity());
 test.eq(8000, full.getTanks()[0]?.capacity);
 
 test.eq(1000, full.pushFluid(empty.id, 1000), 'push a bucket');
-test.eq(2000, full.tanks().get(1)?.amount);
-test.eq(1000, empty.tanks().get(1)?.amount);
+test.eq(2000, full.tanks().get(0)?.amount);
+test.eq(1000, empty.tanks().get(0)?.amount);
 test.eq(0, full.pushFluid(empty.id, 100, 'minecraft:lava'), 'no lava to push');

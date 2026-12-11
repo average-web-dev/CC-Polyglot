@@ -52,6 +52,17 @@ public interface Guest {
      */
     void dispatchEvent(String name, ListValue arguments);
 
+    /**
+     * What this guest's language counts indices and positions from (0 in JavaScript, 1 in Lua). A guest whose base is
+     * not 0 shifts the {@code @Index} arguments of events itself ({@code IndexShape.ofEvent}) and passes the base to
+     * its natives' arguments ({@code ValueArguments}).
+     *
+     * @return The base.
+     */
+    default int indexBase() {
+        return 0;
+    }
+
     void runTimer(int id);
 
     void runImmediate(int id);

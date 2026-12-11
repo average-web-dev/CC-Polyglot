@@ -60,6 +60,13 @@ public sealed interface Type {
     record Named(String name, String qualifiedName) implements Type {
     }
 
+    /**
+     * An index or position ({@code @Index}): a number counted from the language's base (0 in JavaScript, 1 in Lua),
+     * which the bindings shift.
+     */
+    record Indexed(Type value) implements Type {
+    }
+
     /** A text that is one of fixed values ({@code @OneOf}). */
     record Literals(List<String> values) implements Type {
     }

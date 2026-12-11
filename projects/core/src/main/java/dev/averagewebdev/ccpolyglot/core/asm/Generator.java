@@ -12,6 +12,8 @@ import com.google.common.reflect.TypeToken;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.methods.IndexShape;
+import dev.averagewebdev.ccpolyglot.core.methods.IndexShift;
 import dev.averagewebdev.ccpolyglot.core.util.Constraints;
 import dev.averagewebdev.ccpolyglot.core.util.ScriptUtil;
 import org.jspecify.annotations.Nullable;
@@ -49,6 +51,7 @@ final class Generator<T> {
     private static final MethodHandle ARG_GET_OBJECT, ARG_GET_VALUE, ARG_GET_ENUM, ARG_OPT_ENUM, ARG_GET_STRING_COERCED, ARG_GET_BYTES_COERCED;
     private static final MethodHandle ARG_GET_RECORD, ARG_OPT_RECORD, ARG_GET_CALLBACK, ARG_OPT_CALLBACK;
     private static final MethodHandle UNION_GET, UNION_OPT, LOAD_REST, CHECK, CHECK_NUMBER, RETHROW, REMAP, CHOOSE;
+    private static final MethodHandle SHIFT_ARGUMENTS, SHIFT_RESULT, INDEX_ERROR;
 
     private record ArgMethods(MethodHandle get, MethodHandle opt) {
         private static ArgMethods of(Class<?> type, String name) throws ReflectiveOperationException {
@@ -96,6 +99,9 @@ final class Generator<T> {
             RETHROW = LOOKUP.findStatic(Generator.class, "rethrow", MethodType.methodType(Object.class, Signature.Param.class, ScriptException.class, IArguments.class));
             REMAP = LOOKUP.findVirtual(Signature.class, "remap", MethodType.methodType(IArguments.class, IArguments.class));
             CHOOSE = LOOKUP.findStatic(Generator.class, "choose", MethodType.methodType(MethodHandle.class, Signature[].class, MethodHandle[].class, IArguments.class));
+            SHIFT_ARGUMENTS = LOOKUP.findStatic(IndexShift.class, "arguments", MethodType.methodType(IArguments.class, IndexShape[].class, IArguments.class));
+            SHIFT_RESULT = LOOKUP.findStatic(IndexShift.class, "result", MethodType.methodType(MethodResult.class, IndexShape.class, MethodResult.class, IArguments.class));
+            INDEX_ERROR = LOOKUP.findStatic(Generator.class, "indexError", MethodType.methodType(Object.class, ScriptException.class));
 
             // Create a new Coerced<>(args.getStringCoerced(_)) function.
             var mkCoerced = LOOKUP.findConstructor(Coerced.class, MethodType.methodType(void.class, Object.class));
@@ -439,6 +445,8 @@ final class Generator<T> {
         // extract this argument.
         var argCount = 0;
         var fixed = new ArrayList<Signature.Param>();
+        // Where the @Index arguments are, by script argument position.
+        var shapes = new ArrayList<@Nullable IndexShape>();
         Signature.Param rest = null;
         List<MethodHandle> argSelectors = new ArrayList<>(parameterTypes.size());
         for (var i = 0; i < parameterTypes.size(); i++) {
@@ -476,6 +484,13 @@ final class Generator<T> {
                         : loadArg(method, paramClass, paramType, argCount, param);
                     if (selector == null) return null;
                     selector = checked(selector, isRest ? null : integerTarget(method, paramClass, paramType, param), param);
+                    var shape = isRest ? null : IndexShape.of(parameter, parameter.getAnnotatedType());
+                    if (shape != null) {
+                        while (shapes.size() < argCount) shapes.add(null);
+                        shapes.add(shape);
+                        // A range error of an index says so: another language shows its bounds shifted.
+                        selector = MethodHandles.catchException(selector, ScriptException.class, setReturn(INDEX_ERROR, selector.type().returnType()));
+                    }
                     argCount++;
                     argSelector = MethodHandles.filterReturnValue(argumentGetter, setReturn(selector, paramClass));
                 }
@@ -489,6 +504,12 @@ final class Generator<T> {
         // until eventually we've flattened the whole list.
         for (var i = parameterTypes.size() - 1; i >= 0; i--) {
             handle = MethodHandles.foldArguments(handle, i + 1, argSelectors.get(i));
+        }
+
+        // Indices reach the native counted from 0 (after the arguments are remapped below, which runs first).
+        if (!shapes.isEmpty()) {
+            var shifter = MethodHandles.insertArguments(SHIFT_ARGUMENTS, 0, (Object) shapes.toArray(new IndexShape[0]));
+            handle = MethodHandles.filterArguments(handle, handle.type().parameterCount() - 1, shifter);
         }
 
         var signature = new Signature(method.getDeclaringClass().getSimpleName() + "." + method.getName(), fixed, rest);
@@ -515,6 +536,15 @@ final class Generator<T> {
             // Every other return — including Object[], List and Map — is a single value. toJs renders arrays and
             // collections as one JS array, so there is no "multiple return values" collapse.
             result = MethodHandles.filterReturnValue(handle.asType(type.changeReturnType(Object.class)), METHOD_RESULT_OF_ONE);
+        }
+
+        // Indices in the result count from the calling language's base.
+        var resultShape = IndexShape.ofResult(method);
+        if (resultShape != null) {
+            var shifter = MethodHandles.insertArguments(SHIFT_RESULT, 0, resultShape);
+            var params = result.type().parameterList();
+            shifter = MethodHandles.dropArguments(shifter, 1, params.subList(0, params.size() - 1));
+            result = MethodHandles.foldArguments(shifter, result);
         }
         return new Built(result, signature);
     }
@@ -599,6 +629,11 @@ final class Generator<T> {
 
     private static Object toInteger(Number number, Class<?> target) {
         return target == Integer.class ? (Object) (int) number.longValue() : (Object) number.longValue();
+    }
+
+    @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.
+    private static Object indexError(ScriptException e) throws ScriptException {
+        throw IndexShift.indexError(e);
     }
 
     @SuppressWarnings("UnusedMethod") // Called through a MethodHandle.

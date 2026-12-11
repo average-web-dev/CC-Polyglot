@@ -122,7 +122,7 @@ class Turtle_Test {
             turtle.placeDown(Optional.empty()).awaitValue()
                 .assertResult(true, message = "Shears the sheep")
 
-            assertEquals("minecraft:white_wool", getTurtleItemDetail(2)["name"])
+            assertEquals("minecraft:white_wool", getTurtleItemDetail(1)["name"])
         }
     }
 
@@ -303,8 +303,8 @@ class Turtle_Test {
     fun Place_into_beehive(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
             turtle.place(Optional.empty()).awaitValue().assertResult(true, message = "Placed pumpkin pie")
-            assertItem(1, "minecraft:glass_bottle", 63)
-            assertItem(2, "minecraft:honey_bottle", 1)
+            assertItem(0, "minecraft:glass_bottle", 63)
+            assertItem(1, "minecraft:honey_bottle", 1)
         }
         thenExecute {
             helper.assertBlockHas(BlockPos(2, 2, 2), BeehiveBlock.HONEY_LEVEL, 0)
@@ -963,7 +963,7 @@ class Turtle_Test {
         thenOnComputer {
             turtle.dropDown(Optional.empty()).awaitValue()
                 .assertResult(true, message = "Item was dropped")
-            assertEquals(63, turtle.getItemCount(Optional.of(1)), "Only dropped one item")
+            assertEquals(63, turtle.getItemCount(Optional.of(0)), "Only dropped one item")
         }
     }
 
@@ -973,10 +973,10 @@ class Turtle_Test {
     @GameTest
     fun Cleaned_with_cauldrons(helper: GameTestHelper) = helper.sequence {
         thenOnComputer {
-            val details = getTurtleItemDetail(1, true)
+            val details = getTurtleItemDetail(0, true)
             turtle.place(Optional.empty()).awaitValue()
                 .assertResult(true, message = "Used item on cauldron")
-            val newDetails = getTurtleItemDetail(1, true)
+            val newDetails = getTurtleItemDetail(0, true)
 
             assertEquals("cc_polyglot:turtle_normal", newDetails["name"], "Still a turtle")
             assertNotEquals(details["nbt"], newDetails["nbt"], "Colour should have changed")
@@ -1095,7 +1095,7 @@ class Turtle_Test {
         // Test refueling from slot 2 with a limit.
         thenOnComputer {
             // select is a main-thread function, so must be run there rather than called directly.
-            context.executeMainThreadTask { turtle.select(2) }.await()
+            context.executeMainThreadTask { turtle.select(1) }.await()
             turtle.refuel(Optional.of(1)).awaitValue().assertResult(true)
             assertEquals(2 * COAL_ENERGY + BLAZE_POWDER_ENERGY, turtle.energy)
         }
@@ -2075,9 +2075,9 @@ class Turtle_Test {
         thenOnComputer {
             assertTrue(isMiningTool(TurtleSide.LEFT), "The drill is a mining tool")
             assertFalse(isMiningTool(TurtleSide.RIGHT), "Nothing on the right")
-            assertTrue(isMiningTool(2), "A pickaxe in slot 2")
-            assertFalse(isMiningTool(3), "An axe in slot 3")
-            assertFalse(isMiningTool(4), "Slot 4 is empty")
+            assertTrue(isMiningTool(1), "A pickaxe in slot 1")
+            assertFalse(isMiningTool(2), "An axe in slot 2")
+            assertFalse(isMiningTool(3), "Slot 3 is empty")
             turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true)
         }
         thenExecute {
@@ -2593,7 +2593,7 @@ private suspend fun ScriptTaskContext.assertItem(slot: Int?, name: String, count
     assertEquals(name to count, details?.let { it["name"] to (it["count"] as Number).toInt() }, "The item in slot ${slot ?: "selected"}")
 }
 
-private suspend fun ScriptTaskContext.getTurtleItemDetail(slot: Int = 1, detailed: Boolean = false): Map<String, *> {
+private suspend fun ScriptTaskContext.getTurtleItemDetail(slot: Int = 0, detailed: Boolean = false): Map<String, *> {
     val item = turtle.getItemDetail(context, Optional.of(slot), Optional.of(detailed)).await()
     assertThat("Returns details", item, array(instanceOf(Map::class.java)))
 

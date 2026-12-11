@@ -115,7 +115,7 @@ class Pit {
         burn();
         this.face(2);
         let ok = true;
-        for (let slot = 1; slot <= SLOTS && ok; slot++) {
+        for (let slot = 0; slot < SLOTS && ok; slot++) {
             if (this.turtle.getItemCount(slot) === 0 || isShulkerBox(this.turtle.getItemDetail(slot)!.name)) continue;
             this.turtle.select(slot);
             ok = dropAll(this.turtle);
@@ -203,7 +203,7 @@ function sweep(pit: Pit, diameter: number): void {
 /** Push what was dug into the shulker boxes; once they (or the inventory, without boxes) are full, go unloading. */
 function makeRoom(pit: Pit): void {
     pit.stash?.stow();
-    if (emptySlot(pit.turtle) === 0) unloadTrip(pit);
+    if (emptySlot(pit.turtle) === -1) unloadTrip(pit);
 }
 
 /** Walk to the start, empty the inventory and come back to the same spot and heading. */

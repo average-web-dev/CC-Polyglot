@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.apis.tty;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.apis.IAPIEnvironment;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -153,7 +154,7 @@ public final class TtyHandle {
      * @return The column, starting at 0, or {@code undefined} for a virtual TTY.
      */
     @ScriptFunction
-    public Optional<Integer> getCursorColumn() {
+    public Optional<@Index Integer> getCursorColumn() {
         var column = tty.column();
         return column < 0 ? Optional.empty() : Optional.of(column);
     }

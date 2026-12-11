@@ -5,7 +5,7 @@
 // Tanks equipped on a turtle, reached from outside (#120): their turtle_equipment devices set the fill and drain rate of
 // each side, and move fluid to and from the block on a side. Turtle_Test.Tank_fluid_exchange then fills and drains the
 // tanks through the turtle's sides and with a bucket.
-// In front: a tank block holding 3000 mB of water. Slots at the start: 1 and 2 an empty tank.
+// In front: a tank block holding 3000 mB of water. Slots at the start: 0 and 1 an empty tank.
 import peripheral from 'peripheral';
 import turtle from 'turtle';
 
@@ -25,11 +25,11 @@ function errorMessage(action: () => unknown): unknown {
     return 'no error';
 }
 
-turtle.select(1);
+turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the left tank');
 let [left] = tanks();
 test.assert(left !== undefined, 'the left tank is a turtle_equipment device');
-turtle.select(2);
+turtle.select(1);
 test.eq(true, turtle.equipRight(), 'equip the right tank');
 let right = tanks().find((d) => d.id !== left.id)!;
 test.assert(right !== undefined, 'the right tank is a turtle_equipment device');

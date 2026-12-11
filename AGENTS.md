@@ -212,7 +212,8 @@ The rules that are easy to miss:
   and the dynamic dispatch interfaces do). Structured data are Java **records**. The Java type decides the script's:
   a record is an object, a `Map` a JS `Map`, a `Set` a JS `Set`; an object with really open fields is a
   `ScriptObject` (details: `Detail<R>` over an `@OpenFields` record), with the reason in `@cc.open`
-  ([runtime.md](projects/docs/src/dev/runtime.md#return-values)). Actions in the world return
+  ([runtime.md](projects/docs/src/dev/runtime.md#return-values)). Indices and positions count from 0 in Java and JS and
+  carry `@Index`, which shifts them for Lua (from 1). Actions in the world return
   `Outcome<T>` and fail with `ScriptError.state(code, message)`; "nothing to do" is a value, never an error.
 - Text and bytes stay apart (`Uint8Array`, no `Buffer`): decode and encode explicitly where bytes are text.
 

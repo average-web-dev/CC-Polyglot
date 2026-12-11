@@ -4,8 +4,8 @@
 
 // refuel from energy items in the inventory: each is equipped for a moment and goes back into its slot, on a free
 // side or in place of the side that is no pickaxe; `energy` prints the level. turtle.isTool tells tools apart.
-// The turtle starts with 5000 fuel; slot 1 holds an empty cctest:battery, slot 2 two empty cctest:energy_cells,
-// slot 3 a diamond pickaxe, slot 4 a wireless modem.
+// The turtle starts with 5000 fuel; slot 0 holds an empty cctest:battery, slot 1 two empty cctest:energy_cells,
+// slot 2 a diamond pickaxe, slot 3 a wireless modem.
 import { spawnSync } from 'child_process';
 import peripheral from 'peripheral';
 import turtle from 'turtle';
@@ -33,63 +33,63 @@ function stored(slot: number): number | undefined {
 }
 
 let capacity = turtle.getEnergyCapacity();
-test.eq(10000, turtle.getItemDetail(1, true)?.energy?.capacity, 'the battery shows its energy in its details');
-test.eq(0, stored(1));
-test.eq(undefined, turtle.getItemDetail(3, true)?.energy, 'a pickaxe holds no energy');
-test.eq(true, turtle.isTool(3), 'a pickaxe is a tool');
-test.eq(false, turtle.isTool(1), 'a battery is equipment');
-test.eq(false, turtle.isTool(4), 'a modem is a peripheral');
-test.eq(false, turtle.isTool(5), 'an empty slot');
+test.eq(10000, turtle.getItemDetail(0, true)?.energy?.capacity, 'the battery shows its energy in its details');
+test.eq(0, stored(0));
+test.eq(undefined, turtle.getItemDetail(2, true)?.energy, 'a pickaxe holds no energy');
+test.eq(true, turtle.isTool(2), 'a pickaxe is a tool');
+test.eq(false, turtle.isTool(0), 'a battery is equipment');
+test.eq(false, turtle.isTool(3), 'a modem is a peripheral');
+test.eq(false, turtle.isTool(4), 'an empty slot');
 
 // getItemDetail without `true` has all but the components and the tooltip; with it, the tooltip as with F3 + H.
-let pickaxe = turtle.getItemDetail(3)!;
+let pickaxe = turtle.getItemDetail(2)!;
 test.eq('Diamond Pickaxe', pickaxe.displayName);
 test.assert(pickaxe.attributes?.some((a) => a.attribute === 'minecraft:generic.attack_damage') === true, 'attributes');
 test.assert(pickaxe.componentCount > 0, 'componentCount');
 test.eq(undefined, pickaxe.tooltip, 'no tooltip without detailed');
-let tooltip = turtle.getItemDetail(3, true)?.tooltip ?? [];
+let tooltip = turtle.getItemDetail(2, true)?.tooltip ?? [];
 test.eq('Diamond Pickaxe', tooltip[0], tooltip.join('|'));
 test.assert(tooltip.includes('minecraft:diamond_pickaxe'), tooltip.join('|'));
 test.assert(tooltip.some((line) => line.includes('Attack Damage')), tooltip.join('|'));
 test.log(tooltip.join('|'));
 
-// A free side: the battery goes on and comes back into slot 1, with `refuel` on the selected slot and with --slot.
-charge(1, 1000, 1);
+// A free side: the battery goes on and comes back into slot 0, with `refuel` on the selected slot and with --slot.
+charge(0, 1000, 0);
 test.eq(4000, turtle.getEnergy());
-turtle.select(1);
+turtle.select(0);
 let selected = run('refuel');
 test.eq(0, selected.status, selected.err);
-test.eq(`Charged 1000 from slot 1; fuel level is 5000 / ${capacity}\n`, selected.out);
-charge(1, 1500, 1);
+test.eq(`Charged 1000 from slot 0; fuel level is 5000 / ${capacity}\n`, selected.out);
+charge(0, 1500, 0);
 test.eq(3500, turtle.getEnergy());
-test.eq(1500, stored(1));
-turtle.select(5);
-let slot = run('refuel', '--slot', '1', '1000');
+test.eq(1500, stored(0));
+turtle.select(4);
+let slot = run('refuel', '--slot', '0', '1000');
 test.eq(0, slot.status, slot.err);
-test.eq(`Charged 1000 from slot 1; fuel level is 4500 / ${capacity}\n`, slot.out);
-test.eq(500, stored(1), 'a count is the energy to take');
-let rest = run('refuel', '-s', '1');
+test.eq(`Charged 1000 from slot 0; fuel level is 4500 / ${capacity}\n`, slot.out);
+test.eq(500, stored(0), 'a count is the energy to take');
+let rest = run('refuel', '-s', '0');
 test.eq(0, rest.status, rest.err);
-test.eq(`Charged 500 from slot 1; fuel level is 5000 / ${capacity}\n`, rest.out);
-test.eq('cctest:battery', turtle.getItemDetail(1)?.name, 'the battery is back in slot 1');
-test.eq(0, stored(1), 'and empty');
+test.eq(`Charged 500 from slot 0; fuel level is 5000 / ${capacity}\n`, rest.out);
+test.eq('cctest:battery', turtle.getItemDetail(0)?.name, 'the battery is back in slot 0');
+test.eq(0, stored(0), 'and empty');
 test.eq(null, turtle.getEquippedLeft(), 'the side is free again');
-test.eq(5, turtle.getSelectedSlot(), 'the selected slot is kept');
+test.eq(4, turtle.getSelectedSlot(), 'the selected slot is kept');
 
-// Slot 1 holds no fuel and an empty battery.
-let empty = run('refuel', '-s', '1');
+// Slot 0 holds no fuel and an empty battery.
+let empty = run('refuel', '-s', '0');
 test.eq(1, empty.status);
-test.eq('refuel: slot 1: cctest:battery is empty\n', empty.err);
+test.eq('refuel: slot 0: cctest:battery is empty\n', empty.err);
 
 // A stack of two charged cells, and both sides taken: the cells take the modem's place, one at a time.
-charge(2, 300, 6);
-charge(2, 300, 2);
-turtle.select(6);
-test.eq(1, turtle.transferTo(2), 'the charged cells stack');
-test.eq(2, turtle.getItemCount(2));
-turtle.select(3);
+charge(1, 300, 5);
+charge(1, 300, 1);
+turtle.select(5);
+test.eq(1, turtle.transferTo(1), 'the charged cells stack');
+test.eq(2, turtle.getItemCount(1));
+turtle.select(2);
 test.eq(true, turtle.equipLeft(), 'the pickaxe on the left');
-turtle.select(4);
+turtle.select(3);
 test.eq(true, turtle.equipRight(), 'the modem on the right');
 test.eq(true, turtle.isTool('left'), 'the pickaxe is a tool');
 test.eq(false, turtle.isTool('right'), 'the modem is not');
@@ -101,7 +101,7 @@ test.eq(`Refuelled with 600 from energy items; fuel level is 5000 / ${capacity}\
 test.eq('minecraft:diamond_pickaxe', turtle.getEquippedLeft()?.name, 'the pickaxe stayed');
 test.eq('cc_polyglot:wireless_modem_normal', turtle.getEquippedRight()?.name, 'the modem is back');
 let cells = 0;
-for (let s = 1; s <= 16; s++) {
+for (let s = 0; s < 16; s++) {
     let item = turtle.getItemDetail(s, true);
     if (item?.name !== 'cctest:energy_cell') continue;
     cells += item.count;

@@ -294,7 +294,7 @@ Fails with `ERR_TURTLE_NO_SPACE` when the other slot has no room.
 
 ## getSelectedSlot {#getSelectedSlot}
 
-The selected slot, from 1 to 16.
+The selected slot, from 0 to 15 (from 1 to 16 in Lua).
 
 ## getEnergyCapacity {#getEnergyCapacity}
 

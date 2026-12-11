@@ -5,9 +5,10 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
@@ -16,7 +17,7 @@ import java.util.Optional;
 
 /**
  * Moving items between an item equipped on a turtle (a shulker box) and the turtle's own inventory. "Push" moves
- * out of the equipped item, "pull" moves into it. Slots count from 1, as in the turtle and any {@code inventory}.
+ * out of the equipped item, "pull" moves into it. Slots count from 0 (from 1 in Lua), as in the turtle and any {@code inventory}.
  *
  * @cc.module turtle_equipment.inventory
  */
@@ -38,7 +39,7 @@ public final class EquipmentInventoryExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pushItemsToTurtle(
-        @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit, @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+        @Index @IntegerValued @Range(min = 0) int fromSlot, Optional<Integer> limit, @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
     ) throws ScriptException {
         return AbstractInventoryMethods.move(item.items(), fromSlot, turtleInventory(), toSlot, limit, 0, 2);
     }
@@ -54,12 +55,12 @@ public final class EquipmentInventoryExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pullItemsFromTurtle(
-        @IntegerValued @Range(min = 1) Optional<Integer> fromSlot, Optional<Integer> limit,
-        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> fromSlot, Optional<Integer> limit,
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
     ) throws ScriptException {
         var turtle = item.turtle();
         return AbstractInventoryMethods.move(
-            turtleInventory(), fromSlot.orElse(turtle.getSelectedSlot() + 1), item.items(), toSlot, limit, 0, 2
+            turtleInventory(), fromSlot.orElse(turtle.getSelectedSlot()), item.items(), toSlot, limit, 0, 2
         );
     }
 
