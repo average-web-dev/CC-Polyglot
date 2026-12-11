@@ -76,6 +76,10 @@ As on an [inventory](./inventory.md#getItemDetail), for the equipped item.
 
 As on an [inventory](./inventory.md#getItemLimit), for the equipped item.
 
+## moveItems {#moveItems}
+
+As on an [inventory](./inventory.md#moveItems), for the equipped item.
+
 ## pushItems {#pushItems}
 
 As on an [inventory](./inventory.md#pushItems), for the equipped item.

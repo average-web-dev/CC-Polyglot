@@ -1620,6 +1620,20 @@ class Turtle_Test {
     }
 
     /**
+     * `moveItems` moves items between the slots of one inventory, the same for a placed chest and an equipped box, and
+     * the box keeps what it moved.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Move_items(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val box = helper.turtleAt(BlockPos(2, 2, 2)).inventory.getItem(4).get(DataComponents.CONTAINER)
+            val contents = box?.stream()?.toList()?.take(3)?.map { "${BuiltInRegistries.ITEM.getKey(it.item)} ${it.count}" }
+            assertEquals(listOf("minecraft:dirt 64", "minecraft:dirt 16", "minecraft:cobblestone 5"), contents, "The box's contents")
+        }
+    }
+
+    /**
      * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
      */
     @GameTest(template = "default")
