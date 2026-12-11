@@ -350,7 +350,7 @@ final class JsValues {
      * Render a neutral value. {@link Absent} is {@code null} (inside a list or map, a present entry without a value);
      * a guest {@link Callable} of another process is {@code undefined}.
      */
-    private Value fromValue(ScriptValue value, boolean promises) {
+    Value fromValue(ScriptValue value, boolean promises) {
         var context = context();
         return switch (value) {
             case Absent ignored -> context.asValue(null);

@@ -144,6 +144,23 @@ class StdioGamesTest {
     }
 
     @Test
+    void worm_stops_on_ctrl_z_and_draws_again_on_fg() {
+        try (var h = TerminalHarness.boot(programs())) {
+            run(h, "worm");
+            h.waitForText("Press an arrow key");
+            h.ctrl('Z');
+            h.waitForText("Stopped");
+            assertShellBack(h);
+            assertEquals(-1, h.rowOf("Press an arrow key"), h.dump());
+            h.enter("fg");
+            // The alternate screen is blank again: worm draws all of it on SIGCONT.
+            h.waitForText("Press an arrow key");
+            h.type("q");
+            assertShellBack(h);
+        }
+    }
+
+    @Test
     void worm_ends_on_ctrl_c_and_rejects_arguments() {
         try (var h = TerminalHarness.boot(programs())) {
             run(h, "/run.js worm");

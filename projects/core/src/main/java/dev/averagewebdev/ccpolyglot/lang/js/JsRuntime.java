@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.lang.js;
 
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.host.Guest;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
@@ -21,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The JS runtime of one computer: the guest of each of its processes ({@link JsGuest}) and what they share. It
  * is loaded through {@link dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleLoader}, with GraalJS, by
- * {@link JsProvider} (by name: the provider is the mod loader's, this class Truffle's). Until the kernel starts
- * processes through it (19.5), the host machine does.
+ * {@link JsProvider} (by name: the provider is the mod loader's, this class Truffle's). The kernel starts its
+ * processes ({@link #start}) on the computer's {@link HostMachine}.
  */
 public final class JsRuntime implements LanguageRuntime {
     static final String PROMISES_SUFFIX = "/promises";
@@ -46,7 +47,16 @@ public final class JsRuntime implements LanguageRuntime {
         }
     });
 
+    /**
+     * The module every process of the ROM runs first ({@code /rom/os/process.ts}): it sets up the process's streams and
+     * job, then imports the program ({@code internal/kernel.startInfo()}). Without the ROM, the program runs on its own.
+     */
+    static final String LAUNCHER = "rom/os/process.js";
+
+    private final MachineEnvironment environment;
+
     public JsRuntime(MachineEnvironment environment) {
+        this.environment = environment;
         // Fail early (when the computer's machine is created) if GraalJS cannot start.
         TruffleEngine.engine();
     }
@@ -58,7 +68,17 @@ public final class JsRuntime implements LanguageRuntime {
 
     @Override
     public ProcessRuntime start(StartRequest request) {
-        throw new UnsupportedOperationException("JS processes are started by the host machine until Phase 19.5");
+        var machine = HostMachine.of(environment.kernel());
+        return machine.start(request, this, hasLauncher(machine) ? "/" + LAUNCHER : request.program());
+    }
+
+    private static boolean hasLauncher(HostMachine machine) {
+        var fileSystem = machine.fileSystem();
+        try {
+            return fileSystem != null && fileSystem.exists(LAUNCHER);
+        } catch (FileSystemException e) {
+            return false;
+        }
     }
 
     @Override

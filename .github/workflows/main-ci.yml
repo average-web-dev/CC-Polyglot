@@ -30,6 +30,10 @@ jobs:
     - name: ⚒️ Build
       run: ./gradlew assemble || ./gradlew assemble
 
+    # assemble only builds :common-api's javadoc (the published jar); the other API projects must build theirs too.
+    - name: 📚 Build API javadoc
+      run: ./gradlew :core-api:javadoc :fabric-api:javadoc :forge-api:javadoc
+
     - name: 📦 Prepare Jars
       run: |
         # Find the main jar and append the git hash onto it.

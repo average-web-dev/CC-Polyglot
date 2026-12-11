@@ -163,7 +163,11 @@ interface TtyKeyInput {
     type: "keydown" | "keyup";
     /** What the key types (`"a"`, `"A"`, `"ä"`), or its name (`"Enter"`, `"ArrowUp"`, `"Shift"`, `"F1"`, …). */
     key: string;
-    /** The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). */
+    /**
+     * The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). With Ctrl or Alt
+     * held it is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is `Key.KEY_Z` on QWERTZ
+     * too).
+     */
     code: string;
     /** Whether the key is held and repeats. */
     repeat: boolean;

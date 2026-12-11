@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
  */
 class CodecAPITest {
     private static void run(String program) {
+        ComputerBootstrap.warmUp();
         assertTimeoutPreemptively(ofSeconds(30), () -> ComputerBootstrap.run(program, 20));
     }
 

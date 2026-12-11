@@ -17,6 +17,7 @@ import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.javadoc.Javadoc
+import org.gradle.external.javadoc.StandardJavadocDocletOptions
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.JavaForkOptions
@@ -101,6 +102,21 @@ abstract class CCTweakedExtension(private val project: Project) {
         project.tasks.named(main.javadocTaskName, Javadoc::class.java) { source(main.allJava, client.allJava) }
         project.tasks.named(main.sourcesJarTaskName, Jar::class.java) { from(main.allSource, client.allSource) }
         sourceDirectories.addAll(SourceSetReference.inline(main), SourceSetReference.inline(client))
+    }
+
+    /**
+     * Put the example mods (the `examples` source sets of `:common`, `:fabric` and `:forge`) on the snippet path of
+     * this project's javadoc, so the API's `{@snippet}` tags resolve wherever its sources are documented.
+     */
+    fun javadocExampleSnippets() {
+        project.tasks.named("javadoc", Javadoc::class.java) {
+            val snippetSources = listOf(":common", ":fabric", ":forge").flatMap {
+                project.project(it).extensions.getByType(JavaPluginExtension::class.java)
+                    .sourceSets.getByName(MinecraftConfigurations.EXAMPLES).allSource.sourceDirectories
+            }
+            inputs.files(snippetSources)
+            (options as StandardJavadocDocletOptions).addPathOption("-snippet-path").value = snippetSources
+        }
     }
 
     /**

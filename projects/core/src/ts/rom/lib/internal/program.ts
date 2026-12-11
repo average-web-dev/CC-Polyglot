@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/program.ts — what programs share: reporting errors (`prog: message`, exit code 1), refusing to
-// run on the wrong kind of device, reading stdin and file operands, staying alive for an event. Command lines are parsed by util.defineCommand (`--help`, exit
-// code 2 for a wrong command line).
+// run on the wrong kind of device, reading stdin and file operands, staying alive for an event, stopping on Ctrl+Z in
+// raw mode. Command lines are parsed by util.defineCommand (`--help`, exit code 2 for a wrong command line).
 
 import fs from 'fs';
 import loop from 'internal/loop';
-import { current } from '/rom/lib/internal/tty';
+import { current, killGroup } from '/rom/lib/internal/tty';
+import { Key } from '/rom/lib/internal/keys';
 import { resolve } from '/rom/lib/resolve';
 import { ExitCode } from '/rom/lib/internal/constants';
 
@@ -19,6 +20,22 @@ import { ExitCode } from '/rom/lib/internal/constants';
 export function keepAlive(): () => void {
     let handle = loop.handle();
     return () => loop.handleClose(handle);
+}
+
+/**
+ * Ctrl+Z. In cooked mode the terminal turns it into SIGTSTP; in raw mode it is a key like Ctrl+C, so a full-screen
+ * program that should stop on it calls suspend() itself (and redraws on SIGCONT: after `fg` the screen is blank).
+ */
+export function isSuspendKey(key: TtyKeyInput): boolean {
+    return key.type === 'keydown' && key.ctrlKey && !key.altKey && !key.metaKey && key.code === Key.KEY_Z;
+}
+
+/**
+ * Stop the program's process group, as Ctrl+Z does in cooked mode. Returns once it is continued (`fg`, `bg`); its
+ * SIGCONT listeners run after that.
+ */
+export function suspend(): void {
+    killGroup(current().pgid, 'SIGTSTP');
 }
 
 /**

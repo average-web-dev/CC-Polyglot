@@ -40,7 +40,7 @@ type Opened = PipeWriteStream | FileWriteStream;
 
 /** A command of a pipeline, ready to run. */
 type Stage =
-    | { kind: 'job'; job: tty.Job; resolved: string; args: string[]; opened: Opened[] }
+    | { kind: 'job'; job: tty.Job; resolved: string; opened: Opened[] }
     | { kind: 'builtin'; name: string; args: string[]; io: Io; opened: Opened[]; input: PipeReadStream | null }
     | { kind: 'failed'; status: number; opened: Opened[]; input: PipeReadStream | null };
 
@@ -226,8 +226,8 @@ export class Shell {
                     stages.push({ kind: 'failed', status: ExitCode.NOT_FOUND, opened, input });
                     continue;
                 }
-                // A subshell shows as `bash -c <line>`.
-                let argv = name === SUBSHELL ? ['bash', BASH, '-c', args[0]!] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
+                // A subshell shows as `bash -c <line> $0 $1 …` (its main gets the words after `bash`, as a program's).
+                let argv = name === SUBSHELL ? ['bash', BASH, '-c', ...args] : ['bash', '/' + resolved.replace(/^\/+/, ''), ...args];
                 let job = tty.createJob(streams, argv, process.cwd(), {
                     env: Object.keys(assignments).length > 0 ? assignments : undefined,
                     ...(this.interactive ? pgid === undefined ? { group: true } : { pgid } : {}),
@@ -235,7 +235,7 @@ export class Shell {
                     ...(background ? { background: true } : {}),
                 });
                 if (pgid === undefined) pgid = job.pgid;
-                stages.push({ kind: 'job', job, resolved, args, opened });
+                stages.push({ kind: 'job', job, resolved, opened });
             }
         } catch (error: unknown) {
             for (let stage of stages) {
@@ -252,8 +252,21 @@ export class Shell {
         for (let [index, stage] of stages.entries()) {
             if (stage.kind !== 'job') continue;
             try {
-                tty.start(stage.job, stage.resolved, stage.args);
+                tty.start(stage.job, stage.resolved);
             } catch (error: unknown) {
+                if ((error as { code?: unknown } | null)?.code === 'ENOEXEC') {
+                    // No language runs it (a shebang naming none): this command fails, as in bash.
+                    let { job, opened } = stage;
+                    try {
+                        job.stderr.write(`bash: ${job.argv[1]}: cannot execute: exec format error\n`);
+                    } catch {
+                        // Its stderr is gone: nothing to report to.
+                    }
+                    jobs.splice(jobs.indexOf(job), 1);
+                    let input = job.stdin !== self.stdin && !(job.stdin.isTTY) ? job.stdin : null;
+                    stages[index] = { kind: 'failed', status: ExitCode.CANNOT_EXECUTE, opened, input };
+                    continue;
+                }
                 for (let rest of stages.slice(index)) {
                     closeAll(rest.opened);
                     if (rest.kind === 'job') tty.discardJob(rest.job);
@@ -523,6 +536,8 @@ export class Shell {
         this.#order = [];
         if (groups.length === 0) return;
         for (let jobs of groups) {
+            // No prompt follows: the hung-up jobs report their own end.
+            for (let job of jobs) job.heldByShell = false;
             tty.killGroup(jobs[0]!.pgid, 'SIGHUP');
             tty.killGroup(jobs[0]!.pgid, 'SIGCONT');
         }

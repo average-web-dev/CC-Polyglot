@@ -57,6 +57,28 @@ public interface IMachine {
         return false;
     }
 
+    /**
+     * The runtime of {@code language} on this computer, made on first use: what the kernel starts a process of that
+     * language with ({@link Kernel#start(int, Kernel.Exec)}).
+     *
+     * @param language The language, as the registry resolved it.
+     * @return Its runtime.
+     * @throws MachineException If the machine cannot run that language.
+     */
+    default LanguageRuntime runtime(LanguageProvider language) throws MachineException {
+        throw new MachineException("This computer runs no programs of language " + language.id());
+    }
+
+    /**
+     * The first line of a program on the computer, for the language registry (a shebang).
+     *
+     * @param path The program's absolute path.
+     * @return The line (at most a few hundred characters), or {@code null} if the file does not exist or cannot be read.
+     */
+    default @Nullable String firstLine(String path) {
+        return null;
+    }
+
     interface Factory {
         /**
          * Attempt to create a machine.

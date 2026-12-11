@@ -9,6 +9,7 @@
 import { ColorIndex } from '/rom/lib/term';
 import { defineCommand } from 'util';
 import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
+import { isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { WormGame } from '/rom/lib/internal/games/worm';
 import { Key } from '/rom/lib/tty';
@@ -95,6 +96,12 @@ export function main(argv: string[]): void {
 
     process.stdin.on('keydown', (key) => {
         if (isQuit(key)) process.exit();
+        if (isSuspendKey(key)) {
+            if (phase === 'playing') phase = 'paused';
+            draw();
+            suspend();
+            return;
+        }
         let direction = directionOf(key);
         if (phase === 'over') {
             if (key.code === Key.ENTER) { game = newGame(); phase = 'ready'; }
@@ -104,6 +111,10 @@ export function main(argv: string[]): void {
             if (phase === 'ready' || phase === 'paused') { phase = 'playing'; ticks = 0; }
             game.turn(direction);
         }
+        draw();
+    });
+    process.on('SIGCONT', () => {
+        canvas.invalidate();
         draw();
     });
     process.stdout.on('resize', () => {

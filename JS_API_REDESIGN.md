@@ -158,12 +158,13 @@ the native functions on, owns the public types (`types/<name>.d.ts`, e.g. `FsMod
 for conversions and Node-style validation. Each has a `<name>/promises` flavour that wraps the engine-generated
 `internal/<name>/promises`. The generated `.d.ts` (`:common:generateTsTypes`) declare the `internal/<name>` modules.
 
-Only ROM library code (a module under `/rom/lib`, on the ROM mount) can require the native `internal/*` modules (#78);
-the OS and the programs use the public modules. For programs and user modules, and for the global `require` (`eval`,
-the `js` REPL), they do not exist: `require('internal/fs')` fails with `MODULE_NOT_FOUND`, as Node's own `internal/*`
-modules do. The ROM's JS helpers under `/rom/lib/internal` stay plain modules, requirable by path or by their bare
-name with `/rom/lib` on `require.paths`. This keeps programs from using the native modules by accident; it is no
-security boundary while programs and the ROM share mutable built-ins.
+Every module may require the native `internal/*` modules (#78 was dropped in 18.3); the OS and the programs use the
+public modules, which own the types and the Node-style validation. The ROM's JS helpers under `/rom/lib/internal` are
+plain modules, requirable by path or by their bare name with `/rom/lib` on `require.paths`. The security boundary is
+the process: each has a GraalJS context of its own, so a program that changes its built-ins (`Function.prototype.apply`,
+`Object.prototype`) changes only its own, and the native functions check the rights of the calling process in Java
+(`EPERM`). The ROM libraries a program loads run in its process and share its built-ins, so a program that bends them
+can break only itself, never widen its rights. Built-ins are not frozen (#84): programs may polyfill and extend them.
 
 | Public module | What it is |
 |---|---|
@@ -243,8 +244,9 @@ unchanged, and `emit` returns whether there were any. Details:
 - **Own listeners** (of the emitting process) run before `emit` returns and get the arguments themselves; they may
   block (`turtle.dig()`, `sleep`, …), which blocks the caller. An error they throw is thrown from `emit` (remaining
   listeners are skipped, as in Node).
-- **Listeners of other processes** (another program) get a structured clone of the arguments, made once per process
-  before any listener runs (an uncloneable value throws `DataCloneError` at the emitter). The clone is plain data, a
+- **Listeners of other processes** (another program) get a structured clone of the arguments: one immutable value is
+  made before any listener runs and shared by those processes, each making its own objects from it (an uncloneable
+  value throws `DataCloneError` at the emitter). The clone is plain data, a
   tree: a cycle cannot be cloned, a value reached twice arrives as two copies, `undefined` in an array as `null`. They run later, as a task of
   their own process; an error there fails that process instead of the caller.
 - `require('system/promises').emit(...)` does the same and returns a settled `Promise<boolean>`.

@@ -8,6 +8,7 @@ plugins {
 }
 
 cct.inlineProject(":common-api")
+cct.javadocExampleSnippets()
 
 dependencies {
     api(project(":core-api"))

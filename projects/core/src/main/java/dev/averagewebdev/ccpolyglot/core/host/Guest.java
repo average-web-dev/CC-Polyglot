@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -45,8 +46,11 @@ public interface Guest {
     /** Run the program's main code ({@code null}: the machine's bios). */
     void runMain(@Nullable String program);
 
-    /** Call the listeners of an event, with plain Java values. */
-    void dispatchEvent(String name, List<@Nullable Object> arguments);
+    /**
+     * Call the listeners of an event. The arguments are shared by every process that listens (they are immutable), so
+     * each guest makes its own values from them.
+     */
+    void dispatchEvent(String name, ListValue arguments);
 
     void runTimer(int id);
 

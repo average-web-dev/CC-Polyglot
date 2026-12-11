@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptTask;
 import dev.averagewebdev.ccpolyglot.api.scripting.TaskCompletion;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
+import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -23,6 +24,7 @@ import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineResult;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.tty.Pipe;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -72,13 +74,15 @@ class GraalJSProcessTest {
         }
     };
 
-    /** A native stream (for {@code internal/kernel.setOutput} / spawn's stdout) collecting what is written. */
-    private final IComputerAPI sink = new IComputerAPI() {
-        @Override
-        public String[] getNames() {
-            return new String[0];
-        }
-    };
+    /** A native pipe (for spawn's stdout / stderr) collecting what is written to it. */
+    private final PipeHandle sink = collecting(output);
+
+    private static PipeHandle collecting(List<String> output) {
+        var pipe = new Pipe();
+        pipe.setSink(output::add);
+        return PipeHandle.of(event -> {
+        }, pipe);
+    }
 
     /** The {@code cb} module: native code keeps the callbacks it is given (#82) and calls them later. */
     public static final class CallbackAPI implements IComputerAPI {
@@ -116,10 +120,6 @@ class GraalJSProcessTest {
             .api(rec, rec.methods())
             .api("t", tasks())
             .api(callbacks)
-            .api(sink, Map.of("write", (target, context, args) -> {
-                output.add(args.getString(0));
-                return MethodResult.of(true);
-            }))
             .api("test", Map.of(
                 "sink", (target, context, args) -> MethodResult.of(sink),
                 "echo", (target, context, args) -> MethodResult.of(args.get(0)),
@@ -392,6 +392,32 @@ class GraalJSProcessTest {
         boot(SPAWN + "globalThis.leaked = 1; run('/child.js');");
         run(1);
         assertEquals(List.of("undefined", "exit 0"), rec.values);
+    }
+
+    /**
+     * A program may change its built-ins: they are its context's own, so the ROM code of other processes (here the
+     * root's) cannot be intercepted through them (#84). The process is the boundary, with rights checked in Java.
+     */
+    @Test
+    void a_process_has_its_own_built_ins() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            Function.prototype.apply = function () { probe.record('intercepted'); };
+            Array.prototype.push = function () { probe.record('intercepted'); };
+            Object.prototype.polluted = true;
+            """);
+        boot(SPAWN + """
+            const apply = Function.prototype.apply;
+            const pid = kernel.spawn({ program: '/child.js' });
+            require('internal/kernel/promises').waitpid(pid).then(s => {
+                const list = [];
+                Array.prototype.push.apply(list, [1, 2]);
+                probe.record('exit ' + s.code + ': ' + list.join(',') + ' ' + (Function.prototype.apply === apply)
+                    + ' ' + ({}).polluted);
+            });
+            """);
+        run(1);
+        assertEquals(List.of("exit 0: 1,2 true undefined"), rec.values);
     }
 
     @Test

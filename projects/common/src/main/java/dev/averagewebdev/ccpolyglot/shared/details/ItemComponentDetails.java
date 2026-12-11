@@ -28,10 +28,11 @@ import java.util.TreeMap;
 /**
  * The components of an item in its detailed information: {@code components} maps the id of every component that makes
  * the stack differ from a plain item of its kind (the stack's patch) to its value, as the component's codec saves it
- * (maps, lists, numbers, strings, booleans). Left out are transient components, removed ones and those in
- * {@link CCPolyglotTags.ItemComponents#HIDDEN}; a component that cannot be saved or is too large (deeper than
- * {@value MAX_DEPTH}, more than {@value MAX_VALUES_PER_COMPONENT} values, or past {@value MAX_VALUES_PER_ITEM} values for
- * the whole item) is named in {@code componentsOmitted} instead. Off with {@link Config#itemComponents}.
+ * (maps, lists, numbers, strings, booleans). A default component the stack removed ({@code !minecraft:food}) is named in
+ * {@code componentsRemoved}. Left out are transient components and those in {@link CCPolyglotTags.ItemComponents#HIDDEN};
+ * a component that cannot be saved or is too large (deeper than {@value MAX_DEPTH}, more than
+ * {@value MAX_VALUES_PER_COMPONENT} values, or past {@value MAX_VALUES_PER_ITEM} values for the whole item) is named in
+ * {@code componentsOmitted} instead. Off with {@link Config#itemComponents}.
  */
 public final class ItemComponentDetails {
     static final int MAX_DEPTH = 16;
@@ -52,15 +53,20 @@ public final class ItemComponentDetails {
 
         Map<String, Object> components = new TreeMap<>();
         List<String> omitted = new ArrayList<>();
+        List<String> removed = new ArrayList<>();
         var left = MAX_VALUES_PER_ITEM;
         for (var entry : patch.entrySet()) {
             var type = entry.getKey();
             var value = entry.getValue();
-            if (value.isEmpty() || type.isTransient()) continue;
+            if (type.isTransient()) continue;
             if (BuiltInRegistries.DATA_COMPONENT_TYPE.wrapAsHolder(type).is(CCPolyglotTags.ItemComponents.HIDDEN)) continue;
 
             var id = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type);
             if (id == null) continue;
+            if (value.isEmpty()) {
+                removed.add(id.toString());
+                continue;
+            }
 
             var budget = new Budget(Math.min(MAX_VALUES_PER_COMPONENT, left));
             var encoded = encode(type, value.get(), ops);
@@ -75,6 +81,7 @@ public final class ItemComponentDetails {
 
         if (!components.isEmpty()) data.put("components", components);
         if (!omitted.isEmpty()) data.put("componentsOmitted", omitted.stream().sorted().toList());
+        if (!removed.isEmpty()) data.put("componentsRemoved", removed.stream().sorted().toList());
     }
 
     @SuppressWarnings("unchecked")
