@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import net.minecraft.world.item.ItemStack;
 
@@ -56,4 +57,44 @@ public interface TurtleAccessInternal extends ITurtleAccess {
      * @param rate The discharge rate in FE/t; {@code 0} disables discharging on that side.
      */
     void setDischargeRate(ComputerSide side, int rate);
+
+    /**
+     * Get how much fluid a block next to a turtle-relative {@code side} may put into the item equipped on
+     * {@code tank} per operation.
+     *
+     * @param tank The side the fluid item is equipped on.
+     * @param side The turtle-relative side.
+     * @return The fill rate in mB/t; {@code 0} means that side cannot fill this tank.
+     */
+    int getFluidFillRate(TurtleSide tank, ComputerSide side);
+
+    /**
+     * Set how much fluid a block next to a turtle-relative {@code side} may put into the item equipped on
+     * {@code tank} per operation. The rates of a side go back to the defaults whenever its upgrade changes.
+     *
+     * @param tank The side the fluid item is equipped on.
+     * @param side The turtle-relative side.
+     * @param rate The fill rate in mB/t; {@code 0} closes that side.
+     */
+    void setFluidFillRate(TurtleSide tank, ComputerSide side, int rate);
+
+    /**
+     * Get how much fluid a block next to a turtle-relative {@code side} may take out of the item equipped on
+     * {@code tank} per operation.
+     *
+     * @param tank The side the fluid item is equipped on.
+     * @param side The turtle-relative side.
+     * @return The drain rate in mB/t; {@code 0} means that side cannot drain this tank.
+     */
+    int getFluidDrainRate(TurtleSide tank, ComputerSide side);
+
+    /**
+     * Set how much fluid a block next to a turtle-relative {@code side} may take out of the item equipped on
+     * {@code tank} per operation.
+     *
+     * @param tank The side the fluid item is equipped on.
+     * @param side The turtle-relative side.
+     * @param rate The drain rate in mB/t; {@code 0} closes that side.
+     */
+    void setFluidDrainRate(TurtleSide tank, ComputerSide side, int rate);
 }
