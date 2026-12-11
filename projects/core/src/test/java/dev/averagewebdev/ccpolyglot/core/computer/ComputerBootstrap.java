@@ -162,6 +162,9 @@ public class ComputerBootstrap {
         }
     }
 
+    /** What {@code ComputerExecutor} shows on the terminal when the machine ended with an error. */
+    private static final String ERROR_RUNNING = "Error running computer";
+
     private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, String init) {
         warmUp();
         var term = new Terminal(51, 19, true);
@@ -212,10 +215,14 @@ public class ComputerBootstrap {
                 return;
             }
 
-            if (computer.isOn() || !api.didAssert) {
+            // A computer that ended with an error (the watchdog's "Too long without yielding", a crash of the machine)
+            // stopped the test part way through, whatever it asserted before.
+            var crashed = !computer.isOn() && term.getLine(0).toString().startsWith(ERROR_RUNNING);
+            if (computer.isOn() || !api.didAssert || crashed) {
                 var builder = new StringBuilder().append("Did not correctly [");
                 if (!api.didAssert) builder.append(" assert");
                 if (computer.isOn()) builder.append(" shutdown");
+                if (crashed) builder.append(" finish");
                 builder.append(" ]\n");
 
                 for (var line = 0; line < 19; line++) {
