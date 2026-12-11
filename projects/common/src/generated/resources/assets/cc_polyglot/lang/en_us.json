@@ -242,6 +242,7 @@
   "item.cc_polyglot.printed_book": "Printed Book",
   "item.cc_polyglot.printed_page": "Printed Page",
   "item.cc_polyglot.printed_pages": "Printed Pages",
+  "item.cc_polyglot.turtle.energy": "Energy: %s / %s",
   "itemGroup.cc_polyglot": "CC: Polyglot",
   "tag.item.cc_polyglot.computer": "Computers",
   "tag.item.cc_polyglot.disks": "Disks",

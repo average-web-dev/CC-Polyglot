@@ -14,6 +14,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
+import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
@@ -1104,6 +1105,34 @@ public class TurtleAPI implements IComputerAPI {
     @ScriptFunction(mainThread = true)
     public final boolean isMiningTool(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
         return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot - 1));
+    }
+
+    /**
+     * Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not
+     * equipment such as a battery or a peripheral such as a modem. A tool that holds energy charges itself from the
+     * turtle, so `refuel` leaves it alone unless asked (`--battery`).
+     *
+     * @param side The side, {@code "left"} or {@code "right"}.
+     * @return Whether a tool is equipped there.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean isTool(TurtleSide side) {
+        var upgrade = turtle.getUpgradeWithData(side);
+        return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
+    }
+
+    /**
+     * Whether the item in an inventory slot is a tool, as {@code isTool(side)} would say once it is equipped.
+     *
+     * @param slot The slot, 1 to 16.
+     * @return Whether the item there becomes a tool when equipped; {@code false} for an empty slot.
+     */
+    @ScriptFunction(mainThread = true)
+    public final boolean isTool(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
+        var stack = turtle.getInventory().getItem(slot - 1);
+        if (stack.isEmpty()) return false;
+        var upgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), stack);
+        return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
     }
 
     /**

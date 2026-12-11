@@ -84,7 +84,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
         if (stack.isEmpty()) return false;
         // The listed items (our tank, the shulker boxes) count even where no capabilities are registered (datagen).
         if (getCraftingIngredient().test(stack)) return true;
-        var reference = new ReadOnlyReference(stack.copyWithCount(1));
+        var reference = PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1));
         var platform = PlatformHelper.get();
         return platform.getContainer(reference) != null
             || platform.getFluidContainer(reference) != null
@@ -112,22 +112,5 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
     @Override
     public UpgradeType<TurtleEquipment> getType() {
         return ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get();
-    }
-
-    private static final class ReadOnlyReference implements PlatformHelper.ItemReference {
-        private final ItemStack stack;
-
-        private ReadOnlyReference(ItemStack stack) {
-            this.stack = stack;
-        }
-
-        @Override
-        public ItemStack get() {
-            return stack;
-        }
-
-        @Override
-        public void set(ItemStack stack) {
-        }
     }
 }

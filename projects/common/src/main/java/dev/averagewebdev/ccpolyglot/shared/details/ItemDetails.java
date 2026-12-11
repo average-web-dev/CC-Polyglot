@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.details;
 
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -62,6 +63,11 @@ public class ItemDetails {
 
         if (stack.getItem().isBarVisible(stack)) {
             data.put("durability", stack.getItem().getBarWidth(stack) / 13.0);
+        }
+
+        var energy = PlatformHelper.get().getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1)));
+        if (energy != null) {
+            data.put("energy", Map.of("stored", energy.getEnergyStored(), "capacity", energy.getMaxEnergyStored()));
         }
 
         data.put("tags", DetailHelpers.getTags(stack.getTags()));

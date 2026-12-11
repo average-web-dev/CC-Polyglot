@@ -205,7 +205,7 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
 
     @Override
     public @Nullable EnergyHandle getEnergyStorage(ItemReference item) {
-        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+        return null;
     }
 
     @Override

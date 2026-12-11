@@ -68,6 +68,8 @@ import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.TooltipFlag
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.item.crafting.CraftingBookCategory
@@ -1497,6 +1499,24 @@ class Turtle_Test {
             val turtle = helper.turtleAt(BlockPos(2, 2, 2))
             assertEquals(1700, turtle.energyLevel, "The energy after charging the battery twice")
         }
+    }
+
+    /**
+     * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
+     */
+    @GameTest(template = "default")
+    fun Item_tooltip_energy(helper: GameTestHelper) = helper.immediate {
+        fun energyLine(stack: ItemStack) = stack.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)
+            .map { it.contents }.filterIsInstance<TranslatableContents>().find { it.key == TurtleItem.ENERGY_TOOLTIP }
+
+        val normal = ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())
+        assertEquals(null, energyLine(normal), "No energy line without the component")
+        normal.set(ModRegistry.DataComponents.FUEL.get(), 1234)
+        assertEquals(listOf(1234, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Energy of a turtle")
+
+        val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
+        advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
+        assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
     }
 
     /**

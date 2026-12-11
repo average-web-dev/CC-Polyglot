@@ -27,6 +27,8 @@ interface ItemDetail extends ItemBasicDetail {
     maxDamage?: number;
     /** Remaining durability between 0 and 1, when the item shows a durability bar. */
     durability?: number;
+    /** The energy (FE) an item that holds energy (a battery) stores, and how much it holds at most. */
+    energy?: { stored: number; capacity: number };
     tags: TagSet;
     itemGroups: { id?: string; displayName: string }[];
     lore?: string[];

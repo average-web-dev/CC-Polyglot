@@ -190,6 +190,12 @@ A half-used wooden pickaxe:
 }
 ```
 
+## Energy
+An item that holds energy (a battery, an energy tool; Forge Energy or Tech Reborn Energy) shows what it stores:
+ - `energy?: { stored: number, capacity: number }`: The energy it stores, and how much it holds at most, in FE.
+
+A turtle charges from such an item through `refuel`, which equips it for a moment.
+
 ## Enchantments
 The enchantments this item has. This includes both tools and enchanted books.
 

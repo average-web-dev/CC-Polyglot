@@ -201,6 +201,25 @@ public interface PlatformHelper {
      */
     interface ItemReference extends Supplier<ItemStack> {
         void set(ItemStack stack);
+
+        /**
+         * A reference to look into an item without changing it: changes are dropped.
+         *
+         * @param stack The item.
+         * @return A reference to it.
+         */
+        static ItemReference readOnly(ItemStack stack) {
+            return new ItemReference() {
+                @Override
+                public ItemStack get() {
+                    return stack;
+                }
+
+                @Override
+                public void set(ItemStack stack) {
+                }
+            };
+        }
     }
 
     /**

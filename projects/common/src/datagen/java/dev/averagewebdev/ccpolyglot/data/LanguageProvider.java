@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metric;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleEquipment;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleHand;
@@ -80,6 +81,7 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.TANK.get(), "Fluid Tank");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB)");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".contents", "%s: %s / %s mB");
+        add(TurtleItem.ENERGY_TOOLTIP, "Energy: %s / %s");
         add(ModRegistry.Items.MECHANICAL_HAND.get(), "Mechanical Hand");
         add(ModRegistry.Items.SPEAKER.get(), "Speaker");
         add(ModRegistry.Items.MONITOR_NORMAL.get(), "Monitor");

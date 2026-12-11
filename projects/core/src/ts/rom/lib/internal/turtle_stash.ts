@@ -11,9 +11,10 @@
 
 import peripheral from 'peripheral';
 import system from 'system';
-import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel, turtleErrorCode } from '/rom/lib/internal/turtle_work';
+import { type Side, equip, otherSide } from '/rom/lib/internal/turtle_equip';
+import { SLOTS, type Wait, canAfford, dropAll, emptySlot, isFuel } from '/rom/lib/internal/turtle_work';
 
-export type Side = 'left' | 'right';
+export type { Side };
 
 /** What the stash needs of an equipped box's device. */
 export interface StorageDevice {
@@ -40,10 +41,6 @@ const SHULKER_BOX = /^minecraft:([a-z_]+_)?shulker_box$/;
 
 export function isShulkerBox(name: string): boolean {
     return SHULKER_BOX.test(name);
-}
-
-function otherSide(side: Side): Side {
-    return side === 'left' ? 'right' : 'left';
 }
 
 function defaultDevice(side: Side): StorageDevice | undefined {
@@ -357,14 +354,5 @@ export class Stash {
         equip(this.turtle, this.side);
         this.toolSlot = 0;
         this.box = undefined;
-    }
-}
-
-function equip(turtle: TurtleModule, side: Side): boolean {
-    try {
-        return side === 'left' ? turtle.equipLeft() : turtle.equipRight();
-    } catch (e) {
-        if (turtleErrorCode(e) === 'ERR_TURTLE_UPGRADE') return false;
-        throw e;
     }
 }

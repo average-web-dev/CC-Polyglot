@@ -361,6 +361,12 @@ Whether the tool on a side, or the item in a slot once it is equipped, digs what
 `c:tools/mining_tool`, or another tool that harvests stone (another mod's drill). Digging programs find their tool
 with it.
 
+## isTool {#isTool}
+
+Whether the upgrade on a side, or the item in a slot once it is equipped, is a tool (a pickaxe, shears, another mod's
+drill) rather than equipment such as a battery or a peripheral such as a modem. `refuel` takes energy from equipped
+batteries but leaves energy tools alone, since they charge themselves from the turtle.
+
 ## inspect {#inspect}
 
 The block in front, described as [block details](../reference/block-details.md) (its name, state and tags), or

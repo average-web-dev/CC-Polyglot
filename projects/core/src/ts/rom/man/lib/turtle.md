@@ -149,4 +149,4 @@ system.on('turtle_tool_broken', (side, item) => console.log(`The ${side} tool ($
 
 ## See also
 
-`go`, `turn`, `tunnel`, `excavate`, `refuel`, `craft`, `equip`, `unequip`.
+`go`, `turn`, `tunnel`, `excavate`, `refuel`, `energy`, `craft`, `equip`, `unequip`.

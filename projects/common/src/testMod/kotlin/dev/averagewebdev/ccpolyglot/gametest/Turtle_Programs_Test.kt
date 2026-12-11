@@ -39,6 +39,15 @@ class Turtle_Programs_Test {
         thenComputerOk()
     }
 
+    /**
+     * `refuel` equips energy items of the inventory for a moment (a battery on a free side, a stack of cells in place of
+     * the modem) and puts them back; `energy` prints the level (`turtle_programs_test.refuel_energy.ts`).
+     */
+    @GameTest(timeoutTicks = LONG)
+    fun Refuel_energy(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+    }
+
     @GameTest(timeoutTicks = LONG)
     fun Dance(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
