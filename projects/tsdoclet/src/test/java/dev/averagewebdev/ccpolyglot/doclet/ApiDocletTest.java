@@ -52,7 +52,7 @@ class ApiDocletTest {
             @ScriptOptions
             public record Options(@Nullable Boolean flag) implements Choice {}
 
-            /** Pick a text. */
+            /** Pick a text (a – z, …). */
             @ScriptFunction
             public final String pick(String text) { return text; }
 
@@ -135,6 +135,9 @@ class ApiDocletTest {
         assertEquals("internal/sample", module.id());
         assertEquals(ModuleDef.Kind.MODULE, module.kind());
         assertEquals("A sample module.", module.doc().summary());
+
+        var pick = module.functions().stream().filter(f -> f.names().equals(List.of("pick"))).findFirst().orElseThrow();
+        assertEquals("Pick a text (a – z, …).", pick.doc().summary(), "non-ASCII text is kept as it is");
 
         var send = module.functions().stream().filter(f -> f.names().equals(List.of("send"))).findFirst().orElseThrow();
         assertEquals(

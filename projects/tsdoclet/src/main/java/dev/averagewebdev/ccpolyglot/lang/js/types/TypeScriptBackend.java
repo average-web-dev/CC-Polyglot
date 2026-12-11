@@ -470,9 +470,13 @@ public final class TypeScriptBackend {
         return out;
     }
 
-    /** {@code EventMap.d.ts} from every {@code @Event} record: name → labelled tuple of its components. */
+    /**
+     * {@code EventMap.d.ts} from every {@code @Event} record: name → labelled tuple of its components, documented with
+     * the record's summary.
+     */
     private void renderEventMap() {
         var events = new TreeMap<String, String>();
+        var summaries = new HashMap<String, String>();
         for (var rec : model.events()) {
             var overrides = componentOverrides(rec.doc());
             var components = rec.components();
@@ -494,12 +498,17 @@ public final class TypeScriptBackend {
                 tuple.append(comp.name()).append(i >= firstOptional ? "?: " : ": ").append(compType);
             }
             events.put(rec.event(), tuple.append("]").toString());
+            if (rec.doc().summary() != null) summaries.put(rec.event(), rec.doc().summary());
         }
         if (events.isEmpty()) return;
 
         var out = new StringBuilder("/** The native events, fired by the computer: name → arguments. Scripts cannot emit these. */\n");
         out.append("interface EventMap {\n");
-        for (var e : events.entrySet()) out.append("    ").append(e.getKey()).append(": ").append(e.getValue()).append(";\n");
+        for (var e : events.entrySet()) {
+            var summary = summaries.get(e.getKey());
+            if (summary != null) out.append("    /** ").append(summary).append(" */\n");
+            out.append("    ").append(e.getKey()).append(": ").append(e.getValue()).append(";\n");
+        }
         out.append("}\n\n");
         // Script-defined events (`events.emit`), declared by the program itself through declaration merging.
         out.append("""

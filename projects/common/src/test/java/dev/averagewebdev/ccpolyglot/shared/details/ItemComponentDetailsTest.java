@@ -56,7 +56,19 @@ class ItemComponentDetailsTest {
     }
 
     @Test
-    public void removedComponentsAreLeftOut() {
+    public void removedComponentsAreNamed() {
+        var stack = new ItemStack(Items.APPLE);
+        stack.remove(DataComponents.FOOD);
+        stack.remove(DataComponents.RARITY);
+        stack.set(DataComponents.REPAIR_COST, 3);
+        var data = details(stack);
+        assertEquals(List.of("minecraft:food", "minecraft:rarity"), data.get("componentsRemoved"));
+        assertEquals(Map.of("minecraft:repair_cost", 3), data.get("components"));
+    }
+
+    @Test
+    public void removedComponentsAreOffWithTheOption() {
+        Config.itemComponents = false;
         var stack = new ItemStack(Items.APPLE);
         stack.remove(DataComponents.FOOD);
         assertEquals(Map.of(), details(stack));

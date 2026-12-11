@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 class ScreenAPITest {
     @Test
     void consoles() {
+        ComputerBootstrap.warmUp();
         assertTimeoutPreemptively(ofSeconds(30), () -> ComputerBootstrap.run("""
             var screen = require('screen');
             assert(screen.isActive(), 'the ROM (process, loaded by the bios) has taken over the screen');

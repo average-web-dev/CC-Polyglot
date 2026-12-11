@@ -194,6 +194,23 @@ class StdioCoreutilsTest {
     }
 
     @Test
+    void less_stops_on_ctrl_z_and_draws_again_on_fg() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            clear(h);
+            h.enter("less /long.txt");
+            h.waitFor("the pager", x -> x.line(0).equals("row 1") && x.line(18).contains("q to quit"));
+            h.ctrl('Z');
+            h.waitForText("Stopped");
+            waitForPrompt(h);
+            assertEquals(-1, h.rowOf("q to quit"), h.dump());
+            h.enter("fg");
+            h.waitFor("the pager again", x -> x.line(0).equals("row 1") && x.line(18).contains("q to quit"));
+            quit(h, "$ fg");
+        }
+    }
+
+    @Test
     void tail_follows_a_file_that_is_replaced_and_ends_with_its_reader() {
         try (var h = TerminalHarness.boot(files(), 51, 19)) {
             waitForPrompt(h);

@@ -19,14 +19,14 @@ both kinds of computer work in one world. Worlds are not migrated between the tw
 ## Writing programs
 Programs can be written in game (`vi`, `edit`) or in your editor: the npm package `@cc-polyglot/types` gives VS Code,
 WebStorm and others the types and documentation of every module, see
-[Writing programs in your editor](doc/guides/editor.md).
+[Writing programs in your editor](projects/docs/src/guide/editor.md).
 
 ## Contributing
 CC: Polyglot is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.
 Please don't open pull requests for now. Bug reports and feedback are welcome as [issues][issues]. Once things are more
 stable, contributions will be very welcome and suitable issues will be opened for them.
 
-If you want to build the mod yourself, [check out the instructions here](CONTRIBUTING.md#setting-up-a-development-environment).
+If you want to build the mod yourself, [check out the instructions here](projects/docs/src/dev/building.md).
 
 ## Community
 CC: Polyglot has no community channels of its own yet. For questions or feedback about the fork, please use the

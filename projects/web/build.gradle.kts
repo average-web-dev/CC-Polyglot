@@ -7,17 +7,12 @@ import cc.tweaked.gradle.getAbsolutePath
 plugins {
     id("cc-tweaked.java-convention")
     id("cc-tweaked.node")
-    id("cc-tweaked.illuaminate")
 }
 
 val modVersion: String by extra
 
 node {
     projectRoot = rootProject.projectDir
-}
-
-illuaminate {
-    version = libs.versions.illuaminate
 }
 
 sourceSets.register("builder")
@@ -80,77 +75,11 @@ val rollup by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
     inputs.file("tsconfig.json").withPropertyName("Typescript config")
     inputs.file("rollup.config.js").withPropertyName("Rollup config")
 
-    // Output directory. Also defined in illuaminate.sexp and rollup.config.js
+    // Output directory. Also defined in rollup.config.js
     output = layout.buildDirectory.dir("rollup")
 
     args = listOf("rollup", "--config", "rollup.config.js") + if (minify) emptyList() else listOf("--configDebug")
 }
 
-val illuaminateDocs by tasks.registering(cc.tweaked.gradle.IlluaminateExecToDir::class) {
-    group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Generates docs using Illuaminate"
-
-    // Config files
-    inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate config")
-    // Sources
-    inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
-    // TODO(polyglot): luaJavadoc is disabled because the external cct-javadoc doclet still expects the upstream
-    //  @LuaFunction / api.lua API, which this fork renamed to @ScriptFunction / api.scripting. Until a doclet
-    //  that understands the new API is available, the Java-defined Lua API docs are omitted from the website.
-    //  Re-add this input (and the /projects/common/build/docs/luaJavadoc/ entries in illuaminate.sexp) once fixed.
-    // Assets
-    inputs.files(rollup)
-
-    // Output directory. Also defined in illuaminate.sexp.
-    output = layout.buildDirectory.dir("illuaminate")
-
-    args("doc-gen")
-    workingDir = rootProject.projectDir
-}
-
-val htmlTransform by tasks.registering(cc.tweaked.gradle.NpxExecToDir::class) {
-    group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Post-processes documentation to statically render some dynamic content."
-
-    val sources = fileTree("src/htmlTransform")
-
-    // Config files
-    inputs.file("tsconfig.json").withPropertyName("Typescript config")
-    // Sources
-    inputs.files(sources).withPropertyName("sources")
-    inputs.files(illuaminateDocs)
-
-    // Output directory.
-    output = layout.buildDirectory.dir(name)
-
-    args(
-        "tsx",
-        sources.dir.resolve("index.tsx").absolutePath,
-        illuaminateDocs.get().output.getAbsolutePath(),
-        sources.dir.resolve("export/index.json").absolutePath,
-        output.getAbsolutePath(),
-    )
-}
-
-val docWebsite by tasks.registering(Copy::class) {
-    group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Assemble docs and assets together into the documentation website."
-    duplicatesStrategy = DuplicatesStrategy.FAIL
-
-    from(htmlTransform)
-
-    // index.js is provided by illuaminate, but rollup outputs some other chunks
-    from(rollup) { exclude("index.js") }
-    // Grab illuaminate's assets. HTML files are provided by jsxDocs
-    from(illuaminateDocs) { exclude("**/*.html") }
-    // And item/block images from the data export
-    from(file("src/htmlTransform/export/items")) { into("images/items") }
-    // Add the common-api (and core-api) javadoc
-    from(project(":common-api").tasks.named("javadoc")) { into("javadoc") }
-
-    into(layout.buildDirectory.dir("site"))
-}
-
-// TODO(polyglot): the docs website needs the TeaVM emulator (classes.wasm), which cannot compile the GraalJS runtime,
-//  so it is not part of `assemble` until #17 is resolved. Build it explicitly with `./gradlew :web:docWebsite`.
-// tasks.assemble { dependsOn(docWebsite) }
+// TODO(polyglot): the TeaVM emulator cannot compile the GraalJS runtime yet (#17). The upstream docs website
+//  (illuaminate, htmlTransform, docWebsite) is gone; the documentation is the VitePress site in projects/docs (#51).

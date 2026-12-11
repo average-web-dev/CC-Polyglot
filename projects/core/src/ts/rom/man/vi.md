@@ -9,6 +9,8 @@ cursor's `line,col`.
   (Replace: typing overwrites). A count repeats what was typed: `3ix<Esc>` inserts `xxx`.
 - Visual: `v` (characters), `V` (lines), Ctrl+V (a block of columns); `gv` selects the last selection again.
 
+Ctrl+Z in Normal or Visual mode stops vi, as in a shell; `fg` continues it.
+
 ## Moving
 
 Counts go before a motion: `3j`, `2w`.

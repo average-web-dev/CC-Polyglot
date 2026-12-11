@@ -99,6 +99,9 @@ Each phase in short, with what still holds. Details in the history file.
 - [ ] A structured clone between processes goes through the value model (19.3a: a tree; cycles are refused, shared
   references become copies, `null` survives): a `Date`, `Map`, `Set` or class instance still arrives as a plain
   object.
+- Possible hardening after 19.6, not planned (#84, 2026-12-11): freeze the built-ins in the root process only (a
+  lockdown in the style of SES), as defence in depth. No foreign code runs there (only the ROM or a boot target the
+  computer's owner chose), and programs keep their own built-ins, so #84 was closed without it.
 
 ### Decided in 18.7, to review
 
@@ -819,7 +822,7 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
   the package, documented as internal. The type-checking `lib` of the ROM and the package is `es2024` (what GraalJS
   implements; was `es2017` from the Rhino era), without the shims that collided with a newer `lib` (`BigInt`, Error
   `cause`, `String#isWellFormed`).
-- Guide: `doc/guides/editor.md`.
+- Guide: `projects/docs/src/guide/editor.md`.
 - Accept: a fresh project with only the package installed type-checks the gametest programs' style of code and shows
   the documentation on hover in VS Code.
 

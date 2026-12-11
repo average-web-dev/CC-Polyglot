@@ -147,7 +147,34 @@ public class ComputerBootstrap {
         run(mount, setup, maxTicks, GRAALJS, GRAAL_SCRIPT_BIOS);
     }
 
+    /** How long the warm-up's computer may take, in seconds (a cold JVM on Windows CI took over 20). */
+    private static final int WARM_UP_SECONDS = 120;
+    private static volatile boolean warmedUp;
+
+    /**
+     * Boot a throwaway computer once per JVM, so that loading Truffle, GraalJS and the ROM's first modules is not
+     * counted against the budget of whichever test comes first. Tests that run a computer under a preemptive timeout
+     * call it before that timeout starts.
+     */
+    public static void warmUp() {
+        if (warmedUp) return;
+        synchronized (ComputerBootstrap.class) {
+            if (warmedUp) return;
+            warmedUp = true;
+            var start = System.nanoTime();
+            try {
+                run(new MemoryMount().addFile("test.js", "export {};"), x -> {
+                }, WARM_UP_SECONDS, GRAALJS, GRAAL_SCRIPT_BIOS);
+                LOG.info("Warmed up in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+            } catch (AssertionError e) {
+                // The first test reports what is broken.
+                LOG.warn("The warm-up failed", e);
+            }
+        }
+    }
+
     private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.Factory factory, String bios) {
+        warmUp();
         var term = new Terminal(51, 19, true);
         var mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var biosPath = factory.biosDirectory() + "/bios.js";
