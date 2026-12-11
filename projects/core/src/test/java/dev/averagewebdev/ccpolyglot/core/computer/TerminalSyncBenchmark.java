@@ -264,7 +264,7 @@ class TerminalSyncBenchmark {
     /** The encodings compared for one scenario. */
     private static final class Costs {
         int frames, unchanged, rowsChanged, pixelFrames;
-        final Cost full = new Cost(), fullText = new Cost(), rows = new Cost(), spans = new Cost(), scrolled = new Cost(),
+        final Cost full = new Cost(), withHiddenText = new Cost(), rows = new Cost(), spans = new Cost(), scrolled = new Cost(),
             pixelFull = new Cost(), pixelRows = new Cost(), pixelRowsDeflated = new Cost(), pixelRect = new Cost(),
             pixelRectDeflated = new Cost();
 
@@ -272,7 +272,7 @@ class TerminalSyncBenchmark {
             frames++;
             if (previous != null && frame.sameAs(previous)) unchanged++;
             full.add(fullState(frame));
-            fullText.add(fullState(frame, false));
+            withHiddenText.add(fullState(frame, true, true));
             var delta = previous == null || previous.width != frame.width || previous.height != frame.height ? null : previous;
             rows.add(rowDelta(delta, frame, false));
             spans.add(rowDelta(delta, frame, true));
@@ -306,7 +306,7 @@ class TerminalSyncBenchmark {
                 seconds, frames, frames / seconds, unchanged, frames == 0 ? 0 : rowsChanged / (double) frames);
             System.out.printf("%-34s %12s %12s %12s%n", "", "raw B/s", "z B/s", "max frame B");
             line("today: whole state", full, seconds);
-            if (pixelFrames > 0) line("  of it the text part", fullText, seconds);
+            if (pixelFrames > 0) line("  before: with the hidden text", withHiddenText, seconds);
             line("delta: changed rows", rows, seconds);
             line("delta: changed spans in rows", spans, seconds);
             line("delta: scroll + changed rows", scrolled, seconds);
@@ -338,14 +338,28 @@ class TerminalSyncBenchmark {
     }
 
     private static byte[] fullState(Frame frame) {
-        return fullState(frame, true);
+        return fullState(frame, true, false);
     }
 
     private static byte[] fullState(Frame frame, boolean withPixels) {
+        return fullState(frame, withPixels, false);
+    }
+
+    /**
+     * The whole state.
+     *
+     * @param frame      What is sent.
+     * @param withPixels Whether to send the pixels.
+     * @param hiddenText Whether to send the text while pixels are shown, as before #57 left it out.
+     * @return The state's bytes.
+     */
+    private static byte[] fullState(Frame frame, boolean withPixels, boolean hiddenText) {
         var out = new Out();
         header(out, frame);
         var contents = new Out();
-        for (var y = 0; y < frame.height; y++) row(contents, frame, y, 0, frame.width);
+        if (frame.pixels == null || !withPixels || hiddenText) {
+            for (var y = 0; y < frame.height; y++) row(contents, frame, y, 0, frame.width);
+        }
         contents.write(frame.palette);
         out.byteArray(contents.toByteArray());
         out.write(withPixels && frame.pixels != null ? 1 : 0);

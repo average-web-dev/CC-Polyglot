@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.computer.terminal.TerminalState
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorEdgeState
@@ -134,7 +135,7 @@ class Monitor_Test {
 
     /**
      * A program can take a monitor's display as a pixel framebuffer (#91): the monitor shows its pixels (6 × 9 per
-     * cell) instead of the TTY, and the TTY again once it is closed.
+     * cell) instead of the TTY, and the TTY again once it is closed. Its hidden text is not sent to players (#57).
      */
     @GameTest(template = "monitor_test.creates_terminal")
     fun Framebuffer_shows_pixels(helper: GameTestHelper) = helper.sequence {
@@ -157,11 +158,15 @@ class Monitor_Test {
             assertEquals(terminal.width * 6 * terminal.height * 9, pixels!!.size)
             assertEquals(14, pixels[0].toInt(), "the first cell is orange")
             assertEquals(0, pixels[6].toInt(), "the rest is black")
+            val textSize = terminal.width * terminal.height * 2
+            assertTrue(TerminalState.create(terminal)!!.size() < textSize, "no text in the state sent to players")
             framebuffer!!.close()
         }
         thenIdle(2)
         thenExecute {
-            assertNull(server().terminal!!.pixels, "text again once it is closed")
+            val terminal = server().terminal!!
+            assertNull(terminal.pixels, "text again once it is closed")
+            assertTrue(TerminalState.create(terminal)!!.size() >= terminal.width * terminal.height * 2, "the text is sent again")
         }
     }
 
