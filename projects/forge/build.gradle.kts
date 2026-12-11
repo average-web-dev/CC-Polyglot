@@ -326,6 +326,10 @@ tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient"
 // hanging. A whole run takes a few minutes.
 tasks.matching { it.name.startsWith("runGametest") }.configureEach {
     timeout = Duration.ofMinutes(20)
+    // The run directory keeps its server config, so a changed default (an energy cost) would not reach the tests.
+    // run/<name without "run"> is the loaders' run directory; the working directory is only set when the game starts.
+    val serverConfig = file("run/${name.removePrefix("run").replaceFirstChar { it.lowercase() }}/config/cc_polyglot-server.toml")
+    doFirst { serverConfig.delete() }
 }
 cct.jacoco(runGametest)
 tasks.check { dependsOn(runGametest) }

@@ -12,9 +12,11 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricFluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelperImpl;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -143,6 +145,11 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
     }
 
     public static @Nullable StorageWrapper extractHandler(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) {
+            var item = PlatformHelperImpl.equippedItem(equipment);
+            var storage = item == null ? null : PlatformHelperImpl.itemFluidStorage(item);
+            return storage == null ? null : new StorageWrapper(storage);
+        }
         var target = peripheral.getTarget();
         if (target instanceof StorageWrapper wrapper) return wrapper;
 
