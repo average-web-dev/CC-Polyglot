@@ -413,6 +413,17 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .save(add);
 
         ShapedRecipeBuilder
+            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.MULTI_TANK.get())
+            .pattern("GCG")
+            .pattern("CTC")
+            .pattern("GCG")
+            .define('G', Items.GLASS)
+            .define('C', Items.COPPER_INGOT)
+            .define('T', ModRegistry.Items.TANK.get())
+            .unlockedBy("has_tank", inventoryChange(ModRegistry.Items.TANK.get()))
+            .save(add);
+
+        ShapedRecipeBuilder
             .shaped(RecipeCategory.TOOLS, ModRegistry.Items.MECHANICAL_HAND.get())
             .pattern("III")
             .pattern("IPI")

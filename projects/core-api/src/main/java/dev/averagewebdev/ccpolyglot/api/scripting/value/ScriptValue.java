@@ -13,18 +13,21 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * The hierarchy is closed and every value is immutable, so a value can be shared by any number of processes and
  * threads. Java code keeps writing records, maps, lists, strings and numbers; {@link #from(Object)} turns them into a
- * value once, at the boundary, and {@link #toJava()} turns a value back into plain Java objects.
+ * value once, at the boundary, and {@link #toJava()} turns a value back into plain Java objects. The Java type decides
+ * the script's: a record or {@link dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject} is an object, a
+ * {@link java.util.Map} a map, a {@link java.util.Set} a set, any other collection or array a list.
  *
  * <ul>
  *   <li>{@link Absent}: no value (JS {@code undefined} / {@code null}, Lua {@code nil}).</li>
  *   <li>{@link Bool}, {@link Int} (integral numbers that fit in a {@code long}), {@link Float} (every other number),
  *   {@link Text}, {@link Bytes} (binary data).</li>
- *   <li>{@link ListValue} (0-based), {@link MapValue} (text keys, in insertion order).</li>
+ *   <li>{@link ListValue} (0-based), {@link MapValue} (an object: text keys, in insertion order), {@link KeyedValue}
+ *   (a map: scalar keys, in insertion order) and {@link SetValue} (distinct scalars, in insertion order).</li>
  *   <li>{@link Callable} (a function) and {@link Handle} (an object with script methods): references, compared by
  *   identity.</li>
  * </ul>
  */
-public sealed interface ScriptValue permits Absent, Bool, Int, Float, Text, Bytes, ListValue, MapValue, Callable, Handle {
+public sealed interface ScriptValue permits Absent, Bool, Int, Float, Text, Bytes, ListValue, MapValue, KeyedValue, SetValue, Callable, Handle {
     /** The kind of a value, with its neutral name for messages. */
     enum Type {
         NOTHING("nothing"),

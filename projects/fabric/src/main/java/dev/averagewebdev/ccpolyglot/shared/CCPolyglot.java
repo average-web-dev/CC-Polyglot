@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.detail.FabricDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.media.MediaLookup;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementLookup;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
@@ -16,22 +15,20 @@ import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.command.CommandCCPolyglot;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
-import dev.averagewebdev.ccpolyglot.shared.details.FluidDetails;
 import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessages;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricConfigFile;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import team.reborn.energy.api.EnergyStorage;
-import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import dev.averagewebdev.ccpolyglot.shared.platform.FabricMultiTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankBlockStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -48,6 +45,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
@@ -64,6 +62,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
+import team.reborn.energy.api.EnergyStorage;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -107,6 +106,7 @@ public class CCPolyglot {
         }
 
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
+        FluidStorage.ITEM.registerForItems((stack, context) -> new FabricMultiTankStorage(context), ModRegistry.Items.MULTI_TANK.get());
         FluidStorage.SIDED.registerForBlockEntity((tank, side) -> tank.fluidStorage(FabricTankBlockStorage::new), ModRegistry.BlockEntities.TANK.get());
 
         // Register commands
@@ -142,7 +142,6 @@ public class CCPolyglot {
 
         CommonHooks.onDatapackReload((name, listener) -> ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new ReloadListener(name, listener)));
 
-        FabricDetailRegistries.FLUID_VARIANT.addProvider(FluidDetails::fill);
 
         CCPolyglotAPI.registerGenericSource(new InventoryMethods());
         CCPolyglotAPI.registerGenericSource(new FluidMethods());

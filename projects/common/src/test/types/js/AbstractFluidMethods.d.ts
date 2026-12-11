@@ -1,6 +1,6 @@
 interface AbstractFluidMethods {
     /** Get all "tanks" in this fluid storage. */
-    tanks(): Record<number, FluidBasicDetail>;
+    tanks(): Map<number, FluidBasicDetail>;
     /** Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of tanks). */
     getTanks(): TankInfo[];
     /** Get the capacity of all tanks together. */

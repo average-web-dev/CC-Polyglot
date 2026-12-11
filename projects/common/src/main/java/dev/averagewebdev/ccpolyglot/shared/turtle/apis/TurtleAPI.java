@@ -4,7 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 
-import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
@@ -16,6 +16,8 @@ import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
+import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
@@ -1053,15 +1055,14 @@ public class TurtleAPI implements IComputerAPI {
      * This returns [information about the currently equipped item][`item_details`].
      *
      * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
-     * @cc-r.return ItemDetail | null
      * @see #equipLeft()
      * @cc.since 1.116.0
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final @Nullable Map<?, ?> getEquippedLeft() {
+    public final @Nullable Detail<ItemDetail> getEquippedLeft() {
         var upgrade = turtle.getUpgradeWithData(TurtleSide.LEFT);
-        return upgrade == null ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.getUpgradeItem());
+        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
     }
 
     /**
@@ -1070,15 +1071,14 @@ public class TurtleAPI implements IComputerAPI {
      * This returns [information about the currently equipped item][`item_details`].
      *
      * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
-     * @cc-r.return ItemDetail | null
      * @see #equipRight()
      * @cc.since 1.116.0
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final @Nullable Map<?, ?> getEquippedRight() {
+    public final @Nullable Detail<ItemDetail> getEquippedRight() {
         var upgrade = turtle.getUpgradeWithData(TurtleSide.RIGHT);
-        return upgrade == null ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.getUpgradeItem());
+        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
     }
 
     /**
@@ -1155,7 +1155,7 @@ public class TurtleAPI implements IComputerAPI {
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public final Outcome<Map<?, ?>> inspect() throws ScriptException {
+    public final Outcome<Detail<BlockDetail>> inspect() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         return toOutcome(new TurtleInspectCommand(InteractDirection.FORWARD).execute(turtle));
     }
@@ -1170,7 +1170,7 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.see block_details
      */
     @ScriptFunction(mainThread = true)
-    public final Outcome<Map<?, ?>> inspectUp() throws ScriptException {
+    public final Outcome<Detail<BlockDetail>> inspectUp() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         return toOutcome(new TurtleInspectCommand(InteractDirection.UP).execute(turtle));
     }
@@ -1185,7 +1185,7 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.see block_details
      */
     @ScriptFunction(mainThread = true)
-    public final Outcome<Map<?, ?>> inspectDown() throws ScriptException {
+    public final Outcome<Detail<BlockDetail>> inspectDown() throws ScriptException {
         metrics.observe(Metrics.TURTLE_OPS);
         return toOutcome(new TurtleInspectCommand(InteractDirection.DOWN).execute(turtle));
     }
@@ -1219,15 +1219,13 @@ public class TurtleAPI implements IComputerAPI {
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);
-                return stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
+                return stack.isEmpty() ? null : ItemDetails.details(stack);
             });
         } else {
             // A copy of the slot: our own fields are safe to read here, other mods' providers are not.
             var stack = turtle.getItemSnapshot(actualSlot);
             if (stack.isEmpty()) return MethodResult.of((Object) null);
-            var details = VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack);
-            ItemDetails.fill(details, stack);
-            return MethodResult.of(details);
+            return MethodResult.of(new Detail<>(ItemDetails.of(stack, false)));
         }
     }
 }

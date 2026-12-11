@@ -8,16 +8,20 @@ import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** {@link ScriptValue#from(Object, ScriptValue.Limits)}: Java objects → values. */
 final class ScriptValueConverter {
@@ -35,7 +39,7 @@ final class ScriptValueConverter {
 
     static ScriptValue from(@Nullable Object value, ScriptValue.Limits limits) throws ScriptException {
         var simple = simple(value);
-        return simple != null ? simple : new ScriptValueConverter(limits).convert(value, 0);
+        return simple != null ? simple : new ScriptValueConverter(limits).convert(value, 0, false);
     }
 
     /** A value that needs no traversal, or {@code null}. */
@@ -83,19 +87,22 @@ final class ScriptValueConverter {
         return ScriptValue.Type.OBJECT;
     }
 
-    private ScriptValue convert(@Nullable Object value, int depth) throws ScriptException {
+    /**
+     * @param objects Whether the value is inside a {@link ScriptObject}: a map there is an object too.
+     */
+    private ScriptValue convert(@Nullable Object value, int depth, boolean objects) throws ScriptException {
         if (++count > limits.maxValues()) throw limit("Cannot convert value: too many values");
         if (value == null) return Absent.INSTANCE;
         var simple = simple(value);
         if (simple != null) return simple;
         if (value instanceof Optional<?> optional) {
             count--;
-            return optional.isPresent() ? convert(optional.get(), depth) : Absent.INSTANCE;
+            return optional.isPresent() ? convert(optional.get(), depth, objects) : Absent.INSTANCE;
         }
         // An outcome renders as its value (D9).
         if (value instanceof Outcome<?> outcome) {
             count--;
-            return convert(outcome.value(), depth);
+            return convert(outcome.value(), depth, objects);
         }
 
         if (value instanceof Map<?, ?> || value instanceof Collection<?> || value.getClass().isArray() || value instanceof Record) {
@@ -104,7 +111,7 @@ final class ScriptValueConverter {
                 throw new ScriptException(ScriptError.of(ScriptError.Kind.ARGUMENT_VALUE, "Cannot convert a recursive value"));
             }
             try {
-                return container(value, depth + 1);
+                return container(value, depth + 1, objects || value instanceof ScriptObject<?, ?>);
             } finally {
                 path.remove(value);
             }
@@ -113,29 +120,50 @@ final class ScriptValueConverter {
         return Handle.of(value);
     }
 
-    private ScriptValue container(Object value, int depth) throws ScriptException {
+    private ScriptValue container(Object value, int depth, boolean objects) throws ScriptException {
         if (value instanceof Map<?, ?> map) {
-            var builder = MapValue.builder(map.size());
-            for (var entry : map.entrySet()) {
-                var key = key(entry.getKey());
-                if (key != null) builder.put(key, convert(entry.getValue(), depth));
+            // An object (a ScriptObject, and every map inside one), else a map.
+            if (objects) {
+                var builder = MapValue.builder(map.size());
+                for (var entry : map.entrySet()) {
+                    var key = key(entry.getKey());
+                    if (key != null) builder.put(key, convert(entry.getValue(), depth, true));
+                }
+                return builder.build();
             }
-            return builder.build();
+            var entries = new LinkedHashMap<ScriptValue, ScriptValue>(map.size() * 2);
+            for (var entry : map.entrySet()) {
+                if (entry.getKey() == null) continue;
+                var key = simple(entry.getKey());
+                entries.put(key != null && KeyedValue.isKey(key) ? key : Text.of(entry.getKey().toString()), convert(entry.getValue(), depth, false));
+            }
+            return KeyedValue.of(entries);
+        }
+        if (value instanceof Set<?> set) {
+            var items = new ArrayList<ScriptValue>(set.size());
+            var scalars = true;
+            for (var item : set) {
+                var converted = convert(item, depth, objects);
+                scalars &= KeyedValue.isKey(converted);
+                items.add(converted);
+            }
+            // Only scalars make a set; a set of objects is a list of them.
+            return scalars ? SetValue.of(items) : ListValue.of(items);
         }
         if (value instanceof Collection<?> collection) {
             var builder = ListValue.builder(collection.size());
-            for (var item : collection) builder.add(convert(item, depth));
+            for (var item : collection) builder.add(convert(item, depth, objects));
             return builder.build();
         }
-        if (value instanceof Record record) return record(record, depth);
+        if (value instanceof Record record) return record(record, depth, objects);
 
         var length = Array.getLength(value);
         var builder = ListValue.builder(length);
-        for (var i = 0; i < length; i++) builder.add(convert(Array.get(value, i), depth));
+        for (var i = 0; i < length; i++) builder.add(convert(Array.get(value, i), depth, objects));
         return builder.build();
     }
 
-    private MapValue record(Record record, int depth) throws ScriptException {
+    private MapValue record(Record record, int depth, boolean objects) throws ScriptException {
         var components = record.getClass().getRecordComponents();
         var builder = MapValue.builder(components.length);
         for (var component : components) {
@@ -147,7 +175,7 @@ final class ScriptValueConverter {
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("Cannot read record component " + component, e);
             }
-            builder.put(component.getName(), convert(item, depth));
+            builder.put(component.getName(), convert(item, depth, objects));
         }
         return builder.build();
     }

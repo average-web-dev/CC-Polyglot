@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.api.scripting.value;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +57,7 @@ class ScriptValueTest {
         map.put("b", 1);
         map.put("a", List.of("x", 2.5));
         map.put("skipped", null);
-        var value = assertInstanceOf(MapValue.class, ScriptValue.from(map));
+        var value = assertInstanceOf(MapValue.class, ScriptValue.from(ScriptObject.of(map)));
 
         assertEquals(List.of("b", "a", "skipped"), List.copyOf(value.entries().keySet()));
         assertEquals(1, value.getInt("b"));
@@ -74,7 +75,33 @@ class ScriptValueTest {
         );
         assertEquals(ListValue.of(Int.of(1), Int.of(2)), ScriptValue.from(new int[]{ 1, 2 }));
         assertEquals(ListValue.of(Text.of("a"), Absent.INSTANCE), ScriptValue.from(new Object[]{ "a", null }));
-        assertEquals(MapValue.builder(1).put("1", Text.of("one")).build(), ScriptValue.from(Map.of(1, "one")));
+        assertEquals(KeyedValue.of(Map.of(Int.of(1), Text.of("one"))), ScriptValue.from(Map.of(1, "one")));
+    }
+
+    @Test
+    void the_java_type_decides() throws ScriptException {
+        // A map is a map (its keys keep their type), a set a set, a record and a ScriptObject an object.
+        var map = new LinkedHashMap<Object, Object>();
+        map.put(1, "one");
+        map.put("two", 2);
+        var keyed = assertInstanceOf(KeyedValue.class, ScriptValue.from(map));
+        assertEquals(List.of(Int.of(1), Text.of("two")), List.copyOf(keyed.entries().keySet()));
+        assertEquals(ScriptValue.Type.MAP, keyed.type());
+
+        var set = assertInstanceOf(SetValue.class, ScriptValue.from(new java.util.LinkedHashSet<>(List.of("b", "a"))));
+        assertEquals(List.of(Text.of("b"), Text.of("a")), List.copyOf(set.items()));
+        // A set of objects has no JS Set form that survives every language: a list.
+        assertInstanceOf(ListValue.class, ScriptValue.from(java.util.Set.of(new Point(1, "p"))));
+
+        // Inside a ScriptObject, every map is an object too.
+        var open = ScriptObject.<String, Object>of(Map.of("nested", Map.of("k", 1)));
+        var object = assertInstanceOf(MapValue.class, ScriptValue.from(open));
+        assertInstanceOf(MapValue.class, object.get("nested"));
+        // Outside one, a map in a record is a map.
+        record Holder(Map<String, Integer> counts) {
+        }
+        var holder = assertInstanceOf(MapValue.class, ScriptValue.from(new Holder(Map.of("k", 1))));
+        assertInstanceOf(KeyedValue.class, holder.get("counts"));
     }
 
     @Test

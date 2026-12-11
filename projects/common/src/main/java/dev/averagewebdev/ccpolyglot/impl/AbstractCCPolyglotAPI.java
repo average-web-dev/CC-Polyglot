@@ -10,14 +10,14 @@ import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
-import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
-import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPIFactory;
 import dev.averagewebdev.ccpolyglot.api.media.PrintoutContents;
 import dev.averagewebdev.ccpolyglot.api.network.PacketNetwork;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredNode;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.redstone.BundledRedstoneProvider;
+import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPIFactory;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleRefuelHandler;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
@@ -48,9 +48,9 @@ import java.io.IOException;
 import java.io.InputStream;
 
 public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
-    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::fillBasic);
-    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>(BlockDetails::fillBasic);
-    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>(EntityDetails::fillBasic);
+    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::basic, stack -> ItemDetails.of(stack, true));
+    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>(BlockDetails::basic, BlockDetails::full);
+    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>(EntityDetails::basic, EntityDetails::full);
 
     protected static final ResourceKey<Registry<UpgradeType<? extends ITurtleUpgrade>>> turtleUpgradeRegistryId = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrade_type"));
     protected static final ResourceKey<Registry<UpgradeType<? extends IPocketUpgrade>>> pocketUpgradeRegistryId = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_upgrade_type"));

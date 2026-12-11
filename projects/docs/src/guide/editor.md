@@ -1,6 +1,7 @@
 ---
 title: Writing programs in your editor
 description: Type checks and documentation on hover in VS Code, WebStorm and other editors, with the @cc-polyglot/types package.
+languageSwitch: false
 ---
 
 <!--

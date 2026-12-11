@@ -16,7 +16,7 @@ export const { Miner, newJob, DEFAULT_ORES, DEFAULT_JUNK } = require('/rom/lib/i
 /** The computer stopped (a server restart): thrown by the fake turtle in the middle of the job. */
 export class Crash extends Error {}
 
-export interface Block { name: string; tags: Record<string, boolean>; state: Record<string, string | number | boolean> }
+export interface Block { name: string; tags: Set<string>; state: Record<string, string | number | boolean> }
 export interface Stack { name: string; count: number; contents?: (Stack | null)[] }
 
 export const BLOCKS: Record<string, { tags: string[]; drop?: string; fluid?: boolean; unbreakable?: boolean }> = {
@@ -42,10 +42,8 @@ export const boxNbt = (stack: Stack) => stack.contents?.some((s) => s !== null) 
 export const FUEL: Record<string, number> = { 'minecraft:coal': 80, 'minecraft:lava_bucket': 1000 };
 export const MAX_STACK = (name: string) => name.endsWith('bucket') ? 1 : 64;
 
-export function tagSet(tags: string[]): Record<string, boolean> {
-    let set: Record<string, boolean> = {};
-    for (let tag of tags) set[tag] = true;
-    return set;
+export function tagSet(tags: string[]): Set<string> {
+    return new Set(tags);
 }
 
 /**
@@ -148,8 +146,8 @@ export class World {
         return {
             size: () => w.boxSize,
             list: () => {
-                let list: Record<number, Stack> = {};
-                box().forEach((stack, i) => { if (stack !== null) list[i + 1] = { name: stack.name, count: stack.count }; });
+                let list = new Map<number, Stack>();
+                box().forEach((stack, i) => { if (stack !== null) list.set(i + 1, { name: stack.name, count: stack.count }); });
                 return list;
             },
             pushItemsToTurtle: (from: number, limit = 64, to?: number) => move(box(), from - 1, w.slots, to === undefined ? undefined : to - 1, limit),

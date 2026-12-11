@@ -10,7 +10,6 @@ import com.mojang.serialization.MapCodec;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailProvider;
-import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.media.IMedia;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
@@ -42,11 +41,6 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.data.BlockNamedEntityLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.HasComputerIdLootCondition;
 import dev.averagewebdev.ccpolyglot.shared.data.PlayerCreativeLootCondition;
-import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.ItemComponentDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
-import dev.averagewebdev.ccpolyglot.shared.details.ItemTooltipDetails;
 import dev.averagewebdev.ccpolyglot.shared.integration.PermissionRegistry;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock;
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlockEntity;
@@ -95,10 +89,12 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentEnergyMethods;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentFluidMethods;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentInventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentEnergyMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentFluidMethods;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
@@ -117,6 +113,7 @@ import dev.averagewebdev.ccpolyglot.shared.util.StorageCapacity;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.commands.synchronization.SingletonArgumentInfo;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -127,6 +124,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
@@ -135,16 +133,14 @@ import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
@@ -338,6 +334,7 @@ public final class ModRegistry {
             () -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), properties()));
 
         public static final RegistryEntry<TankItem> TANK = ofBlock(Blocks.TANK, (block, properties) -> new TankItem(block, properties.stacksTo(1)));
+        public static final RegistryEntry<MultiTankItem> MULTI_TANK = REGISTRY.register("multi_tank", () -> new MultiTankItem(properties().stacksTo(1)));
         public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
     }
 
@@ -464,6 +461,16 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<TankContents>> TANK_CONTENTS = register("tank_contents", b -> b
             .persistent(TankContents.CODEC).networkSynchronized(TankContents.STREAM_CODEC)
+        );
+
+        /**
+         * The fluids in a multi-tank.
+         *
+         * @see MultiTankItem
+         * @see MultiTankContents
+         */
+        public static final RegistryEntry<DataComponentType<MultiTankContents>> MULTI_TANK_CONTENTS = register("multi_tank_contents", b -> b
+            .persistent(MultiTankContents.CODEC).networkSynchronized(MultiTankContents.STREAM_CODEC)
         );
     }
 
@@ -641,6 +648,7 @@ public final class ModRegistry {
 
                 out.accept(Items.SPEAKER.get());
                 out.accept(Items.TANK.get());
+                out.accept(Items.MULTI_TANK.get());
                 out.accept(Items.MECHANICAL_HAND.get());
 
                 out.accept(Items.PRINTER.get());
@@ -702,11 +710,6 @@ public final class ModRegistry {
             return admin == null ? null : new CommandAPI(computer, admin);
         });
 
-        VanillaDetailRegistries.ITEM_STACK.addProvider(ItemDetails::fill);
-        VanillaDetailRegistries.ITEM_STACK.addProvider(ItemComponentDetails::fill);
-        VanillaDetailRegistries.ITEM_STACK.addProvider(ItemTooltipDetails::fill);
-        VanillaDetailRegistries.BLOCK_IN_WORLD.addProvider(BlockDetails::fill);
-        VanillaDetailRegistries.ENTITY.addProvider(EntityDetails::fill);
     }
 
     /**

@@ -306,3 +306,37 @@ export function apiSidebar(srcDir: string): DefaultTheme.SidebarItem[] {
         }];
     });
 }
+
+/**
+ * The code of the other pages (guides, reference) follows the language switch too: each TypeScript block is shown
+ * as JavaScript (its types stripped, as the API examples) or as TypeScript. A page about TypeScript itself opts out
+ * with `languageSwitch: false` in its front matter; other blocks (js, sh, json, …) are shown in every language.
+ */
+export function codeLanguagesPlugin() {
+    return (md: MarkdownIt) => {
+        md.core.ruler.push('cc_code_languages', (state) => {
+            const env = state.env as { frontmatter?: Record<string, unknown>; ccApiInner?: boolean; ccCodeInner?: boolean };
+            if (env.ccApiInner || env.ccCodeInner || typeof env.frontmatter?.module === 'string') return;
+            if (env.frontmatter?.languageSwitch === false) return;
+            const out: typeof state.tokens = [];
+            // A code group already shows its blocks as tabs, one per language.
+            let inGroup = 0;
+            for (const token of state.tokens) {
+                if (token.type === 'container_code-group_open') inGroup++;
+                if (token.type === 'container_code-group_close') inGroup--;
+                const [lang, ...rest] = token.info.trim().split(/\s+/);
+                if (token.type !== 'fence' || inGroup > 0 || (lang !== 'ts' && lang !== 'typescript')) {
+                    out.push(token);
+                    continue;
+                }
+                const info = rest.length > 0 ? ' ' + rest.join(' ') : '';
+                const fence = token.markup;
+                const block = (id: string, code: string) =>
+                    `<div class="code-lang" data-lang="${id}">\n\n${fence}${id}${info}\n${code}${fence}\n\n</div>\n\n`;
+                const markdown = block('js', stripTypes(token.content)) + block('ts', token.content);
+                out.push(...md.parse(markdown, { ...state.env, ccCodeInner: true }));
+            }
+            state.tokens = out;
+        });
+    };
+}

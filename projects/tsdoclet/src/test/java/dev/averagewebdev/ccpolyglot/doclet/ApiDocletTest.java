@@ -191,6 +191,75 @@ class ApiDocletTest {
             "an Object return without @cc-r.return fails the run");
     }
 
+    private static final String OPEN = """
+        package fixture;
+
+        import java.util.Map;
+        import java.util.Set;
+
+        @interface ScriptFunction {}
+        @interface OpenFields {}
+        class ScriptObject<K, V> {}
+        class Detail<R> {}
+
+        /** @cc.module internal/open */
+        public class OpenAPI {
+            /**
+             * An item.
+             *
+             * @param name Its id.
+             * @param count How many.
+             * @cc.open Other mods add fields.
+             */
+            @OpenFields
+            public record Item(String name, Integer count) {}
+
+            /**
+             * Counts by name.
+             *
+             * @return The counts.
+             * @cc.open REASON
+             */
+            @ScriptFunction
+            public final ScriptObject<String, Integer> counts() { return null; }
+
+            /** By slot. */
+            @ScriptFunction
+            public final Map<Integer, Detail<Item>> slots() { return null; }
+
+            /** The tags. */
+            @ScriptFunction
+            public final Set<String> tags() { return null; }
+
+            /**
+             * By name.
+             *
+             * @cc.map REASON
+             */
+            @ScriptFunction
+            public final Map<String, Integer> byName() { return null; }
+        }
+        """;
+
+    @Test
+    void maps_sets_and_open_objects(@TempDir Path dir) throws IOException {
+        var out = dir.resolve("out");
+        assertTrue(runDoclet(dir, "OpenAPI", OPEN, ApiDoclet.class, out), "the doclet runs");
+        var module = Files.readString(out.resolve("OpenAPI.d.ts"));
+        assertTrue(module.contains("counts(): Record<string, number>;"), module);
+        assertTrue(module.contains("slots(): Map<number, Item>;"), module);
+        assertTrue(module.contains("tags(): Set<string>;"), module);
+        assertTrue(module.contains("byName(): Map<string, number>;"), module);
+        var item = Files.readString(out.resolve("Item.d.ts"));
+        assertTrue(item.contains("[field: string]: unknown;"), item);
+
+        // Without the reasons the run fails.
+        var noReasons = dir.resolve("plain");
+        Files.createDirectories(noReasons);
+        assertFalse(runDoclet(noReasons, "OpenAPI", OPEN.replace("@cc.open REASON", "").replace("@cc.map REASON", ""),
+            ApiDoclet.class, noReasons.resolve("out")), "an open object or a text-keyed map needs a reason");
+    }
+
     @Test
     void declared_signatures_become_overloads(@TempDir Path dir) throws IOException {
         var out = dir.resolve("out");

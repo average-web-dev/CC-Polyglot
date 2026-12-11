@@ -12,8 +12,10 @@ SPDX-License-Identifier: MPL-2.0
 # turtle_equipment
 
 An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
-equipped on a turtle. Its other types say what it holds (`inventory`, `fluid_storage`, `energy_storage`); it has their
-functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
+equipped on a turtle. Its primary type is the item's id (`minecraft:shulker_box`, `cc_polyglot:tank`), and so is its
+device id (`cc_polyglot:tank_0`, `/dev/tank0`; an id from before stays, `turtle_equipment_0`). Its other types are
+`turtle_equipment` (find them all with `peripheral.find('turtle_equipment')`) and what it holds (`inventory`,
+`fluid_storage`, `energy_storage`); it has their functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
 moves out of the equipped item, pulling into it. Transfers start from the equipped item only: another device cannot
 name it yet.
 
@@ -32,6 +34,11 @@ a source block as a whole bucket, or from a block that holds fluid; pours it bac
 block where a bucket could place one; fills and empties fluid containers in the turtle's slots (one of a stack of
 buckets); and burns fuel fluids as the turtle's energy (1000 millibuckets of lava give as much as a lava bucket). Other
 mods' pipes and tanks see the tank item as a fluid container.
+
+The multi-tank (a tank in glass and copper) holds up to eight different fluids at once, 8000 millibuckets in all, and
+is only an item. Equipped, it does all the tank does; `tanks` lists its fluids in the order they came in, and pumping,
+pouring or filling a bucket takes the first, burning the first that is fuel. A fluid that runs out leaves its place to
+the ones after it.
 
 Only while it is equipped on a turtle, the blocks around the turtle reach the tank too: pipes and pumps fill it and
 drain it through the turtle's sides, and a player fills or empties a bucket on it by right-clicking the turtle (when
@@ -141,7 +148,7 @@ Empties a fluid container in a slot of the turtle into the tank: a full bucket b
 
 ## refuel {#refuel}
 
-Burns fluid from the tank as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
+Burns fluid from the tank (of a multi-tank the first fluid that is fuel) as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
 
 ## setFillRate {#setFillRate}
 

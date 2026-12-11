@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.core.computer;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -42,7 +43,7 @@ class StdioCrossRuntimeTest {
         TestPrograms.register("/bin/pong.test", self -> {
             var message = self.receive();
             var n = ((MapValue) message.data()).getLong("n");
-            self.send(message.from(), ScriptValue.from(Map.of("n", n + 1)));
+            self.send(message.from(), ScriptValue.from(ScriptObject.of(Map.of("n", n + 1))));
             return 7;
         });
     }

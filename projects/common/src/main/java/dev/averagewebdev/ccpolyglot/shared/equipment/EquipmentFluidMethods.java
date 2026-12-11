@@ -2,12 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
+package dev.averagewebdev.ccpolyglot.shared.equipment;
 
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
+import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractFluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
@@ -17,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,17 +27,17 @@ import java.util.Optional;
 import static dev.averagewebdev.ccpolyglot.shared.util.ArgumentHelpers.getRegistryEntry;
 
 /**
- * The {@code fluid_storage} methods of an item equipped on a turtle.
+ * The {@code fluid_storage} methods of an equipped item ({@link EquippedItem}), on any carrier.
  */
 public final class EquipmentFluidMethods extends AbstractFluidMethods<EquippedItem> {
     @Override
     @ScriptFunction(mainThread = true)
-    public Map<Integer, Map<String, ?>> tanks(EquippedItem fluids) throws ScriptException {
-        Map<Integer, Map<String, ?>> result = new HashMap<>();
+    public Map<Integer, Detail<FluidBasicDetail>> tanks(EquippedItem fluids) throws ScriptException {
+        Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
         var index = 0;
         for (var tank : fluids.fluids().tanks()) {
             index++;
-            if (!tank.isEmpty()) result.put(index, Map.of("name", name(tank.fluid()), "amount", tank.amount()));
+            if (!tank.isEmpty()) result.put(index, new Detail<>(new FluidBasicDetail(name(tank.fluid()), tank.amount())));
         }
         return result;
     }

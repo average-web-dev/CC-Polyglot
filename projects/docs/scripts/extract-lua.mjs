@@ -80,6 +80,8 @@ for (const file of dirs.flatMap(luaFiles)) {
             pending.doc = [];
             alias = undefined;
         } else if ((match = /^---@field\s+(.+)$/.exec(line)) && currentClass !== undefined) {
+            // An index field (`[string] any`, the open fields of details) is no member, as a TS index signature is not.
+            if (match[1].startsWith('[')) continue;
             const field = splitTyped(match[1]);
             classOf(currentClass).fields.push(field);
         } else if ((match = /^---@alias\s+(\S+)(?:\s+(.+))?$/.exec(line))) {

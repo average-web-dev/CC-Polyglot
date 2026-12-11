@@ -36,9 +36,9 @@ public interface DetailRegistry<T> {
      * This method <em>MAY</em> be thread safe: consult the instance's documentation for details.
      *
      * @param object The object to get details for.
-     * @return The basic details.
+     * @return The basic details. This is a {@link Map} too: read its fields with {@link Map#get}.
      */
-    Map<String, Object> getBasicDetails(T object);
+    Detail<?> getBasicDetails(T object);
 
     /**
      * Compute all details about an object, using {@link #getBasicDetails(Object)} and any registered providers.
@@ -46,7 +46,7 @@ public interface DetailRegistry<T> {
      * This method is <em>NOT</em> thread safe. It should only be called from the computer thread.
      *
      * @param object The object to get details for.
-     * @return The computed details.
+     * @return The computed details. This is a {@link Map} too: read its fields with {@link Map#get}.
      */
-    Map<String, Object> getDetails(T object);
+    Detail<?> getDetails(T object);
 }

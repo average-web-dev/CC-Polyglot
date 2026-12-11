@@ -43,7 +43,7 @@ function commands.getBlockInfo(x, y, z, dimension) end
 
 ---Get all entities matching the given selector.
 ---@param selector string
----@return any[]
+---@return EntityDetail[]
 function commands.getEntities(selector) end
 
 return commands

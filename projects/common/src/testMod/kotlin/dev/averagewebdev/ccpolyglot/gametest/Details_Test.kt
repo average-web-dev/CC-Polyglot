@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.gametest
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.item.ItemStack
@@ -25,12 +26,7 @@ class Details_Test {
         thenExecute {
             val details = VanillaDetailRegistries.ITEM_STACK.getDetails(ItemStack(Items.DIRT))
             assertEquals(
-                listOf(
-                    mapOf(
-                        "displayName" to "Natural Blocks",
-                        "id" to "minecraft:natural_blocks",
-                    ),
-                ),
+                listOf(ItemDetails.ItemGroup("minecraft:natural_blocks", "Natural Blocks")),
                 details["itemGroups"],
             )
         }

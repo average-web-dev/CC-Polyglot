@@ -27,6 +27,10 @@
     const promiseReject = value => apply(Promise.reject, PromiseIntrinsic, [value]);
     const MapIntrinsic = Map;
     const mapGet = Map.prototype.get, mapSet = Map.prototype.set, mapDelete = Map.prototype.delete;
+    const mapForEach = Map.prototype.forEach, mapSize = getOwnPropertyDescriptor(Map.prototype, 'size').get;
+    const SetIntrinsic = Set;
+    const setAdd = Set.prototype.add, setForEach = Set.prototype.forEach;
+    const setSize = getOwnPropertyDescriptor(Set.prototype, 'size').get;
     const WeakMapIntrinsic = WeakMap;
     const weakMapGet = WeakMap.prototype.get, weakMapSet = WeakMap.prototype.set, weakMapHas = WeakMap.prototype.has;
     const Uint8ArrayIntrinsic = Uint8Array;
@@ -192,7 +196,55 @@
 
     // The kinds JsValues converts: 0 nothing, 1 boolean, 2 number, 3 string, 4 array, 5 a typed array or DataView,
     // 6 function, 7 object, 8 a value that cannot be converted (symbol, bigint), 9 a native object (makeObject with a
-    // handle). Binary data is recognised in Java (its interop buffer).
+    // handle), 10 a Map, 11 a Set. Binary data is recognised in Java (its interop buffer).
+    /** Whether `value` is a Map (its brand, not its prototype: a subclass or another prototype does not matter). */
+    function isMap(value) {
+        try {
+            apply(mapSize, value, []);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function isSet(value) {
+        try {
+            apply(setSize, value, []);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    /** The entries of a Map as [key, value, key, value, …]. */
+    function mapEntriesOf(value) {
+        const out = [];
+        apply(mapForEach, value, [(item, key) => {
+            defineData(out, out.length, key);
+            defineData(out, out.length, item);
+        }]);
+        return out;
+    }
+
+    /** The items of a Set. */
+    function setItemsOf(value) {
+        const out = [];
+        apply(setForEach, value, [item => defineData(out, out.length, item)]);
+        return out;
+    }
+
+    function newMap(keys, values) {
+        const map = new MapIntrinsic();
+        for (let i = 0; i < keys.length; i++) apply(mapSet, map, [keys[i], values[i]]);
+        return map;
+    }
+
+    function newSet(items) {
+        const set = new SetIntrinsic();
+        for (let i = 0; i < items.length; i++) apply(setAdd, set, [items[i]]);
+        return set;
+    }
+
     /** [buffer, byteOffset, byteLength] of a typed array or DataView. */
     function viewOf(value) {
         return apply(typedArrayTag, value, []) !== undefined
@@ -207,7 +259,9 @@
             case 'number': return 2;
             case 'string': return 3;
             case 'function': return 6;
-            case 'object': return isArray(value) ? 4 : isView(value) ? 5 : apply(weakMapHas, handles, [value]) ? 9 : 7;
+            case 'object':
+                return isArray(value) ? 4 : isView(value) ? 5 : apply(weakMapHas, handles, [value]) ? 9
+                    : isMap(value) ? 10 : isSet(value) ? 11 : 7;
             default: return 8;
         }
     }
@@ -760,6 +814,7 @@
 
     return {
         makeObject, makeFunction, bytesFrom, kindOf, viewOf, entriesOf, defineAll, fillArray, makeError, describe, deferred,
+        mapEntriesOf, setItemsOf, newMap, newSet,
         freeze,
         newObject: () => ({}),
         newArray: () => [],

@@ -11,7 +11,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.upgrades.TurtleToolSpec;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -100,7 +100,7 @@ public final class GenericTurtleTool extends TurtleTool {
      */
     @Override
     public @Nullable IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return EquipmentPeripheral.createHolding(turtle, side);
+        return TurtleEquipmentCarrier.holdingDevice(turtle, side);
     }
 
     @Override

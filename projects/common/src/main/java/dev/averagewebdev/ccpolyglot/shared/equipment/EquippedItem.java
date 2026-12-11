@@ -2,12 +2,9 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
+package dev.averagewebdev.ccpolyglot.shared.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
@@ -16,33 +13,27 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * An item equipped on one side of a turtle, as the target of the {@code inventory}, {@code fluid_storage} and
- * {@code energy_storage} methods of its device.
+ * An item equipped on a turtle or pocket computer ({@link EquipmentCarrier}), as the target of the {@code inventory},
+ * {@code fluid_storage} and {@code energy_storage} methods of its device.
  * <p>
  * The object stays the same while the item is equipped. Every access looks at a copy of the item as it is now and
- * stores what the access made of it back into the turtle's upgrade, so the item's contents, fluid and energy are saved
- * with the turtle, and go with the item when it is unequipped.
+ * stores what the access made of it back into the carrier's upgrade, so the item's contents, fluid and energy are saved
+ * with the carrier, and go with the item when it is unequipped.
  */
 public final class EquippedItem {
-    private final ITurtleAccess turtle;
-    private final TurtleSide side;
-    private final UpgradeHandle<ITurtleUpgrade> handle;
+    private final EquipmentCarrier carrier;
+    private final UpgradeHandle<?> handle;
 
-    EquippedItem(ITurtleAccess turtle, TurtleSide side, UpgradeHandle<ITurtleUpgrade> handle) {
-        this.turtle = turtle;
-        this.side = side;
+    EquippedItem(EquipmentCarrier carrier, UpgradeHandle<?> handle) {
+        this.carrier = carrier;
         this.handle = handle;
     }
 
-    public ITurtleAccess turtle() {
-        return turtle;
+    public EquipmentCarrier carrier() {
+        return carrier;
     }
 
-    public TurtleSide side() {
-        return side;
-    }
-
-    UpgradeHandle<ITurtleUpgrade> handle() {
+    UpgradeHandle<?> handle() {
         return handle;
     }
 
@@ -112,7 +103,7 @@ public final class EquippedItem {
         return storage;
     }
 
-    static ScriptException notEquipped() {
+    public static ScriptException notEquipped() {
         return new ScriptException("Item is no longer equipped");
     }
 }

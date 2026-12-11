@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
@@ -22,9 +23,11 @@ import java.util.Optional;
  */
 public final class EquipmentInventoryExtras {
     private final EquippedItem item;
+    private final TurtleEquipmentCarrier carrier;
 
-    EquipmentInventoryExtras(EquippedItem item) {
+    EquipmentInventoryExtras(EquippedItem item, TurtleEquipmentCarrier carrier) {
         this.item = item;
+        this.carrier = carrier;
     }
 
     /**
@@ -57,13 +60,13 @@ public final class EquipmentInventoryExtras {
         @IntegerValued @Range(min = 1) Optional<Integer> fromSlot, Optional<Integer> limit,
         @IntegerValued @Range(min = 1) Optional<Integer> toSlot
     ) throws ScriptException {
-        var turtle = item.turtle();
+        var turtle = carrier.turtle();
         return AbstractInventoryMethods.move(
             turtleInventory(), fromSlot.orElse(turtle.getSelectedSlot() + 1), item.items(), toSlot, limit, 0, 2
         );
     }
 
     private ItemContainer turtleInventory() {
-        return PlatformHelper.get().wrapContainer(item.turtle().getInventory());
+        return PlatformHelper.get().wrapContainer(carrier.turtle().getInventory());
     }
 }

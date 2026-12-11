@@ -5,10 +5,10 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
-import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommandResult;
+import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
 
 public class TurtleInspectCommand implements TurtleCommand {
     private final InteractDirection direction;
@@ -30,7 +30,7 @@ public class TurtleInspectCommand implements TurtleCommand {
         var block = new BlockReference(world, newPosition);
         if (block.state().isAir()) return TurtleCommandResult.nothing(null, "No block to inspect");
 
-        var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block);
+        var table = BlockDetails.details(block);
 
         return TurtleCommandResult.success(new Object[]{ table });
 

@@ -227,13 +227,26 @@ world return `Outcome<T>` (D9, 19.3c): `Outcome.done(v)` / `Outcome.nothing(v, r
 typed `T` ("nothing to do" is `false`, `0` or `null`, never an error); a failure in the world is thrown as
 `ScriptError.state(code, message)` (`ERR_TURTLE_*`, `TurtleErrorCodes`). Turtle commands say which with
 `TurtleCommandResult.success(…)` / `nothing(value, reason)` / `failure(code, message)`; the brain completes the
-task with the outcome, or with the `ScriptError` that `TaskCompletion` throws. Structured data should be Java **records** (converted by reflection in
-`JsValues`, field names = component names).
+task with the outcome, or with the `ScriptError` that `TaskCompletion` throws.
+
+**The Java type decides the script's** (decision 8/9 of the 0-based plan):
+- A **record** is an object, its components the fields. Records are the rule for structured data: the type generator
+  gives them an exact interface.
+- A `ScriptObject<K, V>` is an object too, for fields that are really open (an item's components, a block's state);
+  every `Map` inside it is an object as well. A `Detail<R>` (the details of items, blocks, fluids and entities) is a
+  `ScriptObject` with the fields of an `@OpenFields` record plus those other mods' detail providers add.
+- Any other `Map` is a JS `Map` (a Lua table), its number keys stay numbers (`inventory.list()`, `tanks()`).
+- A `Set` of scalars is a JS `Set` (a Lua table mapping each item to `true`), such as the `tags` of the details; any
+  other collection or array is an array.
+
+The value model has a variant for each: `MapValue` (an object), `KeyedValue` (a map), `SetValue` (a set), `ListValue`.
+A JS object passed to Java becomes a read-only `ScriptObject`, a JS `Map` a `Map`, a JS `Set` a `Set`, so a value that
+goes through Java and back keeps its kind.
 
 ## Values and errors (19.3a)
 
-Arguments reach Java as plain values: a JS object is an unmodifiable `Map<String,
-Object>`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`
+Arguments reach Java as plain values: a JS object is a read-only `ScriptObject` (a `Map<String,
+Object>`), a JS `Map` a `Map`, a JS `Set` a `Set`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`
 parameter), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
 `unknown`) gets the immutable value model, used where a value is kept or crosses processes (modem payloads,
 `system.emit`, kernel messages, `kernel.start` data). `ScriptValue.from(Object)` converts Java (records, maps,

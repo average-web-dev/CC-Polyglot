@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
@@ -44,9 +45,11 @@ public final class EquipmentTankExtras {
     private static final String NOT_FUEL = TurtleErrorCodes.NOT_FUEL;
 
     private final EquippedItem item;
+    private final TurtleEquipmentCarrier carrier;
 
-    EquipmentTankExtras(EquippedItem item) {
+    EquipmentTankExtras(EquippedItem item, TurtleEquipmentCarrier carrier) {
         this.item = item;
+        this.carrier = carrier;
     }
 
     /**
@@ -59,7 +62,7 @@ public final class EquipmentTankExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pump(Optional<Integer> limit) throws ScriptException {
-        return pump(item.turtle().getDirection(), limit);
+        return pump(carrier.turtle().getDirection(), limit);
     }
 
     /**
@@ -100,7 +103,7 @@ public final class EquipmentTankExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pour(Optional<Integer> limit) throws ScriptException {
-        return pour(item.turtle().getDirection(), limit);
+        return pour(carrier.turtle().getDirection(), limit);
     }
 
     /**
@@ -165,7 +168,8 @@ public final class EquipmentTankExtras {
 
     /**
      * Burn fluid from this tank as the turtle's fuel. A fluid is fuel when its bucket is (lava): 1000 mB give
-     * as much energy as the bucket. No more is burnt than the turtle has room for.
+     * as much energy as the bucket. No more is burnt than the turtle has room for. A tank of several fluids (a
+     * multi-tank) burns the first one that is fuel.
      *
      * @param limit The most to burn, in millibuckets. Defaults to as much as the turtle has room for.
      * @return The amount burnt, {@code 0} if the tank is empty or the turtle is full.
@@ -174,21 +178,29 @@ public final class EquipmentTankExtras {
     @ScriptFunction(mainThread = true)
     public int refuel(Optional<Integer> limit) throws ScriptException {
         var tank = item.fluids();
-        var contents = first(tank);
         var max = limit(limit);
-        if (contents.isEmpty() || max == 0) return 0;
+        if (first(tank).isEmpty() || max == 0) return 0;
 
-        var energyPerBucket = energyPerBucket(contents.fluid());
+        var contents = FluidContainer.Amount.EMPTY;
+        var energyPerBucket = 0L;
+        for (var held : tank.tanks()) {
+            if (held.isEmpty()) continue;
+            energyPerBucket = energyPerBucket(held.fluid());
+            if (energyPerBucket > 0) {
+                contents = held;
+                break;
+            }
+        }
         if (energyPerBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
 
-        var space = item.turtle().getEnergyCapacity() - item.turtle().getEnergyLevel();
+        var space = carrier.turtle().getEnergyCapacity() - carrier.turtle().getEnergyLevel();
         if (space <= 0) return 0;
 
         var wanted = Math.min(max, (long) Math.ceil(space * (double) FluidContainer.BUCKET / energyPerBucket));
         var burnt = tank.extract(contents.fluid(), wanted, false);
         if (burnt.isEmpty()) return 0;
 
-        item.turtle().addEnergy((int) Math.min(Integer.MAX_VALUE, burnt.amount() * energyPerBucket / FluidContainer.BUCKET));
+        carrier.turtle().addEnergy((int) Math.min(Integer.MAX_VALUE, burnt.amount() * energyPerBucket / FluidContainer.BUCKET));
         return (int) burnt.amount();
     }
 
@@ -203,9 +215,9 @@ public final class EquipmentTankExtras {
         var max = limit(limit);
         if (max == 0) return 0;
 
-        var level = (ServerLevel) item.turtle().getLevel();
-        var pos = item.turtle().getPosition().relative(direction);
-        var player = TurtlePlayer.getWithPosition(item.turtle(), item.turtle().getPosition(), direction);
+        var level = (ServerLevel) carrier.turtle().getLevel();
+        var pos = carrier.turtle().getPosition().relative(direction);
+        var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pump from protected block", PROTECTED);
 
         var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
@@ -233,9 +245,9 @@ public final class EquipmentTankExtras {
         var max = limit(limit);
         if (contents.isEmpty() || max == 0) return 0;
 
-        var level = (ServerLevel) item.turtle().getLevel();
-        var pos = item.turtle().getPosition().relative(direction);
-        var player = TurtlePlayer.getWithPosition(item.turtle(), item.turtle().getPosition(), direction);
+        var level = (ServerLevel) carrier.turtle().getLevel();
+        var pos = carrier.turtle().getPosition().relative(direction);
+        var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pour into protected block", PROTECTED);
 
         var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
@@ -271,8 +283,8 @@ public final class EquipmentTankExtras {
      * Run an action on one item of a turtle slot as a fluid container, then put what it became back.
      */
     private int withItem(Optional<Integer> slotArg, ItemAction action) throws ScriptException {
-        var inventory = item.turtle().getInventory();
-        var slot = slotArg.orElse(item.turtle().getSelectedSlot() + 1) - 1;
+        var inventory = carrier.turtle().getInventory();
+        var slot = slotArg.orElse(carrier.turtle().getSelectedSlot() + 1) - 1;
         if (slot < 0 || slot >= inventory.getContainerSize()) throw new ScriptException("Slot out of range (1 - " + inventory.getContainerSize() + ")");
 
         var stack = inventory.getItem(slot);
@@ -302,7 +314,7 @@ public final class EquipmentTankExtras {
             inventory.setItem(slot, reference.get());
         } else {
             inventory.setItem(slot, rest);
-            TurtleUtil.storeItemOrDrop(item.turtle(), reference.get());
+            TurtleUtil.storeItemOrDrop(carrier.turtle(), reference.get());
         }
         inventory.setChanged();
         return moved;

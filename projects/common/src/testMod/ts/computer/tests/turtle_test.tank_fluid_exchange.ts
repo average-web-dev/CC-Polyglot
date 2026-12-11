@@ -46,7 +46,7 @@ test.eq(0, left.absorbFluid('front', undefined, 'minecraft:lava'), 'no lava in f
 test.eq('Unknown fluid minecraft:nothing', errorMessage(() => left.absorbFluid('front', 1, 'minecraft:nothing')));
 test.eq(300, left.transferFluid('front', 300), 'give some back');
 test.eq(0, right.transferFluid('front'), 'the right tank is empty');
-test.eq(700, Object.values(left.tanks())[0]?.amount);
+test.eq(700, left.tanks().values().next().value?.amount);
 
 // The rates the Kotlin side checks.
 left.setDrainRate('top', 250);

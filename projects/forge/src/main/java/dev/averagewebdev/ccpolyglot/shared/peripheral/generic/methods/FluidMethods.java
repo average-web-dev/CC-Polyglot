@@ -4,11 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.detail.ForgeDetailRegistries;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.util.CapabilityUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,12 +36,13 @@ import static dev.averagewebdev.ccpolyglot.shared.util.ArgumentHelpers.getRegist
 public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
     @Override
     @ScriptFunction(mainThread = true)
-    public Map<Integer, Map<String, ?>> tanks(IFluidHandler fluids) {
-        Map<Integer, Map<String, ?>> result = new HashMap<>();
+    @SuppressWarnings("unchecked")
+    public Map<Integer, Detail<FluidBasicDetail>> tanks(IFluidHandler fluids) {
+        Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
         var size = fluids.getTanks();
         for (var i = 0; i < size; i++) {
             var stack = fluids.getFluidInTank(i);
-            if (!stack.isEmpty()) result.put(i + 1, ForgeDetailRegistries.FLUID_STACK.getBasicDetails(stack));
+            if (!stack.isEmpty()) result.put(i + 1, (Detail<FluidBasicDetail>) ForgeDetailRegistries.FLUID_STACK.getBasicDetails(stack));
         }
 
         return result;
