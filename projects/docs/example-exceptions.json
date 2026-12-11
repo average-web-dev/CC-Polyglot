@@ -69,7 +69,8 @@
         "getItemDetail",
         "getItemLimit",
         "pushItems",
-        "pullItems"
+        "pullItems",
+        "moveItems"
       ],
       "devices/modem": [
         "open",
@@ -134,6 +135,7 @@
         "getItemLimit",
         "pushItems",
         "pullItems",
+        "moveItems",
         "pushEnergyToTurtle",
         "pullEnergyFromTurtle",
         "setFillRate",
