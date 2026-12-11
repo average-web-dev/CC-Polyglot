@@ -11,183 +11,149 @@ SPDX-License-Identifier: MPL-2.0
 
 # system
 
-<!-- seed -->
-The computer itself, the process table and the event bus: `import system from 'system'`.
+The computer itself: its id and label, its clocks, timers and alarms, shutting down and rebooting, the table of
+running processes, and the computer's event bus.
 
-### The computer
-
-The computer's functions (id, label, clocks, timers, `sleep`, `shutdown`, `reboot`) are listed under "Functions"
-below. `startTimer` and `setAlarm` queue events. On top of them:
-
-- `gameDate()`: the world's day and time as a `Date` in UTC, day 1 being 1970-01-01. Read it with the UTC methods:
-  `getUTCHours()`, `getUTCMinutes()`, `toISOString().slice(11, 16)` ("18:30"), `toUTCString()`. Computers run in UTC, so the local
-  ones and `toLocaleTimeString()` (with `Intl` options such as `{ hour12: false }`) read the game clock as well.
-  Its time is `epoch('ingame')` less one day (86400000 ms): that epoch counts day 1 from 1970-01-02.
-
-### Processes and signals
-
-- `processes()` and `process(pid)`: `{ pid, ppid, pgid, sid, argv, cwd, tty, startTime, state, service }`.
-- `Signal`: `SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10, `SIGUSR2` 12, `SIGPIPE` 13, `SIGTERM` 15,
-  `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20, for `process.kill(pid, signal)`.
-
-### Events
-
-- `on(event, listener)`, `once`, `off`, `listenerCount(event)`.
-- `emit(name, ...args)` delivers a script-defined event at once (the native ones cannot be emitted).
-- `'processStart'` / `'processEnd'` report programs starting and ending.
+### The event bus
+The computer announces what happens to it as named events: a timer ran out, a redstone input changed, a device was
+attached, a key of a monitor was touched, a message arrived. Programs listen for them on the bus (`on`, `once`) and
+can announce events of their own on it (`emit`). Each listening program gets its own copy of an event's values. A
+function listening on the bus belongs to the program that added it and goes away when that program ends; listening
+alone does not keep a program alive. The native events are listed on the [native events](events-native.md) page.
 
 ## Signal {#Signal}
 
-<!-- seed -->
-The signals: Signal.SIGTERM (15), Signal.SIGINT (2), Signal.SIGKILL (9), ….
+The numbers of the signals, by name, as in Linux: `SIGHUP` 1, `SIGINT` 2, `SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10,
+`SIGUSR2` 12, `SIGPIPE` 13, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20. Signals are sent with
+`process.kill`.
 
 ## gameDate {#gameDate}
 
-<!-- seed -->
-The world's day and time of day (system.day(), system.time()) as a Date in UTC: day 1 is 1970-01-01, so
-`getUTCHours()` / `getUTCMinutes()` read the game clock and `toISOString().slice(11, 16)` is "18:30". Computers
-run in UTC, so the local getters and `toLocaleTimeString()` read the game clock as well.
-Its time is `system.epoch('ingame')` less one day, as that epoch counts day 1 from 1970-01-02.
+The world's day and time of day as a date in UTC, day 1 being 1 January 1970: its UTC hours and minutes are the
+game's clock. Computers run in UTC, so a date's local time reads the game's clock as well.
 
 ## processes {#processes}
 
-<!-- seed -->
-The running programs, by pid (the root process, pid 0, first).
+The running processes, the root process (pid 0) first. For each: its pid, the pids of its parent, process group and
+session, its command line and working directory, its terminal, when it started, whether it runs or is stopped, and the
+service it belongs to.
 
 ## process {#process}
 
-<!-- seed -->
-The running program with `pid`, or undefined.
+The process with a pid, described as `processes` describes it, or nothing when no such process runs.
 
 ## on {#on}
 
-<!-- seed -->
-Listen to an event of the computer's event bus: a native event (`'redstone'`, `'timer'`, `'peripheral'`, …;
-see EventMap), one of your own (CustomEventMap), or a program starting (`'processStart'`) or ending
-(`'processEnd'`, with the exit code). The listener belongs to the calling thread and goes away with it.
+Calls a function every time an event happens on the bus: a native event of the computer, an event a program emits,
+or a process starting (`processStart`) or ending (`processEnd`, with the process's description and its exit code).
+The function gets the event's values.
 
 ## once {#once}
 
-<!-- seed -->
-Like `on`, for the next time only.
+Like `on`, but only for the next time the event happens.
 
 ## off {#off}
 
-<!-- seed -->
-Remove a listener added with `on` / `once`.
+Stops calling a function that `on` or `once` added.
 
 ## listenerCount {#listenerCount}
 
-<!-- seed -->
-The number of listeners of `event`.
+How many functions listen for an event.
 
 ## emit {#emit}
 
-<!-- seed -->
-Call every listener of an event of your own synchronously, in registration order (Node's
-`EventEmitter.emit`); returns whether it had listeners. Native events (EventMap) are fired by the computer
-alone (`ERR_RESERVED_EVENT`). Listeners of the calling thread run as part of the caller and may block; an error
-they throw is thrown from `emit`. Listeners of the calling program get the arguments themselves; listeners of
-other programs get a structured clone (as `postMessage` does: changing it does not reach the emitter, frozen
-objects arrive unfrozen), and a value that cannot be cloned (a function) throws a `DataCloneError` before any
-listener runs.
+Announces an event of the program's own on the bus and calls its listeners at once, in the order they were added;
+whether there were any. The listeners of the calling program get the values themselves and may throw, which `emit`
+passes on. Listeners of other programs get a copy, made as `structuredClone` makes one: a value that cannot be copied
+(a function) fails with a `DataCloneError` before any listener runs. Native events can only come from the computer
+(`ERR_RESERVED_EVENT`).
 
 ## startTimer {#startTimer}
 
-<!-- seed -->
-Starts a timer that will run for the specified number of seconds.
+Starts a timer of a number of seconds (rounded up to whole ticks of 0.05 seconds) and gives its id. When it runs out,
+the bus announces a `timer` event with that id.
 
 ## cancelTimer {#cancelTimer}
 
-<!-- seed -->
-Cancels a timer previously started with startTimer.
+Cancels a timer of `startTimer` before it runs out.
 
 ## setAlarm {#setAlarm}
 
-<!-- seed -->
-Sets an alarm that will fire at the specified in-game time.
+Sets an alarm for a time of the in-game day (an hour from 0 up to, not including, 24) and gives its id. At that time
+the bus announces an `alarm` event with that id.
 
 ## cancelAlarm {#cancelAlarm}
 
-<!-- seed -->
-Cancels an alarm previously started with setAlarm.
+Cancels an alarm of `setAlarm` before it goes off.
 
 ## shutdown {#shutdown}
 
-<!-- seed -->
-Shuts down the computer immediately.
+Turns the computer off at once.
 
 ## reboot {#reboot}
 
-<!-- seed -->
-Reboots the computer immediately.
+Restarts the computer at once.
 
 ## getHost {#getHost}
 
-<!-- seed -->
-Describes the environment the computer runs in: the mod and Minecraft version (e.g.
+A description of what the computer runs in: the mod's name and version and the Minecraft version.
 
 ## getComputerID {#getComputerID}
 
-<!-- seed -->
-Returns the ID of the computer.
+The computer's id, the number it keeps for its whole life.
 
 ## computerID {#computerID}
 
-<!-- seed -->
-Returns the ID of the computer.
+The same as `getComputerID`.
 
 ## getComputerLabel {#getComputerLabel}
 
-<!-- seed -->
-Returns the label of the computer, or nil if none is set.
+The computer's label, or nothing when it has none.
 
 ## computerLabel {#computerLabel}
 
-<!-- seed -->
-Returns the label of the computer, or nil if none is set.
+The same as `getComputerLabel`.
 
 ## setComputerLabel {#setComputerLabel}
 
-<!-- seed -->
-Set the label of this computer.
+Sets the computer's label, or removes it when given nothing. A labelled computer keeps its files and label when it is
+broken and placed again.
 
 ## getEngine {#getEngine}
 
-<!-- seed -->
-The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's default.
+The script engines of the computer: the one it runs on, the one chosen for its next boots (nothing: the server's
+default) and the server's default.
 
 ## setEngine {#setEngine}
 
-<!-- seed -->
-Choose the JavaScript engine this computer boots with from its next boot on (reboot).
+Chooses the script engine the computer runs on from its next boot on, or the server's default. GraalJS is the only
+engine left; `rhino`, the engine of earlier versions, is refused.
 
 ## clock {#clock}
 
-<!-- seed -->
-Returns the number of seconds that the computer has been running.
+The time the computer has been running, in seconds.
 
 ## time {#time}
 
-<!-- seed -->
-Returns the current time depending on the string passed in.
+The hour of the day, from 0 up to 24: in the world (the default, `ingame`), in UTC (`utc`) or in the server's time
+zone (`local`).
 
 ## day {#day}
 
-<!-- seed -->
-Returns the day depending on the locale specified.
+The number of the day: since the world was created (the default, `ingame`), or since 1 January 1970 in UTC (`utc`) or
+in the server's time zone (`local`).
 
 ## epoch {#epoch}
 
-<!-- seed -->
-Returns the number of milliseconds since an epoch depending on the locale.
+The milliseconds since the start of an epoch: the world's creation (the default, `ingame`; a game day counts as 24
+hours, so one real second is 72,000 of these milliseconds), or 1 January 1970 in UTC (`utc`) or in the server's time
+zone (`local`).
 
 ## sleep {#sleep}
 
-<!-- seed -->
-Pauses execution for the given number of game ticks (1 tick = 0.05 s).
+Waits for a number of game ticks (at least one; a tick is 0.05 seconds). The blocking form holds the whole program
+meanwhile; the promise form lets it go on.
 
 ## yield {#yield}
 
-<!-- seed -->
-Yield the current task, letting other queued work run before resuming on the next tick.
+Lets other waiting work of the computer run and goes on at the next tick.
