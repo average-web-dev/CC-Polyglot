@@ -86,7 +86,8 @@ public final class TestConformance implements ConformanceLanguage {
         }, ConformanceCase.ERROR_DECLARED);
 
         notApplicable(NO_EVENTS, ConformanceCase.BLOCK_NATIVE, ConformanceCase.BLOCK_NATIVE_FAILURE,
-            ConformanceCase.ASYNC_NATIVE, ConformanceCase.EVENT_NATIVE);
+            ConformanceCase.ASYNC_NATIVE, ConformanceCase.EVENT_NATIVE, ConformanceCase.EVENT_LISTENER_TASKS,
+            ConformanceCase.PROC_NATURAL_END);
         program("block.receive.test", self -> {
             var n = ((MapValue) self.receive().data()).getLong("n");
             reply(self, MapValue.of(Map.of("n", Int.of(n + 1))));

@@ -26,15 +26,12 @@ import org.squiddev.cobalt.Constants;
 import org.squiddev.cobalt.LuaError;
 import org.squiddev.cobalt.LuaState;
 import org.squiddev.cobalt.LuaString;
-import org.squiddev.cobalt.LuaThread;
 import org.squiddev.cobalt.LuaTable;
 import org.squiddev.cobalt.LuaValue;
 import org.squiddev.cobalt.ValueFactory;
-import org.squiddev.cobalt.UnwindThrowable;
 import org.squiddev.cobalt.Varargs;
-import org.squiddev.cobalt.debug.DebugFrame;
 import org.squiddev.cobalt.function.LibFunction;
-import org.squiddev.cobalt.function.ResumableVarArgFunction;
+import org.squiddev.cobalt.function.VarArgFunction;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -52,10 +49,9 @@ import java.util.WeakHashMap;
  * called with a dot as in CC ({@code handle.readLine()}).
  * <p>
  * A call converts its arguments on the process's thread ({@link LuaValues}, as the JS binding does since 19.4). A
- * blocking call yields its coroutine, as in CC: the operation is the host's ({@link HostProcess#parkPromise}), and the
- * guest resumes the coroutine with a {@value #SETTLE_EVENT} event once it is done ({@link LuaGuest#settle}), so other
- * coroutines run meanwhile. Code on Cobalt's main thread (the runtime's setup) cannot yield and parks the process
- * instead. Results are CC's: one value per result, an {@link Outcome.Nothing} as {@code value, reason}
+ * blocking call parks the process until the host completes it ({@link HostProcess#park}), as in JS (Q22 of 20.L);
+ * {@link #callAsync} starts it without waiting ({@code internal/loop.call}), settled later as a task of the loop.
+ * Results are CC's: one value per result, an {@link Outcome.Nothing} as {@code value, reason}
  * ({@code false, "Nothing to dig here"}, D9). A failed call raises an error object ({@link #errorObject}: kind, code,
  * message and fields) whose {@code tostring} reads as CC's message
  * ({@code bad argument #1 to 'open' (string expected, got nil)}; design question Q12 of Phase 20).
@@ -63,8 +59,6 @@ import java.util.WeakHashMap;
 final class LuaBridge {
     /** The language whose names {@code @ScriptFunction(names = …)} may override. */
     static final String LANGUAGE = "lua";
-    /** The event that resumes a coroutine waiting for a native operation: {@code id, ok, results… | error}. */
-    static final String SETTLE_EVENT = "cc:settle";
     /** Where an error object keeps its text (in its hidden metatable), for messages made in Java. */
     private static final String TEXT_KEY = "__text";
 
@@ -162,8 +156,8 @@ final class LuaBridge {
 
     // ── Calls ───────────────────────────────────────────────────────────────────────
 
-    /** A native method as a Lua function that yields its coroutine while the method blocks. */
-    private final class Native extends ResumableVarArgFunction<Integer> {
+    /** A native method as a Lua function: a blocking call parks the process until it is done, as in JS (Q22). */
+    private final class Native extends VarArgFunction {
         private final Entry entry;
         private final IContext context;
 
@@ -173,21 +167,12 @@ final class LuaBridge {
         }
 
         @Override
-        protected Varargs invoke(LuaState state, DebugFrame frame, Varargs args) throws LuaError, UnwindThrowable {
-            var onMain = state.getCurrentThread().isMainThread();
-            @Nullable Object @Nullable [] values = null;
-            Integer pending = null;
+        protected Varargs invoke(LuaState state, Varargs args) throws LuaError {
+            @Nullable Object @Nullable [] values;
             process.enterHostCall();
             try {
                 var result = entry.method().apply(entry.target(), context, arguments(args, entry));
-                if (result.getDestination() == null) {
-                    values = result.getResult();
-                } else if (onMain) {
-                    values = process.park(result, entry.name());
-                } else {
-                    pending = process.parkPromise(result);
-                    frame.state = pending;
-                }
+                values = result.getDestination() == null ? result.getResult() : process.park(result, entry.name());
             } catch (Throwable e) {
                 throw failure(e, entry.name());
             } finally {
@@ -195,22 +180,39 @@ final class LuaBridge {
             }
             // A process that ended itself (os.exit, a signal it sent itself) does not return to its code.
             process.afterHostCall();
-            if (pending == null) return results(values);
-            return LuaThread.yield(state, SETTLE_FILTER);
-        }
-
-        @Override
-        public Varargs resume(LuaState state, Integer operation, Varargs event) throws LuaError, UnwindThrowable {
-            if (!event.first().isString() || !SETTLE_EVENT.equals(event.first().toString())
-                || event.arg(2).toInteger() != operation) {
-                return LuaThread.yield(state, SETTLE_FILTER);
-            }
-            if (event.arg(3).toBoolean()) return event.subargs(4);
-            throw new LuaError(event.arg(4));
+            return results(values);
         }
     }
 
-    private static final LuaValue SETTLE_FILTER = ValueFactory.valueOf(SETTLE_EVENT);
+    /**
+     * Call a native function without blocking ({@code internal/loop.call}): {@code true, results…} when it is done at
+     * once, else {@code false, id}, and the guest settles operation {@code id} later ({@link LuaGuest#settle}).
+     */
+    Varargs callAsync(Varargs args) throws LuaError {
+        if (!(args.first() instanceof Native call)) {
+            throw new LuaError("bad argument #2 to 'call' (native function expected, got " + args.first().typeName() + ")");
+        }
+        var entry = call.entry;
+        Varargs out;
+        process.enterHostCall();
+        try {
+            var result = entry.method().apply(entry.target(), call.context, arguments(args.subargs(2), entry));
+            out = result.getDestination() == null
+                ? ValueFactory.varargsOf(Constants.TRUE, results(result.getResult()))
+                : ValueFactory.varargsOf(Constants.FALSE, ValueFactory.valueOf(process.parkPromise(result)));
+        } catch (Throwable e) {
+            throw failure(e, entry.name());
+        } finally {
+            process.leaveHostCall();
+        }
+        process.afterHostCall();
+        return out;
+    }
+
+    /** The name of the native function behind {@code value}, for a settled operation's error, or {@code null}. */
+    static @Nullable String nativeName(LuaValue value) {
+        return value instanceof Native call ? call.entry.name() : null;
+    }
 
     /** The Lua error of a failed native call (an error object), or the exception again if it is not a script error. */
     LuaError failure(Throwable e, String function) throws LuaError {
@@ -314,13 +316,10 @@ final class LuaBridge {
         return fallback == null ? "error" : fallback;
     }
 
-    /** The event that resumes the coroutine waiting for {@code operation}: {@code cc:settle, id, ok, results… | error}. */
-    Varargs settled(int operation, @Nullable ScriptException error, @Nullable Object @Nullable [] results, String function) throws LuaError {
-        var id = ValueFactory.valueOf(operation);
-        if (error != null) {
-            return ValueFactory.varargsOf(SETTLE_FILTER, id, Constants.FALSE, errorObject(error.getError(), function));
-        }
-        return ValueFactory.varargsOf(SETTLE_FILTER, id, ValueFactory.varargsOf(Constants.TRUE, results(results)));
+    /** The outcome of a settled operation: {@code true, results…} or {@code false, error object}. */
+    Varargs settled(@Nullable ScriptException error, @Nullable Object @Nullable [] results, String function) throws LuaError {
+        if (error != null) return ValueFactory.varargsOf(Constants.FALSE, errorObject(error.getError(), function));
+        return ValueFactory.varargsOf(Constants.TRUE, results(results));
     }
 
     /**

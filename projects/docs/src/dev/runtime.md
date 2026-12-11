@@ -353,15 +353,19 @@ Lua is the second built-in language (other languages come from addon mods). It r
   `debug.getmetatable` could open; the escape cases of the conformance suite look through `debug`.
 - Stopping Lua code (the watchdog, Ctrl+C, SIGKILL) sets Cobalt's interrupt flag. Its handler throws `Stop`, an
   `Error` that `pcall` does not catch, so a script cannot swallow it.
-- The script runs as a coroutine (the core of 20.4). It yields to the host when it waits: `os.pullEvent(filter)`, or
-  a native call that blocks. The guest then keeps the process alive with a handle. It listens to every native event
-  (`HostProcess.listenAll`, without the host's internal `cc:` events) and queues what comes: native events, timers
-  (`"timer", id`), caught signals (`"signal", name`) and finished operations. It resumes the script with each event
-  the script waits for and drops the others, as CraftOS does. When the coroutine ends, the process ends.
+- The loop is the host's, as for JS (20.L, Q22). Every task of the loop calls an entry point of
+  `lang/lua/runtime.lua` (the main chunk, an event, a timer, an immediate, a settled operation, a caught signal),
+  which runs the script's code as a **top-level task** of `internal/async`: a coroutine that yields only to wait.
+  `await` resumes it from a callback through a ready queue, which is drained before the entry point returns (JS's
+  microtasks). A listener and a timer callback are tasks of their own, so `await` works everywhere. The main task
+  holds a handle until it completes; after that the process ends as a JS one does, once nothing ref'd is left
+  (timers, handles, pending operations), with `process.exitCode`.
 - `LuaBridge` makes native modules tables of functions (`require("internal/fs")`) and returned Java objects tables of
-  their methods (the object kept on the Java side). A blocking call yields its coroutine until the host settles
-  the operation (`cc:settle, id, ok, …`), so the coroutines of `parallel` run on meanwhile. Code on Cobalt's main
-  thread (the runtime's setup) parks instead. Results follow CC: an `Outcome.Nothing` is `value, reason`.
+  their methods (the object kept on the Java side). A blocking call parks the process until the host completes it,
+  as in JS: it does not yield, so there is one kind of yield only (the tasks'). `internal/loop.call(callback, fn, …)`
+  starts a native call without waiting (`LuaBridge.callAsync`, `HostProcess.parkPromise`) and calls
+  `callback(nil, results…)` or `callback(err)` as a task once it settles; `async.await(1, loop.call, fn, …)` waits
+  for it. Results follow CC: an `Outcome.Nothing` is `value, reason`.
 - A failed native call raises an error object: a table with `kind` (`ScriptError.Kind` by name), `code`, `message`
   (the native message) and the error's fields. Its `tostring` is CC's message, for example
   `bad argument #1 to 'readFile' (string expected, got nil)`. An uncaught one prints that message. A `@Cloned`
@@ -378,17 +382,32 @@ Lua is the second built-in language (other languages come from addon mods). It r
     terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
     the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
 - A `.lua` always runs in our Lua, with or without a shebang; CraftOS is a program of its own (`craftos`,
-  `craftos -s <script>`, later a boot target), run like an emulator. Today a script sees `lang/lua/runtime.lua`. It
-  has `print`, `printError`,
-  `io.write`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program).
-  - `os`: `exit`, `getpid`, `pullEvent` / `pullEventRaw`, `queueEvent` (for this process only), `nativeModules`
-    (the names `require` finds), `startTimer` /
-    `cancelTimer`, `sleep`, and `time` /
-    `date` / `clock`. Dates are in UTC (`LuaDates`): a computer has no time zone.
-  - `parallel.waitForAny` / `waitForAll`.
+  `craftos -s <script>`, later a boot target), run like an emulator. A script sees `lang/lua/runtime.lua`, the
+  start of the JS module tree in Lua (20.L; the libraries come in L2–L6):
+  - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
+    `main(args, cwd)` called, as in JS;
+  - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
+    `'exit'` and signals), `console`, `print`, `io.write` / `io.stdout` / `io.stderr`, and the timers
+    (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
+  - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
+    computer has no time zone;
+  - `internal/events` (`on`, `once`, `off`, `emit`; `listenAll` for CraftOS's event loop), `internal/loop`,
+    `internal/process`, `internal/async`;
+  - `async` (`/rom/lib/async.lua`), after Neovim's `vim.async`: `run([name,] fn, …)` makes a task (inside a task, a
+    child), `await(task)`, `await(argc, fn, …)` (a callback inserted as argument `argc`, as in `vim.async`; later
+    arguments move up), `await(fn, …)` (a callback last), `pawait`, `wrap`, `sleep(ms)`, `timeout(ms, task)`,
+    `iter(tasks)`, `semaphore(n)`, `checkpoint()`, `isClosing()`; tasks have `onComplete`, `detach`, `close`,
+    `completed`, `status`, `traceback`, `raiseOnError` and `name`. A child starts at its parent's next wait; the
+    parent completes after its children; a child's failure nobody waits for fails the parent and closes the other
+    children; a top-level task's failure nobody waits for is uncaught (exit code 1). `close` is cooperative: the
+    task's wait raises `ERR_TASK_CLOSED` (and so does every later wait), the operation it waited for is closed
+    first;
+  - `require(name)` (a callable table with `paths`, `cache`, `resolve`, `uncached`): a module of the runtime, a
+    native module, or a Lua file relative to the requiring chunk (`./x`), absolute, or on `require.paths`
+    (`/rom/lib`), as `name.lua` or `name/init.lua`. The chunk gets `name, path` and returns the module. The
+    libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
-  - A number the script returns is its exit code.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and
   copied as it is to `/rom/craftos` (`bios.lua`, `rom/`). The program `craftos` (TypeScript, `/rom/bin/craftos`)
   runs `/rom/craftos/boot.lua` as a Lua child in the foreground: the shell in the alternate screen, or with
@@ -403,11 +422,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
   - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
     so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
-    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`, a caught signal too;
+    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`;
     Ctrl+R / Ctrl+S held reboot or shut down the computer, in the client. Plain bytes (a pipe, typed text) are
-    decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event (not a native call's
-    result), so Ctrl+C still sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back.
-    The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
+    decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event, so Ctrl+C still
+    sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back. The bios runs as a coroutine
+    that gets the events it waits for, as on a CC computer. CC's event queue is `boot.lua`'s own, over the loop:
+    every native event (`internal/events.listenAll`), CC's timers (ref'd timers of `internal/loop`) and
+    `os.queueEvent`, in the order the loop delivers them; the main task waits for the next one with a handle open;
   - the process's working directory as `shell.dir()` for `-s`;
   - native modules for CC's `require`: `boot.lua` puts them into the registry's `_LOADED`, which `cc.require` copies
     into every program's `package.loaded`, so `require("internal/fs")` works without a change to CC's files.

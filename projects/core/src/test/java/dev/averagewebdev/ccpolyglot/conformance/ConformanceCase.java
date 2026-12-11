@@ -194,6 +194,20 @@ public enum ConformanceCase {
         assertEquals(Int.of(77), run.receiveData());
         run.assertExit(0, null);
     }),
+    /**
+     * Listen to {@code alarm} and write {@code listening\n}. Each call of the listener writes {@code start <id>\n},
+     * waits for {@code conformance.delay} without blocking the process, then writes {@code end <id>\n}; after
+     * {@code end 2} the program ends with 0. Of two alarms queued at once, the second listener starts while the first
+     * waits (20.L: a listener is a task of its own).
+     */
+    EVENT_LISTENER_TASKS("event.listener-tasks", run -> {
+        run.start();
+        run.awaitOutput("listening\n");
+        run.computer().queueEvent(new CoreEvents.Alarm(1));
+        run.computer().queueEvent(new CoreEvents.Alarm(2));
+        run.assertExit(0, null);
+        assertEquals("listening\nstart 1\nstart 2\nend 1\nend 2\n", run.stdout());
+    }),
 
     // ── The process ───────────────────────────────────────────────────────────────────
 
@@ -210,6 +224,15 @@ public enum ConformanceCase {
     PROC_EXIT_CODE("proc.exit-code", run -> {
         run.start();
         run.assertExit(3, null);
+    }),
+    /**
+     * Start a 50 ms timer that writes {@code tick\n} and sets the exit code 4, and nothing else: the process ends once
+     * nothing ref'd is left, with that code.
+     */
+    PROC_NATURAL_END("proc.natural-end", run -> {
+        run.start();
+        run.assertExit(4, null);
+        assertEquals("tick\n", run.stdout());
     }),
     /** Fail with an uncaught error whose message is {@code conformance boom}: exit code 1, the message on stderr. */
     PROC_UNCAUGHT("proc.uncaught", run -> {

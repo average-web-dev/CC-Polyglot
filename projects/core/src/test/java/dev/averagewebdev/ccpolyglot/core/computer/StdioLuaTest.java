@@ -17,12 +17,12 @@ class StdioLuaTest {
         return new MemoryMount()
             .addFile("hello.lua", """
                 print("hello from lua " .. table.concat({...}, ","))
-                io.write("pid ", os.getpid() > 0 and "ok" or "none", "\\n")
+                io.write("pid ", process.pid > 0 and "ok" or "none", "\\n")
                 """)
             .addFile("tool", """
                 #!/usr/bin/env lua
                 print("shebang " .. #arg .. " " .. arg[0])
-                return 3
+                process.exitCode = 3
                 """)
             .addFile("exit.lua", "os.exit(tonumber(...))")
             .addFile("fail.lua", "local t = nil\nprint(t.x)")
@@ -33,11 +33,50 @@ class StdioLuaTest {
                 print(fs.readFile("/data.txt", { encoding = "utf8" }))
                 local ok, err = pcall(fs.readFile)
                 print("error " .. tostring(err) .. " " .. err.kind)
-                print("missing " .. select(2, pcall(require, "internal/nothing")))
+                local _, missing = pcall(require, "internal/nothing")
+                print("missing " .. missing.code .. " " .. tostring(missing))
                 -- A parameter that takes bytes gets the string's bytes, not its UTF-8 text read as Latin-1.
                 print("hex " .. require("internal/codec").hexEncode("\\xC3\\xA9!"))
                 """)
             .addFile("data.txt", "some data")
+            .addFile("loop.lua", """
+                local async = require("async")
+                local events = require("internal/events")
+                local loop = require("internal/loop")
+                local mod = require("./lib/mod")
+                print("require " .. mod.name .. " " .. tostring(require("./lib/mod") == mod) .. " " .. require.resolve("async"))
+                process.on("exit", function(code) print("exit listener " .. code) end)
+                setTimeout(function() print("timeout fired") end, 50)
+                events.on("tick", function(n)
+                    print("listener " .. n)
+                    async.sleep(50)
+                    print("listener done " .. n)
+                end)
+                events.emit("tick", 1)
+                print("emitted")
+                print("main " .. async.await(async.run(function() async.sleep(100) return "slept" end)))
+                local order = {}
+                for i, _, value in async.iter({
+                    async.run(function() async.sleep(100) return "slow" end),
+                    async.run(function() return "fast" end),
+                }) do order[#order + 1] = i .. value end
+                print("iter " .. table.concat(order, ","))
+                local ok, err = pcall(async.timeout, 50, async.run(function() async.sleep(5000) end))
+                print("timeout " .. tostring(ok) .. " " .. err.code)
+                local parent = async.run(function()
+                    async.run(function() error("child boom", 0) end)
+                    async.sleep(5000)
+                    return "never"
+                end)
+                print("parent " .. tostring(async.pawait(parent)) .. " " .. select(2, async.pawait(parent)))
+                local slow = async.run(function() async.sleep(5000) end)
+                async.checkpoint()
+                slow:close()
+                print("closed " .. select(2, async.pawait(slow)).code .. " " .. slow:status())
+                local failed, data = async.await(1, loop.call, require("internal/fs").readFile, "/data.txt", { encoding = "utf8" })
+                print("call " .. tostring(failed) .. " " .. data)
+                """)
+            .addFile("lib/mod.lua", "return { name = 'mod' }")
             .addFile("spin.lua", """
                 print("spinning")
                 while true do pcall(function() while true do end end) end
@@ -83,8 +122,30 @@ class StdioLuaTest {
             h.waitForText("exists true false");
             h.waitForText("some data");
             h.waitForText("error bad argument #1 to 'readFile' (string expected, got nil) ARGUMENT_TYPE");
-            h.waitForText("missing module 'internal/nothing' not found");
+            h.waitForText("missing MODULE_NOT_FOUND Error: Cannot find module 'internal/nothing'");
             h.waitForText("hex c3a921");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void lua_programs_run_on_the_loop() {
+        try (var h = TerminalHarness.boot(files(), 80, 30)) {
+            waitForPrompt(h);
+            h.enter("/loop.lua; echo status $?");
+            h.waitForText("require mod true /rom/lib/async.lua");
+            h.waitForText("listener 1");
+            h.waitForText("emitted");
+            h.waitForText("timeout fired");
+            h.waitForText("listener done 1");
+            h.waitForText("main slept");
+            h.waitForText("iter 2fast,1slow");
+            h.waitForText("timeout false ERR_TIMEOUT");
+            h.waitForText("parent false child boom");
+            h.waitForText("closed ERR_TASK_CLOSED completed");
+            h.waitForText("call nil some data");
+            h.waitForText("exit listener 0");
+            h.waitForText("status 0");
             waitForPrompt(h);
         }
     }

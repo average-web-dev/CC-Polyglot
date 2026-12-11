@@ -2,5 +2,5 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
+keepAlive()
 print("ready")
-while true do os.pullEvent() end
