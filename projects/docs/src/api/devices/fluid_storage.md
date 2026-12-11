@@ -18,30 +18,24 @@ out at all, and how much one move would take or give right now.
 
 ## tanks {#tanks}
 
-<!-- seed -->
-Get all "tanks" in this fluid storage.
+The tanks that hold fluid, by number: each fluid's name and amount.
 
 ## getTanks {#getTanks}
 
-<!-- seed -->
-Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of tanks).
+Every tank, empty ones included, in order: its fluid (or nothing), amount and capacity in millibuckets.
 
 ## getCapacity {#getCapacity}
 
-<!-- seed -->
-Get the capacity of all tanks together.
+The capacity of all tanks together, in millibuckets.
 
 ## getFluidLimits {#getFluidLimits}
 
-<!-- seed -->
-Get what this storage allows for a fluid: whether fluids may go in and out at all, and how much of the fluid one transfer would move right now.
+What the storage allows for a fluid (by default that of its first tank that holds one): whether fluids may go in and out at all, and how much of the fluid one move would put in or take out now. Fails for a fluid that does not exist.
 
 ## pushFluid {#pushFluid}
 
-<!-- seed -->
-Move a fluid from one fluid container to another connected one.
+Moves fluid from this storage to another fluid storage of the computer, named by its id: at most a limit, of one fluid or any. Gives the amount moved, in millibuckets. Fails when the other device stores no fluid.
 
 ## pullFluid {#pullFluid}
 
-<!-- seed -->
-Move a fluid from a connected fluid container into this one.
+Moves fluid from another fluid storage of the computer, named by its id, into this one: at most a limit, of one fluid or any. Gives the amount moved.

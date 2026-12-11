@@ -11,19 +11,16 @@ SPDX-License-Identifier: MPL-2.0
 
 # command
 
-<!-- seed -->
+A command block next to the computer: its command can be read, changed and run.
 
 ## getCommand {#getCommand}
 
-<!-- seed -->
-Get the command this command block will run.
+The command the block runs.
 
 ## setCommand {#setCommand}
 
-<!-- seed -->
-Set the command block's command.
+Sets the block's command.
 
 ## runCommand {#runCommand}
 
-<!-- seed -->
-Execute the command block once.
+Runs the command once. Fails with `ERR_COMMAND_FAILED` when the command failed.

@@ -17,30 +17,24 @@ wired modem), which is named by its id: a computer holds nothing itself, so it m
 
 ## size {#size}
 
-<!-- seed -->
-Get the size of this inventory.
+The number of slots.
 
 ## list {#list}
 
-<!-- seed -->
-List all items in this inventory.
+The items in the inventory, by slot (only the slots that hold something): each item's name, count and a hash of its data that tells identical-looking items apart. `getItemDetail` gives more.
 
 ## getItemDetail {#getItemDetail}
 
-<!-- seed -->
-Get detailed information about an item.
+The [details](../../reference/item-details.md) of the items in a slot, or nothing for an empty slot. Fails for a slot out of range.
 
 ## getItemLimit {#getItemLimit}
 
-<!-- seed -->
-Get the maximum number of items which can be stored in this slot.
+How many items a slot can hold: usually 64, hundreds or thousands in some inventories (barrels, caches). Fails for a slot out of range.
 
 ## pushItems {#pushItems}
 
-<!-- seed -->
-Push items from one inventory to another connected one.
+Moves items from a slot of this inventory to another inventory of the computer, named by its id: at most a limit (by default a stack), into a slot or wherever they fit. Gives the number of items moved. Fails when the other device is no inventory or a slot is out of range.
 
 ## pullItems {#pullItems}
 
-<!-- seed -->
-Pull items from a connected inventory into this one.
+Moves items from a slot of another inventory of the computer, named by its id, into this one: at most a limit, into a slot or wherever they fit. Gives the number of items moved. Fails as `pushItems` does.

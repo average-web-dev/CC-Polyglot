@@ -11,69 +11,58 @@ SPDX-License-Identifier: MPL-2.0
 
 # drive
 
-<!-- seed -->
+A disk drive: it holds a floppy disk, a music disc, or a computer's or turtle's storage. A disk with
+data is mounted on the computer as `/mnt/disk` (`/mnt/disk2`, … for further drives) or where the drive is told to mount
+it. Putting a disk in and taking it out are announced on the bus as `disk` and `disk_eject`.
 
 ## isDiskPresent {#isDiskPresent}
 
-<!-- seed -->
-Returns whether a disk is currently inserted in the drive.
+Whether a disk is in the drive.
 
 ## getDiskLabel {#getDiskLabel}
 
-<!-- seed -->
-Returns the label of the disk in the drive if available.
+The label of the disk, or nothing when there is no disk or it has no label.
 
 ## setDiskLabel {#setDiskLabel}
 
-<!-- seed -->
-Sets or clears the label for a disk.
+Sets the label of the disk, or clears it. Fails for a disk whose label cannot change (a music disc).
 
 ## hasData {#hasData}
 
-<!-- seed -->
-Returns whether a disk with data is inserted.
+Whether the disk holds data (a floppy disk, a computer).
 
 ## getMountPath {#getMountPath}
 
-<!-- seed -->
-Returns the mount path for the inserted disk.
+Where the disk is mounted, or nothing without a data disk.
 
 ## setMountPath {#setMountPath}
 
-<!-- seed -->
-Mount this drive's disks somewhere else on this computer, e.g.
+Mounts the drive's disks somewhere else on this computer (`/floppy`, `/mnt/data`): the disk moves there at once, and later disks go there too while the computer stays attached. Without a path, disks go back to the default. Gives the new path, or nothing without a data disk. Fails when something else is at that path, or the path is the root or inside `/rom`.
 
 ## unmount {#unmount}
 
-<!-- seed -->
-Remove the mount of the inserted disk from this computer.
+Removes the disk's mount from this computer; the disk stays in the drive and is mounted again when the disk changes. Gives whether a mount was removed.
 
 ## hasAudio {#hasAudio}
 
-<!-- seed -->
-Returns whether a disk with audio is inserted.
+Whether the disk is a music disc.
 
 ## getAudioTitle {#getAudioTitle}
 
-<!-- seed -->
-Returns the title of the inserted audio disk.
+The title of the music disc, or nothing.
 
 ## playAudio {#playAudio}
 
-<!-- seed -->
-Plays the audio in the inserted disk, if available.
+Plays the music disc.
 
 ## stopAudio {#stopAudio}
 
-<!-- seed -->
-Stops any audio that may be playing.
+Stops the music disc.
 
 ## ejectDisk {#ejectDisk}
 
-<!-- seed -->
-Ejects any disk that may be in the drive.
+Drops the disk out of the drive.
 
 ## getDiskID {#getDiskID}
 
-<!-- seed -->
-Returns the ID of the disk inserted in the drive.
+The id of the disk, or nothing for a disk without one.

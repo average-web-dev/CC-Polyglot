@@ -45,150 +45,120 @@ that does not burn).
 
 ## size {#size}
 
-<!-- seed -->
-Get the size of this inventory.
+As on an [inventory](./inventory.md#size), for the equipped item.
 
 ## list {#list}
 
-<!-- seed -->
-List all items in this inventory.
+As on an [inventory](./inventory.md#list), for the equipped item.
 
 ## getItemDetail {#getItemDetail}
 
-<!-- seed -->
-Get detailed information about an item.
+As on an [inventory](./inventory.md#getItemDetail), for the equipped item.
 
 ## getItemLimit {#getItemLimit}
 
-<!-- seed -->
-Get the maximum number of items which can be stored in this slot.
+As on an [inventory](./inventory.md#getItemLimit), for the equipped item.
 
 ## pushItems {#pushItems}
 
-<!-- seed -->
-Push items from one inventory to another connected one.
+As on an [inventory](./inventory.md#pushItems), for the equipped item.
 
 ## pullItems {#pullItems}
 
-<!-- seed -->
-Pull items from a connected inventory into this one.
+As on an [inventory](./inventory.md#pullItems), for the equipped item.
 
 ## pushItemsToTurtle {#pushItemsToTurtle}
 
-<!-- seed -->
-Move items from the equipped item into the turtle's inventory.
+Moves items from a slot of the equipped item into the turtle: at most a limit (by default a stack), into a slot of the turtle or wherever they fit. Gives the number moved, 0 when nothing moved. Fails for a slot out of range.
 
 ## pullItemsFromTurtle {#pullItemsFromTurtle}
 
-<!-- seed -->
-Move items from the turtle's inventory into the equipped item.
+Moves items from a slot of the turtle (by default the selected one) into the equipped item: at most a limit, into a slot or wherever they fit. Gives the number moved, 0 when nothing moved.
 
 ## tanks {#tanks}
 
-<!-- seed -->
-Get all "tanks" in this fluid storage.
+As on a [fluid storage](./fluid_storage.md#tanks), for the equipped item.
 
 ## getTanks {#getTanks}
 
-<!-- seed -->
-Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of tanks).
+As on a [fluid storage](./fluid_storage.md#getTanks), for the equipped item.
 
 ## getCapacity {#getCapacity}
 
-<!-- seed -->
-Get the capacity of all tanks together.
+As on a [fluid storage](./fluid_storage.md#getCapacity), for the equipped item.
 
 ## getFluidLimits {#getFluidLimits}
 
-<!-- seed -->
-Get what this storage allows for a fluid: whether fluids may go in and out at all, and how much of the fluid one transfer would move right now.
+As on a [fluid storage](./fluid_storage.md#getFluidLimits), for the equipped item.
 
 ## pushFluid {#pushFluid}
 
-<!-- seed -->
-Move a fluid from one fluid container to another connected one.
+As on a [fluid storage](./fluid_storage.md#pushFluid), for the equipped item.
 
 ## pullFluid {#pullFluid}
 
-<!-- seed -->
-Move a fluid from a connected fluid container into this one.
+As on a [fluid storage](./fluid_storage.md#pullFluid), for the equipped item.
 
 ## pump {#pump}
 
-<!-- seed -->
-Pump fluid in from the block in front of the turtle: a tank or cauldron, or a source block of the world (a whole bucket, 1000 mB, which needs room for 1000 mB).
+Pumps fluid into the tank from the block in front: from a block that holds fluid (a tank, a cauldron), or a source block of the world as a whole bucket (1000 millibuckets, which needs that much room). At most a limit. Gives the amount pumped, 0 when there was nothing to pump. Fails with `ERR_TURTLE_NO_SPACE` or `ERR_TURTLE_PROTECTED`.
 
 ## pumpUp {#pumpUp}
 
-<!-- seed -->
-Pump fluid in from the block above the turtle.
+Pumps from the block above, as `pump` does.
 
 ## pumpDown {#pumpDown}
 
-<!-- seed -->
-Pump fluid in from the block below the turtle.
+Pumps from the block below, as `pump` does.
 
 ## pour {#pour}
 
-<!-- seed -->
-Pour fluid out into the block in front of the turtle: into a tank or cauldron, or as a source block into the world (a whole bucket, 1000 mB, following the rules of a bucket: it waterlogs, and water evaporates in the Nether).
+Pours fluid from the tank into the block in front: into a block that holds fluid, or as a source block into the world (a whole bucket, following a bucket's rules: it waterlogs, and water evaporates in the Nether). At most a limit. Gives the amount poured, 0 when the tank is empty or holds less than a bucket for the world. Fails with `ERR_TURTLE_NO_SPACE`, `ERR_TURTLE_PROTECTED` or `ERR_TURTLE_OBSTRUCTED`.
 
 ## pourUp {#pourUp}
 
-<!-- seed -->
-Pour fluid out into the block above the turtle.
+Pours into the block above, as `pour` does.
 
 ## pourDown {#pourDown}
 
-<!-- seed -->
-Pour fluid out into the block below the turtle.
+Pours into the block below, as `pour` does.
 
 ## fill {#fill}
 
-<!-- seed -->
-Fill an item in the turtle's inventory from this tank: an empty bucket becomes a water bucket, an item tank takes what fits.
+Fills a fluid container in a slot of the turtle (by default the selected one) from the tank: an empty bucket becomes a full one (one of a stack), a tank item takes what fits. Gives the amount moved, 0 when the tank or the slot is empty. Fails when the slot holds no fluid container or the item has no room.
 
 ## drain {#drain}
 
-<!-- seed -->
-Drain an item in the turtle's inventory into this tank: a water bucket becomes an empty bucket.
+Empties a fluid container in a slot of the turtle into the tank: a full bucket becomes an empty one. Gives the amount moved, 0 when the item or the slot is empty. Fails when the slot holds no fluid container or the tank has no room.
 
 ## refuel {#refuel}
 
-<!-- seed -->
-Burn fluid from this tank as the turtle's fuel.
+Burns fluid from the tank as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
 
 ## getEnergy {#getEnergy}
 
-<!-- seed -->
-Get the energy of this block.
+As on an [energy storage](./energy_storage.md#getEnergy), for the equipped item.
 
 ## getEnergyCapacity {#getEnergyCapacity}
 
-<!-- seed -->
-Get the maximum amount of energy this block can store.
+As on an [energy storage](./energy_storage.md#getEnergyCapacity), for the equipped item.
 
 ## getEnergyLimits {#getEnergyLimits}
 
-<!-- seed -->
-Get what this storage allows: whether energy may go in and out at all, and how much one transfer would move right now (as far as the free space and the stored energy allow).
+As on an [energy storage](./energy_storage.md#getEnergyLimits), for the equipped item.
 
 ## pushEnergy {#pushEnergy}
 
-<!-- seed -->
-Move energy from this storage to another connected one.
+As on an [energy storage](./energy_storage.md#pushEnergy), for the equipped item.
 
 ## pullEnergy {#pullEnergy}
 
-<!-- seed -->
-Move energy from another connected storage into this one.
+As on an [energy storage](./energy_storage.md#pullEnergy), for the equipped item.
 
 ## pushEnergyToTurtle {#pushEnergyToTurtle}
 
-<!-- seed -->
-Charge the turtle from the equipped item.
+Charges the turtle from the equipped item, at most a limit (by default as much as the turtle has room for). Gives the energy moved, 0 when the item is empty or the turtle full.
 
 ## pullEnergyFromTurtle {#pullEnergyFromTurtle}
 
-<!-- seed -->
-Charge the equipped item from the turtle's energy.
+Charges the equipped item from the turtle's energy, at most a limit (by default as much as the item has room for). Gives the energy moved, 0 when the item is full or the turtle empty.

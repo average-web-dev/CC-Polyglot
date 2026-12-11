@@ -23,5 +23,6 @@ Two readings at different places, with positions from GPS, give the position of 
 
 ## getTarget {#getTarget}
 
-<!-- seed -->
-Where the compass points, as a direction of length 1 (never a position or a distance).
+Where the needle points, as a direction of length 1 (never a position or a distance), or nothing where the needle
+would spin: no spawn point in this dimension, the target in another dimension, the lodestone destroyed, no death point,
+or standing on the target.
