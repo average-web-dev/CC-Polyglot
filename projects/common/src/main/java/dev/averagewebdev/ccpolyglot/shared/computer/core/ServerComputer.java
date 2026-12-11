@@ -334,11 +334,11 @@ public class ServerComputer implements ComputerEnvironment {
         if (components.get(ComputerComponents.TURTLE) instanceof ITurtleAccess turtle) {
             var turtleSide = side == ComputerSide.LEFT ? TurtleSide.LEFT : side == ComputerSide.RIGHT ? TurtleSide.RIGHT : null;
             if (turtleSide != null && turtle.getPeripheral(turtleSide) == peripheral) {
-                return ids.upgradeId(turtle.getUpgradeData(turtleSide), type, data -> turtle.setUpgradeData(turtleSide, data));
+                return ids.upgradeId(turtle.getUpgradeData(turtleSide), peripheral, data -> turtle.setUpgradeData(turtleSide, data));
             }
         }
         if (components.get(ComputerComponents.POCKET) instanceof IPocketAccess pocket && side == ComputerSide.BACK) {
-            return ids.upgradeId(pocket.getUpgradeData(), type, pocket::setUpgradeData);
+            return ids.upgradeId(pocket.getUpgradeData(), peripheral, pocket::setUpgradeData);
         }
 
         // A device whose target is this computer's own block is part of the computer, not a block of its own.

@@ -22,7 +22,10 @@ function findBox(): Box | undefined {
 
 let box = findBox()!;
 test.assert(box !== undefined, 'a turtle_equipment device with an inventory');
-test.eq('turtle_equipment', box.types[0]);
+// The device's type is the item's id, and its id is named after it; the carrier and what the item holds are further types.
+test.eq('minecraft:white_shulker_box', box.types[0]);
+test.assert(box.types.includes('turtle_equipment'), `types: ${box.types.join(', ')}`);
+test.assert(box.id.startsWith('minecraft:white_shulker_box_'), `id: ${box.id}`);
 test.eq(27, box.size());
 test.eq(0, box.list().size, 'empty at first');
 

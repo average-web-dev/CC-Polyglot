@@ -18,6 +18,7 @@ turtle.select(1);
 test.eq(true, turtle.equipLeft(), 'equip the multi-tank');
 let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage')) as Tank[];
 test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
+test.eq('cc_polyglot:multi_tank', tank.types[0], 'the device type is the item id');
 test.eq(8000, tank.getCapacity());
 test.eq('', fluids(tank), 'empty at first');
 
