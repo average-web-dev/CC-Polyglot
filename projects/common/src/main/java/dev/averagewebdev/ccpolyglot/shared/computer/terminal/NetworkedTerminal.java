@@ -19,10 +19,12 @@ public class NetworkedTerminal extends Terminal {
     }
 
     synchronized TerminalState write() {
-        var contents = new byte[width * height * 2 + Palette.PALETTE_SIZE * 3];
+        // While pixels are shown the text is not drawn: it is left out, and sent whole once the text is shown again.
+        var withText = pixels == null;
+        var contents = new byte[(withText ? width * height * 2 : 0) + Palette.PALETTE_SIZE * 3];
         var idx = 0;
 
-        for (var y = 0; y < height; y++) {
+        for (var y = 0; withText && y < height; y++) {
             var text = this.text[y];
             var textColour = this.textColour[y];
             var backColour = backgroundColour[y];
@@ -57,7 +59,7 @@ public class NetworkedTerminal extends Terminal {
 
         var contents = state.contents;
         var idx = 0;
-        for (var y = 0; y < height; y++) {
+        for (var y = 0; state.pixels == null && y < height; y++) {
             var text = this.text[y];
             var textColour = this.textColour[y];
             var backColour = backgroundColour[y];

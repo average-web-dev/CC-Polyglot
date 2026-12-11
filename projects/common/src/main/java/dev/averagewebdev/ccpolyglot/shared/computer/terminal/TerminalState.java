@@ -31,6 +31,7 @@ public class TerminalState {
     final boolean mouseMotion;
     final int cursorBgColour;
     final int cursorFgColour;
+    /** Each cell's character and colours, unless {@link #pixels} are shown (#57), then the palette. */
     final byte[] contents;
     /** The pixels shown instead of the text (#91), packed and compressed by {@link PixelCodec}, or {@code null}. */
     final byte @Nullable [] pixels;
