@@ -157,6 +157,6 @@ val checkParity by tasks.registering(NpxExecToDir::class) {
 }
 
 tasks.assemble { dependsOn(buildDocs) }
-tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs) }
+tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs, checkParity) }
 // CI runs `test`, not `check`.
-tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs) }
+tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs, checkParity) }

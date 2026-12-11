@@ -10,7 +10,8 @@
 // Mapping rules from the TS model to Lua's:
 // - a `x/async` module of Lua is `x`'s async form (`x/promises` in JS), so it adds no members of its own;
 // - a class's constructor `new C` is `C.new` in Lua: Lua's member `C.new` is TS's member `C`;
-// - a property is a field (both are members with the same id).
+// - a property is a field (both are members with the same id);
+// - a method of a data shape (`isFile()` of `FsStats` in TS) is the member `isFile` (`stats:isFile()` in Lua).
 // Positions and indices (+1 in Lua) are not compared yet (`@Index`, #109).
 //
 // The data shapes and objects of the models (`FsStats`, `HttpResponseHandle`) are compared by name across modules,
@@ -54,7 +55,9 @@ function split(model, mapModule = (id) => id, mapMember = (id) => id) {
             }
             const type = types.get(owner) ?? { module: target, members: new Set() };
             if (name !== owner) type.members.add(name.slice(owner.length + 1));
-            for (const form of member.forms) for (const field of form.fields ?? []) type.members.add(field.name);
+            for (const form of member.forms) {
+                for (const field of form.fields ?? []) type.members.add(field.name.replace(/\(\)$/, ''));
+            }
             types.set(owner, type);
         }
         modules.set(target, members);

@@ -116,6 +116,10 @@ compiled by the same pipeline. Write new ones in TS, not JS:
   `:common:transpileTestModTypeScript` → `common/build/generated/testModJs/computer`, which the gametest runs copy
   onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks
   depend on the transpile task). `types/test.d.ts` declares the `test` global that `startup.ts` defines.
+- The Lua ROM libraries (20.L) have twins of the library tests in Lua: `projects/core/src/test/lua/stdio/<module>.lua`,
+  on the test classpath as `lua-fixtures/stdio/…`. `StdioLuaLibraryTest` mounts each as `/test.lua` next to
+  `/prelude.lua` (`eq`, `ok`, `throws`) and runs it as a child of a JS `/test.js` (`spawnSync`); the test fails when
+  it ends with a code other than 0, with what it wrote.
 - JS snippets embedded in Java/Kotlin engine tests stay inline. A snippet that uses a top-level `await` needs
   `export {};` to be an ES module.
 
