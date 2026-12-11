@@ -5,8 +5,8 @@ Energy: 4200 / 20000 (21 %)
 Moves: 42 (100 each)
 ```
 
-The energy is in FE, as `turtle.getEnergy()` reports it. When the server lets turtles move for free (`turtlesNeedFuel`
-off), the second line says that moving needs no energy.
+The energy is in FE, as `turtle.getEnergy()` reports it. When the server lets turtles move for free (`need_fuel` off),
+the second line says that moving needs no energy; the turtle still uses its energy for everything else.
 
 With `--json` it prints one line for scripts:
 

@@ -1169,7 +1169,7 @@ class Turtle_Test {
             val turtle = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             assertEquals(1, turtle.computerID)
             assertEquals("turtle_test.move_preserves_state", turtle.label)
-            assertEquals(79 * Config.turtleEnergyPerMovement, turtle.access.energyLevel)
+            assertEquals(48000 - Config.turtleEnergyPerMovement, turtle.access.energyLevel, "One move from the 48,000 FE it started with")
 
             helper.assertEntityNotPresent(EntityType.ITEM)
         }
@@ -1511,6 +1511,9 @@ class Turtle_Test {
         val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
         advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
         assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
+
+        normal.set(ModRegistry.DataComponents.FUEL.get(), Config.turtleEnergieLimit + 1000)
+        assertEquals(listOf(Config.turtleEnergieLimit, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Capped to the capacity")
     }
 
     /**
@@ -1812,6 +1815,23 @@ class Turtle_Test {
     }
 
     /**
+     * A new turtle starts with the server's default charge and discharge rates on every side. In a batch of its own,
+     * as the options apply to every turtle placed meanwhile.
+     */
+    @GameTest(template = "default", batch = "turtle_energy_default_rates")
+    fun Energy_default_rates(helper: GameTestHelper) = helper.immediate {
+        helper.overrideConfig(Config::turtleDefaultChargeRate, 0)
+        helper.overrideConfig(Config::turtleDefaultDischargeRate, 300)
+        val pos = BlockPos(1, 1, 1)
+        helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
+        val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+        for (side in ComputerSide.entries) {
+            assertEquals(0, turtle.getChargeRate(side), "Charge rate on $side")
+            assertEquals(300, turtle.getDischargeRate(side), "Discharge rate on $side")
+        }
+    }
+
+    /**
      * `turtle.transferEnergy` is capped by [Config.turtleMaxDischargeRate].
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
@@ -1858,8 +1878,9 @@ class Turtle_Test {
     }
 
     /**
-     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, and what
-     * leaves a turtle is taken from its energy, so a turtle is no source of free energy. In a batch of its own, as the
+     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, what
+     * leaves a turtle is taken from its energy, so a turtle is no source of free energy, and consumeEnergy charges as
+     * always. In a batch of its own, as the
      * option applies to every turtle.
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
@@ -1885,6 +1906,19 @@ class Turtle_Test {
         thenOnComputer {
             turtle.up().awaitValue().assertResult(true, message = "Turtle moved up")
             assertEquals(950, turtle.energy, "Moving is free")
+        }
+        thenExecute {
+            // What an addon upgrade charges through consumeEnergy is paid; only moving is free.
+            val turtle = helper.getBlockEntity(BlockPos(2, 3, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            assertTrue(turtle.consumeEnergy(200), "consumeEnergy takes energy")
+            assertEquals(750, turtle.energyLevel)
+            assertFalse(turtle.consumeEnergy(1000), "Not more than the turtle holds")
+            assertEquals(750, turtle.energyLevel, "Nothing taken")
+            turtle.energyLevel = 0
+        }
+        thenOnComputer {
+            turtle.down().awaitValue().assertResult(true, message = "Turtle moved down without any energy")
+            assertEquals(0, turtle.energy)
         }
     }
 

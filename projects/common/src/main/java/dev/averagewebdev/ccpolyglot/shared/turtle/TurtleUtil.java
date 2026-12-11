@@ -64,22 +64,4 @@ public class TurtleUtil {
         var direction = turtle.isRemoved() ? null : turtle.getDirection().getOpposite();
         DropConsumer.clearAndDrop(turtle.getLevel(), turtle.getPosition(), direction);
     }
-
-    /**
-     * Take stored energy out of a turtle for something that leaves it (a transfer, a tool's charge). Unlike
-     * {@link ITurtleAccess#consumeEnergy(int)}, this drains the energy also when the turtle does not
-     * {@linkplain ITurtleAccess#isEnergyNeeded() need fuel}: only movement is free then, and energy which leaves the
-     * turtle must have been in it.
-     *
-     * @param turtle The turtle.
-     * @param amount The energy to take.
-     * @return Whether the turtle had that much, which was then taken; else nothing is taken.
-     */
-    public static boolean withdrawEnergy(ITurtleAccess turtle, int amount) {
-        if (amount <= 0) return true;
-        var level = turtle.getEnergyLevel();
-        if (level < amount) return false;
-        turtle.setEnergyLevel(level - amount);
-        return true;
-    }
 }

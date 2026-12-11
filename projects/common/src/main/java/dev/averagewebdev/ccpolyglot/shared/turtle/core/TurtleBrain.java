@@ -31,7 +31,6 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
@@ -99,8 +98,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     private int fuelLevel = 0;
     // Per-(turtle-relative-)side Forge Energy I/O rates in FE/t; 0 disables that direction on that side.
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
-    private final int[] chargeRate = newRates(Integer.MAX_VALUE);
-    private final int[] dischargeRate = newRates(0);
+    private final int[] chargeRate = newRates(Config.turtleDefaultChargeRate);
+    private final int[] dischargeRate = newRates(Config.turtleDefaultDischargeRate);
     private int colourHex = -1;
     private @Nullable Holder<TurtleOverlay> overlay = null;
 
@@ -177,8 +176,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         // Read fields
         colourHex = nbt.contains(NBT_COLOUR) ? nbt.getInt(NBT_COLOUR) : -1;
         fuelLevel = nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0;
-        readRates(nbt, NBT_CHARGE_RATES, chargeRate, Integer.MAX_VALUE);
-        readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, 0);
+        readRates(nbt, NBT_CHARGE_RATES, chargeRate, Config.turtleDefaultChargeRate);
+        readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, Config.turtleDefaultDischargeRate);
         overlay = nbt.contains(NBT_OVERLAY) ? NBTUtil.decodeFrom(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY) : null;
 
         // Read upgrades
@@ -418,8 +417,6 @@ public class TurtleBrain implements TurtleAccessInternal {
     public boolean consumeEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
 
-        if (!isEnergyNeeded()) return true;
-
         var consumption = Math.max(fuel, 0);
         if (getEnergyLevel() >= consumption) {
             setEnergyLevel(getEnergyLevel() - consumption);
@@ -470,7 +467,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             var handle = PlatformHelper.get().getEnergyStorage(world, pos.relative(dir), dir.getOpposite());
             if (handle == null) continue;
             var moved = handle.receiveEnergy(available, false);
-            if (moved > 0) TurtleUtil.withdrawEnergy(this, Math.min(moved, available));
+            if (moved > 0) consumeEnergy(Math.min(moved, available));
         }
     }
 

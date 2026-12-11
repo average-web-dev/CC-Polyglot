@@ -57,7 +57,9 @@ public class TurtleItem extends BlockItem {
         super.appendHoverText(stack, context, tooltip, flag);
         var energy = stack.get(ModRegistry.DataComponents.FUEL.get());
         if (energy != null) {
-            tooltip.add(Component.translatable(ENERGY_TOOLTIP, energy, getEnergyCapacity()).withStyle(ChatFormatting.GRAY));
+            // An item from before a lower capacity holds more; the turtle is capped to its capacity once placed.
+            var capacity = getEnergyCapacity();
+            tooltip.add(Component.translatable(ENERGY_TOOLTIP, Math.min(energy, capacity), capacity).withStyle(ChatFormatting.GRAY));
         }
     }
 

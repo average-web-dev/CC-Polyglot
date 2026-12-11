@@ -592,7 +592,7 @@ Java declares the kind (`TurtleCommandResult.nothing` / `failure(code, message)`
 | `compareTo` | `slot` | `boolean` |
 | `transferTo` | `slot, count?` | the number of items moved, `0` for an empty slot; throws `NO_SPACE` |
 | `refuel` | `count?` | `true`; throws `NOT_FUEL` (an empty slot, items that do not burn; `refuel(0)` only checks). Burns as a furnace does (#99): the burn time asked per item (NeoForge: for smelting), an item's remainder back into its slot (a reusable fuel stays), stops once full |
-| `getFuelLevel` / `getFuelLimit` | – | `number \| "unlimited"` |
+| `getFuelLevel` / `getFuelLimit` | – | removed: `getEnergy` / `getEnergyCapacity`, always a `number` (never `"unlimited"`) |
 | `equipLeft` / `equipRight` | – | `true`; throws `UPGRADE` |
 | `getEquippedLeft` / `getEquippedRight` | – | `ItemDetail \| null` (`damage` / `maxDamage`: tools wear out when the server's `turtle.tool_durability` says so (default `when_enchanted`: only enchanted tools), #80 / #81; Mending repairs with the experience of digging / attacking; a broken tool is removed and queues `turtle_tool_broken(side, item)`) |
 | `getEnergy` / `getEnergyCapacity` / `isEnergyNeeded` / `getEnergyPerMovement` | – | `number` / `boolean` (FE / Tech Reborn Energy) |
