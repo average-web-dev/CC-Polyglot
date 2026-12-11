@@ -62,6 +62,18 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     protected abstract @Nullable ItemContainer getContainer(IPeripheral peripheral);
 
     /**
+     * Whether a device is this inventory itself, whose own container must then be used for both ends of a move: two
+     * containers over one inventory that each write back a copy would lose what was moved.
+     *
+     * @param inventory The inventory.
+     * @param peripheral The other device of a move.
+     * @return Whether they are the same and need one container.
+     */
+    protected boolean isSelf(T inventory, IPeripheral peripheral) {
+        return false;
+    }
+
+    /**
      * Get the size of this inventory.
      *
      * @param inventory The current inventory.
@@ -199,10 +211,11 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var location = computer.getAvailablePeripheral(toName);
         if (location == null) throw new ScriptException("Target '" + toName + "' does not exist");
 
-        var to = getContainer(location);
+        var fromContainer = getContainer(from);
+        var to = isSelf(from, location) ? fromContainer : getContainer(location);
         if (to == null) throw new ScriptException("Target '" + toName + "' is not an inventory");
 
-        return move(getContainer(from), fromSlot, to, toSlot, limit, 1, 3);
+        return move(fromContainer, fromSlot, to, toSlot, limit, 1, 3);
     }
 
     /**
@@ -235,10 +248,11 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var location = computer.getAvailablePeripheral(fromName);
         if (location == null) throw new ScriptException("Source '" + fromName + "' does not exist");
 
-        var from = getContainer(location);
+        var toContainer = getContainer(to);
+        var from = isSelf(to, location) ? toContainer : getContainer(location);
         if (from == null) throw new ScriptException("Source '" + fromName + "' is not an inventory");
 
-        return move(from, fromSlot, getContainer(to), toSlot, limit, 1, 3);
+        return move(from, fromSlot, toContainer, toSlot, limit, 1, 3);
     }
 
     /**

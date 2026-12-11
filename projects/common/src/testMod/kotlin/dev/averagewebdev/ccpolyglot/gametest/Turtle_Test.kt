@@ -1604,6 +1604,22 @@ class Turtle_Test {
     }
 
     /**
+     * Equipped items moving things into themselves keep them (#124): the box's items, the tank's fluid and the
+     * battery's energy, also in the item that is saved.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Equipment_moves_into_itself(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val box = turtle.inventory.getItem(5).get(DataComponents.CONTAINER)
+            assertEquals(32, box?.nonEmptyItems()?.sumOf { it.count } ?: 0, "The unequipped box still holds the dirt")
+            val tank = turtle.getUpgradeHandle(TurtleSide.RIGHT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            assertEquals(1000, tank?.amount() ?: 0, "The tank still holds the lava")
+        }
+    }
+
+    /**
      * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
      */
     @GameTest(template = "default")
