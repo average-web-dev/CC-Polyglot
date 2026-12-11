@@ -726,7 +726,7 @@ class GraalJSProcessTest {
 
     @Test
     void a_lua_process_is_killed_and_reports_its_code() throws Exception {
-        mount.addFile("ok.lua", "require('probe').record('lua ' .. table.concat(arg, ' ')) return 3");
+        mount.addFile("ok.lua", "require('probe').record('lua ' .. table.concat(arg, ' ')) process.exitCode = 3");
         mount.addFile("spin.lua", "require('probe').record('spinning') while true do end");
         boot(SPAWN + """
             const ok = kernel.spawn({ program: '/ok.lua', argv: ['bash', '/ok.lua', 'a', 'b'] });

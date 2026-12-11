@@ -2,8 +2,9 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
-kernel.catchSignal(os.getpid(), "SIGTERM", true)
+process.on("SIGTERM", function()
+    print("caught")
+    process.exit(5)
+end)
+keepAlive()
 print("ready")
-repeat local _, name = os.pullEvent("signal") until name == "SIGTERM"
-print("caught")
-os.exit(5)

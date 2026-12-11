@@ -2,6 +2,9 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
+require("internal/events").on("alarm", function(id)
+    reply(id)
+    process.exit(0)
+end)
+keepAlive()
 print("listening")
-local _, id = os.pullEvent("alarm")
-reply(id)

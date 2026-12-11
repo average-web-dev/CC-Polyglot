@@ -4,7 +4,4 @@
 
 print("ready")
 receive()
-while true do
-    print("more")
-    os.sleep(0.01)
-end
+setInterval(function() print("more") end, 10)

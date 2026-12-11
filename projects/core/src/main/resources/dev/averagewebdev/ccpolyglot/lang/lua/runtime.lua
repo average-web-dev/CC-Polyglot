@@ -2,22 +2,26 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- The runtime of one Lua process (Phase 20): what a script sees before the CraftOS environment (20.2) is built on
--- top. Called once with the host's functions, which stay local to this chunk, as do the built-ins it relies on (a
--- script that patches them changes only its own view).
+-- The runtime of one Lua process (Phase 20.L): the loop's entry points, tasks (`internal/async`, after Neovim's
+-- vim.async), events, timers, `process`, `require`, and Lua's standard library over the process's streams. Called
+-- once with the host's functions, which stay local to this chunk, as do the built-ins it relies on (a script that
+-- patches them changes only its own view). It returns the entry points the guest calls (LuaGuest).
 local host = ...
-local write, exit, native = host.write, host.exit, host.native
-local select, tostring, type, error, pcall = select, tostring, type, error, pcall
-local concat, pack, unpack = table.concat, table.pack, table.unpack
-local yield, create, resume, status = coroutine.yield, coroutine.create, coroutine.resume, coroutine.status
-local ceil, max, floor = math.ceil, math.max, math.floor
-local rep = string.rep
+local write = host.write
+local select, tostring, tonumber, type, error, pcall = select, tostring, tonumber, type, error, pcall
+local setmetatable, getmetatable, rawequal, ipairs, pairs = setmetatable, getmetatable, rawequal, ipairs, pairs
+local concat, pack, unpack, remove = table.concat, table.pack, table.unpack, table.remove
+local create, resume, yield, status, running = coroutine.create, coroutine.resume, coroutine.yield, coroutine.status,
+    coroutine.running
+local ceil, max, min, floor = math.ceil, math.max, math.min, math.floor
+local rep, sub, find, match = string.rep, string.sub, string.find, string.match
+local traceback, getinfo = debug.traceback, debug.getinfo
 
-local function joined(...)
+local function joined(separator, ...)
     local n = select("#", ...)
     local parts = {}
     for i = 1, n do parts[i] = tostring((select(i, ...))) end
-    return concat(parts, "\t")
+    return concat(parts, separator)
 end
 
 local function expect(index, value, wanted, name)
@@ -27,70 +31,851 @@ local function expect(index, value, wanted, name)
     end
 end
 
+--- An error object of the runtime: `name: message` as text, with a `code` (Q26).
+local errorMeta = { __tostring = function(e) return e.name .. ": " .. e.message end }
+local function makeError(name, code, message)
+    return setmetatable({ name = name, code = code, message = message }, errorMeta)
+end
+
+--- The text of an error value, for a report.
+local function describe(e)
+    if type(e) == "string" or type(e) == "number" then return tostring(e) end
+    if e == nil then return "nil" end
+    local ok, text = pcall(tostring, e)
+    if ok and type(text) == "string" and not find(text, "^table: ") then return text end
+    return "(error object is a " .. type(e) .. " value)"
+end
+
+--- An uncaught error: the process ends with 1, the error's text on its stderr.
+local function uncaught(e)
+    host.uncaught(describe(e))
+end
+
+-- ── Tasks (internal/async, Q22 / Q23) ─────────────────────────────────────────────────
+-- Every entry point of the loop (the main chunk, a listener, a timer callback, a settled operation) runs as a
+-- top-level task: a coroutine that yields only to wait (`await`). A task resumed by a callback goes on the ready
+-- queue, which is drained before the entry point returns, as JS drains its microtasks.
+
+local Task = {}
+Task.__index = Task
+
+local SUSPEND = {}
+local CLOSED = makeError("TaskClosedError", "ERR_TASK_CLOSED", "the task was closed")
+
+local current = nil
+local ready, readyFirst, readyLast = {}, 1, 0
+local draining = false
+--- Top-level tasks that failed with nobody waiting for them: reported once the ready queue is empty.
+local unhandled = {}
+
+local function newTask(name, fn, args, parent)
+    local task = setmetatable({
+        name = name, _args = args, _parent = parent, _children = {}, _childCount = 0, _status = "pending",
+        _observers = {}, _observed = false,
+    }, Task)
+    task._co = create(function(...) return fn(...) end)
+    if parent then
+        parent._children[task] = true
+        parent._childCount = parent._childCount + 1
+    end
+    return task
+end
+
+local function schedule(task, args)
+    readyLast = readyLast + 1
+    ready[readyLast] = { task, args }
+end
+
+local bodyDone
+
+--- Run a task until it waits or its body ends.
+local function step(task, args)
+    if task._status == "completed" or task._bodyDone then return end
+    local previous = current
+    current = task
+    task._status = "running"
+    local result = pack(resume(task._co, unpack(args, 1, args.n)))
+    current = previous
+    if status(task._co) == "dead" then
+        if result[1] then bodyDone(task, true, pack(unpack(result, 2, result.n))) else bodyDone(task, false, result[2]) end
+    elseif rawequal(result[2], SUSPEND) then
+        task._status = "suspended"
+    else
+        bodyDone(task, false, makeError("Error", "ERR_TASK_YIELD", "coroutine.yield in a task: wait with async.await"))
+    end
+end
+
+local function drain()
+    if draining then return end
+    draining = true
+    while readyFirst <= readyLast do
+        local item = ready[readyFirst]
+        ready[readyFirst] = nil
+        readyFirst = readyFirst + 1
+        step(item[1], item[2])
+    end
+    ready, readyFirst, readyLast = {}, 1, 0
+    draining = false
+    if #unhandled > 0 then
+        local failed = unhandled
+        unhandled = {}
+        for _, task in ipairs(failed) do
+            if not task._observed then uncaught(task._value) end
+        end
+    end
+end
+
+--- Wait until `wake` is called with this wait's token: what it wakes the task with, or its error raised.
+local function suspend(task, token, closer)
+    task._waitToken, task._waitClose = token, closer
+    local how, value = yield(SUSPEND)
+    task._waitClose = nil
+    if how == "raise" then error(value, 0) end
+    return value
+end
+
+local function wake(task, token, how, value)
+    if token == nil or task._waitToken ~= token then return end
+    task._waitToken = nil
+    schedule(task, pack(how, value))
+end
+
+local closeTask
+
+local function closeWait(task)
+    local closer = task._waitClose
+    task._waitClose = nil
+    if closer ~= nil then pcall(closer.close, closer) end
+end
+
+local function isClosed(value)
+    return rawequal(value, CLOSED)
+end
+
+--- A child failed with nobody waiting for it: its parent fails with its error, the other children are closed.
+local function failChild(parent, err)
+    if parent._status == "completed" then return end
+    for child in pairs(parent._children) do closeTask(child) end
+    if not parent._bodyDone then
+        if parent._closing == nil or isClosed(parent._closing) then parent._closing = err end
+        if parent._waitToken then
+            local token = parent._waitToken
+            closeWait(parent)
+            wake(parent, token, "raise", err)
+        end
+    elseif parent._ok or isClosed(parent._value) then
+        parent._ok, parent._value = false, err
+    end
+end
+
+local function tryComplete(task)
+    if not task._bodyDone or task._childCount > 0 or task._status == "completed" then return end
+    task._status = "completed"
+    if task._handle then
+        host.handleClose(task._handle)
+        task._handle = nil
+    end
+    local parent = task._parent
+    if parent then
+        parent._children[task] = nil
+        parent._childCount = parent._childCount - 1
+    end
+    local observers = task._observers
+    task._observers = nil
+    if #observers > 0 then task._observed = true end
+    for _, observer in ipairs(observers) do observer(task) end
+    if not task._ok and not isClosed(task._value) and (not task._observed or task._raise) then
+        if parent then
+            failChild(parent, task._value)
+        elseif task._raise then
+            uncaught(task._value)
+        else
+            unhandled[#unhandled + 1] = task
+        end
+    end
+    if parent then tryComplete(parent) end
+end
+
+bodyDone = function(task, ok, value)
+    task._bodyDone = true
+    task._waitToken, task._waitClose = nil, nil
+    if task._status == "running" then task._status = "suspended" end
+    if not ok and isClosed(value) and task._closing ~= nil then value = task._closing end
+    if task._ok == nil then task._ok, task._value = ok, value end
+    if not ok then
+        for child in pairs(task._children) do closeTask(child) end
+    end
+    tryComplete(task)
+end
+
+closeTask = function(task, reason)
+    if task._status == "completed" or task._closing ~= nil then return end
+    task._closing = reason or CLOSED
+    for child in pairs(task._children) do closeTask(child) end
+    if task._status == "pending" then
+        bodyDone(task, false, task._closing)
+    elseif task._waitToken then
+        local token = task._waitToken
+        closeWait(task)
+        wake(task, token, "raise", task._closing)
+    end
+end
+
+local function needTask(name)
+    local task = current
+    if task == nil or running() ~= task._co then
+        error("async." .. name .. " must be called from a task's own coroutine (in async.run)", 3)
+    end
+    if task._closing ~= nil then error(task._closing, 0) end
+    return task
+end
+
+local function results(task)
+    if task._ok then return unpack(task._value, 1, task._value.n) end
+    error(task._value, 0)
+end
+
+local function observe(task, fn)
+    task._observed = true
+    if task._status == "completed" then fn(task) else task._observers[#task._observers + 1] = fn end
+end
+
+local function awaitTask(other)
+    local task = needTask("await")
+    if other == task then error("a task cannot await itself", 3) end
+    if other._status ~= "completed" then
+        local token = {}
+        observe(other, function() wake(task, token, "done") end)
+        suspend(task, token, nil)
+    end
+    other._observed = true
+    return results(other)
+end
+
+--- Call fn with a callback inserted as argument argc (the arguments from argc on move up one) and wait until it is
+--- called: what it was called with.
+local function awaitCallback(argc, fn, ...)
+    local task = needTask("await")
+    local given = pack(...)
+    local token, calling, early = {}, true, nil
+    local args = { n = max(given.n + 1, argc) }
+    for i = 1, given.n do args[i < argc and i or i + 1] = given[i] end
+    args[argc] = function(...)
+        if calling then
+            if early == nil then early = pack(...) end
+            return
+        end
+        wake(task, token, "done", pack(...))
+    end
+    local closer = fn(unpack(args, 1, args.n))
+    calling = false
+    if early ~= nil then return unpack(early, 1, early.n) end
+    if type(closer) ~= "table" or type(closer.close) ~= "function" then closer = nil end
+    local values = suspend(task, token, closer)
+    return unpack(values, 1, values.n)
+end
+
+local function await(target, ...)
+    if getmetatable(target) == Task then return awaitTask(target) end
+    if type(target) == "number" then
+        expect(2, (...), "function", "await")
+        return awaitCallback(target, ...)
+    end
+    if type(target) == "function" then return awaitCallback(select("#", ...) + 1, target, ...) end
+    error("bad argument #1 to 'await' (task, function or number expected, got " .. type(target) .. ")", 2)
+end
+
+--- A task of its own (no parent), started from the ready queue.
+local function spawn(name, fn, args)
+    local task = newTask(name, fn, args, nil)
+    schedule(task, args)
+    return task
+end
+
+local function run(name, fn, ...)
+    local args
+    if type(name) == "function" then
+        args = pack(fn, ...)
+        fn, name = name, nil
+    else
+        if name ~= nil then expect(1, name, "string", "run") end
+        expect(2, fn, "function", "run")
+        args = pack(...)
+    end
+    local task = newTask(name, fn, args, current)
+    schedule(task, args)
+    return task
+end
+
+--- Run fn as a top-level task now (an entry point of the loop), then the tasks it made ready.
+local function entry(name, fn, ...)
+    local task = newTask(name, fn, pack(...), nil)
+    step(task, task._args)
+    drain()
+    return task
+end
+
+function Task:onComplete(fn)
+    expect(1, fn, "function", "onComplete")
+    observe(self, function(task)
+        local ok, err
+        if task._ok then
+            ok, err = pcall(fn, nil, unpack(task._value, 1, task._value.n))
+        else
+            ok, err = pcall(fn, task._value)
+        end
+        if not ok then uncaught(err) end
+    end)
+    return self
+end
+
+function Task:detach()
+    local parent = self._parent
+    if parent then
+        self._parent = nil
+        parent._children[self] = nil
+        parent._childCount = parent._childCount - 1
+        tryComplete(parent)
+    end
+    return self
+end
+
+function Task:close(fn)
+    closeTask(self)
+    if fn ~= nil then self:onComplete(fn) end
+    return self
+end
+
+function Task:completed() return self._status == "completed" end
+function Task:status() return self._status end
+function Task:isClosing() return self._closing ~= nil end
+function Task:traceback(message) return traceback(self._co, message) end
+function Task:raiseOnError()
+    self._raise = true
+    return self
+end
+
+-- ── Timers and immediates (internal/loop) ────────────────────────────────────────────────
+
+local timers = {}
+local immediates = {}
+--- What an operation started by loop.call calls once it settles.
+local operations = {}
+--- What a keep-alive handle asks to be done when its process ends before it was closed.
+local ownerDead = {}
+
+local function runOwnerDead()
+    local pending = ownerDead
+    ownerDead = {}
+    for _, fn in pairs(pending) do
+        local ok, err = pcall(fn)
+        if not ok then write(2, describe(err) .. "\n") end
+    end
+end
+
+local MS_PER_TICK = 50
+
+local function ticksOf(ms)
+    local delay = tonumber(ms)
+    if delay == nil or delay ~= delay or delay <= 0 then return 1 end
+    return max(1, min(2147483647, ceil(delay / MS_PER_TICK)))
+end
+
+local function setImmediateCallback(fn, args)
+    expect(1, fn, "function", "setImmediate")
+    local id = host.immediate()
+    immediates[id] = { fn = fn, args = args }
+    return id
+end
+
+local function clearImmediateCallback(id)
+    if immediates[id] ~= nil then
+        immediates[id] = nil
+        host.clearImmediate(id)
+    end
+end
+
+local loop = {
+    schedule = function(fn, ticks, repeating, ref, reuse)
+        expect(1, fn, "function", "schedule")
+        local id = host.timerStart(max(1, min(2147483647, ceil(tonumber(ticks) or 1))), not not repeating, ref ~= false,
+            tonumber(reuse) or 0)
+        timers[id] = fn
+        return id
+    end,
+    cancel = function(id)
+        timers[id] = nil
+        return host.timerCancel(id)
+    end,
+    refresh = function(id) return host.timerRefresh(id) end,
+    ref = function(id, flag) host.timerRef(id, not not flag) end,
+    handle = function(onOwnerDead)
+        local id = host.handle()
+        if type(onOwnerDead) == "function" then ownerDead[id] = onOwnerDead end
+        return id
+    end,
+    handleRef = function(id, flag) host.handleRef(id, not not flag) end,
+    handleClose = function(id)
+        ownerDead[id] = nil
+        host.handleClose(id)
+    end,
+    immediate = function(fn, ...) return setImmediateCallback(fn, pack(...)) end,
+    clearImmediate = clearImmediateCallback,
+    --- Call a native function without blocking: `callback(nil, results…)` or `callback(err)` later, as a task.
+    call = function(callback, fn, ...)
+        expect(1, callback, "function", "call")
+        local result = pack(host.callAsync(fn, ...))
+        if result[1] then
+            setImmediateCallback(callback, pack(nil, unpack(result, 2, result.n)))
+        else
+            operations[result[2]] = callback
+        end
+    end,
+}
+
+local function sleep(ms)
+    awaitCallback(1, function(callback)
+        local id = loop.schedule(callback, ticksOf(ms), false, true, 0)
+        return { close = function() loop.cancel(id) end }
+    end)
+end
+
+local function checkpoint()
+    awaitCallback(1, function(callback)
+        local id = setImmediateCallback(callback, pack())
+        return { close = function() clearImmediateCallback(id) end }
+    end)
+end
+
+local function timeout(ms, other)
+    local task = needTask("timeout")
+    if getmetatable(other) ~= Task then expect(2, other, "task", "timeout") end
+    if other._status ~= "completed" then
+        local token, timedOut = {}, false
+        local id = loop.schedule(function()
+            timedOut = true
+            wake(task, token, "done")
+        end, ticksOf(ms), false, true, 0)
+        observe(other, function() wake(task, token, "done") end)
+        local ok, err = pcall(suspend, task, token, nil)
+        loop.cancel(id)
+        if not ok then error(err, 0) end
+        if timedOut then
+            closeTask(other)
+            error(makeError("TimeoutError", "ERR_TIMEOUT", "timed out after " .. tostring(ms) .. " ms"), 0)
+        end
+    end
+    other._observed = true
+    return results(other)
+end
+
+--- The tasks as they complete: `index, err, results…` per task, in the order they complete.
+local function iter(tasks)
+    expect(1, tasks, "table", "iter")
+    local done, first, last = {}, 1, 0
+    local waiting, token = nil, nil
+    for i, other in ipairs(tasks) do
+        observe(other, function()
+            last = last + 1
+            done[last] = i
+            if waiting then
+                local task = waiting
+                waiting = nil
+                wake(task, token, "done")
+            end
+        end)
+    end
+    local remaining = #tasks
+    return function()
+        if remaining == 0 then return nil end
+        if first > last then
+            local task = needTask("iter")
+            token, waiting = {}, task
+            suspend(task, token, nil)
+        end
+        local index = done[first]
+        done[first] = nil
+        first = first + 1
+        remaining = remaining - 1
+        local other = tasks[index]
+        if other._ok then return index, nil, unpack(other._value, 1, other._value.n) end
+        return index, other._value
+    end
+end
+
+local Semaphore = {}
+Semaphore.__index = Semaphore
+
+function Semaphore:acquire()
+    if self.permits > 0 then
+        self.permits = self.permits - 1
+        return
+    end
+    awaitCallback(1, function(callback)
+        self._waiters[#self._waiters + 1] = callback
+        return {
+            close = function()
+                for i, waiter in ipairs(self._waiters) do
+                    if waiter == callback then
+                        remove(self._waiters, i)
+                        return
+                    end
+                end
+            end,
+        }
+    end)
+end
+
+function Semaphore:release()
+    local waiter = remove(self._waiters, 1)
+    if waiter then waiter() else self.permits = self.permits + 1 end
+end
+
+function Semaphore:with(fn, ...)
+    self:acquire()
+    local result = pack(pcall(fn, ...))
+    self:release()
+    if not result[1] then error(result[2], 0) end
+    return unpack(result, 2, result.n)
+end
+
+local asyncModule = {
+    run = run,
+    await = await,
+    pawait = function(...) return pcall(await, ...) end,
+    wrap = function(argc, fn)
+        expect(1, argc, "number", "wrap")
+        expect(2, fn, "function", "wrap")
+        return function(...) return awaitCallback(argc, fn, ...) end
+    end,
+    sleep = function(ms)
+        needTask("sleep")
+        sleep(ms)
+    end,
+    timeout = timeout,
+    iter = iter,
+    semaphore = function(n)
+        if n ~= nil then expect(1, n, "number", "semaphore") end
+        return setmetatable({ permits = n or 1, _waiters = {} }, Semaphore)
+    end,
+    checkpoint = function()
+        needTask("checkpoint")
+        checkpoint()
+    end,
+    isClosing = function() return current ~= nil and current._closing ~= nil end,
+    --- The running task, or nil.
+    current = function() return current end,
+    isTask = function(value) return getmetatable(value) == Task end,
+}
+
+-- ── Events (internal/events) ──────────────────────────────────────────────────────────
+
+local listeners = {}
+local anyListener = nil
+
+local function addListener(event, fn, once)
+    expect(2, fn, "function", once and "once" or "on")
+    event = tostring(event)
+    local list = listeners[event]
+    if list == nil then
+        list = {}
+        listeners[event] = list
+    end
+    list[#list + 1] = { fn = fn, once = once }
+    if #list == 1 then host.listen(event, true) end
+end
+
+local function removeListener(event, fn)
+    event = tostring(event)
+    local list = listeners[event]
+    if list == nil then return end
+    for i = #list, 1, -1 do
+        if list[i].fn == fn then
+            remove(list, i)
+            break
+        end
+    end
+    if #list == 0 then
+        listeners[event] = nil
+        host.listen(event, false)
+    end
+end
+
+--- Each listener runs as a top-level task of its own, now, in the order they were added.
+local function callListeners(event, args)
+    local list = listeners[event]
+    if list == nil then return false end
+    for _, item in ipairs({ unpack(list) }) do
+        if item.once then removeListener(event, item.fn) end
+        step(newTask(event, item.fn, args, nil), args)
+    end
+    return true
+end
+
+local events = {
+    on = function(event, fn) addListener(event, fn, false) end,
+    once = function(event, fn) addListener(event, fn, true) end,
+    off = function(event, fn) removeListener(event, fn) end,
+    listenerCount = function(event)
+        local list = listeners[tostring(event)]
+        return list and #list or 0
+    end,
+    emit = function(event, ...)
+        event = tostring(event)
+        if host.isNativeEvent(event) or sub(event, 1, 3) == "cc:" then
+            error(makeError("Error", "ERR_RESERVED_EVENT",
+                "Cannot emit '" .. event .. "': it is a native event, only the computer can fire it"), 2)
+        end
+        local others = host.emitOthers(event, ...)
+        local here = callListeners(event, pack(...))
+        return here or others
+    end,
+    --- Every native event, as `fn(name, …)` (CraftOS's event loop); nil stops it.
+    listenAll = function(fn)
+        if fn ~= nil then expect(1, fn, "function", "listenAll") end
+        anyListener = fn
+        host.listenAll(fn ~= nil)
+    end,
+}
+
+-- ── process ──────────────────────────────────────────────────────────────────────
+
+local info = host.info()
+local processListeners = {}
+local exiting, finalCode = false, nil
+local process
+
+local function removeProcessListener(event, fn)
+    event = tostring(event)
+    local list = processListeners[event]
+    if list == nil then return end
+    for i = #list, 1, -1 do
+        if list[i].fn == fn then
+            remove(list, i)
+            break
+        end
+    end
+    if #list == 0 then
+        processListeners[event] = nil
+        if sub(event, 1, 3) == "SIG" then host.catchSignal(event, false) end
+    end
+end
+
+local function addProcessListener(event, fn, once)
+    expect(2, fn, "function", once and "once" or "on")
+    event = tostring(event)
+    local list = processListeners[event]
+    if list == nil then
+        list = {}
+        processListeners[event] = list
+    end
+    list[#list + 1] = { fn = fn, once = once }
+    if #list == 1 and sub(event, 1, 3) == "SIG" then host.catchSignal(event, true) end
+    return process
+end
+
+local function emitProcess(event, ...)
+    local list = processListeners[event]
+    if list == nil then return false end
+    for _, item in ipairs({ unpack(list) }) do
+        if item.once then removeProcessListener(event, item.fn) end
+        item.fn(...)
+    end
+    return true
+end
+
+local function exitCode()
+    local code = tonumber(process.exitCode)
+    if code ~= nil and code == floor(code) then return code end
+    return 0
+end
+
+local function runExitListeners(code)
+    local list = processListeners.exit
+    if list == nil then return end
+    for _, item in ipairs({ unpack(list) }) do
+        local ok, err = pcall(item.fn, code)
+        if not ok then
+            write(2, describe(err) .. "\n")
+            process.exitCode = 1
+        end
+    end
+end
+
+local function runExit(code)
+    if code ~= nil then process.exitCode = code end
+    runExitListeners(exitCode())
+    local final = exitCode()
+    runOwnerDead()
+    return final
+end
+
+local function exitNow(code)
+    if code == true then code = 0 elseif code == false then code = 1 end
+    if code ~= nil then code = tonumber(code) or 1 end
+    if not exiting then
+        exiting = true
+        host.exiting()
+        finalCode = runExit(code)
+    end
+    host.exitNow(finalCode or code or exitCode())
+end
+
+local function stream(fd)
+    return {
+        fd = fd,
+        isTTY = false,
+        write = function(_, chunk)
+            write(fd, tostring(chunk))
+            return true
+        end,
+    }
+end
+
+local argv = {}
+for i, value in ipairs(info.argv) do argv[i] = value end
+local env = {}
+for key, value in pairs(info.env) do env[key] = value end
+
+process = {
+    pid = info.pid,
+    ppid = info.ppid,
+    argv = argv,
+    argv0 = argv[1] or "",
+    env = env,
+    platform = "computercraft",
+    exitCode = nil,
+    stdout = stream(1),
+    stderr = stream(2),
+    cwd = function() return info.cwd end,
+    exit = function(code) exitNow(code) end,
+    kill = function(pid, signal) return host.kill(pid, signal or "SIGTERM") end,
+    nextTick = function(fn, ...)
+        expect(1, fn, "function", "nextTick")
+        spawn("nextTick", fn, pack(...))
+    end,
+    on = function(event, fn) return addProcessListener(event, fn, false) end,
+    once = function(event, fn) return addProcessListener(event, fn, true) end,
+    off = function(event, fn)
+        removeProcessListener(event, fn)
+        return process
+    end,
+    emit = function(event, ...) return emitProcess(tostring(event), ...) end,
+    listenerCount = function(event)
+        local list = processListeners[tostring(event)]
+        return list and #list or 0
+    end,
+}
+process.addListener, process.removeListener = process.on, process.off
+_G.process = process
+
+local internalProcess = {
+    exit = function(code) exitNow(code) end,
+    --- The names of the computer's native modules.
+    natives = function() return host.natives() end,
+}
+
+-- ── Timers (globals) ──────────────────────────────────────────────────────────────
+
+local Timeout = {}
+Timeout.__index = Timeout
+
+local function newTimeout(fn, ms, args, repeating)
+    expect(1, fn, "function", repeating and "setInterval" or "setTimeout")
+    local timeout = setmetatable({ _ref = true, _repeat = repeating, _ticks = ticksOf(ms) }, Timeout)
+    timeout._fn = function() fn(unpack(args, 1, args.n)) end
+    timeout.id = loop.schedule(timeout._fn, timeout._ticks, repeating, true, 0)
+    return timeout
+end
+
+function Timeout:ref()
+    self._ref = true
+    loop.ref(self.id, true)
+    return self
+end
+
+function Timeout:unref()
+    self._ref = false
+    loop.ref(self.id, false)
+    return self
+end
+
+function Timeout:hasRef() return self._ref end
+
+function Timeout:refresh()
+    if not host.timerRefresh(self.id) then
+        self.id = loop.schedule(self._fn, self._ticks, self._repeat, self._ref, self.id)
+    end
+    return self
+end
+
+function Timeout:close()
+    loop.cancel(self.id)
+    return self
+end
+
+local function timerId(timer)
+    if type(timer) == "table" then return timer.id end
+    return tonumber(timer)
+end
+
+function setTimeout(fn, ms, ...) return newTimeout(fn, ms, pack(...), false) end
+function setInterval(fn, ms, ...) return newTimeout(fn, ms, pack(...), true) end
+function clearTimeout(timer) if timer ~= nil then loop.cancel(timerId(timer)) end end
+clearInterval = clearTimeout
+function setImmediate(fn, ...) return { id = setImmediateCallback(fn, pack(...)) } end
+function clearImmediate(immediate) if immediate ~= nil then clearImmediateCallback(timerId(immediate)) end end
+
+-- ── Output: print, io, console ─────────────────────────────────────────────────────
+
 --- Write the arguments to standard output, separated by tabs, with a newline.
 function print(...)
-    write(1, joined(...) .. "\n")
+    write(1, joined("\t", ...) .. "\n")
 end
 
---- Write the arguments to standard error, separated by tabs, with a newline.
-function printError(...)
-    write(2, joined(...) .. "\n")
-end
-
-io = {
-    --- Write strings and numbers to standard output.
-    write = function(...)
+local function writer(fd)
+    return function(...)
         for i = 1, select("#", ...) do
             local value = select(i, ...)
             local kind = type(value)
             if kind ~= "string" and kind ~= "number" then
                 error("bad argument #" .. i .. " to 'write' (string expected, got " .. kind .. ")", 2)
             end
-            write(1, tostring(value))
+            write(fd, tostring(value))
         end
-    end,
+    end
+end
+
+local function file(fd)
+    local put = writer(fd)
+    local handle = {}
+    handle.write = function(self, ...)
+        put(...)
+        return self
+    end
+    return handle
+end
+
+io = {
+    --- Write strings and numbers to standard output.
+    write = writer(1),
+    stdout = file(1),
+    stderr = file(2),
 }
 
--- ── Events (the core of 20.4) ──────────────────────────────────────────────────────
--- The script runs as a coroutine. Yielding it (os.pullEvent) hands control back to the host until an event it waits
--- for arrives: a native event, a timer ("timer", id), a caught signal ("signal", name). A native call that blocks
--- yields too, so the coroutines of parallel run on meanwhile.
-
-local function pullEventRaw(filter)
-    if filter ~= nil then expect(1, filter, "string", "pullEvent") end
-    return yield(filter)
+local function log(fd)
+    return function(...) write(fd, joined(" ", ...) .. "\n") end
 end
+console = { log = log(1), info = log(1), debug = log(1), warn = log(2), error = log(2) }
 
-local function startTimer(seconds)
-    expect(1, seconds, "number", "startTimer")
-    -- A tick is 50 ms; a timer fires at the earliest on the next one.
-    return host.startTimer(max(1, ceil(seconds * 20)))
-end
+-- ── os ─────────────────────────────────────────────────────────────────────────
 
 os = {
-    --- End the process with an exit code (0 by default).
-    exit = function(code)
-        if code == true or code == nil then code = 0 elseif code == false then code = 1 end
-        exit(code)
-    end,
-    getpid = function() return host.pid end,
-    pullEventRaw = pullEventRaw,
-    pullEvent = pullEventRaw,
-    --- The names of the computer's native modules, for require.
-    nativeModules = function() return host.natives() end,
-    --- Queue an event for this process (after those already waiting).
-    queueEvent = function(name, ...)
-        expect(1, name, "string", "queueEvent")
-        host.queue(name, ...)
-    end,
-    startTimer = startTimer,
-    cancelTimer = function(id)
-        expect(1, id, "number", "cancelTimer")
-        host.cancelTimer(id)
-    end,
-    sleep = function(seconds)
-        local id = startTimer(seconds or 0)
-        repeat local _, fired = yield("timer") until fired == id
+    --- End the process with an exit code (`process.exitCode`, else 0, by default; true is 0, false 1).
+    exit = function(code) exitNow(code) end,
+    getenv = function(name)
+        expect(1, name, "string", "getenv")
+        return env[name]
     end,
     --- Seconds since the epoch (UTC), or of the date in a table.
     time = function(date)
@@ -106,43 +891,6 @@ os = {
     end,
     --- Seconds of computer time used by the process.
     clock = function() return host.clock() end,
-}
-
--- ── parallel (as in CraftOS) ─────────────────────────────────────────────────────
-
-local function runUntil(limit, ...)
-    local count = select("#", ...)
-    local routines, filters = {}, {}
-    for i = 1, count do
-        local fn = select(i, ...)
-        expect(i, fn, "function", "parallel")
-        routines[i] = create(fn)
-    end
-    local living = count
-    local event = { n = 0 }
-    while true do
-        for i = 1, count do
-            local routine = routines[i]
-            if routine and (filters[i] == nil or filters[i] == event[1] or event[1] == "terminate") then
-                local ok, filter = resume(routine, unpack(event, 1, event.n))
-                if not ok then error(filter, 0) end
-                filters[i] = filter
-                if status(routine) == "dead" then
-                    routines[i] = nil
-                    living = living - 1
-                    if living <= limit then return i end
-                end
-            end
-        end
-        event = pack(yield())
-    end
-end
-
-parallel = {
-    --- Run the functions as coroutines until one of them ends; its index.
-    waitForAny = function(...) return runUntil(select("#", ...) - 1, ...) end,
-    --- Run the functions as coroutines until all of them end.
-    waitForAll = function(...) runUntil(0, ...) end,
 }
 
 -- ── Limits ────────────────────────────────────────────────────────────────────────
@@ -174,18 +922,137 @@ table.concat = function(list, sep, i, j)
     return concat(list, sep, i, j)
 end
 
--- ── Modules ───────────────────────────────────────────────────────────────────────
+-- ── Modules (Q28) ──────────────────────────────────────────────────────────────────
+-- `require(name)`: a module of this runtime, a native module, or a Lua file: relative to the requiring chunk
+-- (`./x`, `../x`), absolute, or a name on `require.paths` (`/rom/lib`), as `name.lua` or `name/init.lua`. A file's
+-- chunk gets `name, path` and returns the module (nothing: true).
 
-local loaded = {}
+local engineModules = {
+    ["internal/events"] = events,
+    ["internal/loop"] = loop,
+    ["internal/process"] = internalProcess,
+    ["internal/async"] = asyncModule,
+}
+local cache = {}
+local LOADING = {}
+local requireTable
 
---- A native module (`internal/fs` & co.) as a table of its functions.
-function require(name)
-    expect(1, name, "string", "require")
-    local module = loaded[name]
-    if module == nil then
-        module = native(name)
-        if module == nil then error("module '" .. name .. "' not found", 2) end
-        loaded[name] = module
-    end
-    return module
+--- The directory of the chunk that called require (level: of the caller), or "".
+local function callerDir(level)
+    local frame = getinfo(level + 1, "S")
+    local source = frame and frame.source
+    if type(source) ~= "string" or sub(source, 1, 2) ~= "@/" then return "" end
+    return match(sub(source, 2), "^(.*)/[^/]*$") or ""
 end
+
+local function notFound(name, level)
+    error(makeError("Error", "MODULE_NOT_FOUND", "Cannot find module '" .. name .. "'"), level + 1)
+end
+
+local function resolve(name, dir)
+    local engine = engineModules[name]
+    if engine ~= nil then return nil, engine end
+    local native = host.native(name)
+    if native ~= nil then return nil, native end
+    local paths = requireTable.paths
+    if type(paths) ~= "table" then paths = {} end
+    return host.find(name, dir, paths)
+end
+
+local function load(name, dir, uncached, level)
+    local path, module = resolve(name, dir)
+    if module ~= nil then return module end
+    if path == nil then notFound(name, level + 1) end
+    if not uncached then
+        local cached = cache[path]
+        if cached == LOADING then error("loop while loading module '" .. name .. "'", level + 1) end
+        if cached ~= nil then return cached end
+        cache[path] = LOADING
+    end
+    local ok, result = pcall(function() return host.loadFile(path)(name, path) end)
+    if not ok then
+        if not uncached then cache[path] = nil end
+        error(result, 0)
+    end
+    if result == nil then result = true end
+    if not uncached then cache[path] = result end
+    return result
+end
+
+requireTable = setmetatable({
+    paths = { "/rom/lib" },
+    cache = cache,
+    uncached = function(name)
+        expect(1, name, "string", "uncached")
+        return load(name, callerDir(2), true, 2)
+    end,
+    resolve = function(name)
+        expect(1, name, "string", "resolve")
+        local path, module = resolve(name, callerDir(2))
+        if module ~= nil then return name end
+        if path == nil then notFound(name, 2) end
+        return path
+    end,
+}, {
+    __call = function(_, name)
+        expect(1, name, "string", "require")
+        return load(name, callerDir(2), false, 2)
+    end,
+})
+require = requireTable
+
+-- ── Entry points of the loop (LuaGuest) ─────────────────────────────────────────────────
+
+return {
+    --- Run a program: its chunk as the main task (with the arguments as `...`), then a `main(args, cwd)` it
+    --- returns in a table. The process stays alive while the main task waits.
+    main = function(chunk, ...)
+        local task = newTask("main", function(...)
+            local result = chunk(...)
+            if type(result) == "table" and type(result.main) == "function" then
+                return result.main({ ... }, info.cwd)
+            end
+        end, pack(...), nil)
+        task._handle = host.handle()
+        step(task, task._args)
+        drain()
+    end,
+    event = function(name, ...)
+        callListeners(name, pack(...))
+        if anyListener ~= nil then
+            local args = pack(name, ...)
+            step(newTask(name, anyListener, args, nil), args)
+        end
+        drain()
+    end,
+    timer = function(id)
+        local fn = timers[id]
+        if fn == nil then return end
+        if not host.timerPending(id) then timers[id] = nil end
+        entry("timer", fn)
+    end,
+    immediate = function(id)
+        local found = immediates[id]
+        if found == nil then return end
+        immediates[id] = nil
+        entry("immediate", found.fn, unpack(found.args, 1, found.args.n))
+    end,
+    settle = function(id, ok, ...)
+        local callback = operations[id]
+        if callback == nil then return end
+        operations[id] = nil
+        if ok then entry("settle", callback, nil, ...) else entry("settle", callback, ...) end
+    end,
+    signal = function(name, number)
+        entry(name, emitProcess, name, name, number)
+    end,
+    --- The process is ending with `code` (negative: its natural end, with process.exitCode): the 'exit'
+    --- listeners run once; the final exit code.
+    exit = function(code)
+        if not exiting then
+            exiting = true
+            finalCode = runExit(code >= 0 and code or nil)
+        end
+        return finalCode or exitCode()
+    end,
+}

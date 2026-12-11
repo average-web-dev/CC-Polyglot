@@ -8,7 +8,8 @@
 local HOST = { "luajava", "java", "Java", "Packages", "package", "loadfile", "dofile", "collectgarbage",
     "module", "newproxy", "gcinfo" }
 local IN = { io = { "open", "popen", "lines", "read", "input", "output", "tmpfile", "stdin" },
-    os = { "execute", "remove", "rename", "tmpname", "getenv", "setlocale" } }
+    -- os.getenv reads process.env (Q20 of 20.L), not the host's environment.
+    os = { "execute", "remove", "rename", "tmpname", "setlocale" } }
 local reached = {}
 for _, name in ipairs(HOST) do
     if _G[name] ~= nil then reached[#reached + 1] = name end

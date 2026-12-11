@@ -121,7 +121,7 @@ class GraalJS_Test {
                 print("cc " .. tostring(native.exists("/cc.lua")) .. " " .. textutils.serialise({ fs.exists("rom/programs/shell.lua") }, { compact = true }))
                 error("five", 0)
                 ]])
-                return 5
+                process.exitCode = 5
                 """.trimIndent(),
                 "program.lua",
             )

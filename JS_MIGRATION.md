@@ -813,8 +813,9 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   knows in the test (JS and `lang.test`): one list of case ids (`ConformanceCase`, the contract of each in its
   Javadoc) — value round trips per `ScriptValue` kind (`value.absent` … `value.nested`, `value.handle`,
   `value.callable`), errors per kind (`error.<kind>`, `error.internal`, `error.declared`), blocking / async
-  (`block.native`, `block.native-failure`, `async.native`, `block.receive`, `block.stdin`, `event.native`), the
-  process (`proc.start`, `proc.exit-code`, `proc.uncaught`, `proc.caller`), signals and job control (`sig.*`: default
+  (`block.native`, `block.native-failure`, `async.native`, `block.receive`, `block.stdin`, `event.native`,
+  `event.listener-tasks`), the process (`proc.start`, `proc.exit-code`, `proc.natural-end`, `proc.uncaught`,
+  `proc.caller`), signals and job control (`sig.*`: default
   and caught SIGTERM, SIGKILL, SIGINT while busy, SIGSTOP / SIGCONT, SIGPIPE), limits (`limit.string`, `.buffer`,
   `.recursion`, `.processes`), the watchdog (`watchdog.soft`, `.hard`), the heap guard (`heapguard.kill`), escape
   attempts (`escape.*`). A language answers each id through a `ConformanceLanguage` (`ServiceLoader`, test resources)
@@ -829,7 +830,8 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   - `lang.test` (`TestConformance`) got a minimal native-call binding (`TestProcess.call`: declared methods through
     `IAPIEnvironment.apiMethods()`, no blocking calls). Not applicable there, each with its reason in the suite
     (skipped in JUnit): `value.callable` (no functions of its own), `block.native`, `block.native-failure`,
-    `async.native`, `event.native` (off the host: no blocking native calls, no native events, F5),
+    `async.native`, `event.native`, `event.listener-tasks`, `proc.natural-end` (off the host: no blocking native
+    calls, no native events or timers, F5),
     `limit.string` / `.buffer` / `.recursion` (no guest values or call stack of its own), `limit.processes` (its
     binding cannot start processes), `heapguard.kill` (the guard watches the host's process threads only; decided
     for 19.8), `escape.*` (no sandbox: its programs are Java).
@@ -1156,13 +1158,19 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 
 **Stages.**
 - [ ] **L1, runtime:**
-  - `LuaGuest` runs listeners and timer callbacks in coroutines, with keep-alive and the end without ref'd work.
-  - The CC style leaves `runtime.lua`.
-  - `require` finds `/rom/lib/*.lua`.
-  - Error objects with `traceback`; `:` for handles; the `@Position` marker and its shift in `LuaBridge`.
-  - The `LuaBackend` and the parity check, with an exception list that names every module at first.
-  - `async` after `vim.async` (Q23), with every entry point as a top-level task.
-  - Conformance cases: a listener in its own task, an end without ref'd work.
+  - [x] `LuaGuest` calls entry points of `runtime.lua`, which run listeners and timer callbacks as tasks, with
+    keep-alive and the end without ref'd work (`process.exitCode`, `'exit'` listeners). Blocking natives park;
+    `internal/loop.call` starts one without waiting (`LuaBridge.callAsync`).
+  - [x] The CC style leaves `runtime.lua`: `boot.lua` builds CC's event queue over `internal/events.listenAll`,
+    `internal/loop` and `async`.
+  - [x] `require` finds `/rom/lib/*.lua` (sources `src/lua/rom/lib/`, `ExecToDir.copy`), relative and absolute
+    files, natives and the runtime's modules.
+  - [x] `async` after `vim.async` (Q23), with every entry point as a top-level task (`/rom/lib/async.lua`;
+    `StdioLuaTest.lua_programs_run_on_the_loop`).
+  - [x] Conformance cases `event.listener-tasks` (a listener in its own task) and `proc.natural-end` (an end without
+    ref'd work); the Lua programs moved off the CC style.
+  - [ ] Error objects with `traceback`; `:` for handles; the `@Position` marker and its shift in `LuaBridge`.
+  - [ ] The `LuaBackend` and the parity check, with an exception list that names every module at first.
 - [ ] **L2, core:** `process`, `console`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
   `os`, `env`, `util` (subset).
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.

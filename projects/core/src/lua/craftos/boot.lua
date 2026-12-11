@@ -30,9 +30,54 @@ if script then
     local info = native.kernel.startInfo()
     script.dir = info and info.cwd or "/"
 end
-local exit, write, hostPull = os.exit, io.write, os.pullEventRaw
+local exit, write = os.exit, io.write
 local streams = native.kernel.stdio()
-local hostStartTimer, hostCancelTimer, hostQueue = os.startTimer, os.cancelTimer, os.queueEvent
+
+-- ── CC's event queue, over our loop ───────────────────────────────────────────────
+-- Every native event, CC's timers (as ref'd timers of the loop) and the events the process queues itself go into one
+-- queue, in the order the loop delivers them. The main task waits for the next one (holding the process alive).
+
+local events, loop, async = require("internal/events"), require("internal/loop"), require("internal/async")
+local queue, queueFirst, queueLast = {}, 1, 0
+local wakeMain
+
+local function hostQueue(...)
+    queueLast = queueLast + 1
+    queue[queueLast] = table.pack(...)
+    if wakeMain then
+        local wake = wakeMain
+        wakeMain = nil
+        wake()
+    end
+end
+
+--- The next event of the queue: the main task waits for one, kept alive by a handle meanwhile.
+local function hostPull()
+    if queueFirst > queueLast then
+        local handle = loop.handle()
+        async.await(function(callback) wakeMain = callback end)
+        loop.handleClose(handle)
+    end
+    local event = queue[queueFirst]
+    queue[queueFirst] = nil
+    queueFirst = queueFirst + 1
+    return table.unpack(event, 1, event.n)
+end
+
+events.listenAll(hostQueue)
+
+local function hostStartTimer(seconds)
+    if type(seconds) ~= "number" then error("bad argument #1 (number expected, got " .. type(seconds) .. ")", 2) end
+    local id
+    -- A tick is 50 ms; a timer fires at the earliest on the next one.
+    id = loop.schedule(function() hostQueue("timer", id) end, math.max(1, math.ceil(seconds * 20)), false, true, 0)
+    return id
+end
+
+local function hostCancelTimer(id)
+    if type(id) ~= "number" then error("bad argument #1 (number expected, got " .. type(id) .. ")", 2) end
+    loop.cancel(id)
+end
 
 --- Where CraftOS's own ROM is: `rom/…` in CraftOS.
 local ROM = "/rom/craftos/rom"
@@ -490,16 +535,18 @@ local globals = _G
 globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs, term, redstone, redstone, peripheral
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
-os.exit, os.getpid = nil, nil
+os.exit, os.getenv = nil, nil
+globals.process, globals.console = nil, nil
+globals.setTimeout, globals.setInterval, globals.clearTimeout, globals.clearInterval = nil, nil, nil, nil
+globals.setImmediate, globals.clearImmediate = nil, nil
 -- CC programs get their require from the shell (cc.require), whose package.loaded starts as a copy of the registry's
 -- _LOADED: the native modules put there are found by name (`require("internal/fs")`), without a change to CC's files.
 local registry = debug.getregistry()
 registry._LOADED = registry._LOADED or {}
-for _, name in ipairs(os.nativeModules()) do
+for _, name in ipairs(require("internal/process").natives()) do
     local ok, module = pcall(require, name)
     if ok and module ~= nil then registry._LOADED[name] = module end
 end
-os.nativeModules = nil
 globals.require, globals.io = nil, nil
 
 
@@ -659,17 +706,15 @@ restoreTerminal = function() setRaw(false) end
 
 local pending, first = {}, 1
 local function nextEvent(filter)
-    -- Keys reach CraftOS once it waits for an event other than a native call's result. Until then the terminal stays
-    -- cooked, so Ctrl+C still interrupts a busy script (SIGINT), which raw mode would only hand over as a key.
-    if not raw and filter ~= "cc:settle" and tty and streams.stdin.tty then setRaw(true) end
+    -- Keys reach CraftOS once it waits for an event. Until then the terminal stays cooked, so Ctrl+C still interrupts a
+    -- busy script (SIGINT), which raw mode would only hand over as a key.
+    if not raw and tty and streams.stdin.tty then setRaw(true) end
     while first > #pending do
         pending, first = {}, 1
         local event = table.pack(hostPull())
         if event[1] == "pipe_data" and stdin and event[2] == stdin.getId() then
             if event[3] ~= nil then decode(event[3], pending) end
             stdin.acknowledge()
-        elseif event[1] == "signal" then
-            pending[1] = { "terminate" }
         elseif event[1] == "timer" and event[2] == terminateTimer then
             terminateTimer = nil
             pending[1] = { "terminate" }

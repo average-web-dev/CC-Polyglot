@@ -2,7 +2,4 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
-while true do
-    print("tick")
-    os.sleep(0.05)
-end
+setInterval(function() print("tick") end, 50)

@@ -2,10 +2,9 @@
 --
 -- SPDX-License-Identifier: MPL-2.0
 
--- Lua has no exit hooks or finally: the caught SIGTERM is the only code that could run.
-kernel.catchSignal(os.getpid(), "SIGTERM", true)
+process.on("SIGTERM", function() print("handler") end)
+process.on("exit", function() print("cleanup") end)
 print("ready")
-while true do
-    local _, name = os.pullEvent("signal")
-    if name == "SIGTERM" then print("handler") end
-end
+local ok, err = pcall(kernel.receive)
+print("cleanup")
+if not ok then error(err, 0) end
