@@ -213,10 +213,10 @@ annotations = ["checkerFramework", "jetbrainsAnnotations", "jspecify"]
 kotlin = ["kotlin-stdlib", "kotlin-coroutines"]
 
 # Minecraft
-externalMods-common = ["iris-forge", "jei-api", "nightConfig-core", "nightConfig-toml"]
-externalMods-forge-compile = ["moreRed", "iris-forge", "jei-api"]
+externalMods-common = ["iris-forge", "jade-forge", "jei-api", "nightConfig-core", "nightConfig-toml"]
+externalMods-forge-compile = ["moreRed", "iris-forge", "jade-forge", "jei-api"]
 externalMods-forge-runtime = ["jade-forge", "jei-forge"]
-externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jei-api", "rei-api", "rei-builtin"]
+externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jade-fabric", "jei-api", "rei-api", "rei-builtin"]
 externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "mezzConfig-fabric", "modmenu"]
 
 # Testing
