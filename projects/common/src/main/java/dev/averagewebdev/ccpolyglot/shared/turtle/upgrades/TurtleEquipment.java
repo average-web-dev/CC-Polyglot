@@ -13,7 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier;
 import net.minecraft.world.item.Item;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -106,7 +106,7 @@ public final class TurtleEquipment extends AbstractTurtleUpgrade.StackAware {
 
     @Override
     public @Nullable IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
-        return EquipmentPeripheral.create(turtle, side);
+        return TurtleEquipmentCarrier.device(turtle, side);
     }
 
     @Override

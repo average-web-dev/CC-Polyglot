@@ -25,6 +25,7 @@ import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestHelperAccessor
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestInfoAccessor
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral
 import dev.averagewebdev.ccpolyglot.shared.config.Config
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutData
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral
@@ -40,7 +41,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
@@ -2068,8 +2069,8 @@ class Turtle_Test {
         thenExecute {
             for (side in TurtleSide.entries) {
                 val drill = device(side) as? EquipmentPeripheral ?: throw AssertionError("The $side drill is no device: ${device(side)}")
-                assertEquals(EquipmentPeripheral.TYPE, drill.type)
-                assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE), drill.additionalTypes, "The $side drill holds energy")
+                assertEquals(BuiltInRegistries.ITEM.getKey(energyDrill()).toString(), drill.type, "The $side drill's type is its id")
+                assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE, TurtleEquipmentCarrier.TYPE), drill.additionalTypes, "The $side drill holds energy")
             }
             val equipped = helper.getToolTurtle().getUpgradeWithData(TurtleSide.RIGHT)!!
             assertEquals(emptyDrill.holder(), equipped.holder(), "The upgrade stays cc_polyglot:tool")

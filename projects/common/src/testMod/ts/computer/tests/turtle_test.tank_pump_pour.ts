@@ -57,7 +57,10 @@ test.eq(true, turtle.equipLeft(), 'equip the tank');
 
 let tank = findTank()!;
 test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
-test.eq('turtle_equipment', tank.types[0]);
+// The device's type is the item's id, and its id is named after it; the carrier and what the item holds are further types.
+test.eq('cc_polyglot:tank', tank.types[0]);
+test.assert(tank.types.includes('turtle_equipment'), `types: ${tank.types.join(', ')}`);
+test.assert(tank.id.startsWith('cc_polyglot:tank_'), `id: ${tank.id}`);
 test.eq(8000, tank.getCapacity());
 test.eq(null, contents(tank), 'empty at first');
 test.eq(0, tank.pour(), 'nothing to pour');

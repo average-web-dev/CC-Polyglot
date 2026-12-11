@@ -18,7 +18,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMetho
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.mixin.ArgumentTypeInfosAccessor;
