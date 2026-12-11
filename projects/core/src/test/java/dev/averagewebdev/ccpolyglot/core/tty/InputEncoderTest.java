@@ -79,6 +79,95 @@ class InputEncoderTest {
         encoder.keyUp(KEY_LEFT_ALT);
     }
 
+    /** German AltGr (the right Alt key) with a client: the characters come as text, the same as without one. */
+    @Test
+    void alt_gr_text() {
+        encoder.keyDown(KEY_RIGHT_ALT);
+        assertNull(encoder.keyDown(KEY_A + 16));
+        assertEquals("@", encoder.charTyped('@', 0, true));
+        encoder.keyUp(KEY_A + 16);
+        encoder.keyUp(KEY_RIGHT_ALT);
+
+        // Windows: the left Ctrl and Alt together are AltGr too.
+        encoder.keyDown(KEY_LEFT_CONTROL);
+        encoder.keyDown(KEY_LEFT_ALT);
+        assertNull(encoder.keyDown(KEY_A + 16), "waits for its character, not Ctrl+Alt+Q");
+        assertEquals("@", encoder.charTyped('@', 0, true));
+        encoder.keyUp(KEY_A + 16);
+        encoder.keyUp(KEY_LEFT_ALT);
+        encoder.keyUp(KEY_LEFT_CONTROL);
+    }
+
+    /** macOS: the left Option key (Alt) composes characters; the client marks them as text. */
+    @Test
+    void option_text() {
+        encoder.keyDown(KEY_LEFT_ALT);
+        assertNull(encoder.keyDown(KEY_A + 11));
+        assertEquals("@", encoder.charTyped('@', 0, true), "Option+L: no ESC");
+        encoder.keyUp(KEY_A + 11);
+        assertNull(encoder.keyDown(KEY_0 + 8));
+        assertEquals("{", encoder.charTyped('{', 0, true), "Option+8");
+        encoder.keyUp(KEY_0 + 8);
+
+        // Kitty, every key with its text: the key without Alt, with the character it typed.
+        assertNull(encoder.keyDown(KEY_A + 11, false, FULL));
+        assertEquals("\u001b[108;1;64u", encoder.charTyped('@', FULL, true));
+        assertEquals("\u001b[108;1:3u", encoder.keyUp(KEY_A + 11, FULL), "released without Alt too");
+        // Only disambiguated: the character as typed.
+        assertNull(encoder.keyDown(KEY_A + 11, false, DISAMBIGUATE));
+        assertEquals("@", encoder.charTyped('@', DISAMBIGUATE, true));
+        encoder.keyUp(KEY_A + 11, DISAMBIGUATE);
+        // The next key is a shortcut again.
+        assertNull(encoder.keyDown(KEY_A + 1, false, DISAMBIGUATE));
+        assertEquals("\u001b[98;3u", encoder.charTyped('b', DISAMBIGUATE, false));
+        encoder.keyUp(KEY_LEFT_ALT);
+    }
+
+    /** With a client that marks text, the right Alt key is a plain Alt; AltGr characters arrive as text. */
+    @Test
+    void right_alt_with_a_client() {
+        encoder.setLayoutFromClient(true);
+        encoder.keyDown(KEY_RIGHT_ALT);
+        assertNull(encoder.keyDown(KEY_A + 1));
+        assertEquals("\u001bb", encoder.charTyped('b', 0, false), "US: right Alt+B is Alt+B");
+        encoder.keyUp(KEY_A + 1);
+        assertNull(encoder.keyDown(KEY_A + 16));
+        assertEquals("@", encoder.charTyped('@', 0, true), "German: AltGr+Q");
+        encoder.keyUp(KEY_A + 16);
+        assertNull(encoder.keyDown(KEY_A + 23, false, DISAMBIGUATE));
+        assertEquals("\u001b[120;3u", encoder.charTyped('x', DISAMBIGUATE, false));
+        encoder.keyUp(KEY_RIGHT_ALT);
+
+        // Windows AltGr (left Ctrl + right Alt): the character is text, the key no Ctrl+Alt shortcut.
+        encoder.keyDown(KEY_LEFT_CONTROL);
+        encoder.keyDown(KEY_RIGHT_ALT);
+        assertNull(encoder.keyDown(KEY_0 + 7));
+        assertEquals("{", encoder.charTyped('{', 0, true));
+        encoder.keyUp(KEY_0 + 7);
+        encoder.keyUp(KEY_RIGHT_ALT);
+        encoder.keyUp(KEY_LEFT_CONTROL);
+    }
+
+    /** US layout: Alt+B types no other character, so it stays a shortcut. */
+    @Test
+    void us_alt_stays_a_shortcut() {
+        encoder.keyDown(KEY_LEFT_ALT);
+        assertNull(encoder.keyDown(KEY_A + 1));
+        assertEquals("\u001bb", encoder.charTyped('b', 0, false));
+        encoder.keyUp(KEY_A + 1);
+
+        // Ctrl+Alt+A types no character at all: the key is reported once the next key comes, or after two ticks.
+        encoder.keyDown(KEY_LEFT_CONTROL);
+        assertNull(encoder.keyDown(KEY_A));
+        assertNull(encoder.tick(), "a character may still come in the next tick");
+        assertEquals("\u001b\u0001", encoder.tick());
+        assertNull(encoder.tick());
+        assertNull(encoder.keyDown(KEY_A, true, 0), "a repeat waits as well");
+        assertEquals("\u001b\u0001", encoder.keyUp(KEY_A, 0), "its release reports it");
+        encoder.keyUp(KEY_LEFT_CONTROL);
+        encoder.keyUp(KEY_LEFT_ALT);
+    }
+
     // Mouse positions are pixels from 0; a cell is 6 × 9 pixels.
     private static int px(int column) {
         return (column - 1) * Terminal.CELL_WIDTH;
@@ -164,8 +253,8 @@ class InputEncoderTest {
         encoder.keyUp(KEY_LEFT_CONTROL, DISAMBIGUATE);
 
         encoder.keyDown(KEY_LEFT_ALT, false, DISAMBIGUATE);
-        assertEquals("\u001b[120;3u", encoder.keyDown(KEY_A + 23, false, DISAMBIGUATE), "Alt+X");
-        assertNull(encoder.charTyped('x', DISAMBIGUATE), "the character is part of the report");
+        assertNull(encoder.keyDown(KEY_A + 23, false, DISAMBIGUATE), "Alt+X waits for its character");
+        assertEquals("\u001b[120;3u", encoder.charTyped('x', DISAMBIGUATE), "Alt+X, the character part of the report");
         encoder.keyUp(KEY_LEFT_ALT, DISAMBIGUATE);
 
         assertEquals("\u001b[57399u", encoder.keyDown(KEY_KP_0, false, DISAMBIGUATE), "keypad 0");

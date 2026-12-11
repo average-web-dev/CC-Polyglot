@@ -98,6 +98,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<MonitorRenderer> monitorRenderer;
     public static final ConfigFile.Value<Integer> monitorDistance;
     public static final ConfigFile.Value<Integer> uploadNagDelay;
+    public static final ConfigFile.Value<MacOptionAsAlt> macosOptionAsAlt;
 
     private static MarkerFilter logFilter = MarkerFilter.createFilter(Logging.COMPUTER_ERROR.getName(), Filter.Result.ACCEPT, Filter.Result.NEUTRAL);
 
@@ -488,6 +489,13 @@ public final class ConfigSpec {
         uploadNagDelay = clientBuilder
             .comment("The delay in seconds after which we'll notify about unhandled imports. Set to 0 to disable.")
             .defineInRange("upload_nag_delay", Config.uploadNagDelay, 0, 60);
+        macosOptionAsAlt = clientBuilder
+            .comment("""
+                macOS only: which Option keys are Alt on a computer ("none", "left", "right" or "both").
+                macOS types a character for every Option+key (Option+L = @ on German keyboards), so
+                with "none" Alt shortcuts such as Alt+B in the shell do not exist. An Option key used
+                as Alt types the key's own character instead, with Alt.""")
+            .defineEnum("macos_option_as_alt", Config.macosOptionAsAlt);
 
         clientSpec = clientBuilder.build(ConfigSpec::syncClient);
     }
@@ -570,5 +578,6 @@ public final class ConfigSpec {
         Config.monitorRenderer = monitorRenderer.get();
         Config.monitorDistance = monitorDistance.get();
         Config.uploadNagDelay = uploadNagDelay.get();
+        Config.macosOptionAsAlt = macosOptionAsAlt.get();
     }
 }

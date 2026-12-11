@@ -36,6 +36,15 @@ public class UserComputerInputTest {
     }
 
     @Test
+    void text_is_passed_on() {
+        input.codepointTyped('@', true);
+        input.codepointTyped('b', false);
+        input.codepointTyped('b');
+        input.codepointTyped(0x1F600, true);
+        assertEquals(List.of("text @", "char b", "char b"), events, "a character the terminal lacks is dropped");
+    }
+
+    @Test
     void no_mouse_without_mouse_support() {
         var plain = new UserComputerInput(new Recorder(), false, 2, 2);
         plain.mouseMove(3, 4);
@@ -52,7 +61,8 @@ public class UserComputerInputTest {
         }
 
         @Override
-        public void charTyped(byte chr) {
+        public void charTyped(byte chr, boolean text) {
+            events.add((text ? "text " : "char ") + (char) (chr & 0xFF));
         }
 
         @Override

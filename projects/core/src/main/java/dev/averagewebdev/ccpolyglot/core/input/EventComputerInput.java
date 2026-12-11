@@ -20,7 +20,18 @@ public final class EventComputerInput implements ComputerInput {
     private final Screen screen;
 
     public EventComputerInput(Computer computer) {
+        this(computer, false);
+    }
+
+    /**
+     * @param computer         The computer.
+     * @param layoutFromClient Whether the input comes from a client that marks the characters its keyboard layout
+     *                         composed as text: then the right Alt key is a plain Alt, not AltGr (see
+     *                         {@link Screen#setLayoutFromClient(boolean)}).
+     */
+    public EventComputerInput(Computer computer, boolean layoutFromClient) {
         screen = computer.getScreen();
+        if (layoutFromClient) screen.setLayoutFromClient(true);
     }
 
     @Override
@@ -34,8 +45,8 @@ public final class EventComputerInput implements ComputerInput {
     }
 
     @Override
-    public void charTyped(byte chr) {
-        screen.charTyped((char) (chr & 0xFF));
+    public void charTyped(byte chr, boolean text) {
+        screen.charTyped((char) (chr & 0xFF), text);
     }
 
     @Override

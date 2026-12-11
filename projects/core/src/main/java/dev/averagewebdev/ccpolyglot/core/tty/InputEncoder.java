@@ -14,7 +14,11 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
  * terminal would send, the input of a {@link Tty}.
  * <ul>
  *   <li>Typed characters are sent as they are; with Alt held, prefixed by ESC. While Ctrl is held, characters are not
- *   sent: the key itself becomes a control character.</li>
+ *   sent: the key itself becomes a control character. A character the client marks as <em>text</em> (composed by the
+ *   keyboard layout, such as AltGr+Q or macOS Option+L = {@code @}) is sent as typed, whatever modifiers are held, and
+ *   its key is reported without Ctrl and Alt; so a text key pressed with Alt held waits for its character before it
+ *   is reported (or until {@link #tick()} gives up on it). Without a client that marks text, the right Alt key is
+ *   AltGr: no modifier (see {@link #setLayoutFromClient(boolean)}).</li>
  *   <li>Enter {@code \r}, Tab {@code \t} (Shift+Tab {@code ESC [ Z}), Backspace {@code \x7f}, Escape {@code ESC};
  *   cursor, Home/End and editing keys as xterm sequences ({@code ESC [ A}, {@code ESC [ 3 ~}, …, with a modifier
  *   parameter when Shift/Alt/Ctrl are held); F1–F12; Ctrl+A … Ctrl+Z as {@code \x01} … {@code \x1a}.</li>
@@ -73,10 +77,12 @@ public final class InputEncoder {
     private boolean superKey;
     /**
      * The right Alt key: AltGr on most non-US layouts (X11's ISO_Level3_Shift arrives as it; Windows adds a left Ctrl).
-     * Like a terminal, it selects a key's third character rather than being a modifier: while it is held, Ctrl and Alt
-     * do not count, so AltGr+7 types `{` instead of reporting Ctrl+Alt+7.
+     * Unless {@link #layoutFromClient}, it selects a key's third character rather than being a modifier, like a
+     * terminal: while it is held, Ctrl and Alt do not count, so AltGr+7 types `{` instead of reporting Ctrl+Alt+7.
      */
     private boolean altGr;
+    /** The client marks composed characters as text, so the right Alt key is a plain Alt (see {@link #altGr}). */
+    private boolean layoutFromClient;
 
     /**
      * A text key whose press waits for its character ({@link #REPORT_TEXT}): the client sends the key and the character
@@ -89,6 +95,22 @@ public final class InputEncoder {
     /** The last key was reported as an escape code, so the character it typed is not sent again. */
     private boolean swallowChar;
 
+    /**
+     * A text key pressed with the left Alt held, waiting for its character: a text character makes it a composed key
+     * (reported without Ctrl and Alt), any other character or the next input reports it as it was pressed.
+     */
+    private int heldKey = -1;
+    private boolean heldRepeat;
+    private int heldFlags;
+    private @Nullable String heldReport;
+    private boolean heldSwallow;
+    private int heldTicks;
+
+    /** The key whose character was composed: Ctrl and Alt do not apply to its reports. */
+    private int composedKey = -1;
+    /** While reporting the composed key or a text character: Ctrl and Alt do not count. */
+    private boolean composing;
+
     public boolean isCtrl() {
         return ctrl();
     }
@@ -97,14 +119,30 @@ public final class InputEncoder {
         return alt();
     }
 
-    /** Ctrl as a modifier: not the one Windows adds to AltGr. */
-    private boolean ctrl() {
-        return ctrlDown && !altGr;
+    /**
+     * Whether the client marks the characters the keyboard layout composed as text (see
+     * {@link #charTyped(char, int, boolean)}). It knows the layout, so the right Alt key is then a plain Alt; without
+     * it, the right Alt key is AltGr.
+     *
+     * @param layoutFromClient Whether a client marks composed characters.
+     */
+    public void setLayoutFromClient(boolean layoutFromClient) {
+        this.layoutFromClient = layoutFromClient;
     }
 
-    /** Alt as a modifier: the left Alt key (the right one is AltGr). */
+    /** Ctrl as a modifier: not the one Windows adds to AltGr, nor one held while typing composed text. */
+    private boolean ctrl() {
+        return ctrlDown && (layoutFromClient || !altGr) && !composing;
+    }
+
+    /** Alt as a modifier, not while typing composed text. */
     private boolean alt() {
-        return altDown && !altGr;
+        return altHeld() && !composing;
+    }
+
+    /** An Alt key that counts as Alt is held: the left one, the right one only if the client marks text. */
+    private boolean altHeld() {
+        return layoutFromClient ? altDown || altGr : altDown && !altGr;
     }
 
     public boolean isShift() {
@@ -128,8 +166,21 @@ public final class InputEncoder {
     public @Nullable String keyDown(int key, boolean repeat, int flags) {
         var pending = flush();
         swallowChar = false;
+        composedKey = -1;
         trackModifier(key, true);
-        return join(pending, flags == 0 ? legacyKey(key) : kittyKey(key, repeat ? REPEAT : PRESS, flags));
+        var report = flags == 0 ? legacyKey(key) : kittyKey(key, repeat ? REPEAT : PRESS, flags);
+        if (altHeld() && textCode(key) >= 0) {
+            // The layout may compose a character from it (macOS Option+L = @): wait for the character to tell.
+            heldKey = key;
+            heldRepeat = repeat;
+            heldFlags = flags;
+            heldReport = report;
+            heldSwallow = swallowChar;
+            heldTicks = 0;
+            swallowChar = false;
+            return pending;
+        }
+        return join(pending, report);
     }
 
     /** A key was released, with the legacy encoding (which reports nothing). */
@@ -148,7 +199,14 @@ public final class InputEncoder {
         var pending = flush();
         swallowChar = false;
         // A release reports the modifiers as they were while the key was down (for a modifier key: including itself).
-        var report = flags == 0 ? null : kittyKey(key, RELEASE, flags);
+        composing = key == composedKey;
+        String report;
+        try {
+            report = flags == 0 ? null : kittyKey(key, RELEASE, flags);
+        } finally {
+            composing = false;
+        }
+        if (key == composedKey) composedKey = -1;
         trackModifier(key, false);
         return join(pending, report);
     }
@@ -158,14 +216,58 @@ public final class InputEncoder {
         return charTyped(ch, 0);
     }
 
+    /** A character was typed, not marked as text. */
+    public @Nullable String charTyped(char ch, int flags) {
+        return charTyped(ch, flags, false);
+    }
+
     /**
      * A character was typed.
      *
      * @param ch    The character.
      * @param flags The kitty keyboard flags the program asked for (0 for the legacy encoding).
+     * @param text  Whether the client found the character composed by the keyboard layout (it differs from what its
+     *              key types without modifiers): it is typed as it is, Ctrl and Alt do not apply to it or its key.
      * @return What the terminal sends, or {@code null} while Ctrl is held or if the key was reported already.
      */
-    public @Nullable String charTyped(char ch, int flags) {
+    public @Nullable String charTyped(char ch, int flags, boolean text) {
+        if (heldKey >= 0) {
+            var key = heldKey;
+            heldKey = -1;
+            if (!text) {
+                swallowChar = heldSwallow;
+                return join(heldReport, typed(ch));
+            }
+            composedKey = key;
+            composing = true;
+            try {
+                var report = heldFlags == 0 ? legacyKey(key) : kittyKey(key, heldRepeat ? REPEAT : PRESS, heldFlags);
+                return join(report, typed(ch));
+            } finally {
+                composing = false;
+            }
+        }
+        if (!text) return typed(ch);
+        composing = true;
+        try {
+            return typed(ch);
+        } finally {
+            composing = false;
+        }
+    }
+
+    /**
+     * Report a key that waited too long for its character as it was pressed. Called once per tick; a key waits until
+     * the second tick after its press, so a character that arrives in the next tick still finds it.
+     *
+     * @return What the terminal sends, or {@code null}.
+     */
+    public @Nullable String tick() {
+        if (heldKey < 0 || ++heldTicks < 2) return null;
+        return flush();
+    }
+
+    private @Nullable String typed(char ch) {
         if (pendingCode >= 0) {
             var alternate = (pendingFlags & REPORT_ALTERNATE_KEYS) != 0 && shift && ch != pendingCode
                 ? String.valueOf((int) ch) : null;
@@ -515,6 +617,10 @@ public final class InputEncoder {
 
     /** A text key press still waiting for its character, reported without it. */
     private @Nullable String flush() {
+        if (heldKey >= 0) {
+            heldKey = -1;
+            return heldReport;
+        }
         if (pendingCode < 0) return null;
         var report = csiU(pendingCode, null, pendingModifiers, pendingEvent, null);
         pendingCode = -1;
