@@ -37,8 +37,9 @@ public final class ClientComputerInput implements ComputerInput {
     }
 
     @Override
-    public void charTyped(byte chr) {
-        ClientNetworking.sendToServer(new KeyEventServerMessage(menu, KeyEventServerMessage.Action.CHAR, chr));
+    public void charTyped(byte chr, boolean text) {
+        var action = text ? KeyEventServerMessage.Action.TEXT : KeyEventServerMessage.Action.CHAR;
+        ClientNetworking.sendToServer(new KeyEventServerMessage(menu, action, chr));
     }
 
     @Override

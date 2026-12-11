@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.client.gui.widgets;
 
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerActions;
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerInput;
+import dev.averagewebdev.ccpolyglot.client.gui.ComposedChars;
 import dev.averagewebdev.ccpolyglot.client.gui.LayoutKeys;
 import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
@@ -41,6 +42,7 @@ public class TerminalWidget extends AbstractWidget {
     private final UserComputerInput computerInput;
     private final ClientComputerActions computerActions;
     private final LayoutKeys layoutKeys = new LayoutKeys();
+    private final ComposedChars composedChars = new ComposedChars();
 
     // The positions of the actual terminal
     private final int innerX;
@@ -70,13 +72,15 @@ public class TerminalWidget extends AbstractWidget {
 
     @Override
     public boolean charTyped(char ch, int modifiers) {
-        computerInput.codepointTyped(ch);
+        var typed = composedChars.typed(ch, modifiers);
+        computerInput.codepointTyped(typed.codepoint(), typed.text());
         return true;
     }
 
     @Override
     public boolean keyPressed(int key, int scancode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) return false;
+        composedChars.pressed(key, scancode);
         // Paste as terminals do (Ctrl+Shift+V, Shift+Insert): a plain Ctrl+V is a key for the program.
         if (isPasteShortcut(key, modifiers)) {
             paste();
@@ -114,6 +118,7 @@ public class TerminalWidget extends AbstractWidget {
 
     @Override
     public boolean keyReleased(int key, int scancode, int modifiers) {
+        composedChars.released(key);
         var sent = layoutKeys.release(key);
         computerInput.keyUp(sent);
 
@@ -229,6 +234,7 @@ public class TerminalWidget extends AbstractWidget {
         if (!focused) {
             computerInput.releaseInputs();
             layoutKeys.clear();
+            composedChars.clear();
             shutdownTimer = rebootTimer = -1;
         }
     }

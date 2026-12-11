@@ -317,6 +317,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.monitorRenderer, "Monitor renderer");
         addConfigEntry(ConfigSpec.monitorDistance, "Monitor distance");
         addConfigEntry(ConfigSpec.uploadNagDelay, "Upload nag delay");
+        addConfigEntry(ConfigSpec.macosOptionAsAlt, "macOS: Option keys as Alt");
     }
 
     private Stream<String> getExpectedKeys(HolderLookup.Provider registries) {

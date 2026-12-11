@@ -67,6 +67,7 @@ public final class Config {
     public static int monitorHeight = 6;
 
     public static int uploadNagDelay = 5;
+    public static MacOptionAsAlt macosOptionAsAlt = MacOptionAsAlt.NONE;
 
     private Config() {
     }

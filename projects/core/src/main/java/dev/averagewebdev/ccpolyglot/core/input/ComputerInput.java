@@ -34,12 +34,25 @@ public interface ComputerInput {
     void keyUp(int key);
 
     /**
-     * Type a character on the computer.
+     * Type a character on the computer, as a key typed it (Ctrl and Alt apply to it).
      *
      * @param chr The character to type.
      * @see StringUtil#isTypableChar(byte)
      */
-    void charTyped(byte chr);
+    default void charTyped(byte chr) {
+        charTyped(chr, false);
+    }
+
+    /**
+     * Type a character on the computer.
+     *
+     * @param chr  The character to type.
+     * @param text Whether the keyboard layout composed it (AltGr+Q, macOS Option+L = {@code @}): it differs from what
+     *             its key types without modifiers, so Ctrl and Alt held for it are no shortcut. Only a client knows the
+     *             layout; without one, the right Alt key counts as AltGr.
+     * @see StringUtil#isTypableChar(byte)
+     */
+    void charTyped(byte chr, boolean text);
 
     /**
      * Paste a string.

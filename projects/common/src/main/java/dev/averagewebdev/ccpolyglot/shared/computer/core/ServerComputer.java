@@ -247,7 +247,8 @@ public class ServerComputer implements ComputerEnvironment {
     }
 
     public final UserComputerInput createComputerInput() {
-        return new UserComputerInput(new EventComputerInput(computer), terminal);
+        // Players type through a client, which tells the characters its keyboard layout composed (TerminalWidget).
+        return new UserComputerInput(new EventComputerInput(computer, true), terminal);
     }
 
     public final int getRedstoneOutput(ComputerSide side) {

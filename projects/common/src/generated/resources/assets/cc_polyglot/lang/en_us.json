@@ -143,6 +143,8 @@
   "gui.cc_polyglot.config.item_components.tooltip": "Show the components of an item in its detailed information (getItemDetail with\ndetailed set, the equipped items of a turtle): the values that make it differ from\na plain item of its kind, such as a tool's mode or a mod's stored data. The item\ncomponent tag cc_polyglot:hidden_item_components lists the ones never shown.",
   "gui.cc_polyglot.config.log_computer_errors": "Log computer errors",
   "gui.cc_polyglot.config.log_computer_errors.tooltip": "Log exceptions thrown by peripherals and other script objects. This makes it easier\nfor mod authors to debug problems, but may result in log spam should people use\nbuggy methods.",
+  "gui.cc_polyglot.config.macos_option_as_alt": "macOS: Option keys as Alt",
+  "gui.cc_polyglot.config.macos_option_as_alt.tooltip": "macOS only: which Option keys are Alt on a computer (\"none\", \"left\", \"right\" or \"both\").\nmacOS types a character for every Option+key (Option+L = @ on German keyboards), so\nwith \"none\" Alt shortcuts such as Alt+B in the shell do not exist. An Option key used\nas Alt types the key's own character instead, with Alt.",
   "gui.cc_polyglot.config.maximum_open_files": "Maximum files open per computer",
   "gui.cc_polyglot.config.maximum_open_files.tooltip": "Set how many files a computer can have open at the same time. Set to 0 for unlimited.",
   "gui.cc_polyglot.config.monitor_distance": "Monitor distance",

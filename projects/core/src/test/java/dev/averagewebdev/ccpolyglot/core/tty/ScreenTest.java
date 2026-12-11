@@ -159,6 +159,37 @@ class ScreenTest {
     }
 
     @Test
+    void alt_digit_switches_without_a_character() {
+        screen.activate();
+        screen.keyDown(KEY_LEFT_ALT, false);
+        screen.keyDown(KEY_1 + 1, false);
+        assertEquals(0, screen.visible().index(), "waits for the character");
+        screen.keyUp(KEY_1 + 1);
+        assertEquals(1, screen.visible().index(), "the release switches");
+
+        screen.keyDown(KEY_1, false);
+        screen.tick();
+        assertEquals(1, screen.visible().index(), "a character may still come in the next tick");
+        screen.tick();
+        assertEquals(0, screen.visible().index());
+        screen.keyUp(KEY_1);
+        screen.keyUp(KEY_LEFT_ALT);
+    }
+
+    @Test
+    void option_digit_types_text() {
+        screen.activate();
+        screen.consoles().get(0).tty().setRaw(true);
+        screen.keyDown(KEY_LEFT_ALT, false);
+        screen.keyDown(KEY_1 + 7, false); // macOS German: Option+8 = {
+        screen.charTyped('{', true);
+        screen.keyUp(KEY_1 + 7);
+        screen.keyUp(KEY_LEFT_ALT);
+        assertEquals(0, screen.visible().index(), "no switch");
+        assertEquals("{", readAll(screen.consoles().get(0).tty().stdin()));
+    }
+
+    @Test
     void single_console_screen_types_alt_digits() {
         var single = new Screen(new Terminal(10, 3, false), 1);
         single.activate();

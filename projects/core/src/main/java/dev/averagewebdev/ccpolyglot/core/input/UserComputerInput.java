@@ -67,13 +67,23 @@ public final class UserComputerInput implements ComputerInput {
     }
 
     @Override
-    public void charTyped(byte chr) {
-        delegate.charTyped(chr);
+    public void charTyped(byte chr, boolean text) {
+        delegate.charTyped(chr, text);
     }
 
     public void codepointTyped(int codepoint) {
+        codepointTyped(codepoint, false);
+    }
+
+    /**
+     * Type a character, if the terminal has it.
+     *
+     * @param codepoint The character.
+     * @param text      Whether the keyboard layout composed it (see {@link #charTyped(byte, boolean)}).
+     */
+    public void codepointTyped(int codepoint, boolean text) {
         var terminalChar = StringUtil.unicodeToTerminal(codepoint);
-        if (StringUtil.isTypableChar(terminalChar)) charTyped((byte) terminalChar);
+        if (StringUtil.isTypableChar(terminalChar)) charTyped((byte) terminalChar, text);
     }
 
     private static boolean isValidClipboard(ByteBuffer buffer) {
