@@ -118,6 +118,30 @@ val checkDocs by tasks.registering(NpxExecToDir::class) {
     )
 }
 
+// The Lua code blocks of the pages and fragments parse as Lua 5.2 and use only Lua's API, and the tutorials give each
+// TypeScript block a Lua twin or list the page in lua-twin-exceptions.json (scripts/check-lua-snippets.mjs).
+val checkLuaDocs by tasks.registering(NpxExecToDir::class) {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Check the Lua code blocks of the pages and that the tutorials have their Lua twins."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    inputs.files(fileTree("src") { include("**/*.md") }).withPropertyName("pages")
+    inputs.files(fileTree("lang/lua")).withPropertyName("fragments")
+    inputs.files(extractLua).withPropertyName("lua")
+    val script = file("scripts/check-lua-snippets.mjs")
+    inputs.file(script).withPropertyName("script")
+    val twins = file("lua-twin-exceptions.json")
+    inputs.file(twins).withPropertyName("twins")
+    inputs.file(rootProject.file("package-lock.json")).withPropertyName("parser")
+    output = layout.buildDirectory.dir("checkLuaDocs")
+
+    workingDir = projectDir
+    args = listOf(
+        "node", script.absolutePath, layout.buildDirectory.file("lua/lua.json").get().asFile.absolutePath,
+        twins.absolutePath, file("src").absolutePath, file("lang/lua").absolutePath,
+    )
+}
+
 // The API pages describe exactly the modules and members of the languages (scripts/check-api.mjs).
 val checkApiDocs by tasks.registering(NpxExecToDir::class) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -182,6 +206,6 @@ val checkParity by tasks.registering(NpxExecToDir::class) {
 }
 
 tasks.assemble { dependsOn(buildDocs) }
-tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs, checkExamples, checkParity) }
+tasks.check { dependsOn(buildDocs, checkDocs, checkLuaDocs, checkApiDocs, checkExamples, checkParity) }
 // CI runs `test`, not `check`.
-tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs, checkExamples, checkParity) }
+tasks.register("test") { dependsOn(buildDocs, checkDocs, checkLuaDocs, checkApiDocs, checkExamples, checkParity) }

@@ -25,9 +25,10 @@ const chooseLanguage = `(() => {
   try { if (ids.includes(id)) localStorage.setItem('${LANGUAGE_KEY}', id); else id = localStorage.getItem('${LANGUAGE_KEY}'); } catch {}
   document.documentElement.dataset.lang = ids.includes(id) ? id : ids[0];
 })();`;
-// Only the chosen language's block of each API member is shown.
+// Only the chosen language's block of each API member is shown, and only its notes (`.lang-only`, e.g. on a page whose
+// examples that language cannot run yet).
 const languageRules = languageIds
-    .map((id) => `html[data-lang="${id}"] .api-lang:not([data-lang="${id}"])`)
+    .map((id) => `html[data-lang="${id}"] :is(.api-lang, .lang-only):not([data-lang="${id}"])`)
     .join(',\n') + ' { display: none; }';
 // The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy, and maybe twins in other languages
 // (codeLanguagesPlugin): each language sees its own block, a language without a twin the TypeScript one, marked.

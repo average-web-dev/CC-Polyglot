@@ -141,6 +141,14 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
   another block imports a file name (` ```js file=lib/banner.js `).
+- `checkLuaDocs` (`scripts/check-lua-snippets.mjs`): every ` ```lua ` block of the pages and fragments parses as Lua
+  5.2 (Cobalt's dialect; `luaparse`), and what it takes from our modules exists in Lua's API (`build/lua/lua.json`):
+  `require('x')` names one of our modules or one of Lua's own, and `m.member` / `m:member` of a module bound with
+  `local m = require('x')` is a member of it. Mark a block that is not meant to be checked `no-check`, with the reason
+  in the text (Lua code Cobalt runs but `luaparse` rejects). The tutorials (`src/tutorials/`) give every TypeScript
+  block a Lua twin; a page that cannot have one yet, because Lua lacks a module it uses, is listed in
+  `lua-twin-exceptions.json` with the reason, a list that may only shrink. Its note for Lua readers goes into a
+  `<div class="lang-only" data-lang="lua">`, which only that language shows.
 - `checkExamples` (`scripts/check-examples.mjs`): every member of a language (a function, class, property or event)
   has an example in that language's fragment: a code block of the language in its section (` ```ts ` for TypeScript
   and JavaScript, ` ```lua ` for Lua). `example-exceptions.json` lists the members still `missing` one, a list that
