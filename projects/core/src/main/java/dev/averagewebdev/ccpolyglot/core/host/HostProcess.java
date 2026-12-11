@@ -142,6 +142,8 @@ public final class HostProcess implements ProcessRuntime {
     private boolean inContext;
     private @Nullable Signal terminating;
     private boolean watchdogInterrupt;
+    /** Interrupts still on their way (under the machine's lock): code entering meanwhile would be caught by them. */
+    private int interrupting;
     private boolean closing;
     private HostMachine.@Nullable Operation parked;
     /** Whether the parked call ends early for a signal the process catches (see {@link #park}). */
@@ -318,18 +320,25 @@ public final class HostProcess implements ProcessRuntime {
         } catch (RuntimeException e) {
             failed(guest.classify(e));
         } finally {
-            releasePermit();
-        }
-        // An uncaught error in a microtask or an unhandled rejection, reported by the runtime during the task.
-        var failure = this.failure;
-        if (failure != null) {
-            this.failure = null;
-            fail(failure);
+            // An uncaught error in a microtask or an unhandled rejection, reported by the runtime during the task.
+            var failure = this.failure;
+            if (failure != null) {
+                this.failure = null;
+                fail(failure);
+            }
+            // A task that ends the process keeps the permit for its 'exit' listeners: one hold, one watchdog budget,
+            // so listeners that do not stop after the first step reach the second.
+            if (machine.withLock(() -> endCode == null)) releasePermit();
         }
     }
 
     /** Enter the context for a task: refused once the process is ending (a signal or a kill came first). */
     private boolean enter() {
+        // An interrupt meant for the code that just left would land in this code instead ('exit' listeners after the
+        // watchdog's first step). Bounded, so that a helper that hangs never holds the process.
+        if (!machine.awaitUntil(() -> interrupting == 0, INTERRUPT_WAIT.plus(INTERRUPT_STEP).toNanos())) {
+            LOG.warn("Process {}: an interrupt did not finish in time; running on", pid);
+        }
         return machine.withLock(() -> {
             if (closing || machine.isClosed() || (terminating != null && !inExitListeners)) return false;
             inContext = true;
@@ -432,6 +441,7 @@ public final class HostProcess implements ProcessRuntime {
         });
         if (signalled != null) code = signalled.exitCode();
         if (code < 0) code = 0;
+        releasePermit();
         for (var timer : timers.values()) cancelCcTimer(timer);
         timers.clear();
         if (created) guest.close();
@@ -769,8 +779,13 @@ public final class HostProcess implements ProcessRuntime {
 
     @Override
     public void resume() {
-        machine.locked(() -> stopped = false);
+        // Continued from outside a slice, the work it held back needs a slice: a stopped process asks for none.
+        var tick = machine.withLock(() -> {
+            stopped = false;
+            return hasWork() && !machine.gateOpen() && !machine.isClosed();
+        });
         machine.signalAll();
+        if (tick) machine.requestTick();
     }
 
     @Override
@@ -824,6 +839,7 @@ public final class HostProcess implements ProcessRuntime {
      */
     private void interruptContext() {
         if (!created) return;
+        machine.locked(() -> interrupting++);
         Thread.ofVirtual().name("cc-graal-interrupt-" + pid).start(() -> {
             var deadline = System.nanoTime() + INTERRUPT_WAIT.toNanos();
             try {
@@ -836,6 +852,9 @@ public final class HostProcess implements ProcessRuntime {
                 guest.close();
             } catch (RuntimeException e) {
                 LOG.debug("Interrupting process {}", pid, e);
+            } finally {
+                machine.locked(() -> interrupting--);
+                machine.signalAll();
             }
         });
     }

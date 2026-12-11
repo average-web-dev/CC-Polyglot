@@ -35,6 +35,6 @@ public final class TestProvider implements LanguageProvider {
 
     @Override
     public LanguageRuntime create(MachineEnvironment environment) {
-        return new TestRuntime(environment.kernel());
+        return new TestRuntime(environment);
     }
 }
