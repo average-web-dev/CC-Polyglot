@@ -10,7 +10,9 @@
 #
 # - Normal builds take one of $CC_POLYGLOT_GRADLE_SLOTS slots (default 2) and wait until MemAvailable is at least
 #   $CC_POLYGLOT_GRADLE_MIN_FREE_MIB (default 6144) before starting.
-# - --exclusive (runGametest*, runClient/runServer, check/build) waits until no other agent build runs.
+# - --exclusive (runGametest*, runClient/runServer, check/build) waits until no other agent build runs. While it
+#   waits, it leaves a marker (cc-polyglot-gradle.pending.<pid>) that keeps new normal builds out, so a steady stream of
+#   overlapping normal builds cannot starve it (flock prefers no one).
 # - Always --no-daemon: `./gradlew --stop` would also stop the user's own daemons (and their running client).
 #
 # earlyoom on the dev machine prefers killing java processes, which includes the user's client, so stay conservative.
@@ -29,10 +31,34 @@ fi
 
 # The shared/exclusive lock also keeps out builds that still use the old `flock /tmp/cc-polyglot-gradle.lock` convention.
 exec 8>"$lock_dir/cc-polyglot-gradle.lock"
+pending_prefix="$lock_dir/cc-polyglot-gradle.pending."
+exclusive_waiting() {
+    local marker pid
+    for marker in "$pending_prefix"*; do
+        [[ -e $marker ]] || continue
+        pid=${marker#"$pending_prefix"}
+        if [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then return 0; fi
+        rm -f "$marker"
+    done
+    return 1
+}
+
 if ((exclusive)); then
     echo "gradle-agent: waiting for exclusive access" >&2
+    marker="$pending_prefix$$"
+    : >"$marker"
+    trap 'rm -f "$marker"' EXIT
     flock 8
+    rm -f "$marker"
 else
+    announced=0
+    while exclusive_waiting; do
+        if ((!announced)); then
+            echo "gradle-agent: an exclusive build is waiting, waiting for it first" >&2
+            announced=1
+        fi
+        sleep 5
+    done
     flock -s 8
     announced=0
     while :; do

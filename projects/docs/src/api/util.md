@@ -21,8 +21,9 @@ examples. From that description the program parses its arguments (typed, with `-
 2 for a mistake), and when the program exports it as `command`, the shell completes its arguments with Tab and `man`
 shows its help. Options are switches, text, numbers or integers (with a smallest and a largest value), or one of a
 list of choices; positional arguments may be required, and the last may take the rest of the arguments. An argument
-completes as a file, a directory, a program, a device or by a function of the program's own. The description must be
-a literal: the ROM's build reads it without running the program.
+completes as a file, a directory, a program, a device or by a function of the program's own. The shell reads the
+description by loading the program's module without running it, so the module's top level should only define things.
+In the ROM's own programs the description must be a literal: the build reads it into a manifest.
 
 ## format {#format}
 
@@ -248,3 +249,87 @@ What `parseArgs` gives.
 - `values` (object): the options, by name.
 - `positionals` (list of strings): the arguments that are no options.
 - `tokens` (list, optional): every argument as a token, in order; only when asked for.
+
+## Command {#Command}
+
+A program's command line, described once with `defineCommand`: it parses arguments, reports a wrong command line, and
+gives the usage, the help and the completions.
+
+## Command.definition {#Command.definition}
+
+The description it was made from.
+
+## Command.name {#Command.name}
+
+The program's name: the description's, else the running program's.
+
+## Command.description {#Command.description}
+
+What the program does, from the description; nothing if it has none.
+
+## Command.parse {#Command.parse}
+
+Parses a command line, the program's arguments if none is given. `--help` or `-h` prints the help and ends the program
+with exit code 0; a wrong command line prints the program's name, the message and the usage as an error and ends it with
+exit code 2.
+
+## Command.tryParse {#Command.tryParse}
+
+Parses a command line without printing anything or ending the program, and gives the arguments or what was wrong. A
+given prefix names the program in the messages.
+
+## Command.fail {#Command.fail}
+
+Reports a wrong command line the program found itself, with the program's name and the usage, and ends the program with
+exit code 2.
+
+## Command.usage {#Command.usage}
+
+The usage line: the name, the options and the arguments.
+
+## Command.help {#Command.help}
+
+The help text, as `--help` prints it, wrapped at a given width.
+
+## Command.complete {#Command.complete}
+
+The completions for a partial word after the given words (the arguments before it), as the shell's Tab completion offers
+them.
+
+## Args {#Args}
+
+A parsed command line, typed by the description it was parsed with.
+
+## Args.has {#Args.has}
+
+Whether an option was given on the command line.
+
+## Args.get {#Args.get}
+
+An option's value: what was given, else its default (false for a flag, an empty list for an option that may repeat, else
+nothing).
+
+## Args.values {#Args.values}
+
+The value of every option, by name.
+
+## Args.positionals {#Args.positionals}
+
+The arguments that are no options, by the names the description gives them.
+
+## Args.rest {#Args.rest}
+
+The arguments that are no options, as given, in order.
+
+## Args.subcommand {#Args.subcommand}
+
+The subcommand given and its parsed arguments; nothing if there is none.
+
+## CompletionContext {#CompletionContext}
+
+What a completion function knows about the command line being completed.
+
+- `cwd` (string): the shell's working directory.
+- `words` (list of strings): the arguments before the word being completed, of this command or subcommand.
+- `showHidden` (boolean, optional): whether names starting with a dot are offered (the `bash.autocompleteHidden`
+  setting).

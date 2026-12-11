@@ -151,3 +151,107 @@ whether it was binary.
 ## websocket_success {#websocket_success}
 
 A WebSocket connected. Gives the connection's id, the URL and the connection.
+
+## TransferredFiles {#TransferredFiles}
+
+The files dropped onto the computer, as the `file_transfer` event carries them.
+
+## TransferredFiles.getFiles {#TransferredFiles.getFiles}
+
+Every file being transferred, each to be read like a file opened for reading.
+
+## TransferredFile {#TransferredFile}
+
+One dropped file, read like a file opened for reading in binary.
+
+## TransferredFile.getName {#TransferredFile.getName}
+
+The file's name.
+
+## TransferredFile.read {#TransferredFile.read}
+
+Reads from the file: the given number of bytes, or a single byte as a number when no count is given. Nothing at the end.
+
+## TransferredFile.readAll {#TransferredFile.readAll}
+
+Reads the rest of the file; nothing at the end.
+
+## TransferredFile.readLine {#TransferredFile.readLine}
+
+Reads the next line, without its line end unless asked to keep it; nothing at the end.
+
+## TransferredFile.seek {#TransferredFile.seek}
+
+Moves the reading position and gives the new one: relative to the start (`set`), to the current position (`cur`, the
+default) or to the end (`end`).
+
+## TransferredFile.close {#TransferredFile.close}
+
+Closes it and frees what it holds; it cannot be read afterwards.
+
+## HttpResponseHandle {#HttpResponseHandle}
+
+The response of an HTTP request, as the `http_success` event carries it (and `http_failure`, when the server answered
+with an error status): its status, its headers, and its body to be read like a file.
+
+## HttpResponseHandle.getResponseCode {#HttpResponseHandle.getResponseCode}
+
+The status of the response: its code and its reason phrase.
+
+## HttpResponseHandle.getResponseHeaders {#HttpResponseHandle.getResponseHeaders}
+
+The headers of the response, by name.
+
+## HttpResponseHandle.read {#HttpResponseHandle.read}
+
+Reads from the body: the given number of bytes, or a single byte as a number when no count is given. Nothing at the end.
+
+## HttpResponseHandle.readAll {#HttpResponseHandle.readAll}
+
+Reads the rest of the body; nothing at the end.
+
+## HttpResponseHandle.readLine {#HttpResponseHandle.readLine}
+
+Reads the next line, without its line end unless asked to keep it; nothing at the end.
+
+## HttpResponseHandle.seek {#HttpResponseHandle.seek}
+
+Moves the reading position and gives the new one: relative to the start (`set`), to the current position (`cur`, the
+default) or to the end (`end`).
+
+## HttpResponseHandle.close {#HttpResponseHandle.close}
+
+Closes it and frees what it holds; it cannot be read afterwards.
+
+## HttpStatus {#HttpStatus}
+
+The status of an HTTP response.
+
+- `code` (number): the status code, such as 200.
+- `message` (string): the reason phrase, such as `OK`.
+
+## WebsocketHandle {#WebsocketHandle}
+
+An open websocket connection, as the `websocket_success` event carries it.
+
+## WebsocketHandle.id {#WebsocketHandle.id}
+
+The connection's id, as its events carry it.
+
+## WebsocketHandle.receive {#WebsocketHandle.receive}
+
+Waits for a message from the server, at most the given number of seconds if one is given. Gives the message and whether
+it is binary, or why none arrived: the reason the connection closed, or `Timed out`. Fails if the connection was already
+closed.
+
+## WebsocketHandle.send {#WebsocketHandle.send}
+
+Sends a message to the server: text, or binary data (also text sent as binary when asked to).
+
+## WebsocketHandle.close {#WebsocketHandle.close}
+
+Closes the connection: sends a close frame, with a code and reason if given, and waits for the server's answer.
+
+## WebsocketHandle.getResponseHeaders {#WebsocketHandle.getResponseHeaders}
+
+The headers of the server's handshake response, by name.

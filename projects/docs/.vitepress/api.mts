@@ -16,10 +16,10 @@ import { GROUPS, INTRO_ID, memberSections, titleOf } from '../scripts/api-pages.
 
 interface Param { name: string; type: string; optional: boolean; rest: boolean; doc: string }
 interface Signature { typeParameters?: string[]; params: Param[]; returns: string }
-interface Field { name: string; type: string; optional?: boolean; readonly?: boolean; doc?: string }
+interface Field { name: string; type: string; optional?: boolean; readonly?: boolean; method?: boolean; doc?: string }
 interface Form {
     name: string;
-    kind: 'function' | 'class' | 'property' | 'event' | 'shape';
+    kind: 'function' | 'class' | 'property' | 'event' | 'shape' | 'object';
     module?: string;
     form?: 'sync' | 'callback' | 'promise' | 'instance';
     doc?: string;
@@ -64,7 +64,8 @@ function alias(module: string): string {
 
 /** How a form is reached: `fs.readFileSync`, `new Term`, `term.setCursorPos`. */
 function target(id: string, form: Form, module: string): string {
-    if (form.form === 'instance') {
+    // A member of a class or object type, also in its promise flavour: on an instance.
+    if (form.form === 'instance' || (form.form === 'promise' && id.includes('.'))) {
         const cls = id.slice(0, id.indexOf('.'));
         return `${cls.charAt(0).toLowerCase()}${cls.slice(1)}.${form.name}`;
     }
@@ -102,19 +103,26 @@ function printForms(id: string, member: Member, module: string, fence: string,
     return out;
 }
 
+/** An object type with methods: its name, as an interface in TypeScript and a JSDoc type in JavaScript. */
+function printObject(form: Form, fence: string): string {
+    const code = fence === 'js' ? `/** @typedef {Object} ${form.name} */` : `interface ${form.name} { … }`;
+    return `\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
+}
+
 /** A data shape: as an interface in TypeScript, as a JSDoc type definition in JavaScript. */
 function printShape(form: Form, fence: string): string {
     const fields = form.fields ?? [];
     const code = fence === 'js'
         ? `/**\n * @typedef {Object} ${form.name}\n${fields.map((f) =>
-            ` * @property {${f.type}} ${f.optional ? `[${f.name}]` : f.name}`).join('\n')}\n */`
+            ` * @property {${f.method ? `() => ${f.type}` : f.type}} ${f.optional ? `[${f.name.replace('()', '')}]` : f.name.replace('()', '')}`).join('\n')}\n */`
         : `interface ${form.name} {\n${fields.map((f) =>
             `    ${f.readonly ? 'readonly ' : ''}${f.name}${f.optional ? '?' : ''}: ${f.type};`).join('\n')}\n}`;
     return `\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
 }
 
 function typeScript(module: string) {
-    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'ts') : printForms(id, member, module, 'ts',
+    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'ts')
+        : member.forms[0].kind === 'object' ? printObject(member.forms[0], 'ts') : printForms(id, member, module, 'ts',
         (call, form, sig) => form.kind === 'event'
             ? `${call}(${sig.params.map(tsParam).join(', ')}) => { … });`
             : `${call}${sig.typeParameters ? `<${sig.typeParameters.join(', ')}>` : ''}(${sig.params.map(tsParam).join(', ')}): ${sig.returns}`,
@@ -122,7 +130,8 @@ function typeScript(module: string) {
 }
 
 function javaScript(module: string) {
-    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'js') : printForms(id, member, module, 'js',
+    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'js')
+        : member.forms[0].kind === 'object' ? printObject(member.forms[0], 'js') : printForms(id, member, module, 'js',
         (call, form, sig) => {
             const tags = sig.params.map((p) =>
                 ` * @param {${p.rest ? '...' : ''}${p.type}} ${p.optional ? `[${p.name}]` : p.name}`);

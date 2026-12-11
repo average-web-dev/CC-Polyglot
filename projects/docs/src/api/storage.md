@@ -86,3 +86,60 @@ How long taking a lock waits.
 
 - `timeout` (number, optional): how long to wait for the lock, in milliseconds, before failing with
   `ERR_STORAGE_LOCKED`; 10 000 if not given, 0 tries once.
+
+## StoredValue {#StoredValue}
+
+One value kept in a file, as `open` gives it.
+
+## StoredValue.path {#StoredValue.path}
+
+The file.
+
+## StoredValue.get {#StoredValue.get}
+
+The value; nothing when there is none. If a restart left a complete new value that was not yet put in place, that one is
+taken. A damaged file with nothing to fall back to fails with `ERR_STORAGE_INVALID`.
+
+## StoredValue.set {#StoredValue.set}
+
+Replaces the value. The new value is written next to the file and then put in its place at once, so a restart at any
+moment leaves the old or the new value. It takes no lock: of two programs writing, the last one wins.
+
+## StoredValue.update {#StoredValue.update}
+
+Reads, changes and writes the value while holding its lock, so two programs updating it at once lose neither change. The
+given function gets the current value (nothing when there is none) and gives the new one; nothing deletes it. Gives the
+new value.
+
+## StoredValue.delete {#StoredValue.delete}
+
+Deletes the value, and a new value a restart may have left.
+
+## StoredJournal {#StoredJournal}
+
+A log kept in a file that entries are only added to, one per line, oldest first, as `journal` gives it.
+
+## StoredJournal.path {#StoredJournal.path}
+
+The file.
+
+## StoredJournal.limit {#StoredJournal.limit}
+
+The most entries it keeps; nothing for no limit.
+
+## StoredJournal.append {#StoredJournal.append}
+
+Adds entries at the end while holding the lock (a text entry must be one line); once the file holds a quarter more than
+the limit, it is cut back.
+
+## StoredJournal.read {#StoredJournal.read}
+
+The newest entries, up to the limit, oldest first.
+
+## StoredJournal.rewrite {#StoredJournal.rewrite}
+
+Replaces every entry at once, while holding the lock.
+
+## StoredJournal.clear {#StoredJournal.clear}
+
+Deletes every entry.

@@ -38,12 +38,6 @@ Runs a program and waits for it, as the shell runs a command: with the caller's 
 terminal it is given, and in a working directory it is given. Gives the program's exit code; fails with `ENOENT` when
 there is no such program. An extension of the computer.
 
-## ChildProcess {#ChildProcess}
-
-A program started with `spawn`: its pid, its terminal, the pipes to its input and from its output and error output
-(where they are pipes), its exit code or the signal that ended it once it ended, and a way to send it a signal. It
-emits `exit` and then `close`, with the exit code and the signal, when the program ends.
-
 ## SpawnOptions {#SpawnOptions}
 
 How a child program is started.

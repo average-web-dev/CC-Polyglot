@@ -35,8 +35,8 @@ Smaller projects:
 - `lints`: an [ErrorProne](https://errorprone.info/) plugin with compile-time checks, for example that no client
   code is used in the `main` source set.
 - `standalone`: a window that runs a computer without Minecraft, for debugging.
-- `web`: the web emulator (TeaVM), currently disabled
-  ([#17](https://github.com/average-web-dev/CC-Polyglot/issues/17)).
+- `web`: the old web emulator (TeaVM), not built: it cannot run GraalJS. An in-browser emulator for the
+  documentation is planned in [#110](https://github.com/average-web-dev/CC-Polyglot/issues/110).
 - `buildSrc` (in the repository root): build logic shared between the projects, such as the Java defaults in
   `cc-tweaked.java-convention.gradle.kts`.
 

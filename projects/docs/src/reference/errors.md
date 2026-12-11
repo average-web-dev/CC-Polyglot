@@ -70,6 +70,11 @@ Codes come in two families:
 | `ERR_NO_COMPASS` | `turtle.getFacing()` and `pocket.getFacing()` without a compass or wireless modem |
 | `ERR_COMMAND_FAILED`, `ERR_COMMANDS_DISABLED` | [`commands`](../api/commands.md) |
 | `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER`, `ERR_PRINTER_FULL`, `ERR_PRINTER_NO_PAGE` | the [printer](../api/devices/printer.md) |
+| `ERR_NO_SPEAKER` | [`audio`](../api/audio.md) |
+| `ERR_CONFIG_UNKNOWN`, `ERR_CONFIG_INVALID` | [`config`](../api/config.md) |
+| `ERR_STORAGE_INVALID`, `ERR_STORAGE_LOCKED` | [`storage`](../api/storage.md) |
+| `ERR_SNBT_SYNTAX` | [`snbt`](../api/snbt.md) |
+| `ERR_USAGE` | a wrong command line, from [`Command.tryParse`](../api/util.md#Command.tryParse) |
 
 A failure in the world carries what is needed to deal with it: a file error its `path` and the operation (`syscall`),
 a failed command its `stdout` and `stderr`.
