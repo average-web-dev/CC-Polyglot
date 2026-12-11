@@ -277,4 +277,21 @@ class StdioFramebufferTest {
             h.waitForText("clock: unknown time zone: Nowhere/Nothing");
         }
     }
+
+    @Test
+    void the_clock_stops_on_ctrl_z() {
+        try (var h = TerminalHarness.boot(programs())) {
+            waitForPrompt(h);
+            h.enter("clock");
+            h.waitFor("the clock's face", x -> x.pixel(153, 80) == RED);
+            // Raw mode passes Ctrl+Z through as a key: clock stops itself.
+            h.ctrl('Z');
+            h.waitFor("the shell while clock is stopped", x -> x.pixel(0, 0) < 0 && x.screen().contains("Stopped"));
+            waitForPrompt(h);
+            h.enter("fg");
+            h.waitFor("the clock's face again", x -> x.pixel(153, 80) == RED);
+            h.type("q");
+            waitForPrompt(h);
+        }
+    }
 }

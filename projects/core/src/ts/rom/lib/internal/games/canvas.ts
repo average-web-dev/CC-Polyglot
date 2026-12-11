@@ -42,6 +42,11 @@ export class Canvas {
         this.#dirty = new Array<boolean>(height).fill(true);
     }
 
+    /** Write every row again on the next flush() (the screen was cleared behind the canvas's back). */
+    invalidate(): void {
+        this.#dirty.fill(true);
+    }
+
     /** Blank the canvas; rows that end up unchanged are not written again. */
     clear(bg: ColorIndex = ColorIndex.BLACK): void {
         for (let y = 0; y < this.height; y++) this.#set(y, 0, this.width, ' ', ColorIndex.WHITE, bg);
