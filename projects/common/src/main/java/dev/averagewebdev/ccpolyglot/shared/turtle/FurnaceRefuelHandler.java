@@ -54,7 +54,7 @@ public final class FurnaceRefuelHandler implements TurtleRefuelHandler {
     }
 
     private static int getFuelPerItem(ItemStack stack) {
-        // FE = burnTime * factor (e.g. coal: 1600 * 30 = 48,000 FE).
+        // FE = burnTime * factor (coal with the default factor: 1600 * 5 = 8,000 FE).
         return PlatformHelper.get().getBurnTime(stack) * Config.turtleFuelToEnergyFactor;
     }
 }

@@ -80,6 +80,8 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleFuelToEnergyFactor;
     public static final ConfigFile.Value<Integer> turtleMaxChargeRate;
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
+    public static final ConfigFile.Value<Integer> turtleDefaultChargeRate;
+    public static final ConfigFile.Value<Integer> turtleDefaultDischargeRate;
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
     public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
     public static final ConfigFile.Value<Integer> turtleDigSpeed;
@@ -392,7 +394,9 @@ public final class ConfigSpec {
         }
 
         { // Turtles
-            builder.comment("Various options relating to turtles.");
+            builder.comment("""
+                Various options relating to turtles. The energy values are defaults chosen against other mods'
+                machines (#118); servers may change every one of them.""");
             builder.push("turtle");
 
             turtlesNeedFuel = builder
@@ -400,30 +404,59 @@ public final class ConfigSpec {
                 .define("need_fuel", Config.turtlesNeedFuel);
 
             turtleEnergieLimit = builder
-                .comment("The Forge Energy (FE) storage capacity for Turtles.")
+                .comment("""
+                    The Forge Energy (FE) storage capacity for Turtles. The default holds as much as an AE2 energy
+                    cell: 20,000 moves at the default cost, CC: Tweaked's fuel limit.""")
                 .defineInRange("normal_fuel_limit", Config.turtleEnergieLimit, 0, Integer.MAX_VALUE);
 
             advancedTurtleEnergieLimit = builder
-                .comment("The Forge Energy (FE) storage capacity for Advanced Turtles.")
+                .comment("""
+                    The Forge Energy (FE) storage capacity for Advanced Turtles. The default holds as much as a Flux
+                    Storage or a Create Crafts & Additions accumulator: 100,000 moves at the default cost.""")
                 .defineInRange("advanced_fuel_limit", Config.advancedTurtleEnergieLimit, 0, Integer.MAX_VALUE);
 
             turtleEnergyPerMovement = builder
-                .comment("The Forge Energy (FE) a Turtle consumes per movement.")
+                .comment("""
+                    The Forge Energy (FE) a Turtle consumes per movement. The default (20 FE, what a basic Mekanism or
+                    Thermal machine draws in a tick) keeps CC: Tweaked's number of moves per full turtle.""")
                 .defineInRange("energy_per_movement", Config.turtleEnergyPerMovement, 0, Integer.MAX_VALUE);
 
             turtleFuelToEnergyFactor = builder
                 .comment("""
                     The Forge Energy (FE) produced per tick of an item's burn time when refuelling
-                    (FE = burnTime * factor). Independent of the per-movement cost.""")
+                    (FE = burnTime * factor). Independent of the per-movement cost. Burning fuel in a turtle is meant
+                    as an emergency generator: the default gives a third of what a generator makes of it (coal:
+                    1600 * 5 = 8,000 FE, 400 moves; Thermal's Stirling Dynamo makes 24,000 FE), so charging the
+                    turtle from a generator pays off.""")
                 .defineInRange("fuel_to_energy_factor", Config.turtleFuelToEnergyFactor, 0, Integer.MAX_VALUE);
 
             turtleMaxChargeRate = builder
-                .comment("The maximum Forge Energy (FE/t) a turtle may accept, capping any per-side charge rate and each turtle.absorbEnergy call.")
+                .comment("""
+                    The maximum Forge Energy (FE/t) a turtle may accept, capping any per-side charge rate and each
+                    turtle.absorbEnergy call. The default is a Thermal energy cell's rate: an empty turtle is full in
+                    20 seconds, an advanced one in 100.""")
                 .defineInRange("max_charge_rate", Config.turtleMaxChargeRate, 0, Integer.MAX_VALUE);
 
             turtleMaxDischargeRate = builder
-                .comment("The maximum Forge Energy (FE/t) a turtle may emit, capping any per-side discharge rate and each turtle.transferEnergy call.")
+                .comment("""
+                    The maximum Forge Energy (FE/t) a turtle may emit, capping any per-side discharge rate and each
+                    turtle.transferEnergy call. The default matches max_charge_rate.""")
                 .defineInRange("max_discharge_rate", Config.turtleMaxDischargeRate, 0, Integer.MAX_VALUE);
+
+            turtleDefaultChargeRate = builder
+                .comment("""
+                    The charge rate (FE/t) a new turtle has on every side, until a script changes it with
+                    turtle.setChargeRate. The default (the largest number) charges as fast as max_charge_rate allows;
+                    0 makes a turtle charge only where a script allows it. Turtles keep their rates, so a change applies
+                    to turtles placed afterwards.""")
+                .defineInRange("default_charge_rate", Config.turtleDefaultChargeRate, 0, Integer.MAX_VALUE);
+
+            turtleDefaultDischargeRate = builder
+                .comment("""
+                    The discharge rate (FE/t) a new turtle has on every side, until a script changes it with
+                    turtle.setDischargeRate. The default 0 gives energy to no neighbour on its own. Turtles keep their
+                    rates, so a change applies to turtles placed afterwards.""")
+                .defineInRange("default_discharge_rate", Config.turtleDefaultDischargeRate, 0, Integer.MAX_VALUE);
 
             turtlesCanPush = builder
                 .comment("""
@@ -574,6 +607,8 @@ public final class ConfigSpec {
         Config.turtleFuelToEnergyFactor = turtleFuelToEnergyFactor.get();
         Config.turtleMaxChargeRate = turtleMaxChargeRate.get();
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
+        Config.turtleDefaultChargeRate = turtleDefaultChargeRate.get();
+        Config.turtleDefaultDischargeRate = turtleDefaultDischargeRate.get();
         Config.turtlesCanPush = turtlesCanPush.get();
         Config.turtleToolDurability = turtleToolDurability.get();
         Config.turtleDigSpeed = turtleDigSpeed.get();

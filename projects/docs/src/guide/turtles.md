@@ -25,6 +25,13 @@ items, batteries and other energy items in the inventory, equipped batteries and
 tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
 turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
 
+By default a turtle holds 400,000 FE and an advanced turtle 2,000,000 FE, and a move costs 20 FE: 20,000 and 100,000
+moves on a full charge. Burning fuel is the emergency generator for the road: a coal gives 8,000 FE (400 moves), a
+third of what a generator of another mod makes of it, so charging from an energy network pays off. Turtles take and
+give at most 1,000 FE a tick, so an empty turtle is full after 20 seconds, an advanced one after 100. These are only
+defaults: a server can change every one of them, and how fast a new turtle charges and discharges on each side, in
+the `turtle` section of `cc_polyglot-server.toml`.
+
 ## The turtle programs
 | Command | What it does |
 |---|---|

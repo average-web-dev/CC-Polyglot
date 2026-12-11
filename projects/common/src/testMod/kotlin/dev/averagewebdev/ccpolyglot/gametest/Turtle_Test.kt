@@ -1169,7 +1169,7 @@ class Turtle_Test {
             val turtle = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             assertEquals(1, turtle.computerID)
             assertEquals("turtle_test.move_preserves_state", turtle.label)
-            assertEquals(79 * Config.turtleEnergyPerMovement, turtle.access.energyLevel)
+            assertEquals(48000 - Config.turtleEnergyPerMovement, turtle.access.energyLevel, "One move from the 48,000 FE it started with")
 
             helper.assertEntityNotPresent(EntityType.ITEM)
         }
@@ -1511,6 +1511,9 @@ class Turtle_Test {
         val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
         advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
         assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
+
+        normal.set(ModRegistry.DataComponents.FUEL.get(), Config.turtleEnergieLimit + 1000)
+        assertEquals(listOf(Config.turtleEnergieLimit, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Capped to the capacity")
     }
 
     /**
@@ -1808,6 +1811,23 @@ class Turtle_Test {
         thenExecute {
             val pushed = 10000 - helper.getTestTurtle().energyLevel
             assertEquals(pushed, helper.getNeighbourTurtle().energyLevel, "Pushed energy arrived in the neighbour")
+        }
+    }
+
+    /**
+     * A new turtle starts with the server's default charge and discharge rates on every side. In a batch of its own,
+     * as the options apply to every turtle placed meanwhile.
+     */
+    @GameTest(template = "default", batch = "turtle_energy_default_rates")
+    fun Energy_default_rates(helper: GameTestHelper) = helper.immediate {
+        helper.overrideConfig(Config::turtleDefaultChargeRate, 0)
+        helper.overrideConfig(Config::turtleDefaultDischargeRate, 300)
+        val pos = BlockPos(1, 1, 1)
+        helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
+        val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+        for (side in ComputerSide.entries) {
+            assertEquals(0, turtle.getChargeRate(side), "Charge rate on $side")
+            assertEquals(300, turtle.getDischargeRate(side), "Discharge rate on $side")
         }
     }
 
