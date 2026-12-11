@@ -31,6 +31,7 @@ SPDX-FileCopyrightText = "The CC: Tweaked Developers"
 SPDX-License-Identifier = "MPL-2.0"
 path = [
     "doc/images/**",
+    "projects/docs/src/public/images/**",
     "package.json",
     "package-lock.json",
     "projects/*/src/*/resources/*.mixins.json",
@@ -53,6 +54,7 @@ path = [
     "projects/common/src/main/resources/assets/cc_polyglot/textures/**",
     "projects/common/src/main/resources/pack.mcmeta",
     "projects/common/src/main/resources/pack.png",
+    "projects/docs/src/public/logo.png",
     "projects/core/src/main/resources/assets/cc_polyglot/textures/gui/term_font.png",
 ]
 

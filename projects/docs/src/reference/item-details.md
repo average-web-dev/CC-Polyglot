@@ -1,5 +1,5 @@
 ---
-module: [kind=reference] item_details
+title: Item details
 ---
 
 <!--

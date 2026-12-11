@@ -19,7 +19,7 @@ both kinds of computer work in one world. Worlds are not migrated between the tw
 ## Writing programs
 Programs can be written in game (`vi`, `edit`) or in your editor: the npm package `@cc-polyglot/types` gives VS Code,
 WebStorm and others the types and documentation of every module, see
-[Writing programs in your editor](doc/guides/editor.md).
+[Writing programs in your editor](projects/docs/src/guide/editor.md).
 
 ## Contributing
 CC: Polyglot is still at a very early stage and changing quickly, so **outside contributions are not being accepted yet**.

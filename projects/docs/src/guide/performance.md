@@ -12,7 +12,7 @@ SPDX-License-Identifier: MPL-2.0
 # Running GraalJS fast
 
 For people who run a server. How to write programs that run well on the per-process model is in
-[Writing fast programs](fast_programs.md).
+[Writing fast programs](fast-programs.md).
 
 Claims are marked: **verified** means observed in a run (log line or number), **[A]** means assumed, not tested. The
 measurements and logs of the evaluation (#83) are in `benchmarks/graaljs/REPORT.md` and `MODLOADER.md` at the git tag
@@ -166,7 +166,7 @@ In the mod (`GraalJSStartBenchmark` and `ProgramStartBenchmark`, `CC_POLYGLOT_BE
 only): a process starts in about 2.5 ms without modules and retains about 100 KiB while alive; one that
 imports `path`, `events`, `util`, `os`, `config`, `term` & co. starts in 5.5–7 ms and retains about 300 KiB. A program
 typed into bash takes 6–8 ms from the shell to its end. Pass `-PnoCoverage` to Gradle when measuring: the coverage agent slows class
-loading down. See [Writing fast programs](fast_programs.md) for what that means for programs.
+loading down. See [Writing fast programs](fast-programs.md) for what that means for programs.
 
 The JIT costs background CPU while it compiles (109 s of compiler threads in the benchmark's workloads JVM, 14 s in the
 tick JVM), and steady state is reached after 1–2 s of a workload.

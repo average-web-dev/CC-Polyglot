@@ -1,5 +1,5 @@
 ---
-module: [kind=reference] block_details
+title: Block details
 ---
 
 <!--

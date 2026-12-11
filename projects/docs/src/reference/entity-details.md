@@ -1,5 +1,5 @@
 ---
-module: [kind=reference] entity_details
+title: Entity details
 ---
 
 <!--

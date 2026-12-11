@@ -47,7 +47,7 @@ content).
   `import * as fs from 'fs'`, `const fs = require('fs')`, and each module's `/promises` flavour
   (`import { readFile } from 'fs/promises'`).
 - The globals: `process`, `console`, the timers, `fetch`, `URL`, `TextEncoder`, `structuredClone`, … (see
-  [the API description](../../JS_API_REDESIGN.md)). `Buffer`, `document` and other Node or browser globals the computer
+  [the API description](https://github.com/average-web-dev/CC-Polyglot/blob/master/JS_API_REDESIGN.md)). `Buffer`, `document` and other Node or browser globals the computer
   does not have are type errors.
 - Events: `system.on('redstone', (side, strength) => …)` knows each event's arguments (`EventMap`). Events of your own
   are typed by adding them to `CustomEventMap`:

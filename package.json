@@ -1,7 +1,7 @@
 {
   "name": "tweaked.cc",
   "version": "1.0.0",
-  "description": "Website additions for tweaked.cc",
+  "description": "Build tooling of CC: Polyglot: the ROM compiler, the documentation website and the web emulator",
   "author": "SquidDev",
   "license": "BSD-3-Clause",
   "type": "module",
@@ -24,6 +24,13 @@
     "lightningcss": "^1.22.0",
     "rollup": "^4.0.0",
     "tsx": "^4.7.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitepress": "^1.6.4"
+  },
+  "private": true,
+  "scripts": {
+    "docs:dev": "vitepress dev projects/docs",
+    "docs:build": "vitepress build projects/docs",
+    "docs:preview": "vitepress preview projects/docs"
   }
 }

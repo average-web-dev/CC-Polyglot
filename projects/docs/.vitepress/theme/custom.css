@@ -1,0 +1,11 @@
+/*
+ * SPDX-FileCopyrightText: 2026 average-web-dev
+ *
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+/* The logo and screenshots are pixel art. */
+.VPNavBarTitle .logo,
+.VPHero .image-src {
+    image-rendering: pixelated;
+}

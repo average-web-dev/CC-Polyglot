@@ -785,7 +785,7 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
   the package, documented as internal. The type-checking `lib` of the ROM and the package is `es2024` (what GraalJS
   implements; was `es2017` from the Rhino era), without the shims that collided with a newer `lib` (`BigInt`, Error
   `cause`, `String#isWellFormed`).
-- Guide: `doc/guides/editor.md`.
+- Guide: `projects/docs/src/guide/editor.md`.
 - Accept: a fresh project with only the package installed type-checks the gametest programs' style of code and shows
   the documentation on hover in VS Code.
 
