@@ -61,6 +61,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -731,8 +732,13 @@ public final class HostMachine implements IMachine {
         var created = Objects.requireNonNull(kernel.process(pid), "the kernel has not started the process");
         var process = new HostProcess(this, language, pid, created.ppid(), main, request.argv(), request.cwd(),
             request.environment(), sink(pid, request.stdout(), false), sink(pid, request.stderr(), true));
-        locked(() -> processes.put(pid, process));
+        // Started from outside a slice (by a runtime off the host, or a test), it needs a slice to run in.
+        var outside = withLock(() -> {
+            processes.put(pid, process);
+            return !gateOpen && !closed;
+        });
         process.start();
+        if (outside) requestTick();
         return process;
     }
 
@@ -918,6 +924,28 @@ public final class HostMachine implements IMachine {
                 changed.awaitUninterruptibly();
                 wakeups++;
             }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Wait under the lock until {@code ready} holds, at most {@code nanos}. @return Whether it holds. */
+    boolean awaitUntil(BooleanSupplier ready, long nanos) {
+        lock.lock();
+        try {
+            var remaining = nanos;
+            while (!ready.getAsBoolean()) {
+                if (remaining <= 0) return false;
+                quiet.signalAll();
+                try {
+                    remaining = changed.awaitNanos(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return ready.getAsBoolean();
+                }
+                wakeups++;
+            }
+            return true;
         } finally {
             lock.unlock();
         }
