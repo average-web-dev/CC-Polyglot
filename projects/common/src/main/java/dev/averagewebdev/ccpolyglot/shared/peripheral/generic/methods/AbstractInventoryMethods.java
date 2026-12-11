@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
 import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
@@ -80,7 +81,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * `count` and an optional hash of the item's `nbt`. This hash doesn't contain anything useful, but allows you to
      * distinguish identical-looking items.
      * <p>
-     * The returned map is keyed by (1-based) slot number and only has entries for non-empty slots.
+     * The returned map is keyed by slot (from 0) and only has entries for non-empty slots.
      *
      * @param inventory The current inventory.
      * @return Basic information about all items in this inventory.
@@ -96,13 +97,13 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final Map<Integer, Detail<ItemBasicDetail>> list(T inventory) throws ScriptException {
+    public final Map<@Index Integer, Detail<ItemBasicDetail>> list(T inventory) throws ScriptException {
         var container = getContainer(inventory);
         Map<Integer, Detail<ItemBasicDetail>> result = new LinkedHashMap<>();
         var i = 0;
         for (var slots = container.contents(); slots.hasNext(); i++) {
             var stack = slots.next();
-            if (!stack.isEmpty()) result.put(i + 1, ItemDetails.basicDetails(stack));
+            if (!stack.isEmpty()) result.put(i, ItemDetails.basicDetails(stack));
         }
 
         return result;
@@ -133,11 +134,11 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @Nullable
     @ScriptFunction(mainThread = true)
-    public final Detail<ItemDetail> getItemDetail(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
+    public final Detail<ItemDetail> getItemDetail(T inventory, @Index @IntegerValued @Range(min = 0) int slot) throws ScriptException {
         var container = getContainer(inventory);
         checkSlot(slot, container, 0, "slot");
 
-        var stack = container.getItem(slot - 1);
+        var stack = container.getItem(slot);
         return stack.isEmpty() ? null : ItemDetails.details(stack);
     }
 
@@ -156,16 +157,16 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * <pre>{@code
      * const [chest] = peripheral.find('minecraft:chest');
      * let total = 0;
-     * for (let slot = 1; slot <= chest.size(); slot++) total += chest.getItemLimit(slot);
+     * for (let slot = 0; slot < chest.size(); slot++) total += chest.getItemLimit(slot);
      * console.log(total);
      * }</pre>
      * @cc.since 1.96.0
      */
     @ScriptFunction(mainThread = true)
-    public final long getItemLimit(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
+    public final long getItemLimit(T inventory, @Index @IntegerValued @Range(min = 0) int slot) throws ScriptException {
         var container = getContainer(inventory);
         checkSlot(slot, container, 0, "slot");
-        return container.getCapacity(slot - 1);
+        return container.getCapacity(slot);
     }
 
     /**
@@ -186,13 +187,13 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc-r.hide from
      * <pre>{@code
      * const [chestA, chestB] = peripheral.find('minecraft:chest');
-     * chestA.pushItems(chestB.id, 1);
+     * chestA.pushItems(chestB.id, 0);
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
     public final int pushItems(
-        T from, IComputerAccess computer, String toName, @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit,
-        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+        T from, IComputerAccess computer, String toName, @Index @IntegerValued @Range(min = 0) int fromSlot, Optional<Integer> limit,
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
     ) throws ScriptException {
         // Find location to transfer to
         var location = computer.getAvailablePeripheral(toName);
@@ -222,13 +223,13 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc-r.hide to
      * <pre>{@code
      * const [chestA, chestB] = peripheral.find('minecraft:chest');
-     * chestA.pullItems(chestB.id, 1);
+     * chestA.pullItems(chestB.id, 0);
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
     public final int pullItems(
-        T to, IComputerAccess computer, String fromName, @IntegerValued @Range(min = 1) int fromSlot, Optional<Integer> limit,
-        @IntegerValued @Range(min = 1) Optional<Integer> toSlot
+        T to, IComputerAccess computer, String fromName, @Index @IntegerValued @Range(min = 0) int fromSlot, Optional<Integer> limit,
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
     ) throws ScriptException {
         // Find location to transfer to
         var location = computer.getAvailablePeripheral(fromName);
@@ -245,9 +246,9 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * caller's constraint annotation; their upper bound depends on the container.
      *
      * @param from             The container to move from.
-     * @param fromSlot         The slot to move from, from 1.
+     * @param fromSlot         The slot to move from, from 0.
      * @param to               The container to move to.
-     * @param toSlot           The slot to move to, from 1, or any.
+     * @param toSlot           The slot to move to, from 0, or any.
      * @param limit            The most items to move.
      * @param fromSlotArgument The index of {@code fromSlot} among the script's arguments, for errors.
      * @param toSlotArgument   The index of {@code toSlot} among the script's arguments, for errors.
@@ -262,20 +263,20 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
 
         if (toSlot.isPresent()) {
             checkSlot(toSlot.get(), to, toSlotArgument, "toSlot");
-            to = to.singleSlot(toSlot.get() - 1);
+            to = to.singleSlot(toSlot.get());
             if (to == null) throw new ScriptException("Cannot specify toSlot for this inventory");
         }
 
         int actualLimit = limit.orElse(Integer.MAX_VALUE);
         if (actualLimit <= 0) return 0;
 
-        return Math.max(0, from.moveTo(fromSlot - 1, to, actualLimit));
+        return Math.max(0, from.moveTo(fromSlot, to, actualLimit));
     }
 
     /** The upper bound of a slot, which depends on the container (the lower bound is a {@link Range} annotation). */
     private static void checkSlot(int slot, ItemContainer container, int argument, String name) throws ScriptException {
-        if (slot < 1 || slot > container.size()) {
-            throw ArgumentError.range(ArgumentError.Position.of(argument, name), 1, container.size(), false);
+        if (slot < 0 || slot >= container.size()) {
+            throw ArgumentError.indexRange(ArgumentError.Position.of(argument, name), 0, container.size() - 1);
         }
     }
 }

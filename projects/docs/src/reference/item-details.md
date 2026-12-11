@@ -25,16 +25,16 @@ server thread. An empty slot is `null`.
 import turtle from 'turtle';
 import peripheral from 'peripheral';
 
-// The selected slot of a turtle, then slot 3 with its components and tooltip.
+// The selected slot of a turtle, then slot 2 with its components and tooltip.
 let item = turtle.getItemDetail();
-let detailed = turtle.getItemDetail(3, true);
+let detailed = turtle.getItemDetail(2, true);
 
-// A chest next to the computer, or behind a wired modem. Slots count from 1; list() is a Map.
+// A chest next to the computer, or behind a wired modem. Slots count from 0; list() is a Map.
 let [chest] = peripheral.find('inventory');
 for (let [slot, stack] of chest.list()) {
     console.log(`${slot}: ${stack.count} × ${stack.name}`);
 }
-let first = chest.getItemDetail(1);
+let first = chest.getItemDetail(0);
 ```
 
 Other mods can add their own fields to the detailed information, so a program should not assume that a field it does
@@ -292,7 +292,7 @@ The map colour is just returned as a plain number (e.g. `9923917` for dirt). The
 import { Color } from 'color';
 import turtle from 'turtle';
 
-let item = turtle.getItemDetail(1, true);
+let item = turtle.getItemDetail(0, true);
 if (item?.mapColor !== undefined) {
     let color = Color.from(item.mapColor);
     console.log(color.toString(), color.r, color.g, color.b); // "#976d4d" 151 109 77

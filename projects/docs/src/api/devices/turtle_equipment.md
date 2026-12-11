@@ -12,19 +12,21 @@ SPDX-License-Identifier: MPL-2.0
 # turtle_equipment
 
 An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
-equipped on a turtle. Its primary type is the item's id (`minecraft:shulker_box`, `cc_polyglot:tank`), and so is its
-device id (`cc_polyglot:tank_0`, `/dev/tank0`; an id from before stays, `turtle_equipment_0`). Its other types are
-`turtle_equipment` (find them all with `peripheral.find('turtle_equipment')`) and what it holds (`inventory`,
-`fluid_storage`, `energy_storage`); it has their functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
-moves out of the equipped item, pulling into it. Transfers start from the equipped item only: another device cannot
-name it yet.
+equipped on a turtle. It is addressed and behaves like the placed block: its primary type is the one the placed block
+has (`minecraft:shulker_box` for a box of any colour, `cc_polyglot:tank`), or the item's id for an item that is no
+block (a battery), and its device id is named after it (`cc_polyglot:tank_0`, `/dev/tank0`; an id from before stays,
+`turtle_equipment_0`). Other devices name it by that id, as they name a block. Its other types are `turtle_equipment`
+(find them all with `peripheral.find('turtle_equipment')`) and what it holds (`inventory`, `fluid_storage`,
+`energy_storage`); it has their functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
+moves out of the equipped item, pulling into it. Other methods a mod gives its placed block are not there yet (an
+equipped item has only what it holds); mods will be able to add them through the API later.
 
 The item keeps what it holds when it is unequipped and when the turtle is broken. Any item that holds something can be
 equipped, also from a stack (the turtle takes one item, with what it holds); a data pack excludes items with the item
 tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
 
 ### Items: a shulker box
-27 slots, counted from 1, as in the turtle. Items move between the box and the turtle's slots (by default the
+27 slots, counted from 0 (from 1 in Lua), as in the turtle. Items move between the box and the turtle's slots (by default the
 selected one); a shulker box does not take another one.
 
 ### Fluids: the tank

@@ -22,13 +22,13 @@ try {
 ```ts
 import turtle from 'turtle';
 
-turtle.select(1);                              // a bucket
+turtle.select(0);                              // a bucket
 turtle.use();                                  // fill it from the water in front
-turtle.select(2);                              // a block
+turtle.select(1);                              // a block
 turtle.use('left', { sneak: true });           // place it against the chest behind the empty space in front
-turtle.select(3);                              // a brush, with suspicious sand in front
+turtle.select(2);                              // a brush, with suspicious sand in front
 turtle.use();                                  // brush until it is done
-turtle.select(4);                              // empty
+turtle.select(3);                              // empty
 turtle.dig(undefined, { force: true });        // break the glass in front by hand, without drops
 ```
 

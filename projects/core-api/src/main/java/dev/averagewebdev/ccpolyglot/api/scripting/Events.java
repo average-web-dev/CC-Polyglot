@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -22,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Events {
     private static final Set<String> NATIVE = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Class<?>> RECORDS = new ConcurrentHashMap<>();
 
     private Events() {
     }
@@ -40,6 +42,7 @@ public final class Events {
             var annotation = type.getAnnotation(Event.class);
             if (annotation != null) {
                 NATIVE.add(annotation.value());
+                RECORDS.put(annotation.value(), type);
                 continue;
             }
             var found = false;
@@ -47,10 +50,22 @@ public final class Events {
                 var nestedAnnotation = nested.getAnnotation(Event.class);
                 if (nestedAnnotation == null) continue;
                 NATIVE.add(nestedAnnotation.value());
+                RECORDS.put(nestedAnnotation.value(), nested);
                 found = true;
             }
             if (!found) throw new IllegalArgumentException(type.getName() + " declares no @Event records");
         }
+    }
+
+    /**
+     * The registered record of a native event, whose components describe its arguments (their
+     * {@link dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index @Index} positions, for instance).
+     *
+     * @param name The event name.
+     * @return The record class, or {@code null} if no record was registered for it.
+     */
+    public static @Nullable Class<?> recordOf(String name) {
+        return RECORDS.get(name);
     }
 
     /** Register native event names that have no {@link Event} record (e.g. engine-internal events). */

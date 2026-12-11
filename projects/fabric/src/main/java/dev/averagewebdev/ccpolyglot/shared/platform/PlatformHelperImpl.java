@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.media.MediaLookup;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementLookup;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
@@ -232,6 +233,32 @@ public class PlatformHelperImpl implements PlatformHelper {
     public static @Nullable Storage<FluidVariant> itemFluidStorage(ItemReference item) {
         var stackStorage = new ItemReferenceStorage(item);
         return FluidStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
+    }
+
+    /**
+     * The energy storage of an item, which stores what a transaction made of the item on its final commit.
+     *
+     * @param item The item.
+     * @return The item's energy storage, or {@code null} if it holds no energy.
+     */
+    public static @Nullable EnergyStorage itemEnergyStorage(ItemReference item) {
+        var stackStorage = new ItemReferenceStorage(item);
+        return EnergyStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
+    }
+
+    /**
+     * The item an equipped item's device holds, for a block's device that names it: its target is the carrier (the
+     * turtle), whose own storages are not the item's.
+     *
+     * @param equipment The equipped item's device.
+     * @return A reference to the item, or {@code null} if it is no longer equipped.
+     */
+    public static @Nullable ItemReference equippedItem(EquipmentPeripheral equipment) {
+        try {
+            return equipment.item().reference();
+        } catch (ScriptException e) {
+            return null;
+        }
     }
 
     @Override

@@ -41,7 +41,7 @@ class Inventory_Test {
         thenOnComputer {
             getApi<PeripheralAPI>().call(
                 context,
-                ObjectArguments(findPeripheral("minecraft:barrel")!!, "pushItems", findPeripheral("minecraft:shulker_box")!!, 1),
+                ObjectArguments(findPeripheral("minecraft:barrel")!!, "pushItems", findPeripheral("minecraft:shulker_box")!!, 0),
             ).await().assertArrayEquals(0, message = "Does not move items")
         }
         thenExecute {
@@ -60,7 +60,7 @@ class Inventory_Test {
         thenOnComputer {
             getApi<PeripheralAPI>().call(
                 context,
-                ObjectArguments(findPeripheral("minecraft:furnace")!!, "pushItems", findPeripheral("minecraft:barrel")!!, 1),
+                ObjectArguments(findPeripheral("minecraft:furnace")!!, "pushItems", findPeripheral("minecraft:barrel")!!, 0),
             ).await().assertArrayEquals(0, message = "Does not move items")
         }
         thenExecute {
@@ -84,7 +84,7 @@ class Inventory_Test {
         thenOnComputer {
             getApi<PeripheralAPI>().call(context, ObjectArguments("left", "size")).await()
                 .assertArrayEquals(54, message = "Has 54 slots")
-            getApi<PeripheralAPI>().call(context, ObjectArguments("left", "pushItems", getApi<PeripheralAPI>().getDeviceOn("right")!!, 1)).await()
+            getApi<PeripheralAPI>().call(context, ObjectArguments("left", "pushItems", getApi<PeripheralAPI>().getDeviceOn("right")!!, 0)).await()
                 .assertArrayEquals(32, message = "Moved 32 items into a double chest")
         }
     }

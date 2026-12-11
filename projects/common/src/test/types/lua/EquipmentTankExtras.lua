@@ -35,13 +35,13 @@ function EquipmentTankExtras:pourUp(limit) end
 function EquipmentTankExtras:pourDown(limit) end
 
 ---Fill an item in the turtle's inventory from this tank: an empty bucket becomes a water bucket, an item tank takes what fits.
----@param slot? number
+---@param slot? number Counts from 1.
 ---@param limit? number
 ---@return number
 function EquipmentTankExtras:fill(slot, limit) end
 
 ---Drain an item in the turtle's inventory into this tank: a water bucket becomes an empty bucket.
----@param slot? number
+---@param slot? number Counts from 1.
 ---@param limit? number
 ---@return number
 function EquipmentTankExtras:drain(slot, limit) end

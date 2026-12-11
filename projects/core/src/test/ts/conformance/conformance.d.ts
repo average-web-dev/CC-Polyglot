@@ -16,6 +16,12 @@ interface ConformanceModule {
     echo<T>(value: T): T;
     /** An integer from 0 to 10, twice. */
     twice(n: number): number;
+    /** Index 0 as JS counts it (an @Index result). */
+    firstIndex(): number;
+    /** What Java sees of an @Index argument. */
+    indexSeen(index: number): number;
+    /** A map keyed by index, with its entry at index 0. */
+    indexed(): Map<number, string>;
     /** Blocks until a task completes elsewhere, then returns `value`. */
     delay(value: string): string;
     /** Blocks, then fails with the code `E_CONF_LATE`. */

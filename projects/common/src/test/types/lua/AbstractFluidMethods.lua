@@ -8,7 +8,7 @@ local AbstractFluidMethods = {}
 ---@return table<number, FluidBasicDetail>
 function AbstractFluidMethods:tanks() end
 
----Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 1 of tanks).
+---Get every tank of this fluid storage, empty ones included, in order (the first entry is tank 0 of tanks).
 ---@return TankInfo[]
 function AbstractFluidMethods:getTanks() end
 

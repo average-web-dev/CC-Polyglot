@@ -10,7 +10,10 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.platform.EquippedHandlers;
 import dev.averagewebdev.ccpolyglot.shared.util.CapabilityUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -37,12 +40,12 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
     @Override
     @ScriptFunction(mainThread = true)
     @SuppressWarnings("unchecked")
-    public Map<Integer, Detail<FluidBasicDetail>> tanks(IFluidHandler fluids) {
+    public Map<@Index Integer, Detail<FluidBasicDetail>> tanks(IFluidHandler fluids) {
         Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
         var size = fluids.getTanks();
         for (var i = 0; i < size; i++) {
             var stack = fluids.getFluidInTank(i);
-            if (!stack.isEmpty()) result.put(i + 1, (Detail<FluidBasicDetail>) ForgeDetailRegistries.FLUID_STACK.getBasicDetails(stack));
+            if (!stack.isEmpty()) result.put(i, (Detail<FluidBasicDetail>) ForgeDetailRegistries.FLUID_STACK.getBasicDetails(stack));
         }
 
         return result;
@@ -110,7 +113,7 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
         if (location == null) throw new ScriptException("Target '" + toName + "' does not exist");
 
         var to = extractHandler(location);
-        if (to == null) throw new ScriptException("Target '" + toName + "' is not an tank");
+        if (to == null) throw new ScriptException("Target '" + toName + "' is not a tank");
 
         int actualLimit = limit.orElse(Integer.MAX_VALUE);
         if (actualLimit <= 0) throw new ScriptException("Limit must be > 0");
@@ -135,7 +138,7 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
         if (location == null) throw new ScriptException("Target '" + fromName + "' does not exist");
 
         var from = extractHandler(location);
-        if (from == null) throw new ScriptException("Target '" + fromName + "' is not an tank");
+        if (from == null) throw new ScriptException("Target '" + fromName + "' is not a tank");
 
         int actualLimit = limit.orElse(Integer.MAX_VALUE);
         if (actualLimit <= 0) throw new ScriptException("Limit must be > 0");
@@ -147,6 +150,7 @@ public final class FluidMethods extends AbstractFluidMethods<IFluidHandler> {
 
     @Nullable
     public static IFluidHandler extractHandler(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return EquippedHandlers.fluids(equipment);
         var object = peripheral.getTarget();
         var direction = peripheral instanceof dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral sided ? sided.side() : null;
 

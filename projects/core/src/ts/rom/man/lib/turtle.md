@@ -1,6 +1,7 @@
 # turtle
 
-A turtle's body (only on turtles): `import turtle from 'turtle'`. Actions block until done.
+A turtle's body (only on turtles): `import turtle from 'turtle'`. Actions block until done. Its 16 inventory slots
+count from 0 to 15 (from 1 in Lua), as every slot does.
 
 An action has three outcomes. When there is nothing to do, it returns a value: `dig()`, `attack()`, `use()` and
 `place()` return `false` (and `true` when they did something), `drop()`, `suck()` and `transferTo()` the number of
@@ -75,7 +76,7 @@ no device.
 
 `isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in
 `c:tools/mining_tool`, or one that harvests stone; `isMiningTool(slot)` asks the same of the item in an inventory slot
-(1–16). `excavate` and `stripmine` find their tool with it.
+(0–15). `excavate` and `stripmine` find their tool with it.
 
 Bows, crossbows, tridents, fishing rods and shields (and what other mods put in their `c:tools` sub-tags) are not
 equipped as tools, as a turtle neither aims nor blocks. Such an item that holds items, fluids or energy is equipped as
@@ -125,13 +126,13 @@ slot, as a player's hand does. Pair it with a tool on the other side, and pass t
 ```ts
 import turtle from 'turtle';
 
-turtle.select(1);                              // a bucket
+turtle.select(0);                              // a bucket
 turtle.use();                                  // fill it from the water in front
-turtle.select(2);                              // a block
+turtle.select(1);                              // a block
 turtle.use('left', { sneak: true });           // place it against the chest behind the empty space in front
-turtle.select(3);                              // a brush, with suspicious sand in front
+turtle.select(2);                              // a brush, with suspicious sand in front
 turtle.use();                                  // brush until it is done
-turtle.select(4);                              // empty
+turtle.select(3);                              // empty
 turtle.dig(undefined, { force: true });        // break the glass in front by hand, without drops
 ```
 

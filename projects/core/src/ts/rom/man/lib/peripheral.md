@@ -50,13 +50,15 @@ Two readings at different places, with `gps`, give the target's position.
 ## Items equipped on a turtle
 
 An item that holds items, fluids or energy (a shulker box, a fluid tank, another mod's battery or tank item) can be
-equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a device whose type is the item's id
-(`minecraft:shulker_box`, `cc_polyglot:tank`; its id is named after it, `cc_polyglot:tank_0`, an older one stays) and
-whose other types are `turtle_equipment` and what it holds: `inventory`, `fluid_storage`, `energy_storage`. It has those types' methods, which move things
-between the item and other devices (`pushItems`, `pullFluid`, `pushEnergy`, … with a device's id), plus methods for
-the turtle itself. "Push" always moves out of the equipped item, "pull" into it. The transfers go from the equipped
-item only: a block's device cannot name it yet (a chest's `pushItems('minecraft:shulker_box_0')` fails, the box's
-`pullItems('chest_0', …)` works).
+equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a device that is addressed and behaves
+like the placed block: its type is the placed block's (`minecraft:shulker_box` for a box of any colour,
+`cc_polyglot:tank`), or the item's id for an item that is no block, its id is named after it (`cc_polyglot:tank_0`; an
+older one stays), and its other types are `turtle_equipment` and what it holds: `inventory`, `fluid_storage`,
+`energy_storage`. It has those types' methods, which move things between the item and other devices (`pushItems`,
+`pullFluid`, `pushEnergy`, … with a device's id), plus methods for the turtle itself. "Push" always moves out of the
+equipped item, "pull" into it. Other devices name it by its id as they name a block (a chest's
+`pushItems('minecraft:shulker_box_0', 1)` fills the box). Other methods a mod gives its placed block are not there
+yet; mods will be able to add them through the API later.
 
 The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something can be
 equipped, also from a stack (the turtle takes one item, with what it holds); a datapack excludes items with the item
@@ -64,9 +66,9 @@ tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
 
 ### Items: a shulker box
 
-Slots count from 1, as in the turtle:
+Slots count from 0 (from 1 in Lua), as in the turtle:
 
-- `size()` (27), `list()` (the non-empty slots), `getItemDetail(slot)`;
+- `size()` (27), `list()` (a `Map` of the non-empty slots), `getItemDetail(slot)`;
 - `pullItemsFromTurtle(fromSlot?, limit?, toSlot?)` moves items from the turtle (default: its selected slot) into the
   box, `pushItemsToTurtle(fromSlot, limit?, toSlot?)` from the box into the turtle. Both return how many items moved,
   `0` when none did (an empty slot, no room; a shulker box does not take another one).
@@ -75,7 +77,7 @@ Slots count from 1, as in the turtle:
 import peripheral from 'peripheral';
 
 let [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));
-for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
+for (let slot = 0; slot < 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ```
 
 ### Fluids: a tank

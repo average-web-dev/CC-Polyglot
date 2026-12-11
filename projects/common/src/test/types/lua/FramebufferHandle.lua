@@ -17,8 +17,8 @@ function FramebufferHandle:isColor() end
 function FramebufferHandle:isOpen() end
 
 ---Copy a rectangle of pixels onto the display, clipped to it.
----@param x number
----@param y number
+---@param x number Counts from 1.
+---@param y number Counts from 1.
 ---@param width number
 ---@param height number
 ---@param pixels string
@@ -26,16 +26,16 @@ function FramebufferHandle:isOpen() end
 function FramebufferHandle:setPixels(x, y, width, height, pixels, stride) end
 
 ---Read a rectangle of pixels; pixels outside the display read as 0.
----@param x number
----@param y number
+---@param x number Counts from 1.
+---@param y number Counts from 1.
 ---@param width number
 ---@param height number
 ---@return string
 function FramebufferHandle:getPixels(x, y, width, height) end
 
 ---Fill a rectangle of pixels with one colour, clipped to the display.
----@param x number
----@param y number
+---@param x number Counts from 1.
+---@param y number Counts from 1.
 ---@param width number
 ---@param height number
 ---@param color number

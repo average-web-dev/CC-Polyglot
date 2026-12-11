@@ -163,12 +163,15 @@ public final class ModelBuilder {
             var type = optional && pType instanceof DeclaredType dt && !dt.getTypeArguments().isEmpty()
                 ? typeOf(dt.getTypeArguments().get(0)) : typeOf(pType);
             if (type instanceof Type.Optional) optional = true;
-            params.add(new ParamDef(javaName, scriptParamName(javaName), constrained(p, unwrapOptional(type)), optional,
+            type = unwrapOptional(type);
+            if (hasAnnotation(p.getAnnotationMirrors(), "Index")) type = indexed(type);
+            params.add(new ParamDef(javaName, scriptParamName(javaName), constrained(p, type), optional,
                 hasAnnotation(p.getAnnotationMirrors(), "Skippable"), false, p));
         }
         return new FunctionDef(
             canonicalNames(method, annotation), languageNames(annotation), methodDoc(method), List.copyOf(params),
-            typeOf(method.getReturnType()), isNullable(method), simpleName(method.getReturnType()).equals("Outcome"), method
+            hasAnnotation(method.getAnnotationMirrors(), "Index") ? indexed(typeOf(method.getReturnType())) : typeOf(method.getReturnType()),
+            isNullable(method), simpleName(method.getReturnType()).equals("Outcome"), method
         );
     }
 
@@ -239,7 +242,8 @@ public final class ModelBuilder {
         for (var comp : rec.getRecordComponents()) {
             var name = comp.getSimpleName().toString();
             components.add(new RecordDef.Component(
-                name, constrained(comp, typeOf(comp.asType())), isNullableComponent(comp), componentDocs.get(name), comp
+                name, constrained(comp, hasAnnotation(comp.getAnnotationMirrors(), "Index") ? indexed(typeOf(comp.asType())) : typeOf(comp.asType())),
+                isNullableComponent(comp), componentDocs.get(name), comp
             ));
         }
         var varargs = ElementFilter.constructorsIn(rec.getEnclosedElements()).stream()
@@ -274,6 +278,16 @@ public final class ModelBuilder {
     // ── Types ───────────────────────────────────────────────────────────────────
 
     private Type typeOf(TypeMirror t) {
+        var type = plainTypeOf(t);
+        return hasAnnotation(t.getAnnotationMirrors(), "Index") ? indexed(type) : type;
+    }
+
+    /** An index or position ({@code @Index}): counted from the language's base. */
+    private static Type indexed(Type type) {
+        return type instanceof Type.Indexed || type instanceof Type.Optional ? type : new Type.Indexed(type);
+    }
+
+    private Type plainTypeOf(TypeMirror t) {
         return switch (t.getKind()) {
             case BOOLEAN -> Type.BOOLEAN;
             case INT, LONG, SHORT, BYTE, DOUBLE, FLOAT, CHAR -> Type.NUMBER;

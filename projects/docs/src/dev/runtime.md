@@ -239,6 +239,17 @@ task with the outcome, or with the `ScriptError` that `TaskCompletion` throws.
 - A `Set` of scalars is a JS `Set` (a Lua table mapping each item to `true`), such as the `tags` of the details; any
   other collection or array is an array.
 
+**Indices count from 0 in Java and JS, from 1 in Lua.** A native marks every index or position with `@Index`
+(`api.scripting.constraint`): a parameter (`select(@Index int slot)`), a result (`public @Index int getSelectedSlot()`),
+a record component (`record CursorPosition(@Index int x, @Index int y)`, also in an `@Event` record) or a type inside
+another (`Map<@Index Integer, Detail<ItemBasicDetail>>`, `List<@Index Integer>`). The generator turns that into an
+`IndexShape` and shifts by the calling language's base (`IArguments.indexBase()`: `ValueArguments` from the binding,
+0 for JS, 1 for Lua): arguments down before the constraints are checked, results up, also those of a main-thread task.
+A range error of an index carries `index: true`, so a binding can show its bounds in its own count. A guest whose base
+is not 0 shifts native events itself (`Guest.indexBase()`, `IndexShape.ofEvent(name)`). Code that reads `IArguments`
+by hand uses `getIndex` / `optIndex`; a manual bound check throws `ArgumentError.indexRange`. A number without the
+marker (a count, an id, a colour, a byte offset) is never shifted.
+
 The value model has a variant for each: `MapValue` (an object), `KeyedValue` (a map), `SetValue` (a set), `ListValue`.
 A JS object passed to Java becomes a read-only `ScriptObject`, a JS `Map` a `Map`, a JS `Set` a `Set`, so a value that
 goes through Java and back keeps its kind.

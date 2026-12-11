@@ -9,7 +9,7 @@ import { spawnSync } from 'child_process';
 let result = spawnSync('/rom/bin/turtle/craft', [], { stdio: 'pipe' });
 test.eq(0, result.status, result.stderr);
 let sticks = 0;
-for (let slot = 1; slot <= 16; slot++) {
+for (let slot = 0; slot < 16; slot++) {
     if (turtle.getItemCount(slot) > 0 && turtle.getItemDetail(slot)?.name === 'minecraft:stick') sticks += turtle.getItemCount(slot);
 }
 test.assert(sticks > 0, 'sticks were crafted');

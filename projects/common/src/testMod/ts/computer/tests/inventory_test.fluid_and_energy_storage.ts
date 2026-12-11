@@ -12,8 +12,8 @@ let full = tanks.find((tank) => tank.tanks().size > 0);
 let empty = tanks.find((tank) => tank !== full);
 if (full === undefined || empty === undefined) throw new Error('expected a full and an empty tank');
 
-test.eq('minecraft:lava', full.tanks().get(1)?.name);
-test.eq(3000, full.tanks().get(1)?.amount);
+test.eq('minecraft:lava', full.tanks().get(0)?.name);
+test.eq(3000, full.tanks().get(0)?.amount);
 test.eq(0, empty.tanks().size);
 
 test.eq(1, full.getTanks().length, 'one tank');
@@ -30,13 +30,13 @@ test.eq(null, empty.getFluidLimits().fluid, 'an empty tank names no fluid');
 test.eq(4000, empty.getFluidLimits('minecraft:water').maxInsert);
 
 test.eq(1250, full.pushFluid(empty.id, 1250), 'push 1250 mB');
-test.eq(1750, full.tanks().get(1)?.amount);
-test.eq(1250, empty.tanks().get(1)?.amount);
+test.eq(1750, full.tanks().get(0)?.amount);
+test.eq(1250, empty.tanks().get(0)?.amount);
 
 test.eq(0, full.pushFluid(empty.id, 100, 'minecraft:water'), 'no water to push');
 test.eq(1750, empty.pullFluid(full.id), 'pull the rest');
 test.eq(0, full.tanks().size, 'the first tank is empty');
-test.eq(3000, empty.tanks().get(1)?.amount);
+test.eq(3000, empty.tanks().get(0)?.amount);
 test.eq(1, full.pullFluid(empty.id, 1, 'minecraft:lava'), 'pull a single mB');
 
 let error: unknown = null;

@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.apis.tty;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.terminal.TerminalFont;
@@ -119,7 +120,7 @@ public final class FramebufferHandle {
      * @throws ScriptException If {@code pixels} is too short or holds a value above 15.
      */
     @ScriptFunction
-    public void setPixels(int x, int y, int width, int height, ByteBuffer pixels, Optional<Integer> stride) throws ScriptException {
+    public void setPixels(@Index int x, @Index int y, int width, int height, ByteBuffer pixels, Optional<Integer> stride) throws ScriptException {
         try {
             framebuffer.setPixels(x, y, width, height, pixels, stride.orElse(width));
         } catch (IllegalArgumentException e) {
@@ -138,7 +139,7 @@ public final class FramebufferHandle {
      * @throws ScriptException If the width or height is negative.
      */
     @ScriptFunction
-    public byte[] getPixels(int x, int y, int width, int height) throws ScriptException {
+    public byte[] getPixels(@Index int x, @Index int y, int width, int height) throws ScriptException {
         try {
             return framebuffer.getPixels(x, y, width, height);
         } catch (IllegalArgumentException | ArithmeticException e) {
@@ -157,7 +158,7 @@ public final class FramebufferHandle {
      * @throws ScriptException If the colour index is out of range.
      */
     @ScriptFunction
-    public void fill(int x, int y, int width, int height, int color) throws ScriptException {
+    public void fill(@Index int x, @Index int y, int width, int height, int color) throws ScriptException {
         framebuffer.fill(x, y, width, height, checkIndex(color));
     }
 

@@ -54,21 +54,21 @@ type Snapshot = ({ name: string; count: number } | null)[];
 
 function snapshot(turtle: TurtleModule): Snapshot {
     let slots: Snapshot = [];
-    for (let slot = 1; slot <= SLOTS; slot++) {
+    for (let slot = 0; slot < SLOTS; slot++) {
         let item = turtle.getItemDetail(slot);
         slots.push(item === null ? null : { name: item.name, count: item.count });
     }
     return slots;
 }
 
-/** The slot an item `name` came into since `before`, or 0. */
+/** The slot an item `name` came into since `before`, or -1. */
 function arrived(turtle: TurtleModule, before: Snapshot, name: string): number {
-    for (let slot = 1; slot <= SLOTS; slot++) {
+    for (let slot = 0; slot < SLOTS; slot++) {
         let item = turtle.getItemDetail(slot);
-        let old = before[slot - 1];
+        let old = before[slot];
         if (item !== null && item.name === name && (old === null || old.name !== name || item.count > old.count)) return slot;
     }
-    return 0;
+    return -1;
 }
 
 /**
@@ -83,7 +83,7 @@ export function withEquipped<T>(turtle: TurtleModule, slot: number, fn: (side: S
         ?? SIDES.find((s) => !turtle.isMiningTool(s))
         ?? 'left';
     // A stack leaves its slot full: the item taken off again (or the one it replaced) needs another.
-    if (item.count > 1 && emptySlot(turtle) === 0) {
+    if (item.count > 1 && emptySlot(turtle) === -1) {
         throw new EquipError(`no free slot to take ${item.name} off again`);
     }
 
@@ -93,16 +93,16 @@ export function withEquipped<T>(turtle: TurtleModule, slot: number, fn: (side: S
         let before = snapshot(turtle);
         turtle.select(slot);
         if (!equip(turtle, side)) throw new EquipError(`${item.name} cannot be equipped`);
-        let oldSlot = old === null ? 0 : arrived(turtle, before, old.name);
+        let oldSlot = old === null ? -1 : arrived(turtle, before, old.name);
         try {
             return fn(side);
         } finally {
             let beforeBack = snapshot(turtle);
             // The old item back on, or an empty slot selected to take this one off into.
-            turtle.select(oldSlot !== 0 ? oldSlot : turtle.getItemCount(slot) === 0 ? slot : emptySlot(turtle));
+            turtle.select(oldSlot !== -1 ? oldSlot : turtle.getItemCount(slot) === 0 ? slot : emptySlot(turtle));
             equip(turtle, side);
             let back = arrived(turtle, beforeBack, item.name);
-            if (back !== 0 && back !== slot) {
+            if (back !== -1 && back !== slot) {
                 turtle.select(back);
                 try {
                     turtle.transferTo(slot);
