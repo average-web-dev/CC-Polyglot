@@ -115,6 +115,12 @@ class StdioLibraryTest {
         run("color.js");
     }
 
+    /** The snbt module: Minecraft's stringified NBT (#87). */
+    @Test
+    void snbt() {
+        run("snbt.js");
+    }
+
     /** The process table, signals, ps and kill (#60). */
     @Test
     void processes() {
