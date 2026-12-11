@@ -47,7 +47,8 @@ session and foreground group, `Signal` (numbers, messages, default actions), `ki
 Ctrl+Z (`routeInput`, once the OS called `handleSignals()`). It decides; the language runtime delivers through a
 `ProcessRuntime` per process (`terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`). `CpuPermit` (one
 holder per computer, fair) and the watchdog (soft `interrupt`, hard `close` of only the holder; the root's work
-before the OS's `endBoot()` gets 60 s instead of 7 s) run per process. A runtime reports how a process ended with `Kernel.exited(pid, code, signal)` (recorded on
+before the OS's `endBoot()` gets 60 s instead of 7 s) run per process. A process's `'exit'` listeners run in the
+permit hold of the task that ended it: after the watchdog's first step they have only what is left until the second. A runtime reports how a process ended with `Kernel.exited(pid, code, signal)` (recorded on
 `KernelProcess.exitCode()`). The kernel knows no language (`ArchitectureTest`). ROM library code reaches the kernel through
 the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`, `killGroup`, `foreground`, …; types
 `kernel.d.ts`).
@@ -67,6 +68,11 @@ caller and its descendants (`Kernel.mayControl`), `setForeground` only from the 
 (`mayControlTty`), `handleSignals` root only (so the service manager is started by init, or without the OS by a
 test's root code: `internal/services.startManager()`), `internal/peripheral.setDeviceFile` / `removeDeviceFile`
 root only. `FileSystem.mount` / `mountWritable` refuse any location inside `/rom`.
+
+The caller is the host's process running on the current thread. A runtime whose processes do not run on the shared
+host (the test language `lang.test`) makes every native call through `Kernel.callAs(pid, action)`, which names the
+caller for that call (per kernel and thread); otherwise the call counts as the root's. The conformance case
+`proc.caller` checks it for every language.
 
 ## Module layout (#62)
 
@@ -302,6 +308,7 @@ they started, and all entries when the kernel closes. A command that started fin
 ## Sandbox
 
 Every process is a GraalJS context without host access (`TruffleEngine`: `SandboxPolicy.TRUSTED` plus
-own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights
+own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`, the
+escape attempts are the conformance suite's `escape.*` cases ([Testing](testing.md#conformance-suite)). Rights
 are checked in Java for the calling process, not by hiding modules. Built-ins are not frozen (#84): a program that
 changes them changes only its own context's (`GraalJSProcessTest.a_process_has_its_own_built_ins`).

@@ -173,6 +173,7 @@ docs website (illuaminate, `:web:docWebsite`) is gone: the documentation is the 
 | Legacy Lua ROM (removed in #76; reference only) | Git tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`) |
 | Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/ComputerBootstrap.java` |
 | Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
+| Conformance suite (19.8): one list of cases run for every installed language | `core/src/test/java/…/conformance/` (`ConformanceSuite`, `ConformanceCase`, `CaseRun`, `ConformanceLanguage`, `ConformanceAPI`), `core/host/HeapGuardProbe`; JS programs `src/test/ts/conformance/` (`lang/js/JsConformance`), `lang/test/TestConformance` |
 | Engine unit tests (`GraalJSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/lang/js/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint,clock}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based cells, `pixel*` methods take 0-based pixels) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
@@ -190,7 +191,11 @@ The rules that are easy to miss:
   (which pins the list) and `types/web.d.ts`. There is no `print` / `write` and no global `sleep`, and deliberately
   no public `pullEvent` / `queueEvent`.
 - Rights are checked in Java for the **calling process** (`Kernel.caller()`, `IAPIEnvironment.callingProcess()`),
-  failing with `EPERM`, never by hiding modules.
+  failing with `EPERM`, never by hiding modules. A runtime whose processes do not run on the shared host attributes
+  its native calls through `Kernel.callAs(pid, …)`.
+- A new language supplies a `ConformanceLanguage` (core test sources, `META-INF/services`) answering every case of the
+  conformance suite; n/a only with a reason, listed in JS_MIGRATION. A new case gets a program in every language
+  ([dev/testing.md](projects/docs/src/dev/testing.md#conformance-suite)).
 - `@Event` holders outside core must be registered with `Events.register`, or scripts could emit them.
 - A `@ScriptFunction`'s Java parameters are its signature: it does not take `IArguments` (only `PeripheralAPI.call`
   and the dynamic dispatch interfaces do). Structured data are Java **records**. Actions in the world return
