@@ -99,7 +99,11 @@ export default defineConfig({
             '/reference/': [
                 {
                     text: 'The mod',
-                    items: [{ text: 'The /ccpolyglot command', link: '/reference/command' }],
+                    items: [
+                        { text: 'The /ccpolyglot command', link: '/reference/command' },
+                        { text: 'Datapacks', link: '/reference/datapacks' },
+                        { text: 'Errors', link: '/reference/errors' },
+                    ],
                 },
                 {
                     text: 'Data shapes',
