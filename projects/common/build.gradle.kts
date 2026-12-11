@@ -174,12 +174,12 @@ val transpileTestModTypeScript by tasks.registering(NpxExecToDir::class) {
 
 val lintLua by tasks.registering(IlluaminateExec::class) {
     group = JavaBasePlugin.VERIFICATION_GROUP
-    description = "Lint Lua (and Lua docs) with illuaminate"
+    description = "Lint Lua with illuaminate"
 
     // Config files
     inputs.file(rootProject.file("illuaminate.sexp")).withPropertyName("illuaminate.sexp")
     // Sources
-    inputs.files(rootProject.fileTree("doc")).withPropertyName("docs")
+    inputs.files(rootProject.fileTree("projects/web/src/frontend/mount")).withPropertyName("sources")
 
     args = listOf("lint")
     workingDir = rootProject.projectDir

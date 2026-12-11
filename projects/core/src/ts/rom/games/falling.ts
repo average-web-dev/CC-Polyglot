@@ -9,6 +9,7 @@
 import { ColorIndex } from '/rom/lib/term';
 import { defineCommand } from 'util';
 import { takeScreen, isQuit, directionOf } from '/rom/lib/internal/games/app';
+import { isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { Canvas } from '/rom/lib/internal/games/canvas';
 import { FallingGame, type PieceKind } from '/rom/lib/internal/games/falling';
 import { Key } from '/rom/lib/tty';
@@ -113,6 +114,12 @@ export function main(argv: string[]): void {
 
     process.stdin.on('keydown', (key) => {
         if (isQuit(key)) process.exit();
+        if (isSuspendKey(key)) {
+            if (!game.over) paused = true;
+            draw();
+            suspend();
+            return;
+        }
         if (game.over) {
             if (key.code === Key.ENTER) {
                 game = new FallingGame(WELL_WIDTH, wellHeight);
@@ -131,6 +138,10 @@ export function main(argv: string[]): void {
             else if (key.key === ' ') { game.hardDrop(); ticks = 0; }
         }
         afterChange();
+    });
+    process.on('SIGCONT', () => {
+        canvas.invalidate();
+        draw();
     });
     process.stdout.on('resize', () => {
         canvas.resize();

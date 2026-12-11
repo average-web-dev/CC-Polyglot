@@ -472,6 +472,9 @@ public final class ModelBuilder {
                     label = label.replace('#', '.');
                 }
                 sb.append(label);
+            } else if (tree instanceof TextTree text) {
+                // toString() would print non-ASCII characters as Java unicode escapes.
+                sb.append(text.getBody());
             } else if (!(tree instanceof InheritDocTree)) {
                 // {@inheritDoc} is resolved by the doc chain, which falls back to the overridden method.
                 sb.append(tree);

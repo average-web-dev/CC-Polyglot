@@ -46,6 +46,7 @@ include(":forge")
 include(":lints")
 include(":tsdoclet")
 include(":types-package")
+include(":docs")
 include(":standalone")
 include(":web")
 

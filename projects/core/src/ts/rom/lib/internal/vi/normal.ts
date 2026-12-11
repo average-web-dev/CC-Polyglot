@@ -40,12 +40,12 @@ const CHANGES = new Set(['x', 'X', 's', 'S', 'D', 'C', 'p', 'P', 'J', 'gJ', '~',
 /** Commands of their own (no motion). */
 const COMMANDS = new Set([...CHANGES, 'Y', 'u', '<C-r>', '.', ':', 'ZZ', 'ZQ', '<C-c>', '<Esc>', '<PageDown>',
     '<PageUp>', '<C-f>', '<C-b>', '<C-d>', '<C-u>', '<C-e>', '<C-y>', 'v', 'V', '<C-v>', 'gv', '/', '?', 'n', 'N', '*',
-    '#', 'm', 'q', '@']);
+    '#', 'm', 'q', '@', '<C-z>']);
 
 /** What Visual mode does with the selection (besides moving its end). */
 const VISUAL_COMMANDS = new Set(['d', 'x', '<Del>', 'X', 'D', 'y', 'Y', 'c', 's', 'C', 'S', 'R', '>', '<', '~', 'u',
     'U', 'g~', 'gu', 'gU', 'J', 'gJ', 'r', 'p', 'P', 'o', 'O', 'I', 'A', ':', 'v', 'V', '<C-v>', '<Esc>', '<C-c>',
-    'n', 'N', '*', '#', '/', '?']);
+    'n', 'N', '*', '#', '/', '?', '<C-z>']);
 
 /** Visual commands that change the text (for '.'). */
 const VISUAL_CHANGES = new Set(['d', 'x', '<Del>', 'X', 'D', 'c', 's', 'C', 'S', 'R', '>', '<', '~', 'u', 'U', 'g~',
@@ -604,6 +604,7 @@ export class NormalMode {
             }
             case 'ZZ': execute(editor, 'x'); return;
             case 'ZQ': execute(editor, 'q!'); return;
+            case '<C-z>': editor.suspend = true; return;
             case '<C-c>': editor.message = 'Type  :q!  and press <Enter> to abandon all changes and exit vi'; return;
             case '<PageDown>': case '<C-f>': this.#scroll(count * Math.max(1, editor.rows - 2), true); return;
             case '<PageUp>': case '<C-b>': this.#scroll(-count * Math.max(1, editor.rows - 2), true); return;
@@ -831,6 +832,7 @@ export class NormalMode {
         let block = selection.kind === 'block';
         switch (name) {
             case '<Esc>': case '<C-c>': this.#endVisual(); return;
+            case '<C-z>': editor.suspend = true; return;
             case 'v': case 'V': case '<C-v>': {
                 let kind: VisualKind = name === 'v' ? 'char' : name === 'V' ? 'line' : 'block';
                 if (visual.kind === kind) this.#endVisual(); else visual.kind = kind;

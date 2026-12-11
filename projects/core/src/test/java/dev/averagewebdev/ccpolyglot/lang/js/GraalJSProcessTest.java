@@ -394,6 +394,32 @@ class GraalJSProcessTest {
         assertEquals(List.of("undefined", "exit 0"), rec.values);
     }
 
+    /**
+     * A program may change its built-ins: they are its context's own, so the ROM code of other processes (here the
+     * root's) cannot be intercepted through them (#84). The process is the boundary, with rights checked in Java.
+     */
+    @Test
+    void a_process_has_its_own_built_ins() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            Function.prototype.apply = function () { probe.record('intercepted'); };
+            Array.prototype.push = function () { probe.record('intercepted'); };
+            Object.prototype.polluted = true;
+            """);
+        boot(SPAWN + """
+            const apply = Function.prototype.apply;
+            const pid = kernel.spawn({ program: '/child.js' });
+            require('internal/kernel/promises').waitpid(pid).then(s => {
+                const list = [];
+                Array.prototype.push.apply(list, [1, 2]);
+                probe.record('exit ' + s.code + ': ' + list.join(',') + ' ' + (Function.prototype.apply === apply)
+                    + ' ' + ({}).polluted);
+            });
+            """);
+        run(1);
+        assertEquals(List.of("exit 0: 1,2 true undefined"), rec.values);
+    }
+
     @Test
     void a_process_stays_alive_while_it_has_ref_d_work() throws Exception {
         mount.addFile("child.js", """

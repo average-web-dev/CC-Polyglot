@@ -4,7 +4,7 @@
 
 // /rom/lib/internal/pager.ts — show styled text a screen at a time (man, less, more). page(), on a TTY: the alternate
 // screen, scrolled with the arrows / j k, Space / PageDown / f, b / PageUp, d u, g / Home, G / End, searched with /
-// (n N), quit with q. more(): in the shell's own screen, stopping after every screenful. Elsewhere (a pipe, a file)
+// (n N), quit with q, stopped with Ctrl+Z. more(): in the shell's own screen, stopping after every screenful. Elsewhere (a pipe, a file)
 // the text is written as it is, without styles. The keys come from stdin, or from the controlling terminal when stdin
 // is a pipe or a file (`ls | less`).
 
@@ -12,6 +12,7 @@ import { Term, ColorIndex } from '/rom/lib/term';
 import { CSI, Key, type ReadStream } from '/rom/lib/tty';
 import { current, foreground, killGroup } from '/rom/lib/internal/tty';
 import { signalExitCode } from '/rom/lib/internal/constants';
+import { isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { Signal, sleep } from '/rom/lib/system';
 
 /** A piece of text in one colour. */
@@ -270,6 +271,7 @@ export function page(title: string, render: (width: number) => Line[], options: 
     };
 
     let onKey = (key: TtyKeyInput) => {
+        if (isSuspendKey(key)) return suspend();
         if (key.ctrlKey && !key.altKey) {
             if (key.code === Key.KEY_C || key.code === Key.KEY_D) process.exit();
             return;
@@ -322,14 +324,17 @@ export function page(title: string, render: (width: number) => Line[], options: 
     keys.on('keydown', onKey);
     // A pipeline's reader of the terminal finds it paused by the shell.
     keys.resume();
-    process.stdout.on('resize', () => {
+    let refit = () => {
         ({ width, height } = term.getSize());
         lines = render(width);
         top = Math.min(top, maxTop());
         match = -1;
         found = undefined;
         draw();
-    });
+    };
+    process.stdout.on('resize', refit);
+    // Continued after Ctrl+Z: the alternate screen is blank again, and the terminal may have changed meanwhile.
+    process.on('SIGCONT', refit);
     draw();
 }
 
@@ -357,6 +362,10 @@ export function more(text: string): void {
             let key: TtyKeyInput | undefined;
             do {
                 key = term.readKey();
+                if (key !== undefined && isSuspendKey(key)) {
+                    suspend();
+                    process.stdout.write(CSI.sgr(7) + prompt + CSI.sgr(0));
+                }
             } while (key !== undefined && !(key.key === 'q' || key.key === 'Q' || key.key === ' ' || key.key === 'f'
                 || key.key === 'j' || key.code === Key.ENTER || key.code === Key.ARROW_DOWN || key.ctrlKey && key.code === Key.KEY_C));
             keys.setRawMode(raw);

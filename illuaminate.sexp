@@ -4,39 +4,7 @@
 ;
 ; SPDX-License-Identifier: MPL-2.0
 
-(sources
-  /doc/
-  ; TODO(polyglot): /projects/common/build/docs/luaJavadoc/ removed — the cct-javadoc doclet does not yet
-  ; understand this fork's @ScriptFunction / api.scripting rename, so luaJavadoc is disabled.
-  /projects/web/src/frontend/mount)
-
-(doc
-  ; Also defined in projects/web/build.gradle.kts
-  (destination /projects/web/build/illuaminate)
-  (index doc/index.md)
-
-  (site
-    (title "CC: Tweaked")
-    (logo projects/common/src/main/resources/pack.png)
-    (url https://tweaked.cc/)
-    (source-link https://github.com/cc-tweaked/CC-Tweaked/blob/${commit}/${path}#L${line})
-
-    (styles  /projects/web/build/rollup/index.css)
-    (scripts /projects/web/build/rollup/index.js)
-    (head doc/head.html))
-
-  (module-kinds
-    (peripheral Peripherals)
-    (generic_peripheral "Generic Peripherals")
-    (event Events)
-    (guide Guides)
-    (reference Reference))
-
-  (library-path
-    /doc/stub/
-    ; TODO(polyglot): luaJavadoc output removed (see note above). Java-defined API docs will not resolve. The Lua ROM
-    ; left the repository in M11 (tag lua-rom-last).
-    ))
+(sources /projects/web/src/frontend/mount)
 
 (at /
   (linters
@@ -73,10 +41,5 @@
       ;; Ideally we'd pick these up from bios.lua, but illuaminate currently
       ;; isn't smart enough.
       sleep write printError read rs)))
-
-;; We disable the unused global linter in our documentation stubs.
-(at /doc/stub/
-  (linters -var:unused-global)
-  (lint (allow-toplevel-global true)))
 
 (at /projects/web/src/frontend/mount/expr_template.lua (lint (globals :max __expr__)))

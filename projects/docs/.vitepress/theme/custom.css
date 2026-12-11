@@ -1,0 +1,18 @@
+/*
+ * SPDX-FileCopyrightText: 2026 average-web-dev
+ *
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+/* The logo and screenshots are pixel art. */
+.VPNavBarTitle .logo,
+.VPHero .image-src {
+    image-rendering: pixelated;
+}
+
+/* Which .api-lang block is shown is decided by rules the config writes for the languages it found. */
+.api-lang {
+    margin: 16px 0 32px;
+    padding-left: 16px;
+    border-left: 2px solid var(--vp-c-divider);
+}

@@ -296,6 +296,11 @@ export class ReadStream extends PipeReadStream {
         return this.#tty.isMousePixels();
     }
 
+    /** @internal A device's TTY (a console, a monitor) gets every key whole; a virtual TTY what a program writes. */
+    override mayArriveSplit(): boolean {
+        return !this.#ownPipe || this.#tty.isResizable();
+    }
+
     setRawMode(mode: boolean): this {
         this.#tty.setRaw(!!mode);
         this.#syncKeyboard();

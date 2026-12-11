@@ -19,6 +19,7 @@ interface Editor {
     readonly message: string;
     readonly error: boolean;
     readonly quit: boolean;
+    suspend: boolean;
     readonly path: string | undefined;
     readonly top: number;
     readonly registers: { get(name?: string): { text: string; linewise: boolean } | undefined };
@@ -63,7 +64,7 @@ const SEQUENCES: Record<string, string> = {
     '<Home>': '\x1b[H', '<End>': '\x1b[F', '<PageDown>': '\x1b[6~', '<PageUp>': '\x1b[5~',
     '<C-Left>': '\x1b[1;5D', '<C-Right>': '\x1b[1;5C', '<C-w>': '\x17', '<C-u>': '\x15', '<C-d>': '\x04',
     '<C-v>': '\x16', '<C-n>': '\x0e', '<C-p>': '\x10', '<C-x>': '\x18', '<C-f>': '\x06', '<C-y>': '\x19',
-    '<C-e>': '\x05',
+    '<C-e>': '\x05', '<C-z>': '\x1a',
 };
 
 /** Type `keys` (characters, or vim names like '<Esc>') into `editor`, each key decoded as the terminal sends it. */
@@ -186,6 +187,16 @@ eq(e.quit, true, ':q! quits with changes');
 e = open('a');
 type(e, 'Ab<Esc>:wq<CR>');
 eq(`${files['/f.txt']}|${e.quit}`, 'ab\n|true');
+
+e = open('ab');
+type(e, '<C-z>');
+eq(e.suspend, true, 'Ctrl+Z in Normal mode stops vi');
+e.suspend = false;
+type(e, 'v<C-z>');
+eq(`${e.suspend}|${e.mode}`, 'true|visual', 'Ctrl+Z in Visual mode stops vi and keeps the selection');
+e.suspend = false;
+type(e, '<Esc>i<C-z>');
+eq(`${e.suspend}|${e.mode}`, 'false|insert', 'Ctrl+Z in Insert mode does not');
 
 e = open('a');
 type(e, ':x<CR>');

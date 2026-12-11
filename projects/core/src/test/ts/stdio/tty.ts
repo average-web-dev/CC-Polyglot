@@ -336,3 +336,58 @@ pager.input('q');
 eq(pagerTerm.page('1\n2\n3\n4'), false, 'q stops');
 eq(util.stripVTControlCharacters(pager.readOutput() ?? '').indexOf('3') < 0, true, 'nothing after q');
 eq(pager.stdin.isRaw, true, 'raw mode stays as it was');
+
+// ── Keys that arrive in pieces ──────────────────────────────────────────────────────────────────────────────────────
+
+// A program writing a virtual TTY (or a pipe) may split a key's sequence. The decoder holds an incomplete one back
+// until its rest comes; a reader takes it as it is once nothing came for a tick (a lone ESC is the Escape key); a
+// bracketed paste waits for its end.
+const keysModule = require('/rom/lib/internal/keys') as {
+    InputDecoder: new () => {
+        feed(data: string): TtyInput[]; flush(): TtyInput[]; readonly pending: string; readonly timesOut: boolean;
+    };
+};
+const describe = (inputs: TtyInput[]) => inputs.map((i) => i.type === InputType.PASTE ? `paste ${i.text}`
+    : i.type === InputType.MOUSE ? `mouse ${i.action} ${i.x},${i.y}` : `${i.type} ${i.code}`);
+const decoder = new keysModule.InputDecoder();
+same(describe(decoder.feed('a\x1b')), ['keydown KeyA']);
+same([decoder.pending, decoder.timesOut], ['\x1b', true], 'a lone ESC at the end is held back');
+same(describe(decoder.feed('[A')), ['keydown ArrowUp'], 'its rest completes it');
+same(describe(decoder.feed('\x1b[13')), []);
+same(describe(decoder.feed(';1:3u')), ['keyup Enter'], 'a kitty release in two pieces');
+same(describe(decoder.feed('\x1b[<0;3')), []);
+same(describe(decoder.feed(';4M')), ['mouse press 2,3'], 'a mouse report in two pieces');
+same(describe(decoder.feed('\x1b[200~hi \x1b[')), []);
+same(decoder.timesOut, false, 'a paste waits for its end');
+same(describe(decoder.feed('A\x1b[201~b')), ['paste hi \x1b[A', 'keydown KeyB']);
+same(describe(decoder.feed('\x1b')), []);
+same(describe(decoder.flush()), ['keydown Escape'], 'taken as it is: the Escape key');
+same(decoder.pending, '');
+
+// On a virtual TTY's stream: a lone ESC becomes the Escape key once nothing follows; a paste waits however long.
+const pieces = new TTY(10, 3);
+pieces.setRawMode(true);
+const pieceInputs: string[] = [];
+pieces.stdin.on('keydown', (k: TtyKeyInput) => { pieceInputs.push(`key ${k.code}`); });
+pieces.stdin.on('paste', (p: TtyPasteInput) => { pieceInputs.push(`paste ${p.text}`); });
+const ticks = (n: number) => new Promise<void>((resolve) => setTimeout(resolve, n * 50));
+pieces.input('x\x1b');
+await ticks(3);
+same(pieceInputs, ['key KeyX', 'key Escape']);
+pieceInputs.length = 0;
+pieces.input('\x1b[200~one');
+await ticks(3);
+same(pieceInputs, [], 'the paste is not over');
+pieces.input(' two\x1b[201~');
+await ticks(1);
+same(pieceInputs, ['paste one two']);
+pieces.stdin.removeAllListeners('keydown');
+pieces.stdin.removeAllListeners('paste');
+pieces.setRawMode(false);
+pieces.stdin.pause();
+
+// Term.readInput on a virtual TTY: a lone ESC is the Escape key after the wait.
+const escTty = new TTY(10, 3);
+escTty.setRawMode(true);
+escTty.input('\x1b');
+eq(new Term(escTty).readKey()!.code, Key.ESCAPE);

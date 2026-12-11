@@ -6,13 +6,14 @@
 // second, and the bigger the display, the more detail (hour marks, ring, minute marks, the numbers 12/3/6/9, then all
 // twelve). The digital time is shown below the face when there is room. Works on monitors too: `monitor right clock`.
 //
-//   clock [zone]   the time zone (default $TZ, else UTC), e.g. `clock Europe/Berlin`; q, Esc or Ctrl+C quits
+//   clock [zone]   the time zone (default $TZ, else UTC), e.g. `clock Europe/Berlin`; q, Esc or Ctrl+C quits, Ctrl+Z
+//                  stops it
 
 import { Canvas, CHAR_HEIGHT, CHAR_WIDTH } from '/rom/lib/canvas';
 import { ColorIndex } from '/rom/lib/term';
 import { defineCommand } from 'util';
 import { isQuit } from '/rom/lib/internal/games/app';
-import { fail } from '/rom/lib/internal/program';
+import { fail, isSuspendKey, suspend } from '/rom/lib/internal/program';
 
 const BACKGROUND = ColorIndex.BLACK;
 const MINUTE_MARK = ColorIndex.GRAY;
@@ -154,7 +155,9 @@ export function main(argv: string[]): void {
 
     process.stdin.on('keydown', (key) => {
         if (isQuit(key)) process.exit();
+        if (isSuspendKey(key)) suspend();
     });
+    process.on('SIGCONT', draw);
     canvas.on('resize', () => {
         layout();
         draw();
