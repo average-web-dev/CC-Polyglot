@@ -28,8 +28,12 @@ class TerminalEmulatorTest {
     }
 
     private void assertCursor(int x, int y) {
-        assertEquals(x, terminal.getCursorX(), "cursor x");
-        assertEquals(y, terminal.getCursorY(), "cursor y");
+        assertCursor(x, y, "cursor");
+    }
+
+    private void assertCursor(int x, int y, String message) {
+        assertEquals(x, terminal.getCursorX(), message + ": x");
+        assertEquals(y, terminal.getCursorY(), message + ": y");
     }
 
     @Test
@@ -538,5 +542,85 @@ class TerminalEmulatorTest {
     void unknown_intermediate_sequences_are_swallowed() {
         emulator.writeOut("a\u001b[2 qb");
         assertEquals("ab        ", line(0), "DECSCUSR (CSI 2 SP q) prints nothing");
+    }
+
+    /** The screen, colours, cursor and palette of an emulator, to compare two of them. */
+    private static String state(Terminal terminal, TerminalEmulator emulator) {
+        var out = new StringBuilder();
+        for (var y = 0; y < terminal.getHeight(); y++) {
+            out.append(terminal.getLine(y)).append('|').append(terminal.getTextColourLine(y)).append('|')
+                .append(terminal.getBackgroundColourLine(y)).append('\n');
+        }
+        out.append(terminal.getCursorX()).append(',').append(terminal.getCursorY()).append(' ')
+            .append(terminal.getTextColour()).append(' ').append(terminal.getBackgroundColour()).append(' ')
+            .append(emulator.modes()).append(emulator.keyboardFlags());
+        for (var i = 0; i < 16; i++) out.append(' ').append(emulator.paletteColour(i));
+        return out.toString();
+    }
+
+    @Test
+    void a_split_at_any_point_draws_the_same() {
+        var text = "ab\u001b[2;3Hc\u001b[38;5;196;48:2::0:0:255md\u001b[?25l\u001b[>1u\u001b7"
+            + "\u001bPcc-blit;0F1;fA0;x\u00e9y\u001b\\\u001b]4;1;#123456\u0007\u001b]104;2\u001b\\"
+            + "\ud83d\ude00\ud83e\udf00\u001b8\u001b[1;9;2;9$x\u001b[2 qe\u001b[3b";
+        var whole = new Terminal(10, 3, true);
+        var wholeEmulator = new TerminalEmulator(whole);
+        wholeEmulator.writeOut(text);
+        var expected = state(whole, wholeEmulator);
+
+        for (var at = 1; at < text.length(); at++) {
+            var split = new Terminal(10, 3, true);
+            var emulator = new TerminalEmulator(split);
+            emulator.writeOut(text.substring(0, at));
+            emulator.writeOut(text.substring(at));
+            assertEquals(expected, state(split, emulator), "split at " + at);
+        }
+
+        var single = new Terminal(10, 3, true);
+        var singleEmulator = new TerminalEmulator(single);
+        for (var i = 0; i < text.length(); i++) singleEmulator.writeOut(text.substring(i, i + 1));
+        assertEquals(expected, state(single, singleEmulator), "one character per write");
+    }
+
+    @Test
+    void cut_off_sequences() {
+        emulator.writeOut("a\u001b[31\nb");
+        assertEquals("ab        ", line(0), "a control character ends a CSI as its final byte, without effect");
+        assertCursor(2, 0);
+
+        emulator.writeOut("\u001b]4;1;#ff0000\u001b[32mc");
+        assertEquals(0xff0000, emulator.paletteColour(1), "another escape ends an OSC");
+        assertEquals("abc", line(0).substring(0, 3));
+        assertEquals('d', fg(0).charAt(2), "and is handled on its own");
+
+        emulator.writeOut("\u001bPcc-blit;0;0;x\u001b[31m\u001b\\d");
+        assertEquals("abcd", line(0).substring(0, 4), "only ST ends a DCS: the escape inside makes it no blit");
+
+        emulator.writeOut("\u001b\u001b[1Ce");
+        assertEquals("abcd[1Ce", line(0).substring(0, 8), "ESC ESC is an ignored escape: what follows is text");
+
+        emulator.writeOut("\r\ng\u001b[");
+        emulator.writeOut("");
+        emulator.writeOut("D");
+        emulator.writeOut("\ud83d");
+        emulator.writeOut("");
+        emulator.writeOut("\ude00f");
+        assertEquals("\ud83d\ude00f", line(1).substring(0, 3), "empty writes keep what is pending");
+    }
+
+    @Test
+    void very_long_parameters() {
+        emulator.writeOut("\u001b[2;5H\u001b[" + "9".repeat(10_000) + "A");
+        assertCursor(4, 0, "too large a number counts as 0, so one row up");
+
+        emulator.writeOut("\u001b[" + "1;".repeat(1_000) + "34mx");
+        assertEquals('b', fg(0).charAt(4), "a thousand parameters, the last one applies");
+
+        emulator.writeOut("\u001b[" + "0".repeat(5_000) + "3B");
+        assertCursor(5, 2, "leading zeros are no overflow");
+
+        emulator.writeOut("\u001bP" + "x".repeat(100_000));
+        emulator.writeOut("\u001b\\\u001b[1;1Hy");
+        assertEquals('y', line(0).charAt(0), "a long DCS ends and the parser goes on");
     }
 }
