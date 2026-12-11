@@ -41,6 +41,15 @@ local function makeError(name, code, message, level)
     return setmetatable(e, errorMeta)
 end
 
+--- `ERR_INVALID_ARG_TYPE` for a callback that is not a function (level: of the function it was passed to).
+local function invalidCallback(value, level)
+    local kind = type(value)
+    local shown = (kind == "number" or kind == "boolean") and "type " .. kind .. " (" .. tostring(value) .. ")"
+        or kind == "string" and "type string ('" .. value .. "')" or kind == "nil" and "nil" or "type " .. kind
+    return makeError("TypeError", "ERR_INVALID_ARG_TYPE",
+        'The "callback" argument must be of type function. Received ' .. shown, level + 1)
+end
+
 --- The text of an error value, for a report.
 local function describe(e)
     if type(e) == "string" or type(e) == "number" then return tostring(e) end
@@ -773,32 +782,120 @@ for i, value in ipairs(info.argv) do argv[i] = value end
 local env = {}
 for key, value in pairs(info.env) do env[key] = value end
 
+--- The events `process.on` takes: "exit" and the signals a process may catch (the kernel's list).
+local processEvents
+local function checkProcessEvent(event, level)
+    if event == "SIGKILL" or event == "SIGSTOP" then
+        error(makeError("Error", "EINVAL", "uv_signal_start EINVAL", level + 1), 0)
+    end
+    if processEvents == nil then
+        processEvents = { exit = true }
+        for _, signal in ipairs(host.native("internal/kernel").signals()) do
+            if signal.catchable then processEvents[signal.name] = true end
+        end
+    end
+    if not processEvents[event] then
+        local names = {}
+        for name in pairs(processEvents) do names[#names + 1] = "'" .. name .. "'" end
+        table.sort(names)
+        error(makeError("TypeError", "ERR_INVALID_ARG_VALUE", "The argument 'event' must be one of: "
+            .. concat(names, ", ") .. ". Received " .. (type(event) == "string" and "'" .. event .. "'" or tostring(event)),
+            level + 1), 0)
+    end
+end
+
+--- The working directory, normalized: `path` against it.
+local function resolveCwd(path)
+    local raw = sub(path, 1, 1) == "/" and path or info.cwd .. "/" .. path
+    local out = {}
+    for segment in string.gmatch(raw, "[^/]+") do
+        if segment == ".." then out[#out] = nil elseif segment ~= "." then out[#out + 1] = segment end
+    end
+    return "/" .. concat(out, "/")
+end
+
 process = {
     pid = info.pid,
     ppid = info.ppid,
     argv = argv,
     argv0 = argv[1] or "",
+    execArgv = {},
     env = env,
     platform = "computercraft",
     exitCode = nil,
     stdout = stream(1),
     stderr = stream(2),
     cwd = function() return info.cwd end,
+    --- Change the working directory; raises ENOENT / ENOTDIR as Node does.
+    chdir = function(directory)
+        if type(directory) ~= "string" then
+            error(makeError("TypeError", "ERR_INVALID_ARG_TYPE",
+                'The "directory" argument must be of type string. Received type ' .. type(directory), 2), 0)
+        end
+        local target = resolveCwd(directory)
+        local fs = host.native("internal/fs")
+        local ok, stats = pcall(fs.stat, target)
+        if not ok or not stats:isDirectory() then
+            local code = ok and "ENOTDIR" or "ENOENT"
+            local e = makeError("Error", code, code .. ": " .. (ok and "not a directory" or "no such file or directory")
+                .. ", chdir '" .. info.cwd .. "' -> '" .. directory .. "'", 2)
+            e.syscall, e.path = "chdir", directory
+            error(e, 0)
+        end
+        info.cwd = target
+    end,
     exit = function(code) exitNow(code) end,
-    kill = function(pid, signal) return host.kill(pid, signal or "SIGTERM") end,
+    --- Send a signal (a name or a number; SIGTERM by default) to a process, or with a negative pid to a group.
+    kill = function(pid, signal)
+        if type(pid) ~= "number" or pid % 1 ~= 0 then
+            error(makeError("TypeError", "ERR_INVALID_ARG_TYPE",
+                'The "pid" argument must be of type number. Received type ' .. type(pid), 2), 0)
+        end
+        return host.kill(pid, signal or "SIGTERM")
+    end,
+    --- Call `fn(…)` soon, before timers and events: as a task of its own.
     nextTick = function(fn, ...)
-        expect(1, fn, "function", "nextTick")
+        if type(fn) ~= "function" then error(invalidCallback(fn, 2), 0) end
         spawn("nextTick", fn, pack(...))
     end,
-    on = function(event, fn) return addProcessListener(event, fn, false) end,
-    once = function(event, fn) return addProcessListener(event, fn, true) end,
+    --- `{ seconds, nanoseconds }` since an arbitrary time, or since `previous`.
+    hrtime = function(previous)
+        local now = host.epoch()
+        local seconds, nanos = floor(now / 1000), (now % 1000) * 1e6
+        if previous ~= nil then
+            seconds, nanos = seconds - previous[1], nanos - previous[2]
+            if nanos < 0 then seconds, nanos = seconds - 1, nanos + 1e9 end
+        end
+        return { seconds, nanos }
+    end,
+    --- Seconds since the computer started.
+    uptime = function() return host.native("internal/system").clock() end,
+    --- Write a warning to stderr: `[code] name: message`.
+    emitWarning = function(warning, kind, code)
+        local message, name
+        if type(warning) == "table" then
+            message, name = tostring(warning.message), warning.name or "Warning"
+        else
+            message, name = tostring(warning), kind or "Warning"
+        end
+        write(2, (code ~= nil and "[" .. tostring(code) .. "] " or "") .. name .. ": " .. message .. "\n")
+    end,
+    on = function(event, fn)
+        checkProcessEvent(event, 2)
+        return addProcessListener(event, fn, false)
+    end,
+    once = function(event, fn)
+        checkProcessEvent(event, 2)
+        return addProcessListener(event, fn, true)
+    end,
     off = function(event, fn)
+        checkProcessEvent(event, 2)
         removeProcessListener(event, fn)
         return process
     end,
-    emit = function(event, ...) return emitProcess(tostring(event), ...) end,
     listenerCount = function(event)
-        local list = processListeners[tostring(event)]
+        checkProcessEvent(event, 2)
+        local list = processListeners[event]
         return list and #list or 0
     end,
 }
@@ -812,55 +909,111 @@ local internalProcess = {
 }
 
 -- ── Timers (globals) ──────────────────────────────────────────────────────────────
+-- Node's timers (timers.ts in Lua); `require("timers")` has the same functions.
 
-local Timeout = {}
+--- A delay in ms: 1 unless it is between 1 and 2³¹ - 1, as in Node.
+local function toDelay(ms)
+    local delay = tonumber(ms)
+    if delay == nil or delay ~= delay or delay < 1 or delay > 2147483647 then return 1 end
+    return delay
+end
+
+local Timeout = { __name = "Timeout" }
 Timeout.__index = Timeout
+local pendingTimeouts = {}
+
+local function arm(timeout, reuse)
+    timeout.id = loop.schedule(timeout._fire, timeout._ticks, timeout._repeat, timeout._ref, reuse)
+    timeout._destroyed = false
+    pendingTimeouts[timeout.id] = timeout
+end
 
 local function newTimeout(fn, ms, args, repeating)
-    expect(1, fn, "function", repeating and "setInterval" or "setTimeout")
-    local timeout = setmetatable({ _ref = true, _repeat = repeating, _ticks = ticksOf(ms) }, Timeout)
-    timeout._fn = function() fn(unpack(args, 1, args.n)) end
-    timeout.id = loop.schedule(timeout._fn, timeout._ticks, repeating, true, 0)
+    if type(fn) ~= "function" then error(invalidCallback(fn, 3), 0) end
+    local timeout = setmetatable({ _ref = true, _repeat = repeating, _cleared = false,
+        _ticks = ticksOf(toDelay(ms)) }, Timeout)
+    timeout._fire = function()
+        if not repeating then
+            timeout._destroyed = true
+            pendingTimeouts[timeout.id] = nil
+        end
+        fn(unpack(args, 1, args.n))
+    end
+    arm(timeout, 0)
     return timeout
 end
 
 function Timeout:ref()
     self._ref = true
-    loop.ref(self.id, true)
+    if not self._destroyed then loop.ref(self.id, true) end
     return self
 end
 
 function Timeout:unref()
     self._ref = false
-    loop.ref(self.id, false)
+    if not self._destroyed then loop.ref(self.id, false) end
     return self
 end
 
 function Timeout:hasRef() return self._ref end
 
 function Timeout:refresh()
-    if not host.timerRefresh(self.id) then
-        self.id = loop.schedule(self._fn, self._ticks, self._repeat, self._ref, self.id)
-    end
+    if self._cleared then return self end
+    if not host.timerRefresh(self.id) then arm(self, self.id) end
     return self
 end
 
 function Timeout:close()
-    loop.cancel(self.id)
+    clearTimeout(self)
     return self
 end
 
-local function timerId(timer)
-    if type(timer) == "table" then return timer.id end
-    return tonumber(timer)
+local Immediate = { __name = "Immediate" }
+Immediate.__index = Immediate
+
+--- An immediate keeps the process alive until it runs, whatever its ref (as in Node's ROM: the flag only).
+function Immediate:ref()
+    self._ref = true
+    return self
 end
+
+function Immediate:unref()
+    self._ref = false
+    return self
+end
+
+function Immediate:hasRef() return self._ref end
 
 function setTimeout(fn, ms, ...) return newTimeout(fn, ms, pack(...), false) end
 function setInterval(fn, ms, ...) return newTimeout(fn, ms, pack(...), true) end
-function clearTimeout(timer) if timer ~= nil then loop.cancel(timerId(timer)) end end
+
+--- Clear a timeout or interval (or its id).
+function clearTimeout(timer)
+    local timeout = getmetatable(timer) == Timeout and timer or pendingTimeouts[tonumber(timer) or -1]
+    if timeout == nil or timeout._cleared then return end
+    timeout._cleared = true
+    timeout._destroyed = true
+    pendingTimeouts[timeout.id] = nil
+    loop.cancel(timeout.id)
+end
 clearInterval = clearTimeout
-function setImmediate(fn, ...) return { id = setImmediateCallback(fn, pack(...)) } end
-function clearImmediate(immediate) if immediate ~= nil then clearImmediateCallback(timerId(immediate)) end end
+
+function setImmediate(fn, ...)
+    if type(fn) ~= "function" then error(invalidCallback(fn, 2), 0) end
+    local args = pack(...)
+    local immediate = setmetatable({ _ref = true, _destroyed = false }, Immediate)
+    immediate.id = setImmediateCallback(function()
+        immediate._destroyed = true
+        fn(unpack(args, 1, args.n))
+    end, pack())
+    return immediate
+end
+
+function clearImmediate(immediate)
+    if getmetatable(immediate) ~= Immediate or immediate._destroyed then return end
+    immediate._destroyed = true
+    clearImmediateCallback(immediate.id)
+end
 
 -- ── Output: print, io, console ─────────────────────────────────────────────────────
 
@@ -902,7 +1055,21 @@ io = {
 local function log(fd)
     return function(...) write(fd, joined(" ", ...) .. "\n") end
 end
-console = { log = log(1), info = log(1), debug = log(1), warn = log(2), error = log(2) }
+--- `require` (below): the global console loads the ROM's on first use.
+local requireTable
+
+--- The ROM's `console` (/rom/lib/console.lua), loaded on first use; without a ROM, plain writers.
+console = setmetatable({}, {
+    __index = function(self, key)
+        local ok, full = pcall(requireTable, "console")
+        if not ok or type(full) ~= "table" then
+            full = { log = log(1), info = log(1), debug = log(1), warn = log(2), error = log(2) }
+        end
+        setmetatable(self, nil)
+        for name, value in pairs(full) do rawset(self, name, value) end
+        return rawget(self, key)
+    end,
+})
 
 -- ── os ─────────────────────────────────────────────────────────────────────────
 
@@ -971,7 +1138,6 @@ local engineModules = {
 }
 local cache = {}
 local LOADING = {}
-local requireTable
 
 --- The directory of the chunk that called require (level: of the caller), or "".
 local function callerDir(level)

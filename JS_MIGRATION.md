@@ -1181,7 +1181,9 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   `os`, `env`, `util` (subset).
   - [x] `path`, `env`, `os`, `system`, `fs` + `fs/async` (L2a), with LuaLS stubs (`src/lua/types/`), the helpers
     `internal/errors` / `internal/validators`, and tests as twins in `src/test/lua/stdio/` (`StdioLuaLibraryTest`).
-  - [ ] `events`, `process`, `console`, `timers` + `timers/async` (L2b).
+  - [x] `events`, `process`, `console`, `timers` + `timers/async` (L2b); `inspect` / `format` in Lua's syntax (the
+    user's decision: `{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`); `events.on` and `timers/async.setInterval` as
+    `for` iterators with `close()`. Open: `process.stdin` and real streams (L3), AbortSignal options (L6).
   - [ ] `util`, a subset (L2c).
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
