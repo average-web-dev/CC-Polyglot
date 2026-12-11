@@ -11,39 +11,35 @@ SPDX-License-Identifier: MPL-2.0
 
 # child_process
 
-<!-- seed -->
-Starting programs, as in Node: `import { spawn, spawnSync, exec, execSync, run } from 'child_process'`.
+Starting other programs from a program, as in Node.js's `child_process`: with or without waiting for them, with their
+input and output connected to pipes, to the caller's own streams, to a terminal or to nothing.
 
-- `spawn(program, args, options)` returns a `ChildProcess` (`stdout`, `stderr`, `stdin`, `pid`, `kill(signal)`,
-  `'exit'` / `'close'` events).
-- `spawnSync(program, args, options)` waits: `{ status, signal, stdout, stderr, error }`.
-- `exec(line, callback)` and `execSync(line)` run a command line through `bash -c`.
-- `run(program, args, { tty?, cwd? })` runs a program with the caller's streams and returns its exit code.
-
-On GraalJS a child is a process of its own; its streams are handed over as TTYs, native pipes or files (another
-stream is bridged through a pipe). Children of its own session that are still running end with it: SIGTERM, then
-SIGKILL 2 s later if they are still running; detached ones live on.
-
-Options: `cwd`, `env`, `input` (written to stdin), `detached`, and `stdio`: `'pipe'`, `'inherit'`, `'ignore'`, one per
-stream (`['pipe', 'inherit', 'inherit']`) or a TTY. A bare name is looked up on `PATH`.
+Every program started is a process of its own. A bare program name is looked up on `PATH`, as the shell does. The
+options say the program's working directory, its environment, text to write to its input, whether it is detached
+(it then lives on in a session of its own), and its streams: each of input, output and error output connected to a
+pipe, to the caller's own stream, to a terminal or to nothing. When a program ends, the programs it started in its
+own session that still run get `SIGTERM`, and `SIGKILL` two seconds later.
 
 ## spawn {#spawn}
 
-<!-- seed -->
-Start a program (a path, or a name on the PATH) and return at once.
+Starts a program with arguments. One form returns at once with the started process (`ChildProcess`). The other waits
+for the program to end and gives its pid, its exit code or the signal that ended it, what it wrote to its output and
+error output, and the error if it could not be started.
 
 ## exec {#exec}
 
-<!-- seed -->
-Run a command line through `bash -c` and collect its output.
+Runs a command line through the shell (`bash -c`) and collects what it writes. One form returns at once and calls a
+function with the error (when the command failed), the output and the error output; the other waits and gives the
+output, failing when the command does.
 
 ## run {#run}
 
-<!-- seed -->
-Run a program and wait for it, as the shell does (with the caller's streams unless `options.tty` names a TTY);
-returns its exit code, throws ENOENT if there is none. A CC extension (`spawnSync`, reduced to the exit code).
+Runs a program and waits for it, as the shell runs a command: with the caller's input and output streams, or on a
+terminal it is given, and in a working directory it is given. Gives the program's exit code; fails with `ENOENT` when
+there is no such program. An extension of the computer.
 
 ## ChildProcess {#ChildProcess}
 
-<!-- seed -->
-
+A program started with `spawn`: its pid, its terminal, the pipes to its input and from its output and error output
+(where they are pipes), its exit code or the signal that ended it once it ended, and a way to send it a signal. It
+emits `exit` and then `close`, with the exit code and the signal, when the program ends.

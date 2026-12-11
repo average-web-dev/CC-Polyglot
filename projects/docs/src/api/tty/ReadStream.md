@@ -11,153 +11,129 @@ SPDX-License-Identifier: MPL-2.0
 
 # ReadStream
 
-<!-- seed -->
-A tty.ReadStream: what programs read from a TTY.
+The input stream of a terminal: what a program reads. In normal mode it hands over whole lines, edited on the
+terminal; in raw mode every key at once, as key events. Text typed while nobody reads stays in the terminal.
 
 ## ReadStream {#ReadStream}
 
-<!-- seed -->
-
+Makes the input stream of a terminal.
 
 ## setFlowing {#ReadStream.setFlowing}
 
-<!-- seed -->
-Set readableFlowing directly (job control: a fresh stdin for a program).
+Sets directly whether the stream hands over its input as it arrives, for job control (a fresh input stream for a
+program).
 
 ## discard {#ReadStream.discard}
 
-<!-- seed -->
-Drop what was typed but not read yet.
+Throws away what was typed but not read yet.
 
 ## readSync {#ReadStream.readSync}
 
-<!-- seed -->
-Wait until input is available and return it (keys as with 'data'), or `undefined` at end of input.
+Waits until there is input and gives it (keys as the stream's data gives them); nothing at the end of the input.
 
 ## readRawSync {#ReadStream.readRawSync}
 
-<!-- seed -->
-Like readSync, but keys as the terminal reported them (kitty sequences included), for decoders like Term.
+Like `readSync`, but keys as the terminal reported them, escape codes included, for programs that decode them
+themselves.
 
 ## setKeyboardProtocol {#ReadStream.setKeyboardProtocol}
 
-<!-- seed -->
-How the terminal reports keys in raw mode: 'kitty' (the default) every key with its presses, repeats and
-releases, 'legacy' only presses. 'data' and readSync look the same either way.
+How the terminal reports keys in raw mode: every key with its presses, repeats and releases (`kitty`, the default) or
+only presses (`legacy`). The stream's data and `readSync` look the same either way.
 
 ## getKeyboardProtocol {#ReadStream.getKeyboardProtocol}
 
-<!-- seed -->
-
+How the terminal reports keys in raw mode.
 
 ## removeListenersOf {#ReadStream.removeListenersOf}
 
-<!-- seed -->
-Remove the stream listeners added by `owner`.
+Removes the functions that one program added to the stream.
 
 ## fd {#ReadStream.fd}
 
-<!-- seed -->
-
+The number of the stream: 0.
 
 ## isTTY {#ReadStream.isTTY}
 
-<!-- seed -->
-False when stdin is a pipe or empty (stdio 'pipe' / 'ignore', a service): 'data' / 'end' and pause / resume work,
-the terminal parts (setRawMode, isRaw, keys, mouse, paste) are missing, as for a Node process.
+Whether the stream is a terminal. When it is a pipe or empty (a program started with pipes, a service), reading, the
+end of the input, pausing and resuming work, and the terminal's parts (raw mode, keys, the mouse, pastes) are
+missing.
 
 ## readable {#ReadStream.readable}
 
-<!-- seed -->
-
+Whether the stream can still be read.
 
 ## isRaw {#ReadStream.isRaw}
 
-<!-- seed -->
-
+Whether the terminal is in raw mode.
 
 ## isMousePixels {#ReadStream.isMousePixels}
 
-<!-- seed -->
-Whether the terminal reports the mouse in pixels (`CSI.mouse(true, { pixels: true })`): x / y of 'mouse' events
-are then pixels (`event.pixels`). False for a pipe.
+Whether the terminal reports the mouse in pixels; false for a pipe.
 
 ## readableFlowing {#ReadStream.readableFlowing}
 
-<!-- seed -->
-null until someone reads, true while flowing, false once paused.
+Whether the stream hands over its input as it arrives: unset until someone reads, then on while flowing and off once
+paused.
 
 ## setRawMode {#ReadStream.setRawMode}
 
-<!-- seed -->
-
+Switches raw mode on or off. The program's end switches it off again.
 
 ## pause {#ReadStream.pause}
 
-<!-- seed -->
-
+Stops handing over input; what is typed meanwhile waits in the terminal.
 
 ## resume {#ReadStream.resume}
 
-<!-- seed -->
-
+Hands over input again. A flowing input stream keeps the program alive.
 
 ## isPaused {#ReadStream.isPaused}
 
-<!-- seed -->
-
+Whether the stream is paused.
 
 ## setEncoding {#ReadStream.setEncoding}
 
-<!-- seed -->
-Data is always delivered as strings; accepted for compatibility.
+Accepted for compatibility: input is always text.
 
 ## ref {#ReadStream.ref}
 
-<!-- seed -->
-
+Lets a flowing stream keep the program alive again.
 
 ## unref {#ReadStream.unref}
 
-<!-- seed -->
-
+Lets the program end even while the stream flows.
 
 ## on {#ReadStream.on}
 
-<!-- seed -->
-
+Calls a function for every event of the stream: its data, its end, and on a terminal key presses and releases,
+pastes and mouse events.
 
 ## addListener {#ReadStream.addListener}
 
-<!-- seed -->
-
+The same as `on`.
 
 ## once {#ReadStream.once}
 
-<!-- seed -->
-
+Like `on`, but only for the next time.
 
 ## off {#ReadStream.off}
 
-<!-- seed -->
-
+Stops calling a function for an event.
 
 ## removeListener {#ReadStream.removeListener}
 
-<!-- seed -->
-
+The same as `off`.
 
 ## removeAllListeners {#ReadStream.removeAllListeners}
 
-<!-- seed -->
-Removes the listeners added by the running program (a program cannot remove the shell's).
+Removes the functions the calling program added, for an event or all events. A program cannot remove those of the
+shell.
 
 ## emit {#ReadStream.emit}
 
-<!-- seed -->
-
+Emits an event of the stream: calls its functions with the given values.
 
 ## listenerCount {#ReadStream.listenerCount}
 
-<!-- seed -->
-
+How many functions listen for an event.
