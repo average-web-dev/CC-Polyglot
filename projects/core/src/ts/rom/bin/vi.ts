@@ -20,6 +20,7 @@ import { resolve } from '/rom/lib/resolve';
 import { Editor, type FileIO } from '/rom/lib/internal/vi/editor';
 import { View } from '/rom/lib/internal/vi/view';
 import { defineCommand } from 'util';
+import { suspend } from '/rom/lib/internal/program';
 
 /** vi's command line (vim's too). */
 export const VI_DEFINITION = {
@@ -58,6 +59,10 @@ export function main(argv: string[], cwd: string): void {
     let update = (change: () => void): void => {
         change();
         if (editor.quit) process.exit();
+        if (editor.suspend) {
+            editor.suspend = false;
+            suspend();
+        }
         view.draw();
     };
 

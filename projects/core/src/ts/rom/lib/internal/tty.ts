@@ -618,6 +618,9 @@ export function waitForeground(group: Job[]): ForegroundResult {
         job.heldByShell = true;
         if (!ownsTerminal(job)) continue;
         job.stoppedModes = modesOf(job.tty);
+        // Whether the program was reading is in its own stdin object, not in this process's: the native pipe knows.
+        // Without this a program stopped while its stdin flowed (a full-screen program's Ctrl+Z) got no keys after fg.
+        if (job.tty.stdin.pipe.isFlowing()) job.stoppedModes.flowing = true;
         resetModes(job.tty);
         if (job.savedModes !== null) applyModes(job.tty, job.savedModes);
     }

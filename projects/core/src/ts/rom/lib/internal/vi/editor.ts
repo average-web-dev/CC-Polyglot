@@ -164,6 +164,8 @@ export class Editor {
     error = false;
     /** Set when the editor should close. */
     quit = false;
+    /** Set by Ctrl+Z in Normal or Visual mode: the program stops itself, then clears it. */
+    suspend = false;
     /** The first line and the first screen column shown, and the size of the text area. */
     top = 0;
     left = 0;

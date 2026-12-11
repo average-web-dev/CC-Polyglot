@@ -18,7 +18,7 @@ import { hostname } from '/rom/lib/internal/hostname';
 import { NICK_RE, PROTOCOL, Room } from '/rom/lib/internal/chat';
 import type { HostMessage, Outgoing } from '/rom/lib/internal/chat';
 import { defineCommand } from 'util';
-import { fail } from '/rom/lib/internal/program';
+import { fail, isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { ExitCode } from '/rom/lib/internal/constants';
 
 export const command = defineCommand({
@@ -199,6 +199,7 @@ export async function main(argv: string[]): Promise<void> {
     };
 
     process.stdin.on('keydown', (key) => {
+        if (isSuspendKey(key)) return suspend();
         if (key.ctrlKey) {
             if (key.code === Key.KEY_C || key.code === Key.KEY_D) quit();
             return;
@@ -219,5 +220,7 @@ export async function main(argv: string[]): Promise<void> {
         screen.draw();
     });
     process.stdout.on('resize', () => screen.draw());
+    // Continued after Ctrl+Z (fg): the alternate screen is blank again.
+    process.on('SIGCONT', () => screen.draw());
     screen.draw();
 }

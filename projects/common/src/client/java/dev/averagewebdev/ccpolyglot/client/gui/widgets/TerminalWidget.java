@@ -6,7 +6,7 @@ package dev.averagewebdev.ccpolyglot.client.gui.widgets;
 
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerActions;
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerInput;
-import dev.averagewebdev.ccpolyglot.client.gui.KeyConverter;
+import dev.averagewebdev.ccpolyglot.client.gui.LayoutKeys;
 import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
@@ -40,6 +40,7 @@ public class TerminalWidget extends AbstractWidget {
     private final Terminal terminal;
     private final UserComputerInput computerInput;
     private final ClientComputerActions computerActions;
+    private final LayoutKeys layoutKeys = new LayoutKeys();
 
     // The positions of the actual terminal
     private final int innerX;
@@ -82,8 +83,9 @@ public class TerminalWidget extends AbstractWidget {
             return true;
         }
 
+        var sent = layoutKeys.press(key, scancode, modifiers);
         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
-            switch (KeyConverter.physicalToActual(key, scancode)) {
+            switch (sent) {
                 case GLFW.GLFW_KEY_S -> {
                     if (shutdownTimer < 0) shutdownTimer = 0;
                 }
@@ -94,7 +96,7 @@ public class TerminalWidget extends AbstractWidget {
         }
 
         if (key >= 0 && rebootTimer < KEY_SUPPRESS_DELAY && shutdownTimer < KEY_SUPPRESS_DELAY) {
-            computerInput.keyDown(key);
+            computerInput.keyDown(sent);
         }
 
         return true;
@@ -112,9 +114,10 @@ public class TerminalWidget extends AbstractWidget {
 
     @Override
     public boolean keyReleased(int key, int scancode, int modifiers) {
-        computerInput.keyUp(key);
+        var sent = layoutKeys.release(key);
+        computerInput.keyUp(sent);
 
-        switch (KeyConverter.physicalToActual(key, scancode)) {
+        switch (sent) {
             case GLFW.GLFW_KEY_R -> rebootTimer = -1;
             case GLFW.GLFW_KEY_S -> shutdownTimer = -1;
             case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL ->
@@ -225,6 +228,7 @@ public class TerminalWidget extends AbstractWidget {
 
         if (!focused) {
             computerInput.releaseInputs();
+            layoutKeys.clear();
             shutdownTimer = rebootTimer = -1;
         }
     }

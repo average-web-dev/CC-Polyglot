@@ -19,6 +19,7 @@ import { ColorIndex, Term, Key } from '/rom/lib/term';
 import { CSI } from '/rom/lib/tty';
 import config from 'config';
 import { defineCommand } from 'util';
+import { isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { detectLanguage, Highlighter, kindsOf, SYNTAX_COLORS, type Span } from '/rom/lib/internal/syntax/index';
 
 export const command = defineCommand({
@@ -280,6 +281,7 @@ export function main(argv: string[], cwd: string): void {
     }
 
     function onKey(key: TtyKeyInput): void {
+        if (isSuspendKey(key)) { suspend(); return; }
         if (key.code === Key.ESCAPE) { menuOpen = !menuOpen; menuSel = 0; status = ''; draw(); return; }
         if (menuOpen) { onMenuKey(key); return; }
 
