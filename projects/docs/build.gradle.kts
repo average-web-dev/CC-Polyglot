@@ -140,6 +140,26 @@ val checkApiDocs by tasks.registering(NpxExecToDir::class) {
     )
 }
 
+// Every member has an example in each of its languages, but for the listed ones (scripts/check-examples.mjs).
+val checkExamples by tasks.registering(NpxExecToDir::class) {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Check that every member of the API reference has an example in each language that has it."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    inputs.files(extractApi).withPropertyName("api")
+    inputs.files(fileTree("lang")).withPropertyName("fragments")
+    val exceptions = file("example-exceptions.json")
+    inputs.file(exceptions).withPropertyName("exceptions")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    output = layout.buildDirectory.dir("checkExamples")
+
+    workingDir = projectDir
+    args = listOf(
+        "node", file("scripts/check-examples.mjs").absolutePath,
+        layout.buildDirectory.dir("api").get().asFile.absolutePath, file("lang").absolutePath, exceptions.absolutePath,
+    )
+}
+
 val checkParity by tasks.registering(NpxExecToDir::class) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Check that Lua has the modules and members of JavaScript, but for the listed exceptions."
@@ -162,6 +182,6 @@ val checkParity by tasks.registering(NpxExecToDir::class) {
 }
 
 tasks.assemble { dependsOn(buildDocs) }
-tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs, checkParity) }
+tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs, checkExamples, checkParity) }
 // CI runs `test`, not `check`.
-tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs, checkParity) }
+tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs, checkExamples, checkParity) }

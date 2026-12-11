@@ -141,6 +141,12 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
   another block imports a file name (` ```js file=lib/banner.js `).
+- `checkExamples` (`scripts/check-examples.mjs`): every member of a language (a function, class, property or event)
+  has an example in that language's fragment: a code block of the language in its section (` ```ts ` for TypeScript
+  and JavaScript, ` ```lua ` for Lua). `example-exceptions.json` lists the members still `missing` one, a list that
+  may only shrink (`--prune` removes the entries that have an example now), and the `excused` ones with the reason
+  (described by another member's example, or nothing a program calls). Write examples that a program would really
+  contain, short, and counting from 0 in JavaScript and from 1 in Lua.
 - `checkParity` (`scripts/check-parity.mjs`, Q31 of 20.L): Lua has JavaScript's modules and members, member by
   member, the data shapes and objects by name across modules. Lua's side comes from its LuaLS stubs
   (`scripts/extract-lua.mjs` → `build/lua/lua.json`: the checked-in stubs of the natives and the hand-written ones in
