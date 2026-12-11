@@ -109,7 +109,8 @@ Test programs are TypeScript too, type-checked (ROM strictness) against the ROM 
 compiled by the same pipeline. Write new ones in TS, not JS:
 - `projects/core/src/test/ts/` → `:core:transpileTestTypeScript` → `build/generated/testJs`, on the test classpath as
   `ts-fixtures/…`. Feature fixtures and the ROM library tests in `stdio/` (`StdioLibraryTest` mounts
-  `stdio/prelude.js` next to each program as `/test.js`; `stdio/bootstrap.d.ts` declares the test init's `assert`).
+  each program as `/test.js`, with `stdio/prelude.js` next to it as `/prelude.js`; `stdio/bootstrap.d.ts` declares
+  the test init's `assert`).
 - `projects/common/src/testMod/ts/computer/` (`startup.ts`, `tests/<computer label>.ts`) →
   `:common:transpileTestModTypeScript` → `common/build/generated/testModJs/computer`, which the gametest runs copy
   onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks

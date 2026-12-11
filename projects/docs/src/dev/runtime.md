@@ -30,9 +30,9 @@ the web standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `For
 
 ## Processes
 
-Every process (a program run, the shell, a service; pid 0 is the root = init + OS) is a GraalJS
-context of its own from one shared `Engine`, on its own virtual thread, without host access (`TruffleEngine`). Its
-loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:**
+Every process (a program run, the shell, a service; pid 0 is the root = init + OS) runs in the
+runtime of its program's language. A JS process is a GraalJS context of its own from one shared `Engine`, on its own
+virtual thread, without host access (`TruffleEngine`). Its loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:**
 what crosses processes is an immutable `ScriptValue`: a queued native event is converted once and shared by every
 listening process (one that cannot be converted is logged and dropped), `system.emit` to listeners of another
 process, kernel messages and modem payloads likewise (made through `JsValues`; uncloneable values throw
@@ -83,7 +83,8 @@ caller for that call (per kernel and thread); otherwise the call counts as the r
 
 Every native (Java) module is `internal/<name>` (`@cc.module internal/<name>` +
 `getNames()`: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/turtle`,
-`internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`; the engine's
+`internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`; `internal/codec`
+with hand-written types; the engine's
 `internal/async`, `internal/loop`, `internal/events`, `internal/process` from `runtime.js`; `internal/kernel` is
 `KernelAPI`), each with an `internal/<name>/promises` flavour. Programs use the **ROM module**
 `/rom/lib/<name>.ts` (+ `<name>/promises.ts`) that passes the native functions on and owns the public type
