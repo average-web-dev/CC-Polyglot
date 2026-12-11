@@ -1604,6 +1604,36 @@ class Turtle_Test {
     }
 
     /**
+     * Equipped items moving things into themselves keep them (#124): the box's items, the tank's fluid and the
+     * battery's energy, also in the item that is saved.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Equipment_moves_into_itself(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val box = turtle.inventory.getItem(5).get(DataComponents.CONTAINER)
+            assertEquals(32, box?.nonEmptyItems()?.sumOf { it.count } ?: 0, "The unequipped box still holds the dirt")
+            val tank = turtle.getUpgradeHandle(TurtleSide.RIGHT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
+            assertEquals(1000, tank?.amount() ?: 0, "The tank still holds the lava")
+        }
+    }
+
+    /**
+     * `moveItems` moves items between the slots of one inventory, the same for a placed chest and an equipped box, and
+     * the box keeps what it moved.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Move_items(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val box = helper.turtleAt(BlockPos(2, 2, 2)).inventory.getItem(4).get(DataComponents.CONTAINER)
+            val contents = box?.stream()?.toList()?.take(3)?.map { "${BuiltInRegistries.ITEM.getKey(it.item)} ${it.count}" }
+            assertEquals(listOf("minecraft:dirt 64", "minecraft:dirt 16", "minecraft:cobblestone 5"), contents, "The box's contents")
+        }
+    }
+
+    /**
      * A turtle item shows the energy it holds (its `fuel` component) in its tooltip, out of its kind's capacity.
      */
     @GameTest(template = "default")

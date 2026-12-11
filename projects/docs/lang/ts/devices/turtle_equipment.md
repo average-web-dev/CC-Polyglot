@@ -42,6 +42,15 @@ const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inven
 console.log(box.getItemLimit!(0));   // 64
 ```
 
+## moveItems {#moveItems}
+
+```ts
+import peripheral from 'peripheral';
+
+const [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));   // an equipped shulker box
+box.moveItems!(0, undefined, 26);   // the first slot of the box into its last slot
+```
+
 ## pushItems {#pushItems}
 
 ```ts

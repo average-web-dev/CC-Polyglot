@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.equipment;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeHandle;
 import dev.averagewebdev.ccpolyglot.shared.platform.EnergyHandle;
@@ -35,6 +36,17 @@ public final class EquippedItem {
 
     UpgradeHandle<?> handle() {
         return handle;
+    }
+
+    /**
+     * Whether a device is this item. Every access reads and writes its own copy of the item, so a move from the item
+     * into itself must go through one container, or one copy overwrites the other and what was moved is lost (#124).
+     *
+     * @param device The other device of a move.
+     * @return Whether it is this item's device.
+     */
+    public boolean isDevice(IPeripheral device) {
+        return device instanceof EquipmentPeripheral equipment && equipment.item().handle == handle;
     }
 
     /**

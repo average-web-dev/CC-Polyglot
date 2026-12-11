@@ -19,7 +19,8 @@ Blocks that hold items, fluids or energy, from vanilla or other mods, are device
 millibuckets, energy is FE (Tech Reborn Energy on Fabric, the same unit).
 
 - `inventory`: `size()`, `list()`, `getItemDetail(slot)`, `getItemLimit(slot)`, `pushItems(to, slot, limit?, toSlot?)`,
-  `pullItems(from, slot, limit?, toSlot?)`.
+  `pullItems(from, slot, limit?, toSlot?)`, `moveItems(slot, limit?, toSlot?)` (within the inventory; without `toSlot`
+  onto stacks of the same item, then into empty slots).
 - `fluid_storage`: `tanks()` (the non-empty tanks), `getTanks()` (every tank with `name`, `amount`, `capacity`),
   `getCapacity()`, `getFluidLimits(fluid?)`, `pushFluid(to, limit?, fluid?)`, `pullFluid(from, limit?, fluid?)`; any
   amount of millibuckets moves.

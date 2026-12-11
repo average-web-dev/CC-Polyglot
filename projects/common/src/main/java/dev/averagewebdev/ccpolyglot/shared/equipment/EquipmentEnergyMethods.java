@@ -43,19 +43,23 @@ public final class EquipmentEnergyMethods extends AbstractEnergyMethods<Equipped
     @ScriptFunction(mainThread = true)
     public int pushEnergy(EquippedItem from, IComputerAccess computer, String toName, Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
-        return EnergyHandle.move(from.energy(), find(computer, toName), max);
+        var energy = from.energy();
+        return EnergyHandle.move(energy, find(computer, toName, from, energy), max);
     }
 
     @Override
     @ScriptFunction(mainThread = true)
     public int pullEnergy(EquippedItem to, IComputerAccess computer, String fromName, Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
-        return EnergyHandle.move(find(computer, fromName), to.energy(), max);
+        var energy = to.energy();
+        return EnergyHandle.move(find(computer, fromName, to, energy), energy, max);
     }
 
-    private static EnergyHandle find(IComputerAccess computer, String name) throws ScriptException {
+    /** The other end of a move: the item's own storage if it names the item itself (see {@link EquippedItem#isDevice}). */
+    private static EnergyHandle find(IComputerAccess computer, String name, EquippedItem self, EnergyHandle own) throws ScriptException {
         var location = computer.getAvailablePeripheral(name);
         if (location == null) throw new ScriptException("Target '" + name + "' does not exist");
+        if (self.isDevice(location)) return own;
 
         var storage = PlatformHelper.get().getEnergyStorage(location);
         if (storage == null) throw new ScriptException("Target '" + name + "' is not an energy storage");

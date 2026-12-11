@@ -21,6 +21,11 @@ public final class EquipmentInventoryMethods extends AbstractInventoryMethods<Eq
     }
 
     @Override
+    protected boolean isSelf(EquippedItem inventory, IPeripheral peripheral) {
+        return inventory.isDevice(peripheral);
+    }
+
+    @Override
     protected @Nullable ItemContainer getContainer(IPeripheral peripheral) {
         return PlatformHelper.get().getContainer(peripheral);
     }
