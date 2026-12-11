@@ -2,7 +2,6 @@
 
 ---One direction of a TTY (stdin, stdout or stderr), as seen by scripts.
 ---@class PipeHandle
----@field end fun(self: PipeHandle) Close the pipe: readers get end of input once the buffered data is read.
 local PipeHandle = {}
 
 ---The id of this pipe, as carried by the pipe_data and pipe_readable events.
@@ -56,6 +55,9 @@ function PipeHandle:setFlowing(flowing) end
 ---Whether data is pushed as pipe_data events.
 ---@return boolean
 function PipeHandle:isFlowing() end
+
+---Close the pipe: readers get end of input once the buffered data is read.
+function PipeHandle:close() end
 
 ---Whether the pipe was closed with end.
 ---@return boolean

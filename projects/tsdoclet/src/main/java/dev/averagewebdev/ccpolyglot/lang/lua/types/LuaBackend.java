@@ -11,6 +11,7 @@ import dev.averagewebdev.ccpolyglot.doclet.ModuleDef;
 import dev.averagewebdev.ccpolyglot.doclet.RecordDef;
 import dev.averagewebdev.ccpolyglot.doclet.Type;
 
+import javax.lang.model.element.Element;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,8 +31,10 @@ import java.util.TreeMap;
  *
  * <p>The model's types are rendered directly. The {@code @cc-r.*} overrides are TypeScript; where one replaces a type
  * or a signature, it is translated ({@link #fromTs}): primitives, literals, lists, records and the names of the model
- * keep their meaning, anything else becomes {@code any}. Never fails: the TypeScript backend already refuses what
- * cannot be typed. Positions and indices (+1 in Lua, {@code @Index}) are not marked yet.
+ * keep their meaning, anything else becomes {@code any}; the TypeScript backend already refuses what cannot be typed.
+ * Fails on a name that is a Lua keyword ({@code pipe:end()} would not parse): a function gets a Lua name with
+ * {@code @ScriptFunction(names = @ScriptName(language = "lua", …))}, a record component another name. Positions and
+ * indices (+1 in Lua, {@code @Index}) are not marked yet.
  */
 public final class LuaBackend {
     /** The language whose {@code @ScriptName} overrides this backend uses. */
@@ -42,6 +45,7 @@ public final class LuaBackend {
 
     private final ApiModel model;
     private final Map<String, String> files = new LinkedHashMap<>();
+    private final List<Problem> problems = new ArrayList<>();
     /** The records and enums the rendered stubs reference, by qualified name. */
     private final Set<String> referenced = new LinkedHashSet<>();
     /** Every name a stub may use as a type: records, enums, script objects. */
@@ -53,11 +57,22 @@ public final class LuaBackend {
         this.model = model;
     }
 
-    /** The stubs by file name. */
-    public static Map<String, String> render(ApiModel model) {
+    /** A name this backend cannot render: a Lua keyword. */
+    public record Problem(Element element, String message) {
+    }
+
+    /** The result of rendering: the stubs by file name, and the problems found. */
+    public record Output(Map<String, String> files, List<Problem> problems) {
+    }
+
+    public static Output render(ApiModel model) {
         var backend = new LuaBackend(model);
         backend.renderAll();
-        return backend.files;
+        return new Output(backend.files, backend.problems);
+    }
+
+    private void error(Element element, String message) {
+        problems.add(new Problem(element, message));
     }
 
     private void renderAll() {
@@ -135,21 +150,6 @@ public final class LuaBackend {
             var sp = tag.indexOf(' ');
             if (sp > 0) out.append("---@field ").append(tag, 0, sp).append(' ').append(fromTs(tag.substring(sp + 1))).append('\n');
         }
-        // A function named by a keyword (a pipe's `end`) cannot be defined, only declared as a field; scripts call
-        // it as `pipe["end"](pipe)`.
-        for (var function : module.functions()) {
-            for (var fname : function.names(LANGUAGE)) {
-                if (!KEYWORDS.contains(fname)) continue;
-                var signature = signatures(function).getFirst();
-                var params = new ArrayList<String>();
-                if (!requireable) params.add("self: " + name);
-                for (var param : signature.params()) params.add(funParam(param));
-                out.append("---@field ").append(fname).append(" fun(").append(String.join(", ", params)).append(')');
-                if (!signature.returns().isEmpty()) out.append(": ").append(String.join(", ", signature.returns()));
-                if (function.doc().summary() != null) out.append(' ').append(function.doc().summary());
-                out.append('\n');
-            }
-        }
         out.append("local ").append(local).append(" = {}\n");
 
         var separator = requireable ? "." : ":";
@@ -170,7 +170,12 @@ public final class LuaBackend {
         var signatures = signatures(function);
         var first = signatures.getFirst();
         for (var name : function.names(LANGUAGE)) {
-            if (KEYWORDS.contains(name)) continue;
+            // `pipe:end()` would not even parse: such a function needs a Lua name of its own.
+            if (KEYWORDS.contains(name)) {
+                error(function.origin(), "The Lua name " + name + " is a keyword: give the function a Lua name with "
+                    + "@ScriptFunction(names = @ScriptName(language = \"lua\", value = …))");
+                continue;
+            }
             out.append('\n');
             summary(out, function.doc());
             for (var param : first.params()) {
@@ -297,6 +302,9 @@ public final class LuaBackend {
             }
             out.append("---@class ").append(rec.name()).append('\n');
             for (var comp : rec.components()) {
+                if (KEYWORDS.contains(comp.name())) {
+                    error(comp.origin(), "The field " + comp.name() + " is a Lua keyword: rename the record component");
+                }
                 var override = overrides.get(comp.name());
                 var type = override != null ? fromTs(override) : type(comp.type());
                 out.append("---@field ").append(comp.name()).append(comp.nullable() ? "? " : " ").append(type);
@@ -380,6 +388,9 @@ public final class LuaBackend {
             }
             var args = new ArrayList<String>();
             for (var comp : rec.components()) {
+                if (KEYWORDS.contains(comp.name())) {
+                    error(comp.origin(), "The field " + comp.name() + " is a Lua keyword: rename the record component");
+                }
                 var override = overrides.get(comp.name());
                 args.add(comp.name() + ": " + (override != null ? fromTs(override) : type(comp.type())));
             }

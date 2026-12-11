@@ -246,4 +246,36 @@ class ApiDocletTest {
         assertTrue(module.endsWith("\nreturn sample\n"), module);
         assertEquals("---@meta\n\n---@class Options\n---@field flag? boolean\n", Files.readString(out.resolve("Options.lua")));
     }
+
+    private static final String KEYWORD = """
+        package fixture;
+
+        @interface ScriptName { String language(); String[] value(); }
+        @interface ScriptFunction { String[] value() default {}; ScriptName[] names() default {}; }
+
+        /** @cc.module internal/keyword */
+        public class KeywordAPI {
+            /** Close it. */
+            @ScriptFunction(names = @ScriptName(language = "lua", value = "close"))
+            public final void end() {}
+        %s}
+        """;
+
+    @Test
+    void a_lua_keyword_needs_a_lua_name(@TempDir Path dir) throws IOException {
+        var out = dir.resolve("out");
+        assertTrue(runDoclet(dir, "KeywordAPI", KEYWORD.formatted(""), ApiDoclet.class, out, List.of("-language", "lua")),
+            "the doclet runs");
+        var module = Files.readString(out.resolve("internal/keyword.lua"));
+        assertTrue(module.contains("\nfunction keyword.close() end\n"), module);
+        assertFalse(module.contains("end()"), module);
+
+        var unnamed = KEYWORD.formatted("""
+                /** Again. */
+                @ScriptFunction("repeat")
+                public final void again() {}
+            """);
+        assertFalse(runDoclet(dir.resolve("unnamed"), "KeywordAPI", unnamed, ApiDoclet.class, dir.resolve("out2"),
+            List.of("-language", "lua")), "a keyword without a Lua name fails the run");
+    }
 }

@@ -40,8 +40,10 @@ renders the model as LuaLS stubs (`---@meta`) into `common/build/types/lua`, che
   peripheral's id, a set of generic methods' id; `turtle_equipment.inventory` & co. compose `TurtleEquipmentDevice`);
 - `events.lua`: the alias `NativeEvent`, each event with its summary and arguments;
 - Java overloads are definitions of their own (LuaLS takes them as overloads in a `---@meta` file), `@Skippable`
-  combinations `---@overload`s, an `Outcome` result two results (the value, then the reason or `nil`); a function
-  named by a Lua keyword (a pipe's `end`) is a `---@field` (`pipe["end"](pipe)`).
+  combinations `---@overload`s, an `Outcome` result two results (the value, then the reason or `nil`).
+- A name that is a Lua keyword fails `generateLuaTypes` (`pipe:end()` would not parse): a function gets a Lua name
+  with `@ScriptFunction(names = @ScriptName(language = "lua", value = "close"))` (`PipeHandle.end` is `close` in
+  Lua), a record component another name.
 
 The `@cc-r.*` types are TypeScript: the backend translates them where they have a Lua meaning (primitives,
 literals, lists, `Record`s, binary data, the model's names) and writes `any` otherwise; it never fails, the TS

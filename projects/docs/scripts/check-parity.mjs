@@ -18,7 +18,8 @@
 //
 // The exceptions (`{ "modules": { "<module>": "<reason>" }, "members": { "<module>#<member>": "<reason>" } }`, a
 // type's as `types#<Type>` or `types#<Type>.<member>`) may only shrink: an exception for a module or member that is
-// no difference any more fails too.
+// no difference any more fails too. `renamed` (`{ "<key>": { "lua": "<name>", "reason": "…" } }`, keys as for
+// members) names a member Lua has under another name (`end` is a keyword there); a stale one fails as well.
 
 import fs from 'node:fs';
 import process from 'node:process';
@@ -29,6 +30,7 @@ const lua = JSON.parse(fs.readFileSync(luaFile, 'utf8')).modules;
 const exceptions = JSON.parse(fs.readFileSync(exceptionsFile, 'utf8'));
 const moduleExceptions = exceptions.modules ?? {};
 const memberExceptions = exceptions.members ?? {};
+const renamed = exceptions.renamed ?? {};
 
 /**
  * Split a model's members: the data shapes and objects (`kind` shape / object, with their `<Type>.<member>`s, by type
@@ -69,6 +71,21 @@ const { modules: tsModules, types: tsTypes } = split(ts);
 const errors = [];
 const usedModules = new Set();
 const usedMembers = new Set();
+
+// A member Lua calls by another name (`end` is a keyword there): Lua's name counts as JS's.
+for (const [key, { lua: luaName }] of Object.entries(renamed)) {
+    const [where, member] = key.split('#');
+    const owner = where === 'types' ? member.split('.')[0] : undefined;
+    const set = owner !== undefined ? luaTypes.get(owner)?.members : luaModules.get(where);
+    const jsName = owner !== undefined ? member.slice(owner.length + 1) : member;
+    const tsSet = owner !== undefined ? tsTypes.get(owner)?.members : tsModules.get(where);
+    if (set === undefined || tsSet === undefined || !set.has(luaName) || !tsSet.has(jsName) || set.has(jsName)) {
+        errors.push(`The renaming of \`${key}\` to \`${luaName}\` is stale: remove it.`);
+        continue;
+    }
+    set.delete(luaName);
+    set.add(jsName);
+}
 
 const allModules = new Set([...tsModules.keys(), ...luaModules.keys()]);
 for (const module of [...allModules].sort()) {

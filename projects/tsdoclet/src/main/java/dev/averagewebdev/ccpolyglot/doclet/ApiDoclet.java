@@ -26,7 +26,7 @@ import java.util.Set;
  * with one language's backend ({@code -language}, {@code js} by default), written to the output directory ({@code -d},
  * {@code build/types/<language>}): the TypeScript backend ({@link TypeScriptBackend}) writes {@code .d.ts}
  * declarations and the reference parts of the module man pages, and fails when it cannot type something precisely;
- * the Lua backend ({@link LuaBackend}) writes LuaLS stubs.
+ * the Lua backend ({@link LuaBackend}) writes LuaLS stubs, and fails on a name that is a Lua keyword.
  */
 public class ApiDoclet implements Doclet {
     private Reporter reporter;
@@ -136,7 +136,12 @@ public class ApiDoclet implements Doclet {
                 files = output.files();
                 ok = output.problems().isEmpty();
             }
-            case LuaBackend.LANGUAGE -> files = LuaBackend.render(model);
+            case LuaBackend.LANGUAGE -> {
+                var output = LuaBackend.render(model);
+                for (var problem : output.problems()) reporter.print(Diagnostic.Kind.ERROR, problem.element(), problem.message());
+                files = output.files();
+                ok = output.problems().isEmpty();
+            }
             default -> {
                 reporter.print(Diagnostic.Kind.ERROR, "No backend for the language " + language);
                 return false;
