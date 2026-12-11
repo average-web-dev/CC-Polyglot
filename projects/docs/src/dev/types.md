@@ -78,6 +78,11 @@ for the fields other mods' detail providers add. The item, block, entity and flu
 (`ItemDetails.ItemDetail` & co., marked `@cc-r.interface`); only `BlockInfo` is still hand-written in
 `projects/core/src/ts/types/details.d.ts`.
 
+Objects should be records. The backend **fails** a function that returns, or an output record that holds, an open
+object (`ScriptObject`, an `@OpenFields` record) without `@cc.open <reason>`, or a map with text keys (usually an
+object in disguise) without `@cc.map <reason>`; maps with number keys need no reason. It also fails a `@cc-r.return`
+that is exactly the derived type: remove such an override.
+
 ## Javadoc tags
 
 New `@cc.*` / `@cc-r.*` javadoc tags used by the TypeScript doclet must be added to the hidden-tag list in

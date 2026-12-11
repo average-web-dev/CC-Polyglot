@@ -52,6 +52,8 @@ import javax.lang.model.util.Elements;
 public final class ModelBuilder {
     /** The prefix of the TypeScript backend's override tags. */
     private static final String OVERRIDE_PREFIX = "cc-r.";
+    /** Reasons the backends require for an open object or a map with text keys ({@code @cc.open}, {@code @cc.map}). */
+    private static final Set<String> REASON_TAGS = Set.of("cc.open", "cc.map");
     /** Parameters the runtime passes itself: no script argument. */
     private static final Set<String> CONTEXT_PARAMETERS = Set.of(
         "IComputerAccess", "IContext", "IComputerSystem", "IAPIEnvironment"
@@ -403,7 +405,7 @@ public final class ModelBuilder {
             if (text.isEmpty()) text = fullText(doc);
             var tags = new LinkedHashMap<String, List<String>>();
             for (var tag : doc.getBlockTags()) {
-                if (tag instanceof UnknownBlockTagTree u && u.getTagName().startsWith(OVERRIDE_PREFIX)) {
+                if (tag instanceof UnknownBlockTagTree u && (u.getTagName().startsWith(OVERRIDE_PREFIX) || REASON_TAGS.contains(u.getTagName()))) {
                     tags.computeIfAbsent(u.getTagName(), k -> new ArrayList<>()).add(tagValue(u.getContent()));
                 }
             }

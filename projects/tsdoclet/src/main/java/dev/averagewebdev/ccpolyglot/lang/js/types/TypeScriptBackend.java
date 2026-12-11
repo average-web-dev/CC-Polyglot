@@ -122,7 +122,10 @@ public final class TypeScriptBackend {
 
     private void renderModule(ModuleDef module) {
         var body = new ArrayList<String>();
-        for (var function : module.functions()) body.addAll(renderFunction(function, false));
+        for (var function : module.functions()) {
+            checkReturn(function);
+            body.addAll(renderFunction(function, false));
+        }
         if (body.isEmpty()) return;
 
         var isPeripheral = module.kind() == ModuleDef.Kind.PERIPHERAL;
@@ -334,6 +337,49 @@ public final class TypeScriptBackend {
         files.put("man/lib/" + module.id() + ".md", out.toString());
     }
 
+    /**
+     * What a function returns must say why it is no record: an open object ({@code ScriptObject}) needs
+     * {@code @cc.open <reason>}, a map with text keys (usually an object in disguise) {@code @cc.map <reason>}. An
+     * override that gives exactly the derived type is redundant.
+     */
+    private void checkReturn(FunctionDef function) {
+        var doc = function.doc();
+        if (doc.override("cc-r.overload") != null || doc.override("cc-r.return") == null && function.returns() instanceof Type.Opaque) return;
+        if (contains(function.returns(), t -> t instanceof Type.ObjectOf) && doc.override("cc.open") == null) {
+            error(function.origin(), "Returns an open object (ScriptObject): give the reason with @cc.open, or return a record");
+        }
+        if (contains(function.returns(), TypeScriptBackend::isTextMap) && doc.override("cc.map") == null) {
+            error(function.origin(), "Returns a map with text keys (a JS Map): give the reason with @cc.map, or return a record");
+        }
+        var override = doc.override("cc-r.return");
+        if (override != null && !(function.returns() instanceof Type.Opaque)) {
+            var derived = type(function.returns());
+            if (function.returns() instanceof Type.Optional) derived += " | undefined";
+            else if (function.nullable() && !derived.contains("null")) derived += " | null";
+            if (override.trim().equals(derived)) error(function.origin(), "@cc-r.return " + override.trim() + " is the derived type: remove it");
+        }
+    }
+
+    /** Whether a type is a map with text keys. */
+    private static boolean isTextMap(Type type) {
+        return type instanceof Type.MapOf map && map.key().equals(Type.TEXT);
+    }
+
+    /** Whether {@code type} or a type in it matches. */
+    private static boolean contains(Type type, java.util.function.Predicate<Type> test) {
+        if (test.test(type)) return true;
+        return switch (type) {
+            case Type.ListOf list -> contains(list.element(), test);
+            case Type.SetOf set -> contains(set.element(), test);
+            case Type.MapOf map -> contains(map.key(), test) || contains(map.value(), test);
+            case Type.ObjectOf object -> contains(object.value(), test);
+            case Type.Optional optional -> contains(optional.value(), test);
+            case Type.Union union -> union.variants().stream().anyMatch(v -> contains(v, test));
+            case Type.Callback callback -> false;
+            default -> false;
+        };
+    }
+
     /** A parameter of a TS signature. */
     private record Param(String name, String type, boolean optional, boolean skippable, boolean rest) {
     }
@@ -443,6 +489,15 @@ public final class TypeScriptBackend {
             var overrides = componentOverrides(doc);
             out.append("interface ").append(rec.name()).append(" {\n");
             var inputRecord = rec.options() || doc.override("cc-r.options") != null;
+            if (!inputRecord) {
+                var open = rec.open() || rec.components().stream().anyMatch(c -> contains(c.type(), t -> t instanceof Type.ObjectOf));
+                if (open && doc.override("cc.open") == null) {
+                    error(rec.origin(), "Record " + rec.name() + " has open fields: give the reason with @cc.open");
+                }
+                if (rec.components().stream().anyMatch(c -> contains(c.type(), TypeScriptBackend::isTextMap)) && doc.override("cc.map") == null) {
+                    error(rec.origin(), "Record " + rec.name() + " holds a map with text keys (a JS Map): give the reason with @cc.map");
+                }
+            }
             for (var comp : rec.components()) {
                 var derived = inputRecord ? input(() -> type(comp.type())) : type(comp.type());
                 var type = overrides.getOrDefault(comp.name(), derived);
