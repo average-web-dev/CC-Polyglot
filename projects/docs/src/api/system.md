@@ -157,3 +157,28 @@ meanwhile; the promise form lets it go on.
 ## yield {#yield}
 
 Lets other waiting work of the computer run and goes on at the next tick.
+
+## ProcessInfo {#ProcessInfo}
+
+<!-- seed -->
+A running program, as system.processes() reports it (a snapshot).
+
+- `pid` (number): Its id (process.pid); 0 is the root process (the bios and OS).
+- `ppid` (number): The pid of the program that started it (0: the OS).
+- `pgid` (number): Its process group: signalled together (a shell runs each command in one; Ctrl+C reaches the foreground one).
+- `sid` (number): Its session (a shell's, a service's, a program's on another TTY).
+- `argv` (`readonly string[]`): Its arguments (process.argv): ['bash', '/rom/os/bin/ls.js', …].
+- `cwd` (string): Its working directory.
+- `tty` (`number | null`): The native id of its controlling TTY, or null (a service, a detached program, the OS).
+- `state` (`"running" | "stopped"`): 'stopped' after SIGSTOP / SIGTSTP (Ctrl+Z), until SIGCONT.
+- `service` (string, optional): The service it runs as, if it is one.
+- `startTime` (number): When it started, in milliseconds since the epoch.
+
+## EngineInfo {#EngineInfo}
+
+<!-- seed -->
+The JavaScript engines of a computer (getEngine).
+
+- `running` (`'graaljs'`)
+- `selected` (`'graaljs' | null`)
+- `serverDefault` (`'graaljs'`)

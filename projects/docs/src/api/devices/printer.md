@@ -49,3 +49,11 @@ How much ink is left.
 ## getPaperLevel {#getPaperLevel}
 
 How much paper is left.
+
+## PageSize {#PageSize}
+
+<!-- seed -->
+The size of a page, in characters.
+
+- `width` (number)
+- `height` (number)

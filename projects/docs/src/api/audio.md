@@ -67,3 +67,31 @@ plays one sound at a time; music discs are refused.
 ## stop {#stop}
 
 Stops everything the speakers play, also what an `Audio` streams (which then goes silent).
+
+## AudioInit {#AudioInit}
+
+<!-- seed -->
+Options of `new Audio(src, options)`.
+
+- `speakers` (`string | readonly string[]`, optional): Which speakers play (ids, /dev paths or sides); default: every speaker of the computer.
+
+## PlayNoteOptions {#PlayNoteOptions}
+
+<!-- seed -->
+- `pitch` (number, optional): In semitones, 0 to 24 (0, 12 and 24 are F#). Default 12.
+- `volume` (number, optional): 0 to 3, default 1.
+- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.
+
+## PlaySoundOptions {#PlaySoundOptions}
+
+<!-- seed -->
+- `volume` (number, optional): 0 to 3, default 1.
+- `pitch` (number, optional): 0.5 to 2, default 1.
+- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.
+
+## AudioTargetOptions {#AudioTargetOptions}
+
+<!-- seed -->
+Which speakers a call goes to.
+
+- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.

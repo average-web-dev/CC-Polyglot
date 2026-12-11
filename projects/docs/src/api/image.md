@@ -56,3 +56,20 @@ Draws the box with two corners, filled.
 ## drawImage {#drawImage}
 
 Draws a pixel or text image from a top left cell; transparent pixels keep what is there.
+
+## TextImageRow {#TextImageRow}
+
+<!-- seed -->
+A row of a text image: text with one text and one background blit digit per character.
+
+- `text` (string)
+- `textColor` (string)
+- `backgroundColor` (string)
+
+## CursorPosition {#CursorPosition}
+
+<!-- seed -->
+A cursor position on a page.
+
+- `x` (number)
+- `y` (number)

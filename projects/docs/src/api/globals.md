@@ -325,3 +325,86 @@ The code the connection closed with (1000 is a normal close, 1006 one without a 
 ## CloseEvent.reason {#CloseEvent.reason}
 
 The reason the other side gave, or empty.
+
+## AddEventListenerOptions {#AddEventListenerOptions}
+
+<!-- seed -->
+- `capture` (boolean, optional)
+- `once` (boolean, optional): Remove the listener after its first call.
+- `passive` (boolean, optional)
+- `signal` (`AbortSignal`, optional): Remove the listener when this signal aborts.
+
+## TextDecoderOptions {#TextDecoderOptions}
+
+<!-- seed -->
+- `fatal` (boolean, optional): Throw a `TypeError` (code `ERR_ENCODING_INVALID_ENCODED_DATA`) on invalid data instead of inserting U+FFFD.
+- `ignoreBOM` (boolean, optional): Keep a leading byte order mark instead of dropping it.
+
+## TextDecodeOptions {#TextDecodeOptions}
+
+<!-- seed -->
+- `stream` (boolean, optional): More chunks follow: an incomplete sequence at the end is kept for the next call.
+
+## EventInit {#EventInit}
+
+<!-- seed -->
+- `bubbles` (boolean, optional)
+- `cancelable` (boolean, optional)
+- `composed` (boolean, optional)
+
+## CustomEventInit {#CustomEventInit}
+
+<!-- seed -->
+- `detail` (`T`, optional)
+- `bubbles` (boolean, optional)
+- `cancelable` (boolean, optional)
+- `composed` (boolean, optional)
+
+## StructuredSerializeOptions {#StructuredSerializeOptions}
+
+<!-- seed -->
+- `transfer` (`ArrayBuffer[]`, optional): `ArrayBuffer`s to move instead of copy (the source buffer is detached).
+
+## RequestInit {#RequestInit}
+
+<!-- seed -->
+- `method` (string, optional)
+- `headers` (`HeadersInit`, optional)
+- `body` (`BodyInit | null`, optional)
+- `redirect` (`RequestRedirect`, optional): `"follow"` (default), `"manual"` (the 3xx response is returned) or `"error"` (a redirect rejects).
+- `signal` (`AbortSignal | null`, optional): Abort the request: the promise rejects with the signal's reason.
+
+## ResponseInit {#ResponseInit}
+
+<!-- seed -->
+- `status` (number, optional)
+- `statusText` (string, optional)
+- `headers` (`HeadersInit`, optional)
+
+## MessageEventInit {#MessageEventInit}
+
+<!-- seed -->
+- `data` (`T`, optional)
+- `origin` (string, optional)
+- `lastEventId` (string, optional)
+- `bubbles` (boolean, optional)
+- `cancelable` (boolean, optional)
+- `composed` (boolean, optional)
+
+## CloseEventInit {#CloseEventInit}
+
+<!-- seed -->
+- `wasClean` (boolean, optional)
+- `code` (number, optional)
+- `reason` (string, optional)
+- `bubbles` (boolean, optional)
+- `cancelable` (boolean, optional)
+- `composed` (boolean, optional)
+
+## WebSocketInit {#WebSocketInit}
+
+<!-- seed -->
+Options of the second constructor argument besides a list of subprotocols (as in Node's `WebSocket`).
+
+- `protocols` (`string | string[]`, optional)
+- `headers` (`Record<string, string>`, optional): Extra headers of the handshake request.

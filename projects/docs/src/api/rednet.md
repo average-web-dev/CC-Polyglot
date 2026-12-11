@@ -55,3 +55,20 @@ a timeout in seconds; without one it waits for ever.
 
 Asks who hosts a protocol: under a name, the first computer that answers (or nothing), without a name, every computer
 that hosts it.
+
+## Message {#Message}
+
+<!-- seed -->
+A received message.
+
+- `sender` (number): The sender's computer id.
+- `message` (`unknown`)
+- `protocol` (`string | undefined`)
+- `distance` (`number | null`): Blocks between the modems; null for another dimension or this computer.
+
+## ReceiveOptions {#ReceiveOptions}
+
+<!-- seed -->
+- `protocol` (string, optional): Only messages of this protocol.
+- `from` (number, optional): Only messages of this computer.
+- `timeout` (number, optional): Seconds to wait; the result is null after that. Without it, wait for ever.

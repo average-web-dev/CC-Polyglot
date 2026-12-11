@@ -102,3 +102,13 @@ Prints the label and the time of a running timer, followed by the values given, 
 
 Prints a list or an object, a map or a set, as a table drawn with characters: a row per entry, a column per property
 of the entries (or only the properties asked for). A value that is neither is printed as `log` prints it.
+
+## ConsoleOptions {#ConsoleOptions}
+
+<!-- seed -->
+- `stdout` (`ConsoleStream`)
+- `stderr` (`ConsoleStream`, optional)
+- `ignoreErrors` (boolean, optional): Ignore errors thrown by the streams' write (default true).
+- `inspectOptions` (`InspectOptions`, optional): Options for util.inspect; by default lines break at the stream's width.
+- `colorMode` (`boolean | 'auto'`, optional): Colour inspected values: 'auto' (default) on a colour TTY (`stream.hasColors()`), or always / never. An explicit `inspectOptions.colors` wins.
+- `groupIndentation` (number, optional): Spaces added per console.group() (default 2).

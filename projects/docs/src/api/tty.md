@@ -71,3 +71,62 @@ and releases, the shifted key, every key as an escape code.
 
 Whether one of the program's standard streams (0: input, 1: output, 2: error output) is a terminal rather than a pipe
 or a file.
+
+## TtyMouseInput {#TtyMouseInput}
+
+<!-- seed -->
+A mouse report from tty.decodeInput() / Term.readInput() / stdin's 'mouse' event (only sent after `CSI.mouse(true)`):
+in cells, or in pixels after `CSI.mouse(true, { pixels: true })` (then `pixels` is true).
+
+- `type` (`"mouse"`)
+- `action` (`TtyMouseAction`): What happened; `'move'` (no button held) only after `CSI.mouse(true, { move: true })`.
+- `button` (`TtyMouseButton | undefined`): The button pressed, released or dragged with (undefined for scroll, move and an X10 release).
+- `direction` (`-1 | 0 | 1`): For scroll: -1 up, 1 down; otherwise 0.
+- `x` (number): Column, starting at 0 (as Term's cursor); with `pixels`, the pixel column of the display's framebuffer grid (6 pixels per cell, as canvas / Framebuffer).
+- `y` (number): Row, starting at 0; with `pixels`, the pixel row (9 pixels per cell).
+- `pixels` (boolean): Whether x / y are pixels (the terminal reports the mouse in pixels: xterm's SGR-Pixels, `CSI ? 1016 h`).
+- `ctrlKey` (boolean)
+- `shiftKey` (boolean)
+- `altKey` (boolean)
+- `metaKey` (boolean): Never reported by terminals; false.
+- `sequence` (string): The characters of the report.
+
+## TtyKeyInput {#TtyKeyInput}
+
+<!-- seed -->
+A key from tty.decodeInput(), Term.readKey() / readInput() and the stdin events 'keydown' / 'keyup', like the
+browser's KeyboardEvent.
+
+- `type` (`"keydown" | "keyup"`)
+- `key` (string): What the key types (`"a"`, `"A"`, `"ä"`), or its name (`"Enter"`, `"ArrowUp"`, `"Shift"`, `"F1"`, …).
+- `code` (string): The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). With Ctrl or Alt held it is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is `Key.KEY_Z` on QWERTZ too).
+- `repeat` (boolean): Whether the key is held and repeats.
+- `ctrlKey` (boolean)
+- `shiftKey` (boolean)
+- `altKey` (boolean)
+- `metaKey` (boolean): The Super (Windows / Command) key.
+- `sequence` (string): The characters the terminal sent for the key.
+
+## TtyPasteInput {#TtyPasteInput}
+
+<!-- seed -->
+Pasted text, from tty.decodeInput() / Term.readInput() / stdin's 'paste' event: only sent bracketed (so it can be
+told apart from typing) after `CSI.bracketedPaste(true)`; otherwise a paste arrives as typed text.
+
+- `type` (`"paste"`)
+- `text` (string): The pasted text, line endings as `"\r"`.
+- `sequence` (string): The characters of the bracketed paste (`ESC [ 200 ~ … ESC [ 201 ~`).
+
+## TtyReadStreamOptions {#TtyReadStreamOptions}
+
+<!-- seed -->
+Options for a tty.ReadStream (used by process.stdin) and the ROM's pipe streams.
+
+- `owner` (`() => number`, optional): Who adds listeners now (the running job): removeAllListeners() only removes the current owner's.
+- `onFlowing` (`(flowing: boolean) => void`, optional): Called when the stream starts (true) or stops (false) flowing.
+- `accept` (`(owner: number) => boolean`, optional): Whether input may reach the listeners of `owner` now (job control: only the TTY's foreground process group).
+
+## TtyDecodeOptions {#TtyDecodeOptions}
+
+<!-- seed -->
+- `mousePixels` (boolean, optional): The terminal reports the mouse in pixels.

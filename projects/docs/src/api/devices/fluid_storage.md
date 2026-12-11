@@ -39,3 +39,31 @@ Moves fluid from this storage to another fluid storage of the computer, named by
 ## pullFluid {#pullFluid}
 
 Moves fluid from another fluid storage of the computer, named by its id, into this one: at most a limit, of one fluid or any. Gives the amount moved.
+
+## FluidBasicDetail {#FluidBasicDetail}
+
+<!-- seed -->
+Basic fluid information, as returned by fluid storage `tanks()`.
+
+- `name` (string): The fluid id, e.g. `"minecraft:water"`.
+- `amount` (number): The amount of fluid, in millibuckets.
+
+## TankInfo {#TankInfo}
+
+<!-- seed -->
+A tank of a fluid storage.
+
+- `name` (`string | null`)
+- `amount` (number)
+- `capacity` (number)
+
+## FluidLimits {#FluidLimits}
+
+<!-- seed -->
+The limits of a fluid storage for one fluid.
+
+- `fluid` (`string | null`)
+- `canInsert` (boolean)
+- `canExtract` (boolean)
+- `maxInsert` (number)
+- `maxExtract` (number)

@@ -221,3 +221,25 @@ positional arguments, and the tokens it read.
 
 Describes a program's command line (see Command lines) and gives the command, which parses arguments, prints the help
 and reports usage errors. A program exports it as `command`.
+
+## InspectOptions {#InspectOptions}
+
+<!-- seed -->
+- `showHidden` (boolean, optional): Include non-enumerable properties (default false).
+- `depth` (`number | null`, optional): How many levels to recurse into (default 2; null or Infinity: all).
+- `colors` (boolean, optional): Colour the output with ANSI codes (inspect.styles, default false; console turns it on for colour TTYs).
+- `customInspect` (boolean, optional): Call `value[util.inspect.custom](depth, options, inspect)` when present (default true).
+- `showProxy` (boolean, optional)
+- `maxArrayLength` (`number | null`, optional): Array / Set / Map elements shown (default 100).
+- `maxStringLength` (`number | null`, optional): Characters of a string shown (default 10000).
+- `breakLength` (number, optional): Line length at which entries are split over several lines (default 80).
+- `compact` (`boolean | number`, optional): false/number: how many inner levels are combined on one line (default 3); true: as few lines as possible.
+- `sorted` (`boolean | ((a: string, b: string) => number)`, optional)
+- `getters` (boolean, optional): Show getter values (default false: `[Getter]`).
+
+## ParsedResults {#ParsedResults}
+
+<!-- seed -->
+- `values` (`ParsedValues<T>`)
+- `positionals` (list of strings)
+- `tokens` (`ParseArgsToken[]`, optional)

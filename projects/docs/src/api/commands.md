@@ -65,3 +65,21 @@ position is outside the world or not loaded.
 
 The details of every entity a [target selector](https://minecraft.wiki/w/Target_selectors) such as `@p` or `@a`
 matches. Fails when the selector cannot be read.
+
+## CommandOutput {#CommandOutput}
+
+<!-- seed -->
+What a command printed, when it succeeded.
+
+- `stdout` (string)
+- `stderr` (string)
+- `affected` (number)
+
+## BlockPosition {#BlockPosition}
+
+<!-- seed -->
+A block position in the world.
+
+- `x` (number)
+- `y` (number)
+- `z` (number)

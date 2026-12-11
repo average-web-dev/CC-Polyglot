@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTRO_ID, SEED_MARKER, groupOf, memberSections, moduleFile, onlySeeded, pageOf, splitCode, titleOf } from './api-pages.mjs';
+import { INTRO_ID, REFERENCE_SHAPES, SEED_MARKER, groupOf, memberSections, moduleFile, onlySeeded, pageOf, splitCode, titleOf } from './api-pages.mjs';
 
 const args = process.argv.slice(2);
 const refresh = args[0] === '--refresh';
@@ -43,6 +43,22 @@ function seedText(member) {
     return (native ?? forms[0])?.doc;
 }
 
+/** A field's type in words where that is plain (`number`, `string[]`), else the type itself in code font. */
+function typeWords(type) {
+    const words = { number: 'number', string: 'string', boolean: 'boolean', 'Uint8Array': 'bytes' };
+    const list = /^(\w+)\[\]$/.exec(type);
+    if (words[type] !== undefined) return words[type];
+    if (list !== null && words[list[1]] !== undefined) return `list of ${words[list[1]]}s`;
+    return `\`${type}\``;
+}
+
+/** The seeded text of a data shape's section: its description and the list of its fields. */
+function shapeText(form) {
+    const fields = form.fields.map((field) =>
+        `- \`${field.name}\` (${typeWords(field.type)}${field.optional ? ', optional' : ''})${field.doc !== undefined ? `: ${field.doc.replace(/\n/g, ' ')}` : ''}`);
+    return `${form.doc ?? ''}\n\n${fields.join('\n')}`.trim();
+}
+
 const fragments = new Map(); // file → text, written at the end
 /** Adds code blocks to a member's section of the module's TypeScript fragment (new sections only). */
 function addFragment(module, id, name, code) {
@@ -64,6 +80,7 @@ for (const [module, { doc, members }] of Object.entries(model.modules)) {
     const pages = new Map();
     for (const [id, member] of Object.entries(members)) {
         if (member.forms.every((form) => form.inherited !== undefined)) continue;
+        if (member.forms[0].kind === 'shape' && REFERENCE_SHAPES[id] !== undefined) continue;
         const page = pageOf(module, id, members);
         if (!pages.has(page.file)) pages.set(page.file, { ...page, ids: [] });
         pages.get(page.file).ids.push(id);
@@ -91,7 +108,8 @@ for (const [module, { doc, members }] of Object.entries(model.modules)) {
         for (const id of page.ids) {
             if (present.has(id)) continue;
             const name = page.class !== undefined && id.startsWith(`${page.class}.`) ? id.slice(page.class.length + 1) : id;
-            const { prose, code } = splitCode(seedText(members[id]) ?? '');
+            const shape = members[id].forms.find((form) => form.kind === 'shape');
+            const { prose, code } = splitCode(shape !== undefined ? shapeText(shape) : seedText(members[id]) ?? '');
             if (code.length > 0) addFragment(module, id, name, code);
             added += `\n## ${name} {#${id}}\n\n${SEED_MARKER}\n${prose}\n`;
             sections++;

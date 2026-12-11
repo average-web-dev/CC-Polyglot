@@ -16,9 +16,10 @@ import { GROUPS, INTRO_ID, memberSections, titleOf } from '../scripts/api-pages.
 
 interface Param { name: string; type: string; optional: boolean; rest: boolean; doc: string }
 interface Signature { typeParameters?: string[]; params: Param[]; returns: string }
+interface Field { name: string; type: string; optional?: boolean; readonly?: boolean; doc?: string }
 interface Form {
     name: string;
-    kind: 'function' | 'class' | 'property' | 'event';
+    kind: 'function' | 'class' | 'property' | 'event' | 'shape';
     module?: string;
     form?: 'sync' | 'callback' | 'promise' | 'instance';
     doc?: string;
@@ -26,6 +27,7 @@ interface Form {
     type?: string;
     readonly?: boolean;
     inherited?: string;
+    fields?: Field[];
 }
 interface Member { forms: Form[] }
 interface Model { language: string; label?: string; modules: Record<string, { members: Record<string, Member> }> }
@@ -100,8 +102,19 @@ function printForms(id: string, member: Member, module: string, fence: string,
     return out;
 }
 
+/** A data shape: as an interface in TypeScript, as a JSDoc type definition in JavaScript. */
+function printShape(form: Form, fence: string): string {
+    const fields = form.fields ?? [];
+    const code = fence === 'js'
+        ? `/**\n * @typedef {Object} ${form.name}\n${fields.map((f) =>
+            ` * @property {${f.type}} ${f.optional ? `[${f.name}]` : f.name}`).join('\n')}\n */`
+        : `interface ${form.name} {\n${fields.map((f) =>
+            `    ${f.readonly ? 'readonly ' : ''}${f.name}${f.optional ? '?' : ''}: ${f.type};`).join('\n')}\n}`;
+    return `\`\`\`${fence}\n${code}\n\`\`\`\n\n`;
+}
+
 function typeScript(module: string) {
-    return (id: string, member: Member) => printForms(id, member, module, 'ts',
+    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'ts') : printForms(id, member, module, 'ts',
         (call, form, sig) => form.kind === 'event'
             ? `${call}(${sig.params.map(tsParam).join(', ')}) => { … });`
             : `${call}${sig.typeParameters ? `<${sig.typeParameters.join(', ')}>` : ''}(${sig.params.map(tsParam).join(', ')}): ${sig.returns}`,
@@ -109,7 +122,7 @@ function typeScript(module: string) {
 }
 
 function javaScript(module: string) {
-    return (id: string, member: Member) => printForms(id, member, module, 'js',
+    return (id: string, member: Member) => member.forms[0].kind === 'shape' ? printShape(member.forms[0], 'js') : printForms(id, member, module, 'js',
         (call, form, sig) => {
             const tags = sig.params.map((p) =>
                 ` * @param {${p.rest ? '...' : ''}${p.type}} ${p.optional ? `[${p.name}]` : p.name}`);

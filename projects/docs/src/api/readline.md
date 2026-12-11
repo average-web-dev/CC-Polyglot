@@ -46,3 +46,23 @@ Clears a terminal stream from the cursor to the end of the screen.
 
 The promise flavour of the module, also available as `readline/promises`: its interfaces' `question` gives a promise of
 the answer.
+
+## InterfaceOptions {#InterfaceOptions}
+
+<!-- seed -->
+- `input` (`ReadableInput`)
+- `output` (`Writable | null`, optional)
+- `completer` (`Completer`, optional)
+- `terminal` (boolean, optional): Edit lines on a terminal (key presses, raw mode); default: `output.isTTY`.
+- `history` (list of strings, optional): Initial history, newest first.
+- `historySize` (number, optional): Maximum history length (default 30; 0 disables history).
+- `removeHistoryDuplicates` (boolean, optional)
+- `prompt` (string, optional): Default "> ".
+- `crlfDelay` (number, optional)
+- `tabSize` (number, optional)
+
+## CursorPos {#CursorPos}
+
+<!-- seed -->
+- `rows` (number)
+- `cols` (number)

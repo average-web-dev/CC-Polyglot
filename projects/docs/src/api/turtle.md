@@ -369,3 +369,35 @@ The block below, as `inspect` describes it.
 
 The items in a slot (by default the selected one), described as [item details](../reference/item-details.md), or
 nothing for an empty slot. The detailed description holds much more and takes longer.
+
+## DirectionVector {#DirectionVector}
+
+<!-- seed -->
+A direction in the world as a vector, as geometry's Vector has it: east is +x, up +y, south +z (north is -z).
+
+- `x` (number)
+- `y` (number)
+- `z` (number)
+
+## DigOptions {#DigOptions}
+
+<!-- seed -->
+Options for dig, digUp and digDown.
+
+- `force` (boolean, optional)
+
+## UseOptions {#UseOptions}
+
+<!-- seed -->
+Options for use, useUp and useDown.
+
+- `sneak` (boolean, optional)
+- `ticks` (number, optional)
+
+## PlaceOptions {#PlaceOptions}
+
+<!-- seed -->
+Options for place, placeUp and placeDown.
+
+- `text` (string, optional)
+- `look` (`DirectionVector`, optional)

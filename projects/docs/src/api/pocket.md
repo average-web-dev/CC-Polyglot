@@ -31,3 +31,14 @@ Takes the back upgrade off, into the player's inventory. False when there was no
 ## getFacing {#getFacing}
 
 Which way the pocket computer faces: the way its holder looks, as a direction and as yaw and pitch.
+
+## PocketFacing {#PocketFacing}
+
+<!-- seed -->
+Which way a pocket computer faces.
+
+- `x` (number)
+- `y` (number)
+- `z` (number)
+- `yaw` (number)
+- `pitch` (number)

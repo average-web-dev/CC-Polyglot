@@ -26,3 +26,8 @@ Where this computer is, from the distances to the hosts that answer within a tim
 default). It needs four hosts in range that do not lie in one plane (three do when the computer is not on the far side
 of their plane); wireless modems measure only within a dimension. Nothing when there is no single answer, or the
 distances do not fit the hosts' positions.
+
+## LocateOptions {#LocateOptions}
+
+<!-- seed -->
+- `timeout` (number, optional): Seconds to wait for answers (config `gps.timeout`, default 2).

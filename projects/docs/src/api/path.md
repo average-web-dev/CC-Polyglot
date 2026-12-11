@@ -77,3 +77,12 @@ extension).
 ## toNamespacedPath {#toNamespacedPath}
 
 The path unchanged: namespaced paths exist only on Windows.
+
+## PathParts {#PathParts}
+
+<!-- seed -->
+- `root` (string): `/` for an absolute path, `''` otherwise.
+- `dir` (string)
+- `base` (string): The last segment (`name` + `ext`).
+- `ext` (string)
+- `name` (string)

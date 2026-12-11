@@ -35,3 +35,11 @@ What a mouse event reports; the same as `tty`'s.
 ## MouseButton {#MouseButton}
 
 The mouse buttons; the same as `tty`'s.
+
+## TermSize {#TermSize}
+
+<!-- seed -->
+The size of a Term in characters.
+
+- `width` (number)
+- `height` (number)

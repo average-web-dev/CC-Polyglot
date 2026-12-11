@@ -148,3 +148,28 @@ Like `on`, but only for the next change.
 ## off {#off}
 
 Stops calling a function that `on` or `once` added.
+
+## ConfigChange {#ConfigChange}
+
+<!-- seed -->
+What the `config_change` event and `on('change')` listeners get.
+
+- `name` (string): The configuration, e.g. `'gps'`.
+- `key` (string): The key within it, e.g. `'timeout'`.
+- `path` (string): `<name>.<key>`.
+- `value` (`any`): The effective value now (the default after an `unset`).
+- `oldValue` (`any`): The effective value before.
+
+## ConfigEntry {#ConfigEntry}
+
+<!-- seed -->
+A key as `list` reports it.
+
+- `path` (string)
+- `name` (string)
+- `key` (string)
+- `type` (`ConfigOption['type']`)
+- `value` (`any`): The effective value.
+- `default` (`any`)
+- `isSet` (boolean): Whether a value is stored (otherwise the default applies).
+- `description` (string)

@@ -35,3 +35,13 @@ Moves energy from this storage to another energy storage of the computer, named 
 ## pullEnergy {#pullEnergy}
 
 Moves energy from another energy storage of the computer, named by its id, into this one, at most a limit. Gives the energy moved.
+
+## EnergyLimits {#EnergyLimits}
+
+<!-- seed -->
+The limits of an energy storage.
+
+- `canInsert` (boolean)
+- `canExtract` (boolean)
+- `maxInsert` (number)
+- `maxExtract` (number)

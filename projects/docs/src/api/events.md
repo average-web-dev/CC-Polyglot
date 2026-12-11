@@ -58,3 +58,8 @@ How many functions listen for an event on an emitter. Deprecated, as in Node.js:
 
 A key to listen for errors without handling them: its functions see every `error` before the `error` listeners do,
 and an error without `error` listeners is still thrown.
+
+## StaticEventEmitterOptions {#StaticEventEmitterOptions}
+
+<!-- seed -->
+- `signal` (`AbortSignalLike`, optional): Stops waiting (an AbortError) when it aborts.

@@ -54,3 +54,22 @@ The width of a character cell in pixels: 6.
 ## CHAR_HEIGHT {#CHAR_HEIGHT}
 
 The height of a character cell in pixels: 9.
+
+## CanvasOptions {#CanvasOptions}
+
+<!-- seed -->
+- `output` (`TtyWriteStream`, optional): The display to draw on: a TTY stream (default process.stdout).
+- `input` (`TtyReadStream`, optional): Where the display's mouse reports arrive, for 'mouse' listeners: its TTY's input (default process.stdin).
+- `background` (`CanvasColor`, optional): The colour of a cleared canvas (default ColorIndex.BLACK).
+
+## ShapeOptions {#ShapeOptions}
+
+<!-- seed -->
+- `fill` (boolean, optional): Fill the shape instead of drawing its outline.
+- `thickness` (number, optional): The width of lines and outlines in pixels (default 1).
+
+## ImageOptions {#ImageOptions}
+
+<!-- seed -->
+- `width` (number, optional): The width of a flat image (an array of colours, row after row); not needed for rows of pixels.
+- `dither` (boolean, optional): Spread the error of colours the palette lacks onto the neighbouring pixels (Floyd–Steinberg).

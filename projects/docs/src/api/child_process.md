@@ -43,3 +43,37 @@ there is no such program. An extension of the computer.
 A program started with `spawn`: its pid, its terminal, the pipes to its input and from its output and error output
 (where they are pipes), its exit code or the signal that ended it once it ended, and a way to send it a signal. It
 emits `exit` and then `close`, with the exit code and the signal, when the program ends.
+
+## SpawnOptions {#SpawnOptions}
+
+<!-- seed -->
+- `cwd` (string, optional): The child's working directory (default: the parent's).
+- `stdio` (`StdioOption`, optional): The child's streams (default 'pipe' for spawn/exec/execSync, 'inherit' for spawnSync).
+- `detached` (boolean, optional): Run the child in a session of its own, without a controlling TTY (no signals from the parent's TTY).
+- `env` (`Record<string, string>`, optional): Environment variables for the child (and its children), over the parent's.
+
+## SpawnSyncOptions {#SpawnSyncOptions}
+
+<!-- seed -->
+- `input` (`string | Uint8Array`, optional): What the child reads on a piped stdin (spawnSync, execSync); its stdin ends after it.
+- `maxBuffer` (number, optional): The most characters collected from a piped stdout or stderr (spawnSync, execSync, exec; default 1 MiB, as in Node). Beyond it the child is killed (SIGTERM) and the error is ERR_CHILD_PROCESS_STDIO_MAXBUFFER.
+- `cwd` (string, optional): The child's working directory (default: the parent's).
+- `stdio` (`StdioOption`, optional): The child's streams (default 'pipe' for spawn/exec/execSync, 'inherit' for spawnSync).
+- `detached` (boolean, optional): Run the child in a session of its own, without a controlling TTY (no signals from the parent's TTY).
+- `env` (`Record<string, string>`, optional): Environment variables for the child (and its children), over the parent's.
+
+## SpawnSyncResult {#SpawnSyncResult}
+
+<!-- seed -->
+- `pid` (number)
+- `status` (`number | null`): The exit code, or null if the program could not be started or a signal ended it.
+- `signal` (`string | null`)
+- `stdout` (string): What the child wrote (a piped stdout / stderr; '' otherwise).
+- `stderr` (string)
+- `error` (`Error`, optional): Why the program could not be started (ENOENT).
+
+## RunOptions {#RunOptions}
+
+<!-- seed -->
+- `tty` (`TTY | TtyHandle`, optional): The TTY to run on (default: the caller's streams).
+- `cwd` (string, optional): The working directory (default: the caller's).
