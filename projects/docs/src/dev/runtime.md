@@ -192,6 +192,26 @@ it to abort the request of a program that was ended. Plain pending promises and 
 If `main()` returned a thenable, its rejection is the program's error (exit code 1). `process.exit()` ends the
 program at once. Daemons that outlive their program are not supported; use services.
 
+## The loop, compared with libuv
+
+A process's loop (`HostProcess`) is language-neutral Java and works like libuv's, which Lua's async model (Phase
+20.L, after Neovim's `vim.async`) relies on as well:
+
+| libuv | `HostProcess` |
+|---|---|
+| the loop lives while ref'd handles and requests exist (`uv_loop_alive`) | the process ends once no task, pending operation, ref'd timer or ref'd handle is left (#46) |
+| `uv_ref` / `uv_unref` | `ref` / `unref` of timers and `internal/loop` handles |
+| timers phase | `Timer` tasks (the tick clock, `MachineTimers`) |
+| pending callbacks / poll (finished I/O) | `Settle` (a finished operation), `Event` (native events, `pipe_data`), `Resume` |
+| check phase (`setImmediate`) | `Immediate` tasks |
+| close callbacks | exit listeners (`runExitListeners`), handles closed when the process ends |
+| prepare / idle | none |
+| a blocking call | `park`: the process waits for its operation |
+
+The difference: one queue in arrival order instead of fixed phases, which programs do not see. There is no public
+`uv`-like module in any language: timers, handles with `ref` / `unref`, callback operations, events and pipes with
+back-pressure are what a program needs, and the sandbox has no raw file descriptors, sockets or threads.
+
 ## Timers (#45)
 
 `setTimeout` & co. are ROM TypeScript (`timers`, `timers/promises`) over `internal/loop`. Delays
