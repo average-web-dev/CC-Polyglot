@@ -17,6 +17,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
 import java.util.function.BiPredicate;
 
 @EmiEntrypoint
@@ -29,8 +30,17 @@ public class EMICCPolyglot implements EmiPlugin {
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), pocketComparison);
         registry.setDefaultComparison(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), pocketComparison);
 
-        for (var stack : RecipeModHelpers.getExtraStacks(Minecraft.getInstance().level.registryAccess())) {
+        var registries = Minecraft.getInstance().level.registryAccess();
+        for (var stack : RecipeModHelpers.getExtraStacks(registries)) {
             registry.addEmiStack(EmiStack.of(stack));
+        }
+
+        // EMI cannot generate recipes for a focused stack (as JEI and REI do), so replace the turtle upgrade recipes
+        // (one upgrade on a bare turtle) with one recipe per upgrade which also cycles through the other side.
+        registry.removeRecipes(recipe -> recipe.getId() != null && RecipeModHelpers.isTurtleUpgradeRecipe(recipe.getId()));
+        var upgrades = RecipeModHelpers.turtleUpgrades(registries);
+        for (var turtle : List.of(ModRegistry.Items.TURTLE_NORMAL.get(), ModRegistry.Items.TURTLE_ADVANCED.get())) {
+            for (var upgrade : upgrades) registry.addRecipe(TurtleUpgradeEmiRecipe.of(turtle, upgrade, upgrades));
         }
     }
 
