@@ -1009,7 +1009,6 @@ public final class HostMachine implements IMachine {
      * The process calling a native function: the one whose thread this is. Other threads (the computer thread, the
      * server's main thread) run the host's own code, which counts as the root.
      */
-    /** The process calling a native method of this machine ({@link Kernel#caller()}). */
     public HostProcess caller() {
         var process = process(kernel.caller());
         if (process == null) throw new IllegalStateException("No process of machine " + name + " is calling");
