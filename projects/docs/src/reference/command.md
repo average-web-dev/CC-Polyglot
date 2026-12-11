@@ -1,6 +1,6 @@
 ---
 title: The /ccpolyglot command
-description: "Manage the computers on a server: list, turn on and off, teleport, view, profile, and choose the engine."
+description: "Manage the computers on a server: list, turn on and off, teleport, view, profile."
 ---
 
 <!--
@@ -18,8 +18,8 @@ The command is meant for administration and debugging, so most of its subcommand
 
 - Every player may use [`queue`](#queue).
 - On a server, every other subcommand needs op.
-- In single player, the player may use [`dump`](#dump), [`turn-on`](#turn-on), [`shutdown`](#shutdown),
-  [`track`](#track) and [`engine`](#engine) even without cheats; [`tp`](#tp) and [`view`](#view) need cheats.
+- In single player, the player may use [`dump`](#dump), [`turn-on`](#turn-on), [`shutdown`](#shutdown)
+  and [`track`](#track) even without cheats; [`tp`](#tp) and [`view`](#view) need cheats.
 
 With a permission mod such as [LuckPerms](https://github.com/LuckPerms/LuckPerms/), each subcommand can be granted on
 its own: it has the permission node `cc_polyglot.command.<name>` (`cc_polyglot.command.turn_on` for `turn-on`). This
@@ -93,8 +93,3 @@ system.on('computer_command', (...args) => {
 // Listeners alone do not keep a program running: wait until it is stopped (Ctrl+C).
 await new Promise(() => {});
 ```
-
-### `engine <computers> [engine]` {#engine}
-Without an engine, shows which engine the selected computers run their programs on. With one, sets it, from the next
-boot on: `graaljs`, or `default` for the server's default (the server option `default_engine`). GraalJS is currently
-the only engine.

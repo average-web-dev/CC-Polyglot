@@ -11,7 +11,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The shell's command language and help (M7, #72 / #79 / #59), typed into the real bios, OS and bash: pipes,
+ * The shell's command language and help (M7, #72 / #79 / #59), typed into the real init, OS and bash: pipes,
  * redirects, lists, quoting and globs, background jobs and job control, the builtins, Tab completion from the
  * programs' metadata, and man.
  */

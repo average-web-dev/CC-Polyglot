@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The global `test` API of the gametest computers: the native `test` module (TestAPI.java) wrapped and extended with
-// assertion helpers by the gametest bios (ManagedComputers.TEST_BIOS).
+// assertion helpers by the gametest computers' init (../computer/startup.ts).
 
 interface TestGlobal {
     /**

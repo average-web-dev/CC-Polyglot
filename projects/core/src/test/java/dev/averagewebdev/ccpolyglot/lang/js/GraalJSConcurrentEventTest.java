@@ -43,7 +43,7 @@ class GraalJSConcurrentEventTest {
             .api("turtle", turtle)
             .api("events", Map.of())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var turtle = require('turtle');
                 var events = require('internal/events');
                 var probe = require('probe');

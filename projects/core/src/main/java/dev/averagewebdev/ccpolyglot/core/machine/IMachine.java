@@ -4,23 +4,22 @@
 
 package dev.averagewebdev.ccpolyglot.core.machine;
 
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
-
 /**
- * The host of one computer's processes: it boots the bios as the root process and delivers events to the computer's
- * processes. The {@link Kernel} drives it and owns the process model; the machine hands the kernel a
- * {@link ProcessRuntime} per process (Phase 18.1).
+ * The host of one computer's processes: it starts the root process with the init the firmware chose
+ * ({@link Kernel#startRoot}) and delivers events to the computer's processes. The {@link Kernel} drives it and owns the
+ * process model; the machine hands the kernel a {@link ProcessRuntime} per process (Phase 18.1).
  * <p>
  * The implementation runs each process on a thread of its own; tests use simpler machines that run on the caller's
- * thread. The factory is chosen by {@link MachineEngines#selected()} (until the boot target replaces it, 19.6).
+ * thread.
  */
 public interface IMachine {
+    /** How much of a program {@link #firstLine} reads. */
+    int FIRST_LINE_LIMIT = 256;
+
     /**
      * Resume the machine, either starting it or delivering the next event.
      * <p>
@@ -84,36 +83,15 @@ public interface IMachine {
          * Attempt to create a machine.
          *
          * @param environment The environment under which to create the machine.
-         * @param bios        The {@link InputStream} which contains the initial script to run. This should be used to
-         *                    load the script - it should <em>NOT</em> be executed.
-         * @return The successfully created machine, or an error.
-         * @throws IOException      If reading the underlying {@link InputStream} failed.
+         * @param init        What the root process runs: the init the firmware chose. The machine starts it when it
+         *                    first runs ({@link Kernel#startRoot}).
+         * @return The successfully created machine.
          * @throws MachineException An error occurred while creating the machine.
          */
-        IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException;
+        IMachine create(MachineEnvironment environment, Kernel.Exec init) throws MachineException;
 
         /**
-         * The directory of the bios the machines of this factory run: {@code data/cc_polyglot/<dir>/bios.js} in the mod,
-         * {@code <dir>/bios.js} below {@code -Dcc-polyglot.rom-dir}. The ROM is the same for every factory
-         * ({@link MachineEngines#ROM_DIRECTORY}).
-         *
-         * @return The directory, {@link MachineEngines#BIOS_DIRECTORY} unless the factory says otherwise.
-         */
-        default String biosDirectory() {
-            return MachineEngines.BIOS_DIRECTORY;
-        }
-
-        /**
-         * The name of the engine this factory's machines run on, as {@link MachineEngines#byName} takes it.
-         *
-         * @return The engine's name, {@link MachineEngines#GRAALJS} unless the factory says otherwise.
-         */
-        default String name() {
-            return MachineEngines.GRAALJS;
-        }
-
-        /**
-         * Prepare the engine in the background, so that the first computer boots without paying for it (and its boot
+         * Prepare the engines in the background, so that the first computer boots without paying for it (and its boot
          * does not run into the time limit on a cold, busy server). Called when the server starts; returns at once.
          */
         default void warmUp() {

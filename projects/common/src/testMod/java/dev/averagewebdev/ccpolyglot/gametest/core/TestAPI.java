@@ -22,7 +22,7 @@ import java.util.Optional;
 /**
  * API exposed to computers to help write tests.
  * <p>
- * Note, the test bios extends this API with assertion helpers (see {@code ManagedComputers.TEST_BIOS}).
+ * Note, the gametest computers' init ({@code startup.ts}) extends this API with assertion helpers.
  *
  * @see TestExtensionsKt#thenComputerOk(GameTestSequence, String, String)   To check tests on the computer have passed.
  */

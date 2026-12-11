@@ -58,7 +58,7 @@ The name of the platform the program runs on: always `computercraft`.
 
 ## pid {#pid}
 
-The id of the running program's process (0 for the root process: the bios and the OS).
+The id of the running program's process (0 for the root process: init and the OS).
 
 ## ppid {#ppid}
 

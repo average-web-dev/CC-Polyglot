@@ -13,7 +13,8 @@ import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerSchedul
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadScheduler;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.NoWorkMainThreadScheduler;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.BootTarget;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
@@ -21,6 +22,7 @@ import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.methods.PeripheralMethod;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -34,12 +36,15 @@ public final class ComputerContext {
     private final ComputerScheduler computerScheduler;
     private final MainThreadScheduler mainThreadScheduler;
     private final IMachine.Factory machineFactory;
+    private final List<BootTarget> bootTargets;
+    private final @Nullable String defaultOs;
     private final MethodSupplier<ApiMethod> scriptMethods;
     private final MethodSupplier<PeripheralMethod> peripheralMethods;
 
     private ComputerContext(
         GlobalEnvironment globalEnvironment, ComputerScheduler computerScheduler,
         MainThreadScheduler mainThreadScheduler, IMachine.Factory machineFactory,
+        List<BootTarget> bootTargets, @Nullable String defaultOs,
         MethodSupplier<ApiMethod> scriptMethods,
         MethodSupplier<PeripheralMethod> peripheralMethods
     ) {
@@ -47,6 +52,8 @@ public final class ComputerContext {
         this.computerScheduler = computerScheduler;
         this.mainThreadScheduler = mainThreadScheduler;
         this.machineFactory = machineFactory;
+        this.bootTargets = bootTargets;
+        this.defaultOs = defaultOs;
         this.scriptMethods = scriptMethods;
         this.peripheralMethods = peripheralMethods;
     }
@@ -86,6 +93,26 @@ public final class ComputerContext {
      */
     public IMachine.Factory machineFactory() {
         return machineFactory;
+    }
+
+    /**
+     * The operating systems computers can boot, the first being the one a computer boots when its choice and the
+     * default name none of them.
+     *
+     * @return The boot targets.
+     */
+    public List<BootTarget> bootTargets() {
+        return bootTargets;
+    }
+
+    /**
+     * The id of the operating system computers boot unless they chose one ({@link CoreConfig#defaultOs} unless the
+     * context says otherwise).
+     *
+     * @return The default boot target's id.
+     */
+    public String defaultOs() {
+        return defaultOs != null ? defaultOs : CoreConfig.defaultOs;
     }
 
     /**
@@ -154,6 +181,8 @@ public final class ComputerContext {
         private @Nullable ComputerScheduler computerScheduler = null;
         private @Nullable MainThreadScheduler mainThreadScheduler;
         private IMachine.@Nullable Factory machineFactory;
+        private final List<BootTarget> bootTargets = new ArrayList<>(List.of(BootTarget.JS));
+        private @Nullable String defaultOs;
         private @Nullable List<GenericMethod> genericMethods;
 
         Builder(GlobalEnvironment environment) {
@@ -215,6 +244,31 @@ public final class ComputerContext {
         }
 
         /**
+         * Add an operating system computers can boot ({@link ComputerContext#bootTargets()}); one of the same id is
+         * replaced.
+         *
+         * @param target The boot target.
+         * @return {@code this}, for chaining
+         */
+        public Builder bootTarget(BootTarget target) {
+            Objects.requireNonNull(target);
+            bootTargets.removeIf(other -> other.id().equals(target.id()));
+            bootTargets.add(target);
+            return this;
+        }
+
+        /**
+         * Set the operating system computers boot unless they chose one ({@link ComputerContext#defaultOs()}).
+         *
+         * @param id The boot target's id.
+         * @return {@code this}, for chaining
+         */
+        public Builder defaultOs(String id) {
+            defaultOs = Objects.requireNonNull(id);
+            return this;
+        }
+
+        /**
          * Set the set of {@link GenericMethod}s used by the {@linkplain MethodSupplier method suppliers}.
          *
          * @param genericMethods A list of API factories.
@@ -239,7 +293,8 @@ public final class ComputerContext {
                 environment,
                 computerScheduler == null ? new ComputerThread(1) : computerScheduler,
                 mainThreadScheduler == null ? new NoWorkMainThreadScheduler() : mainThreadScheduler,
-                machineFactory == null ? MachineEngines.selected() : machineFactory,
+                machineFactory == null ? HostMachine.FACTORY : machineFactory,
+                List.copyOf(bootTargets), defaultOs,
                 ApiMethodSupplier.create(genericMethods == null ? List.of() : genericMethods),
                 PeripheralMethodSupplier.create(genericMethods == null ? List.of() : genericMethods)
             );

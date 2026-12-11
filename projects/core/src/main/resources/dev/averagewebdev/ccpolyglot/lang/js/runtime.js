@@ -769,8 +769,6 @@
             ? apply(weakMapGet, handles, [value]) : -1,
         resolved: value => promiseResolve(value),
         rejected: error => promiseReject(error),
-        /** Run a script (the bios) in the global scope. */
-        script: fn => { fn(); },
         /** The directories of require.paths, which bare specifiers of `import` are looked up on too. */
         paths: () => paths.map(String),
         /** A native module, also one this runtime implements itself (`internal/events`, `internal/loop`). */

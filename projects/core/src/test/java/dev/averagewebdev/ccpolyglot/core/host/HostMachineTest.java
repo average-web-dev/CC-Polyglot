@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.lang.js.JsContexts;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
@@ -18,10 +19,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.channels.SeekableByteChannel;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,24 +48,24 @@ class HostMachineTest {
         }
     };
 
-    private HostMachine boot(String bios, String child) throws Exception {
-        return boot(bios, child, null);
+    private HostMachine boot(String init, String child) throws Exception {
+        return boot(init, child, null);
     }
 
-    /** Boot {@code bios}, with {@code slow} (if given) mounted at {@code /slow}. */
-    private HostMachine boot(String bios, String child, @Nullable Mount slow) throws Exception {
+    /** Boot {@code init}, with {@code slow} (if given) mounted at {@code /slow}. */
+    private HostMachine boot(String init, String child, @Nullable Mount slow) throws Exception {
         var mount = new MemoryMount();
         mount.addFile("child.js", child);
+        var fileSystem = new FileSystem("hdd", mount);
         var kernel = new Kernel();
         var environment = new MachineEnvironment(
             task -> 0, MetricsObserver.discard(), new TimeoutState() {
                 @Override
                 public void refresh() {
                 }
-            }, List.of(), ApiMethodSupplier.create(List.of()), "test", new FileSystem("hdd", mount), ticks::incrementAndGet,
-            timers, kernel);
-        if (slow != null) java.util.Objects.requireNonNull(environment.fileSystem()).mount("slow", "slow", slow);
-        machine = new HostMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
+            }, List.of(), ApiMethodSupplier.create(List.of()), "test", fileSystem, ticks::incrementAndGet, timers, kernel);
+        if (slow != null) fileSystem.mount("slow", "slow", slow);
+        machine = new HostMachine(environment, ComputerBootstrap.mountInit(fileSystem, init));
         kernel.boot(machine);
         return machine;
     }
@@ -188,12 +187,12 @@ class HostMachineTest {
     @Test
     void the_watchdog_interrupts_a_runaway_bios_and_stops_the_computer() throws Exception {
         var machine = boot(BOOTED + "setImmediate(() => { for (;;) {} });", "");
-        // The bios goes on outside the computer's slot after the gate closed; the watchdog thread ends it.
+        // The init goes on outside the computer's slot after the gate closed; the watchdog thread ends it.
         machine.handleEvent(null, null);
         until(() -> {
             HostWatchdog.check(machine, System.nanoTime(), MILLIS_100, TimeUnit.SECONDS.toNanos(30), TimeUnit.SECONDS.toNanos(30));
             return machine.process(Kernel.ROOT) == null || machine.kernel().permit().holder() != Kernel.ROOT;
-        }, "the watchdog to interrupt the bios");
+        }, "the watchdog to interrupt the init");
         var result = machine.handleEvent("timer", new Object[]{ 1 });
         assertTrue(result.isError(), "the computer stops");
         assertEquals(TimeoutState.ABORT_MESSAGE, result.getMessage());

@@ -319,7 +319,6 @@ exports.main = function (args) {
     });
 };`);
 {
-    if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
     let result = spawnSync('/lib/play.js', ['wait'], { stdio: 'pipe' });
     eq(result.stdout, 'started\nended\n', 'the job stays alive until the sound ended; ' + result.stderr);
     eq(result.status, 0);

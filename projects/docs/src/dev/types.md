@@ -96,8 +96,8 @@ The ROM, the TS test fixtures and user projects are compiled by `projects/core/s
   A file with TypeScript's `import = require` / `export =` becomes CommonJS (Babel's helpers inlined).
 - Source maps map straight to the `.ts` files; output paths follow `outDir` / `rootDir` like tsc's;
   `noEmitOnError` is honoured. A tsconfig that still has the old key `ccRhino` fails the build.
-- Outputs: the ROM `build/generated/romData` → jar `data/cc_polyglot/` (`rom/` = all of `/rom`,
-  `lang/js/bios.js`), the engine fixtures `testJs` → test resources
+- Outputs: the ROM `build/generated/romData` → jar `data/cc_polyglot/` (`rom/` = all of `/rom`), the engine
+  fixtures `testJs` → test resources
   `ts-fixtures/`, the gametest programs `common/build/generated/testModJs`.
 - `GraalJSFeatureTest` pins GraalJS's native features and runs the compiled `features/` fixtures (checking nothing
   was lowered); `GraalJSRomTest` loads every ROM module.

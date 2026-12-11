@@ -16,14 +16,12 @@ import dev.averagewebdev.ccpolyglot.core.apis.tty.PtyAPI;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.ScreenAPI;
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerScheduler;
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerThread;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
-import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
@@ -33,9 +31,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -158,10 +153,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
 
     private @Nullable WritableMount rootMount;
 
-    /** The server's default engine. */
-    private final IMachine.Factory defaultFactory;
-    /** The engine of the current (or last) boot: the computer's choice or the default, fixed at {@link #turnOn}. */
-    private volatile IMachine.Factory machineFactory;
+    private final IMachine.Factory machineFactory;
+    private final ComputerContext context;
 
     private final ComputerScheduler.Executor executor;
 
@@ -186,7 +179,8 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         this.computer = computer;
         this.computerEnvironment = computerEnvironment;
         metrics = computerEnvironment.getMetrics();
-        machineFactory = defaultFactory = context.machineFactory();
+        machineFactory = context.machineFactory();
+        this.context = context;
         scriptMethods = context.scriptMethods();
         executor = context.computerScheduler().createExecutor(this, metrics);
 
@@ -401,25 +395,24 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     /**
-     * For developing the ROM: a directory laid out as {@code data/cc_polyglot/} in the mod, with {@code rom/} and the
-     * bios ({@code lang/js/bios.js}, see {@link IMachine.Factory#biosDirectory()}): the output of
-     * {@code :core:transpileTypeScript}, {@code projects/core/build/generated/romData}. Loaded instead of the mod's
-     * resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot of
-     * the computer. Never set in production.
+     * For developing the ROM: a directory laid out as {@code data/cc_polyglot/} in the mod, with {@code rom/}: the
+     * output of {@code :core:transpileTypeScript}, {@code projects/core/build/generated/romData}. Mounted instead of the
+     * mod's resources, read afresh on every boot. The dev run configurations set it, so a rebuilt ROM only needs a reboot
+     * of the computer. Never set in production.
      */
     private static final @Nullable Path DEV_ROM_DIR = devRomDir();
 
     private static @Nullable Path devRomDir() {
         var dir = System.getProperty("cc-polyglot.rom-dir");
         if (dir == null || dir.isEmpty()) return null;
-        LOG.info("Loading the bios and ROM from {} (cc-polyglot.rom-dir)", dir);
+        LOG.info("Loading the ROM from {} (cc-polyglot.rom-dir)", dir);
         return Path.of(dir);
     }
 
     @Nullable
     private Mount getRomMount() {
-        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(MachineEngines.ROM_DIRECTORY));
-        return computer.getGlobalEnvironment().createResourceMount("cc_polyglot", MachineEngines.ROM_DIRECTORY);
+        if (DEV_ROM_DIR != null) return new FileMount(DEV_ROM_DIR.resolve(ROM_DIRECTORY));
+        return computer.getGlobalEnvironment().createResourceMount("cc_polyglot", ROM_DIRECTORY);
     }
 
     @Nullable
@@ -457,68 +450,28 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         }
     }
 
-    @Nullable
-    private Kernel createJSMachine() {
-        // Load the bios resource
-        InputStream biosStream = null;
-        try {
-            var directory = machineFactory.biosDirectory();
-            biosStream = DEV_ROM_DIR != null
-                ? Files.newInputStream(DEV_ROM_DIR.resolve(directory).resolve("bios.js"))
-                : computer.getGlobalEnvironment().createResourceFile("cc_polyglot", directory + "/bios.js");
-        } catch (Exception e) {
-            LOG.error("Failed to load BIOS", e);
-        }
+    /** The directory of the ROM in the mod's data, all of {@code /rom}. */
+    private static final String ROM_DIRECTORY = "rom";
 
-        if (biosStream == null) {
-            displayFailure("Error loading bios.js", null);
-            return null;
-        }
-
-        // Create the kernel and the JS machine hosting its processes
+    /** The kernel, booting the {@link Firmware}, which makes the machine hosting the processes. */
+    private Kernel createKernel() {
         var screen = computer.getScreen();
         var kernel = new Kernel(() -> screen.visible().tty().id());
-        try (var bios = biosStream) {
-            kernel.boot(machineFactory.create(new MachineEnvironment(
-                new MainThreadContext(computer), metrics, executor.timeoutState(),
-                () -> apis.stream().map(ApiWrapper::api).iterator(),
-                scriptMethods,
-                computer.getGlobalEnvironment().getHostString(),
-                computer.getFileSystem(),
-                () -> queueEvent("cc:js-tick", null),
-                computer.getEnvironment(),
-                kernel,
-                pendingEvents()
-            ), bios));
-            return kernel;
-        } catch (IOException e) {
-            LOG.error("Failed to read bios.js", e);
-            displayFailure("Error loading bios.js", null);
-            return null;
-        } catch (MachineException e) {
-            LOG.error("Failed to load bios.js", e);
-            displayFailure("Error loading bios.js", e.getMessage());
-            return null;
-        }
-    }
-
-    /** The engine this boot runs on: the computer's choice ({@link ComputerEnvironment#engine()}) or the default. */
-    private IMachine.Factory chooseFactory() {
-        var chosen = MachineEngines.canonical(computerEnvironment.engine());
-        if (chosen == null || chosen.equals(defaultFactory.name())) return defaultFactory;
-        var factory = MachineEngines.byName(chosen);
-        factory.warmUp();
-        return factory;
-    }
-
-    /** The name of the engine the computer runs on (or ran on last), {@link IMachine.Factory#name()}. */
-    String engine() {
-        return machineFactory.name();
-    }
-
-    /** The name of the server's default engine. */
-    String defaultEngine() {
-        return defaultFactory.name();
+        var environment = new MachineEnvironment(
+            new MainThreadContext(computer), metrics, executor.timeoutState(),
+            () -> apis.stream().map(ApiWrapper::api).iterator(),
+            scriptMethods,
+            computer.getGlobalEnvironment().getHostString(),
+            computer.getFileSystem(),
+            () -> queueEvent("cc:js-tick", null),
+            computer.getEnvironment(),
+            kernel,
+            pendingEvents()
+        );
+        kernel.boot(new Firmware(
+            computer, environment, machineFactory, context.bootTargets(), computerEnvironment.os(), context.defaultOs()
+        ));
+        return kernel;
     }
 
     private void turnOn() throws InterruptedException {
@@ -531,8 +484,6 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
                 eventQueue.clear();
             }
 
-            machineFactory = chooseFactory();
-
             // Init filesystem
             if ((fileSystem = createFileSystem()) == null) {
                 shutdown();
@@ -543,11 +494,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             computer.getEnvironment().reset();
             for (var api : apis) api.startup();
 
-            // Init JavaScript
-            if ((kernel = createJSMachine()) == null) {
-                shutdown();
-                return;
-            }
+            kernel = createKernel();
 
             // Initialisation has finished, so let's mark ourselves as on.
             isOn = true;

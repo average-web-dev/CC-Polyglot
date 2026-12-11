@@ -18,7 +18,7 @@ CC: Polyglot has several test suites, each for a different layer:
 - **The native APIs and the ROM:** a JavaScript program runs on a real computer, without Minecraft, through
   `ComputerBootstrap` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/`). Longer programs,
   such as the ROM library tests that `StdioLibraryTest` runs, are TypeScript in `projects/core/src/test/ts/`.
-  `TerminalHarness` boots the real bios, OS and bash, types keys and reads the screen. Also part of
+  `TerminalHarness` boots the real firmware, init, OS and bash, types keys and reads the screen. Also part of
   `./gradlew :core:test`.
 - **Every language:** the conformance suite runs one list of cases for every installed language (see
   [below](#conformance-suite)). Part of `./gradlew :core:test`.
@@ -100,8 +100,8 @@ fun Some_test(context: GameTestHelper) = context.sequence {
 ```
 
 A test that needs a program on a computer labels the computer and puts the program into
-`projects/common/src/testMod/ts/computer/tests/<label>.ts`; the computer runs it on a test bios and reports back to the
-test.
+`projects/common/src/testMod/ts/computer/tests/<label>.ts`; the computer runs it with `startup.ts` as its init, which
+reports back to the test.
 
 ## Test programs
 
@@ -109,25 +109,33 @@ Test programs are TypeScript too, type-checked (ROM strictness) against the ROM 
 compiled by the same pipeline. Write new ones in TS, not JS:
 - `projects/core/src/test/ts/` → `:core:transpileTestTypeScript` → `build/generated/testJs`, on the test classpath as
   `ts-fixtures/…`. Feature fixtures and the ROM library tests in `stdio/` (`StdioLibraryTest` mounts
-  `stdio/prelude.js` next to each program as `/test.js`; `stdio/bootstrap.d.ts` declares the test bios's `assert`).
+  `stdio/prelude.js` next to each program as `/test.js`; `stdio/bootstrap.d.ts` declares the test init's `assert`).
 - `projects/common/src/testMod/ts/computer/` (`startup.ts`, `tests/<computer label>.ts`) →
   `:common:transpileTestModTypeScript` → `common/build/generated/testModJs/computer`, which the gametest runs copy
   onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks
-  depend on the transpile task). `types/test.d.ts` declares the gametest bios's `test` global.
+  depend on the transpile task). `types/test.d.ts` declares the `test` global that `startup.ts` defines.
 - JS snippets embedded in Java/Kotlin engine tests stay inline. A snippet that uses a top-level `await` needs
   `export {};` to be an ES module.
 
 ## How the tests boot
 
-- `ComputerBootstrap.run` imports `/test.js` as a module of the root process; `ComputerBootstrap.runGraal` runs an
-  ES module `/test.mjs` with the plain engine bios (resource `core/computer/test-bios.js`; no ROM globals); `TerminalHarness.boot` runs the real bios, OS
-  and bash; `StdioLibraryTest` and `WebGlobalsHttpTest` read `ComputerBootstrap.fixtures()`, i.e. `ts-fixtures`.
+- Every test boots through files (19.6): there is no hook that hands a script to the machine. A test's init is a
+  file at `/rom/test/init.js`, a ROM mount (`ComputerBootstrap.mountInit`), so the computer's drive stays the test's.
+- `ComputerBootstrap.run` boots the computer through the firmware with the boot target `test` (`ComputerContext`
+  `bootTarget` / `defaultOs`), whose init imports `/test.js` as a module of the root process;
+  `ComputerBootstrap.runGraal` runs an ES module `/test.mjs` under the init in the resource `core/computer/test-init.js`.
+  With the ROM mounted every JS root runs through `/rom/os/init.js` first, so these tests have the ROM's globals and
+  `/rom/lib` on `require.paths`. `TerminalHarness.boot` runs the real firmware, init, OS and bash
+  (`bootOs(mount, os)`: a computer that chose an OS; `boot(mount, init, …)`: a script as the root's program);
+  `StdioLibraryTest` and `WebGlobalsHttpTest` read `ComputerBootstrap.fixtures()`, i.e. `ts-fixtures`.
 - Test programs use top-level `await` and the `/promises` forms. A blocking call blocks the whole process: no
   listener, timer or `'exit'` event runs meanwhile, so a parent must wait for its child's `'exit'` rather than poll
   `child.exitCode`.
 - The stdio tests run as the root process (pid 0). The root may not block on its own children's requests, so they
   use `service/promises` and the async `spawn` for `systemctl`.
-- Engine tests build a `HostMachine` running JS with `GraalJSMachineBuilder.build()` (and its `Recorder` probe
-  API).
-- `ManagedComputers` gives the gametest computers GraalJS machines over the test bios (testMod resource `gametest/core/test-bios.js`); unlabelled ones get the real
-  bios. `startup.ts` imports the test program, which may use top-level `await`.
+- Engine tests build a `HostMachine` running JS with `GraalJSMachineBuilder.init(js).build()` (and its `Recorder`
+  probe API). The init is a CommonJS module unless it has `import` / `export`; without a ROM there is no
+  `/rom/os/init.js`, so it runs without the ROM's globals (what `GraalJSSandboxTest` checks).
+- `ManagedComputers` boots the labelled gametest computers with `/startup.js` (`startup.ts`) as their init in place
+  of the firmware's choice: it defines the `test` global and imports `/tests/<label>.js`, which may use top-level
+  `await`. Unlabelled ones boot the JS OS.

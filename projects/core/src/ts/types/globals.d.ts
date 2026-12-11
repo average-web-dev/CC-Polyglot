@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Runtime globals. `require` is installed by the engine; the bios adds the Node-style `process` and `console`
+// Runtime globals. `require` is installed by the engine; init (/rom/os/init.ts) adds the Node-style `process` and `console`
 // (declared in process.d.ts / console.d.ts) and the timer functions (timers.d.ts).
 
 // --- CommonJS ---

@@ -21,7 +21,7 @@ import java.util.Map;
  * it is the visible one. A normal computer has a single console, an advanced computer several (Alt+1 … Alt+9 switch
  * between them).
  * <p>
- * The screen shows nothing of the consoles until {@link #activate()} is called (the bios does this when it boots).
+ * The screen shows nothing of the consoles until {@link #activate()} is called (init does this when it boots).
  *
  * @cc.module internal/screen
  */

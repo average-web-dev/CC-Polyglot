@@ -133,12 +133,8 @@ final class JsGuest implements Guest {
     }
 
     @Override
-    public void runMain(@Nullable String program) {
-        if (program == null) {
-            Objects.requireNonNull(context).eval(Source.newBuilder("js", machine.bios(), "bios.js").buildLiteral());
-        } else {
-            requireBridge().runtime.invokeMember("main", program);
-        }
+    public void runMain(String program) {
+        requireBridge().runtime.invokeMember("main", program);
     }
 
     @Override

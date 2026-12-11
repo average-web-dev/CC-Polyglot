@@ -11,18 +11,14 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.input.EventComputerInput;
-import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryType;
 import java.nio.ByteBuffer;
@@ -31,12 +27,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Runs a computer with the real ROM (and, unless a custom bios is given, the real bios → OS → bash boot), lets a test
+ * Runs a computer with the real ROM (the firmware → init → OS → bash boot), lets a test
  * type into it and inspect its terminal. Scripts can report values through the {@code probe} module
  * ({@code require('probe').record(value)}).
  */
@@ -51,92 +46,65 @@ public final class TerminalHarness implements AutoCloseable {
     private final EventComputerInput input;
     private final Probe probe = new Probe();
 
-    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
-                            Consumer<Computer> setup) {
-        this(mount, bios, width, height, colour, setup, ComputerBootstrap.factory());
+    private TerminalHarness(MemoryMount mount, int width, int height, boolean colour, Consumer<Computer> setup) {
+        this(mount, null, width, height, colour, setup, null);
     }
 
-    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
-                            Consumer<Computer> setup, IMachine.@Nullable Factory factory) {
-        this(mount, bios, width, height, colour, setup, factory, null);
-    }
-
-    private TerminalHarness(MemoryMount mount, @Nullable String bios, int width, int height, boolean colour,
-                            Consumer<Computer> setup, IMachine.@Nullable Factory factory,
-                            @Nullable AtomicReference<@Nullable String> engine) {
+    private TerminalHarness(MemoryMount mount, @Nullable String init, int width, int height, boolean colour,
+                            Consumer<Computer> setup, @Nullable String os) {
         ComputerBootstrap.warmUp();
-        var machines = factory == null ? MachineEngines.selected() : factory;
-        var biosPath = machines.biosDirectory() + "/bios.js";
         terminal = new Terminal(width, height, colour);
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
         var environment = new BasicEnvironment(mount) {
             @Override
-            public InputStream createResourceFile(String domain, String subPath) {
-                if (bios != null && subPath.equals(biosPath)) {
-                    return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
-                }
-                return super.createResourceFile(domain, subPath);
-            }
-
-            @Override
-            public @Nullable String engine() {
-                return engine == null ? null : engine.get();
-            }
-
-            @Override
-            public boolean setEngine(@Nullable String chosen) {
-                if (engine == null) return false;
-                engine.set(chosen);
-                return true;
+            public @Nullable String os() {
+                return os;
             }
         };
-        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(machines).build();
+        var builder = ComputerContext.builder(environment).mainThreadScheduler(mainThread)
+            .machineFactory(ComputerBootstrap.factory());
+        if (init != null) builder.bootTarget(ComputerBootstrap.TEST_TARGET).defaultOs(ComputerBootstrap.TEST_TARGET.id());
+        context = builder.build();
         computer = new Computer(context, environment, terminal, 0);
         input = new EventComputerInput(computer);
         computer.addApi(probe);
+        if (init != null) computer.addApi(ComputerBootstrap.testRom(computer, init));
         setup.accept(computer);
         computer.turnOn();
     }
 
-    /**
-     * Boot the real bios (→ /rom/os → bash) with {@code mount} as the computer's drive, on GraalJS and its build of the
-     * bios and ROM.
-     */
+    /** Boot the JS OS (firmware → /rom/os/init → /rom/os → bash) with {@code mount} as the computer's drive. */
     public static TerminalHarness boot(MemoryMount mount) {
         return boot(mount, x -> {
         });
     }
 
-    /** Boot the real bios with {@code mount} as the computer's drive, after {@code setup} (e.g. attach peripherals). */
+    /** Boot the JS OS with {@code mount} as the computer's drive, after {@code setup} (e.g. attach peripherals). */
     public static TerminalHarness boot(MemoryMount mount, Consumer<Computer> setup) {
-        return new TerminalHarness(mount, null, 51, 19, true, setup);
+        return new TerminalHarness(mount, 51, 19, true, setup);
     }
 
-    /** Boot the real bios on a terminal of the given size. */
+    /** Boot the JS OS on a terminal of the given size. */
     public static TerminalHarness boot(MemoryMount mount, int width, int height) {
-        return new TerminalHarness(mount, null, width, height, true, x -> {
+        return new TerminalHarness(mount, width, height, true, x -> {
         });
     }
 
-    /** Boot GraalJS's build of the real bios (→ /rom/os → bash) on GraalJS, a context per process (Phase 18.5). */
+    /** Boot the JS OS on GraalJS, a context per process (Phase 18.5). */
     public static TerminalHarness bootGraal(MemoryMount mount) {
-        return new TerminalHarness(mount, null, 51, 19, true, x -> {
-        }, MachineEngines.byName(MachineEngines.GRAALJS));
+        return boot(mount);
     }
 
-    /**
-     * Boot the real bios on the default engine (GraalJS) as a computer that keeps its engine choice in {@code engine}
-     * ({@code null}: the default), which it reads at every boot.
-     */
-    public static TerminalHarness bootChoosingEngine(MemoryMount mount, AtomicReference<@Nullable String> engine) {
+    /** Boot a computer that chose the operating system {@code os} ({@code os} in {@code computers.json}). */
+    public static TerminalHarness bootOs(MemoryMount mount, String os) {
         return new TerminalHarness(mount, null, 51, 19, true, x -> {
-        }, null, engine);
+        }, os);
     }
 
-    /** Boot a custom bios, with the ROM mounted. */
-    public static TerminalHarness boot(MemoryMount mount, String bios, int width, int height, boolean colour) {
-        return new TerminalHarness(mount, bios, width, height, colour, x -> {
-        });
+    /** Boot {@code init} as the root's program instead of the JS OS, with the ROM mounted. */
+    public static TerminalHarness boot(MemoryMount mount, String init, int width, int height, boolean colour) {
+        return new TerminalHarness(mount, init, width, height, colour, x -> {
+        }, null);
     }
 
     /** The computer under test. */

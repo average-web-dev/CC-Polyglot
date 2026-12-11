@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/timers.ts — Node's `timers`: setTimeout/setInterval/setImmediate and their clear* functions (#45). The
-// bios installs them as globals (internal/globals); `require('timers')` / `require('node:timers')` return the same
+// init installs them as globals (internal/globals); `require('timers')` / `require('node:timers')` return the same
 // functions.
 //
 // Timers run on game ticks: a delay in milliseconds is rounded up to whole ticks (1 tick = 50 ms), with a minimum of

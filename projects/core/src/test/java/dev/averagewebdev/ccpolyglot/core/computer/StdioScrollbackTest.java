@@ -14,7 +14,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The scrollback of the consoles (#92) with the real bios, OS and bash: Shift+PageUp and the mouse wheel show what
+ * The scrollback of the consoles (#92) with the real init, OS and bash: Shift+PageUp and the mouse wheel show what
  * scrolled off, typing returns, {@code clear} empties it, and on the alternate screen the wheel scrolls a pager.
  */
 class StdioScrollbackTest {

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/constants.ts — values the ROM shares between modules: the tick, native limits, exit codes and
-// the system's directories. No imports, so any ROM module (also the earliest ones the bios loads) can use it.
+// the system's directories. No imports, so any ROM module (also the earliest ones init loads) can use it.
 
 /** Milliseconds per game tick: timers, system.sleep and the event loop count in ticks. */
 export const MS_PER_TICK = 50;

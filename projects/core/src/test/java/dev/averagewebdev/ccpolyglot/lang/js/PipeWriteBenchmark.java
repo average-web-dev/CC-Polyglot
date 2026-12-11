@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.PtyAPI;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -115,7 +116,7 @@ class PipeWriteBenchmark {
                 }
             }, List.of(bench, ptyApi, new Legacy()), ApiMethodSupplier.create(List.of()), "bench", fileSystem, () -> {
             }, timers, kernel);
-        var machine = new HostMachine(environment, PROGRAM);
+        var machine = new HostMachine(environment, ComputerBootstrap.mountInit(fileSystem, PROGRAM));
         kernel.boot(machine);
         try {
             var result = machine.handleEvent(null, null);

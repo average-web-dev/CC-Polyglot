@@ -17,7 +17,7 @@ class ScreenAPITest {
         ComputerBootstrap.warmUp();
         assertTimeoutPreemptively(ofSeconds(30), () -> ComputerBootstrap.run("""
             var screen = require('screen');
-            assert(screen.isActive(), 'the ROM (process, loaded by the bios) has taken over the screen');
+            assert(screen.isActive(), 'the ROM (process, loaded by init) has taken over the screen');
             assert(screen.isColor(), 'colour terminal');
             assert(screen.getConsoleCount() === 4, 'advanced computers have 4 consoles by default');
 

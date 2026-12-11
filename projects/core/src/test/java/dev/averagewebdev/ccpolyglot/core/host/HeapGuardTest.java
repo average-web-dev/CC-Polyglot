@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.host;
 
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
@@ -14,8 +15,6 @@ import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -83,16 +82,17 @@ class HeapGuardTest {
     void the_pick_is_killed_like_sigkill() throws Exception {
         var mount = new MemoryMount();
         mount.addFile("hog.js", "for (;;) new Array(1000);");
+        var fileSystem = new FileSystem("hdd", mount);
         var kernel = new Kernel();
         var environment = new MachineEnvironment(
             task -> 0, MetricsObserver.discard(), new TimeoutState() {
                 @Override
                 public void refresh() {
                 }
-            }, List.of(), ApiMethodSupplier.create(List.of()), "test", new FileSystem("hdd", mount), () -> {
+            }, List.of(), ApiMethodSupplier.create(List.of()), "test", fileSystem, () -> {
             }, MachineTimers.NONE, kernel);
-        var bios = "require('internal/kernel').spawn({ program: '/hog.js' });";
-        var machine = new HostMachine(environment, new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8)));
+        var machine = new HostMachine(environment, ComputerBootstrap.mountInit(
+            fileSystem, "require('internal/kernel').spawn({ program: '/hog.js' });"));
         kernel.boot(machine);
         try {
             Thread.ofVirtual().start(() -> machine.handleEvent(null, null));

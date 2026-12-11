@@ -15,8 +15,8 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 
 | Path | Contents |
 |---|---|
-| `lang/js/bios.ts` → `lang/js/bios.js` (mod data, not in `/rom`) | hardware init, boot menu (disks with a `boot.js`), `require.paths`, the Node globals, boots `/rom/os` |
-| `rom/os/index.ts` | init: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
+| `rom/os/init.ts` | the JS OS's init (pid 0, started by the Java firmware): the Node globals, `require.paths`, the banner, then `/rom/os/index.ts` or the chosen boot entry |
+| `rom/os/index.ts` | the OS: devices, `/mnt`, `PATH`, services, consoles (getty-like) |
 | `rom/os/bin/` | system programs (coreutils-like) |
 | `rom/bin/` | bash and the editors |
 | `rom/bin/turtle`, `rom/bin/pocket`, `rom/bin/command` | device programs, on `PATH` only on that device (planned) |
@@ -30,13 +30,15 @@ in `/etc`, logs in `/var/log`, `man`, `--help`). The compatibility layer (#33) i
 
 ## Boot
 
-1. **bios**: resets the screen, shows the boot menu when a disk drive holds a disk with `boot.js`, sets
-   `require.paths` (`/rom/lib`), installs `process`, `console`, the timer functions and `queueMicrotask`, then
-   requires `/rom/os`.
-2. **init** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
+1. **firmware** (Java, `core.computer.Firmware`, 19.6): picks the boot target (`os` in `computers.json`, else
+   `default_os`), shows the boot menu when the computer or a disk has a `/boot.js` (or another language's `/boot.*`),
+   and starts pid 0 with the chosen init.
+2. **init** (`rom/os/init.ts`): installs `process`, `console`, the timer functions and `queueMicrotask`, sets
+   `require.paths` (`/rom/lib`), prints the banner and imports `/rom/os/index.ts` (or runs the boot entry).
+3. **OS** (`rom/os/index.ts`): detects the device type, creates `/mnt` and mounts disks there, sets `PATH`
    (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`), runs a shell on every console that is shown and not used (`console_show` /
    `tty_released`; the first console always gets one).
-3. Before the first shell, init starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
+4. Before the first shell, the OS starts the enabled services (`/rom/services`, `/etc/services`) in dependency order
    (#68); a unit that fails is reported and never holds up the boot. `motd` is shown by the console login (M7).
    There are **no startup scripts** (`/startup`, `startup.lua`, disk startup): a program that should run at boot is
    a service (`systemctl enable <program>`).

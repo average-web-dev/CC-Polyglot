@@ -18,11 +18,11 @@ import java.util.concurrent.TimeUnit;
  * The watchdog of every computer: one daemon thread that checks each machine's {@link CpuPermit} every
  * {@value #PERIOD_MS} ms ({@link dev.averagewebdev.ccpolyglot.core.kernel.Watchdog}). A process holding it for
  * {@link TimeoutState#TIMEOUT} is interrupted and ends with "Too long without yielding"; one still holding it after
- * {@link TimeoutState#ABORT_TIMEOUT} more is closed. The root process (the bios) running away stops the computer.
+ * {@link TimeoutState#ABORT_TIMEOUT} more is closed. The root process (init) running away stops the computer.
  * <p>
  * The root's work during the boot ({@link Kernel#bootingAt}: until the OS is up) has {@link #BOOT_TIMEOUT} instead:
  * the first computer of a cold server loads the ROM's modules interpreted, which on a busy machine took longer than
- * {@link TimeoutState#TIMEOUT} (CI). The root runs only the bios and the OS, so a longer budget lets no program hog it.
+ * {@link TimeoutState#TIMEOUT} (CI). The root runs only init and the OS, so a longer budget lets no program hog it.
  */
 final class HostWatchdog {
     private static final Logger LOG = LoggerFactory.getLogger(HostWatchdog.class);

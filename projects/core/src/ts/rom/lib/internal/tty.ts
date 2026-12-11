@@ -16,7 +16,7 @@
 // pending work, as a Node process would (#46). The parent's Job of a child is a handle: the kernel reports its state
 // changes (`cc:child`, waitChild), and waiting blocks in the kernel. The child runs its own 'exit' and signal listeners
 // and reports its own failure (hooks of internal/process); the parent restores the terminal and reports a signal that
-// ended it. The bios, the OS layer and everything outside a program run as the root job (pid 0).
+// ended it. Init, the OS layer and everything outside a program run as the root job (pid 0).
 //
 // The process model itself is the kernel's (Phase 18.1, the native `internal/kernel`, Java `Kernel`): the process table
 // (pid, ppid, pgid, sid, argv, cwd, TTY, state, service), sessions and process groups, the TTYs' foreground groups,
@@ -235,7 +235,7 @@ export const terminal = console(0);
 // A child process (a context of its own) must not take over the screen again.
 if (kernel.pid() === 0) screen.activate();
 
-/** The root job: the bios, the OS layer and everything not run as a program. Its stdio is the first console. */
+/** The root job: init, the OS layer and everything not run as a program. Its stdio is the first console. */
 export const root = new Job(kernel.info(0)!, ttyStdio(terminal), null, ['bash'], '/');
 
 /** The job of this process (a child process makes it from what its parent handed it). */
@@ -466,7 +466,7 @@ export function killGroup(pgid: number, signal: SignalName): boolean {
 
 /**
  * Called by the OS (init): from now on Ctrl+C / the terminate button reach the TTY's foreground process group as
- * SIGINT and Ctrl+Z as SIGTSTP (the kernel routes them). Until then (a test bios without the OS) the engine delivers
+ * SIGINT and Ctrl+Z as SIGTSTP (the kernel routes them). Until then (a test init without the OS) the engine delivers
  * `terminate` itself.
  */
 export function handleSignals(): void {
