@@ -1,7 +1,7 @@
 {
   "name": "tweaked.cc",
   "version": "1.0.0",
-  "description": "Website additions for tweaked.cc",
+  "description": "Build tooling of CC: Polyglot: the ROM compiler, the documentation website and the web emulator",
   "author": "SquidDev",
   "license": "BSD-3-Clause",
   "type": "module",
@@ -22,12 +22,17 @@
     "@swc/core": "^1.3.92",
     "@types/node": "^25.0.0",
     "lightningcss": "^1.22.0",
-    "preact-render-to-string": "^6.2.1",
-    "rehype": "^13.0.0",
-    "rehype-highlight": "^7.0.0",
-    "rehype-react": "^8.0.0",
     "rollup": "^4.0.0",
     "tsx": "^4.7.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitepress": "^1.6.4"
+  },
+  "private": true,
+  "scripts": {
+    "docs:dev": "vitepress dev projects/docs",
+    "docs:build": "vitepress build projects/docs",
+    "docs:preview": "vitepress preview projects/docs",
+    "docs:api": "node projects/docs/scripts/extract-ts.mjs projects/types-package/build/package projects/docs/build/api/ts.json && node projects/docs/scripts/extract-programs.mjs projects/core/build/generated/romData projects/core/src/ts/rom/lib/internal/shell/builtins.ts projects/docs/build/programs/programs.json",
+    "docs:seed-api": "node projects/docs/scripts/seed-api.mjs projects/docs/build/api/ts.json projects/core/src/ts/rom/man/lib projects/docs/src/api projects/docs/lang/ts"
   }
 }

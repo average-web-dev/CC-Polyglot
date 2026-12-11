@@ -1,0 +1,65 @@
+name: Documentation
+
+# Builds the documentation website (projects/docs) and publishes it to GitHub Pages
+# (https://average-web-dev.github.io/CC-Polyglot/). Run by hand for now (Actions → Documentation → Run workflow).
+# Prerequisite (set up once by the maintainer): Settings → Pages → Source "GitHub Actions". Every CI run builds the
+# site too (:docs:buildDocs is part of assemble and test), so a broken page fails there first.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the website
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 📥 Clone repository
+      uses: actions/checkout@v4
+
+    - name: 📥 Set up Java
+      uses: actions/setup-java@v4
+      with:
+        java-version: 25
+        distribution: 'temurin'
+
+    - name: 📥 Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        cache-read-only: true
+
+    - name: ⚒️ Build the website
+      run: ./gradlew --no-daemon :docs:buildDocs
+      env:
+        # The site is served below the repository's name.
+        DOCS_BASE: /CC-Polyglot/
+
+    - name: 📤 Upload the website
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: projects/docs/build/site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: 🚀 Deploy
+      id: deployment
+      uses: actions/deploy-pages@v4

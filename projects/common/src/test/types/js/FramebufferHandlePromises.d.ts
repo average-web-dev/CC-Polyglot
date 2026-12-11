@@ -14,7 +14,7 @@ interface FramebufferHandlePromises {
     fill(x: number, y: number, width: number, height: number, color: number): Promise<void>;
     /** Fill the whole framebuffer with one colour. */
     clear(color?: number): Promise<void>;
-    /** The display's font, to draw text into pixels: 9 bytes per character (0\u2013255), one per row from the top, bit 1 << x set where column x (0\u20135, from the left) is drawn. */
+    /** The display's font, to draw text into pixels: 9 bytes per character (0–255), one per row from the top, bit 1 << x set where column x (0–5, from the left) is drawn. */
     getFont(): Promise<Uint8Array>;
     /** The colour a colour index shows on the display while the framebuffer is open (the TTY's palette when it was opened, until changed). */
     getPaletteColor(index: number): Promise<number>;
