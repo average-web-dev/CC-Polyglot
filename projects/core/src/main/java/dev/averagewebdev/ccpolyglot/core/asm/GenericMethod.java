@@ -10,8 +10,6 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -22,8 +20,6 @@ import java.util.stream.Stream;
  * A generic method is a method belonging to a {@link GenericSource} with a known target.
  */
 public final class GenericMethod {
-    private static final Logger LOG = LoggerFactory.getLogger(GenericMethod.class);
-
     final GenericSource source;
     final Method method;
     final ScriptFunction annotation;
@@ -64,7 +60,7 @@ public final class GenericMethod {
 
                 var types = method.getGenericParameterTypes();
                 if (types.length == 0) {
-                    LOG.error("GenericSource method {}.{} has no parameters.", method.getDeclaringClass(), method.getName());
+                    GenerationProblems.report(method, "a generic method needs its target as the first parameter");
                     return null;
                 }
 

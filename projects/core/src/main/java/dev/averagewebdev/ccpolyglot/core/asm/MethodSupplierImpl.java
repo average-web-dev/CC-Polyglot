@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.asm;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
+import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
 import dev.averagewebdev.ccpolyglot.core.methods.MethodSupplier;
 import dev.averagewebdev.ccpolyglot.core.methods.NamedMethod;
 import dev.averagewebdev.ccpolyglot.core.methods.ObjectSource;
@@ -21,10 +22,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -104,6 +108,44 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
         return classCache.get(klass);
     }
 
+    /**
+     * The {@link ScriptFunction}s of {@code klass} (its instance methods) that were not generated, by script name, with
+     * why.
+     */
+    @VisibleForTesting
+    Map<String, String> missing(Class<?> klass) {
+        var made = new HashSet<String>();
+        for (var method : getMethods(klass)) made.add(method.name());
+        var missing = new TreeMap<String, String>();
+        for (var method : klass.getMethods()) {
+            var annotation = method.getAnnotation(ScriptFunction.class);
+            if (annotation == null || Modifier.isStatic(method.getModifiers()) || method.isBridge()) continue;
+            var name = canonicalName(method, annotation);
+            if (made.contains(name)) continue;
+            var reason = GenerationProblems.of(method);
+            missing.merge(name, reason != null ? reason : "not generated (see the log)", (a, b) -> a);
+        }
+        return missing;
+    }
+
+    /**
+     * The {@link ScriptFunction}s of a generic source that were not generated, by Java name, with why.
+     */
+    @VisibleForTesting
+    Map<String, String> missingGeneric(GenericSource source) {
+        var made = new HashSet<Method>();
+        GenericMethod.getMethods(source).forEach(method -> {
+            if (generator.getGenericCandidate(method).isPresent()) made.add(method.method);
+        });
+        var missing = new TreeMap<String, String>();
+        for (var method : source.getClass().getMethods()) {
+            if (!method.isAnnotationPresent(ScriptFunction.class) || method.isBridge() || made.contains(method)) continue;
+            var reason = GenerationProblems.of(method);
+            missing.merge(method.getName(), reason != null ? reason : "not generated (see the log)", (a, b) -> a);
+        }
+        return missing;
+    }
+
     /** A {@link ScriptFunction} method found on a class: an instance method, or a generic one. */
     private record Found<T>(Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, boolean generic,
                             Generator.Candidate candidate, Supplier<Optional<T>> single) {
@@ -172,14 +214,14 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             var annotation = f.annotation();
             if (!Arrays.equals(scriptNames(f.method(), annotation), scriptNames(first.method(), first.annotation()))
                 || !Arrays.equals(annotation.names(), first.annotation().names())) {
-                LOG.error("Overloads of {}.{} disagree on their names.", klass.getName(), name);
+                for (var each : found) GenerationProblems.report(each.method(), "its overloads disagree on their names");
                 return null;
             }
         }
         try {
             return generator.overloads(klass.getSimpleName() + "." + name, found.stream().map(Found::candidate).toList());
         } catch (IllegalArgumentException e) {
-            LOG.error("Cannot generate the overloads of {}.{}: {}", klass.getName(), name, e.getMessage());
+            for (var each : found) GenerationProblems.report(each.method(), "overloads: " + e.getMessage());
             return null;
         }
     }

@@ -1203,6 +1203,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     - [ ] Completion of programs without a manifest entry, as on Linux: a completions file
       (`/etc/completions/<prog>.json`, a manifest entry) first, else the program in completion mode (an environment
       variable; `command.parse()` prints the candidates and exits; a time limit; "before parse(), only define").
+      Decided: completion mode only for programs whose source contains `defineCommand` (as argcomplete's marker),
+      2 s limit, `POLYGLOT_COMPLETE=candidates|definition`; the bash builtin `complete <prog>` writes the file
+      (`-r` removes it). Started, not committed: a stash "L3a commit 3 WIP: completion paths" (`metadata.ts`:
+      search order and `completeByRunning`, `bash.ts`: async completer, `builtins.ts`: `complete`,
+      `core/command/CommandManifest.java`: a definition as a manifest entry). Open: `parse()` in completion mode
+      (JS and Lua; a native `manifest(data)` over `CommandManifest`), tests, docs.
+- [ ] **20.L step 6 (from #109):** Lua counts from 1 — `LuaBridge` `new ValueArguments(…, 1)`, `LuaGuest.indexBase()`
+  = 1, `dispatchEvent` with `IndexShape.ofEvent`, conformance `value.index.lua` (Lua's n/a goes), the Q25 table; check
+  that Lua's keys wrapper shifts the mouse x / y of `internal/input`.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.

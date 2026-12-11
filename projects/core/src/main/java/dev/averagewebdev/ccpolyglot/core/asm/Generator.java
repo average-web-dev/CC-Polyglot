@@ -371,7 +371,7 @@ final class Generator<T> {
         var exceptions = method.getExceptionTypes();
         for (var exception : exceptions) {
             if (exception != ScriptException.class) {
-                LOG.error("Script Method {}.{} cannot throw {}.", method.getDeclaringClass().getName(), method.getName(), exception.getName());
+                GenerationProblems.report(method, "it may not throw " + exception.getName() + ", only ScriptException");
                 return false;
             }
         }
@@ -474,7 +474,7 @@ final class Generator<T> {
                         rest = param;
                     } else {
                         if (rest != null) {
-                            LOG.error("Method {}.{} has parameters after its IArguments.", method.getDeclaringClass().getName(), method.getName());
+                            GenerationProblems.report(method, "it has parameters after its IArguments");
                             return null;
                         }
                         fixed.add(param);
@@ -556,7 +556,7 @@ final class Generator<T> {
         var name = parameter.isNamePresent() ? parameter.getName() : null;
         var skippable = parameter.isAnnotationPresent(Skippable.class);
         if (skippable && type != Optional.class) {
-            LOG.error("@Skippable parameter {} of {}.{} must be an Optional.", name, method.getDeclaringClass().getName(), method.getName());
+            GenerationProblems.report(method, "the @Skippable parameter " + name + " must be an Optional");
             return null;
         }
 
@@ -701,7 +701,7 @@ final class Generator<T> {
         var getter = argMethods.get(unwrapped);
         if (getter != null) return MethodHandles.insertArguments(getter.get(), 1, argIndex);
 
-        LOG.error("Unknown parameter type {} for method {}.{}.", argType.getName(), method.getDeclaringClass().getName(), method.getName());
+        GenerationProblems.report(method, "unknown parameter type " + argType.getName());
         return null;
     }
 
@@ -723,7 +723,7 @@ final class Generator<T> {
     private static @Nullable MethodHandle loadRest(Member method, Class<?> component, int from, Signature.Param param) {
         var element = elementGetter(component);
         if (element == null) {
-            LOG.error("Unknown rest parameter type {} for method {}.{}.", component.getName(), method.getDeclaringClass().getName(), method.getName());
+            GenerationProblems.report(method, "unknown rest parameter type " + component.getName());
             return null;
         }
         return MethodHandles.insertArguments(LOAD_REST, 1, from, component, element, param);
@@ -796,7 +796,7 @@ final class Generator<T> {
             method.setAccessible(true);
             return LOOKUP.unreflect(method);
         } catch (SecurityException | InaccessibleObjectException | IllegalAccessException e) {
-            LOG.error("Script Method {}.{} is not accessible.", method.getDeclaringClass().getName(), method.getName());
+            GenerationProblems.report(method, "it is not accessible");
             return null;
         }
     }
