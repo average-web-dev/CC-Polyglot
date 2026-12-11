@@ -31,6 +31,8 @@
   "scripts": {
     "docs:dev": "vitepress dev projects/docs",
     "docs:build": "vitepress build projects/docs",
-    "docs:preview": "vitepress preview projects/docs"
+    "docs:preview": "vitepress preview projects/docs",
+    "docs:api": "node projects/docs/scripts/extract-ts.mjs projects/types-package/build/package projects/docs/build/api/ts.json && node projects/docs/scripts/extract-programs.mjs projects/core/build/generated/romData projects/core/src/ts/rom/lib/internal/shell/builtins.ts projects/docs/build/programs/programs.json",
+    "docs:seed-api": "node projects/docs/scripts/seed-api.mjs projects/docs/build/api/ts.json projects/core/src/ts/rom/man/lib projects/docs/src/api projects/docs/lang/ts"
   }
 }

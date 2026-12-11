@@ -22,6 +22,7 @@ These pages describe how to build and test the mod yourself, and how it works in
 - [Architecture](architecture.md): the projects, the layers of the runtime, the loaders.
 - [The runtime model](runtime.md): processes, the kernel, modules, events, blocking calls and values.
 - [Types and the compiler](types.md): the generated TypeScript types, the types package and the TypeScript pipeline.
+- [The documentation website](documentation.md): this site, its generated API and program references and their checks.
 
 The plans live in the repository: `JS_MIGRATION.md` (the open phases and their checklists),
 `JS_API_REDESIGN.md` (the API of each module), `JS_ROM_FEATURES.md` (the ROM's libraries and programs) and

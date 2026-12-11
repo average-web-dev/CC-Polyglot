@@ -2,12 +2,33 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
+import { apiPlugin, apiSidebar, loadLanguages } from './api.mts';
+import { loadPrograms, programSidebar } from './programs.mts';
+import { LANGUAGE_KEY } from './theme/language';
 
 const repository = 'https://github.com/average-web-dev/CC-Polyglot';
 
 // The site is served below a path on GitHub Pages (/CC-Polyglot/); the docs.yml workflow sets DOCS_BASE.
 const base = process.env.DOCS_BASE ?? '/';
+
+const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const languages = loadLanguages(docsDir);
+const languageIds = languages.map((language) => language.id);
+
+// Before the page is drawn: the language from ?lang=, else the one chosen before, else the first.
+const chooseLanguage = `(() => {
+  const ids = ${JSON.stringify(languageIds)};
+  let id = new URLSearchParams(location.search).get('lang');
+  try { if (ids.includes(id)) localStorage.setItem('${LANGUAGE_KEY}', id); else id = localStorage.getItem('${LANGUAGE_KEY}'); } catch {}
+  document.documentElement.dataset.lang = ids.includes(id) ? id : ids[0];
+})();`;
+// Only the chosen language's block of each API member is shown.
+const languageRules = languageIds
+    .map((id) => `html[data-lang="${id}"] .api-lang:not([data-lang="${id}"])`)
+    .join(',\n') + ' { display: none; }';
 
 export default defineConfig({
     title: 'CC: Polyglot',
@@ -19,16 +40,23 @@ export default defineConfig({
     cacheDir: 'build/cache',
     cleanUrls: true,
     lastUpdated: false,
-    head: [['link', { rel: 'icon', type: 'image/png', href: `${base}logo.png` }]],
+    head: [
+        ['link', { rel: 'icon', type: 'image/png', href: `${base}logo.png` }],
+        ['script', {}, chooseLanguage],
+        ['style', {}, languageRules],
+    ],
 
     markdown: {
         theme: { light: 'github-light', dark: 'github-dark' },
+        config: (md) => md.use(apiPlugin(languages)),
     },
 
     themeConfig: {
         logo: { src: '/logo.png', alt: '' },
         nav: [
             { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
+            { text: 'API', link: '/api/', activeMatch: '^/api/' },
+            { text: 'Programs', link: '/programs/', activeMatch: '^/programs/' },
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
             { text: 'Development', link: '/dev/', activeMatch: '^/dev/' },
         ],
@@ -66,6 +94,8 @@ export default defineConfig({
                     ],
                 },
             ],
+            '/api/': apiSidebar(path.join(docsDir, 'src')),
+            '/programs/': programSidebar(loadPrograms()),
             '/reference/': [
                 {
                     text: 'The mod',
@@ -90,10 +120,12 @@ export default defineConfig({
                         { text: 'Architecture', link: '/dev/architecture' },
                         { text: 'The runtime model', link: '/dev/runtime' },
                         { text: 'Types and the compiler', link: '/dev/types' },
+                        { text: 'The documentation website', link: '/dev/documentation' },
                     ],
                 },
             ],
         },
+        languages: languages.map(({ id, label }) => ({ id, label })),
         search: { provider: 'local' },
         editLink: {
             pattern: `${repository}/edit/master/projects/docs/src/:path`,

@@ -1,0 +1,101 @@
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# The documentation website
+
+This website is a [VitePress](https://vitepress.dev/) site in `projects/docs`. The guides and the pages under
+`reference/` and `dev/` are written by hand. The [API](../api/) and [program](../programs/) references are made from
+the sources and checked against them.
+
+```sh
+./gradlew :docs:buildDocs     # the site → projects/docs/build/site (fails on a dead link)
+./gradlew :docs:test          # build it and run every check below
+npm run docs:api              # after the types or the ROM changed: the models the dev server reads
+npm run docs:dev              # serve the site with live reload
+```
+
+`npm run docs:api` needs the types package and the ROM built (`./gradlew :types-package:typesPackage
+:core:transpileTypeScript`); Gradle does all of it on its own.
+
+## The API reference
+
+The API pages say what a module and each of its members do **independent of the language**. Below every member, a
+block per language shows its names, signatures and examples, and the switch in the nav bar picks the language
+(remembered in the browser, or `?lang=ts` in the URL). Three sources make a page:
+
+| Source | Written | Contents |
+| --- | --- | --- |
+| `src/api/<module>.md` | by hand | the module's introduction and a section per member: what it does, in words |
+| `build/api/<language>.json` | generated | per module and member: the forms, signatures and types in that language |
+| `lang/<language>/<module>.md` | by hand, optional | per member: examples and notes for that language |
+
+### The neutral pages
+A page is a module (`src/api/<module>.md`) or one of its large classes (`src/api/<module>/<Class>.md`):
+
+```md
+---
+module: fs
+group: Files and settings
+---
+
+# fs
+
+What the module is for, and what all its members have in common.
+
+## readFile {#readFile}
+
+Reads the whole content of a file. Without an encoding the result is bytes, with one it is text.
+```
+
+Every member is a `##` heading with its id as the anchor: the member's name, `Class.member` for a member of a class
+(`{#Term.setCursorPos}`). The text describes what happens, in words. Signatures, names of parameters and code belong
+to the languages. Headings below `##` are free.
+
+Besides the modules there are pages for the globals (`globals.md`), the native events (`events-native.md`) and the
+device types (`devices/<type>.md`).
+
+### The language models
+`scripts/extract-ts.mjs` (`:docs:extractApi`) reads the `@cc-polyglot/types` package with the TypeScript compiler,
+the same types an editor sees. It groups the forms of one operation under one member: `fs.readFileSync`, the
+callback form `fs.readFile` and `fs/promises.readFile` are all `readFile`. The id of a form is its `@docId` JSDoc tag
+if it has one, else its name without `Sync`. JavaScript is printed from the same model: its signatures as JSDoc, its
+examples as the TypeScript examples without their types.
+
+### The fragments
+`lang/ts/<module>.md` has the same anchors as the neutral page. What a section holds is shown in the member's
+TypeScript and JavaScript blocks. Examples are written in TypeScript; the JavaScript block gets them without the
+types. The section `{#_intro}` belongs to the page's introduction.
+
+### Another language
+A language is a model and its fragments: `build/api/<language>.json` (the format of `ts.json`: modules → members →
+forms, with `"language"` and `"label"`) and `lang/<language>/`. The site shows every model it finds in `build/api`,
+and the switch offers each. A language added by an addon mod brings its own backend that writes the model. The
+neutral pages stay as they are: a member that only one language has says so in the other languages' blocks.
+
+### Seeding
+`npm run docs:seed-api` writes a page for every module that has none and a section for every member that has none,
+from what the sources already say (the module's man page, the Javadoc and JSDoc of the members). Code goes to the
+TypeScript fragments. Each seeded part is marked `<!-- seed -->`: rewrite it in neutral words and remove the marker.
+Text that is not seeded is never changed; `--refresh` writes a page again only if nothing of it was edited yet.
+
+## The program reference
+`scripts/extract-programs.mjs` (`:docs:extractPrograms`) collects every program of the ROM's command manifest
+(`/rom/commands.json`, from each program's `defineCommand`), the builtins of bash and the man pages. Each becomes a
+page under `/programs/` with what `--help` prints and the man page below it. There is nothing to write here: change
+the program's definition or its man page (`projects/core/src/ts/rom/man/<program>.md`).
+
+## The checks
+`:docs:test` (part of `check` and of `test`, so CI runs it) builds the site and runs:
+
+- `checkApiDocs` (`scripts/check-api.mjs`): every module and member of every language has its section, and no
+  section or fragment describes something no language has; no man page without a program. Seeded sections are
+  counted as a warning.
+- `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
+  against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
+  another block imports a file name (` ```js file=lib/banner.js `).
+- The build itself fails on a link to a page that does not exist.
+
+The `docs.yml` workflow publishes the site to GitHub Pages; it runs only when started by hand.

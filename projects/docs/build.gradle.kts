@@ -11,14 +11,54 @@ plugins {
     base
 }
 
+val typesPackage = rootProject.file("projects/types-package/build/package")
+
+// The TypeScript language model of the API reference (scripts/extract-ts.mjs over the @cc-polyglot/types package).
+val extractApi by tasks.registering(NpxExecToDir::class) {
+    group = JavaBasePlugin.DOCUMENTATION_GROUP
+    description = "Extract the modules and members of the API reference from the @cc-polyglot/types package."
+
+    setDependsOn(listOf(":core:npmInstall", ":types-package:typesPackage"))
+    inputs.dir(typesPackage).withPropertyName("types")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    inputs.file(rootProject.file("package-lock.json")).withPropertyName("compiler")
+    output = layout.buildDirectory.dir("api")
+
+    workingDir = projectDir
+    args = listOf("node", file("scripts/extract-ts.mjs").absolutePath, typesPackage.absolutePath,
+        output.get().file("ts.json").asFile.absolutePath)
+}
+
+// The programs and bash builtins of the program reference, with their man pages (scripts/extract-programs.mjs).
+val extractPrograms by tasks.registering(NpxExecToDir::class) {
+    group = JavaBasePlugin.DOCUMENTATION_GROUP
+    description = "Extract the programs, bash builtins and man pages of the ROM for the program reference."
+
+    setDependsOn(listOf(":core:npmInstall", ":core:transpileTypeScript"))
+    val romData = rootProject.file("projects/core/build/generated/romData")
+    val builtins = rootProject.file("projects/core/src/ts/rom/lib/internal/shell/builtins.ts")
+    inputs.dir(romData).withPropertyName("rom")
+    inputs.file(builtins).withPropertyName("builtins")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    output = layout.buildDirectory.dir("programs")
+
+    workingDir = projectDir
+    args = listOf("node", file("scripts/extract-programs.mjs").absolutePath, romData.absolutePath, builtins.absolutePath,
+        output.get().file("programs.json").asFile.absolutePath)
+}
+
 val buildDocs by tasks.registering(NpxExecToDir::class) {
     group = JavaBasePlugin.DOCUMENTATION_GROUP
     description = "Build the documentation website into build/site."
 
     // VitePress comes from the repository's node_modules, installed by :core (this project has no npmInstall of its own).
     setDependsOn(listOf(":core:npmInstall"))
+    inputs.files(extractApi).withPropertyName("api")
+    inputs.files(extractPrograms).withPropertyName("programs")
     inputs.files(fileTree("src")).withPropertyName("pages")
-    inputs.files(fileTree(".vitepress") { exclude("cache") }).withPropertyName("config")
+    inputs.files(fileTree("lang")).withPropertyName("fragments")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    inputs.files(fileTree(".vitepress") { exclude("cache", ".temp") }).withPropertyName("config")
     inputs.file(rootProject.file("package-lock.json")).withPropertyName("packages")
     // The path the site is served below (the docs.yml workflow: /CC-Polyglot/ on GitHub Pages).
     inputs.property("base", providers.environmentVariable("DOCS_BASE").orElse("/"))
@@ -29,15 +69,16 @@ val buildDocs by tasks.registering(NpxExecToDir::class) {
     args = listOf("vitepress", "build", ".")
 }
 
-// The code blocks of the pages are type-checked against the types package; `no-check` in a fence's info string skips one.
+// The code blocks of the pages and of the language fragments are type-checked against the types package; `no-check`
+// in a fence's info string skips one.
 val checkDocs by tasks.registering(NpxExecToDir::class) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Type-check the code blocks of the pages against the @cc-polyglot/types package."
 
     setDependsOn(listOf(":core:npmInstall", ":types-package:typesPackage"))
     inputs.files(fileTree("src") { include("**/*.md") }).withPropertyName("pages")
-    val types = rootProject.file("projects/types-package/build/package")
-    inputs.dir(types).withPropertyName("types")
+    inputs.files(fileTree("lang")).withPropertyName("fragments")
+    inputs.dir(typesPackage).withPropertyName("types")
     val script = file("scripts/check-snippets.mjs")
     inputs.file(script).withPropertyName("script")
     inputs.file(rootProject.file("package-lock.json")).withPropertyName("compiler")
@@ -45,10 +86,35 @@ val checkDocs by tasks.registering(NpxExecToDir::class) {
     output = layout.buildDirectory.dir("snippets")
 
     workingDir = projectDir
-    args = listOf("node", script.absolutePath, types.absolutePath, output.get().asFile.absolutePath, file("src").absolutePath)
+    args = listOf(
+        "node", script.absolutePath, typesPackage.absolutePath, output.get().asFile.absolutePath,
+        file("src").absolutePath, file("lang/ts").absolutePath,
+    )
+}
+
+// The API pages describe exactly the modules and members of the languages (scripts/check-api.mjs).
+val checkApiDocs by tasks.registering(NpxExecToDir::class) {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Check that the API pages describe every module and member of the languages, and nothing else."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    inputs.files(extractApi).withPropertyName("api")
+    inputs.files(extractPrograms).withPropertyName("programs")
+    inputs.files(fileTree("src/api")).withPropertyName("pages")
+    inputs.files(fileTree("lang")).withPropertyName("fragments")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    // Nothing is written; the empty directory only makes the task up to date.
+    output = layout.buildDirectory.dir("checkApiDocs")
+
+    workingDir = projectDir
+    args = listOf(
+        "node", file("scripts/check-api.mjs").absolutePath, layout.buildDirectory.dir("api").get().asFile.absolutePath,
+        file("src/api").absolutePath, file("lang").absolutePath,
+        layout.buildDirectory.file("programs/programs.json").get().asFile.absolutePath,
+    )
 }
 
 tasks.assemble { dependsOn(buildDocs) }
-tasks.check { dependsOn(buildDocs, checkDocs) }
+tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs) }
 // CI runs `test`, not `check`.
-tasks.register("test") { dependsOn(buildDocs, checkDocs) }
+tasks.register("test") { dependsOn(buildDocs, checkDocs, checkApiDocs) }
