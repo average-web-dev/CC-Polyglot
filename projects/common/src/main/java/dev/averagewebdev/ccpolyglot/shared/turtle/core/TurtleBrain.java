@@ -31,7 +31,6 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
@@ -418,8 +417,6 @@ public class TurtleBrain implements TurtleAccessInternal {
     public boolean consumeEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
 
-        if (!isEnergyNeeded()) return true;
-
         var consumption = Math.max(fuel, 0);
         if (getEnergyLevel() >= consumption) {
             setEnergyLevel(getEnergyLevel() - consumption);
@@ -470,7 +467,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             var handle = PlatformHelper.get().getEnergyStorage(world, pos.relative(dir), dir.getOpposite());
             if (handle == null) continue;
             var moved = handle.receiveEnergy(available, false);
-            if (moved > 0) TurtleUtil.withdrawEnergy(this, Math.min(moved, available));
+            if (moved > 0) consumeEnergy(Math.min(moved, available));
         }
     }
 

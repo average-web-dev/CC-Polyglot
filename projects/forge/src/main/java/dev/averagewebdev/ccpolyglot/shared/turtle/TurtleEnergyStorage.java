@@ -58,7 +58,7 @@ public class TurtleEnergyStorage implements IEnergyStorage {
     public int extractEnergy(int toExtract, boolean simulate) {
         var extracted = Math.min(Math.min(toExtract, dischargeRate()), turtle.getEnergyLevel());
         if (extracted <= 0) return 0;
-        if (!simulate) TurtleUtil.withdrawEnergy(turtle, extracted);
+        if (!simulate) turtle.consumeEnergy(extracted);
         return extracted;
     }
 

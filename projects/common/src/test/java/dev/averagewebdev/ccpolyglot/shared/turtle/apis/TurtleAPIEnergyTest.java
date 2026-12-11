@@ -187,7 +187,6 @@ public class TurtleAPIEnergyTest {
         }
 
         private boolean consume(int amount) {
-            if (!Config.turtlesNeedFuel) return true;
             if (energy < amount) return false;
             energy -= amount;
             return true;

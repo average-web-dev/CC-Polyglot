@@ -30,7 +30,8 @@ moves on a full charge. Burning fuel is the emergency generator for the road: a 
 third of what a generator of another mod makes of it, so charging from an energy network pays off. Turtles take and
 give at most 1,000 FE a tick, so an empty turtle is full after 20 seconds, an advanced one after 100. These are only
 defaults: a server can change every one of them, and how fast a new turtle charges and discharges on each side, in
-the `turtle` section of `cc_polyglot-server.toml`.
+the `turtle` section of `cc_polyglot-server.toml`. With `need_fuel = false` only moving is free: a turtle still
+stores energy and uses it for everything else, such as charging its tools.
 
 ## The turtle programs
 | Command | What it does |

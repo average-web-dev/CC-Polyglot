@@ -43,8 +43,9 @@ can do something about (a mob in the way).
 Moving costs fuel; turning and everything else is free. Fuel is energy, counted in FE: refuelling burns items from the
 selected slot as a furnace does (by default 5 FE per tick of burn time, 8,000 FE for a coal; server option `fuel_to_energy_factor`), one at a time, so other mods' fuels work, and what an item leaves (an empty bucket)
 goes back into its slot. A turtle also exchanges energy with the blocks around it and with equipped batteries. When
-the server lets turtles move without fuel, only moving is free: storing, refuelling and exchanging energy work as
-before, and energy that leaves the turtle is taken from what it stores.
+the server lets turtles move without fuel (`need_fuel = false`), only moving is free: the turtle still stores energy
+and uses it for everything else (charging tools, exchanging it with blocks and equipped items), and `getEnergy()` is
+always a number.
 
 ### Tools
 Every vanilla pickaxe, axe, shovel, hoe and sword (wooden to netherite) and shears can be equipped, enchanted or not.
@@ -273,7 +274,8 @@ The energy the turtle holds, in FE.
 
 ## isEnergyNeeded {#isEnergyNeeded}
 
-Whether moving costs energy. False when the server lets turtles move without fuel (see Fuel and energy).
+Whether moving costs energy. False when the server lets turtles move without fuel: then only moving is free (see Fuel
+and energy).
 
 ## refuel {#refuel}
 

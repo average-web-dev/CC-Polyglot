@@ -6,7 +6,6 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 
 import java.util.Optional;
 
@@ -59,7 +58,7 @@ public final class EquipmentEnergyExtras {
 
         var energy = item.energy();
         var accepted = energy.receiveEnergy(available, true);
-        if (accepted <= 0 || !TurtleUtil.withdrawEnergy(turtle, accepted)) return 0;
+        if (accepted <= 0 || !turtle.consumeEnergy(accepted)) return 0;
         return energy.receiveEnergy(accepted, false);
     }
 

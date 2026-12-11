@@ -144,15 +144,13 @@ public interface ITurtleAccess {
     Container getInventory();
 
     /**
-     * Determine whether this turtle will require fuel when performing actions.
+     * Determine whether this turtle needs energy to move.
      * <p>
-     * This is the server's {@code turtle.need_fuel} option. When it is {@code false}, {@link #consumeEnergy(int)}
-     * succeeds without taking anything, so actions which charge fuel through it (movement, and an addon upgrade's own
-     * actions) are free. The turtle still has a real energy level, though: energy which leaves the turtle (pushed into
-     * a neighbouring block or an equipped item, used to charge a tool) is taken from it in either case, and fails when
-     * the turtle does not hold enough.
+     * This is the server's {@code turtle.need_fuel} option. When it is {@code false}, only movement is free: the turtle
+     * still stores energy and uses it for everything else, and {@link #consumeEnergy(int)} takes it as always. An
+     * upgrade that wants its own action to be free without fuel checks this itself.
      *
-     * @return Whether this turtle needs fuel.
+     * @return Whether this turtle needs energy to move.
      * @see #getEnergyLevel()
      * @see #setEnergyLevel(int)
      */
@@ -187,17 +185,15 @@ public interface ITurtleAccess {
     int getEnergyCapacity();
 
     /**
-     * Charge the turtle fuel for an action it performs. A negative amount consumes nothing.
+     * Take energy from the turtle, for the cost of an action or for energy which leaves it (stored in an item, handed
+     * to a block). A negative amount consumes nothing.
      * <p>
-     * When the turtle does not {@linkplain #isEnergyNeeded() need fuel}, this always succeeds and takes nothing, as in
-     * CC: Tweaked: actions are free then. Use it for the cost of an action, not for energy which leaves the turtle (an
-     * upgrade storing it in an item or handing it to a block). Such energy must have been in the turtle even without
-     * fuel: check {@link #getEnergyLevel()} and lower it with {@link #setEnergyLevel(int)}, as the turtle's own
-     * transfers do.
+     * This takes the energy also when the turtle does not {@linkplain #isEnergyNeeded() need energy to move}, unlike
+     * CC: Tweaked: only movement is free then, and the turtle checks that itself.
      *
-     * @param fuel The amount of fuel to consume.
-     * @return Whether the turtle was able to consume the amount of fuel specified: {@code false} if it needs fuel and
-     * holds less than that, in which case nothing is consumed; always {@code true} if it does not need fuel.
+     * @param fuel The amount of energy to consume.
+     * @return Whether the turtle held that much, which was then taken; {@code false} if it holds less, in which case
+     * nothing is consumed.
      * @throws UnsupportedOperationException When attempting to consume fuel on the client side.
      */
     boolean consumeEnergy(int fuel);
