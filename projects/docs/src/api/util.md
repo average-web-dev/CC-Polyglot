@@ -21,8 +21,9 @@ examples. From that description the program parses its arguments (typed, with `-
 2 for a mistake), and when the program exports it as `command`, the shell completes its arguments with Tab and `man`
 shows its help. Options are switches, text, numbers or integers (with a smallest and a largest value), or one of a
 list of choices; positional arguments may be required, and the last may take the rest of the arguments. An argument
-completes as a file, a directory, a program, a device or by a function of the program's own. The description must be
-a literal: the ROM's build reads it without running the program.
+completes as a file, a directory, a program, a device or by a function of the program's own. The shell reads the
+description by loading the program's module without running it, so the module's top level should only define things.
+In the ROM's own programs the description must be a literal: the build reads it into a manifest.
 
 ## format {#format}
 
