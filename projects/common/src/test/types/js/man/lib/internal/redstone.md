@@ -2,7 +2,7 @@
 
 Generated from the declarations of the native module `internal/redstone`.
 
-- `getSides(): ComputerSide[]`: Returns a table containing the six sides of the computer.
+- `getSides(): ComputerSide[]`: Returns a list containing the six sides of the computer.
 - `setOutput(side: ComputerSide, on: boolean): void`: Turn the redstone signal of a specific side on or off.
 - `getOutput(side: ComputerSide): boolean`: Get the current redstone output of a specific side.
 - `getInput(side: ComputerSide): boolean`: Get the current redstone input of a specific side.

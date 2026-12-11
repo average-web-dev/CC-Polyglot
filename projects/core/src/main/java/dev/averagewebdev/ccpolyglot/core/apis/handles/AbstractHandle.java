@@ -182,7 +182,7 @@ public abstract class AbstractHandle {
      * @cc-r.return string | Uint8Array | null
      * @cc.since 1.80pr1
      * @cc.changed 1.109.0 Binary-mode handles are now consistent with non-binary files, and return an empty string at
-     * the end of the file, rather than {@code nil}.
+     * the end of the file, rather than nothing.
      */
     public @Nullable Object readAll() throws ScriptException {
         checkOpen();

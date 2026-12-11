@@ -128,7 +128,7 @@ public class SystemAPI implements IComputerAPI {
      * the timer fires, a [`timer`] event will be added to the queue with the ID
      * returned from this function as the first parameter.
      * <p>
-     * As with [sleep][`os.sleep`], the time will automatically be rounded up to
+     * As with {@link #doSleep sleep}, the time will automatically be rounded up to
      * the nearest multiple of 0.05 seconds, as it waits for a fixed amount of
      * world ticks.
      *
@@ -231,7 +231,7 @@ public class SystemAPI implements IComputerAPI {
     }
 
     /**
-     * Returns the label of the computer, or {@code nil} if none is set.
+     * Returns the label of the computer, or {@code null} if none is set.
      *
      * @return The label of the computer.
      * @cc.since 1.3
@@ -244,7 +244,7 @@ public class SystemAPI implements IComputerAPI {
     /**
      * Set the label of this computer.
      *
-     * @param label The new label. May be {@code nil} in order to clear it.
+     * @param label The new label. Omit it (or pass {@code null}) to clear it.
      * @cc.since 1.3
      */
     @ScriptFunction
@@ -329,7 +329,6 @@ public class SystemAPI implements IComputerAPI {
      * @param locale The locale of the time. Defaults to {@code ingame} if not specified.
      * @return The hour of the selected locale.
      * @throws ScriptException If an invalid locale is passed.
-     * @cc.tparam [opt] string locale The locale of the time. Defaults to {@code ingame} if not specified.
      * @cc.see system.gameDate The in-game day and time as a {@code Date}, to format with its UTC methods.
      * @cc.usage Print the current in-game time.
      * <pre>{@code
@@ -412,11 +411,10 @@ public class SystemAPI implements IComputerAPI {
      * Other events continue to be processed while sleeping.
      *
      * @param ticks Number of ticks to wait. Clamped to a minimum of 1.
-     * @cc.tparam int ticks Number of game ticks to sleep.
      * @cc.since CC: Polyglot 1.0
      * @cc.usage Sleep for one second (20 ticks).
      * <pre>{@code
-     * os.sleep(20);
+     * system.sleep(20);
      * }</pre>
      * @cc-r.return void
      */

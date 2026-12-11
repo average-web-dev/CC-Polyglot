@@ -70,12 +70,12 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     }
 
     /**
-     * List all items in this inventory. This returns a table, with an entry for each slot.
+     * List all items in this inventory. This returns an object, with an entry for each slot.
      * <p>
-     * Each item in the inventory is represented by a table containing [some basic information][`item_details`]. More
-     * information can be fetched with {@link #getItemDetail}. The table contains the item `name`, the
-     * `count` and an a (potentially nil) hash of the item's `nbt.` This NBT data doesn't contain anything useful, but
-     * allows you to distinguish identical items.
+     * Each item in the inventory is represented by an object containing [some basic information][`item_details`]. More
+     * information can be fetched with {@link #getItemDetail}. The object contains the item `name`, the
+     * `count` and an optional hash of the item's `nbt`. This hash doesn't contain anything useful, but allows you to
+     * distinguish identical-looking items.
      * <p>
      * The returned object is keyed by (1-based) slot number and only has entries for non-empty slots.
      *
@@ -86,10 +86,10 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc.usage Find an adjacent chest and print all items in it.
      *
      * <pre>{@code
-     * local chest = peripheral.find("minecraft:chest")
-     * for slot, item in pairs(chest.list()) do
-     *   print(("%d x %s in slot %d"):format(item.count, item.name, slot))
-     * end
+     * const [chest] = peripheral.find('minecraft:chest');
+     * for (const [slot, item] of Object.entries(chest.list())) {
+     *     console.log(`${item.count} x ${item.name} in slot ${slot}`);
+     * }
      * }</pre>
      * @cc.see item_details
      */
@@ -111,23 +111,22 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      *
      * @param inventory The current inventory.
      * @param slot      The slot to get information about.
-     * @return Information about the item in this slot, or {@code nil} if it is empty.
+     * @return Information about the item in this slot, or {@code null} if it is empty.
      * @throws ScriptException If the slot is out of range.
      * @cc-r.hide inventory
      * @cc-r.return ItemDetail | null
      * @cc.usage Print some information about the first in a chest.
      *
      * <pre>{@code
-     * local chest = peripheral.find("minecraft:chest")
-     * local item = chest.getItemDetail(1)
-     * if not item then print("No item") return end
-     *
-     * print(("%s (%s)"):format(item.displayName, item.name))
-     * print(("Count: %d/%d"):format(item.count, item.maxCount))
-     *
-     * if item.damage then
-     *   print(("Damage: %d/%d"):format(item.damage, item.maxDamage))
-     * end
+     * const [chest] = peripheral.find('minecraft:chest');
+     * const item = chest.getItemDetail(1);
+     * if (!item) {
+     *     console.log('No item');
+     * } else {
+     *     console.log(`${item.displayName} (${item.name})`);
+     *     console.log(`Count: ${item.count}/${item.maxCount}`);
+     *     if (item.damage !== undefined) console.log(`Damage: ${item.damage}/${item.maxDamage}`);
+     * }
      * }</pre>
      * @cc.see item_details
      */
@@ -154,12 +153,10 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @cc-r.hide inventory
      * @cc.usage Count the maximum number of items an adjacent chest can hold.
      * <pre>{@code
-     * local chest = peripheral.find("minecraft:chest")
-     * local total = 0
-     * for i = 1, chest.size() do
-     *   total = total + chest.getItemLimit(i)
-     * end
-     * print(total)
+     * const [chest] = peripheral.find('minecraft:chest');
+     * let total = 0;
+     * for (let slot = 1; slot <= chest.size(); slot++) total += chest.getItemLimit(slot);
+     * console.log(total);
      * }</pre>
      * @cc.since 1.96.0
      */
@@ -173,27 +170,22 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     /**
      * Push items from one inventory to another connected one.
      * <p>
-     * This allows you to push an item in an inventory to another inventory <em>on the same wired network</em>. Both
-     * inventories must be attached to wired modems which are connected via a cable.
+     * The other inventory is any device attached to the computer: next to it, or behind a wired modem.
      *
      * @param from     Inventory to move items from.
      * @param computer The current computer.
-     * @param toName   The name of the peripheral/inventory to push to. This is the string given to [`peripheral.wrap`],
-     *                 and displayed by the wired modem.
+     * @param toName   The id of the inventory to push to (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param fromSlot The slot in the current inventory to move items to.
      * @param limit    The maximum number of items to move. Defaults to the current stack limit.
      * @param toSlot   The slot in the target inventory to move to. If not given, the item will be inserted into any slot.
      * @return The number of transferred items.
      * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't an inventory.
      * @throws ScriptException If either source or destination slot is out of range.
-     * @cc.see peripheral.getName Allows you to get the name of a [wrapped][`peripheral.wrap`] peripheral.
-     * @cc.usage Wrap two chests, and push an item from one to another.
+     * @cc.usage Find two chests, and push the items of the first slot from one to the other.
      * @cc-r.hide from
      * <pre>{@code
-     * local chest_a = peripheral.wrap("minecraft:chest_0")
-     * local chest_b = peripheral.wrap("minecraft:chest_1")
-     *
-     * chest_a.pushItems(peripheral.getName(chest_b), 1)
+     * const [chestA, chestB] = peripheral.find('minecraft:chest');
+     * chestA.pushItems(chestB.id, 1);
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
@@ -214,27 +206,22 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     /**
      * Pull items from a connected inventory into this one.
      * <p>
-     * This allows you to transfer items between inventories <em>on the same wired network</em>. Both this and the source
-     * inventory must be attached to wired modems which are connected via a cable.
+     * The other inventory is any device attached to the computer: next to it, or behind a wired modem.
      *
      * @param to       Inventory to move items to.
      * @param computer The current computer.
-     * @param fromName The name of the peripheral/inventory to pull from. This is the string given to [`peripheral.wrap`],
-     *                 and displayed by the wired modem.
+     * @param fromName The id of the inventory to pull from (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param fromSlot The slot in the source inventory to move items from.
      * @param limit    The maximum number of items to move. Defaults to the current stack limit.
      * @param toSlot   The slot in current inventory to move to. If not given, the item will be inserted into any slot.
      * @return The number of transferred items.
      * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't an inventory.
      * @throws ScriptException If either source or destination slot is out of range.
-     * @cc.see peripheral.getName Allows you to get the name of a [wrapped][`peripheral.wrap`] peripheral.
-     * @cc.usage Wrap two chests, and push an item from one to another.
+     * @cc.usage Find two chests, and pull the items of the first slot of one into the other.
      * @cc-r.hide to
      * <pre>{@code
-     * local chest_a = peripheral.wrap("minecraft:chest_0")
-     * local chest_b = peripheral.wrap("minecraft:chest_1")
-     *
-     * chest_a.pullItems(peripheral.getName(chest_b), 1)
+     * const [chestA, chestB] = peripheral.find('minecraft:chest');
+     * chestA.pullItems(chestB.id, 1);
      * }</pre>
      */
     @ScriptFunction(mainThread = true)

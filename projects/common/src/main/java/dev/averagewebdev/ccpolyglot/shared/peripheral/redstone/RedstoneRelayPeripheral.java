@@ -29,11 +29,8 @@ import org.jspecify.annotations.Nullable;
  * @cc.usage Toggle the redstone signal above the computer every 0.5 seconds.
  *
  * <pre>{@code
- * local relay = peripheral.find("redstone_relay")
- * while true do
- *   relay.setOutput("top", not relay.getOutput("top"))
- *   sleep(0.5)
- * end
+ * const [relay] = peripheral.find('redstone_relay');
+ * setInterval(() => relay.setOutput('top', !relay.getOutput('top')), 500);
  * }</pre>
  * @cc.module redstone_relay
  * @cc.since 1.114.0

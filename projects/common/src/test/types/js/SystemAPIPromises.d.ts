@@ -18,9 +18,9 @@ interface SystemAPIPromises {
     getComputerID(): Promise<number>;
     /** Returns the ID of the computer. */
     computerID(): Promise<number>;
-    /** Returns the label of the computer, or nil if none is set. */
+    /** Returns the label of the computer, or null if none is set. */
     getComputerLabel(): Promise<string | null>;
-    /** Returns the label of the computer, or nil if none is set. */
+    /** Returns the label of the computer, or null if none is set. */
     computerLabel(): Promise<string | null>;
     /** Set the label of this computer. */
     setComputerLabel(label?: string): Promise<void>;
