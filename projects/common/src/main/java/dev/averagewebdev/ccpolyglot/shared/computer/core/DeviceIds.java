@@ -153,23 +153,33 @@ public final class DeviceIds {
     }
 
     /**
-     * The id of a turtle or pocket upgrade, kept in its upgrade data.
+     * The id of a turtle or pocket upgrade, kept in its upgrade data. A stored id is kept while it names one of the
+     * device's types, so an equipped item keeps the {@code turtle_equipment_<n>} it had before its type became the
+     * item's id.
      *
      * @param data   The upgrade data.
-     * @param type   The device's type.
+     * @param device The device.
      * @param update Stores new upgrade data (with the id) on the turtle or pocket computer.
      * @return The device's id.
      */
-    public synchronized String upgradeId(DataComponentPatch data, String type, Consumer<DataComponentPatch> update) {
+    public synchronized String upgradeId(DataComponentPatch data, IPeripheral device, Consumer<DataComponentPatch> update) {
         var stored = data.get(ModRegistry.DataComponents.DEVICE_ID.get());
         var existing = stored == null ? null : stored.orElse(null);
-        if (existing != null && existing.id().startsWith(type + "_")) return remember(existing);
+        if (existing != null && namesType(existing.id(), device)) return remember(existing);
 
-        var device = Stored.create(newId(type));
+        var created = Stored.create(newId(device.getType()));
         var map = PatchedDataComponentMap.fromPatch(DataComponentMap.EMPTY, data);
-        map.set(ModRegistry.DataComponents.DEVICE_ID.get(), device);
+        map.set(ModRegistry.DataComponents.DEVICE_ID.get(), created);
         update.accept(map.asPatch());
-        return remember(device);
+        return remember(created);
+    }
+
+    static boolean namesType(String id, IPeripheral device) {
+        if (id.startsWith(device.getType() + "_")) return true;
+        for (var type : device.getAdditionalTypes()) {
+            if (id.startsWith(type + "_")) return true;
+        }
+        return false;
     }
 
     /**

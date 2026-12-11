@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
@@ -46,9 +47,11 @@ public final class EquipmentTankExtras {
     private static final String NOT_FUEL = TurtleErrorCodes.NOT_FUEL;
 
     private final EquippedItem item;
+    private final TurtleEquipmentCarrier carrier;
 
-    EquipmentTankExtras(EquippedItem item) {
+    EquipmentTankExtras(EquippedItem item, TurtleEquipmentCarrier carrier) {
         this.item = item;
+        this.carrier = carrier;
     }
 
     /**
@@ -61,7 +64,7 @@ public final class EquipmentTankExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pump(Optional<Integer> limit) throws ScriptException {
-        return pump(item.turtle().getDirection(), limit);
+        return pump(carrier.turtle().getDirection(), limit);
     }
 
     /**
@@ -102,7 +105,7 @@ public final class EquipmentTankExtras {
      */
     @ScriptFunction(mainThread = true)
     public int pour(Optional<Integer> limit) throws ScriptException {
-        return pour(item.turtle().getDirection(), limit);
+        return pour(carrier.turtle().getDirection(), limit);
     }
 
     /**
@@ -192,14 +195,14 @@ public final class EquipmentTankExtras {
         }
         if (energyPerBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
 
-        var space = item.turtle().getEnergyCapacity() - item.turtle().getEnergyLevel();
+        var space = carrier.turtle().getEnergyCapacity() - carrier.turtle().getEnergyLevel();
         if (space <= 0) return 0;
 
         var wanted = Math.min(max, (long) Math.ceil(space * (double) FluidContainer.BUCKET / energyPerBucket));
         var burnt = tank.extract(contents.fluid(), wanted, false);
         if (burnt.isEmpty()) return 0;
 
-        item.turtle().addEnergy((int) Math.min(Integer.MAX_VALUE, burnt.amount() * energyPerBucket / FluidContainer.BUCKET));
+        carrier.turtle().addEnergy((int) Math.min(Integer.MAX_VALUE, burnt.amount() * energyPerBucket / FluidContainer.BUCKET));
         return (int) burnt.amount();
     }
 
@@ -214,9 +217,9 @@ public final class EquipmentTankExtras {
         var max = limit(limit);
         if (max == 0) return 0;
 
-        var level = (ServerLevel) item.turtle().getLevel();
-        var pos = item.turtle().getPosition().relative(direction);
-        var player = TurtlePlayer.getWithPosition(item.turtle(), item.turtle().getPosition(), direction);
+        var level = (ServerLevel) carrier.turtle().getLevel();
+        var pos = carrier.turtle().getPosition().relative(direction);
+        var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pump from protected block", PROTECTED);
 
         var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
@@ -244,9 +247,9 @@ public final class EquipmentTankExtras {
         var max = limit(limit);
         if (contents.isEmpty() || max == 0) return 0;
 
-        var level = (ServerLevel) item.turtle().getLevel();
-        var pos = item.turtle().getPosition().relative(direction);
-        var player = TurtlePlayer.getWithPosition(item.turtle(), item.turtle().getPosition(), direction);
+        var level = (ServerLevel) carrier.turtle().getLevel();
+        var pos = carrier.turtle().getPosition().relative(direction);
+        var player = TurtlePlayer.getWithPosition(carrier.turtle(), carrier.turtle().getPosition(), direction);
         if (player.isBlockProtected(level, pos)) throw error("Cannot pour into protected block", PROTECTED);
 
         var storage = PlatformHelper.get().getFluidContainer(level, pos, direction.getOpposite());
@@ -282,8 +285,8 @@ public final class EquipmentTankExtras {
      * Run an action on one item of a turtle slot as a fluid container, then put what it became back.
      */
     private int withItem(Optional<Integer> slotArg, ItemAction action) throws ScriptException {
-        var inventory = item.turtle().getInventory();
-        var slot = slotArg.orElse(item.turtle().getSelectedSlot());
+        var inventory = carrier.turtle().getInventory();
+        var slot = slotArg.orElse(carrier.turtle().getSelectedSlot());
         if (slot < 0 || slot >= inventory.getContainerSize()) {
             throw ArgumentError.indexRange(ArgumentError.Position.of(0, "slot"), 0, inventory.getContainerSize() - 1);
         }
@@ -315,7 +318,7 @@ public final class EquipmentTankExtras {
             inventory.setItem(slot, reference.get());
         } else {
             inventory.setItem(slot, rest);
-            TurtleUtil.storeItemOrDrop(item.turtle(), reference.get());
+            TurtleUtil.storeItemOrDrop(carrier.turtle(), reference.get());
         }
         inventory.setChanged();
         return moved;

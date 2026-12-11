@@ -50,11 +50,12 @@ Two readings at different places, with `gps`, give the target's position.
 ## Items equipped on a turtle
 
 An item that holds items, fluids or energy (a shulker box, a fluid tank, another mod's battery or tank item) can be
-equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a `turtle_equipment` device whose other
-types say what it holds: `inventory`, `fluid_storage`, `energy_storage`. It has those types' methods, which move things
+equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a device whose type is the item's id
+(`minecraft:shulker_box`, `cc_polyglot:tank`; its id is named after it, `cc_polyglot:tank_0`, an older one stays) and
+whose other types are `turtle_equipment` and what it holds: `inventory`, `fluid_storage`, `energy_storage`. It has those types' methods, which move things
 between the item and other devices (`pushItems`, `pullFluid`, `pushEnergy`, … with a device's id), plus methods for
 the turtle itself. "Push" always moves out of the equipped item, "pull" into it. The transfers go from the equipped
-item only: a block's device cannot name it yet (a chest's `pushItems('turtle_equipment_0')` fails, the box's
+item only: a block's device cannot name it yet (a chest's `pushItems('minecraft:shulker_box_0')` fails, the box's
 `pullItems('chest_0', …)` works).
 
 The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something can be

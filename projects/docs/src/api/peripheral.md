@@ -25,7 +25,8 @@ side it is on.
 A device has a primary type and may have more: a chest is an `inventory`, a tank of another mod may be a
 `fluid_storage` and an `energy_storage`. Blocks of any mod that hold items, fluids or energy have the storage types on
 NeoForge and Fabric alike. A computer holds nothing itself: storages move things between each other, naming the other
-device by its id. Items equipped on a turtle are a `turtle_equipment`, a compass a `compass`.
+device by its id. An item equipped on a turtle has the item's id as its type (`cc_polyglot:tank`) and is also a `turtle_equipment`; a
+compass is a `compass`.
 
 ## list {#list}
 

@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 
 import java.util.Optional;
@@ -18,9 +19,11 @@ import java.util.Optional;
  */
 public final class EquipmentEnergyExtras {
     private final EquippedItem item;
+    private final TurtleEquipmentCarrier carrier;
 
-    EquipmentEnergyExtras(EquippedItem item) {
+    EquipmentEnergyExtras(EquippedItem item, TurtleEquipmentCarrier carrier) {
         this.item = item;
+        this.carrier = carrier;
     }
 
     /**
@@ -33,7 +36,7 @@ public final class EquipmentEnergyExtras {
     @ScriptFunction(mainThread = true)
     public int pushEnergyToTurtle(Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
-        var turtle = item.turtle();
+        var turtle = carrier.turtle();
         var space = turtle.getEnergyCapacity() - turtle.getEnergyLevel();
         if (space <= 0) return 0;
 
@@ -52,7 +55,7 @@ public final class EquipmentEnergyExtras {
     @ScriptFunction(mainThread = true)
     public int pullEnergyFromTurtle(Optional<Integer> limit) throws ScriptException {
         var max = checkLimit(limit);
-        var turtle = item.turtle();
+        var turtle = carrier.turtle();
         var available = Math.min(max, turtle.getEnergyLevel());
         if (available <= 0) return 0;
 

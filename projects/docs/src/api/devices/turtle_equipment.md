@@ -12,8 +12,10 @@ SPDX-License-Identifier: MPL-2.0
 # turtle_equipment
 
 An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
-equipped on a turtle. Its other types say what it holds (`inventory`, `fluid_storage`, `energy_storage`); it has their
-functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
+equipped on a turtle. Its primary type is the item's id (`minecraft:shulker_box`, `cc_polyglot:tank`), and so is its
+device id (`cc_polyglot:tank_0`, `/dev/tank0`; an id from before stays, `turtle_equipment_0`). Its other types are
+`turtle_equipment` (find them all with `peripheral.find('turtle_equipment')`) and what it holds (`inventory`,
+`fluid_storage`, `energy_storage`); it has their functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
 moves out of the equipped item, pulling into it. Transfers start from the equipped item only: another device cannot
 name it yet.
 

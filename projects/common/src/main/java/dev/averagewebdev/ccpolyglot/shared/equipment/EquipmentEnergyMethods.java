@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
+package dev.averagewebdev.ccpolyglot.shared.equipment;
 
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
@@ -14,7 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import java.util.Optional;
 
 /**
- * The {@code energy_storage} methods of an item equipped on a turtle.
+ * The {@code energy_storage} methods of an equipped item ({@link EquippedItem}), on any carrier.
  */
 public final class EquipmentEnergyMethods extends AbstractEnergyMethods<EquippedItem> {
     @Override

@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.computer.core;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.util.IDAssigner;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -115,5 +118,33 @@ public class DeviceIdsTest {
         var id = ids.transientId(DeviceIds.computerKey(1, "left"), "modem");
         assertEquals(id, ids.transientId(DeviceIds.computerKey(1, "left"), "modem"));
         assertNotEquals(id, ids.transientId(DeviceIds.computerKey(1, "right"), "modem"));
+    }
+
+    @Test
+    public void anUpgradeKeepsAnIdNamingAnyOfItsTypes() {
+        var device = device("cc_polyglot:tank", "turtle_equipment", "fluid_storage");
+        assertTrue(DeviceIds.namesType("cc_polyglot:tank_0", device), "An id after the main type");
+        assertTrue(DeviceIds.namesType("turtle_equipment_3", device), "The id of an older version stays");
+        assertFalse(DeviceIds.namesType("modem_0", device), "Another device's id is replaced");
+        assertFalse(DeviceIds.namesType("cc_polyglot:tank0", device));
+    }
+
+    private static IPeripheral device(String type, String... additionalTypes) {
+        return new IPeripheral() {
+            @Override
+            public String getType() {
+                return type;
+            }
+
+            @Override
+            public Set<String> getAdditionalTypes() {
+                return Set.of(additionalTypes);
+            }
+
+            @Override
+            public boolean equals(@Nullable IPeripheral other) {
+                return other == this;
+            }
+        };
     }
 }
