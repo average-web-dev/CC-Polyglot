@@ -70,4 +70,24 @@ class StdioLuaLibraryTest {
     void fs() {
         run("fs.lua");
     }
+
+    @Test
+    void events() {
+        run("events.lua");
+    }
+
+    @Test
+    void timers() {
+        run("timers.lua");
+    }
+
+    @Test
+    void process() {
+        run("process.lua");
+    }
+
+    @Test
+    void console() {
+        run("console.lua");
+    }
 }

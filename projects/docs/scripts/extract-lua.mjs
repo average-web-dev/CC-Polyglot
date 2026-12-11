@@ -206,11 +206,13 @@ for (const [id, module] of [...modules].sort(([a], [b]) => a.localeCompare(b))) 
     if (id.startsWith('internal/')) continue;
     const members = {};
     classMembers(module.table, members, id);
-    // The classes a module declares under its name (`async.Task`) are members `<Class>.<member>`.
-    for (const [name] of classes) {
+    // The classes a module declares under its name (`async.Task`) are members `<Class>.<member>`; one with a
+    // constructor `new` is a class, as in the TS model.
+    for (const [name, entry] of classes) {
         if (!name.startsWith(`${id}.`)) continue;
         const short = name.slice(id.length + 1);
-        addForm(members, short, { name: short, kind: 'object', module: id });
+        const kind = entry.methods.some((method) => method.name === 'new' && !method.method) ? 'class' : 'object';
+        addForm(members, short, { name: short, kind, module: id });
         classMembers(name, members, id, `${short}.`);
     }
     addTypes(members, id);
