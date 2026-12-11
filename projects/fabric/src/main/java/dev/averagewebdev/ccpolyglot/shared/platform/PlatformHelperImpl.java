@@ -16,6 +16,8 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
@@ -44,6 +46,8 @@ import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -217,6 +221,17 @@ public class PlatformHelperImpl implements PlatformHelper {
         var stackStorage = new ItemReferenceStorage(item);
         var storage = FluidStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
         return storage == null ? null : new FabricFluidContainer(storage);
+    }
+
+    /**
+     * The fluid storage of an item, which stores what a transaction made of the item on its final commit.
+     *
+     * @param item The item.
+     * @return The item's fluid storage, or {@code null} if it holds no fluids.
+     */
+    public static @Nullable Storage<FluidVariant> itemFluidStorage(ItemReference item) {
+        var stackStorage = new ItemReferenceStorage(item);
+        return FluidStorage.ITEM.find(stackStorage.stack, ContainerItemContext.ofSingleSlot(stackStorage));
     }
 
     @Override
@@ -401,6 +416,11 @@ public class PlatformHelperImpl implements PlatformHelper {
     public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
         var storage = FluidStorage.SIDED.find(level, pos, side);
         return storage != null && FluidStorageUtil.interactWithFluidStorage(storage, player, hand);
+    }
+
+    @Override
+    public boolean interactWithTurtleTanks(Player player, InteractionHand hand, TurtleAccessInternal turtle) {
+        return FluidStorageUtil.interactWithFluidStorage(new TurtleFluidStorage(turtle, null, true), player, hand);
     }
 
     @Override

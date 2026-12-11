@@ -1,0 +1,21 @@
+---@meta
+
+---@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
+---@field type "turtle_equipment"
+
+---The device types (`peripheral.find("monitor")`): type → the class of its methods.
+---@class PeripheralTypeMap
+---@field command CommandBlockPeripheral
+---@field compass CompassPeripheral
+---@field computer ComputerPeripheral
+---@field drive DiskDrivePeripheral
+---@field energy_storage AbstractEnergyMethods
+---@field fluid_storage AbstractFluidMethods
+---@field inventory AbstractInventoryMethods
+---@field modem ModemPeripheral
+---@field monitor MonitorPeripheral
+---@field printer PrinterPeripheral
+---@field redstone_relay RedstoneRelayPeripheral
+---@field speaker SpeakerPeripheral
+---@field turtle_equipment TurtleEquipmentDevice
+---@field workbench CraftingTablePeripheral

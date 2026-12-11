@@ -35,18 +35,30 @@ public final class Config {
     public static long monitorBandwidth = 1_000_000;
 
     public static boolean turtlesNeedFuel = true;
-    // Turtle power is measured in Forge Energy (FE); these are the FE storage capacities.
-    public static int turtleEnergieLimit = 1_200_000;
-    public static int advancedTurtleEnergieLimit = 6_000_000;
-    // FE drained per movement, and the FE produced per tick of an item's burn time when refuelling
-    // (FE = burnTime * factor). Independent: coal (1600 burn) -> 1600 * 30 = 48,000 FE, which at
-    // 600 FE/move buys 80 moves.
-    public static int turtleEnergyPerMovement = 600;
-    public static int turtleFuelToEnergyFactor = 30;
-    // Server caps (FE/t) on a turtle's passive charge and discharge, regardless of the per-side rate a script
-    // requests. Default unlimited; lower to throttle how fast turtles draw from / feed energy networks.
-    public static int turtleMaxChargeRate = Integer.MAX_VALUE;
-    public static int turtleMaxDischargeRate = Integer.MAX_VALUE;
+    // Turtle power is measured in Forge Energy (FE). The defaults (#118) put a turtle next to other mods' machines: the
+    // normal turtle holds an AE2 energy cell (400,000 FE), the advanced one a Flux Storage or Create C&A accumulator
+    // (2,000,000 FE). A move costs 20 FE, so the turtles keep CC: Tweaked's 20,000 / 100,000 moves.
+    public static int turtleEnergieLimit = 400_000;
+    public static int advancedTurtleEnergieLimit = 2_000_000;
+    public static int turtleEnergyPerMovement = 20;
+    // Burning fuel in the turtle is the emergency generator for the road: a third of what a generator makes of it
+    // (Thermal's Stirling Dynamo: 24,000 FE per coal), so coal (1600 burn ticks * 5) gives 8,000 FE = 400 moves.
+    public static int turtleFuelToEnergyFactor = 5;
+    // Server caps (FE/t) on a turtle's passive charge and discharge and on each absorbEnergy / transferEnergy call:
+    // 1,000 FE/t, a Thermal energy cell's or a small Create C&A connector's rate, fills a normal turtle in 20 s and
+    // an advanced one in 100 s.
+    public static int turtleMaxChargeRate = 1_000;
+    public static int turtleMaxDischargeRate = 1_000;
+    // The per-side rates a new turtle starts with (scripts change them with setChargeRate / setDischargeRate):
+    // charging as fast as the cap allows, discharging off.
+    public static int turtleDefaultChargeRate = Integer.MAX_VALUE;
+    public static int turtleDefaultDischargeRate = 0;
+    // Fluids (mB/t) between an equipped tank and the blocks around the turtle: caps, and the per-side rates a tank
+    // starts with when it is equipped (taking in as fast as the cap allows, giving out nothing).
+    public static int turtleMaxFluidFillRate = 1_000;
+    public static int turtleMaxFluidDrainRate = 1_000;
+    public static int turtleDefaultFluidFillRate = Integer.MAX_VALUE;
+    public static int turtleDefaultFluidDrainRate = 0;
     public static boolean turtlesCanPush = true;
     // Default for tool upgrades whose definition does not set consumeDurability itself.
     public static TurtleToolDurability turtleToolDurability = TurtleToolDurability.WHEN_ENCHANTED;

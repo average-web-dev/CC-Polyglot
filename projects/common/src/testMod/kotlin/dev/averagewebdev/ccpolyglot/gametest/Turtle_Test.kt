@@ -1169,7 +1169,7 @@ class Turtle_Test {
             val turtle = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.TURTLE_NORMAL.get())
             assertEquals(1, turtle.computerID)
             assertEquals("turtle_test.move_preserves_state", turtle.label)
-            assertEquals(79 * Config.turtleEnergyPerMovement, turtle.access.energyLevel)
+            assertEquals(48000 - Config.turtleEnergyPerMovement, turtle.access.energyLevel, "One move from the 48,000 FE it started with")
 
             helper.assertEntityNotPresent(EntityType.ITEM)
         }
@@ -1480,6 +1480,58 @@ class Turtle_Test {
     }
 
     /**
+     * Tanks equipped on a turtle are reached from outside (`turtle_test.tank_fluid_exchange.ts` sets the rates): blocks
+     * fill and drain them through the turtle's sides, each tank at its own rate per side, and a bucket fills and empties
+     * them without rates. The rates go back to the defaults when a tank is equipped again.
+     *
+     * @see [#120](https://github.com/average-web-dev/CC-Polyglot/issues/120)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Tank_fluid_exchange(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        fun turtle() = helper.turtleAt(turtlePos) as TurtleAccessInternal
+        fun side(dir: Direction) = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(turtlePos), dir)!!
+        fun water(side: TurtleSide) = TankContents.get(turtle().getUpgradeHandle(side)!!.item).amount()
+
+        thenComputerOk()
+        thenExecute {
+            assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TANK.get()).contents, "The tank in front after absorbing and transferring")
+            assertEquals(700, water(TurtleSide.LEFT))
+
+            assertEquals(250L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "Drained at the left tank's top rate")
+            assertEquals(0L, side(Direction.NORTH).extract(Fluids.WATER, 1000, false).amount(), "The front drains nothing")
+            assertEquals(450, water(TurtleSide.LEFT))
+
+            assertEquals(1000L, side(Direction.NORTH).insert(Fluids.WATER, 5000, false), "Filled at the maximum rate, not into the closed right tank")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(0, water(TurtleSide.RIGHT))
+
+            assertEquals(400L, side(Direction.DOWN).insert(Fluids.WATER, 400, false), "The left tank's bottom is closed")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(400, water(TurtleSide.RIGHT))
+
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            fun useBucket(bucket: ItemStack) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, bucket)
+                val pos = helper.absolutePos(turtlePos)
+                helper.getBlockState(turtlePos).useItemOn(bucket, helper.level, player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))
+            }
+            useBucket(ItemStack(Items.BUCKET))
+            assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
+            assertEquals(450, water(TurtleSide.LEFT))
+            useBucket(ItemStack(Items.WATER_BUCKET))
+            assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
+            assertEquals(1450, water(TurtleSide.LEFT))
+
+            val left = turtle().getUpgradeWithData(TurtleSide.LEFT)
+            turtle().setUpgrade(TurtleSide.LEFT, null)
+            turtle().setUpgrade(TurtleSide.LEFT, left)
+            assertEquals(0, turtle().getFluidDrainRate(TurtleSide.LEFT, ComputerSide.TOP), "The rates are reset when equipped again")
+            assertEquals(0L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "The top drains nothing again")
+        }
+    }
+
+    /**
      * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`): it is charged from the
      * turtle, charges it back with `refuel --battery` and keeps its charge when it is unequipped and equipped again
      * (`turtle_test.battery_refuel.ts`).
@@ -1511,6 +1563,9 @@ class Turtle_Test {
         val advanced = ItemStack(ModRegistry.Items.TURTLE_ADVANCED.get())
         advanced.set(ModRegistry.DataComponents.FUEL.get(), 0)
         assertEquals(listOf(0, Config.advancedTurtleEnergieLimit), energyLine(advanced)?.args?.toList(), "Energy of an advanced turtle")
+
+        normal.set(ModRegistry.DataComponents.FUEL.get(), Config.turtleEnergieLimit + 1000)
+        assertEquals(listOf(Config.turtleEnergieLimit, Config.turtleEnergieLimit), energyLine(normal)?.args?.toList(), "Capped to the capacity")
     }
 
     /**
@@ -1812,6 +1867,23 @@ class Turtle_Test {
     }
 
     /**
+     * A new turtle starts with the server's default charge and discharge rates on every side. In a batch of its own,
+     * as the options apply to every turtle placed meanwhile.
+     */
+    @GameTest(template = "default", batch = "turtle_energy_default_rates")
+    fun Energy_default_rates(helper: GameTestHelper) = helper.immediate {
+        helper.overrideConfig(Config::turtleDefaultChargeRate, 0)
+        helper.overrideConfig(Config::turtleDefaultDischargeRate, 300)
+        val pos = BlockPos(1, 1, 1)
+        helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
+        val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+        for (side in ComputerSide.entries) {
+            assertEquals(0, turtle.getChargeRate(side), "Charge rate on $side")
+            assertEquals(300, turtle.getDischargeRate(side), "Discharge rate on $side")
+        }
+    }
+
+    /**
      * `turtle.transferEnergy` is capped by [Config.turtleMaxDischargeRate].
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
@@ -1858,8 +1930,9 @@ class Turtle_Test {
     }
 
     /**
-     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, and what
-     * leaves a turtle is taken from its energy, so a turtle is no source of free energy. In a batch of its own, as the
+     * When turtles don't need fuel, only moving is free: they still exchange energy with their neighbours, what
+     * leaves a turtle is taken from its energy, so a turtle is no source of free energy, and consumeEnergy charges as
+     * always. In a batch of its own, as the
      * option applies to every turtle.
      *
      * @see [average-web-dev/CC-Polyglot#21](https://github.com/average-web-dev/CC-Polyglot/issues/21)
@@ -1885,6 +1958,19 @@ class Turtle_Test {
         thenOnComputer {
             turtle.up().awaitValue().assertResult(true, message = "Turtle moved up")
             assertEquals(950, turtle.energy, "Moving is free")
+        }
+        thenExecute {
+            // What an addon upgrade charges through consumeEnergy is paid; only moving is free.
+            val turtle = helper.getBlockEntity(BlockPos(2, 3, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            assertTrue(turtle.consumeEnergy(200), "consumeEnergy takes energy")
+            assertEquals(750, turtle.energyLevel)
+            assertFalse(turtle.consumeEnergy(1000), "Not more than the turtle holds")
+            assertEquals(750, turtle.energyLevel, "Nothing taken")
+            turtle.energyLevel = 0
+        }
+        thenOnComputer {
+            turtle.down().awaitValue().assertResult(true, message = "Turtle moved down without any energy")
+            assertEquals(0, turtle.energy)
         }
     }
 

@@ -195,7 +195,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var wanted = Math.min(Math.min(energy.getMaxEnergyStored(), limit) - energy.getEnergyStored(), turtle.getEnergyLevel());
         if (wanted <= 0) return;
         var accepted = energy.receiveEnergy((int) wanted, true);
-        if (accepted <= 0 || !TurtleUtil.withdrawEnergy(turtle, accepted)) return;
+        if (accepted <= 0 || !turtle.consumeEnergy(accepted)) return;
 
         var received = energy.receiveEnergy(accepted, false);
         if (received < accepted) turtle.addEnergy(accepted - received);

@@ -19,6 +19,8 @@ import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.EnergyMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
@@ -358,6 +360,11 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
         return FluidUtil.interactWithFluidHandler(player, hand, level, pos, side);
+    }
+
+    @Override
+    public boolean interactWithTurtleTanks(Player player, InteractionHand hand, TurtleAccessInternal turtle) {
+        return FluidUtil.interactWithFluidHandler(player, hand, new TurtleFluidHandler(turtle, null, true));
     }
 
     @Override

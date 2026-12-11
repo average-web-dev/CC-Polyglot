@@ -28,6 +28,29 @@ is checked in at `projects/common/src/test/types/js`: `:common:checkTsTypes` (pa
 fails on any difference; accept an intended one with `:common:updateTsTypes` and commit it (when two branches
 change the API, whoever merges second regenerates it).
 
+## The Lua backend (20.L)
+
+The same doclet with `-language lua` (`:common:generateLuaTypes`, `dev.averagewebdev.ccpolyglot.lang.lua.types.LuaBackend`)
+renders the model as LuaLS stubs (`---@meta`) into `common/build/types/lua`, checked in at
+`projects/common/src/test/types/lua` (`:common:checkLuaTypes` / `:common:updateLuaTypes`, as for TS):
+- a module loaded by id is `<id>.lua` (`---@meta internal/fs`, so LuaLS resolves `require`), its functions called
+  with `.`; an object, a peripheral, a record and an enum is `<Name>.lua`, the methods of an object and of a
+  peripheral called with `:` (Q27); records are `---@class` with `---@field`s, enums `---@alias`es;
+- `devices.lua`: the class `PeripheralTypeMap`, the counterpart of the hand-written TS one, from the device ids (a
+  peripheral's id, a set of generic methods' id; `turtle_equipment.inventory` & co., and further sets as
+  `turtle_equipment.fluid_storage.exchange`, compose `TurtleEquipmentDevice`);
+- `events.lua`: the alias `NativeEvent`, each event with its summary and arguments;
+- Java overloads are definitions of their own (LuaLS takes them as overloads in a `---@meta` file), `@Skippable`
+  combinations `---@overload`s, an `Outcome` result two results (the value, then the reason or `nil`).
+- A name that is a Lua keyword fails `generateLuaTypes` (`pipe:end()` would not parse): a function gets a Lua name
+  with `@ScriptFunction(names = @ScriptName(language = "lua", value = "close"))` (`PipeHandle.end` is `close` in
+  Lua), a record component another name.
+
+The `@cc-r.*` types are TypeScript: the backend translates them where they have a Lua meaning (primitives,
+literals, lists, `Record`s, binary data, the model's names) and writes `any` otherwise; it never fails, the TS
+backend already refuses what cannot be typed. The hand-written stubs of the Lua ROM modules are in
+`projects/core/src/lua/types/`. Positions and indices (+1 in Lua, `@Index`) are not marked yet.
+
 ## Overrides of the TypeScript backend
 
 The `@cc-r.*` tags are **overrides of the TypeScript backend** (carried in the model as `Doc.overrides`, read only by

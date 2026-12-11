@@ -1,0 +1,11 @@
+---@meta
+
+---The options-object form of request's arguments.
+---@class HttpRequestOptions
+---@field url string The URL to request.
+---@field body? string The request body: a string (sent as UTF-8) or binary data (sent as it is). Its presence makes the default method POST.
+---@field headers? table<string, string> Additional request headers.
+---@field binary? boolean Whether to read the response in binary mode.
+---@field method? string The HTTP method, e.g. "PUT". Defaults to GET, or POST with a body.
+---@field redirect? boolean Whether to follow redirects (default true).
+---@field timeout? number The request timeout, in seconds.

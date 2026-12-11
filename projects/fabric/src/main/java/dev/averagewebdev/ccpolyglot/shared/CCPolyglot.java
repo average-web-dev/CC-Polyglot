@@ -24,6 +24,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryM
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import team.reborn.energy.api.EnergyStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -98,6 +99,10 @@ public class CCPolyglot {
         for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED)) {
             EnergyStorage.SIDED.registerForBlockEntity(
                 (be, dir) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), dir), turtle.get()
+            );
+            // The equipped tanks, gated per tank by the rates set through their turtle_equipment devices.
+            FluidStorage.SIDED.registerForBlockEntity(
+                (be, dir) -> new TurtleFluidStorage((TurtleAccessInternal) be.getAccess(), dir, false), turtle.get()
             );
         }
 

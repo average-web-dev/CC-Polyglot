@@ -31,7 +31,6 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
@@ -75,6 +74,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_RIGHT_UPGRADE = "RightUpgrade";
     private static final String NBT_CHARGE_RATES = "ChargeRates";
     private static final String NBT_DISCHARGE_RATES = "DischargeRates";
+    private static final String NBT_FLUID_FILL_RATES = "FluidFillRates";
+    private static final String NBT_FLUID_DRAIN_RATES = "FluidDrainRates";
 
     private static final String NBT_SLOT = "Slot";
 
@@ -99,8 +100,11 @@ public class TurtleBrain implements TurtleAccessInternal {
     private int fuelLevel = 0;
     // Per-(turtle-relative-)side Forge Energy I/O rates in FE/t; 0 disables that direction on that side.
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
-    private final int[] chargeRate = newRates(Integer.MAX_VALUE);
-    private final int[] dischargeRate = newRates(0);
+    private final int[] chargeRate = newRates(Config.turtleDefaultChargeRate);
+    private final int[] dischargeRate = newRates(Config.turtleDefaultDischargeRate);
+    // Per equipped tank (left, right) and turtle-relative side: the mB/t neighbours may put in / take out.
+    private final int[] fluidFillRate = newFluidRates(Config.turtleDefaultFluidFillRate);
+    private final int[] fluidDrainRate = newFluidRates(Config.turtleDefaultFluidDrainRate);
     private int colourHex = -1;
     private @Nullable Holder<TurtleOverlay> overlay = null;
 
@@ -177,8 +181,10 @@ public class TurtleBrain implements TurtleAccessInternal {
         // Read fields
         colourHex = nbt.contains(NBT_COLOUR) ? nbt.getInt(NBT_COLOUR) : -1;
         fuelLevel = nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0;
-        readRates(nbt, NBT_CHARGE_RATES, chargeRate, Integer.MAX_VALUE);
-        readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, 0);
+        readRates(nbt, NBT_CHARGE_RATES, chargeRate, Config.turtleDefaultChargeRate);
+        readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, Config.turtleDefaultDischargeRate);
+        readRates(nbt, NBT_FLUID_FILL_RATES, fluidFillRate, Config.turtleDefaultFluidFillRate);
+        readRates(nbt, NBT_FLUID_DRAIN_RATES, fluidDrainRate, Config.turtleDefaultFluidDrainRate);
         overlay = nbt.contains(NBT_OVERLAY) ? NBTUtil.decodeFrom(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY) : null;
 
         // Read upgrades
@@ -190,6 +196,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         nbt.putInt(NBT_FUEL, fuelLevel);
         nbt.putIntArray(NBT_CHARGE_RATES, chargeRate.clone());
         nbt.putIntArray(NBT_DISCHARGE_RATES, dischargeRate.clone());
+        nbt.putIntArray(NBT_FLUID_FILL_RATES, fluidFillRate.clone());
+        nbt.putIntArray(NBT_FLUID_DRAIN_RATES, fluidDrainRate.clone());
         if (colourHex != -1) nbt.putInt(NBT_COLOUR, colourHex);
         if (overlay != null) NBTUtil.encodeTo(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY, overlay);
 
@@ -418,8 +426,6 @@ public class TurtleBrain implements TurtleAccessInternal {
     public boolean consumeEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
 
-        if (!isEnergyNeeded()) return true;
-
         var consumption = Math.max(fuel, 0);
         if (getEnergyLevel() >= consumption) {
             setEnergyLevel(getEnergyLevel() - consumption);
@@ -470,8 +476,46 @@ public class TurtleBrain implements TurtleAccessInternal {
             var handle = PlatformHelper.get().getEnergyStorage(world, pos.relative(dir), dir.getOpposite());
             if (handle == null) continue;
             var moved = handle.receiveEnergy(available, false);
-            if (moved > 0) TurtleUtil.withdrawEnergy(this, Math.min(moved, available));
+            if (moved > 0) consumeEnergy(Math.min(moved, available));
         }
+    }
+
+    @Override
+    public int getFluidFillRate(TurtleSide tank, ComputerSide side) {
+        return fluidFillRate[fluidIndex(tank, side)];
+    }
+
+    @Override
+    public void setFluidFillRate(TurtleSide tank, ComputerSide side, int rate) {
+        fluidFillRate[fluidIndex(tank, side)] = Math.max(0, rate);
+        owner.onTileEntityChange();
+    }
+
+    @Override
+    public int getFluidDrainRate(TurtleSide tank, ComputerSide side) {
+        return fluidDrainRate[fluidIndex(tank, side)];
+    }
+
+    @Override
+    public void setFluidDrainRate(TurtleSide tank, ComputerSide side, int rate) {
+        fluidDrainRate[fluidIndex(tank, side)] = Math.max(0, rate);
+        owner.onTileEntityChange();
+    }
+
+    private static int fluidIndex(TurtleSide tank, ComputerSide side) {
+        return tank.ordinal() * ComputerSide.COUNT + side.ordinal();
+    }
+
+    private void resetFluidRates(TurtleSide tank) {
+        var from = tank.ordinal() * ComputerSide.COUNT;
+        Arrays.fill(fluidFillRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidFillRate);
+        Arrays.fill(fluidDrainRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidDrainRate);
+    }
+
+    private static int[] newFluidRates(int value) {
+        var rates = new int[TurtleSide.values().length * ComputerSide.COUNT];
+        Arrays.fill(rates, value);
+        return rates;
     }
 
     private static int[] newRates(int value) {
@@ -620,6 +664,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         if (!setUpgradeDirect(side, upgrade) || owner.getLevel() == null) return;
+        // The fluid rates belong to the item on this side, and are lost with it.
+        resetFluidRates(side);
 
         // This is a separate function to avoid updating the block when reading the NBT. We don't need to do this as
         // either the block is newly placed (and so won't have changed) or is being updated with /data, which calls

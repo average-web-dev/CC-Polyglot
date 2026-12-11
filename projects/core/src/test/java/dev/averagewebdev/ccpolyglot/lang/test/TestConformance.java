@@ -45,6 +45,7 @@ public final class TestConformance implements ConformanceLanguage {
         program("value.handle.test", self -> {
             var pipe = (Handle) ((MapValue) self.receive().data()).get("pipe");
             self.call(java.util.Objects.requireNonNull(pipe), "write", new Text("through the handle\n"));
+            self.call(pipe, "end");
             return 0;
         }, ConformanceCase.VALUE_HANDLE);
         notApplicable(NO_FUNCTIONS, ConformanceCase.VALUE_CALLABLE);
