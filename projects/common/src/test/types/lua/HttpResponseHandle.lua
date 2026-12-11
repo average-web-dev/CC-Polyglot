@@ -9,5 +9,5 @@ local HttpResponseHandle = {}
 function HttpResponseHandle:getResponseCode() end
 
 ---Get an object containing the response's headers, in a format similar to that required by HTTPAPI.request.
----@return table<string, string>
+---@return table[]
 function HttpResponseHandle:getResponseHeaders() end

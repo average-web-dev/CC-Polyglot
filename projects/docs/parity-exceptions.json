@@ -34,8 +34,6 @@
         "snbt": "L6: not written in Lua yet."
     },
     "members": {
-        "types#FluidBasicDetail": "L4: the item / fluid / block details are hand-written in TS (details.d.ts); Lua's stubs for them come with the device modules.",
-        "types#ItemBasicDetail": "L4: the item / fluid / block details are hand-written in TS (details.d.ts); Lua's stubs for them come with the device modules.",
         "types#FsError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is."
     },
     "renamed": {
