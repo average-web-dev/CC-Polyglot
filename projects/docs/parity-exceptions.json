@@ -1,8 +1,8 @@
 {
     "modules": {
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
-        "globals": "L2 (Q20): Lua's globals are its standard library plus process, console, require and the timers; the web globals wait for L6.",
-        "util": "L2: not written in Lua yet (a subset, Q21).",
+        "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
+        "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
         "tty": "L3: not written in Lua yet.",
         "term": "L3: not written in Lua yet.",
         "readline": "L3: not written in Lua yet.",
@@ -39,7 +39,28 @@
         "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
         "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
-        "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await)."
+        "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
+        "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
+        "util#promisify": "Lua has no promises (Q22 of 20.L): async.await(argc, fn, ...) waits for an error-first callback function.",
+        "util#types": "Checks of JS's built-in types (Date, Promise, typed arrays, Map, ...), which Lua does not have; type() tells a Lua value's type.",
+        "util#toUSVString": "Lua's strings are bytes: JS's lone UTF-16 surrogates have no counterpart.",
+        "util#aborted": "L6: AbortSignal comes with Lua's answer to the web globals.",
+        "util#TextEncoder": "L6: the web globals; Lua's strings are bytes already.",
+        "util#TextDecoder": "L6: the web globals; Lua's strings are bytes already.",
+        "util#MIMEType": "L6: with the web globals (fetch's companions).",
+        "util#MIMEParams": "L6: with the web globals (fetch's companions).",
+        "util#defineCommand": "Programs' command lines (#79) come with the Lua programs (L3), where bash completes them and builds /rom/commands.json; the definition's logic is a candidate to move to Java (Q21) so both languages share it.",
+        "types#Args": "Comes with util.defineCommand (L3).",
+        "types#Command": "Comes with util.defineCommand (L3).",
+        "types#CompletionContext": "Comes with util.defineCommand (L3).",
+        "types#DebugLogger": "TS declares it as a callable interface, which its type model lists as no type; Lua's stub names the callable table.",
+        "types#ParseArgsToken": "TS declares it as a union alias, which its type model lists as no type; Lua's stub names the token table.",
+        "types#InspectOptions.compact": "Lua's tables break over lines by breakLength alone.",
+        "types#InspectOptions.sorted": "Lua's keys are always sorted (a table has no order of its own).",
+        "types#InspectOptions.showHidden": "JS's non-enumerable properties; a Lua table has none.",
+        "types#InspectOptions.getters": "JS's accessor properties; a Lua table has none.",
+        "types#InspectOptions.showProxy": "JS's Proxy; Lua's counterpart, a metatable, is not shown.",
+        "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows."
     },
     "renamed": {
         "types#PipeHandle.end": {

@@ -4,12 +4,14 @@
 
 --- `inspect` and `format` in Lua (internal/util/inspect.ts in Lua's words): values are shown as Lua writes them,
 --- `{ 1, 2, 3 }`, `{ a = 1, b = "x" }`, `<function>`, `<cycle>` (the user's decision for 20.L, L2b); `format` reads
---- Node's placeholders. What `console` and `util` print.
+--- Node's placeholders. What `util` prints (Lua has no console: it prints with print / io.write).
 
 local M = {}
 
 local DEFAULT_DEPTH = 2
 local BREAK_LENGTH = 80
+local MAX_ARRAY_LENGTH = 100
+local MAX_STRING_LENGTH = 10000
 local INDENT = "  "
 
 local KEYWORDS = {}
@@ -59,6 +61,20 @@ local function keyOrder(a, b)
     return tostring(a) < tostring(b)
 end
 
+--- Node's default styles (inspect.styles), by what a Lua value is.
+local STYLES = { special = { 36, 39 }, number = { 33, 39 }, boolean = { 33, 39 }, ["nil"] = { 90, 39 },
+    string = { 32, 39 } }
+
+local function stylize(options, text, style)
+    if not options.colors then return text end
+    local codes = STYLES[style]
+    return "\27[" .. codes[1] .. "m" .. text .. "\27[" .. codes[2] .. "m"
+end
+
+local function plural(n, word)
+    return n .. " more " .. word .. (n == 1 and "" or "s")
+end
+
 local inspectValue
 
 local function inspectTable(value, depth, options, seen, level)
@@ -67,14 +83,18 @@ local function inspectTable(value, depth, options, seen, level)
         local ok, text = pcall(tostring, value)
         if ok and type(text) == "string" then return text end
     end
-    if seen[value] then return "<cycle>" end
+    if seen[value] then return stylize(options, "<cycle>", "special") end
     if next(value) == nil then return "{}" end
-    if options.depth ~= nil and depth > options.depth then return "{...}" end
+    if options.depth ~= nil and depth > options.depth then return stylize(options, "{...}", "special") end
 
     seen[value] = true
     local parts = {}
     local n, isList = listLength(value)
-    for i = 1, n do parts[#parts + 1] = inspectValue(rawget(value, i), depth + 1, options, seen, level + 1) end
+    local shownItems = math.min(n, options.maxArrayLength)
+    for i = 1, shownItems do
+        parts[#parts + 1] = inspectValue(rawget(value, i), depth + 1, options, seen, level + 1)
+    end
+    if shownItems < n then parts[#parts + 1] = "... " .. plural(n - shownItems, "item") end
     if not isList then
         local keys = {}
         for key in pairs(value) do
@@ -90,7 +110,7 @@ local function inspectTable(value, depth, options, seen, level)
     seen[value] = nil
 
     local line = "{ " .. table.concat(parts, ", ") .. " }"
-    local width = #line + #INDENT * level
+    local width = #(options.colors and M.stripVTControlCharacters(line) or line) + #INDENT * level
     if width <= options.breakLength and not string.find(line, "\n", 1, true) then return line end
     local inner = string.rep(INDENT, level + 1)
     return "{\n" .. inner .. table.concat(parts, ",\n" .. inner) .. "\n" .. string.rep(INDENT, level) .. "}"
@@ -98,15 +118,23 @@ end
 
 inspectValue = function(value, depth, options, seen, level)
     local kind = type(value)
-    if kind == "string" then return quote(value) end
-    if kind == "number" then return number(value) end
+    if kind == "string" then
+        if #value > options.maxStringLength then
+            return stylize(options, quote(string.sub(value, 1, options.maxStringLength)), "string") .. "... "
+                .. plural(#value - options.maxStringLength, "character")
+        end
+        return stylize(options, quote(value), "string")
+    end
+    if kind == "number" then return stylize(options, number(value), "number") end
     if kind == "table" then return inspectTable(value, depth, options, seen, level) end
-    if kind == "nil" or kind == "boolean" then return tostring(value) end
-    return "<" .. kind .. ">"
+    if kind == "nil" or kind == "boolean" then return stylize(options, tostring(value), kind) end
+    return stylize(options, "<" .. kind .. ">", "special")
 end
 
 --- A value as Lua writes it. `options`: `depth` (levels of nested tables shown, default 2; `math.huge` for all),
---- `breakLength` (a table longer than this is written over several lines, default 80).
+--- `breakLength` (a table longer than this is written over several lines, default 80), `colors` (ANSI colours as
+--- Node's inspect.styles, default false), `maxArrayLength` (list entries shown, default 100), `maxStringLength`
+--- (characters of a string shown, default 10000).
 function M.inspect(value, options)
     if options ~= nil and type(options) ~= "table" then
         local errors = require("internal/errors")
@@ -116,6 +144,9 @@ function M.inspect(value, options)
     local resolved = {
         depth = options.depth == nil and DEFAULT_DEPTH or options.depth,
         breakLength = options.breakLength or BREAK_LENGTH,
+        colors = options.colors == true,
+        maxArrayLength = math.max(0, options.maxArrayLength or MAX_ARRAY_LENGTH),
+        maxStringLength = math.max(0, options.maxStringLength or MAX_STRING_LENGTH),
     }
     if resolved.depth == math.huge then resolved.depth = nil end
     return inspectValue(value, 0, resolved, {}, 0)
