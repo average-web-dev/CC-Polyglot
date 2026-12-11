@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
-import { apiPlugin, apiSidebar, loadLanguages } from './api.mts';
+import { apiPlugin, apiSidebar, codeLanguagesPlugin, loadLanguages } from './api.mts';
 import { loadPrograms, programSidebar } from './programs.mts';
 import { LANGUAGE_KEY } from './theme/language';
 
@@ -29,6 +29,10 @@ const chooseLanguage = `(() => {
 const languageRules = languageIds
     .map((id) => `html[data-lang="${id}"] .api-lang:not([data-lang="${id}"])`)
     .join(',\n') + ' { display: none; }';
+// The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy: JavaScript for JavaScript, TypeScript
+// for every other language (until a page brings blocks of its own for it).
+const codeRules = 'html[data-lang="js"] .code-lang[data-lang="ts"],\n'
+    + 'html:not([data-lang="js"]) .code-lang[data-lang="js"] { display: none; }';
 
 export default defineConfig({
     title: 'CC: Polyglot',
@@ -43,12 +47,12 @@ export default defineConfig({
     head: [
         ['link', { rel: 'icon', type: 'image/png', href: `${base}logo.png` }],
         ['script', {}, chooseLanguage],
-        ['style', {}, languageRules],
+        ['style', {}, languageRules + '\n' + codeRules],
     ],
 
     markdown: {
         theme: { light: 'github-light', dark: 'github-dark' },
-        config: (md) => md.use(apiPlugin(languages)),
+        config: (md) => md.use(apiPlugin(languages)).use(codeLanguagesPlugin()),
     },
 
     themeConfig: {

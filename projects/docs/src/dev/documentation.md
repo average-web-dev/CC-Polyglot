@@ -20,6 +20,13 @@ npm run docs:dev              # serve the site with live reload
 `npm run docs:api` needs the types package and the ROM built (`./gradlew :types-package:typesPackage
 :core:transpileTypeScript`); Gradle does all of it on its own.
 
+## Code on the other pages
+
+The switch also applies to the guides and the reference: every ` ```ts ` block is shown as JavaScript (its types
+stripped, as in the API examples) or as TypeScript (`codeLanguagesPlugin` in `.vitepress/api.mts`). Other blocks
+(` ```js `, ` ```sh `, …) and the blocks of a `::: code-group` are shown as written. A page about TypeScript itself
+keeps its blocks as they are with `languageSwitch: false` in its front matter (`guide/editor.md`).
+
 ## The API reference
 
 The API pages say what a module and each of its members do **independent of the language**. Below every member, a
