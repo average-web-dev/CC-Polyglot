@@ -12,7 +12,8 @@ SPDX-License-Identifier: MPL-2.0
 # screen
 
 The computer's screen and its virtual consoles. Each console is a TTY of its own; one is shown at a time, and Alt+1 to
-Alt+9 switch between them, as this module does.
+Alt+9 switch between them, as this module does. An advanced computer has several consoles (the server's
+`advanced_consoles`, 4 by default), a normal computer one.
 
 ### Scrollback
 Each console keeps the last rows that scrolled off its top (the server's `scrollback_lines`, 500 by default), with

@@ -353,6 +353,37 @@ class StdioShellTest {
     }
 
     /**
+     * vi scrolls the text rows within a scroll region instead of drawing them again (#57): what the screen shows after
+     * scrolling down and up is the file at the new position, the status row stays, and the shell gets the whole screen
+     * back.
+     */
+    @Test
+    void vi_scrolls_with_a_scroll_region() {
+        var text = new StringBuilder();
+        for (var i = 1; i <= 60; i++) text.append("line ").append(i).append('\n');
+        var mount = programs().addFile("long.txt", text.toString());
+        try (var h = TerminalHarness.boot(mount)) {
+            waitForPrompt(h, "/");
+            h.enter("vi /long.txt");
+            h.waitForText("line 1");
+            h.ctrl('E');
+            h.ctrl('E');
+            h.ctrl('E');
+            h.waitFor("scrolled down", x -> x.line(0).startsWith("line 4"));
+            for (var y = 0; y < 17; y++) assertEquals("line " + (y + 4), h.line(y).strip(), "row " + y + "\n" + h.dump());
+            h.ctrl('Y');
+            h.waitFor("scrolled up", x -> x.line(0).startsWith("line 3"));
+            for (var y = 0; y < 17; y++) assertEquals("line " + (y + 3), h.line(y).strip(), "row " + y + "\n" + h.dump());
+            h.type(":q");
+            h.key(KEY_ENTER);
+            waitForPrompt(h, "/");
+            for (var i = 0; i < 30; i++) h.enter("echo row" + i);
+            h.waitForText("row29");
+            assertTrue(h.rowOf("row29") > 0, "the shell scrolls the whole screen again\n" + h.dump());
+        }
+    }
+
+    /**
      * A program that ends without switching the mouse, bracketed paste and the alternate screen off again does not
      * leave them on; an error on the alternate screen is reported on the shell's screen.
      */

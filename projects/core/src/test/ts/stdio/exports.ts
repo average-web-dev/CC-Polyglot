@@ -44,7 +44,7 @@ const expected: Record<string, [string, string[]]> = {
         'formatError', 'groupExists', 'handleSignals', 'inUse', 'kill', 'killGroup', 'killPid', 'processOf', 'processes', 'requestExit',
         'root', 'run', 'runChild', 'runForeground', 'setForeground', 'signalName', 'signalsChanged', 'start', 'terminal',
         'ttyOf', 'ttyStdio', 'wait', 'waitAll', 'waitFor', 'waitForeground', 'waitOnce', 'whenEnded']],
-    '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
+    '/rom/lib/internal/stream': ['object', ['CorkedWrites', 'FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
         'PipeWriteStream', 'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
     '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'bootAsync',
         'brokenUnits', 'currentService', 'disable', 'enable', 'list', 'loadUnits', 'logPath', 'logs', 'normalize',

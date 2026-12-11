@@ -84,6 +84,10 @@ public final class TerminalEmulator {
     private static final int ERROR_FG = RED;
     private static final char ESC = 0x1b;
     private static final char BEL = 0x07;
+    private static final char DEL = 0x7f;
+    /** The last character of CC's character set. */
+    private static final int MAX_CHAR = 0xff;
+    private static final String HEX = "0123456789abcdef";
     private static final String BLIT_PREFIX = "cc-blit;";
 
     /** Which mouse events the program asked for ({@code ESC [ ? 1000/1002/1003 h}). */
@@ -114,6 +118,11 @@ public final class TerminalEmulator {
 
     private int savedX = -1;
     private int savedY = -1;
+    /** The scroll region (DECSTBM), rows from 0; {@code marginBottom < 0} is the whole screen. */
+    private int marginTop = 0;
+    private int marginBottom = -1;
+    /** The last character printed, for REP; -1 for none. */
+    private int lastGraphic = -1;
     private MouseMode mouseMode = MouseMode.NONE;
     private MouseEncoding mouseEncoding = MouseEncoding.X10;
     private boolean bracketedPaste;
@@ -331,6 +340,7 @@ public final class TerminalEmulator {
                     return;
                 }
                 var codePoint = text.codePointAt(i);
+                lastGraphic = codePoint;
                 var pattern = mosaicPattern(codePoint);
                 if (pattern >= 0) {
                     if (!run.isEmpty()) {
@@ -399,8 +409,15 @@ public final class TerminalEmulator {
             case '[' -> {
                 var end = start + 2;
                 while (end < text.length() && isCsiParameter(text.charAt(end))) end++;
+                var paramsEnd = end;
+                while (end < text.length() && isCsiIntermediate(text.charAt(end))) end++;
                 if (end >= text.length()) return -1;
-                csi(text.substring(start + 2, end), text.charAt(end), stream);
+                var params = text.substring(start + 2, paramsEnd);
+                if (end == paramsEnd) {
+                    csi(params, text.charAt(end), stream);
+                } else {
+                    csiIntermediate(params, text.substring(paramsEnd, end), text.charAt(end));
+                }
                 return end + 1;
             }
             case ']' -> {
@@ -425,6 +442,14 @@ public final class TerminalEmulator {
                 dcs(text.substring(start + 2, end));
                 return end + 2;
             }
+            case 'D' -> {
+                index();
+                return start + 2;
+            }
+            case 'M' -> {
+                reverseIndex();
+                return start + 2;
+            }
             case '7' -> {
                 saveCursor();
                 return start + 2;
@@ -448,19 +473,64 @@ public final class TerminalEmulator {
         return ch >= '0' && ch <= '?';
     }
 
+    /** The intermediate bytes of ECMA-48 (0x20–0x2F), such as the {@code $} of DECFRA. */
+    private static boolean isCsiIntermediate(char ch) {
+        return ch >= ' ' && ch <= '/';
+    }
+
     // ── Printing ─────────────────────────────────────────────────────────────────
 
-    /** Move to the start of the next row, scrolling when the cursor is on the last one. */
+    /** Move to the start of the next row, scrolling the scroll region when the cursor is on its last row. */
     private void newLine() {
+        lineDown();
+        terminal.setCursorPos(0, terminal.getCursorY());
+    }
+
+    /** IND ({@code ESC D}): one row down in the same column, scrolling the region at its last row. */
+    private void index() {
+        var x = terminal.getCursorX();
+        lineDown();
+        terminal.setCursorPos(x, terminal.getCursorY());
+    }
+
+    private void lineDown() {
+        var x = terminal.getCursorX();
         var y = terminal.getCursorY();
-        var height = terminal.getHeight();
-        if (y + 1 >= height) {
-            if (scrollbackLimit > 0 && normalScreen == null) keepTopRow();
-            terminal.scroll(1);
-            terminal.setCursorPos(0, height - 1);
-        } else {
-            terminal.setCursorPos(0, y + 1);
+        if (y == regionBottom()) {
+            // Only what leaves the whole screen goes into the scrollback.
+            if (scrollbackLimit > 0 && normalScreen == null && regionTop() == 0) keepTopRow();
+            terminal.scroll(1, regionTop(), regionBottom());
+        } else if (y + 1 < terminal.getHeight()) {
+            terminal.setCursorPos(x, y + 1);
         }
+    }
+
+    /** RI ({@code ESC M}): one row up, scrolling the region down at its first row. */
+    private void reverseIndex() {
+        var y = terminal.getCursorY();
+        if (y == regionTop()) {
+            terminal.scroll(-1, regionTop(), regionBottom());
+        } else if (y > 0) {
+            terminal.setCursorPos(terminal.getCursorX(), y - 1);
+        }
+    }
+
+    /** Whether a scroll region smaller than the screen is set (and still fits the screen). */
+    private boolean hasRegion() {
+        return marginBottom >= 0 && marginBottom < terminal.getHeight() && marginTop < marginBottom;
+    }
+
+    private int regionTop() {
+        return hasRegion() ? marginTop : 0;
+    }
+
+    private int regionBottom() {
+        return hasRegion() ? marginBottom : terminal.getHeight() - 1;
+    }
+
+    private void resetRegion() {
+        marginTop = 0;
+        marginBottom = -1;
     }
 
     private void keepTopRow() {
@@ -598,6 +668,8 @@ public final class TerminalEmulator {
         bracketedPaste = false;
         normalScreen = null;
         alternateScroll = true;
+        resetRegion();
+        lastGraphic = -1;
         scrollback.clear();
         keyboardFlags.clear();
         resetPalette(-1);
@@ -717,14 +789,115 @@ public final class TerminalEmulator {
                     blank(0, y, width);
                 }
             }
-            case 'S' -> terminal.scroll(n);
-            case 'T' -> terminal.scroll(-n);
+            case 'S' -> terminal.scroll(Math.min(n, height), regionTop(), regionBottom());
+            case 'T' -> terminal.scroll(-Math.min(n, height), regionTop(), regionBottom());
+            case 'r' -> setRegion(params, height);
+            case 'L', 'M' -> {
+                if (y < regionTop() || y > regionBottom()) return;
+                var lines = Math.min(n, height);
+                terminal.scroll(finalChar == 'L' ? -lines : lines, y, regionBottom());
+                terminal.setCursorPos(0, y);
+            }
+            case '@', 'P' -> shiftCells(x, y, Math.min(n, width), finalChar == '@');
+            case 'X' -> blank(x, y, Math.min(n, width - x));
+            case 'b' -> repeat(Math.min(n, width * height));
             case 's' -> saveCursor();
             case 'u' -> restoreCursor();
             default -> {
                 // Any other sequence is consumed without effect.
             }
         }
+    }
+
+    /** DECSTBM ({@code CSI t ; b r}): the scroll region, rows {@code t} to {@code b} from 1; the cursor goes home. */
+    private void setRegion(int[] params, int height) {
+        var top = params.length < 1 || params[0] == 0 ? 1 : params[0];
+        var bottom = params.length < 2 || params[1] == 0 ? height : Math.min(params[1], height);
+        if (top >= bottom) return;
+        if (top == 1 && bottom == height) {
+            resetRegion();
+        } else {
+            marginTop = top - 1;
+            marginBottom = bottom - 1;
+        }
+        terminal.setCursorPos(0, 0);
+    }
+
+    /**
+     * ICH ({@code CSI n @}) inserts {@code count} blank cells at the cursor, pushing the rest of the row right (what
+     * passes the edge is lost); DCH ({@code CSI n P}) deletes {@code count} cells, pulling the rest left and blanking
+     * the end. Blanks have the current colours; the cursor stays.
+     */
+    private void shiftCells(int x, int y, int count, boolean insert) {
+        var width = terminal.getWidth();
+        count = Math.min(count, width - x);
+        if (count <= 0) return;
+        var rows = new String[]{
+            terminal.getLine(y).toString(), terminal.getTextColourLine(y).toString(),
+            terminal.getBackgroundColourLine(y).toString(),
+        };
+        var blanks = new String[]{
+            " ".repeat(count), Character.toString(HEX.charAt(terminal.getTextColour())).repeat(count),
+            Character.toString(HEX.charAt(terminal.getBackgroundColour())).repeat(count),
+        };
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            rows[i] = insert
+                ? row.substring(0, x) + blanks[i] + row.substring(x, width - count)
+                : row.substring(0, x) + row.substring(x + count) + blanks[i];
+        }
+        terminal.setLine(y, rows[0], rows[1], rows[2]);
+    }
+
+    /** REP ({@code CSI n b}): print the last printed character {@code count} more times. */
+    private void repeat(int count) {
+        if (lastGraphic < 0) return;
+        var pattern = mosaicPattern(lastGraphic);
+        if (pattern >= 0) {
+            for (var i = 0; i < count; i++) putMosaic(pattern);
+        } else {
+            putText(Character.toString(lastGraphic).repeat(count));
+        }
+    }
+
+    /**
+     * A CSI sequence with intermediate bytes: DECFRA ({@code CSI ch ; t ; l ; b ; r $ x}) fills a rectangle with a
+     * character, DECERA ({@code CSI t ; l ; b ; r $ z}) blanks one, both in the current colours and keeping the cursor.
+     * Rows and columns count from 1; a missing bottom or right is the screen's edge. Others are ignored.
+     */
+    private void csiIntermediate(String paramText, String intermediates, char finalChar) {
+        if (!intermediates.equals("$") || paramText.startsWith("?")) return;
+        var params = parseParams(paramText);
+        if (finalChar == 'x') {
+            var ch = params.length < 1 ? 0 : params[0];
+            if (ch < ' ' || ch == DEL || ch > MAX_CHAR) return;
+            fillRectangle((char) ch, params, 1);
+        } else if (finalChar == 'z') {
+            fillRectangle(' ', params, 0);
+        }
+    }
+
+    private void fillRectangle(char ch, int[] params, int from) {
+        var width = terminal.getWidth();
+        var height = terminal.getHeight();
+        var top = Math.max(param(params, from, 1), 1) - 1;
+        var left = Math.max(param(params, from + 1, 1), 1) - 1;
+        var bottom = Math.min(param(params, from + 2, height), height) - 1;
+        var right = Math.min(param(params, from + 3, width), width) - 1;
+        if (top > bottom || left > right) return;
+        var cx = terminal.getCursorX();
+        var cy = terminal.getCursorY();
+        var fill = Character.toString(ch).repeat(right - left + 1);
+        for (var row = top; row <= bottom; row++) {
+            terminal.setCursorPos(left, row);
+            terminal.write(fill);
+        }
+        terminal.setCursorPos(cx, cy);
+    }
+
+    /** Parameter {@code index}, or {@code fallback} when it is missing or 0. */
+    private static int param(int[] params, int index, int fallback) {
+        return index < params.length && params[index] != 0 ? params[index] : fallback;
     }
 
     /** The kitty keyboard protocol's flag stack (at most 16 entries; pushing more drops the oldest). */
@@ -764,6 +937,9 @@ public final class TerminalEmulator {
                 case 1007 -> alternateScroll = set;
                 case 2004 -> bracketedPaste = set;
                 case 1049 -> {
+                    // Unlike xterm, switching screens also drops the scroll region: a program's end leaves the
+                    // alternate screen (internal/tty's resetModes), so the shell never inherits a region.
+                    resetRegion();
                     if (set) enterAlternateScreen(); else leaveAlternateScreen();
                 }
                 default -> {

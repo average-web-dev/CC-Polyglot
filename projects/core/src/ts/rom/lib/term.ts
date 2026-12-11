@@ -40,6 +40,7 @@ import native from 'internal/system';
 import { Color } from '/rom/lib/color';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateString } from '/rom/lib/internal/validators';
+import { batched, registerOutput } from '/rom/lib/internal/term_output';
 
 /** The physical keys (`event.code`), and the constants for readInput()'s results. */
 export { Key, InputType, MouseAction, MouseButton };
@@ -79,6 +80,7 @@ export class Term {
         this.#tty = tty;
         this.#input = (tty?.stdin ?? process.stdin) as TtyStdin;
         this.#output = tty?.stdout ?? process.stdout;
+        registerOutput(this, this.#output);
     }
 
     /** The TTY this Term draws on, if it was given one. */
@@ -279,23 +281,25 @@ export class Term {
         let column = Math.max(width / 8, longest + 1);
         let columns = Math.max(1, Math.floor(width / column));
         let saved = this.#fg;
-        try {
-            for (let group of groups) {
-                if (typeof group === 'number') {
-                    this.#fg = group;
-                    continue;
-                }
-                for (let start = 0; start < group.length; start += columns) {
-                    let line = '';
-                    for (let i = 0; i < columns && start + i < group.length; i++) {
-                        line = line.padEnd(Math.floor(i * column), ' ') + group[start + i];
+        batched(this, () => {
+            try {
+                for (let group of groups) {
+                    if (typeof group === 'number') {
+                        this.#fg = group;
+                        continue;
                     }
-                    this.write(line + '\n');
+                    for (let start = 0; start < group.length; start += columns) {
+                        let line = '';
+                        for (let i = 0; i < columns && start + i < group.length; i++) {
+                            line = line.padEnd(Math.floor(i * column), ' ') + group[start + i];
+                        }
+                        this.write(line + '\n');
+                    }
                 }
+            } finally {
+                this.#fg = saved;
             }
-        } finally {
-            this.#fg = saved;
-        }
+        });
     }
 
     /**

@@ -31,6 +31,22 @@ log), only writing and ending work, with their events.
 
 Whether the stream can still be written to.
 
+## cork {#WriteStream.cork}
+
+Keeps the following writes back until `uncork`, then sends them as one, as Node's `writable.cork()` does: a frame
+drawn in many small writes reaches the terminal at once, and the terminal does the work once. Corks nest, so a stream
+corked twice needs two `uncork` calls. A kept write's callback runs once the write is sent. Nothing is sent on its
+own: a program that corks must uncork, for example in a `finally` block, or in the next tick as Node suggests.
+
+## uncork {#WriteStream.uncork}
+
+Undoes one `cork`. The last one sends the kept writes, consecutive text as one write; `end` sends them too. An
+`uncork` without a `cork` does nothing.
+
+## writableCorked {#WriteStream.writableCorked}
+
+How many `cork` calls are not undone yet: 0 when writes go out at once.
+
 ## end {#WriteStream.end}
 
 Ends the stream, optionally after writing a last piece. The reader of a pipe sees the end; a terminal stays usable.

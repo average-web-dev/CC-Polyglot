@@ -102,7 +102,7 @@ public final class CaseRun implements AutoCloseable {
      * @param files   The language's files, by their path below {@link ConformanceSuite#DIRECTORY}.
      * @param program The case's program among them.
      */
-    CaseRun(Map<String, byte[]> files, String program) throws IOException {
+    public CaseRun(Map<String, byte[]> files, String program) throws IOException {
         this.program = program;
         directory = Files.createTempDirectory("cc-polyglot-conformance");
         root = Files.createDirectories(directory.resolve("computer"));
@@ -163,6 +163,14 @@ public final class CaseRun implements AutoCloseable {
         return computer;
     }
 
+    /** Wait until the computer's root has booted. */
+    public void awaitBoot() {
+        await("the computer to boot", () -> {
+            var kernel = computer.getAPIEnvironment().kernel();
+            return kernel != null && kernel.machine() != null && !kernel.bootingAt(System.nanoTime());
+        });
+    }
+
     public void start() {
         start(List.of());
     }
@@ -173,10 +181,7 @@ public final class CaseRun implements AutoCloseable {
 
     /** Start the case's program as the root's child, with the suite's pipes as its streams. */
     public void start(List<String> args, String cwd, Map<String, String> environment) {
-        await("the computer to boot", () -> {
-            var kernel = computer.getAPIEnvironment().kernel();
-            return kernel != null && kernel.machine() != null && !kernel.bootingAt(System.nanoTime());
-        });
+        awaitBoot();
         var kernel = kernel();
         var path = "/" + ConformanceSuite.DIRECTORY + "/" + program;
         var argv = new ArrayList<String>();
