@@ -177,6 +177,19 @@ can break only itself, never widen its rights. Built-ins are not frozen (#84): p
 
 Errors from a native function name the public module (`fs.readFileSync blocks … — use require('fs/promises')`).
 
+**Thin standard library (19.6).** The line between the standard library and the OS is drawn so that another language
+(Phase 20) gets the same computer without rebuilding the JS ROM:
+
+- A `/rom/lib` module that only passes a native API on stays a thin wrapper: it renames, converts values and validates
+  arguments Node's way, but keeps no state and makes no policy. What a program can do is decided in Java (the native
+  module, the kernel), so a Lua binding over the same natives behaves the same.
+- OS services belong to the JS *OS* (`/rom/os`, `/rom/lib/internal/*`), not to the standard library: the service
+  manager, jobs and job control, the `/dev` names, `netd` (echo, hostname queries), `config`'s files. Another OS
+  brings its own or talks to them through kernel messages and files; nothing in a public module may require them to
+  run in the same process.
+- What every language needs (processes, signals, TTYs, pipes, devices, the event bus, timers) is native, under
+  `internal/<name>`; the JS OS's init (`/rom/os/init.ts`) only installs the Node globals and the module paths.
+
 The old CC `os` is split up: **`system`** (computer control/info and the event bus), Node's **`os`**, and global
 **timer functions** (Node style, `setTimeout` & co.). Node's `process` exists as well, but for the terminal streams, argv,
 env, cwd and exit codes (see [Node-style stdio](#node-style-stdio-process-console-util-readline-34)).
@@ -201,8 +214,6 @@ A ROM module (`/rom/lib/system`) around the native `internal/system`. Trimmed do
 | `getComputerID` | – | `number` | kept |
 | `getComputerLabel` | – | `string \| null` | returns `null` directly instead of a `nil` array |
 | `setComputerLabel` | `label?` | `void` | kept |
-| `getEngine` | – | `{ running, selected, serverDefault }` | the engine it runs on, its choice (`null`: the server's default), the default |
-| `setEngine` | `engine` | `void` | `'graaljs' \| 'default' \| null`, from the next boot on |
 | `clock` | – | `number` (seconds uptime) | like Node `process.uptime()` |
 | `time` | – | `number` (in-game 0–24) | **ingame** only; `utc`/`local` dropped |
 | `day` | – | `number` (in-game day) | **ingame** only |
@@ -279,7 +290,7 @@ A ROM module (`/rom/lib/os`). Running a program and waiting for it (formerly `os
 
 ## Timers: `setTimeout` & co. (Node style, #45)
 
-Like in Node these are **globals** (installed by the bios, `/rom/lib/internal/globals`), and also
+Like in Node these are **globals** (installed by init, `/rom/lib/internal/globals`), and also
 `require('timers')` / `require('node:timers')` (the same functions). ROM TypeScript in `/rom/lib/timers` on top of a
 native timer queue (`JSTimers` in the event loop, reached through the engine-internal `internal/loop` module).
 
@@ -328,7 +339,7 @@ are services.
 ## Node-style stdio: `process`, `console`, `util`, `readline` (#34)
 
 There are no `print`/`write` globals. Like Node, the globals are `require` (engine), `process` and `console`
-(installed by the bios); `require('process')` / `require('console')` return the same objects. All four modules are
+(installed by init, `/rom/os/init.ts`); `require('process')` / `require('console')` return the same objects. All four modules are
 TypeScript in the ROM (`/rom/lib`), ported from Node's JS sources, and resolve as "ROM core modules": before
 `require.paths`, also with a `node:` prefix (`require('node:readline')`). Things a computer does not have (memory
 usage, CPU usage, users, …) are absent rather than faked.
@@ -837,7 +848,7 @@ Implemented (#68):
 
 ### Web-standard globals (M2)
 
-Installed by the bios like `console` (and pinned by `GraalJSSandboxTest.BIOS_GLOBALS`), implemented in ROM TypeScript
+Installed by init like `console` (and pinned by `GraalJSSandboxTest.INIT_GLOBALS`), implemented in ROM TypeScript
 (`/rom/lib/internal/{encoding,dom,url,structured_clone,fetch,websocket}.ts`, types `types/web.d.ts`). **Lazy:** each global is an accessor on `globalThis` that loads its module on first use and then
 replaces itself by a plain, writable, non-enumerable value, so booting does not pay for them (`/rom/lib/internal/globals`).
 There is no Node `Buffer`: bytes are `Uint8Array`s.

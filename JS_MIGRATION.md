@@ -7,7 +7,7 @@ SPDX-License-Identifier: MPL-2.0
 # CC: Polyglot — Lua → JavaScript migration
 
 CC: Polyglot replaces CC: Tweaked's Lua runtime (Cobalt) with JavaScript on GraalJS. Users write JavaScript or
-TypeScript; the ROM is a Linux-like OS (bios → os → bash) with a Node.js-flavoured API.
+TypeScript; the ROM is a Linux-like OS (firmware → init → os → bash) with a Node.js-flavoured API.
 
 This document holds the open work (Phases 19 and 20) and a short record of what is done. The full checklists of
 Phases 1–18, with their measurements and the decisions made on the way, are in
@@ -25,7 +25,7 @@ Phases 1–18, with their measurements and the decisions made on the way, are in
   …, wrapping the native `internal/<name>` modules), ROM libraries and user files alike.
 - The old CC `os` is split into **`system`** (computer control, in-game time, the event bus) and the Node timer
   globals; Node's **`process`** is the calling program, Node's **`os`** and **`events`** are Node's modules.
-- Globals as in Node: the engine injects `require`, the bios `process`, `console`, the timer functions and
+- Globals as in Node: the engine injects `require`, init `process`, `console`, the timer functions and
   `queueMicrotask`, plus the lazy web-standard globals (`fetch`, `URL`, `TextEncoder`, …).
 
 **Runtime:** every process (a program run, the shell, a service) is a GraalJS context of its own from one shared
@@ -113,14 +113,14 @@ Each phase in short, with what still holds. Details in the history file.
   not get input queued before.
 - A process knows only the `config` schemas it defined. Other configurations are reached through the raw functions;
   `config list <prefix>` shows their stored values without defaults.
-- Unlabelled gametest computers boot the real bios.
+- Unlabelled gametest computers boot the real init (`/rom/os/init.js`, since 19.6).
 - A namespace import of a one-object module (`import * as p from 'process'`, `console`, `events`) holds only
   `default`: its builtin face cannot list the object's keys statically. Use the default import.
 - Native argument errors of hand-parsed arguments (`IArguments`, until 19.3c) keep the neutral text with the function's
   name (`bad argument #1 to 'call' (…)`); declared parameters get Node's (19.3b).
 - `/ccpolyglot engine`, the `engine` program and `system.getEngine` / `setEngine` stay with the one value `graaljs` plus
   `default`; 19.6 retires them in favour of `os`. A stored or configured `rhino` is a warning and GraalJS, not an
-  error.
+  error. (Done in 19.6: all of it is gone; stored `engine` keys are dropped.)
 - `parallel` is removed rather than emulated (`Promise.all` and child processes cover it). The sync `rednet` / `gps`
   forms are removed rather than built on a blocking receive; Node-style callback forms could follow. `audio`'s sync
   forms stay, as direct speaker calls.
@@ -349,6 +349,9 @@ Defaults taken without asking (change them in review if needed):
 - **pid 0** stays the root: the init of the boot target, started by the firmware.
 - **Engine choice:** 18.7b keeps the `engine` key, `/ccpolyglot engine` and `system.getEngine` / `setEngine` with the
   single value `graaljs`; 19.6 retires them in favour of `os` (a language decides its engine; there is one per language).
+  Done in 19.6 (user, 2026-12-11: remove all of it): the key, the command, the program, `system.getEngine` /
+  `setEngine`, `default_engine`, `-Dcc-polyglot.engine` and `MachineEngines` are gone; a stored `engine` key is ignored
+  and dropped at the next write. No replacement before Phase 20.
 
 ### State after 18.7 (checked against `phase18` on 2026-12-09)
 
@@ -740,30 +743,46 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
     children always have streams.
 - [x] A stopped job killed from the shell (`kill -s KILL %1`) is reported once, at the next prompt (`[1]+  Killed`),
   not by the job's end (user request during 19.5; `StdioShellLanguageTest.killed_stopped_job_is_reported_at_a_prompt`).
-- [ ] The architecture test's allow-list is empty.
+- [x] The architecture test's allow-list is empty (since 19.4; `MachineEngines` is gone with 19.6).
 - Risks: the job model in `internal/tty` (streams bridged through pipes, `waitChild`) is delicate; the gametests
   that type into bash cover it.
 - Accept: the cross-runtime pipeline test; all tests and gametests green.
 
 ### 19.6 — Firmware, boot target, main language
 
-- [ ] **Firmware** (D8): `core.computer.Firmware` (Java). It reads the boot target (`ComputerEnvironment.os()` →
-  `ComputerSettings.os(id)`, else `default_os`, else the JS OS), collects the boot entries (`/boot.*` on disks and on
-  the computer, resolved through the registry), shows the menu on the screen console when there is a choice (keys
-  through `EventComputerInput`, drawn into the TTY with ANSI, countdown as today), and starts pid 0 with the chosen
-  init through the registry. `ComputerExecutor` stops reading `bios.js`; `IMachine.Factory.create(env, bios)` takes
-  the boot entry instead.
-- [ ] **Boot target** (D6): `os` in `computers.json` (`ComputerSettings`), `default_os` in the server config
-  (`ConfigSpec`, `CoreConfig`); the only value is the JS OS. The engine choice is retired (see Defaults).
-- [ ] **The JS OS's init**: what is left of `bios.ts` (globals, module paths) becomes
-  `/rom/os/init.ts`, followed by today's `os/index.ts`.
-- [ ] **Thin standard library**: each `/rom/lib` module that only passes a native API on stays a thin
+- [x] **Firmware** (D8): `core.computer.Firmware` (Java), the machine the kernel boots first. It reads the boot target
+  (`ComputerEnvironment.os()` → `ComputerSettings.os(id)`, else `default_os`, else the first target; the targets are
+  `ComputerContext.bootTargets()`, so far only `BootTarget.JS` = `js`, init `/rom/os/init.js`), collects the boot
+  entries (`/boot.<ext>` on the computer, labelled by `/boot.label` or "Local Boot", and on every mount, labelled by
+  its `.label` or `Disk (<mount path>)`, Q5; every extension a language declares, resolved through the registry, an
+  entry no language runs is skipped), shows the menu on the screen console when there is a choice (drawn into console
+  0's TTY with ANSI, the arrow keys and Enter read from it in raw mode, countdown 5 s as before, Q6), and then starts
+  pid 0 with the chosen init through the registry: `LanguageRegistry.setMainLanguage(entry's language)`,
+  `IMachine.Factory.create(env, Kernel.Exec)`, `Kernel.startRoot(Exec)`. `ComputerExecutor` stops reading
+  `bios.js` (`IMachine.Factory.biosDirectory()` / `name()` are gone; `-Dcc-polyglot.rom-dir` mounts only `/rom`).
+  Done 2026-12-11.
+- [x] **Boot target** (D6): `os` in `computers.json` (`ComputerSettings.os` / `setOs`), `default_os` in the server
+  config (`ConfigSpec`, `CoreConfig.defaultOs`); the only value is `js`. An unknown name boots the default (an
+  unknown default the first target), logs a warning and prints `firmware: unknown OS '<name>', booting <id>` above
+  the boot (Q2). The engine choice is retired entirely (Q1, see Defaults).
+- [x] **The JS OS's init**: what is left of `bios.ts` (globals, module paths, the banner, Q3) is `/rom/os/init.ts`.
+  The JS runtime runs every JS root through it when the ROM has it (`JsRuntime.ROOT_LAUNCHER`, as children run
+  `/rom/os/process.js`): for the JS OS it imports `/rom/os/index.ts`, for a boot entry (`/boot.js` on a disk) that
+  file, which so finds the same globals. The root's argv is `['init']`.
+- [x] **Tests boot through files too** (Q4: no hook that hands a script to the machine): an engine test's init is a
+  file, mounted at `/rom/test/init.js` (`ComputerBootstrap.mountInit`, `GraalJSMachineBuilder.init(js)`);
+  `ComputerBootstrap.run` / `runGraal` boot the computer through the firmware with the boot target `test`
+  (`ComputerContext.Builder.bootTarget` / `defaultOs`); the gametest computers run `/startup.js` as their init
+  (`ManagedComputers`), which defines the `test` global (the test bios is gone). `TerminalHarness.bootOs(mount, os)`
+  boots a computer that chose an OS.
+- [x] **Thin standard library**: each `/rom/lib` module that only passes a native API on stays a thin
   wrapper; OS services (service manager, jobs, `/dev` names, `netd`, config) belong to the JS *OS*, not to what
   another language must rebuild. Documented in `JS_API_REDESIGN.md`.
 - Risks: the boot menu in Java must match today's (gametest `boot_menu_lists_bootable_disks`); `-Dcc-polyglot.rom-dir`
   for ROM development keeps working.
 - Accept: boot unchanged for the player; a disk with `/boot.js` still offers its entry; a computer whose `os`
-  names an unknown target falls back with a message; the boot tests and gametests green.
+  names an unknown target falls back with a message; the boot tests and gametests green
+  (`StdioShellTest.boot_menu_*`, `unknown_os_falls_back_with_a_notice`, `ComputerSettingsTest`).
 
 ### 19.7 — Types and docs
 

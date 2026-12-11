@@ -9,7 +9,7 @@ SPDX-License-Identifier: MPL-2.0
 **CC: Polyglot** is a fork of CC: Tweaked (Minecraft 1.21.x, Forge/NeoForge + Fabric) that replaces the Lua/Cobalt
 runtime with JavaScript on **GraalJS** (the name says where it is going: several languages, Lua on Cobalt in Phase 20).
 In-game computers and turtles are programmed in JS/TypeScript with a Node.js-flavoured API and a Linux-inspired ROM
-(bios → os → bash). Compatibility with the old Lua API is **not** a goal of the core runtime.
+(firmware → init → os → bash). Compatibility with the old Lua API is **not** a goal of the core runtime.
 
 **Names (#76, renamed from CC: Rhino in 19.0a):** mod id `cc_polyglot` (display name "CC: Polyglot", version `0.1.0`),
 Java packages `dev.averagewebdev.ccpolyglot.*` (API: `dev.averagewebdev.ccpolyglot.api`, entry points `CCPolyglot` /
@@ -23,8 +23,9 @@ packages `dan200.computercraft`), so both run in one instance; there is no world
 language registry), the shared engine host in `core.host` (19.2; Truffle only in `core.host.truffle`), the kernel in
 `core.kernel`, native APIs in `core.apis`; a language's runtime, binding and type backend in
 `dev.averagewebdev.ccpolyglot.lang.<id>` (`lang.js`, found through its `LanguageProvider`, never named; its module
-loader in `lang.js.modules`). Only `lang.*` and `core.host.truffle` use GraalVM; `core.engine` is gone since 19.4 (the
-engine choice, `MachineEngines`, waits in `core.computer` for 19.6). `ArchitectureTest` enforces the rules.
+loader in `lang.js.modules`). Only `lang.*` and `core.host.truffle` use GraalVM; `core.engine` is gone since 19.4, the
+engine choice since 19.6. The firmware that boots a computer is `core.computer.Firmware`. `ArchitectureTest` enforces
+the rules.
 
 - Branch: `master` (the default branch) · GitHub: `average-web-dev/CC-Polyglot` (fork of `cc-tweaked/CC-Tweaked`)
 - Always pass `--repo average-web-dev/CC-Polyglot` to `gh` — never open issues/PRs against upstream.
@@ -65,10 +66,9 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node �
 ./gradlew :forge:runClient / :fabric:runClient   # in-game testing
 ```
 
-Developing the bios / ROM in game: the `client` / `server` run configurations (Fabric and Forge) set
+Developing the ROM (init included) in game: the `client` / `server` run configurations (Fabric and Forge) set
 `-Dcc-polyglot.rom-dir=projects/core/build/generated/romData`, the build laid out as the mod's `data/cc_polyglot/`, so
-`ComputerExecutor` loads `lang/js/bios.js` (`IMachine.Factory.biosDirectory()`) and mounts `/rom` from `rom/` (a
-`FileMount`, read on every boot) instead of the mod's resources. Keep
+`ComputerExecutor` mounts `/rom` from `rom/` (a `FileMount`, read on every boot) instead of the mod's resources. Keep
 `./gradlew :core:transpileTypeScript --continuous` running and `reboot` the computer after a change; only Java changes
 need a restart. The gametest runs and the built jar use the resources.
 
@@ -118,7 +118,7 @@ docs website (illuaminate, `:web:docWebsite`) is gone: the documentation is the 
 
 | Area | Path |
 |---|---|
-| Kernel: per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime`; engine choice `cc-polyglot.engine` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`), `core/computer/MachineEngines.java`; types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
+| Kernel: per-computer process model — process table, sessions / groups, TTY foreground, signals, Ctrl+C / Ctrl+Z routing, CPU permit, watchdog; per-process `ProcessRuntime` | `core/kernel/` (`Kernel`, `KernelProcess`, `Signal`, `ProcessRuntime`, `CpuPermit`, `Watchdog`); types `src/ts/types/kernel.d.ts`; tests `core/kernel/KernelTest`, `WatchdogTest`, `src/test/ts/stdio/kernel.ts` |
 | Language-neutral contracts (19.1): the machine of a computer (`IMachine`, `MachineEnvironment`, `MachineResult`, `MachineException`, `MachineTimers`); the runtime contract (`LanguageRuntime.start(StartRequest)` → `ProcessRuntime`, `Stdio`, `ResourceLimits`; the exit code reported with `Kernel.exited`); languages as `ServiceLoader` providers (`LanguageProvider`, `LanguageProviders.installed()`) and the per-computer `LanguageRegistry` (`Kernel.languages()`; `resolve(path, firstLine)`: registration → shebang → extension → main language, D7). `LanguageProvider.create` may throw `MachineException`, `warmUp()` loads the engine at server start; `LanguageRuntime.newGuest(HostProcess)` (19.2) makes a process's guest. The kernel starts every process through them (19.5): `Kernel.spawn` creates it, `Kernel.start(pid, Exec)` resolves the program (`IMachine.firstLine`; a shebang naming no language → `ENOEXEC`, `ExecFormatException`), takes the runtime from `IMachine.runtime(provider)` and calls `LanguageRuntime.start`; the stream table (`Kernel.stream(pid, Stdio)`) holds the native handles behind `Stdio.Tty` / `Stdio.Pipe` while a process uses them. Core's tests install a second language, `lang.test` (`TestProvider`, `.test`; programs are Java lambdas in `TestPrograms`, a virtual thread per process off the shared host) | `core/machine/`; the JS provider `lang/js/` (`JsProvider`, id `js`, `.js .mjs .cjs`, names `js node`; registered in `src/main/resources/META-INF/services/…LanguageProvider`, which the Forge jar keeps; its runtime is `lang.js.JsRuntime`, loaded through `TruffleLoader` by name); tests `core/machine/LanguageRegistryTest`, gametest `graaljs_test.languages` (`GraalJS_Test`); the test language `src/test/java/…/lang/test/` (registered in `src/test/resources/META-INF/services`), cross-runtime test `core/computer/StdioCrossRuntimeTest` |
 | Layer rules (19.1): `core.kernel`, `core.machine`, `core.host` (not `core.host.truffle`) and `core.apis` use no `org.graalvm`, no `core.engine`, no `lang.*`; `core.host.truffle` no `lang.*`; no `lang.<a>` a `lang.<b>`; only `lang.*` and `core.host.truffle` use `org.graalvm` (19.4). Checked on the bytecode of `:core` and `:common` (ASM; inlined constants are not seen); known violations in an allow-list that may only shrink (a stale entry fails too; empty since 19.4) | `projects/common/src/test/java/dev/averagewebdev/ccpolyglot/ArchitectureTest.java` |
 | Shared engine host (19.2): a process per virtual thread and its loop, parking, the permit, signals, timers; the computer thread lends its slot (gate + quiescence); watchdog, heap guard. Language-neutral (no polyglot types): a process's language side is a `Guest`, made by the main language's `LanguageRuntime.newGuest` (the machine creates the runtime once from `Kernel.languages()`). Everything the bindings use is public, as they live in another class loader. Truffle platform (`core.host.truffle`): the shared `Engine` and the sandboxed context builder (`TruffleEngine`), loading GraalJS in its own class loader (`TruffleLoader`, option C: `core.host.truffle` and the runtime's package tree, `lang.js` without `JsProvider`, are defined by it) | `core/host/` (`HostMachine`, `HostProcess`, `Guest`, `HostWatchdog`, `HeapGuard`, `NativeError`: `Throwable` → `ScriptError`), `core/host/truffle/` (`TruffleEngine`, `TruffleLoader`); tests `core/host/HostMachineTest`, `HeapGuardTest` |
@@ -169,10 +169,11 @@ docs website (illuaminate, `:web:docWebsite`) is gone: the documentation is the 
 | Program metadata (#79): `util.defineCommand` / `parseArgs`, completion kinds, the build-time manifest `/rom/commands.json` | `rom/lib/internal/util/{command,parse_args}.ts`, `rom/lib/internal/completion.ts`, `src/build/compile-ts.mjs` (`ccPolyglot.commandManifest`, `ccPolyglot.assets`), `rom/lib/internal/shell/metadata.ts`; types `src/ts/types/util.d.ts`; tests `src/test/ts/stdio/command.ts` |
 | Help: `man` (pager `internal/pager.ts`; pages from the directories on `MANPATH` = `/rom/man`), man pages (`src/ts/rom/man/<program>.md`, `man/lib/<module>.md`), `motd` (`rom/motd.txt`), `import` | `src/ts/rom/os/bin/{man,motd,import}.ts`, `src/ts/rom/man/`; REUSE annotation in `REUSE.toml` |
 | Linux basics (M8, #73): `touch less more head tail wc grep sort uniq tee df du find which sleep date env`; input helpers (`eachLine`, `readText`, `fileError`, `humanSize`, `numericArgs`), pager (`page`, `more`) | `src/ts/rom/os/bin/`, `rom/lib/internal/{program,pager}.ts`; tests `src/test/ts/stdio/coreutils.ts` (`StdioLibraryTest.coreutils`), `StdioCoreutilsTest` (TerminalHarness), gametest `devices_test.eject_umount` (`df` with a disk) |
-| ROM (TypeScript, transpiled to `/rom`: `lib`, `bin[/<device>]`, `os`, `games`, `man` and the language-free files `motd.txt`, `services/`, `commands.json`; bios to `lang/js/bios.js`) | `projects/core/src/ts/` (`lang/js/bios.ts`, `rom/{os,bin,games,lib}`, `rom/os/bin`, `types/`) |
+| Firmware and boot (19.6): the boot target (`os` in `computers.json`, `default_os`; `BootTarget.JS` = `js`, init `/rom/os/init.js`), the boot entries (`/boot.<ext>` on the computer and on disks, labelled by `boot.label` / `.label`, else "Local Boot" / `Disk (<mount>)`), the boot menu on console 0's TTY, pid 0 started through the registry (`Kernel.startRoot`); the JS OS's init (globals, module paths, banner, then `/rom/os/index.ts` or the boot entry) | `core/computer/{Firmware,BootTarget,ComputerExecutor}.java`, `ComputerContext.bootTargets()` / `defaultOs()`, `common/.../shared/computer/core/ComputerSettings.java`, `config/ConfigSpec.java` (`default_os`), `lang/js/JsRuntime.java` (`ROOT_LAUNCHER`), `src/ts/rom/os/init.ts`; tests `StdioShellTest.boot_menu_*` / `unknown_os_falls_back_with_a_notice`, `ComputerSettingsTest` |
+| ROM (TypeScript, transpiled to `/rom`: `lib`, `bin[/<device>]`, `os`, `games`, `man` and the language-free files `motd.txt`, `services/`, `commands.json`) | `projects/core/src/ts/` (`rom/{os,bin,games,lib}`, `rom/os/bin`, `rom/os/init.ts`, `types/`) |
 | Legacy Lua ROM (removed in #76; reference only) | Git tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`) |
 | Core test harness (runs `/test.js` on a real computer) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/core/computer/ComputerBootstrap.java` |
-| Interactive harness (real bios/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
+| Interactive harness (real firmware/ROM, type keys, read the screen) | `core/computer/TerminalHarness.java` (used by `StdioShellTest`, `StdioTerminalTest`); ROM library tests: `StdioLibraryTest` + `src/test/ts/stdio/*.ts` |
 | Engine unit tests (`GraalJSMachineBuilder` + `Recorder` probe API) | `projects/core/src/test/java/dev/averagewebdev/ccpolyglot/lang/js/` |
 | Games (#75): `/rom/games/{hello,worm,falling,paint,clock}.ts` on `PATH` (`[/rom/bin/<device>:]/rom/os/bin:/rom/bin:/rom/games`); rules/canvas/shared helpers in `rom/lib/internal/games/`; tests `src/test/ts/stdio/games.ts` (rules, `StdioLibraryTest.games`) and `StdioGamesTest` (TerminalHarness; harness mouse coordinates are 1-based cells, `pixel*` methods take 0-based pixels) |
 | Networking (M5, #70): `dgram` over modems (one modem channel, ports/addresses in the datagram, repeater support), `dns` (+ `/etc/hostname`, `/etc/hosts`, hostname queries on port 53), `rednet`, `gps`; the OS answers echo + hostname queries; programs `hostname`, `ping`, `gps`, `wget`, `curl`, `chat`; daemons in `/rom/os/sbin` with units in `/rom/services` (`gps-host`, `rednet-repeat`) | `src/ts/rom/lib/{dgram,dns,rednet,gps}.ts` (+ `dns/`, `rednet/`, `gps/` `promises.ts`), `rom/lib/internal/{net,hostname,lookup,rednet,gps,netd,chat}.ts`, `rom/os/bin/{hostname,ping,gps,wget,curl,chat}.ts`, `rom/os/sbin/`, `rom/services/*.json`; types `src/ts/types/{dgram,dns,rednet,gps}.d.ts`; tests `src/test/ts/stdio/{net,download}.ts` (`StdioLibraryTest.net`, `WebGlobalsHttpTest`), gametests `Net_Test` + `testMod/ts/computer/tests/net_test.*` (computer ids 2–12) |
@@ -186,7 +187,7 @@ modules and ES modules, jobs, signals, services, the event bus, blocking calls a
 errors, declared signatures, stdio, TTYs, devices, networking and the sandbox. Read it before changing the runtime.
 The rules that are easy to miss:
 
-- A new lazy global goes into `lazyGlobals(…)` in `/rom/lib/internal/globals`, `GraalJSSandboxTest.BIOS_GLOBALS`
+- A new lazy global goes into `lazyGlobals(…)` in `/rom/lib/internal/globals`, `GraalJSSandboxTest.INIT_GLOBALS`
   (which pins the list) and `types/web.d.ts`. There is no `print` / `write` and no global `sleep`, and deliberately
   no public `pullEvent` / `queueEvent`.
 - Rights are checked in Java for the **calling process** (`Kernel.caller()`, `IAPIEnvironment.callingProcess()`),
