@@ -101,3 +101,12 @@ Adds a listener for `abort`.
 ## AbortSignalLike.removeEventListener {#AbortSignalLike.removeEventListener}
 
 Removes a listener.
+
+## EventIterator {#EventIterator}
+
+The events of an emitter as a `for` loop goes through them, as `on` gives them in Lua (JavaScript's is an async
+iterator). Each step waits for the next event and gives its arguments as a list (with their number in `n`).
+
+## EventIterator.close {#EventIterator.close}
+
+Stops listening; the loop ends.

@@ -29,14 +29,20 @@ const chooseLanguage = `(() => {
 const languageRules = languageIds
     .map((id) => `html[data-lang="${id}"] .api-lang:not([data-lang="${id}"])`)
     .join(',\n') + ' { display: none; }';
-// The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy: JavaScript for JavaScript, TypeScript
-// for every other language (until a page brings blocks of its own for it).
-const codeRules = 'html[data-lang="js"] .code-lang[data-lang="ts"],\n'
-    + 'html:not([data-lang="js"]) .code-lang[data-lang="js"] { display: none; }';
+// The other pages' TypeScript blocks come as a JavaScript and a TypeScript copy, and maybe twins in other languages
+// (codeLanguagesPlugin): each language sees its own block, a language without a twin the TypeScript one, marked.
+const codeRules = languageIds.map((id) => id === 'js' || id === 'ts'
+    ? `html[data-lang="${id}"] .code-lang:not([data-lang="${id}"])`
+    : `html[data-lang="${id}"] .code-langs[data-has~="${id}"] .code-lang:not([data-lang="${id}"]),\n`
+        + `html[data-lang="${id}"] .code-langs:not([data-has~="${id}"]) .code-lang:not([data-lang="ts"])`)
+    .join(',\n') + ' { display: none; }\n'
+    + languages.filter(({ id }) => id !== 'js' && id !== 'ts').map(({ id, label }) =>
+        `html[data-lang="${id}"] .code-langs:not([data-has~="${id}"]) .code-lang[data-lang="ts"]::before`
+        + ` { content: ${JSON.stringify(`No ${label} version of this example yet: TypeScript`)}; }`).join('\n');
 
 export default defineConfig({
     title: 'CC: Polyglot',
-    description: 'Programmable computers and turtles for Minecraft, programmed in JavaScript and TypeScript.',
+    description: 'Programmable computers and turtles for Minecraft, programmed in JavaScript, TypeScript and Lua.',
     lang: 'en-GB',
     base,
     srcDir: 'src',
@@ -52,7 +58,7 @@ export default defineConfig({
 
     markdown: {
         theme: { light: 'github-light', dark: 'github-dark' },
-        config: (md) => md.use(apiPlugin(languages)).use(codeLanguagesPlugin()),
+        config: (md) => md.use(apiPlugin(languages)).use(codeLanguagesPlugin(languages)),
     },
 
     themeConfig: {

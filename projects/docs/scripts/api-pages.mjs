@@ -92,6 +92,12 @@ export function moduleFile(module) {
     return `${module.replace(':', '-')}.md`;
 }
 
+/** The module of a page or fragment file (relative, with `.md`): the reverse of `moduleFile`. */
+export function moduleOfFile(file) {
+    const name = file.replace(/\.md$/, '');
+    return name === 'events-native' ? 'events:native' : name;
+}
+
 /** The member sections of a page's Markdown: `{ id, name, line, seeded }` (line is 1-based). */
 export function memberSections(text) {
     const lines = text.split('\n');

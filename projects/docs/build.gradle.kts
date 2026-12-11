@@ -13,20 +13,46 @@ plugins {
 
 val typesPackage = rootProject.file("projects/types-package/build/package")
 
-// The TypeScript language model of the API reference (scripts/extract-ts.mjs over the @cc-polyglot/types package).
+// Lua's side of the API (Q31 of 20.L): the checked-in stubs of the native modules (kept current by
+// :common:checkLuaTypes) and the hand-written ones of the ROM. The parity check compares it with TypeScript's;
+// extractApi lays it out as the reference's Lua model.
+val extractLua by tasks.registering(NpxExecToDir::class) {
+    group = JavaBasePlugin.DOCUMENTATION_GROUP
+    description = "Extract the modules and members of the Lua API from its LuaLS stubs."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    mustRunAfter(":common:updateLuaTypes")
+    val nativeStubs = rootProject.file("projects/common/src/test/types/lua")
+    val romStubs = rootProject.file("projects/core/src/lua/types")
+    inputs.dir(nativeStubs).withPropertyName("nativeStubs")
+    inputs.dir(romStubs).withPropertyName("romStubs")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    output = layout.buildDirectory.dir("lua")
+
+    workingDir = projectDir
+    args = listOf("node", file("scripts/extract-lua.mjs").absolutePath, output.get().file("lua.json").asFile.absolutePath,
+        nativeStubs.absolutePath, romStubs.absolutePath)
+}
+
+// The language models of the API reference: TypeScript's (scripts/extract-ts.mjs over the @cc-polyglot/types
+// package) and Lua's (scripts/lua-api.mjs: Lua's API laid out as TypeScript's), both by scripts/extract-api.mjs.
 val extractApi by tasks.registering(NpxExecToDir::class) {
     group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Extract the modules and members of the API reference from the @cc-polyglot/types package."
+    description = "Extract the modules and members of the API reference from the types package and the Lua stubs."
 
     setDependsOn(listOf(":core:npmInstall", ":types-package:typesPackage"))
     inputs.dir(typesPackage).withPropertyName("types")
+    inputs.files(extractLua).withPropertyName("lua")
+    val exceptions = file("parity-exceptions.json")
+    inputs.file(exceptions).withPropertyName("exceptions")
     inputs.files(fileTree("scripts")).withPropertyName("scripts")
     inputs.file(rootProject.file("package-lock.json")).withPropertyName("compiler")
     output = layout.buildDirectory.dir("api")
 
     workingDir = projectDir
-    args = listOf("node", file("scripts/extract-ts.mjs").absolutePath, typesPackage.absolutePath,
-        output.get().file("ts.json").asFile.absolutePath)
+    args = listOf("node", file("scripts/extract-api.mjs").absolutePath, typesPackage.absolutePath,
+        output.get().asFile.absolutePath, layout.buildDirectory.file("lua/lua.json").get().asFile.absolutePath,
+        exceptions.absolutePath)
 }
 
 // The programs and bash builtins of the program reference, with their man pages (scripts/extract-programs.mjs).
@@ -112,27 +138,6 @@ val checkApiDocs by tasks.registering(NpxExecToDir::class) {
         file("src/api").absolutePath, file("lang").absolutePath,
         layout.buildDirectory.file("programs/programs.json").get().asFile.absolutePath,
     )
-}
-
-// Lua's side of the API (Q31 of 20.L), for the parity check: the checked-in stubs of the native modules (kept current
-// by :common:checkLuaTypes) and the hand-written ones of the ROM. Not in build/api yet, so the reference stays JS-only
-// until it gets Lua blocks.
-val extractLua by tasks.registering(NpxExecToDir::class) {
-    group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Extract the modules and members of the Lua API from its LuaLS stubs."
-
-    setDependsOn(listOf(":core:npmInstall"))
-    mustRunAfter(":common:updateLuaTypes")
-    val nativeStubs = rootProject.file("projects/common/src/test/types/lua")
-    val romStubs = rootProject.file("projects/core/src/lua/types")
-    inputs.dir(nativeStubs).withPropertyName("nativeStubs")
-    inputs.dir(romStubs).withPropertyName("romStubs")
-    inputs.files(fileTree("scripts")).withPropertyName("scripts")
-    output = layout.buildDirectory.dir("lua")
-
-    workingDir = projectDir
-    args = listOf("node", file("scripts/extract-lua.mjs").absolutePath, output.get().file("lua.json").asFile.absolutePath,
-        nativeStubs.absolutePath, romStubs.absolutePath)
 }
 
 val checkParity by tasks.registering(NpxExecToDir::class) {

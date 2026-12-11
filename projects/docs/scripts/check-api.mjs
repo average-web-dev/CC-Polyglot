@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTRO_ID, REFERENCE_SHAPES, listedFields, memberSections, moduleFile } from './api-pages.mjs';
+import { INTRO_ID, REFERENCE_SHAPES, listedFields, memberSections, moduleFile, moduleOfFile } from './api-pages.mjs';
 
 const [modelDir, apiDir, langDir, programsFile] = process.argv.slice(2).map((p) => path.resolve(p));
 
@@ -114,7 +114,7 @@ for (const [module, own] of members) {
 
 for (const fragment of markdown(langDir)) {
     const [language, ...rest] = fragment.split('/');
-    const module = rest.join('/').replace(/\.md$/, '');
+    const module = moduleOfFile(rest.join('/'));
     const file = path.join(langDir, fragment);
     if (!members.has(module)) errors.push(`${where(file, 1)}: no language has a module \`${module}\`.`);
     for (const section of memberSections(fs.readFileSync(file, 'utf8'))) {

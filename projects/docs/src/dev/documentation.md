@@ -23,8 +23,11 @@ npm run docs:dev              # serve the site with live reload
 ## Code on the other pages
 
 The switch also applies to the guides and the reference: every ` ```ts ` block is shown as JavaScript (its types
-stripped, as in the API examples) or as TypeScript (`codeLanguagesPlugin` in `.vitepress/api.mts`). Other blocks
-(` ```js `, ` ```sh `, …) and the blocks of a `::: code-group` are shown as written. A page about TypeScript itself
+stripped, as in the API examples) or as TypeScript (`codeLanguagesPlugin` in `.vitepress/api.mts`). A block of
+another language of the site right after it (only blank lines between) is its twin: a ` ```lua ` block after a
+` ```ts ` block is what Lua shows. A language without a twin sees the TypeScript block, marked "No Lua version of
+this example yet". Lua's twins count from 1 where JavaScript counts from 0. Other blocks (` ```js `, ` ```sh `, …)
+and the blocks of a `::: code-group` are shown as written. A page about TypeScript itself
 keeps its blocks as they are with `languageSwitch: false` in its front matter (`guide/editor.md`).
 
 ## The API reference
@@ -97,10 +100,18 @@ of its own from 12 members on. A type that a class extends is described by the c
 `ReadStream`); the promise flavour of a type (`TtyHandlePromises`) gives the promise forms of its members. JavaScript is printed from the same model: its signatures as JSDoc, its
 examples as the TypeScript examples without their types.
 
+Lua's model comes from its LuaLS stubs: `scripts/extract-lua.mjs` reads them (`build/lua/lua.json`, which the parity
+check compares), and `scripts/lua-api.mjs` lays that out as the TypeScript model lays out the same members, by the
+parity check's rules: the forms of `x/async` join the members of `x` (shown as "In a task"), `C.new` is the class
+`C`, a member Lua names differently (`renamed` in `parity-exceptions.json`) keeps JavaScript's id, and a data shape or
+object is placed on the module where TypeScript has it. What Lua does not have gets a note instead of a block, with
+the reason of its exception (`missing` in the model). Lua's blocks show LuaLS annotations (`---@param`, `---@return`,
+`---@class`) above the call; methods take `:`. `scripts/extract-api.mjs` (`:docs:extractApi`) writes both models.
+
 ### The fragments
 `lang/ts/<module>.md` has the same anchors as the neutral page. What a section holds is shown in the member's
 TypeScript and JavaScript blocks. Examples are written in TypeScript; the JavaScript block gets them without the
-types. The section `{#_intro}` belongs to the page's introduction.
+types. `lang/lua/<module>.md` holds Lua's examples, written by hand; they count from 1. The section `{#_intro}` belongs to the page's introduction.
 
 ### Another language
 A language is a model and its fragments: `build/api/<language>.json` (the format of `ts.json`: modules → members →

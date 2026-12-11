@@ -16,3 +16,10 @@
     padding-left: 16px;
     border-left: 2px solid var(--vp-c-divider);
 }
+
+/* A guide's TypeScript block shown for a language that has no twin of it (see codeLanguagesPlugin). */
+.code-lang::before {
+    display: block;
+    font-size: 13px;
+    color: var(--vp-c-text-2);
+}
