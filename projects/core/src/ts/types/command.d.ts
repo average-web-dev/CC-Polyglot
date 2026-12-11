@@ -25,6 +25,8 @@ interface NativeCommandDefinitionError {
 /** A parsed command line; `null` stands for undefined in `values` and `positionals`. */
 interface NativeCommandArgs {
     values: Record<string, unknown>;
+    /** The options' names. */
+    names: string[];
     given: string[];
     positionals: Record<string, unknown>;
     rest: string[];
@@ -57,7 +59,10 @@ interface NativeCommandAPI {
      * Check a definition (as data: functions, null, subcommands and other objects as `{ $kind, … }` markers) and make
      * the command.
      */
-    define(definition: unknown): { command: NativeCommand | null; error: NativeCommandDefinitionError | null };
+    define(definition: unknown, options?: { tables?: boolean }): {
+        command: NativeCommand | null;
+        error: NativeCommandDefinitionError | null;
+    };
 }
 
 /** Meant for ROM library code (`/rom/lib`). */

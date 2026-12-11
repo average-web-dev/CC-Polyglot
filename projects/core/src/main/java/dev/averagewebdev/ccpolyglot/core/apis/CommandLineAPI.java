@@ -7,6 +7,8 @@ package dev.averagewebdev.ccpolyglot.core.apis;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.command.CommandCompleter;
 import dev.averagewebdev.ccpolyglot.core.command.CommandHelp;
@@ -44,20 +46,38 @@ public class CommandLineAPI implements IComputerAPI {
      * Check a definition and make the command.
      *
      * @param definition The definition as data (functions, null and commands as markers; see {@link CommandSpec}).
+     * @param options    How to read it.
      * @return The command, or what is wrong.
+     * @cc-r.options
      */
+    /**
+     * @param tables Whether the definition comes from a language whose tables are lists and maps at once and have no
+     *               order (Lua): options and subcommands go by name, an empty table where a list is expected is one.
+     */
+    public record DefineOptions(@Nullable Boolean tables) {
+    }
+
     @ScriptFunction
-    public final Defined define(ScriptValue definition) {
+    public final Defined define(ScriptValue definition, Optional<DefineOptions> options) {
+        var tables = options.map(o -> Boolean.TRUE.equals(o.tables())).orElse(false);
         try {
-            return new Defined(new CommandHandle(CommandSpec.read(definition)), null);
+            return new Defined(new CommandHandle(CommandSpec.read(definition, tables)), null);
         } catch (CommandSpec.DefinitionException e) {
             return new Defined(null, e.error());
         }
     }
 
-    private static List<String> strings(List<?> items) {
+    /** The items of a list (an empty object too: a Lua table without entries could be either). */
+    private static List<ScriptValue> items(ScriptValue value) throws ScriptException {
+        if (CommandSpec.asList(value) instanceof ListValue list) return list.items();
+        if (value instanceof Absent) return List.of();
+        throw new ScriptException("Expected a list, got " + value.type().displayName());
+    }
+
+    private static List<String> strings(ScriptValue value) throws ScriptException {
+        var items = items(value);
         var out = new ArrayList<String>(items.size());
-        for (var item : items) out.add(String.valueOf(item));
+        for (var item : items) out.add(CommandSpec.display(item));
         return out;
     }
 
@@ -77,12 +97,11 @@ public class CommandLineAPI implements IComputerAPI {
          * @param width    The width of the help.
          * @param verdicts The verdicts of the validation functions asked for so far.
          * @return The arguments, the help, the usage error, or the next validation to make.
-         * @throws ScriptException If the result is too large.
+         * @throws ScriptException If {@code argv} or {@code verdicts} is not a list.
          */
         @ScriptFunction
-        public final CommandParser.Result tryParse(List<?> argv, String prefix, int width, Optional<List<?>> verdicts) throws ScriptException {
-            var given = new ArrayList<ScriptValue>();
-            for (var verdict : verdicts.orElse(List.of())) given.add(ScriptValue.from(verdict));
+        public final CommandParser.Result tryParse(ScriptValue argv, String prefix, int width, ScriptValue verdicts) throws ScriptException {
+            var given = items(verdicts);
             return new CommandParser(given, width).parse(spec, strings(argv), prefix);
         }
 
@@ -116,10 +135,12 @@ public class CommandLineAPI implements IComputerAPI {
          * @param partial    The word being completed.
          * @param candidates What the completion function asked for returned, on the second call.
          * @return The candidates, or the completion of the language to use.
+         * @throws ScriptException If {@code words} or {@code candidates} is not a list.
          */
         @ScriptFunction
-        public final CommandCompleter.Result complete(List<?> words, String partial, Optional<List<?>> candidates) {
-            return new CommandCompleter(candidates.map(CommandLineAPI::strings).orElse(null)).complete(spec, strings(words), partial);
+        public final CommandCompleter.Result complete(ScriptValue words, String partial, ScriptValue candidates) throws ScriptException {
+            var given = candidates instanceof Absent ? null : strings(candidates);
+            return new CommandCompleter(given).complete(spec, strings(words), partial);
         }
     }
 }

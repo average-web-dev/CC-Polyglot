@@ -461,7 +461,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `defineCommand`'s logic (parser, help, completion, the checks of a definition) is Java's `internal/command`
     (`core/command`), which each language wraps: the wrapper sends the definition as data, keeps its functions
     (`validate`, `complete`; Java asks for a verdict or candidates by slot) and prints, exits and raises in its own
-    words; Lua's wrapper comes with the Lua programs (L3);
+    words. Lua's wrapper is `internal/define_command.lua` (`util.defineCommand`; `command:parse()`, `args:get(name)`,
+    lists from 1 in its messages): a Lua table has no order, so it asks Java to read the definition with `tables`
+    (options and subcommands by name, an empty table where a list is expected is one);
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and

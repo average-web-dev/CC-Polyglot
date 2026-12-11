@@ -1189,7 +1189,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     isDeepStrictEqual, callbackify (a task function), deprecate, debuglog, parseEnv, the system errors, parseArgs
     (`internal/parse_args.lua`). `console`, written in L2b, is gone again: the user decided it is JS-specific (Lua
     prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
-    `toUSVString`; the web classes and `aborted` (L6); `defineCommand` (L3, a candidate for Java).
+    `toUSVString`; the web classes and `aborted` (L6). `defineCommand` came with L3a.
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
   - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
     stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
@@ -1198,7 +1198,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
       subcommands as `$kind` markers; definition errors returned as data and raised by the wrapper in its words);
       parsing asks for each validation function's verdict and parses again; completion asks for a function's
       candidates or names a built-in kind. `command.ts` is the JS wrapper; messages and help unchanged.
-    - [ ] `util.defineCommand` in Lua (options always sorted by name in help and completion), a twin of command.ts.
+    - [x] `util.defineCommand` in Lua (`internal/define_command.lua`; options always sorted by name in help and
+      completion: `define(data, { tables = true })`), a twin of command.ts (`src/test/lua/stdio/command.lua`).
     - [ ] Completion of programs without a manifest entry, as on Linux: a completions file
       (`/etc/completions/<prog>.json`, a manifest entry) first, else the program in completion mode (an environment
       variable; `command.parse()` prints the candidates and exits; a time limit; "before parse(), only define").

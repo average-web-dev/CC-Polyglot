@@ -137,7 +137,18 @@ public record CommandSpec(
 
     /** Read and check a definition. */
     public static CommandSpec read(ScriptValue data) throws DefinitionException {
-        return new Reader().command(data, new ArrayList<>(), "definition");
+        return read(data, false);
+    }
+
+    /**
+     * Read and check a definition.
+     *
+     * @param tables Whether the definition comes from a language whose tables are lists and maps at once and have no
+     *               order (Lua): the options and subcommands then go by name, and an empty table is an empty list
+     *               where a list is expected.
+     */
+    public static CommandSpec read(ScriptValue data, boolean tables) throws DefinitionException {
+        return new Reader(tables).command(data, new ArrayList<>(), "definition");
     }
 
     // ── Values as JavaScript sees them ──────────────────────────────────────────
@@ -225,6 +236,11 @@ public record CommandSpec(
         };
     }
 
+    /** An empty object is an empty list: a Lua table without entries could be either. */
+    public static @Nullable ScriptValue asList(@Nullable ScriptValue value) {
+        return value instanceof MapValue map && map.isEmpty() ? ListValue.EMPTY : value;
+    }
+
     private static int slot(@Nullable ScriptValue value) {
         return value instanceof MapValue map && "function".equals(marker(map)) && map.get("slot") instanceof Int slot
             ? (int) slot.value() : -1;
@@ -233,6 +249,17 @@ public record CommandSpec(
     // ── Reading ─────────────────────────────────────────────────────────────────
 
     private static final class Reader {
+        private final boolean tables;
+
+        Reader(boolean tables) {
+            this.tables = tables;
+        }
+
+        /** With {@link #tables}, an empty table where a list is expected. */
+        private @Nullable ScriptValue list(@Nullable ScriptValue value) {
+            return tables ? asList(value) : value;
+        }
+
         private DefinitionException typeError(List<Object> path, String where, String expected) {
             return new DefinitionException(new DefinitionError(List.copyOf(path), where, "type", expected, null, null));
         }
@@ -247,9 +274,15 @@ public record CommandSpec(
             return out;
         }
 
-        /** The entries of {@code Object.keys(value)}: a plain object's, a list's by index, nothing for the rest. */
-        private static Map<String, ScriptValue> entries(@Nullable ScriptValue value) {
-            if (value instanceof MapValue map && marker(value) == null) return map.entries();
+        /**
+         * The entries of {@code Object.keys(value)}: a plain object's (by name with {@link #tables}), a list's by index,
+         * nothing for the rest.
+         */
+        private Map<String, ScriptValue> entries(@Nullable ScriptValue value) {
+            if (value instanceof MapValue map && marker(value) == null) {
+                if (!tables) return map.entries();
+                return new java.util.TreeMap<>(map.entries());
+            }
             if (value instanceof ListValue list) {
                 var out = new LinkedHashMap<String, ScriptValue>();
                 for (var i = 0; i < list.size(); i++) out.put(Integer.toString(i), list.get(i));
@@ -276,7 +309,7 @@ public record CommandSpec(
                     throw valueError(at(optionPath, "type"), optionAt + ".type",
                         "must be one of: 'string', 'boolean', 'number', 'integer'", null);
                 }
-                var choices = field(option, "choices");
+                var choices = list(field(option, "choices"));
                 if (choices != null && !(choices instanceof ListValue list && !list.isEmpty())) {
                     throw valueError(at(optionPath, "choices"), optionAt + ".choices", "must be a non-empty array", null);
                 }
@@ -293,7 +326,7 @@ public record CommandSpec(
                 options.put(name, value(name, option));
             }
 
-            var positionalsValue = orMissing(field(definition, "positionals"));
+            var positionalsValue = list(orMissing(field(definition, "positionals")));
             var positionals = new ArrayList<ValueSpec>();
             if (positionalsValue != null && !(positionalsValue instanceof ListValue)) {
                 throw typeError(at(path, "positionals"), where + ".positionals", "list");
@@ -343,8 +376,8 @@ public record CommandSpec(
             }
 
             var examples = new ArrayList<String>();
-            if (orMissing(field(definition, "examples")) instanceof ListValue list) {
-                for (var example : list.items()) examples.add(display(example));
+            if (list(orMissing(field(definition, "examples"))) instanceof ListValue items) {
+                for (var example : items.items()) examples.add(display(example));
             }
             return new CommandSpec(text(field(definition, "description")), Collections.unmodifiableMap(options),
                 userOptions, autoHelp, List.copyOf(positionals), subcommands == null ? null : Collections.unmodifiableMap(subcommands),
@@ -358,13 +391,13 @@ public record CommandSpec(
             }
         }
 
-        private static ValueSpec value(String name, ScriptValue def) {
+        private ValueSpec value(String name, ScriptValue def) {
             var type = field(def, "type") instanceof Text text ? text.value() : null;
             var shortName = field(def, "short") instanceof Text text ? text.value() : null;
-            var choices = field(def, "choices") instanceof ListValue list ? list.items() : null;
+            var choices = list(field(def, "choices")) instanceof ListValue items ? items.items() : null;
             var complete = field(def, "complete");
             return new ValueSpec(
-                name, type, shortName, truthy(field(def, "multiple")), orMissing(field(def, "default")), choices,
+                name, type, shortName, truthy(field(def, "multiple")), list(orMissing(field(def, "default"))), choices,
                 number(field(def, "min")), number(field(def, "max")), text(field(def, "description")),
                 text(field(def, "placeholder")), complete instanceof Text text ? text.value() : null, slot(complete),
                 slot(field(def, "validate")), truthy(field(def, "required")), truthy(field(def, "variadic")),

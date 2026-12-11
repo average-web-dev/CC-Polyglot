@@ -61,13 +61,15 @@ public final class CommandParser {
      * A parsed command line.
      *
      * @param values      Every option's value ({@link Absent} for undefined); an object, as is {@code positionals}.
+     * @param names       The options' names (for a language where an undefined value leaves no key).
      * @param given       The options given.
      * @param positionals The positionals by name ({@link Absent} for undefined).
      * @param rest        The positionals as given.
      * @param subcommand  The subcommand given, or null.
      */
     public record Args(
-        MapValue values, List<String> given, MapValue positionals, List<String> rest, @Nullable Subcommand subcommand
+        MapValue values, List<String> names, List<String> given, MapValue positionals, List<String> rest,
+        @Nullable Subcommand subcommand
     ) {
     }
 
@@ -276,7 +278,7 @@ public final class CommandParser {
                     if (helpAsked(spec, values)) return new Help("help", CommandHelp.help(spec, prefix, width), prefix);
                     var outcome = parse(sub, argv.subList(token.index() + 1, argv.size()), prefix + " " + name);
                     if (!(outcome instanceof Ok ok)) return outcome;
-                    return new Ok("ok", new Args(MapValue.of(values), List.copyOf(given), MapValue.EMPTY, List.of(),
+                    return new Ok("ok", new Args(MapValue.of(values), List.copyOf(options.keySet()), List.copyOf(given), MapValue.EMPTY, List.of(),
                         new Subcommand(name, ok.args())));
                 }
                 positionalValues.add(token.word());
@@ -350,7 +352,7 @@ public final class CommandParser {
         if (index < positionalValues.size()) {
             return fail(spec, prefix, "unexpected argument '" + positionalValues.get(index) + "'");
         }
-        return new Ok("ok", new Args(MapValue.of(values), List.copyOf(given), MapValue.of(positionals),
+        return new Ok("ok", new Args(MapValue.of(values), List.copyOf(options.keySet()), List.copyOf(given), MapValue.of(positionals),
             List.copyOf(positionalValues), null));
     }
 
