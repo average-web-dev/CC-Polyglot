@@ -4,8 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.doclet;
 
-import javax.lang.model.element.Element;
 import java.util.List;
+import javax.lang.model.element.Element;
 
 /**
  * A record: a plain object of named values, passed to or returned from script functions, or an event's arguments.
@@ -20,7 +20,8 @@ import java.util.List;
  * @param origin     The Java record, for diagnostics.
  */
 public record RecordDef(
-    String name, Doc doc, boolean options, List<Component> components, String event, boolean varargs, Element origin
+    String name, Doc doc, boolean options, List<Component> components, String event, boolean varargs, Element origin,
+    boolean open
 ) {
     /**
      * A component of a record.

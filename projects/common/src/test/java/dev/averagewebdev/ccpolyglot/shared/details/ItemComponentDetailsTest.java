@@ -30,7 +30,10 @@ class ItemComponentDetailsTest {
 
     private static Map<String, Object> details(ItemStack stack) {
         var data = new HashMap<String, Object>();
-        ItemComponentDetails.fill(data, stack);
+        var read = ItemComponentDetails.read(stack);
+        if (read.components() != null) data.put("components", read.components());
+        if (read.omitted() != null) data.put("componentsOmitted", read.omitted());
+        if (read.removed() != null) data.put("componentsRemoved", read.removed());
         return data;
     }
 

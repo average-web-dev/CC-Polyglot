@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIFabricService {
-    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>(FluidDetails::fillBasic);
+    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>(FluidDetails::basic, FluidDetails::full);
 
     static {
         // This We create the registries here (rather than in the mod initialiser) to guarantee that they're available

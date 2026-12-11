@@ -13,8 +13,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,24 +24,21 @@ public final class DetailHelpers {
     private DetailHelpers() {
     }
 
-    public static <T> Map<String, Boolean> getTags(Holder.Reference<T> object) {
+    public static <T> Set<String> getTags(Holder.Reference<T> object) {
         return getTags(object.tags());
     }
 
-    public static <T> Map<String, Boolean> getTags(Stream<TagKey<T>> tags) {
-        return tags.collect(Collectors.toMap(x -> x.location().toString(), x -> true));
+    public static <T> Set<String> getTags(Stream<TagKey<T>> tags) {
+        return tags.map(x -> x.location().toString()).collect(Collectors.toCollection(TreeSet::new));
     }
 
     public static <T> String getId(Registry<T> registry, T entry) {
         return RegistryHelper.getKeyOrThrow(registry, entry).toString();
     }
 
-    public static void fillMapColour(Map<? super String, Object> data, BlockGetter level, BlockPos pos, BlockState state) {
+    /** The map colour of a block (opaque ARGB), or {@code null} if it has none. */
+    public static @Nullable Integer getMapColour(BlockGetter level, BlockPos pos, BlockState state) {
         var mapColour = state.getMapColor(level, pos);
-        if (mapColour == MapColor.NONE) return;
-
-        var colour = ARGB32.transparent(mapColour.col);
-        data.put("mapColor", colour);
-        data.put("mapColour", colour);
+        return mapColour == MapColor.NONE ? null : ARGB32.transparent(mapColour.col);
     }
 }

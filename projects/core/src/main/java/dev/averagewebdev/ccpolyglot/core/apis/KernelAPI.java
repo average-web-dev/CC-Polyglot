@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
@@ -20,9 +21,9 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
-import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.kernel.ChildStatus;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -179,16 +180,16 @@ public final class KernelAPI implements IComputerAPI {
      * {@code { ignore: true }}; {@code tty} a TTY handle or {@code null}.
      */
     @ScriptFunction
-    public Map<String, @Nullable Object> stdio() {
+    public ScriptObject<String, @Nullable Object> stdio() {
         var pid = kernel.caller();
         var process = Objects.requireNonNull(kernel.lookup(pid));
-        var stdio = new LinkedHashMap<String, @Nullable Object>();
+        var stdio = new LinkedHashMap<String, @Nullable Object>(8);
         stdio.put("stdin", describe(pid, process.stdin()));
         stdio.put("stdout", describe(pid, process.stdout()));
         stdio.put("stderr", describe(pid, process.stderr()));
         var tty = process.tty();
         stdio.put("tty", tty != null && kernel.stream(pid, new Stdio.Tty(tty)) instanceof TtyHandle handle ? handle : null);
-        return stdio;
+        return ScriptObject.of(stdio);
     }
 
     /**
@@ -196,11 +197,11 @@ public final class KernelAPI implements IComputerAPI {
      * that was never started through {@link #start}).
      */
     @ScriptFunction
-    public Optional<Map<String, Object>> startInfo() {
+    public Optional<ScriptObject<String, Object>> startInfo() {
         var process = Objects.requireNonNull(kernel.lookup(kernel.caller()));
         var exec = process.exec();
         if (exec == null) return Optional.empty();
-        var info = new LinkedHashMap<String, Object>();
+        var info = new ScriptObject<String, Object>(5);
         info.put("program", exec.program());
         info.put("argv", process.argv());
         info.put("cwd", process.cwd());
@@ -268,7 +269,7 @@ public final class KernelAPI implements IComputerAPI {
 
     /** A process's {@code ProcessInfo} (the caller's without a pid), or nothing. */
     @ScriptFunction
-    public Optional<Map<String, @Nullable Object>> info(Optional<Integer> pid) {
+    public Optional<ScriptObject<String, @Nullable Object>> info(Optional<Integer> pid) {
         var caller = kernel.caller();
         var id = pid.orElse(caller);
         var found = id == caller ? kernel.lookup(id) : kernel.process(id);
@@ -276,7 +277,7 @@ public final class KernelAPI implements IComputerAPI {
     }
 
     @ScriptFunction
-    public List<Map<String, @Nullable Object>> list() {
+    public List<ScriptObject<String, @Nullable Object>> list() {
         return kernel.processes().stream().map(KernelAPI::info).toList();
     }
 
@@ -548,9 +549,9 @@ public final class KernelAPI implements IComputerAPI {
     }
 
     /** A {@code ProcessInfo} (types/system.d.ts): {@code service} only when the process is one. */
-    private static Map<String, @Nullable Object> info(KernelProcess process) {
+    private static ScriptObject<String, @Nullable Object> info(KernelProcess process) {
         var info = process.info();
-        var object = new LinkedHashMap<String, @Nullable Object>();
+        var object = new LinkedHashMap<String, @Nullable Object>(16);
         object.put("pid", info.pid());
         object.put("ppid", info.ppid());
         object.put("pgid", info.pgid());
@@ -561,6 +562,6 @@ public final class KernelAPI implements IComputerAPI {
         object.put("startTime", info.startTime());
         object.put("state", info.state());
         if (info.service() != null) object.put("service", info.service());
-        return object;
+        return ScriptObject.of(object);
     }
 }

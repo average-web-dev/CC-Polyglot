@@ -8,5 +8,5 @@ interface WebsocketHandlePromises {
     /** Close this websocket: send a close frame to the server and wait for its answer. */
     close(code?: number, reason?: string): Promise<void>;
     /** Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
-    getResponseHeaders(): Promise<Record<string, string>>;
+    getResponseHeaders(): Promise<[string, string][]>;
 }

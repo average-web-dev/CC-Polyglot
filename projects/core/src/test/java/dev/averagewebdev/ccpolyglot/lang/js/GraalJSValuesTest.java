@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.lang.js;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -106,19 +107,30 @@ class GraalJSValuesTest {
     }
 
     @Test
-    void java_lists_and_maps_convert_to_arrays_and_objects() throws Exception {
+    void java_lists_maps_sets_and_objects_keep_their_kind() throws Exception {
         var values = run("""
             var l = e.list();
             probe.record(Array.isArray(l) && l[0] === 'a' && l[1] === 'b');
             var m = e.slots();
-            probe.record(Array.isArray(m));
-            probe.record(m[1] + ',' + m['3']);
+            probe.record(m instanceof Map);
+            probe.record(m.get(1) + ',' + m.get(3) + ',' + m.has('1'));
+            var s = e.tags();
+            probe.record(s instanceof Set && s.has('x') && s.size === 2);
+            var o = e.object();
+            probe.record(Object.getPrototypeOf(o) === Object.prototype && o.inner.k === 1);
+            // What a script passes in comes back as it was: a Map stays a Map, an object an object.
+            probe.record(e.echo(new Map([[1, 'a']])) instanceof Map);
+            probe.record(!(e.echo({ k: 1 }) instanceof Map) && e.echo({ k: 1 }).k === 1);
+            probe.record(e.echo(new Set(['x'])) instanceof Set);
             """, Map.of(
             "list", (target, context, args) -> MethodResult.of(List.of("a", "b")),
-            // Like inventory.list(): a sparse map of 1-based slots stays an object with the same keys.
-            "slots", (target, context, args) -> MethodResult.of(Map.of(1, "a", 3, "b"))
+            // Like inventory.list(): a Java map is a JS Map, its number keys stay numbers.
+            "slots", (target, context, args) -> MethodResult.of(Map.of(1, "a", 3, "b")),
+            "tags", (target, context, args) -> MethodResult.of(new java.util.LinkedHashSet<>(List.of("x", "y"))),
+            "object", (target, context, args) -> MethodResult.of(ScriptObject.of(Map.of("inner", Map.of("k", 1)))),
+            "echo", (target, context, args) -> MethodResult.of(args.get(0))
         ));
-        assertEquals(List.of(true, false, "a,b"), values);
+        assertEquals(List.of(true, true, "a,b,false", true, true, true, true, true), values);
     }
 
     /** A record with a {@code @Nullable} component, for {@link #null_results_are_null_and_void_results_undefined}. */

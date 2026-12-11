@@ -16,6 +16,17 @@ import com.sun.source.doctree.TextTree;
 import com.sun.source.doctree.UnknownBlockTagTree;
 import com.sun.source.util.DocTrees;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import javax.lang.model.AnnotatedConstruct;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
@@ -30,16 +41,6 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Builds the {@link ApiModel} from the Java declarations and their Javadoc. Annotations are matched by simple name, so
@@ -243,7 +244,7 @@ public final class ModelBuilder {
             .anyMatch(c -> c.isVarArgs() && c.getParameters().size() == components.size());
         records.put(key, new RecordDef(
             rec.getSimpleName().toString(), doc(doc), hasAnnotation(rec.getAnnotationMirrors(), "ScriptOptions"),
-            List.copyOf(components), eventName(rec), varargs, rec
+            List.copyOf(components), eventName(rec), varargs, rec, hasAnnotation(rec.getAnnotationMirrors(), "OpenFields")
         ));
         pendingRecords.remove(key);
     }
@@ -292,7 +293,8 @@ public final class ModelBuilder {
             case "Boolean" -> Type.BOOLEAN;
             case "Integer", "Long", "Short", "Byte", "Double", "Float", "Number" -> Type.NUMBER;
             case "String", "CharSequence" -> Type.TEXT;
-            case "List", "Collection", "Set", "Iterable" -> new Type.ListOf(argument(args, 0, simple));
+            case "List", "Collection", "Iterable" -> new Type.ListOf(argument(args, 0, simple));
+            case "Set" -> new Type.SetOf(argument(args, 0, simple));
             case "Map" -> args.size() == 2
                 ? new Type.MapOf(typeOf(args.get(0)), typeOf(args.get(1)))
                 : new Type.MapOf(Type.TEXT, new Type.Opaque(simple));
@@ -300,6 +302,11 @@ public final class ModelBuilder {
             // A coerced argument is its value; an Outcome (D9) is its value too: "nothing to do" is a value, a failure
             // throws.
             case "Coerced", "Outcome" -> argument(args, 0, simple);
+            // A record's fields plus the ones other mods add: the record's (open) interface.
+            case "Detail" -> argument(args, 0, simple);
+            case "ScriptObject" -> args.size() == 2
+                ? new Type.ObjectOf(constrained(args.get(0), typeOf(args.get(0))), typeOf(args.get(1)))
+                : new Type.ObjectOf(Type.TEXT, Type.ANY);
             case "ScriptValue", "Object" -> Type.ANY;
             case "MethodResult" -> new Type.Opaque(simple);
             case "ByteBuffer" -> Type.BYTES;
@@ -342,7 +349,7 @@ public final class ModelBuilder {
     }
 
     /** A text type narrowed by {@code @OneOf} on the element (a parameter or record component) to its values. */
-    private static Type constrained(Element element, Type type) {
+    private static Type constrained(AnnotatedConstruct element, Type type) {
         if (!type.equals(Type.TEXT)) return type;
         var oneOf = annotation(element.getAnnotationMirrors(), "OneOf");
         if (oneOf == null) return type;

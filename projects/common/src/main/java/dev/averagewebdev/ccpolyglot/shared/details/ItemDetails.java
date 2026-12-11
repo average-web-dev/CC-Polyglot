@@ -4,6 +4,10 @@
 
 package dev.averagewebdev.ccpolyglot.shared.details;
 
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
+import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.scripting.OpenFields;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
@@ -17,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -25,9 +28,8 @@ import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 /**
@@ -35,12 +37,133 @@ import java.util.stream.StreamSupport;
  * {@code getItemDetail} runs it on the computer thread, on a copy of the slot.
  */
 public class ItemDetails {
-    public static void fillBasic(Map<? super String, Object> data, ItemStack stack) {
-        data.put("name", DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()));
-        data.put("count", stack.getCount());
+    /**
+     * The basic information about an item, as inventory {@code list()} returns it.
+     *
+     * @param name  The item id, e.g. {@code "minecraft:dirt"}.
+     * @param count The number of items.
+     * @param nbt   A hash of the item's non-default components, so otherwise identical stacks can be told apart.
+     * @cc.open Other mods' detail providers may add fields (here only through the full details).
+     * @cc-r.interface
+     */
+    @OpenFields
+    public record ItemBasicDetail(String name, int count, @Nullable String nbt) {
+    }
 
-        var hash = getComponentHash(stack.getComponentsPatch());
-        if (hash != null) data.put("nbt", hash);
+    /**
+     * Full information about an item ({@code getItemDetail}, {@code turtle.getItemDetail(slot, true)},
+     * {@code turtle.getEquippedLeft()}, …).
+     *
+     * @param name              The item id, e.g. {@code "minecraft:dirt"}.
+     * @param count             The number of items.
+     * @param nbt               A hash of the item's non-default components.
+     * @param displayName       The item's name as a player sees it.
+     * @param maxCount          How many of the item fit in one stack.
+     * @param damage            The damage taken, if the item can be damaged.
+     * @param maxDamage         The damage the item takes before it breaks, if it can be damaged.
+     * @param durability        The remaining durability between 0 and 1, when the item shows a durability bar.
+     * @param energy            The energy the item holds, if it holds energy (FE).
+     * @param tags              Every tag id the item has.
+     * @param itemGroups        The creative tabs the item appears on.
+     * @param lore              The lines of the item's lore.
+     * @param enchantments      The item's enchantments (stored ones of a book too), as its tooltip shows them.
+     * @param potionEffects     The effects of a potion, tipped arrow and similar.
+     * @param unbreakable       Whether the item is unbreakable (when its tooltip shows it).
+     * @param attributes        The item's attribute modifiers, hidden ones too.
+     * @param componentCount    How many components the item has, its defaults included.
+     * @param mapColor          The map colour of the item's block, if it places one.
+     * @param mapColour         The same as {@code mapColor}.
+     * @param components        The components that make the item differ from a plain one of its kind, by id, as they
+     *                          are saved; only in the detailed form and while the server shows them
+     *                          ({@code item_components}).
+     * @param componentsOmitted Components that could not be shown: too large, or no plain value.
+     * @param componentsRemoved Default components of the item that this stack removed.
+     * @param tooltip           The item's tooltip as with advanced tooltips (F3 + H), one string per line; only in
+     *                          the detailed form.
+     * @cc.open Other mods' detail providers add their own fields.
+     * @cc-r.interface
+     */
+    @OpenFields
+    public record ItemDetail(
+        String name, int count, @Nullable String nbt, String displayName, int maxCount, @Nullable Integer damage,
+        @Nullable Integer maxDamage, @Nullable Double durability, @Nullable ItemEnergy energy, Set<String> tags,
+        List<ItemGroup> itemGroups, @Nullable List<String> lore, @Nullable List<ItemEnchantment> enchantments,
+        @Nullable List<ItemPotionEffect> potionEffects, @Nullable Boolean unbreakable, @Nullable List<ItemAttribute> attributes,
+        int componentCount, @Nullable Integer mapColor, @Nullable Integer mapColour,
+        @Nullable ScriptObject<String, Object> components, @Nullable List<String> componentsOmitted,
+        @Nullable List<String> componentsRemoved, @Nullable List<String> tooltip
+    ) {
+    }
+
+    /**
+     * The energy an item holds.
+     *
+     * @param stored   The energy stored, in FE.
+     * @param capacity The most energy it can hold, in FE.
+     */
+    public record ItemEnergy(long stored, long capacity) {
+    }
+
+    /**
+     * A creative tab an item appears on.
+     *
+     * @param id          The tab's id, if it has one.
+     * @param displayName The tab's name.
+     */
+    public record ItemGroup(@Nullable String id, String displayName) {
+    }
+
+    /**
+     * An enchantment of an item.
+     *
+     * @param name        The enchantment's id.
+     * @param level       Its level.
+     * @param displayName Its name and level as the tooltip shows them.
+     */
+    public record ItemEnchantment(String name, int level, String displayName) {
+    }
+
+    /**
+     * An effect of a potion.
+     *
+     * @param name        The effect's id.
+     * @param displayName Its name as the tooltip shows it.
+     * @param potency     Its potency (II, III, …) if above I.
+     * @param duration    Its duration in seconds ({@code Infinity} for an endless effect), missing for an instant one.
+     */
+    public record ItemPotionEffect(String name, String displayName, @Nullable Integer potency, @Nullable Double duration) {
+    }
+
+    /**
+     * An attribute modifier of an item ({@code +7 Attack Damage} in its tooltip).
+     *
+     * @param attribute   The attribute's id.
+     * @param displayName The attribute's name.
+     * @param id          The modifier's id.
+     * @param amount      The amount the modifier adds or multiplies.
+     * @param operation   How the amount applies ({@code add_value}, {@code add_multiplied_base}, …).
+     * @param slot        Where the item must be for the modifier to apply ({@code mainhand}, {@code any}, …).
+     */
+    public record ItemAttribute(String attribute, String displayName, String id, double amount, String operation, String slot) {
+    }
+
+    /** The basic details of an item, through the registry. */
+    @SuppressWarnings("unchecked")
+    public static Detail<ItemBasicDetail> basicDetails(ItemStack stack) {
+        return (Detail<ItemBasicDetail>) VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack);
+    }
+
+    /** The full details of an item, through the registry (other mods' fields included): on the server thread. */
+    @SuppressWarnings("unchecked")
+    public static Detail<ItemDetail> details(ItemStack stack) {
+        return (Detail<ItemDetail>) VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
+    }
+
+    public static ItemBasicDetail basic(ItemStack stack) {
+        return new ItemBasicDetail(
+            DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()), stack.getCount(),
+            getComponentHash(stack.getComponentsPatch())
+        );
     }
 
     private static @Nullable String getComponentHash(DataComponentPatch components) {
@@ -54,46 +177,41 @@ public class ItemDetails {
         return NBTUtil.getNBTHash(nbt);
     }
 
-    public static void fill(Map<? super String, Object> data, ItemStack stack) {
-        data.put("displayName", stack.getHoverName().getString());
-        data.put("maxCount", stack.getMaxStackSize());
-
-        if (stack.isDamageableItem()) {
-            data.put("damage", stack.getDamageValue());
-            data.put("maxDamage", stack.getMaxDamage());
-        }
-
-        if (stack.getItem().isBarVisible(stack)) {
-            data.put("durability", stack.getItem().getBarWidth(stack) / 13.0);
-        }
-
+    /**
+     * The full details of an item.
+     *
+     * @param stack    The item.
+     * @param detailed Whether to add the components and the tooltip. Without them this reads only the stack and fixed
+     *                 game data, so it may run on the computer thread, on a copy of a slot.
+     * @return The details.
+     */
+    public static ItemDetail of(ItemStack stack, boolean detailed) {
+        var damageable = stack.isDamageableItem();
         var energy = PlatformHelper.get().getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1)));
-        if (energy != null) {
-            data.put("energy", Map.of("stored", energy.getEnergyStored(), "capacity", energy.getMaxEnergyStored()));
-        }
-
-        data.put("tags", DetailHelpers.getTags(stack.getTags()));
-        data.put("itemGroups", getItemGroups(stack));
-
         var lore = stack.get(DataComponents.LORE);
-        if (lore != null && !lore.lines().isEmpty()) {
-            data.put("lore", lore.lines().stream().map(Component::getString).toList());
-        }
-
         var enchants = getAllEnchants(stack);
-        if (!enchants.isEmpty()) data.put("enchantments", enchants);
-
         var effects = getAllEffects(stack);
-        if (!effects.isEmpty()) data.put("potionEffects", effects);
-
         var unbreakable = stack.get(DataComponents.UNBREAKABLE);
-        if (unbreakable != null && unbreakable.showInTooltip()) data.put("unbreakable", true);
-
         var attributes = getAttributes(stack);
-        if (!attributes.isEmpty()) data.put("attributes", attributes);
-        data.put("componentCount", stack.getComponents().size());
+        var mapColour = DetailHelpers.getMapColour(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Block.byItem(stack.getItem()).defaultBlockState());
+        var components = detailed ? ItemComponentDetails.read(stack) : ItemComponentDetails.Components.NONE;
 
-        DetailHelpers.fillMapColour(data, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Block.byItem(stack.getItem()).defaultBlockState());
+        return new ItemDetail(
+            DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()), stack.getCount(),
+            getComponentHash(stack.getComponentsPatch()),
+            stack.getHoverName().getString(), stack.getMaxStackSize(),
+            damageable ? stack.getDamageValue() : null, damageable ? stack.getMaxDamage() : null,
+            stack.getItem().isBarVisible(stack) ? stack.getItem().getBarWidth(stack) / 13.0 : null,
+            energy == null ? null : new ItemEnergy(energy.getEnergyStored(), energy.getMaxEnergyStored()),
+            DetailHelpers.getTags(stack.getTags()), getItemGroups(stack),
+            lore == null || lore.lines().isEmpty() ? null : lore.lines().stream().map(Component::getString).toList(),
+            enchants.isEmpty() ? null : enchants, effects.isEmpty() ? null : effects,
+            unbreakable != null && unbreakable.showInTooltip() ? Boolean.TRUE : null,
+            attributes.isEmpty() ? null : attributes,
+            stack.getComponents().size(), mapColour, mapColour,
+            components.components(), components.omitted(), components.removed(),
+            detailed ? ItemTooltipDetails.read(stack) : null
+        );
     }
 
     /**
@@ -102,17 +220,12 @@ public class ItemDetails {
      * @param stack Stack to analyse
      * @return A filled list that contains pairs of item group IDs and their display names.
      */
-    private static List<Map<String, Object>> getItemGroups(ItemStack stack) {
+    private static List<ItemGroup> getItemGroups(ItemStack stack) {
         return CreativeModeTabs.allTabs().stream()
             .filter(x -> x.shouldDisplay() && x.getType() == CreativeModeTab.Type.CATEGORY && x.contains(stack))
             .map(group -> {
-                Map<String, Object> groupData = new HashMap<>(2);
-
                 var id = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(group);
-                if (id != null) groupData.put("id", id.toString());
-
-                groupData.put("displayName", group.getDisplayName().getString());
-                return groupData;
+                return new ItemGroup(id == null ? null : id.toString(), group.getDisplayName().getString());
             })
             .toList();
     }
@@ -123,8 +236,8 @@ public class ItemDetails {
      * @param stack Stack to analyse
      * @return A filled list that contain all visible enchantments.
      */
-    private static List<Map<String, Object>> getAllEnchants(ItemStack stack) {
-        var enchants = new ArrayList<Map<String, Object>>(0);
+    private static List<ItemEnchantment> getAllEnchants(ItemStack stack) {
+        var enchants = new ArrayList<ItemEnchantment>(0);
         addEnchantments(stack.get(DataComponents.STORED_ENCHANTMENTS), enchants);
         addEnchantments(stack.get(DataComponents.ENCHANTMENTS), enchants);
         return enchants;
@@ -138,7 +251,7 @@ public class ItemDetails {
      * @see EnchantmentHelper
      */
     @SuppressWarnings("NonApiType")
-    private static void addEnchantments(@Nullable ItemEnchantments rawEnchants, ArrayList<Map<String, Object>> enchants) {
+    private static void addEnchantments(@Nullable ItemEnchantments rawEnchants, ArrayList<ItemEnchantment> enchants) {
         if (rawEnchants == null || rawEnchants.isEmpty()) return;
 
         enchants.ensureCapacity(enchants.size() + rawEnchants.size());
@@ -146,11 +259,10 @@ public class ItemDetails {
         for (var entry : rawEnchants.entrySet()) {
             var enchantment = entry.getKey();
             var level = entry.getIntValue();
-            var enchant = new HashMap<String, Object>(3);
-            enchant.put("name", enchantment.getRegisteredName());
-            enchant.put("level", level);
-            enchant.put("displayName", Enchantment.getFullname(enchantment, level).getString());
-            enchants.add(enchant);
+            enchants.add(new ItemEnchantment(
+                enchantment.getRegisteredName(), level,
+                net.minecraft.world.item.enchantment.Enchantment.getFullname(enchantment, level).getString()
+            ));
         }
     }
 
@@ -160,18 +272,16 @@ public class ItemDetails {
      * @param stack Stack to analyse.
      * @return One entry per modifier.
      */
-    private static List<Map<String, Object>> getAttributes(ItemStack stack) {
+    private static List<ItemAttribute> getAttributes(ItemStack stack) {
         var modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers();
-        var attributes = new ArrayList<Map<String, Object>>(modifiers.size());
+        var attributes = new ArrayList<ItemAttribute>(modifiers.size());
         for (var entry : modifiers) {
             var modifier = entry.modifier();
-            attributes.add(Map.of(
-                "attribute", entry.attribute().getRegisteredName(),
-                "displayName", Component.translatable(entry.attribute().value().getDescriptionId()).getString(),
-                "id", modifier.id().toString(),
-                "amount", modifier.amount(),
-                "operation", modifier.operation().getSerializedName(),
-                "slot", entry.slot().getSerializedName()
+            attributes.add(new ItemAttribute(
+                entry.attribute().getRegisteredName(),
+                Component.translatable(entry.attribute().value().getDescriptionId()).getString(),
+                modifier.id().toString(), modifier.amount(), modifier.operation().getSerializedName(),
+                entry.slot().getSerializedName()
             ));
         }
         return attributes;
@@ -183,13 +293,11 @@ public class ItemDetails {
      * @param stack Stack to analyse.
      * @return A filled list that contain all visible potions.
      */
-    private static List<Map<String, Object>> getAllEffects(ItemStack stack) {
+    private static List<ItemPotionEffect> getAllEffects(ItemStack stack) {
         var effects = stack.get(DataComponents.POTION_CONTENTS);
         if (effects == null) return List.of();
 
         return StreamSupport.stream(effects.getAllEffects().spliterator(), false).map(p -> {
-            Map<String, Object> potion = new HashMap<>(4);
-            potion.put("name", p.getEffect().getRegisteredName());
 
             var displayName = Component.translatable(p.getDescriptionId());
             if (p.getAmplifier() > 0) {
@@ -197,17 +305,15 @@ public class ItemDetails {
                     "potion.withAmplifier", displayName, Component.translatable("potion.potency." + p.getAmplifier())
                 );
             }
-            potion.put("displayName", displayName.getString());
-
             // Expose the roman numerals (e.g. Instant Health II), rather than the raw amplifier value.
-            if (p.getAmplifier() > 0) potion.put("potency", p.getAmplifier() + 1);
-
+            Integer potency = p.getAmplifier() > 0 ? p.getAmplifier() + 1 : null;
+            Double duration = null;
             if (p.isInfiniteDuration()) {
-                potion.put("duration", Double.POSITIVE_INFINITY);
+                duration = Double.POSITIVE_INFINITY;
             } else if (p.getDuration() > 1) {
-                potion.put("duration", p.getDuration() / 20.0 * getPotionDurationMultiplier(stack));
+                duration = p.getDuration() / 20.0 * getPotionDurationMultiplier(stack);
             }
-            return potion;
+            return new ItemPotionEffect(p.getEffect().getRegisteredName(), displayName.getString(), potency, duration);
         }).toList();
     }
 
