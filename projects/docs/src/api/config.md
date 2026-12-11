@@ -174,55 +174,46 @@ A key of a configuration, as `list` reports it.
 
 ## ConfigOption {#ConfigOption}
 
-<!-- seed -->
-One configuration key.
+One key of a configuration, as `define` takes it: the type of its values, its default and what it is for, and the rules
+a value must follow.
 
 ## ConfigOption.type {#ConfigOption.type}
 
-<!-- seed -->
-The JSON type of the value (`'any'` leaves checking to `enum` / `validate`).
+The type of the values: `string`, `number`, `boolean`, `array`, `object`, or `any`, which leaves the checking to `enum`
+and `validate`.
 
 ## ConfigOption.default {#ConfigOption.default}
 
-<!-- seed -->
-Used while the key has no valid stored value; must itself be valid.
+The value while the key has no valid stored value; it must follow the rules itself.
 
 ## ConfigOption.description {#ConfigOption.description}
 
-<!-- seed -->
-What the key does (shown by `config list`).
+What the key does, as `config list` shows it.
 
 ## ConfigOption.integer {#ConfigOption.integer}
 
-<!-- seed -->
-`'number'`: the value must be an integer.
+For a number: it must be a whole number.
 
 ## ConfigOption.min {#ConfigOption.min}
 
-<!-- seed -->
-`'number'`: the smallest allowed value.
+For a number: the smallest allowed value.
 
 ## ConfigOption.max {#ConfigOption.max}
 
-<!-- seed -->
-`'number'`: the largest allowed value.
+For a number: the largest allowed value.
 
 ## ConfigOption.enum {#ConfigOption.enum}
 
-<!-- seed -->
-The only allowed values (compared as JSON).
+The only allowed values, compared as JSON.
 
 ## ConfigOption.items {#ConfigOption.items}
 
-<!-- seed -->
-`'array'`: the type every item must have.
+For a list: the type every item must have.
 
 ## ConfigOption.values {#ConfigOption.values}
 
-<!-- seed -->
-`'object'`: the type every property value must have.
+For an object: the type every value in it must have.
 
 ## ConfigOption.validate {#ConfigOption.validate}
 
-<!-- seed -->
-A further check: return a message to reject the value.
+A further check of a value: it gives a message to reject the value, or nothing to accept it.

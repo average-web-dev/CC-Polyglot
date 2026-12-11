@@ -423,10 +423,8 @@ How a new `WebSocket` connects, when it is given more than a list of subprotocol
 
 ## EventListenerObject {#EventListenerObject}
 
-<!-- seed -->
-
+A listener given as an object instead of a function: its `handleEvent` is called.
 
 ## EventListenerObject.handleEvent {#EventListenerObject.handleEvent}
 
-<!-- seed -->
-
+Called with the event, as a listener function would be.

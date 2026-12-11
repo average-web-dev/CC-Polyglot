@@ -19,65 +19,54 @@ emits `exit` and then `close`, with the exit code and the signal, when the progr
 
 ## pid {#ChildProcess.pid}
 
-<!-- seed -->
-
+The child's process id.
 
 ## tty {#ChildProcess.tty}
 
-<!-- seed -->
-The child's controlling TTY, or null (pipes only, detached).
+The child's controlling terminal; nothing when it has none (its streams are all pipes, or it runs detached).
 
 ## stdin {#ChildProcess.stdin}
 
-<!-- seed -->
-For a piped stdin: write to the child (null otherwise).
+For a child whose standard input is a pipe: the stream that writes to it. Nothing otherwise.
 
 ## stdout {#ChildProcess.stdout}
 
-<!-- seed -->
-For a piped stdout / stderr: what the child writes (null otherwise).
+For a child whose standard output is a pipe: the stream that reads what it writes. Nothing otherwise.
 
 ## stderr {#ChildProcess.stderr}
 
-<!-- seed -->
-
+For a child whose standard error is a pipe: the stream that reads what it writes there. Nothing otherwise.
 
 ## exitCode {#ChildProcess.exitCode}
 
-<!-- seed -->
-
+The child's exit code once it exited; nothing while it runs or when a signal ended it.
 
 ## signalCode {#ChildProcess.signalCode}
 
-<!-- seed -->
-
+The signal that ended the child, such as `SIGTERM`; nothing while it runs or when it exited.
 
 ## killed {#ChildProcess.killed}
 
-<!-- seed -->
-
+Whether a signal was sent to the child with `kill`.
 
 ## kill {#ChildProcess.kill}
 
-<!-- seed -->
-Send the child a signal (default 'SIGTERM'), as process.kill(child.pid, signal). False if it already exited.
+Sends the child a signal, `SIGTERM` if none is given, as `process.kill` with the child's process id does. False if the
+child already ended.
 
 ## on {#ChildProcess.on}
 
-<!-- seed -->
-
+Adds a listener for an event: `exit` and then `close` when the child ends, with its exit code and the signal that ended
+it (one of them is nothing). Returns the object, so calls can be chained.
 
 ## once {#ChildProcess.once}
 
-<!-- seed -->
-
+Adds a listener that is removed after its first call.
 
 ## off {#ChildProcess.off}
 
-<!-- seed -->
-
+Removes a listener that was added for an event.
 
 ## emit {#ChildProcess.emit}
 
-<!-- seed -->
-
+Calls the listeners of an event with the given values, in the order they were added. True if there were any.

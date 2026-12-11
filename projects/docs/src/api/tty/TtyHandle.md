@@ -11,89 +11,77 @@ SPDX-License-Identifier: MPL-2.0
 
 # TtyHandle
 
-<!-- seed -->
-
 ## TtyHandle {#TtyHandle}
 
-<!-- seed -->
-
+A terminal of the computer as the system holds it: its three pipes, its modes and size, and the display of the device
+that shows it. Every `TTY` holds one as its `handle`, and the `screen` module gives the consoles' ones; the programs
+that run on it read and write its pipes.
 
 ## getId {#TtyHandle.getId}
 
-<!-- seed -->
-The id of this TTY.
+The terminal's id.
 
 ## getStdin {#TtyHandle.getStdin}
 
-<!-- seed -->
-What programs read; writing to it is like typing.
+The pipe programs read from; writing to it is like typing.
 
 ## getStdout {#TtyHandle.getStdout}
 
-<!-- seed -->
-What programs write.
+The pipe programs write their output to.
 
 ## getStderr {#TtyHandle.getStderr}
 
-<!-- seed -->
-What programs write as errors.
+The pipe programs write their errors to.
 
 ## isRaw {#TtyHandle.isRaw}
 
-<!-- seed -->
-Whether the TTY is in raw mode (input is passed through as typed) rather than cooked mode (line editing and echo).
+Whether the terminal is in raw mode (input reaches programs as typed) rather than in cooked mode (line editing and
+echo).
 
 ## setRaw {#TtyHandle.setRaw}
 
-<!-- seed -->
-Switch raw mode on or off.
+Switches raw mode on or off.
 
 ## getSize {#TtyHandle.getSize}
 
-<!-- seed -->
-The size of the TTY.
+The terminal's size in characters.
 
 ## isColor {#TtyHandle.isColor}
 
-<!-- seed -->
-Whether the device showing this TTY shows colours (virtual TTYs do).
+Whether the device that shows the terminal shows colours; a virtual terminal does.
 
 ## getCursorColumn {#TtyHandle.getCursorColumn}
 
-<!-- seed -->
-The cursor column of the device showing this TTY.
+The column of the cursor on the device that shows the terminal.
 
 ## getModes {#TtyHandle.getModes}
 
-<!-- seed -->
-The escape sequences that switch on the modes programs asked the device showing this TTY for and that are on now (alternate screen, mouse reports, bracketed paste): job control saves them when a program is stopped and writes them again when it continues.
+The escape sequences that turn on the modes programs asked the device for and that are on now (alternate screen, mouse
+reports, bracketed paste). Job control saves them when a program is stopped and writes them again when it continues.
 
 ## isMousePixels {#TtyHandle.isMousePixels}
 
-<!-- seed -->
-Whether the device showing this TTY reports the mouse in pixels (SGR-Pixels, ESC [ ? 1016 h): the coordinates of its mouse reports are then pixels of its framebuffer grid (6 × 9 per cell), not cells.
+Whether the device reports the mouse in pixels (6 × 9 per cell) rather than in cells.
 
 ## getPaletteColor {#TtyHandle.getPaletteColor}
 
-<!-- seed -->
-The colour the device showing this TTY uses for a colour index (what ESC ] 4 set, else the default).
+The colour the device shows for a colour index: the one a program set, else the default.
 
 ## setSize {#TtyHandle.setSize}
 
-<!-- seed -->
-Change the size of a virtual TTY.
+Changes the size of a virtual terminal.
 
 ## isResizable {#TtyHandle.isResizable}
 
-<!-- seed -->
-Whether the size can be changed with setSize.
+Whether the size can be changed with `setSize`: only a virtual terminal's can.
 
 ## hasFramebuffer {#TtyHandle.hasFramebuffer}
 
-<!-- seed -->
-Whether the device showing this TTY has a display a program can draw on directly (openFramebuffer): screen consoles and monitors do, virtual TTYs do not.
+Whether the device that shows the terminal has a display a program can draw on directly: screen consoles and monitors
+do, virtual terminals do not.
 
 ## openFramebuffer {#TtyHandle.openFramebuffer}
 
-<!-- seed -->
-Take the display of the device showing this TTY for direct drawing (#91), until the framebuffer is closed or the calling process ends.
+Takes the display of the device that shows the terminal for drawing pixels, until the framebuffer is closed or the
+program ends. Only the program group in the terminal's foreground may (`EPERM` otherwise); fails with `EBUSY` while
+another program holds it and `ENODEV` without a display.

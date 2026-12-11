@@ -11,69 +11,57 @@ SPDX-License-Identifier: MPL-2.0
 
 # FramebufferHandle
 
-<!-- seed -->
-
 ## FramebufferHandle {#FramebufferHandle}
 
-<!-- seed -->
-
+The display of a screen console or monitor, taken for drawing pixels: 6 × 9 pixels per character cell, each pixel a
+colour index of the display's own palette. While a program holds it, the display shows the pixels instead of the
+terminal, which keeps working off screen.
 
 ## getSize {#FramebufferHandle.getSize}
 
-<!-- seed -->
-The size of the framebuffer.
+The size of the display, in pixels and in character cells.
 
 ## isColor {#FramebufferHandle.isColor}
 
-<!-- seed -->
-Whether the display shows colours (otherwise every colour shows as grey).
+Whether the display shows colours; otherwise every colour shows as grey.
 
 ## isOpen {#FramebufferHandle.isOpen}
 
-<!-- seed -->
 Whether the framebuffer is still open.
 
 ## setPixels {#FramebufferHandle.setPixels}
 
-<!-- seed -->
-Copy a rectangle of pixels onto the display, clipped to it.
+Copies a rectangle of pixels onto the display, cut off at its edges.
 
 ## getPixels {#FramebufferHandle.getPixels}
 
-<!-- seed -->
-Read a rectangle of pixels; pixels outside the display read as 0.
+Reads a rectangle of pixels; pixels outside the display read as 0.
 
 ## fill {#FramebufferHandle.fill}
 
-<!-- seed -->
-Fill a rectangle of pixels with one colour, clipped to the display.
+Fills a rectangle with one colour, cut off at the display's edges.
 
 ## clear {#FramebufferHandle.clear}
 
-<!-- seed -->
-Fill the whole framebuffer with one colour.
+Fills the whole display with one colour.
 
 ## getFont {#FramebufferHandle.getFont}
 
-<!-- seed -->
-The display's font, to draw text into pixels: 9 bytes per character (0–255), one per row from the top, bit 1 << x set where column x (0–5, from the left) is drawn.
+The display's font, to draw text in pixels: 9 bytes per character (0 to 255), one per row from the top, in which bit 1
+<< x is set where column x (0 to 5, from the left) is drawn.
 
 ## getPaletteColor {#FramebufferHandle.getPaletteColor}
 
-<!-- seed -->
-The colour a colour index shows on the display while the framebuffer is open (the TTY's palette when it was opened, until changed).
+The colour a colour index shows while the framebuffer is open: the terminal's palette when it was opened, until changed.
 
 ## setPaletteColor {#FramebufferHandle.setPaletteColor}
 
-<!-- seed -->
-Change the colour a colour index shows while the framebuffer is open; the TTY's palette is not changed.
+Changes the colour a colour index shows while the framebuffer is open; the terminal's palette stays as it is.
 
 ## resetPalette {#FramebufferHandle.resetPalette}
 
-<!-- seed -->
-Give every colour index its default colour.
+Gives every colour index its default colour.
 
 ## close {#FramebufferHandle.close}
 
-<!-- seed -->
-Give the display back to the TTY, which shows what was written to it meanwhile.
+Gives the display back to the terminal, which shows what was written to it meanwhile.

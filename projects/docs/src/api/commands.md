@@ -84,82 +84,70 @@ A block's position in the world.
 
 ## CommandProcess.command {#CommandProcess.command}
 
-<!-- seed -->
-
+The command that runs.
 
 ## CommandProcess.stdout {#CommandProcess.stdout}
 
-<!-- seed -->
-
+What the command prints: its messages, as one piece of text once it ended.
 
 ## CommandProcess.stderr {#CommandProcess.stderr}
 
-<!-- seed -->
-
+What the command prints as errors, in the same way.
 
 ## CommandProcess.exitCode {#CommandProcess.exitCode}
 
-<!-- seed -->
-
+0 once the command succeeded, 1 once it failed; nothing while it runs.
 
 ## CommandProcess.affected {#CommandProcess.affected}
 
-<!-- seed -->
-The number of objects the command affected, once it exited.
+The number of objects the command affected, once it ended; nothing before.
 
 ## CommandProcess.on {#CommandProcess.on}
 
-<!-- seed -->
-
+Adds a listener for an event: `exit` and then `close` with the exit code once the command ended, `error` with the error
+when it failed. Returns the object, so calls can be chained.
 
 ## CommandProcess.once {#CommandProcess.once}
 
-<!-- seed -->
-
+Adds a listener that is removed after its first call.
 
 ## CommandProcess.off {#CommandProcess.off}
 
-<!-- seed -->
-
+Removes a listener that was added for an event.
 
 ## CommandProcess.emit {#CommandProcess.emit}
 
-<!-- seed -->
-
+Calls the listeners of an event with the given values, in the order they were added. True if there were any.
 
 ## CommandOutputStream {#CommandOutputStream}
 
-<!-- seed -->
-What a spawned command printed on one stream: its whole text as one 'data' chunk, then 'end'.
+What a started command printed on one of its outputs: its whole text arrives as one `data` event (none when it printed
+nothing), then `end`.
 
 ## CommandOutputStream.on {#CommandOutputStream.on}
 
-<!-- seed -->
-
+Adds a listener for `data` (with the text) or `end`.
 
 ## CommandOutputStream.once {#CommandOutputStream.once}
 
-<!-- seed -->
-
+Adds a listener that is removed after its first call.
 
 ## CommandOutputStream.off {#CommandOutputStream.off}
 
-<!-- seed -->
-
+Removes a listener.
 
 ## CommandError {#CommandError}
 
-<!-- seed -->
-The error `exec` throws: `ERR_COMMAND_FAILED` when the command ran and failed (with its output),
-`ERR_COMMANDS_DISABLED` when the server disabled command blocks.
+The error of a command that failed: `ERR_COMMAND_FAILED` when it ran and failed, with its output;
+`ERR_COMMANDS_DISABLED` when the server turned command computers off.
 
-- `code` (`"ERR_COMMAND_FAILED" | "ERR_COMMANDS_DISABLED"`)
-- `command` (string): The command (ERR_COMMAND_FAILED only, as the fields below).
-- `stdout` (string): The command's messages, every line ending with a newline.
-- `stderr` (string): The command's error messages, in the same form.
-- `status` (number): 1, as the exit code of a failed program (`spawn`'s `exitCode`).
-- `affected` (number)
-- `name` (string)
-- `message` (string)
-- `stack` (string, optional)
-- `cause` (`unknown`, optional)
+- `code` (string): `ERR_COMMAND_FAILED` or `ERR_COMMANDS_DISABLED`.
+- `command` (string): the command; only with `ERR_COMMAND_FAILED`, as the fields below.
+- `stdout` (string): the command's messages, each line ending with a line feed.
+- `stderr` (string): the command's error messages, in the same form.
+- `status` (number): 1, as the exit code of a failed program.
+- `affected` (number): the number of objects it affected.
+- `name` (string): the name of the error's kind.
+- `message` (string): a message for people.
+- `stack` (string, optional): where the error was made.
+- `cause` (any, optional): the error that caused this one, if any.

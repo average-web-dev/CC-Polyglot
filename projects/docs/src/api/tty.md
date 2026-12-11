@@ -137,18 +137,16 @@ How `decodeInput` reads mouse reports.
 
 ## TtySize {#TtySize}
 
-<!-- seed -->
-The size of a TTY.
+The size of a terminal.
 
-- `columns` (number): The width in characters.
-- `rows` (number): The height in characters.
+- `columns` (number): its width in characters.
+- `rows` (number): its height in lines.
 
 ## FramebufferSize {#FramebufferSize}
 
-<!-- seed -->
-The size of a framebuffer: width × height pixels, columns × rows character cells of 6 × 9 pixels.
+The size of a display, in pixels and in character cells of 6 × 9 pixels.
 
-- `width` (number): The width in pixels.
-- `height` (number): The height in pixels.
-- `columns` (number): The width in characters.
-- `rows` (number): The height in characters.
+- `width` (number): its width in pixels.
+- `height` (number): its height in pixels.
+- `columns` (number): its width in characters.
+- `rows` (number): its height in lines.

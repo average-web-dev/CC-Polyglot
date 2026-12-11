@@ -89,69 +89,57 @@ How long taking a lock waits.
 
 ## StoredValue {#StoredValue}
 
-<!-- seed -->
-One value kept in a file (storage.open).
+One value kept in a file, as `open` gives it.
 
 ## StoredValue.path {#StoredValue.path}
 
-<!-- seed -->
 The file.
 
 ## StoredValue.get {#StoredValue.get}
 
-<!-- seed -->
-The value, or undefined when there is none. Falls back to a complete replacement that a restart left before it
-was renamed; a damaged file with nothing to fall back to throws `ERR_STORAGE_INVALID`.
+The value; nothing when there is none. If a restart left a complete new value that was not yet put in place, that one is
+taken. A damaged file with nothing to fall back to fails with `ERR_STORAGE_INVALID`.
 
 ## StoredValue.set {#StoredValue.set}
 
-<!-- seed -->
-Replace the value: the new JSON is written to a temporary file next to it and renamed over the file, so a restart
-at any moment leaves the old or the new value. Takes no lock: of two processes writing, the last one wins.
+Replaces the value. The new value is written next to the file and then put in its place at once, so a restart at any
+moment leaves the old or the new value. It takes no lock: of two programs writing, the last one wins.
 
 ## StoredValue.update {#StoredValue.update}
 
-<!-- seed -->
-Read, change and write the value under the lock (`storage.lock`), so that two processes updating it at once lose
-neither change. `fn` gets the current value (undefined: none) and returns the new one; undefined deletes it.
-Returns the new value.
+Reads, changes and writes the value while holding its lock, so two programs updating it at once lose neither change. The
+given function gets the current value (nothing when there is none) and gives the new one; nothing deletes it. Gives the
+new value.
 
 ## StoredValue.delete {#StoredValue.delete}
 
-<!-- seed -->
-Delete the value (and a replacement left by a restart).
+Deletes the value, and a new value a restart may have left.
 
 ## StoredJournal {#StoredJournal}
 
-<!-- seed -->
-An append-only log kept in a file, one entry per line, oldest first (storage.journal).
+A log kept in a file that entries are only added to, one per line, oldest first, as `journal` gives it.
 
 ## StoredJournal.path {#StoredJournal.path}
 
-<!-- seed -->
 The file.
 
 ## StoredJournal.limit {#StoredJournal.limit}
 
-<!-- seed -->
-The most entries it keeps, or null.
+The most entries it keeps; nothing for no limit.
 
 ## StoredJournal.append {#StoredJournal.append}
 
-<!-- seed -->
-Append entries (a text entry must be one line), under the lock; cuts the file back once it is 25 % over the limit.
+Adds entries at the end while holding the lock (a text entry must be one line); once the file holds a quarter more than
+the limit, it is cut back.
 
 ## StoredJournal.read {#StoredJournal.read}
 
-<!-- seed -->
-The newest `limit` entries, oldest first.
+The newest entries, up to the limit, oldest first.
 
 ## StoredJournal.rewrite {#StoredJournal.rewrite}
 
-<!-- seed -->
-Replace every entry (atomically, under the lock).
+Replaces every entry at once, while holding the lock.
 
 ## StoredJournal.clear {#StoredJournal.clear}
 
-<!-- seed -->
-Delete every entry.
+Deletes every entry.

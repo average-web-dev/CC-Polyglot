@@ -233,44 +233,44 @@ The error of a failed operation (see [Paths and errors](#paths-and-errors)).
 
 ## FsStats {#FsStats}
 
-<!-- seed -->
-Node-style `fs.Stats`. Times are epoch milliseconds (there are no `Date` fields).
+Information about a path, as `stat` gives it, in the form of Node's. Times are in milliseconds since the epoch. A
+computer's file system has no devices, links, owners or permissions of its own, so several fields have fixed values.
 
-- `dev` (number)
-- `ino` (number)
-- `mode` (number)
-- `nlink` (number)
-- `uid` (number)
-- `gid` (number)
-- `rdev` (number)
-- `size` (number)
-- `blksize` (number)
-- `blocks` (number)
-- `atimeMs` (number)
-- `mtimeMs` (number)
-- `ctimeMs` (number)
-- `birthtimeMs` (number)
-- `readOnly` (boolean): CC extension: the path lives on a read-only mount.
-- `isFile()` (boolean)
-- `isDirectory()` (boolean)
-- `isSymbolicLink()` (boolean)
-- `isBlockDevice()` (boolean)
-- `isCharacterDevice()` (boolean)
-- `isFIFO()` (boolean)
-- `isSocket()` (boolean)
+- `dev` (number): always 0.
+- `ino` (number): always 0.
+- `mode` (number): the kind and permissions as on Linux: a directory, a device or a file, readable by all and
+  writable unless read-only.
+- `nlink` (number): always 1.
+- `uid` (number): always 0.
+- `gid` (number): always 0.
+- `rdev` (number): always 0.
+- `size` (number): the size in bytes; 0 for a directory.
+- `blksize` (number): always 4096.
+- `blocks` (number): the size in blocks of 512 bytes, rounded up.
+- `atimeMs` (number): when it was last read.
+- `mtimeMs` (number): when it was last changed.
+- `ctimeMs` (number): the same as `mtimeMs`.
+- `birthtimeMs` (number): when it was created.
+- `readOnly` (boolean): whether it lies on a read-only mount. Not part of Node.
+- `isFile()` (boolean): whether it is a file.
+- `isDirectory()` (boolean): whether it is a directory.
+- `isSymbolicLink()` (boolean): always false.
+- `isBlockDevice()` (boolean): always false.
+- `isCharacterDevice()` (boolean): whether it is a device file under `/dev`.
+- `isFIFO()` (boolean): always false.
+- `isSocket()` (boolean): always false.
 
 ## FsDirent {#FsDirent}
 
-<!-- seed -->
-Node-style `fs.Dirent`, returned by `readdir` with `withFileTypes`.
+An entry of a directory, as `readdir` lists it when asked for entries, in the form of Node's.
 
-- `name` (string)
-- `parentPath` (string): Absolute path of the directory containing the entry.
-- `path` (string): Deprecated alias of `parentPath`.
-- `isFile()` (boolean)
-- `isDirectory()` (boolean)
-- `isSymbolicLink()` (boolean)
-- `isBlockDevice()` (boolean)
-- `isCharacterDevice()` (boolean)
-- `isFIFO()` (boolean)
-- `isSocket()` (boolean)
+- `name` (string): its name.
+- `parentPath` (string): the absolute path of the directory it is in.
+- `path` (string): the same as `parentPath`; Node deprecated this name.
+- `isFile()` (boolean): whether it is a file.
+- `isDirectory()` (boolean): whether it is a directory.
+- `isSymbolicLink()` (boolean): always false.
+- `isBlockDevice()` (boolean): always false.
+- `isCharacterDevice()` (boolean): whether it is a device file under `/dev`.
+- `isFIFO()` (boolean): always false.
+- `isSocket()` (boolean): always false.

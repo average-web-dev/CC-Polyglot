@@ -67,45 +67,37 @@ How the module's functions that wait for an event wait.
 
 ## EmitterLike {#EmitterLike}
 
-<!-- seed -->
-Anything with Node's `on` / `off` (or `removeListener`) pair.
+Anything that has listeners the way Node's event emitters do: an `on` method and an `off` (or `removeListener`) method.
+The module's functions that wait for an event take one.
 
 ## EmitterLike.on {#EmitterLike.on}
 
-<!-- seed -->
-
+Adds a listener for an event.
 
 ## EmitterLike.off {#EmitterLike.off}
 
-<!-- seed -->
-
+Removes a listener.
 
 ## EmitterLike.removeListener {#EmitterLike.removeListener}
 
-<!-- seed -->
-
+Removes a listener; used when there is no `off`.
 
 ## AbortSignalLike {#AbortSignalLike}
 
-<!-- seed -->
-An AbortSignal-like object (`aborted`, `reason`, `addEventListener('abort', …)`).
+Anything that works as an abort signal: it says whether it aborted and why, and calls `abort` listeners.
 
 ## AbortSignalLike.aborted {#AbortSignalLike.aborted}
 
-<!-- seed -->
-
+Whether it aborted.
 
 ## AbortSignalLike.reason {#AbortSignalLike.reason}
 
-<!-- seed -->
-
+Why it aborted.
 
 ## AbortSignalLike.addEventListener {#AbortSignalLike.addEventListener}
 
-<!-- seed -->
-
+Adds a listener for `abort`.
 
 ## AbortSignalLike.removeEventListener {#AbortSignalLike.removeEventListener}
 
-<!-- seed -->
-
+Removes a listener.

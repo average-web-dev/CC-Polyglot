@@ -11,85 +11,69 @@ SPDX-License-Identifier: MPL-2.0
 
 # PipeHandle
 
-<!-- seed -->
-
 ## PipeHandle {#PipeHandle}
 
-<!-- seed -->
-
+A pipe as the system holds it: text written at one end is read at the other, in order. A pipe has a capacity; above it,
+it counts as full and writers should wait for it to drain.
 
 ## getId {#PipeHandle.getId}
 
-<!-- seed -->
-The id of this pipe, as carried by the pipe_data and pipe_readable events.
+The pipe's id, as its `pipe_data`, `pipe_readable` and `pipe_drain` events carry it.
 
 ## read {#PipeHandle.read}
 
-<!-- seed -->
-Wait until data is available and return it: everything buffered up to the next end of input.
+Waits until something can be read and gives everything buffered up to the next end of input; nothing once the pipe ended
+and everything was read.
 
 ## tryRead {#PipeHandle.tryRead}
 
-<!-- seed -->
-Return what can be read now, without waiting.
+Gives what can be read now, without waiting.
 
 ## write {#PipeHandle.write}
 
-<!-- seed -->
-Write text.
-Write bytes, taken as Latin-1, one character each (the terminal's character set); as write otherwise.
+Writes text, or binary data taken as one character per byte (Latin-1, the terminal's character set).
 
 ## isFull {#PipeHandle.isFull}
 
-<!-- seed -->
-Whether the pipe holds its capacity or more (a writer should wait for it to drain).
+Whether the pipe holds its capacity or more, so a writer should wait for it to drain.
 
 ## getCapacity {#PipeHandle.getCapacity}
 
-<!-- seed -->
-How many characters the pipe buffers before it is full.
+How many characters the pipe holds before it is full.
 
 ## waitDrain {#PipeHandle.waitDrain}
 
-<!-- seed -->
-Wait until the pipe is no longer full (or has ended).
+Waits until the pipe is no longer full, or ended.
 
 ## notifyDrain {#PipeHandle.notifyDrain}
 
-<!-- seed -->
-Queue a pipe_drain event for this pipe once it is no longer full, without waiting.
+Queues a `pipe_drain` event for the pipe once it is no longer full, without waiting.
 
 ## notifyReadable {#PipeHandle.notifyReadable}
 
-<!-- seed -->
-Queue a pipe_readable event for this pipe once something can be read, without waiting.
+Queues a `pipe_readable` event for the pipe once something can be read, without waiting.
 
 ## acknowledge {#PipeHandle.acknowledge}
 
-<!-- seed -->
-Tell the pipe that the pipe_data event it pushed last has been handled, so it pushes the next one.
+Tells the pipe that its last `pipe_data` event was handled, so it sends the next one.
 
 ## setFlowing {#PipeHandle.setFlowing}
 
-<!-- seed -->
-Start or stop pushing what becomes readable as pipe_data events (data, or null at end of input) to this computer, instead of keeping it for read.
+Starts or stops sending what becomes readable as `pipe_data` events (with the data, or nothing at the end of input),
+instead of keeping it for `read`.
 
 ## isFlowing {#PipeHandle.isFlowing}
 
-<!-- seed -->
-Whether data is pushed as pipe_data events.
+Whether the pipe sends what becomes readable as `pipe_data` events.
 
 ## end {#PipeHandle.end}
 
-<!-- seed -->
-Close the pipe: readers get end of input once the buffered data is read.
+Closes the pipe: readers get the end of input once they read what is buffered.
 
 ## isEnded {#PipeHandle.isEnded}
 
-<!-- seed -->
-Whether the pipe was closed with end.
+Whether the pipe was closed with `end`.
 
 ## getBuffered {#PipeHandle.getBuffered}
 
-<!-- seed -->
-The number of characters waiting to be read.
+How many characters wait to be read.

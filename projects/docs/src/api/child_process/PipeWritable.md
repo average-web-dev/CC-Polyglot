@@ -11,96 +11,80 @@ SPDX-License-Identifier: MPL-2.0
 
 # PipeWritable
 
-<!-- seed -->
-
 ## PipeWritable {#PipeWritable}
 
-<!-- seed -->
-The writing end of a pipe (a piped child's stdin): Node's Writable. A pipe has a capacity (the server's
-`pipe_capacity`): above it write() returns false and 'drain' follows once the reader caught up; synchronous code
-writing to a full pipe waits, async code buffers on up to four times the capacity (then 'error' ENOBUFS).
+The writing end of a pipe, such as the standard input of a child whose input is piped, as Node's writable streams.
+A pipe holds as much as the server's pipe capacity: when it is full, a write says so and a `drain` event follows once
+the reader caught up. Code that waits writes into a full pipe by waiting; code that does not wait keeps the data in
+the stream, up to four times the capacity, beyond which the stream fails with `ENOBUFS`.
 
 ## fd {#PipeWritable.fd}
 
-<!-- seed -->
-
+A number for the stream, as Node streams have one.
 
 ## isTTY {#PipeWritable.isTTY}
 
-<!-- seed -->
-
+Always false: a pipe is no terminal.
 
 ## writable {#PipeWritable.writable}
 
-<!-- seed -->
-
+Whether the stream can still be written to: false once it was ended or destroyed.
 
 ## writableEnded {#PipeWritable.writableEnded}
 
-<!-- seed -->
-
+Whether `end` was called.
 
 ## end {#PipeWritable.end}
 
-<!-- seed -->
-Close the pipe: the reader sees the end of input once it read what was written.
+Closes the pipe, after writing a last piece of data if one is given: the reader sees the end of input once it read what
+was written. A function given is called when everything is written.
 
 ## destroy {#PipeWritable.destroy}
 
-<!-- seed -->
-
+Closes the writing end at once; data the stream still holds is dropped.
 
 ## on {#PipeWritable.on}
 
-<!-- seed -->
-
+Adds a listener for an event: `drain` when a full pipe has room again, `finish` once everything was written after `end`,
+`close`, and `error` with the error. Returns the object, so calls can be chained.
 
 ## once {#PipeWritable.once}
 
-<!-- seed -->
-
+Adds a listener that is removed after its first call.
 
 ## off {#PipeWritable.off}
 
-<!-- seed -->
-
+Removes a listener that was added for an event.
 
 ## removeListener {#PipeWritable.removeListener}
 
-<!-- seed -->
-
+The same as `off`.
 
 ## removeAllListeners {#PipeWritable.removeAllListeners}
 
-<!-- seed -->
-
+Removes every listener of an event, or of every event if none is named.
 
 ## emit {#PipeWritable.emit}
 
-<!-- seed -->
-
+Calls the listeners of an event with the given values, in the order they were added. True if there were any.
 
 ## listenerCount {#PipeWritable.listenerCount}
 
-<!-- seed -->
-
+How many listeners an event has.
 
 ## write {#PipeWritable.write}
 
-<!-- seed -->
-
+Writes text or binary data into the pipe. False when the pipe is now full: the program should wait for `drain` before it
+writes more. A function given is called once the data is in the pipe.
 
 ## columns {#PipeWritable.columns}
 
-<!-- seed -->
-
+Missing on a pipe: only a terminal has a width.
 
 ## rows {#PipeWritable.rows}
 
-<!-- seed -->
-
+Missing on a pipe: only a terminal has a height.
 
 ## hasColors {#PipeWritable.hasColors}
 
-<!-- seed -->
-Whether the stream shows colours (a colour TTY).
+Whether the stream shows colours: false for a pipe.

@@ -72,50 +72,40 @@ How the waits of the promise flavour wait.
 
 ## Timeout {#Timeout}
 
-<!-- seed -->
-A pending `setTimeout`/`setInterval` timer (Node's `Timeout`).
+A timer of `setTimeout` or `setInterval` that has not run out, as Node's `Timeout`.
 
 ## Timeout.ref {#Timeout.ref}
 
-<!-- seed -->
-Keep the program alive while this timer is pending (the default).
+Lets the timer keep the program running while it waits (the default).
 
 ## Timeout.unref {#Timeout.unref}
 
-<!-- seed -->
-Do not keep the program alive for this timer: if nothing else is pending, the program ends without it.
+Lets the program end without waiting for the timer, if nothing else keeps it running.
 
 ## Timeout.hasRef {#Timeout.hasRef}
 
-<!-- seed -->
-
+Whether the timer keeps the program running.
 
 ## Timeout.refresh {#Timeout.refresh}
 
-<!-- seed -->
-Restart the countdown from now with the same delay (also re-arms a timeout that has already fired).
+Starts the countdown again from now, with the same delay; this also sets a timeout that already ran out again.
 
 ## Timeout.close {#Timeout.close}
 
-<!-- seed -->
-Cancel the timer, like `clearTimeout(timeout)`.
+Cancels the timer, as `clearTimeout` does.
 
 ## Immediate {#Immediate}
 
-<!-- seed -->
-A pending `setImmediate` callback (Node's `Immediate`).
+A function given to `setImmediate` that has not run yet, as Node's `Immediate`.
 
 ## Immediate.ref {#Immediate.ref}
 
-<!-- seed -->
-No effect: a pending immediate always runs (on the next tick) before the program ends.
+Changes nothing: a pending immediate always runs before the program ends.
 
 ## Immediate.unref {#Immediate.unref}
 
-<!-- seed -->
-Only changes `hasRef()`: a pending immediate always runs (on the next tick) before the program ends.
+Only changes what `hasRef` says: a pending immediate always runs before the program ends.
 
 ## Immediate.hasRef {#Immediate.hasRef}
 
-<!-- seed -->
-
+Whether the immediate counts as keeping the program running.
