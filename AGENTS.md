@@ -472,7 +472,8 @@ Details per module are in `JS_API_REDESIGN.md`; this is what you need to know be
   they started, and all entries when the kernel closes. A command that started finishes.
 - **Sandbox:** every process is a GraalJS context without host access (`TruffleEngine`: `SandboxPolicy.TRUSTED` plus
   own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights are checked in Java for the calling
-  process, not by hiding modules.
+  process, not by hiding modules. Built-ins are not frozen (#84): a program that changes them changes only its own
+  context's (`GraalJSProcessTest.a_process_has_its_own_built_ins`).
 
 ## Conventions
 
