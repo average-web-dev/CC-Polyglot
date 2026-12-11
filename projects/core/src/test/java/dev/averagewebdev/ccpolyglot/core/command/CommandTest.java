@@ -7,10 +7,12 @@ package dev.averagewebdev.ccpolyglot.core.command;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bool;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +39,22 @@ class CommandTest {
     }
 
     private static CommandSpec spec(Map<String, Object> definition) throws Exception {
-        return CommandSpec.read(ScriptValue.from(definition));
+        return CommandSpec.read(data(definition));
+    }
+
+    /** A definition as a script's object arrives: maps as objects ({@link MapValue}), lists as lists. */
+    private static ScriptValue data(Object value) throws Exception {
+        if (value instanceof Map<?, ?> map) {
+            var out = new LinkedHashMap<String, ScriptValue>();
+            for (var entry : map.entrySet()) out.put((String) entry.getKey(), data(entry.getValue()));
+            return MapValue.of(out);
+        }
+        if (value instanceof List<?> list) {
+            var out = new ArrayList<ScriptValue>();
+            for (var item : list) out.add(data(item));
+            return ListValue.of(out);
+        }
+        return ScriptValue.from(value);
     }
 
     /** ls from command.ts; validate of --depth is slot 0. */
