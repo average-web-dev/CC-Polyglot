@@ -12,16 +12,19 @@ import path from 'node:path';
 import ts from 'typescript';
 import type MarkdownIt from 'markdown-it';
 import type { DefaultTheme } from 'vitepress';
-import { GROUPS, INTRO_ID, memberSections, titleOf } from '../scripts/api-pages.mjs';
+import { GROUPS, INTRO_ID, memberSections, moduleOfFile, titleOf } from '../scripts/api-pages.mjs';
 
 interface Param { name: string; type: string; optional: boolean; rest: boolean; doc: string }
 interface Signature { typeParameters?: string[]; params: Param[]; returns: string }
 interface Field { name: string; type: string; optional?: boolean; readonly?: boolean; method?: boolean; doc?: string }
 interface Form {
     name: string;
+    /** How Lua reaches a form whose name differs from its member's (`EventEmitter.new`). */
+    luaName?: string;
+    method?: boolean;
     kind: 'function' | 'class' | 'property' | 'event' | 'shape' | 'object';
     module?: string;
-    form?: 'sync' | 'callback' | 'promise' | 'instance';
+    form?: 'sync' | 'callback' | 'promise' | 'async' | 'instance';
     doc?: string;
     signatures?: Signature[];
     type?: string;
@@ -30,7 +33,15 @@ interface Form {
     fields?: Field[];
 }
 interface Member { forms: Form[] }
-interface Model { language: string; label?: string; modules: Record<string, { members: Record<string, Member> }> }
+/** Why a language lacks a module or member, and whether it is planned for a later stage. */
+interface Missing { note: string; planned: boolean }
+interface Model {
+    language: string;
+    label?: string;
+    modules: Record<string, { members: Record<string, Member> }>;
+    /** What the language does not have, with the reason: module → note, `module#member` → note. */
+    missing?: { modules: Record<string, Missing>; members: Record<string, Missing> };
+}
 
 export interface Language {
     id: string;
@@ -52,6 +63,7 @@ const FORM_LABELS: Record<string, string> = {
     sync: 'Blocking',
     callback: 'With a callback',
     promise: 'Returning a promise',
+    async: 'In a task',
 };
 
 /** The name a program usually gives a module's value: `fs`, `dfpwm` for `audio/dfpwm`, `fsPromises`. */
@@ -144,6 +156,57 @@ function javaScript(module: string) {
         (call, form) => `/** @type {${form.type}}${form.readonly ? ' (read-only)' : ''} */\n${call}`);
 }
 
+/** The name a Lua program usually gives a module's table: `fs`, `fsAsync` for `fs/async`, `dfpwm`. */
+function luaAlias(module: string): string {
+    const parts = module.split('/');
+    const name = parts.at(-1) === 'async' && parts.length > 1 ? `${parts.at(-2)}Async` : parts.at(-1)!;
+    return name.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+}
+
+/** How a form is reached in Lua: `fs.readFileSync`, `events.EventEmitter.new`, `ttyHandle:getSize`. */
+function luaTarget(id: string, form: Form, module: string): string {
+    if (form.form === 'instance' || (form.method && id.includes('.'))) {
+        const cls = id.slice(0, id.indexOf('.'));
+        return `${cls.charAt(0).toLowerCase()}${cls.slice(1)}:${form.name}`;
+    }
+    const prefix = `${luaAlias(form.module ?? module)}.`;
+    if (form.kind === 'class') return `${prefix}${form.luaName ?? `${form.name}.new`}`;
+    return `${prefix}${form.name}`;
+}
+
+/** A field of a shape as a LuaLS annotation; a method of the shape as a function type. */
+function luaField(field: Field): string {
+    const name = field.name.replace(/\(\)$/, '');
+    const type = field.method ? `fun(self): ${field.type}` : field.type;
+    return `---@field ${name}${field.optional ? '?' : ''} ${type}`;
+}
+
+/** Lua: LuaLS annotations (`---@param`, `---@return`, `---@class`) above the call, as a Lua program sees it. */
+function lua(module: string) {
+    return (id: string, member: Member) => {
+        const first = member.forms[0];
+        if (first.kind === 'shape') {
+            return `\`\`\`lua\n---@class ${first.name}\n${(first.fields ?? []).map(luaField).join('\n')}\n\`\`\`\n\n`;
+        }
+        if (first.kind === 'object') return `\`\`\`lua\n---@class ${first.name}\n\`\`\`\n\n`;
+        return printForms(id, member, module, 'lua',
+            (_call, form, sig) => {
+                const call = form.kind === 'event' ? `system.on('${form.name}', ` : luaTarget(id, form, module);
+                const tags = sig.params.map((p) => p.rest
+                    ? `---@param ... ${p.type}`
+                    : `---@param ${p.name}${p.optional ? '?' : ''} ${p.type}`);
+                if (form.kind !== 'class' && sig.returns !== 'nil' && sig.returns !== '') {
+                    tags.push(...sig.returns.split(/,\s*(?![^(<{]*[)>}])/).map((type) => `---@return ${type}`));
+                }
+                const comment = tags.length > 0 ? `${tags.join('\n')}\n` : '';
+                const names = sig.params.map((p) => p.rest ? '...' : p.name).join(', ');
+                if (form.kind === 'event') return `${comment}${call}function(${names}) … end)`;
+                return `${comment}${call}(${names})`;
+            },
+            (_call, form) => `---@type ${form.type}\n${luaTarget(id, form, module)}`);
+    };
+}
+
 /** Strips the types from a TypeScript example; blank lines and comments stay. */
 function stripTypes(code: string): string {
     const blank = '//__blank__';
@@ -160,7 +223,7 @@ function readFragments(dir: string): Map<string, Map<string, string>> {
     const walk = (current: string): string[] => fs.readdirSync(current, { withFileTypes: true }).flatMap((entry) =>
         entry.isDirectory() ? walk(path.join(current, entry.name)) : entry.name.endsWith('.md') ? [path.join(current, entry.name)] : []);
     for (const file of walk(dir)) {
-        const module = path.relative(dir, file).replace(/\.md$/, '').replace(/\\/g, '/');
+        const module = moduleOfFile(path.relative(dir, file).replace(/\\/g, '/'));
         const lines = fs.readFileSync(file, 'utf8').split('\n');
         const sections = memberSections(lines.join('\n'));
         const byId = new Map<string, string>();
@@ -183,7 +246,10 @@ export function loadLanguages(docsDir: string): Language[] {
         throw new Error(`${apiDir}/ts.json is missing: run ./gradlew :docs:extractApi (or npm run docs:api) first.`);
     }
     const languages: Language[] = [];
-    for (const file of fs.readdirSync(apiDir).filter((f) => f.endsWith('.json')).sort()) {
+    // TypeScript (and JavaScript from it) first: the first language is the default one.
+    const files = fs.readdirSync(apiDir).filter((f) => f.endsWith('.json'))
+        .sort((a, b) => Number(b === 'ts.json') - Number(a === 'ts.json') || a.localeCompare(b));
+    for (const file of files) {
         const model = JSON.parse(fs.readFileSync(path.join(apiDir, file), 'utf8')) as Model;
         const fragments = readFragments(path.join(docsDir, 'lang', model.language));
         if (model.language === 'ts') {
@@ -201,6 +267,7 @@ export function loadLanguages(docsDir: string): Language[] {
 
 function printer(language: Language, module: string) {
     if (language.id === 'js') return javaScript(module);
+    if (language.id === 'lua') return lua(module);
     // Every model is printed in TypeScript notation until a language brings a printer of its own.
     return typeScript(module);
 }
@@ -215,13 +282,20 @@ function examples(language: Language, fragment: string): string {
 /** The block of one language for one member: its forms, then its examples and notes. */
 function languageBlock(language: Language, module: string, id: string): string {
     const member = language.model.modules[module]?.members[id];
+    const missingModule = language.model.missing?.modules[module];
     let body: string;
     if (id === INTRO_ID) {
         const fragment = language.fragments.get(module)?.get(id);
-        if (fragment === undefined) return '';
-        body = examples(language, fragment);
+        if (fragment === undefined && missingModule === undefined) return '';
+        body = missingModule !== undefined ? `::: info Not in ${language.label}\n${missingModule.note}\n:::\n\n` : '';
+        if (fragment !== undefined) body += examples(language, fragment);
     } else if (member === undefined) {
-        body = `*Not available in ${language.label}.*\n\n`;
+        const why = language.model.missing?.members[`${module}#${id}`]
+            ?? language.model.missing?.members[`${module}#${id.split('.')[0]}`];
+        body = missingModule !== undefined
+            ? `*${missingModule.planned ? `Not in ${language.label} yet` : `Not available in ${language.label}`}.*\n\n`
+            : why !== undefined ? `*Not available in ${language.label}:* ${why.note}\n\n`
+            : `*Not available in ${language.label}.*\n\n`;
     } else {
         body = printer(language, module)(id, member);
         const fragment = language.fragments.get(module)?.get(id);
@@ -309,19 +383,26 @@ export function apiSidebar(srcDir: string): DefaultTheme.SidebarItem[] {
 
 /**
  * The code of the other pages (guides, reference) follows the language switch too: each TypeScript block is shown
- * as JavaScript (its types stripped, as the API examples) or as TypeScript. A page about TypeScript itself opts out
- * with `languageSwitch: false` in its front matter; other blocks (js, sh, json, …) are shown in every language.
+ * as JavaScript (its types stripped, as the API examples) or as TypeScript. Blocks of the site's other languages
+ * right after a TypeScript block (only blank lines between) are its twins: ` ```ts ` then ` ```lua ` show the Lua
+ * block when Lua is chosen. A language without a twin sees the TypeScript block, marked as such. A page about
+ * TypeScript itself opts out with `languageSwitch: false` in its front matter; other blocks (js, sh, json, …) are
+ * shown in every language.
  */
-export function codeLanguagesPlugin() {
+export function codeLanguagesPlugin(languages: { id: string }[]) {
+    const twins = new Set(languages.map((language) => language.id).filter((id) => id !== 'js' && id !== 'ts'));
     return (md: MarkdownIt) => {
         md.core.ruler.push('cc_code_languages', (state) => {
             const env = state.env as { frontmatter?: Record<string, unknown>; ccApiInner?: boolean; ccCodeInner?: boolean };
             if (env.ccApiInner || env.ccCodeInner || typeof env.frontmatter?.module === 'string') return;
             if (env.frontmatter?.languageSwitch === false) return;
-            const out: typeof state.tokens = [];
+            const tokens = state.tokens;
+            const out: typeof tokens = [];
+            const langOf = (token: (typeof tokens)[number]) => token.info.trim().split(/\s+/)[0];
             // A code group already shows its blocks as tabs, one per language.
             let inGroup = 0;
-            for (const token of state.tokens) {
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
                 if (token.type === 'container_code-group_open') inGroup++;
                 if (token.type === 'container_code-group_close') inGroup--;
                 const [lang, ...rest] = token.info.trim().split(/\s+/);
@@ -329,11 +410,22 @@ export function codeLanguagesPlugin() {
                     out.push(token);
                     continue;
                 }
+                const own: typeof tokens = [];
+                while (tokens[i + 1]?.type === 'fence' && twins.has(langOf(tokens[i + 1]))
+                    && !own.some((twin) => langOf(twin) === langOf(tokens[i + 1]))) {
+                    own.push(tokens[++i]);
+                }
                 const info = rest.length > 0 ? ' ' + rest.join(' ') : '';
-                const fence = token.markup;
-                const block = (id: string, code: string) =>
-                    `<div class="code-lang" data-lang="${id}">\n\n${fence}${id}${info}\n${code}${fence}\n\n</div>\n\n`;
-                const markdown = block('js', stripTypes(token.content)) + block('ts', token.content);
+                const block = (id: string, fence: string, code: string, extra = info) =>
+                    `<div class="code-lang" data-lang="${id}">\n\n${fence}${id}${extra}\n${code}${fence}\n\n</div>\n\n`;
+                const has = own.map(langOf).join(' ');
+                const markdown = `<div class="code-langs" data-has="${has}">\n\n`
+                    + block('js', token.markup, stripTypes(token.content)) + block('ts', token.markup, token.content)
+                    + own.map((twin) => {
+                        const [id, ...words] = twin.info.trim().split(/\s+/);
+                        return block(id, twin.markup, twin.content, words.length > 0 ? ' ' + words.join(' ') : '');
+                    }).join('')
+                    + '</div>\n\n';
                 out.push(...md.parse(markdown, { ...state.env, ccCodeInner: true }));
             }
             state.tokens = out;

@@ -24,6 +24,14 @@ export function main(args: string[], cwd: string): void {
 }
 ```
 
+```lua
+local function main(args, cwd)
+    print(#args .. ' arguments, run in ' .. cwd)
+end
+
+return { main = main }
+```
+
 For anything beyond a word or two, describe the command line with `defineCommand` from the `util` module. The shell then
 knows the program's options: <kbd>Tab</kbd> completes them, `--help` and `man` describe them, and wrong usage gets a
 clear error.
@@ -77,6 +85,16 @@ system.on('redstone', (side, strength) => {
 });
 
 setInterval(() => console.log('still here'), 5000);
+```
+
+```lua
+local system = require('system')
+
+system.on('redstone', function(side, strength)
+    print('Redstone on ' .. side .. ': ' .. strength)
+end)
+
+setInterval(function() print('still here') end, 5000)
 ```
 
 A program keeps running while it has something to wait for: a timer (`setTimeout`, `setInterval`), the keyboard

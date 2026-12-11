@@ -38,7 +38,6 @@ export function main(argv: string[]): void {
     if (drives.length === 0) return fail('dj', 'No disk drive');
 
     if (mode === 'stop') {
-        // Plain loops: device calls block and cannot run inside Array.prototype callbacks.
         for (let drive of drives) drive.stopAudio();
         return;
     }

@@ -1175,9 +1175,9 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - [ ] Indices from 1 in Lua: the core's `@Index` marker and `IArguments.indexBase()` (#109; the user decided on
     2026-12-11 that JS counts from 0 everywhere), then Lua's side (base 1, error texts, the Q25 table).
   - [x] The `LuaBackend` (LuaLS stubs of the natives, `:common:checkLuaTypes` / `updateLuaTypes`) and the parity
-    check (`:docs:checkParity`, `parity-exceptions.json` naming every module not in Lua yet). Open: the `@Index`
-    marker in both (with #109), Lua blocks in the reference (`checkApiDocs` per language, `lua.json` into
-    `build/api`) once L2 brings public modules.
+    check (`:docs:checkParity`, `parity-exceptions.json` naming every module not in Lua yet). Lua blocks in the
+    reference: `scripts/lua-api.mjs` writes `build/api/lua.json`, `checkApiDocs` covers every language's members,
+    examples in `lang/lua/`, Lua twins of the guides' blocks. Open: the `@Index` marker in Lua's stubs (with #109).
 - [x] **L2, core:** `process`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
   `os`, `env`, `util` (subset).
   - [x] `path`, `env`, `os`, `system`, `fs` + `fs/async` (L2a), with LuaLS stubs (`src/lua/types/`), the helpers

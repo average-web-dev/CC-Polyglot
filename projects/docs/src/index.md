@@ -13,6 +13,9 @@ hero:
       text: Get started
       link: /guide/
     - theme: alt
+      text: Tutorials
+      link: /tutorials/
+    - theme: alt
       text: Reference
       link: /reference/
 

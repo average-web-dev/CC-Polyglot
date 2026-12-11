@@ -22,6 +22,7 @@
     "@swc/core": "^1.3.92",
     "@types/node": "^25.0.0",
     "lightningcss": "^1.22.0",
+    "luaparse": "0.3.1",
     "rollup": "^4.0.0",
     "tsx": "^4.7.0",
     "typescript": "^5.9.3",
@@ -32,7 +33,7 @@
     "docs:dev": "vitepress dev projects/docs",
     "docs:build": "vitepress build projects/docs",
     "docs:preview": "vitepress preview projects/docs",
-    "docs:api": "node projects/docs/scripts/extract-ts.mjs projects/types-package/build/package projects/docs/build/api/ts.json && node projects/docs/scripts/extract-programs.mjs projects/core/build/generated/romData projects/core/src/ts/rom/lib/internal/shell/builtins.ts projects/docs/build/programs/programs.json",
+    "docs:api": "node projects/docs/scripts/extract-lua.mjs projects/docs/build/lua/lua.json projects/common/src/test/types/lua projects/core/src/lua/types && node projects/docs/scripts/extract-api.mjs projects/types-package/build/package projects/docs/build/api projects/docs/build/lua/lua.json projects/docs/parity-exceptions.json && node projects/docs/scripts/extract-programs.mjs projects/core/build/generated/romData projects/core/src/ts/rom/lib/internal/shell/builtins.ts projects/docs/build/programs/programs.json",
     "docs:seed-api": "node projects/docs/scripts/seed-api.mjs projects/docs/build/api/ts.json projects/core/src/ts/rom/man/lib projects/docs/src/api projects/docs/lang/ts"
   }
 }

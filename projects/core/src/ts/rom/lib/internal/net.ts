@@ -16,10 +16,6 @@
 // peripherals, and delivers their messages too; theirs are not ours). `net.modems` (config) narrows them to some device
 // ids. A distance is only reported for wireless modems: a wired network reports the length of the cable path.
 //
-// Modem methods are called through `peripheral.call`, which may block and is therefore refused inside async code and
-// emit() listeners: everything here that touches a modem is called from timers (setImmediate), native event listeners
-// or a program's own code, never from a promise reaction.
-//
 // Trust: there is no authentication. `src` and `id` are plain numbers anyone on the network can forge, so datagrams
 // prove nothing about who sent them, and forged ids can make receivers drop real datagrams as copies. Treat the network
 // as a shared bus; do not use it for anything that must be secret or authentic.

@@ -228,7 +228,8 @@ The error of a failed operation (see [Paths and errors](#paths-and-errors)).
 - `dest` (string, optional): for a copy or a move, the destination.
 - `name` (string): the name of the error's kind.
 - `message` (string): a message for people, with the code, the operation and the path.
-- `stack` (string, optional): where the error was made.
+- `stack` (string, optional): where the error was made (JavaScript's name).
+- `traceback` (string): where the error was raised, as a stack traceback (Lua's name).
 - `cause` (any, optional): the error that caused this one, if any.
 
 ## FsStats {#FsStats}
