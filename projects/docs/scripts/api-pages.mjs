@@ -31,7 +31,7 @@ export const GROUPS = {
     screen: 'Terminal and graphics', canvas: 'Terminal and graphics', image: 'Terminal and graphics',
     color: 'Terminal and graphics', geometry: 'Terminal and graphics',
     peripheral: 'Devices', redstone: 'Devices', rs: 'Devices', turtle: 'Devices', pocket: 'Devices',
-    commands: 'Devices', audio: 'Devices', 'audio/dfpwm': 'Devices',
+    commands: 'Devices', snbt: 'Devices', audio: 'Devices', 'audio/dfpwm': 'Devices',
     dgram: 'Network', dns: 'Network', rednet: 'Network', gps: 'Network',
 };
 
