@@ -57,6 +57,7 @@ JDK 25 is required (`JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64`), plus Node â
 ./gradlew :common:updateTsTypes                  # accept a change of the generated types (checked in, see below)
 ./gradlew :types-package:test                    # pack @cc-polyglot/types, type-check the example project against it
 ./gradlew :docs:buildDocs                        # the documentation website â†’ projects/docs/build/site (live: npm run docs:dev)
+./gradlew :docs:checkDocs                        # type-check the pages' ts/js blocks (`no-check` skips one)
 ./gradlew :common:compileJava                    # turtles, peripherals, shared MC code
 ./gradlew runGametest                           # in-game integration tests (Forge + Fabric, starts a server)
 ./gradlew :forge:runGametestWithCCTweaked        # the gametests with CC: Tweaked installed next to us (also :fabric:)

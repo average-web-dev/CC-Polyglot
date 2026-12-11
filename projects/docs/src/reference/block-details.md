@@ -28,7 +28,7 @@ Block information will *always* contain:
 ### Example
 A fully hydrated block of farmland:
 
-```js
+```js no-check
 {
     name: "minecraft:farmland",
     state: {
@@ -39,7 +39,7 @@ A fully hydrated block of farmland:
 
 An extended piston, facing upwards:
 
-```js
+```js no-check
 {
     name: "minecraft:piston",
     state: {
@@ -69,7 +69,7 @@ function isLog() {
 ### Example
 A fully hydrated block of farmland:
 
-```js
+```js no-check
 {
     name: "minecraft:farmland",
     state: { /* … */ },
@@ -90,15 +90,19 @@ The map colour is just returned as a plain number (e.g. `9923917` for farmland).
 
 ```js
 import { Color } from 'color';
+import turtle from 'turtle';
 
-let color = Color.from(block.mapColor);
-console.log(color.toString(), color.r, color.g, color.b); // "#976d4d" 151 109 77
+let block = turtle.inspect();
+if (block?.mapColor !== undefined) {
+    let color = Color.from(block.mapColor);
+    console.log(color.toString(), color.r, color.g, color.b); // "#976d4d" 151 109 77
+}
 ```
 
 ### Example
 A fully hydrated block of farmland:
 
-```js
+```js no-check
 {
     name: "minecraft:farmland",
     state: { /* … */ },

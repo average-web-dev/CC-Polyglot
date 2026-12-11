@@ -31,7 +31,7 @@ Entity information will *always* contain:
 ### Example
 A creeper:
 
-```js
+```js no-check
 {
     name: "minecraft:creeper",
 }
@@ -46,7 +46,7 @@ The display name of the entity.
 ### Example
 A creeper:
 
-```js
+```js no-check
 {
     name: "minecraft:creeper",
     displayName: "Creeper",
@@ -62,7 +62,7 @@ The health of a living entity (a mob or a player; missing for other entities, su
 ### Example
 A player at max health:
 
-```js
+```js no-check
 {
     name: "minecraft:player",
     displayName: "Alex",

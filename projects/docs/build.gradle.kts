@@ -29,7 +29,26 @@ val buildDocs by tasks.registering(NpxExecToDir::class) {
     args = listOf("vitepress", "build", ".")
 }
 
+// The code blocks of the pages are type-checked against the types package; `no-check` in a fence's info string skips one.
+val checkDocs by tasks.registering(NpxExecToDir::class) {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Type-check the code blocks of the pages against the @cc-polyglot/types package."
+
+    setDependsOn(listOf(":core:npmInstall", ":types-package:typesPackage"))
+    inputs.files(fileTree("src") { include("**/*.md") }).withPropertyName("pages")
+    val types = rootProject.file("projects/types-package/build/package")
+    inputs.dir(types).withPropertyName("types")
+    val script = file("scripts/check-snippets.mjs")
+    inputs.file(script).withPropertyName("script")
+    inputs.file(rootProject.file("package-lock.json")).withPropertyName("compiler")
+    // The snippets are written here and only type-checked.
+    output = layout.buildDirectory.dir("snippets")
+
+    workingDir = projectDir
+    args = listOf("node", script.absolutePath, types.absolutePath, output.get().asFile.absolutePath, file("src").absolutePath)
+}
+
 tasks.assemble { dependsOn(buildDocs) }
-tasks.check { dependsOn(buildDocs) }
+tasks.check { dependsOn(buildDocs, checkDocs) }
 // CI runs `test`, not `check`.
-tasks.register("test") { dependsOn(buildDocs) }
+tasks.register("test") { dependsOn(buildDocs, checkDocs) }

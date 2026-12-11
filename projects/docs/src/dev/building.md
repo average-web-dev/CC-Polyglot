@@ -42,6 +42,7 @@ Fabric. To play with it in a normal Minecraft instance, run `./gradlew assemble`
 ./gradlew :common:updateTsTypes                  # accept a change of the generated types (checked in)
 ./gradlew :types-package:test                    # pack @cc-polyglot/types, type-check the example project against it
 ./gradlew :docs:buildDocs                        # this website → projects/docs/build/site
+./gradlew :docs:checkDocs                        # type-check the pages' code blocks
 ./gradlew :common:compileJava                    # turtles, peripherals, shared MC code
 ./gradlew runGametest                            # in-game integration tests (NeoForge + Fabric, starts a server)
 ./gradlew :forge:runGametestWithCCTweaked        # the gametests with CC: Tweaked installed next to us (also :fabric:)

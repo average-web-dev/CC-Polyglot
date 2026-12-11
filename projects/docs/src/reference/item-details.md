@@ -50,7 +50,7 @@ Item information will *always* contain:
 ### Example
 A stack of 32 Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -59,7 +59,7 @@ A stack of 32 Stripped Acacia Logs:
 
 A turtle with an upgrade attached:
 
-```js
+```js no-check
 {
     name: "cc_polyglot:turtle_normal",
     count: 1,
@@ -77,7 +77,7 @@ Common information shown in the item's tooltip:
 ### Example
 A stack of Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -93,7 +93,7 @@ The maximum number of items this item can stack to:
 ### Example
 A stack of Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -112,7 +112,10 @@ item has a certain tag:
 ```js
 import turtle from 'turtle';
 
-/** Whether the item in the given slot of the turtle is a log. */
+/**
+ * Whether the item in the given slot of the turtle is a log.
+ * @param {number} slot
+ */
 function isLog(slot) {
     return turtle.getItemDetail(slot, true)?.tags['minecraft:logs'] === true;
 }
@@ -121,7 +124,7 @@ function isLog(slot) {
 ### Example
 A stack of Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -142,7 +145,7 @@ The creative tabs this item appears on:
 ### Example
 A stack of Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -166,7 +169,7 @@ If this item can be damaged (e.g. a pickaxe), then its damage and durability wil
 ### Example
 An unused diamond pickaxe:
 
-```js
+```js no-check
 {
     name: "minecraft:diamond_pickaxe",
     count: 1,
@@ -177,7 +180,7 @@ An unused diamond pickaxe:
 
 A half-used wooden pickaxe:
 
-```js
+```js no-check
 {
     name: "minecraft:wooden_pickaxe",
     count: 1,
@@ -200,7 +203,7 @@ The enchantments this item has. This includes both tools and enchanted books.
 ### Example
 A diamond pickaxe with Efficiency V:
 
-```js
+```js no-check
 {
     name: "minecraft:diamond_pickaxe",
     count: 1,
@@ -229,7 +232,7 @@ The effects this potion (or potion-imbued item, such as a tipped arrow) has:
 ### Example
 A basic Potion of Healing:
 
-```js
+```js no-check
 {
     name: "minecraft:potion",
     displayName: "Potion of Healing",
@@ -244,7 +247,7 @@ A basic Potion of Healing:
 
 An upgraded Potion of Regeneration:
 
-```js
+```js no-check
 {
     name: "minecraft:potion",
     displayName: "Potion of Regeneration",
@@ -270,15 +273,19 @@ The map colour is just returned as a plain number (e.g. `9923917` for dirt). The
 
 ```js
 import { Color } from 'color';
+import turtle from 'turtle';
 
-let color = Color.from(item.mapColor);
-console.log(color.toString(), color.r, color.g, color.b); // "#976d4d" 151 109 77
+let item = turtle.getItemDetail(1, true);
+if (item?.mapColor !== undefined) {
+    let color = Color.from(item.mapColor);
+    console.log(color.toString(), color.r, color.g, color.b); // "#976d4d" 151 109 77
+}
 ```
 
 ### Example
 A stack of Stripped Acacia Logs:
 
-```js
+```js no-check
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
@@ -303,7 +310,7 @@ can turn components off with `item_components` in `cc_polyglot-server.toml`.
 ### Example
 A damaged, renamed diamond sword:
 
-```js
+```js no-check
 {
     name: "minecraft:diamond_sword",
     count: 1,

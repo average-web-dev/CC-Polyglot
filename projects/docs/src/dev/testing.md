@@ -29,6 +29,9 @@ CC: Polyglot has several test suites, each for a different layer:
   `:types-package:test` type-checks an example project against the packed npm package (see
   [Types and the compiler](types.md)).
 - **The documentation:** `:docs:buildDocs` builds this site and fails on a dead link.
+  `:docs:checkDocs` type-checks every ` ```ts ` / ` ```js ` block of the pages against the `@cc-polyglot/types`
+  package. Add `no-check` to a fence's info string for a block that is not meant to compile (a data shape, a
+  fragment), and `file=<path>` to make a block a file that the page's other blocks can import.
 
 Most tests are written in Java with [JUnit](https://junit.org/junit5/), some properties with
 [jqwik](https://jqwik.net/); the gametests are Kotlin.
