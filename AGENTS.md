@@ -70,8 +70,8 @@ Developing the bios / ROM in game: the `client` / `server` run configurations (F
 need a restart. The gametest runs and the built jar use the resources.
 
 CI (`.github/workflows/main-ci.yml`) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
-and `:core:test` on Windows. The docs website, Lua lint and the TeaVM web emulator are disabled (`TODO(polyglot)`, #17);
-`:web:docWebsite` is not part of `assemble`.
+and `:core:test` on Windows. Lua lint and the TeaVM web emulator are disabled (`TODO(polyglot)`, #17); the upstream
+docs website (illuaminate, `:web:docWebsite`) is gone, the documentation becomes a VitePress site (#51).
 
 - Gradle builds and especially `runGametest` are memory-hungry. Agents build through **`tools/gradle-agent.sh`**
   (from another worktree: the main checkout's copy by absolute path) instead of `./gradlew`:

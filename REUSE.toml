@@ -18,8 +18,6 @@ path = [
     "projects/common/src/testMod/resources/data/cctest/cc_polyglot/turtle_upgrade/**",
     "projects/common/src/testMod/resources/data/cctest/structures/**",
     "projects/*/src/generated/**",
-    "projects/web/src/htmlTransform/export/index.json",
-    "projects/web/src/htmlTransform/export/items/minecraft/**",
     # GitHub build scripts are CC0. While we could add a header to each file,
     # it's unclear if it will break actions or issue templates in some way.
     ".github/**",
@@ -51,14 +49,11 @@ path = [
 SPDX-FileCopyrightText = "2011 Daniel Ratcliffe"
 SPDX-License-Identifier = "LicenseRef-CCPL"
 path = [
-    "doc/logo.png",
-    "doc/logo-darkmode.png",
     "projects/common/src/main/resources/assets/cc_polyglot/models/**",
     "projects/common/src/main/resources/assets/cc_polyglot/textures/**",
     "projects/common/src/main/resources/pack.mcmeta",
     "projects/common/src/main/resources/pack.png",
     "projects/core/src/main/resources/assets/cc_polyglot/textures/gui/term_font.png",
-    "projects/web/src/htmlTransform/export/items/cc_polyglot/**",
 ]
 
 [[annotations]]
