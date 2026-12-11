@@ -14,6 +14,7 @@ import type { Editor } from '/rom/lib/internal/vi/editor';
 import { Highlighter, kindsOf, languageNamed, SYNTAX_COLORS, type Span } from '/rom/lib/internal/syntax/index';
 import { compile, matchesOn } from '/rom/lib/internal/vi/search';
 import { displayCol, expandTabs } from '/rom/lib/internal/vi/tabs';
+import { batched } from '/rom/lib/internal/term_output';
 
 /** A run of cells in one color. */
 interface Segment {
@@ -140,28 +141,31 @@ export class View {
         let rows = grid.map(toRow);
         rows.push(this.#lastRow(width));
 
-        term.setCursorBlink(false);
-        for (let y = 0; y < rows.length; y++) {
-            let next = rows[y];
-            if (this.#rows[y]?.key === next.key) continue;
-            term.setCursorPos({ x: 0, y });
-            for (let segment of next.segments) {
-                term.setTextColor(segment.fg);
-                term.setBackgroundColor(segment.bg);
-                term.write(segment.text);
+        // One write per frame: the whole redraw reaches the terminal at once.
+        batched(term, () => {
+            term.setCursorBlink(false);
+            for (let y = 0; y < rows.length; y++) {
+                let next = rows[y];
+                if (this.#rows[y]?.key === next.key) continue;
+                term.setCursorPos({ x: 0, y });
+                for (let segment of next.segments) {
+                    term.setTextColor(segment.fg);
+                    term.setBackgroundColor(segment.bg);
+                    term.write(segment.text);
+                }
             }
-        }
-        term.setTextColor(ColorIndex.WHITE);
-        term.setBackgroundColor(ColorIndex.BLACK);
-        this.#rows = rows;
+            term.setTextColor(ColorIndex.WHITE);
+            term.setBackgroundColor(ColorIndex.BLACK);
+            this.#rows = rows;
 
-        if (editor.mode === 'command') {
-            term.setCursorPos({ x: Math.min(width - 1, 1 + editor.command.length), y: height - 1 });
-        } else {
-            let x = displayCol(editor.buffer.line(editor.cursor.line), editor.cursor.col) - editor.left + gutter;
-            term.setCursorPos({ x, y: editor.cursor.line - editor.top });
-        }
-        term.setCursorBlink(true);
+            if (editor.mode === 'command') {
+                term.setCursorPos({ x: Math.min(width - 1, 1 + editor.command.length), y: height - 1 });
+            } else {
+                let x = displayCol(editor.buffer.line(editor.cursor.line), editor.cursor.col) - editor.left + gutter;
+                term.setCursorPos({ x, y: editor.cursor.line - editor.top });
+            }
+            term.setCursorBlink(true);
+        });
     }
 
     /** The spans of lines `first` to `last` when they are highlighted (on a color screen, with a known filetype). */

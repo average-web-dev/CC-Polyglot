@@ -42,6 +42,54 @@ export function later(callback: unknown, error: Error | null = null): void {
 }
 
 /**
+ * Node's cork() / uncork() for a write stream: while corked, writes are kept and their callbacks wait; the last
+ * uncork() (or end()) sends them, consecutive text as one write. Corks nest.
+ */
+export class CorkedWrites {
+    #count = 0;
+    #chunks: (string | ArrayBufferView)[] = [];
+    #callbacks: unknown[] = [];
+
+    get count(): number { return this.#count; }
+
+    cork(): void { this.#count++; }
+
+    /** Keep a write while corked; false (nothing kept) when the stream is not corked. */
+    hold(data: string | ArrayBufferView, callback: unknown): boolean {
+        if (this.#count === 0) return false;
+        this.#chunks.push(data);
+        this.#callbacks.push(callback);
+        return true;
+    }
+
+    /** One uncork(): true when it was the last one, and the kept writes must be flushed. */
+    uncork(): boolean {
+        if (this.#count === 0) return false;
+        return --this.#count === 0;
+    }
+
+    /** Uncork completely and send the kept writes through `send`, then call their callbacks. */
+    flush(send: (data: string | ArrayBufferView) => void): void {
+        this.#count = 0;
+        let chunks = this.#chunks, callbacks = this.#callbacks;
+        this.#chunks = [];
+        this.#callbacks = [];
+        let text = '';
+        for (let chunk of chunks) {
+            if (typeof chunk === 'string') {
+                text += chunk;
+                continue;
+            }
+            if (text !== '') send(text);
+            text = '';
+            send(chunk);
+        }
+        if (text !== '') send(text);
+        for (let callback of callbacks) later(callback);
+    }
+}
+
+/**
  * Listeners of events other than the stream events (never emitted natively), so Node code adding e.g. 'error'
  * handlers keeps working.
  */
@@ -500,6 +548,7 @@ abstract class WritableBase {
     readonly isTTY: boolean = false;
     #local = new LocalListeners();
     #ended = false;
+    #corked = new CorkedWrites();
 
     constructor(fd: number) {
         this.fd = fd;
@@ -507,6 +556,14 @@ abstract class WritableBase {
 
     get writable(): boolean { return !this.#ended; }
     get writableEnded(): boolean { return this.#ended; }
+    get writableCorked(): number { return this.#corked.count; }
+
+    /** Keep the following writes until uncork() (as many as cork() calls), then send them as one. */
+    cork(): void { this.#corked.cork(); }
+
+    uncork(): void {
+        if (this.#corked.uncork()) this.#corked.flush((data) => this.writeChunk(data));
+    }
 
     /** Write the validated chunk. */
     protected abstract writeChunk(data: string | ArrayBufferView): void;
@@ -535,6 +592,7 @@ abstract class WritableBase {
             events.queueMicrotask(() => this.#local.emit(this, 'error', [error]));
             return false;
         }
+        if (this.#corked.hold(data, callback)) return !this.needsDrain();
         this.writeChunk(data);
         later(callback);
         return !this.needsDrain();
@@ -548,6 +606,7 @@ abstract class WritableBase {
             return this;
         }
         if (chunk !== undefined) this.write(chunk);
+        this.#corked.flush((data) => this.writeChunk(data));
         this.#ended = true;
         this.endStream();
         events.queueMicrotask(() => {

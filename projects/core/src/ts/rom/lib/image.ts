@@ -13,6 +13,7 @@
 import fs from 'fs';
 import { ERR_INVALID_ARG_TYPE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateObject, validateString } from '/rom/lib/internal/validators';
+import { batched } from '/rom/lib/internal/term_output';
 
 const HEX = '0123456789abcdef';
 
@@ -90,22 +91,24 @@ function validateTerm(term: unknown): asserts term is Term {
 
 /**
  * Draw on a Term and put its cursor back: `draw` gets `run(x, y, text, fg, bg)`, which writes a blit run clipped to the
- * Term.
+ * Term. The drawing reaches the terminal as one write.
  */
 function drawing(term: Term, draw: (run: (x: number, y: number, text: string, fg: string, bg: string) => void) => void): void {
     let { width, height } = term.getSize();
     let cursor = term.getCursorPos();
-    try {
-        draw((x, y, text, fg, bg) => {
-            if (y < 0 || y >= height) return;
-            let start = Math.max(0, -x), end = Math.min(text.length, width - x);
-            if (start >= end) return;
-            term.setCursorPos({ x: x + start, y });
-            term.blit(text.slice(start, end), fg.slice(start, end), bg.slice(start, end));
-        });
-    } finally {
-        term.setCursorPos(cursor);
-    }
+    batched(term, () => {
+        try {
+            draw((x, y, text, fg, bg) => {
+                if (y < 0 || y >= height) return;
+                let start = Math.max(0, -x), end = Math.min(text.length, width - x);
+                if (start >= end) return;
+                term.setCursorPos({ x: x + start, y });
+                term.blit(text.slice(start, end), fg.slice(start, end), bg.slice(start, end));
+            });
+        } finally {
+            term.setCursorPos(cursor);
+        }
+    });
 }
 
 /** A run of `length` cells in one colour. */
