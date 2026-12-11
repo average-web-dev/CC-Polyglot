@@ -11,7 +11,10 @@ SPDX-License-Identifier: MPL-2.0
 
 # fluid_storage
 
-<!-- seed -->
+A block that holds fluids: a tank, a cauldron, a fluid tank of this mod or a block of another mod, on NeoForge and
+Fabric alike. Amounts are in millibuckets (a bucket is 1000). Fluids move between this storage and another device of
+the computer, named by its id; any amount moves. The limits say whether the storage takes fluids in and gives them
+out at all, and how much one move would take or give right now.
 
 ## tanks {#tanks}
 

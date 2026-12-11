@@ -11,7 +11,37 @@ SPDX-License-Identifier: MPL-2.0
 
 # turtle_equipment
 
-<!-- seed -->
+An item that holds items, fluids or energy (a shulker box, the fluid tank, another mod's battery or tank item),
+equipped on a turtle. Its other types say what it holds (`inventory`, `fluid_storage`, `energy_storage`); it has their
+functions, which move things between the item and other devices, plus functions for the turtle itself. Pushing always
+moves out of the equipped item, pulling into it. Transfers start from the equipped item only: another device cannot
+name it yet.
+
+The item keeps what it holds when it is unequipped and when the turtle is broken. Any item that holds something can be
+equipped, also from a stack (the turtle takes one item, with what it holds); a data pack excludes items with the item
+tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
+
+### Items: a shulker box
+27 slots, counted from 1, as in the turtle. Items move between the box and the turtle's slots (by default the
+selected one); a shulker box does not take another one.
+
+### Fluids: the tank
+The fluid tank (crafted from copper, glass and a bucket) holds 8000 millibuckets of one fluid. Placed as a block it
+keeps its fluid and is a `fluid_storage` of its own. Equipped, it pumps fluid from the block in front (above, below):
+a source block as a whole bucket, or from a block that holds fluid; pours it back into such a block or as a source
+block where a bucket could place one; fills and empties fluid containers in the turtle's slots (one of a stack of
+buckets); and burns fuel fluids as the turtle's energy (1000 millibuckets of lava give as much as a lava bucket). Other
+mods' pipes and tanks see the tank item as a fluid container.
+
+### Energy: a battery
+Energy moves between the item and the turtle, in either direction, only when a program asks: nothing is charged on
+its own.
+
+### Results and errors
+A move gives the amount moved, 0 when there was nothing to do (an empty tank or slot, no room, a source block and a
+limit below 1000). A world that refuses fails with a code: `ERR_TURTLE_NO_SPACE` (another fluid or full),
+`ERR_TURTLE_PROTECTED`, `ERR_TURTLE_OBSTRUCTED` (no fluid can be placed there), `ERR_TURTLE_NOT_FUEL` (burning a fluid
+that does not burn).
 
 ## size {#size}
 

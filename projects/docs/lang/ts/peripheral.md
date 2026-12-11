@@ -8,7 +8,6 @@ SPDX-License-Identifier: MPL-2.0
 
 ## Introduction {#_intro}
 
-<!-- seed -->
 ```ts
 import peripheral from 'peripheral';
 

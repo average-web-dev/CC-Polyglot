@@ -11,7 +11,10 @@ SPDX-License-Identifier: MPL-2.0
 
 # energy_storage
 
-<!-- seed -->
+A block that holds energy: a battery, a machine or a block of another mod, on NeoForge and Fabric alike. Energy is
+counted in FE (on Fabric, Tech Reborn Energy, the same unit). Energy moves between this storage and another device of
+the computer, named by its id. The limits say whether the storage takes energy in and gives it out at all, and how
+much one move would take or give right now.
 
 ## getEnergy {#getEnergy}
 
