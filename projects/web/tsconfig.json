@@ -27,7 +27,6 @@
         "allowSyntheticDefaultImports": true,
     },
     "include": [
-        "src/htmlTransform",
         "src/frontend",
     ]
 }

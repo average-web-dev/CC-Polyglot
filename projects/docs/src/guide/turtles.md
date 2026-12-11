@@ -1,0 +1,81 @@
+---
+title: Turtles
+description: "Robots that move, dig, build and craft: the turtle programs, and programming a turtle yourself."
+---
+
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# Turtles
+A turtle is a computer that moves. It digs and places blocks, attacks, carries 16 slots of items, and does with its
+tools what a player does with them. It runs the same shell and programs as any computer, plus its own.
+
+## Tools and energy
+A turtle has two sides for upgrades: a pickaxe to dig, a sword to fight, a crafting table to craft, a modem to talk to
+other computers, a shulker box, a tank or a battery to carry more. Put the item into the turtle's inventory and run
+`equip` (or `equip 3 left` for slot 3 on the left).
+
+Moving costs energy (FE). `refuel` burns fuel items from the inventory, as a furnace does; `refuel --battery` and
+`refuel --tank` take energy from an equipped battery or lava from an equipped tank. Energy blocks of other mods can
+charge a turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
+
+## The turtle programs
+| Command | What it does |
+|---|---|
+| `go forward 3`, `go up 2 left f` | Move: forward (f), back (b), up (u), down (d), left (l), right (r). |
+| `turn left`, `turn right 2` | Turn on the spot. |
+| `tunnel 20` | Dig a tunnel, 1 wide and 2 high; `-t` places torches. |
+| `excavate 5` | Dig a 5 × 5 pit down to bedrock and bring everything up. |
+| `stripmine` | Dig a pattern of tunnels and mine the ores along them. |
+| `craft` | Craft the recipe laid out in the inventory (needs a crafting table). |
+| `refuel` | Burn fuel; `refuel all`, `refuel --until 1000`. |
+
+Each has `--help` and a `man` page.
+
+## Programming a turtle
+The `turtle` module is the turtle's body. Every action blocks until it is done:
+
+```ts
+import turtle from 'turtle';
+
+for (let i = 0; i < 10; i++) {
+    turtle.dig();
+    turtle.forward();
+    turtle.digUp();
+}
+turtle.turnLeft();
+turtle.turnLeft();
+```
+
+An action has three outcomes. It did something: `dig()` returns `true`. There was nothing to do: `dig()` in front of air
+returns `false`, `suck()` returns `0` items. The world refused: the turtle cannot move because a block is in the way, it
+has no fuel, the block is unbreakable. Then the action throws an error whose `code` says why
+(`ERR_TURTLE_OBSTRUCTED`, `ERR_TURTLE_NO_FUEL`, `ERR_TURTLE_UNBREAKABLE`, …). A program that does not catch it stops
+with that error; catch only what you can handle:
+
+```ts
+import turtle from 'turtle';
+
+function forward(): void {
+    while (true) {
+        try {
+            turtle.forward();
+            return;
+        } catch (e) {
+            if ((e as { code?: string }).code !== 'ERR_TURTLE_OBSTRUCTED') throw e;
+            // Something is in the way: dig it, or hit what stands there.
+            if (!turtle.dig()) turtle.attack();
+        }
+    }
+}
+
+forward();
+```
+
+`turtle.select(slot)`, `getItemDetail()`, `transferTo()`, `drop()` and `suck()` handle the inventory, `inspect()` looks
+at the block in front, `getEnergy()` tells how much energy is left. `man turtle` lists all of them, with the error codes.
+
+`turtle` only exists on turtles: [Modules](modules.md#modules-of-a-device) shows how a program for any computer loads it.

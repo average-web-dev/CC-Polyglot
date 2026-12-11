@@ -116,7 +116,7 @@ public final class TruffleEngine {
                     + "use a matching GraalVM, or a build of the mod with GraalJS {} (-PgraaljsVersion={}).",
                 graalvm, engine.getVersion(), graalvm, graalvm);
         } else {
-            LOG.info("GraalJS runs without a JIT: this JDK is not a GraalVM (see doc/guides/performance.md)");
+            LOG.info("GraalJS runs without a JIT: this JDK is not a GraalVM (see projects/docs/src/guide/performance.md)");
         }
     }
 
