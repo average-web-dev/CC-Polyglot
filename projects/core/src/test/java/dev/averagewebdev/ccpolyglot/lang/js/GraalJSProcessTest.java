@@ -113,7 +113,7 @@ class GraalJSProcessTest {
         return Map.of("wait", (target, context, args) -> TaskCompletion.await(args.getLong(0)));
     }
 
-    private GraalJSMachineBuilder builder(String bios) throws Exception {
+    private GraalJSMachineBuilder builder(String init) throws Exception {
         return new GraalJSMachineBuilder()
             .kernel(kernel)
             .fileSystem(new FileSystem("hdd", mount))
@@ -158,11 +158,11 @@ class GraalJSProcessTest {
             ))
             .timers(clock)
             .scheduleTick(() -> queue.add(event("cc:js-tick")))
-            .bios(bios);
+            .init(init);
     }
 
-    private void boot(String bios) throws Exception {
-        boot(builder(bios));
+    private void boot(String init) throws Exception {
+        boot(builder(init));
     }
 
     private void boot(GraalJSMachineBuilder builder) throws Exception {
@@ -210,7 +210,7 @@ class GraalJSProcessTest {
         if (machine != null) machine.close();
     }
 
-    // ── The bios ────────────────────────────────────────────────────────────────────
+    // ── The init ────────────────────────────────────────────────────────────────────
 
     @Test
     void bios_runs_as_the_root_process_without_host_globals() throws Exception {
@@ -226,10 +226,10 @@ class GraalJSProcessTest {
 
     @Test
     void an_uncaught_error_in_the_bios_stops_the_computer() throws Exception {
-        machine = builder("throw new Error('bios broke');").build();
+        machine = builder("throw new Error('init broke');").build();
         var result = machine.handleEvent(null, null);
-        assertTrue(result.isError(), "the bios failing must stop the computer");
-        assertTrue(String.valueOf(result.getMessage()).contains("bios broke"), result.getMessage());
+        assertTrue(result.isError(), "the init failing must stop the computer");
+        assertTrue(String.valueOf(result.getMessage()).contains("init broke"), result.getMessage());
     }
 
     // ── The host bridge ─────────────────────────────────────────────────────────────

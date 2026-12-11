@@ -4,16 +4,21 @@
 
 package dev.averagewebdev.ccpolyglot.gametest
 
+import com.mojang.authlib.GameProfile
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers
 import dev.averagewebdev.ccpolyglot.core.apis.tty.ScreenAPI
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.mixin.gametest.GameTestHelperAccessor
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerState
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
@@ -31,15 +36,52 @@ import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.gametest.framework.GameTestSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LecternBlock
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import java.util.*
 import kotlin.random.Random
 
 class Pocket_Computer_Test {
+    /**
+     * Ticking a pocket computer in the inventory turns it on, with its upgrade's peripheral on the back: the peripheral
+     * is made once the instance id is on the stack.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Turns_on_in_inventory(context: GameTestHelper) = context.sequence {
+        val player = PlatformHelper.get().createFakePlayer(context.level, GAME_PROFILE)
+        val upgrade = UpgradeData.ofDefault(
+            context.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)
+                .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wireless_modem_normal")).orElseThrow(),
+        )
+
+        thenExecute {
+            val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
+            stack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), upgrade)
+            stack.set(ModRegistry.DataComponents.ON.get(), true)
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack)
+        }
+        thenWaitUntil {
+            player.inventory.tick()
+
+            val stack = player.getItemInHand(InteractionHand.MAIN_HAND)
+            val instance = checkNotNull(stack.get(ModRegistry.DataComponents.COMPUTER.get())) { "Pocket computer should have an instance" }
+
+            val computer = instance.get(ServerContext.get(context.level.server).registry()) as PocketServerComputer
+            val actual = checkNotNull(computer.brain.upgrade) { "Upgrade should be set" }
+            assertEquals(upgrade.holder(), actual.holder(), "Upgrade should be set")
+            // The modem stores its device id in the upgrade's data, which needs a valid holder.
+            context.assertFalse(actual.data().isEmpty, "The modem stored its device id")
+            assertNotNull(computer.getPeripheral(ComputerSide.BACK), "The upgrade's peripheral is on the back")
+            context.assertTrue(computer.isOn, "Pocket computer should be on")
+        }
+    }
+
     /**
      * Checks pocket computer state is synced to the holding player.
      */
@@ -189,5 +231,10 @@ class Pocket_Computer_Test {
                 ),
             )
         }
+    }
+
+    companion object {
+        /** A fake player's profile, the turtle's ([dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer]). */
+        private val GAME_PROFILE = GameProfile(UUID.fromString("008bb3b8-9763-4afe-bfd8-6b3d906bf160"), "[CC-Polyglot]")
     }
 }

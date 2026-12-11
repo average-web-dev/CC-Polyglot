@@ -17,7 +17,9 @@ import java.io.IOException;
 import java.lang.ref.Reference;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
+import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.OpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -113,6 +115,36 @@ public class FileSystem {
      */
     public Map<String, Mount> romMounts() {
         return romByLocation;
+    }
+
+    /** The locations of the mounts other than the root and the ROM's, sorted (a disk's {@code mnt/disk}). */
+    public synchronized List<String> mountLocations() {
+        var locations = new ArrayList<String>();
+        for (var wrapper : mounts.values()) {
+            if (!wrapper.getLocation().isEmpty() && !romMounts.contains(wrapper)) locations.add(wrapper.getLocation());
+        }
+        Collections.sort(locations);
+        return locations;
+    }
+
+    /**
+     * The first line of a file (for a shebang, a label), read from at most {@code limit} bytes of it.
+     *
+     * @return The line without its line break, or {@code null} if the file does not exist or cannot be read.
+     */
+    public @Nullable String firstLine(String path, int limit) {
+        try (var file = openForRead(path)) {
+            var buffer = ByteBuffer.allocate(limit);
+            var channel = file.get();
+            while (buffer.hasRemaining() && channel.read(buffer) > 0) {
+                // Read until the buffer is full or the file ends.
+            }
+            var text = new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
+            var end = text.indexOf('\n');
+            return end >= 0 ? text.substring(0, end) : text;
+        } catch (FileSystemException | IOException e) {
+            return null;
+        }
     }
 
     private void updateRomMounts() {

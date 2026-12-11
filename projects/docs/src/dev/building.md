@@ -54,7 +54,7 @@ Fabric. To play with it in a normal Minecraft instance, run `./gradlew assemble`
 ## Working on the ROM in game
 The `client` and `server` run configurations (NeoForge and Fabric) set
 `-Dcc-polyglot.rom-dir=projects/core/build/generated/romData`, the build laid out as the mod's `data/cc_polyglot/`.
-Computers then load the bios (`lang/js/bios.js`) and mount `/rom` from there, read again on every boot, instead of
+Computers then mount `/rom` (init included) from there, read again on every boot, instead of
 from the mod's resources. Keep
 
 ```sh
@@ -66,5 +66,6 @@ use the resources.
 
 ## Continuous integration
 CI (`.github/workflows/main-ci.yml`) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
-and `:core:test` on Windows. The Lua lint and the TeaVM web emulator are disabled for now
-([#17](https://github.com/average-web-dev/CC-Polyglot/issues/17)).
+and `:core:test` on Windows. The Lua lint and the TeaVM web emulator are not run: the emulator cannot run GraalJS (its
+successor is [#110](https://github.com/average-web-dev/CC-Polyglot/issues/110)), and the lint only covers its Lua
+files.

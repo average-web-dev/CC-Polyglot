@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.core.apis.CodecAPI;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
 import dev.averagewebdev.ccpolyglot.core.asm.ApiMethodSupplier;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.TimeoutState;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
@@ -135,11 +136,11 @@ class GraalJSStartBenchmark {
         }
     }
 
-    private static HostMachine boot(Probe probe, String bios, String program) throws Exception {
-        return boot(probe, bios, program, Map.of());
+    private static HostMachine boot(Probe probe, String init, String program) throws Exception {
+        return boot(probe, init, program, Map.of());
     }
 
-    private static HostMachine boot(Probe probe, String bios, String program, Map<String, String> files) throws Exception {
+    private static HostMachine boot(Probe probe, String init, String program, Map<String, String> files) throws Exception {
         var timers = new MachineTimers() {
             private final AtomicInteger ids = new AtomicInteger();
 
@@ -167,7 +168,7 @@ class GraalJSStartBenchmark {
             }, List.of(probe, new CodecAPI(), empty("internal/system"), empty("internal/fs"), new Pty(),
                 empty("internal/parallel"), empty("internal/async"), new Screen()), ApiMethodSupplier.create(List.of()), "bench", fs, () -> {
             }, timers, kernel);
-        var machine = new HostMachine(environment, bios);
+        var machine = new HostMachine(environment, ComputerBootstrap.mountInit(fs, init));
         kernel.boot(machine);
         return machine;
     }
@@ -298,8 +299,8 @@ class GraalJSStartBenchmark {
     private static String emitTimes(String label, boolean otherProcess, String payload, int count) throws Exception {
         var probe = new Probe();
         var sender = EMIT_SENDER.formatted(payload, count);
-        var bios = EMIT_RECEIVER.formatted(count, otherProcess) + (otherProcess ? "" : "{\n" + sender + "}\n");
-        var machine = boot(probe, bios, sender);
+        var init = EMIT_RECEIVER.formatted(count, otherProcess) + (otherProcess ? "" : "{\n" + sender + "}\n");
+        var machine = boot(probe, init, sender);
         try {
             drive(machine, () -> probe.done);
         } finally {
@@ -391,8 +392,8 @@ class GraalJSStartBenchmark {
         }
         big.append("export const count = 4000;\nrequire('probe').mark('ready');\n");
         var probe = new Probe();
-        var bios = SEQUENTIAL.formatted(runs, false).replace("'/prog.js'", viaRequire ? "'/prog.js'" : "'/big.mjs'");
-        var machine = boot(probe, bios, "require('/big.mjs');\n", Map.of("big.mjs", big.toString()));
+        var init = SEQUENTIAL.formatted(runs, false).replace("'/prog.js'", viaRequire ? "'/prog.js'" : "'/big.mjs'");
+        var machine = boot(probe, init, "require('/big.mjs');\n", Map.of("big.mjs", big.toString()));
         try {
             drive(machine, () -> probe.done);
         } finally {

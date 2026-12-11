@@ -20,7 +20,7 @@ import net.minecraft.world.level.storage.LevelResource
 import java.nio.file.Files
 
 /**
- * GraalJS in the real mod: a computer boots GraalJS's build of the bios and ROM (Phase 18.4) into bash, where every
+ * GraalJS in the real mod: a computer boots the firmware, init and ROM (Phase 18.4) into bash, where every
  * command is a process with a context of its own (Phase 18.5).
  */
 class GraalJS_Test {

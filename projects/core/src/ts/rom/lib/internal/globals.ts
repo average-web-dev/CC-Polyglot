@@ -6,7 +6,7 @@
 // (`setTimeout`, `clearTimeout`, `setInterval`, `clearInterval`, `setImmediate`, `clearImmediate`, see /rom/lib/timers)
 // and `queueMicrotask`.
 //
-// Required by the bios (and the test bioses) as the very first thing: loading `process` registers the terminal
+// Required by init (and the test inits) as the very first thing: loading `process` registers the terminal
 // driver's input listeners (internal/tty), which must belong to the root thread and run before any other listener.
 // Like in Node, the globals are writable, configurable and not enumerable; `require('process')`,
 // `require('console')` and `require('timers')` return the same objects.

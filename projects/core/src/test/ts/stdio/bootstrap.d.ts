@@ -2,16 +2,16 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// Globals and modules available to programs run by ComputerBootstrap's test bios (the stdio library tests).
+// Globals and modules available to programs run by ComputerBootstrap's test init (the stdio library tests).
 
 /**
- * Installed by ComputerBootstrap's test bios: forwards to the `assertion` test module, which fails the test with
+ * Installed by ComputerBootstrap's test init: forwards to the `assertion` test module, which fails the test with
  * `message` (default "Assertion failed") when `value` is false, and records that the test asserted something.
  */
 declare function assert(value: boolean, message?: string): asserts value;
 
 /**
- * Installed by ComputerBootstrap's test bios: `require` as ROM library code has it, for tests of the native
+ * Installed by ComputerBootstrap's test init: `require` as ROM library code has it, for tests of the native
  * `internal/*` modules (a plain `require` finds them too since Phase 18.3, but the types are the ROM's).
  */
 declare function requireInternal(id: string): unknown;

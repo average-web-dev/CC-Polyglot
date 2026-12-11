@@ -84,7 +84,13 @@ public final class TerminalEmulator {
     private static final int ERROR_FG = RED;
     private static final char ESC = 0x1b;
     private static final char BEL = 0x07;
+    private static final char DEL = 0x7f;
+    /** The last character of CC's character set. */
+    private static final int MAX_CHAR = 0xff;
+    private static final String HEX = "0123456789abcdef";
     private static final String BLIT_PREFIX = "cc-blit;";
+    /** The string terminator, {@code ESC \}. */
+    private static final String ST = "\u001b\\";
 
     /** Which mouse events the program asked for ({@code ESC [ ? 1000/1002/1003 h}). */
     public enum MouseMode {
@@ -114,6 +120,11 @@ public final class TerminalEmulator {
 
     private int savedX = -1;
     private int savedY = -1;
+    /** The scroll region (DECSTBM), rows from 0; {@code marginBottom < 0} is the whole screen. */
+    private int marginTop = 0;
+    private int marginBottom = -1;
+    /** The last character printed, for REP; -1 for none. */
+    private int lastGraphic = -1;
     private MouseMode mouseMode = MouseMode.NONE;
     private MouseEncoding mouseEncoding = MouseEncoding.X10;
     private boolean bracketedPaste;
@@ -143,15 +154,40 @@ public final class TerminalEmulator {
     ) {
     }
 
+    /** Where the parser is within an escape sequence; a sequence may be split across writes. */
+    private enum ParseState {
+        GROUND, ESCAPE, CSI_PARAM, CSI_INTERMEDIATE, OSC, OSC_ESCAPE, DCS, DCS_ESCAPE,
+    }
+
+    /** A buffer is dropped instead of reused once it grew past this many characters. */
+    private static final int MAX_KEPT_BODY = 4096;
+
     /** Per-stream state: the default text colour and any escape sequence split across writes. */
     private static final class Stream {
         final int defaultFg;
-        String pending = "";
+        ParseState state = ParseState.GROUND;
+        /** A high surrogate whose other half comes with the next write, or 0. */
+        char highSurrogate;
+        /** The sequence read so far: a CSI's parameter and intermediate bytes, an OSC's or DCS's body. */
+        StringBuilder body = new StringBuilder();
+        /** Where a CSI's parameter bytes end in {@link #body} (its intermediate bytes follow). */
+        int paramsEnd;
 
         Stream(int defaultFg) {
             this.defaultFg = defaultFg;
         }
+
+        void endSequence() {
+            state = ParseState.GROUND;
+            if (body.capacity() > MAX_KEPT_BODY) body = new StringBuilder(); else body.setLength(0);
+        }
     }
+
+    /** The printable characters not yet put on the terminal. */
+    private StringBuilder run = new StringBuilder();
+    /** The parameters of the CSI sequence being executed: {@code params[0 .. paramCount)}. */
+    private int[] params = new int[16];
+    private int paramCount;
 
     public TerminalEmulator(Terminal terminal) {
         this.terminal = terminal;
@@ -315,50 +351,64 @@ public final class TerminalEmulator {
         if (target != null) target.accept(reply);
     }
 
-    private void write(String input, Stream stream) {
-        var text = stream.pending.isEmpty() ? input : stream.pending + input;
-        stream.pending = "";
-
-        var run = new StringBuilder();
+    private void write(String text, Stream stream) {
+        var length = text.length();
         var i = 0;
-        while (i < text.length()) {
+        if (stream.highSurrogate != 0 && length > 0) {
+            var high = stream.highSurrogate;
+            stream.highSurrogate = 0;
+            if (Character.isLowSurrogate(text.charAt(0))) {
+                print(Character.toCodePoint(high, text.charAt(0)));
+                i = 1;
+            } else {
+                print(high);
+            }
+        }
+        while (i < length) {
+            if (stream.state == ParseState.GROUND) {
+                i = ground(text, i, stream);
+            } else if (stream.body.isEmpty() || stream.state == ParseState.DCS) {
+                i = sequence(text, i, stream);
+            } else {
+                sequence(text.charAt(i++), stream);
+            }
+        }
+        flushRun();
+    }
+
+    /**
+     * Print and execute the text from {@code text[i]} until an escape sequence starts or the text ends.
+     *
+     * @return The index after what was handled.
+     */
+    private int ground(String text, int i, Stream stream) {
+        var length = text.length();
+        while (i < length) {
             var ch = text.charAt(i);
-            if (ch >= 0x20 && ch != 0x7f) {
-                if (Character.isHighSurrogate(ch) && i + 1 == text.length()) {
+            if (ch >= 0x20 && ch < DEL) {
+                var start = i;
+                do i++; while (i < length && (ch = text.charAt(i)) >= 0x20 && ch < DEL);
+                run.append(text, start, i);
+                lastGraphic = text.charAt(i - 1);
+                continue;
+            }
+            if (ch > DEL) {
+                if (Character.isHighSurrogate(ch) && i + 1 == length) {
                     // The other half of the code point comes with the next write.
-                    if (!run.isEmpty()) putText(run.toString());
-                    stream.pending = text.substring(i);
-                    return;
+                    stream.highSurrogate = ch;
+                    return length;
                 }
                 var codePoint = text.codePointAt(i);
-                var pattern = mosaicPattern(codePoint);
-                if (pattern >= 0) {
-                    if (!run.isEmpty()) {
-                        putText(run.toString());
-                        run.setLength(0);
-                    }
-                    putMosaic(pattern);
-                } else {
-                    run.appendCodePoint(codePoint);
-                }
+                print(codePoint);
                 i += Character.charCount(codePoint);
                 continue;
             }
 
-            if (!run.isEmpty()) {
-                putText(run.toString());
-                run.setLength(0);
-            }
-
+            flushRun();
+            i++;
             switch (ch) {
-                case '\n' -> {
-                    newLine();
-                    i++;
-                }
-                case '\r' -> {
-                    terminal.setCursorPos(0, terminal.getCursorY());
-                    i++;
-                }
+                case '\n' -> newLine();
+                case '\r' -> terminal.setCursorPos(0, terminal.getCursorY());
                 case '\t' -> {
                     var x = terminal.getCursorX();
                     var width = terminal.getWidth();
@@ -367,80 +417,214 @@ public final class TerminalEmulator {
                         x = 0;
                     }
                     putText(" ".repeat(Math.min(8 - (x % 8), width - x)));
-                    i++;
                 }
-                case '\b' -> {
-                    backspace();
-                    i++;
-                }
+                case '\b' -> backspace();
                 case ESC -> {
-                    var next = escape(text, i, stream);
-                    if (next < 0) {
-                        stream.pending = text.substring(i);
-                        return;
-                    }
-                    i = next;
+                    stream.state = ParseState.ESCAPE;
+                    return i;
                 }
-                default -> i++; // Other C0 controls (bell, …) have no visible effect.
+                default -> {
+                    // Other C0 controls (bell, …) and DEL have no visible effect.
+                }
             }
         }
-        if (!run.isEmpty()) putText(run.toString());
+        return i;
+    }
+
+    /** Print one character, a mosaic character as its pixels. */
+    private void print(int codePoint) {
+        lastGraphic = codePoint;
+        var pattern = mosaicPattern(codePoint);
+        if (pattern >= 0) {
+            flushRun();
+            putMosaic(pattern);
+        } else {
+            run.appendCodePoint(codePoint);
+        }
+    }
+
+    private void flushRun() {
+        if (run.isEmpty()) return;
+        putText(run.toString());
+        if (run.capacity() > MAX_KEPT_BODY) run = new StringBuilder(); else run.setLength(0);
     }
 
     /**
-     * Handle the escape sequence starting at {@code text[start]} (an ESC).
+     * Handle the escape sequence that continues at {@code text[i]}, of which nothing is buffered yet (or a DCS): a
+     * sequence that ends within this write runs straight from the text, the rest of one that does not is buffered.
      *
-     * @return The index after the sequence, or {@code -1} if it is incomplete.
+     * @return The index after what was handled.
      */
-    private int escape(String text, int start, Stream stream) {
-        if (start + 1 >= text.length()) return -1;
-        var next = text.charAt(start + 1);
-        switch (next) {
-            case '[' -> {
-                var end = start + 2;
-                while (end < text.length() && isCsiParameter(text.charAt(end))) end++;
-                if (end >= text.length()) return -1;
-                csi(text.substring(start + 2, end), text.charAt(end), stream);
-                return end + 1;
+    private int sequence(String text, int i, Stream stream) {
+        var length = text.length();
+        switch (stream.state) {
+            case CSI_PARAM -> {
+                var paramsEnd = i;
+                while (paramsEnd < length && isCsiParameter(text.charAt(paramsEnd))) paramsEnd++;
+                var end = paramsEnd;
+                while (end < length && isCsiIntermediate(text.charAt(end))) end++;
+                if (end < length) {
+                    stream.state = ParseState.GROUND;
+                    if (end == paramsEnd) {
+                        csi(text, i, paramsEnd, text.charAt(end), stream);
+                    } else {
+                        csiIntermediate(text, i, paramsEnd, end, text.charAt(end));
+                    }
+                    return end + 1;
+                }
+                stream.body.append(text, i, length);
+                if (paramsEnd < length) {
+                    stream.paramsEnd = paramsEnd - i;
+                    stream.state = ParseState.CSI_INTERMEDIATE;
+                }
+                return length;
             }
-            case ']' -> {
-                for (var i = start + 2; i < text.length(); i++) {
-                    var ch = text.charAt(i);
+            case OSC -> {
+                for (var end = i; end < length; end++) {
+                    var ch = text.charAt(end);
                     if (ch == BEL) {
-                        osc(text.substring(start + 2, i));
-                        return i + 1;
+                        stream.state = ParseState.GROUND;
+                        osc(text.substring(i, end));
+                        return end + 1;
                     }
                     if (ch == ESC) {
-                        if (i + 1 >= text.length()) return -1;
-                        osc(text.substring(start + 2, i));
+                        if (end + 1 == length) break;
+                        stream.state = ParseState.GROUND;
+                        osc(text.substring(i, end));
                         // ST (ESC \) ends the sequence; another escape ends it too and is handled on its own.
-                        return text.charAt(i + 1) == '\\' ? i + 2 : i;
+                        if (text.charAt(end + 1) == '\\') return end + 2;
+                        stream.state = ParseState.ESCAPE;
+                        return end + 1;
                     }
                 }
-                return -1;
+                return buffer(text, i, stream, ParseState.OSC_ESCAPE);
             }
-            case 'P' -> {
-                var end = text.indexOf(ESC + "\\", start + 2);
-                if (end < 0) return -1;
-                dcs(text.substring(start + 2, end));
-                return end + 2;
-            }
-            case '7' -> {
-                saveCursor();
-                return start + 2;
-            }
-            case '8' -> {
-                restoreCursor();
-                return start + 2;
-            }
-            case 'c' -> {
-                reset(stream);
-                return start + 2;
+            case DCS -> {
+                var end = text.indexOf(ST, i);
+                if (end >= 0) {
+                    var body = stream.body;
+                    if (body.isEmpty()) {
+                        dcs(text, i, end);
+                    } else {
+                        body.append(text, i, end);
+                        dcs(body.toString(), 0, body.length());
+                    }
+                    stream.endSequence();
+                    return end + 2;
+                }
+                return buffer(text, i, stream, ParseState.DCS_ESCAPE);
             }
             default -> {
-                return start + 2; // other two-character escapes: ignored
+                sequence(text.charAt(i), stream);
+                return i + 1;
             }
         }
+    }
+
+    /**
+     * Buffer the rest of an OSC or DCS that does not end in this write; a final ESC may start its ST.
+     *
+     * @return The end of the text.
+     */
+    private static int buffer(String text, int i, Stream stream, ParseState afterEscape) {
+        var length = text.length();
+        if (text.charAt(length - 1) == ESC) {
+            stream.body.append(text, i, length - 1);
+            stream.state = afterEscape;
+        } else {
+            stream.body.append(text, i, length);
+        }
+        return length;
+    }
+
+    /** Feed the next character of an escape sequence, of which some is already buffered. */
+    private void sequence(char ch, Stream stream) {
+        var body = stream.body;
+        switch (stream.state) {
+            case ESCAPE -> escape(ch, stream);
+            case CSI_PARAM -> {
+                if (isCsiParameter(ch)) {
+                    body.append(ch);
+                } else {
+                    stream.paramsEnd = body.length();
+                    if (isCsiIntermediate(ch)) {
+                        body.append(ch);
+                        stream.state = ParseState.CSI_INTERMEDIATE;
+                    } else {
+                        dispatchCsi(ch, stream);
+                    }
+                }
+            }
+            case CSI_INTERMEDIATE -> {
+                if (isCsiIntermediate(ch)) body.append(ch); else dispatchCsi(ch, stream);
+            }
+            case OSC -> {
+                if (ch == BEL) {
+                    var command = body.toString();
+                    stream.endSequence();
+                    osc(command);
+                } else if (ch == ESC) {
+                    stream.state = ParseState.OSC_ESCAPE;
+                } else {
+                    body.append(ch);
+                }
+            }
+            case OSC_ESCAPE -> {
+                var command = body.toString();
+                stream.endSequence();
+                osc(command);
+                // ST (ESC \) ends the sequence; another escape ends it too and is handled on its own.
+                if (ch != '\\') {
+                    stream.state = ParseState.ESCAPE;
+                    escape(ch, stream);
+                }
+            }
+            case DCS -> {
+                if (ch == ESC) stream.state = ParseState.DCS_ESCAPE; else body.append(ch);
+            }
+            case DCS_ESCAPE -> {
+                if (ch == '\\') {
+                    dcs(body.toString(), 0, body.length());
+                    stream.endSequence();
+                } else {
+                    // Only ST ends a DCS: any other escape belongs to its body.
+                    body.append(ESC);
+                    if (ch != ESC) {
+                        body.append(ch);
+                        stream.state = ParseState.DCS;
+                    }
+                }
+            }
+            case GROUND -> throw new IllegalStateException("Not in a sequence");
+        }
+    }
+
+    /** The character after an ESC: the kind of sequence, or a two-character escape. */
+    private void escape(char ch, Stream stream) {
+        stream.endSequence();
+        switch (ch) {
+            case '[' -> stream.state = ParseState.CSI_PARAM;
+            case ']' -> stream.state = ParseState.OSC;
+            case 'P' -> stream.state = ParseState.DCS;
+            case 'D' -> index();
+            case 'M' -> reverseIndex();
+            case '7' -> saveCursor();
+            case '8' -> restoreCursor();
+            case 'c' -> reset(stream);
+            default -> {
+                // Other two-character escapes are ignored.
+            }
+        }
+    }
+
+    private void dispatchCsi(char finalChar, Stream stream) {
+        var body = stream.body;
+        if (body.length() == stream.paramsEnd) {
+            csi(body, 0, stream.paramsEnd, finalChar, stream);
+        } else {
+            csiIntermediate(body, 0, stream.paramsEnd, body.length(), finalChar);
+        }
+        stream.endSequence();
     }
 
     /** The parameter bytes of ECMA-48 (0x30–0x3F): digits and {@code : ; < = > ?}. */
@@ -448,19 +632,64 @@ public final class TerminalEmulator {
         return ch >= '0' && ch <= '?';
     }
 
+    /** The intermediate bytes of ECMA-48 (0x20–0x2F), such as the {@code $} of DECFRA. */
+    private static boolean isCsiIntermediate(char ch) {
+        return ch >= ' ' && ch <= '/';
+    }
+
     // ── Printing ─────────────────────────────────────────────────────────────────
 
-    /** Move to the start of the next row, scrolling when the cursor is on the last one. */
+    /** Move to the start of the next row, scrolling the scroll region when the cursor is on its last row. */
     private void newLine() {
+        lineDown();
+        terminal.setCursorPos(0, terminal.getCursorY());
+    }
+
+    /** IND ({@code ESC D}): one row down in the same column, scrolling the region at its last row. */
+    private void index() {
+        var x = terminal.getCursorX();
+        lineDown();
+        terminal.setCursorPos(x, terminal.getCursorY());
+    }
+
+    private void lineDown() {
+        var x = terminal.getCursorX();
         var y = terminal.getCursorY();
-        var height = terminal.getHeight();
-        if (y + 1 >= height) {
-            if (scrollbackLimit > 0 && normalScreen == null) keepTopRow();
-            terminal.scroll(1);
-            terminal.setCursorPos(0, height - 1);
-        } else {
-            terminal.setCursorPos(0, y + 1);
+        if (y == regionBottom()) {
+            // Only what leaves the whole screen goes into the scrollback.
+            if (scrollbackLimit > 0 && normalScreen == null && regionTop() == 0) keepTopRow();
+            terminal.scroll(1, regionTop(), regionBottom());
+        } else if (y + 1 < terminal.getHeight()) {
+            terminal.setCursorPos(x, y + 1);
         }
+    }
+
+    /** RI ({@code ESC M}): one row up, scrolling the region down at its first row. */
+    private void reverseIndex() {
+        var y = terminal.getCursorY();
+        if (y == regionTop()) {
+            terminal.scroll(-1, regionTop(), regionBottom());
+        } else if (y > 0) {
+            terminal.setCursorPos(terminal.getCursorX(), y - 1);
+        }
+    }
+
+    /** Whether a scroll region smaller than the screen is set (and still fits the screen). */
+    private boolean hasRegion() {
+        return marginBottom >= 0 && marginBottom < terminal.getHeight() && marginTop < marginBottom;
+    }
+
+    private int regionTop() {
+        return hasRegion() ? marginTop : 0;
+    }
+
+    private int regionBottom() {
+        return hasRegion() ? marginBottom : terminal.getHeight() - 1;
+    }
+
+    private void resetRegion() {
+        marginTop = 0;
+        marginBottom = -1;
     }
 
     private void keepTopRow() {
@@ -598,6 +827,8 @@ public final class TerminalEmulator {
         bracketedPaste = false;
         normalScreen = null;
         alternateScroll = true;
+        resetRegion();
+        lastGraphic = -1;
         scrollback.clear();
         keyboardFlags.clear();
         resetPalette(-1);
@@ -614,9 +845,13 @@ public final class TerminalEmulator {
     }
 
     /** Apply an SGR ({@code ESC [ … m}) parameter list. */
-    private void sgr(int[] params, Stream stream) {
-        if (params.length == 0) params = new int[]{ 0 };
-        for (var i = 0; i < params.length; i++) {
+    private void sgr(int[] params, int count, Stream stream) {
+        if (count == 0) {
+            setFg(stream.defaultFg);
+            setBg(DEFAULT_BG);
+            return;
+        }
+        for (var i = 0; i < count; i++) {
             var p = params[i];
             if (p == 0) {
                 setFg(stream.defaultFg);
@@ -636,17 +871,17 @@ public final class TerminalEmulator {
             } else if (p == 38 || p == 48 || p == 58) {
                 // Extended colours: 5;n (the 256-colour palette), 2;r;g;b (truecolor), 6;i (CC colour i). 58 is the
                 // underline colour, which CC has not: its arguments are skipped.
-                var mode = i + 1 < params.length ? params[i + 1] : -1;
+                var mode = i + 1 < count ? params[i + 1] : -1;
                 var colour = -1;
                 if (mode == 5) {
-                    if (i + 2 < params.length) colour = colour256(params[i + 2]);
+                    if (i + 2 < count) colour = colour256(params[i + 2]);
                     i += 2;
                 } else if (mode == 2) {
-                    if (i + 4 < params.length) colour = nearestColour(params[i + 2], params[i + 3], params[i + 4]);
+                    if (i + 4 < count) colour = nearestColour(params[i + 2], params[i + 3], params[i + 4]);
                     i += 4;
                 } else if (mode == 6) {
                     // CC extension: 6;i selects CC colour i (its blit digit, 0 = white … 15 = black) directly.
-                    if (i + 2 < params.length && params[i + 2] >= 0 && params[i + 2] < 16) colour = params[i + 2];
+                    if (i + 2 < count && params[i + 2] >= 0 && params[i + 2] < 16) colour = params[i + 2];
                     i += 2;
                 }
                 if (colour >= 0 && p == 38) setFg(colour);
@@ -658,29 +893,48 @@ public final class TerminalEmulator {
 
     // ── Control sequences ────────────────────────────────────────────────────────
 
-    /** Execute a CSI sequence with the given parameters and final character. */
-    private void csi(String paramText, char finalChar, Stream stream) {
-        if (finalChar == 'u' && !paramText.isEmpty() && "<>=?".indexOf(paramText.charAt(0)) >= 0) {
-            keyboard(paramText.charAt(0), parseParams(paramText.substring(1)));
+    /** Execute a CSI sequence with the parameter bytes {@code text[from .. end)} and the final character. */
+    private void csi(CharSequence text, int from, int end, char finalChar, Stream stream) {
+        char first = end == from ? 0 : text.charAt(from);
+        if (finalChar == 'u' && end > from && "<>=?".indexOf(first) >= 0) {
+            parseParams(text, from + 1, end);
+            keyboard(first, params, paramCount);
             return;
         }
-        var priv = paramText.startsWith("?");
-        if (paramText.startsWith("<")) return; // SGR mouse reports belong to input, not output
-        var params = parseParams(priv ? paramText.substring(1) : paramText);
-        var n = params.length == 0 || params[0] == 0 ? 1 : params[0];
+        var priv = first == '?';
+        if (first == '<') return; // SGR mouse reports belong to input, not output
+        parseParams(text, priv ? from + 1 : from, end);
+        var params = this.params;
+        var count = paramCount;
+        var n = count == 0 || params[0] == 0 ? 1 : params[0];
 
         if (priv) {
-            privateMode(params, finalChar == 'h');
+            privateMode(params, count, finalChar == 'h');
+            return;
+        }
+        if (finalChar == 'm') {
+            if (indexOf(text, ':', from, end) >= 0) {
+                var flattened = sgrParams(text.subSequence(from, end).toString());
+                sgr(flattened, flattened.length, stream);
+            } else {
+                sgr(params, count, stream);
+            }
             return;
         }
 
+        // Each terminal call takes its lock: the frequent sequences above read nothing from it.
         var width = terminal.getWidth();
         var height = terminal.getHeight();
+        if (finalChar == 'H' || finalChar == 'f') {
+            var row = count < 1 || params[0] == 0 ? 1 : params[0];
+            var col = count < 2 || params[1] == 0 ? 1 : params[1];
+            terminal.setCursorPos(clamp(col - 1, 0, width - 1), clamp(row - 1, 0, height - 1));
+            return;
+        }
         var y = terminal.getCursorY();
         // A cursor in the pending-wrap position (x == width) counts as being on the last column.
         var x = Math.min(terminal.getCursorX(), width - 1);
         switch (finalChar) {
-            case 'm' -> sgr(paramText.indexOf(':') >= 0 ? sgrParams(paramText) : params, stream);
             case 'A' -> terminal.setCursorPos(x, clamp(y - n, 0, height - 1));
             case 'B' -> terminal.setCursorPos(x, clamp(y + n, 0, height - 1));
             case 'C' -> terminal.setCursorPos(clamp(x + n, 0, width - 1), y);
@@ -688,13 +942,8 @@ public final class TerminalEmulator {
             case 'E' -> terminal.setCursorPos(0, clamp(y + n, 0, height - 1));
             case 'F' -> terminal.setCursorPos(0, clamp(y - n, 0, height - 1));
             case 'G' -> terminal.setCursorPos(clamp(n - 1, 0, width - 1), y);
-            case 'H', 'f' -> {
-                var row = params.length < 1 || params[0] == 0 ? 1 : params[0];
-                var col = params.length < 2 || params[1] == 0 ? 1 : params[1];
-                terminal.setCursorPos(clamp(col - 1, 0, width - 1), clamp(row - 1, 0, height - 1));
-            }
             case 'J' -> {
-                var mode = params.length == 0 ? 0 : params[0];
+                var mode = count == 0 ? 0 : params[0];
                 if (mode == 3) {
                     scrollback.clear();
                 } else if (mode == 2) {
@@ -708,7 +957,7 @@ public final class TerminalEmulator {
                 }
             }
             case 'K' -> {
-                var mode = params.length == 0 ? 0 : params[0];
+                var mode = count == 0 ? 0 : params[0];
                 if (mode == 0) {
                     blank(x, y, width - x);
                 } else if (mode == 1) {
@@ -717,8 +966,18 @@ public final class TerminalEmulator {
                     blank(0, y, width);
                 }
             }
-            case 'S' -> terminal.scroll(n);
-            case 'T' -> terminal.scroll(-n);
+            case 'S' -> terminal.scroll(Math.min(n, height), regionTop(), regionBottom());
+            case 'T' -> terminal.scroll(-Math.min(n, height), regionTop(), regionBottom());
+            case 'r' -> setRegion(params, count, height);
+            case 'L', 'M' -> {
+                if (y < regionTop() || y > regionBottom()) return;
+                var lines = Math.min(n, height);
+                terminal.scroll(finalChar == 'L' ? -lines : lines, y, regionBottom());
+                terminal.setCursorPos(0, y);
+            }
+            case '@', 'P' -> shiftCells(x, y, Math.min(n, width), finalChar == '@');
+            case 'X' -> blank(x, y, Math.min(n, width - x));
+            case 'b' -> repeat(Math.min(n, width * height));
             case 's' -> saveCursor();
             case 'u' -> restoreCursor();
             default -> {
@@ -727,9 +986,102 @@ public final class TerminalEmulator {
         }
     }
 
+    /** DECSTBM ({@code CSI t ; b r}): the scroll region, rows {@code t} to {@code b} from 1; the cursor goes home. */
+    private void setRegion(int[] params, int count, int height) {
+        var top = count < 1 || params[0] == 0 ? 1 : params[0];
+        var bottom = count < 2 || params[1] == 0 ? height : Math.min(params[1], height);
+        if (top >= bottom) return;
+        if (top == 1 && bottom == height) {
+            resetRegion();
+        } else {
+            marginTop = top - 1;
+            marginBottom = bottom - 1;
+        }
+        terminal.setCursorPos(0, 0);
+    }
+
+    /**
+     * ICH ({@code CSI n @}) inserts {@code count} blank cells at the cursor, pushing the rest of the row right (what
+     * passes the edge is lost); DCH ({@code CSI n P}) deletes {@code count} cells, pulling the rest left and blanking
+     * the end. Blanks have the current colours; the cursor stays.
+     */
+    private void shiftCells(int x, int y, int count, boolean insert) {
+        var width = terminal.getWidth();
+        count = Math.min(count, width - x);
+        if (count <= 0) return;
+        var rows = new String[]{
+            terminal.getLine(y).toString(), terminal.getTextColourLine(y).toString(),
+            terminal.getBackgroundColourLine(y).toString(),
+        };
+        var blanks = new String[]{
+            " ".repeat(count), Character.toString(HEX.charAt(terminal.getTextColour())).repeat(count),
+            Character.toString(HEX.charAt(terminal.getBackgroundColour())).repeat(count),
+        };
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            rows[i] = insert
+                ? row.substring(0, x) + blanks[i] + row.substring(x, width - count)
+                : row.substring(0, x) + row.substring(x + count) + blanks[i];
+        }
+        terminal.setLine(y, rows[0], rows[1], rows[2]);
+    }
+
+    /** REP ({@code CSI n b}): print the last printed character {@code count} more times. */
+    private void repeat(int count) {
+        if (lastGraphic < 0) return;
+        var pattern = mosaicPattern(lastGraphic);
+        if (pattern >= 0) {
+            for (var i = 0; i < count; i++) putMosaic(pattern);
+        } else {
+            putText(Character.toString(lastGraphic).repeat(count));
+        }
+    }
+
+    /**
+     * A CSI sequence with intermediate bytes: DECFRA ({@code CSI ch ; t ; l ; b ; r $ x}) fills a rectangle with a
+     * character, DECERA ({@code CSI t ; l ; b ; r $ z}) blanks one, both in the current colours and keeping the cursor.
+     * Rows and columns count from 1; a missing bottom or right is the screen's edge. Others are ignored.
+     */
+    private void csiIntermediate(CharSequence text, int from, int paramsEnd, int end, char finalChar) {
+        var onlyDollar = end == paramsEnd + 1 && text.charAt(paramsEnd) == '$';
+        if (!onlyDollar || (paramsEnd > from && text.charAt(from) == '?')) return;
+        parseParams(text, from, paramsEnd);
+        if (finalChar == 'x') {
+            var ch = paramCount < 1 ? 0 : params[0];
+            if (ch < ' ' || ch == DEL || ch > MAX_CHAR) return;
+            fillRectangle((char) ch, 1);
+        } else if (finalChar == 'z') {
+            fillRectangle(' ', 0);
+        }
+    }
+
+    /** Fill the rectangle given by the current {@linkplain #params parameters} from {@code from} on. */
+    private void fillRectangle(char ch, int from) {
+        var width = terminal.getWidth();
+        var height = terminal.getHeight();
+        var top = Math.max(param(from, 1), 1) - 1;
+        var left = Math.max(param(from + 1, 1), 1) - 1;
+        var bottom = Math.min(param(from + 2, height), height) - 1;
+        var right = Math.min(param(from + 3, width), width) - 1;
+        if (top > bottom || left > right) return;
+        var cx = terminal.getCursorX();
+        var cy = terminal.getCursorY();
+        var fill = Character.toString(ch).repeat(right - left + 1);
+        for (var row = top; row <= bottom; row++) {
+            terminal.setCursorPos(left, row);
+            terminal.write(fill);
+        }
+        terminal.setCursorPos(cx, cy);
+    }
+
+    /** Parameter {@code index}, or {@code fallback} when it is missing or 0. */
+    private int param(int index, int fallback) {
+        return index < paramCount && params[index] != 0 ? params[index] : fallback;
+    }
+
     /** The kitty keyboard protocol's flag stack (at most 16 entries; pushing more drops the oldest). */
-    private void keyboard(char kind, int[] params) {
-        var first = params.length > 0 ? params[0] : 0;
+    private void keyboard(char kind, int[] params, int count) {
+        var first = count > 0 ? params[0] : 0;
         switch (kind) {
             case '>' -> {
                 if (keyboardFlags.size() >= 16) keyboardFlags.removeLast();
@@ -741,7 +1093,7 @@ public final class TerminalEmulator {
             case '=' -> {
                 var flags = first & InputEncoder.ALL_FLAGS;
                 var current = keyboardFlags.isEmpty() ? 0 : keyboardFlags.pop();
-                var mode = params.length > 1 ? params[1] : 1;
+                var mode = count > 1 ? params[1] : 1;
                 keyboardFlags.push(switch (mode) {
                     case 2 -> current | flags;
                     case 3 -> current & ~flags;
@@ -752,9 +1104,9 @@ public final class TerminalEmulator {
         }
     }
 
-    private void privateMode(int[] params, boolean set) {
-        for (var param : params) {
-            switch (param) {
+    private void privateMode(int[] params, int count, boolean set) {
+        for (var i = 0; i < count; i++) {
+            switch (params[i]) {
                 case 25 -> terminal.setCursorBlink(set);
                 case 1000 -> setMouseMode(set ? MouseMode.CLICKS : MouseMode.NONE);
                 case 1002 -> setMouseMode(set ? MouseMode.DRAG : MouseMode.NONE);
@@ -764,6 +1116,9 @@ public final class TerminalEmulator {
                 case 1007 -> alternateScroll = set;
                 case 2004 -> bracketedPaste = set;
                 case 1049 -> {
+                    // Unlike xterm, switching screens also drops the scroll region: a program's end leaves the
+                    // alternate screen (internal/tty's resetModes), so the shell never inherits a region.
+                    resetRegion();
                     if (set) enterAlternateScreen(); else leaveAlternateScreen();
                 }
                 default -> {
@@ -822,23 +1177,27 @@ public final class TerminalEmulator {
         terminal.setMouseMotion(mode == MouseMode.ANY);
     }
 
-    /** {@code ESC P … ESC \}: only the CC blit sequence is understood. */
-    private void dcs(String body) {
-        if (!body.startsWith(BLIT_PREFIX)) return;
-        var fgEnd = body.indexOf(';', BLIT_PREFIX.length());
-        if (fgEnd < 0) return;
+    /** {@code ESC P … ESC \} with the body {@code body[from .. to)}: only the CC blit sequence is understood. */
+    private void dcs(String body, int from, int to) {
+        if (to - from < BLIT_PREFIX.length() || !body.startsWith(BLIT_PREFIX, from)) return;
+        var prefix = from + BLIT_PREFIX.length();
+        var fgEnd = body.indexOf(';', prefix);
+        if (fgEnd < 0 || fgEnd >= to) return;
         var bgEnd = body.indexOf(';', fgEnd + 1);
-        if (bgEnd < 0) return;
+        if (bgEnd < 0 || bgEnd >= to) return;
 
-        var fg = body.substring(BLIT_PREFIX.length(), fgEnd);
-        var bg = body.substring(fgEnd + 1, bgEnd);
-        var text = body.substring(bgEnd + 1);
-        if (fg.length() != text.length() || bg.length() != text.length()) return;
+        var count = to - bgEnd - 1;
+        if (fgEnd - prefix != count || bgEnd - fgEnd - 1 != count) return;
 
+        // String's own copies are vectorised: faster here than converting character by character.
         var x = Math.min(terminal.getCursorX(), terminal.getWidth());
         terminal.setCursorPos(x, terminal.getCursorY());
-        terminal.blit(latin1(text), latin1(fg.toLowerCase()), latin1(bg.toLowerCase()));
-        terminal.setCursorPos(x + text.length(), terminal.getCursorY());
+        terminal.blit(
+            latin1(body.substring(bgEnd + 1, to)),
+            latin1(body.substring(prefix, fgEnd).toLowerCase()),
+            latin1(body.substring(fgEnd + 1, bgEnd).toLowerCase())
+        );
+        terminal.setCursorPos(x + count, terminal.getCursorY());
     }
 
     // ── Palette ──────────────────────────────────────────────────────────────────
@@ -988,6 +1347,13 @@ public final class TerminalEmulator {
         return ByteBuffer.wrap(text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
+    private static int indexOf(CharSequence text, char ch, int from, int to) {
+        for (var i = from; i < to; i++) {
+            if (text.charAt(i) == ch) return i;
+        }
+        return -1;
+    }
+
     /**
      * SGR parameters with ITU T.416 colon sub-parameters ({@code 38:2::r:g:b}, {@code 38:2:r:g:b}, {@code 38:5:n}),
      * flattened into the semicolon form. Other colon groups ({@code 4:3}, a curly underline) are dropped.
@@ -996,7 +1362,7 @@ public final class TerminalEmulator {
         var out = new ArrayList<Integer>();
         for (var part : text.split(";", -1)) {
             if (part.indexOf(':') < 0) {
-                for (var p : parseParams(part)) out.add(p);
+                if (!part.isEmpty()) out.add(paramValue(part, 0, part.length()));
                 continue;
             }
             var sub = part.split(":", -1);
@@ -1019,22 +1385,32 @@ public final class TerminalEmulator {
         return out.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    private static int[] parseParams(String text) {
-        if (text.isEmpty()) return new int[0];
-        var parts = text.split(";", -1);
-        var out = new int[parts.length];
-        var count = 0;
-        for (var part : parts) {
-            if (part.isEmpty()) continue;
-            int value;
-            try {
-                value = Integer.parseInt(part);
-            } catch (NumberFormatException e) {
-                value = 0;
+    /**
+     * Parse the parameters {@code text[from .. to)} into {@link #params}: numbers separated by {@code ;}, where an
+     * empty one is left out and one that is no number (or too large) counts as 0.
+     */
+    private void parseParams(CharSequence text, int from, int to) {
+        paramCount = 0;
+        var start = from;
+        for (var i = from; i <= to; i++) {
+            if (i < to && text.charAt(i) != ';') continue;
+            if (i > start) {
+                if (paramCount == params.length) params = java.util.Arrays.copyOf(params, 2 * params.length);
+                params[paramCount++] = paramValue(text, start, i);
             }
-            out[count++] = value;
+            start = i + 1;
         }
-        return count == out.length ? out : java.util.Arrays.copyOf(out, count);
+    }
+
+    /** The number {@code text[from .. to)}, or 0 if it is none or does not fit an {@code int}. */
+    private static int paramValue(CharSequence text, int from, int to) {
+        long value = 0;
+        for (var i = from; i < to; i++) {
+            var ch = text.charAt(i);
+            if (ch < '0' || ch > '9') return 0;
+            if (value <= Integer.MAX_VALUE) value = value * 10 + (ch - '0');
+        }
+        return value <= Integer.MAX_VALUE ? (int) value : 0;
     }
 
     private static int clamp(int value, int min, int max) {

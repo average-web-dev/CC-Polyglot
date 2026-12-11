@@ -42,3 +42,10 @@ The size of a terminal.
 
 - `width` (number): its width in characters.
 - `height` (number): its height in lines.
+
+## CursorPosition {#CursorPosition}
+
+A cursor position.
+
+- `x` (number): the column, counted from 0.
+- `y` (number): the row, counted from 0.

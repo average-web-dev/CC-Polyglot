@@ -26,12 +26,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class GraalJSResourceLimitTest {
     private static final String STACK_OVERFLOW = "Maximum call stack size exceeded";
 
-    /** Run {@code bios} with a {@code probe} module, returning the boot result and the recorded values. */
-    private Run run(String bios) {
+    /** Run {@code init} with a {@code probe} module, returning the boot result and the recorded values. */
+    private Run run(String init) {
         return assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             var rec = new GraalJSMachineBuilder.Recorder();
             var tickRequested = new AtomicBoolean();
-            var machine = new GraalJSMachineBuilder().api(rec, rec.methods()).bios(bios)
+            var machine = new GraalJSMachineBuilder().api(rec, rec.methods()).init(init)
                 .scheduleTick(() -> tickRequested.set(true)).build();
             try {
                 // A slice ends after half the watchdog's budget while the script runs on: on a slow machine (CI, the
@@ -124,7 +124,7 @@ class GraalJSResourceLimitTest {
         try {
             var result = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
                 // The payload is converted for each process that listens (Phase 18.1), so there must be a listener.
-                var machine = new GraalJSMachineBuilder().bios("require('internal/events').on('big', function () {});").build();
+                var machine = new GraalJSMachineBuilder().init("require('internal/events').on('big', function () {});").build();
                 try {
                     assertFalse(machine.handleEvent(null, null).isError(), "boot should succeed");
                     return machine.handleEvent("big", new Object[]{ new byte[2048] });

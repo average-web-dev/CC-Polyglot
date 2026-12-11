@@ -29,6 +29,7 @@ import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.kernel.Watchdog;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageProvider;
+import dev.averagewebdev.ccpolyglot.core.machine.LanguageProviders;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
@@ -43,7 +44,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -67,7 +67,7 @@ import java.util.function.Supplier;
 /**
  * The host of one computer (Phase 18.2, language-neutral since 19.2): every process is a {@link HostProcess} on a
  * virtual thread, whose guest the computer's main language makes ({@link LanguageRuntime#newGuest}); pid 0 runs the
- * bios.
+ * init the firmware chose, started through the language registry ({@link Kernel#startRoot}).
  * <p>
  * <strong>The computer thread lends its slot.</strong> {@link #handleEvent} routes the event (completes the host
  * operations parked for it, queues a task in every process that listens), opens the gate and waits until every process
@@ -107,7 +107,7 @@ public final class HostMachine implements IMachine {
 
     private final MachineEnvironment environment;
     private final Kernel kernel;
-    private final String bios;
+    private final Kernel.Exec init;
     /** The runtime of the main language, which the root runs; it and the other languages' by id. */
     private final LanguageRuntime runtime;
     private final Map<String, LanguageRuntime> runtimes = new ConcurrentHashMap<>();
@@ -135,20 +135,28 @@ public final class HostMachine implements IMachine {
     private long wakeups;
     private HostProcess.Sink rootOut;
 
+    /** The factory of host machines: what computers run on. */
+    public static final IMachine.Factory FACTORY = new IMachine.Factory() {
+        @Override
+        public IMachine create(MachineEnvironment environment, Kernel.Exec init) throws MachineException {
+            return new HostMachine(environment, init);
+        }
+
+        @Override
+        public void warmUp() {
+            for (var language : LanguageProviders.installed()) language.warmUp();
+        }
+    };
+
     /**
      * @param environment The computer's environment.
-     * @param bios        The bios of the computer's main language, which the root process runs.
-     * @throws IOException      If the bios cannot be read.
+     * @param init        What the root process runs ({@link Kernel#startRoot}), when the machine first runs.
      * @throws MachineException If the main language's runtime cannot be created.
      */
-    public HostMachine(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-        this(environment, new String(bios.readAllBytes(), StandardCharsets.UTF_8));
-    }
-
-    public HostMachine(MachineEnvironment environment, String bios) throws MachineException {
+    public HostMachine(MachineEnvironment environment, Kernel.Exec init) throws MachineException {
         this.environment = environment;
         kernel = environment.kernel();
-        this.bios = bios;
+        this.init = init;
         name = Integer.toString(IDS.incrementAndGet());
         watchdog = new Watchdog(kernel);
         kernel.setCaller(this::callerPid);
@@ -197,9 +205,12 @@ public final class HostMachine implements IMachine {
         if (!started) {
             started = true;
             HostWatchdog.register(this);
-            var root = new HostProcess(this, runtime, Kernel.ROOT, Kernel.ROOT, null, List.of("bios"), "/", Map.of(), rootSink(), rootSink());
-            locked(() -> processes.put(Kernel.ROOT, root));
-            root.start();
+            try {
+                kernel.startRoot(init);
+            } catch (ScriptException e) {
+                close();
+                return MachineResult.error(Objects.requireNonNullElse(e.getMessage(), "Cannot start the init process"));
+            }
         } else if (eventName != null) {
             route(eventName, arguments == null ? new Object[0] : arguments);
         }
@@ -583,7 +594,7 @@ public final class HostMachine implements IMachine {
             changed.signalAll();
             quiet.signalAll();
         });
-        if (process.isRoot() && !closed) fail("The bios ended");
+        if (process.isRoot() && !closed) fail("The init process ended");
     }
 
     private static ProcessInfo withState(ProcessInfo info, String state) {
@@ -698,23 +709,9 @@ public final class HostMachine implements IMachine {
     @Override
     public @Nullable String firstLine(String path) {
         var fileSystem = fileSystem();
-        if (fileSystem == null) return null;
-        try (var file = fileSystem.openForRead(path)) {
-            var buffer = ByteBuffer.allocate(FIRST_LINE);
-            var channel = file.get();
-            while (buffer.hasRemaining() && channel.read(buffer) > 0) {
-                // Read until the buffer is full or the file ends.
-            }
-            var text = new String(buffer.array(), 0, buffer.position(), StandardCharsets.UTF_8);
-            var end = text.indexOf('\n');
-            return end >= 0 ? text.substring(0, end) : text;
-        } catch (FileSystemException | IOException e) {
-            return null;
-        }
+        return fileSystem == null ? null : fileSystem.firstLine(path, FIRST_LINE_LIMIT);
     }
 
-    /** How much of a program {@link #firstLine} reads. */
-    private static final int FIRST_LINE = 256;
 
     /** The host machine running the processes of {@code kernel}'s computer (for the runtimes on it). */
     public static HostMachine of(Kernel kernel) {
@@ -730,12 +727,15 @@ public final class HostMachine implements IMachine {
     public ProcessRuntime start(StartRequest request, LanguageRuntime language, String main) {
         var pid = request.pid();
         var created = Objects.requireNonNull(kernel.process(pid), "the kernel has not started the process");
+        var root = pid == Kernel.ROOT;
         var process = new HostProcess(this, language, pid, created.ppid(), main, request.argv(), request.cwd(),
-            request.environment(), sink(pid, request.stdout(), false), sink(pid, request.stderr(), true));
-        // Started from outside a slice (by a runtime off the host, or a test), it needs a slice to run in.
+            request.environment(), root ? rootSink() : sink(pid, request.stdout(), false),
+            root ? rootSink() : sink(pid, request.stderr(), true));
+        // Started from outside a slice (by a runtime off the host, or a test), it needs a slice to run in. The root is
+        // started by handleEvent, whose slice follows at once.
         var outside = withLock(() -> {
             processes.put(pid, process);
-            return !gateOpen && !closed;
+            return !root && !gateOpen && !closed;
         });
         process.start();
         if (outside) requestTick();
@@ -889,7 +889,7 @@ public final class HostMachine implements IMachine {
         return wait.park();
     }
 
-    /** Send the root's output to {@code sink} (the bios's console). */
+    /** Send the root's output to {@code sink} (init's console). */
     public void setRootOutput(HostProcess.Sink sink) {
         locked(() -> rootOut = sink);
     }
@@ -1001,10 +1001,6 @@ public final class HostMachine implements IMachine {
         return name;
     }
 
-    public String bios() {
-        return bios;
-    }
-
     public Kernel kernel() {
         return kernel;
     }
@@ -1074,7 +1070,7 @@ public final class HostMachine implements IMachine {
         return withLock(() -> List.copyOf(processes.values()));
     }
 
-    /** What the root process writes, until the bios gives it a console: the log. */
+    /** What the root process writes, until init gives it a console: the log. */
     private static final class LogSink implements HostProcess.Sink {
         private final String machine;
         private final StringBuilder line = new StringBuilder();

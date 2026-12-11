@@ -284,27 +284,39 @@ public class Terminal {
     }
 
     public synchronized void scroll(int yDiff) {
-        if (yDiff != 0) {
-            var newText = new TextBuffer[height];
-            var newTextColour = new TextBuffer[height];
-            var newBackgroundColour = new TextBuffer[height];
-            for (var y = 0; y < height; y++) {
-                var oldY = y + yDiff;
-                if (oldY >= 0 && oldY < height) {
-                    newText[y] = text[oldY];
-                    newTextColour[y] = textColour[oldY];
-                    newBackgroundColour[y] = backgroundColour[oldY];
-                } else {
-                    newText[y] = new TextBuffer(' ', width);
-                    newTextColour[y] = new TextBuffer(BASE_16.charAt(cursorColour), width);
-                    newBackgroundColour[y] = new TextBuffer(BASE_16.charAt(cursorBackgroundColour), width);
-                }
+        scroll(yDiff, 0, height - 1);
+    }
+
+    /**
+     * Scroll rows {@code top} to {@code bottom} (inclusive) by {@code yDiff} rows: up when positive, down when negative.
+     * The rows that come in are blank in the current colours; the rows outside stay.
+     *
+     * @param yDiff  How far to scroll.
+     * @param top    The first row of the region.
+     * @param bottom The last row of the region.
+     */
+    public synchronized void scroll(int yDiff, int top, int bottom) {
+        if (yDiff == 0 || top < 0 || bottom >= height || top > bottom) return;
+        var rows = bottom - top + 1;
+        var newText = new TextBuffer[rows];
+        var newTextColour = new TextBuffer[rows];
+        var newBackgroundColour = new TextBuffer[rows];
+        for (var y = 0; y < rows; y++) {
+            var oldY = y + yDiff;
+            if (oldY >= 0 && oldY < rows) {
+                newText[y] = text[top + oldY];
+                newTextColour[y] = textColour[top + oldY];
+                newBackgroundColour[y] = backgroundColour[top + oldY];
+            } else {
+                newText[y] = new TextBuffer(' ', width);
+                newTextColour[y] = new TextBuffer(BASE_16.charAt(cursorColour), width);
+                newBackgroundColour[y] = new TextBuffer(BASE_16.charAt(cursorBackgroundColour), width);
             }
-            text = newText;
-            textColour = newTextColour;
-            backgroundColour = newBackgroundColour;
-            setChanged();
         }
+        System.arraycopy(newText, 0, text, top, rows);
+        System.arraycopy(newTextColour, 0, textColour, top, rows);
+        System.arraycopy(newBackgroundColour, 0, backgroundColour, top, rows);
+        setChanged();
     }
 
     public synchronized void clear() {

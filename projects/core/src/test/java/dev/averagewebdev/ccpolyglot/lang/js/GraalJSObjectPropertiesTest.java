@@ -35,7 +35,7 @@ class GraalJSObjectPropertiesTest {
         var machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .api("make", Map.of("make", (target, context, args) -> MethodResult.of(new Handle())))
-            .bios("""
+            .init("""
                 var probe = require('probe'); var h = require('make').make();
                 probe.record(h.id);
                 probe.record(typeof h.id);
@@ -46,7 +46,7 @@ class GraalJSObjectPropertiesTest {
             .build();
         try {
             var result = machine.handleEvent(null, null);
-            assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+            assertFalse(result.isError(), "init should succeed: " + result.getMessage());
             assertEquals(List.of(42L, "number", true, 42L), List.copyOf(rec.values));
         } finally {
             machine.close();

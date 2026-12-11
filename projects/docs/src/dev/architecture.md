@@ -35,8 +35,8 @@ Smaller projects:
 - `lints`: an [ErrorProne](https://errorprone.info/) plugin with compile-time checks, for example that no client
   code is used in the `main` source set.
 - `standalone`: a window that runs a computer without Minecraft, for debugging.
-- `web`: the web emulator (TeaVM), currently disabled
-  ([#17](https://github.com/average-web-dev/CC-Polyglot/issues/17)).
+- `web`: the old web emulator (TeaVM), not built: it cannot run GraalJS. An in-browser emulator for the
+  documentation is planned in [#110](https://github.com/average-web-dev/CC-Polyglot/issues/110).
 - `buildSrc` (in the repository root): build logic shared between the projects, such as the Java defaults in
   `cc-tweaked.java-convention.gradle.kts`.
 
@@ -51,6 +51,9 @@ Inside `core`, the packages are layered so that a language can be added without 
 - `core.kernel`: the process model of a computer: the process table, sessions and process groups, the foreground of
   each TTY, signals, the CPU permit. It decides; the language runtime carries it out.
 - `core.apis`: the native modules (`internal/fs`, `internal/http`, …).
+- `core.computer`: a computer and what runs it, among them the firmware (`Firmware`): it picks what the computer
+  boots (the `os` of the computer or the server's `default_os`), shows the boot menu when there are boot entries,
+  and starts the root process with the chosen program's language.
 - `lang.<id>`: one language: its runtime, its binding of values and modules, and its type backend. Today those are
   `lang.js` (GraalJS) and `lang.lua` (Cobalt), each found through its `LanguageProvider`.
 

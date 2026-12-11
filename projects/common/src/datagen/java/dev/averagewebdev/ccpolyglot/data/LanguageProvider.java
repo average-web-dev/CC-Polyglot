@@ -153,12 +153,6 @@ public final class LanguageProvider implements DataProvider {
         add("commands.cc_polyglot.shutdown.synopsis", "Shutdown computers remotely.");
         add("commands.cc_polyglot.shutdown.desc", "Shutdown the listed computers or all if none are specified. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_polyglot.shutdown.done", "Shutdown %s/%s computers");
-        add("commands.cc_polyglot.engine.synopsis", "Show or choose the JavaScript engine of computers.");
-        add("commands.cc_polyglot.engine.desc", "Show the JavaScript engine the listed computers run on and the one they chose, or choose one (graaljs, the only one left since Rhino was removed, or default for the server's default) from their next boot on. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
-        add("commands.cc_polyglot.engine.info", "Computer %s runs on %s; chosen: %s");
-        add("commands.cc_polyglot.engine.default", "the default (%s)");
-        add("commands.cc_polyglot.engine.done", "Set the engine of %s computers to %s; it takes effect when they reboot");
-        add("commands.cc_polyglot.engine.unknown", "Unknown engine '%s' (expected graaljs or default; Rhino was removed)");
         add("commands.cc_polyglot.turn_on.synopsis", "Turn computers on remotely.");
         add("commands.cc_polyglot.turn_on.desc", "Turn on the listed computers. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
         add("commands.cc_polyglot.turn_on.done", "Turned on %s/%s computers");
@@ -240,6 +234,15 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.upload.no_response.msg", "Your computer has not used your transferred files. You may need to run the %s program and try again.");
         add("gui.cc_polyglot.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
+        // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other
+        // characters than letters and digits become dots). Without them it falls back to "Server Settings" & co.
+        var configScreen = CCPolyglotAPI.MOD_ID + ".configuration.";
+        add(configScreen + "title", "CC: Polyglot configuration");
+        add(configScreen + "section.cc.polyglot.server.toml", "Server settings");
+        add(configScreen + "section.cc.polyglot.server.toml.title", "CC: Polyglot server settings");
+        add(configScreen + "section.cc.polyglot.client.toml", "Client settings");
+        add(configScreen + "section.cc.polyglot.client.toml.title", "CC: Polyglot client settings");
+
         // Config options
         addConfigEntry(ConfigSpec.computerSpaceLimit, "Computer space limit (bytes)");
         addConfigEntry(ConfigSpec.floppySpaceLimit, "Floppy Disk space limit (bytes)");
@@ -253,7 +256,7 @@ public final class LanguageProvider implements DataProvider {
 
         addConfigGroup(ConfigSpec.serverSpec, "execution", "Execution");
         addConfigEntry(ConfigSpec.computerThreads, "Computer threads");
-        addConfigEntry(ConfigSpec.defaultEngine, "Default JavaScript engine");
+        addConfigEntry(ConfigSpec.defaultOs, "Default operating system");
         addConfigEntry(ConfigSpec.maxMainGlobalTime, "Server tick global time limit");
         addConfigEntry(ConfigSpec.maxMainComputerTime, "Server tick computer time limit");
         addConfigEntry(ConfigSpec.jsMaxStringLength, "Maximum JavaScript string length");

@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleUpgradeType
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
@@ -39,6 +40,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
@@ -1898,6 +1900,7 @@ class Turtle_Test {
 
             val pickaxe = upgradeOf(ItemStack(Items.DIAMOND_PICKAXE))
             assertEquals(ModRegistry.TurtleUpgradeTypes.TOOL.get(), pickaxe?.upgrade()?.type, "A vanilla tool keeps its upgrade")
+            assertEquals(TurtleUpgradeType.TOOL, pickaxe?.upgrade()?.upgradeType, "A vanilla tool is no device")
 
             assertTrue(TurtleTool.isMiningTool(ItemStack(Items.WOODEN_PICKAXE)), "A pickaxe is a mining tool")
             assertTrue(TurtleTool.isMiningTool(ItemStack(energyDrill())), "The drill harvests stone")
@@ -1934,6 +1937,51 @@ class Turtle_Test {
             assertEquals(1, helper.getToolTurtle().inventory.countItem(Items.COBBLESTONE), "The stone dropped cobblestone")
             assertEquals(0, helper.getToolTurtle().energyLevel, "The turtle paid for the charge")
             assertEquals(900, helper.drillEnergy(), "The drill used 100 FE of its 1000")
+        }
+    }
+
+    /**
+     * A tool with an item, fluid or energy capability (the drill) is also a `turtle_equipment` device with the methods
+     * of what it holds, charged or empty: the rule is the capability, not the contents, so the device does not come and
+     * go with the charge. A tool without one (a mace) is no device. The upgrade stays `cc_polyglot:tool` with its item
+     * unchanged; a device only adds its id to the upgrade data (a mace's stay empty).
+     *
+     * @see [#107](https://github.com/average-web-dev/CC-Polyglot/issues/107)
+     */
+    @GameTest
+    fun Tool_holding_energy_is_a_device(helper: GameTestHelper) = helper.sequence {
+        fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade> {
+            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
+            return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)!!
+        }
+
+        fun device(side: TurtleSide) = helper.getToolTurtle().getPeripheral(side)
+
+        val emptyDrill = upgradeOf(ItemStack(energyDrill()))
+        thenExecute {
+            assertEquals(0, EnergyDrillItem.energy.get(emptyDrill.upgradeItem), "A new drill is empty")
+            assertEquals(TurtleUpgradeType.BOTH, emptyDrill.upgrade().upgradeType, "A generic tool is a tool and a device")
+            helper.getToolTurtle().setUpgrade(TurtleSide.RIGHT, emptyDrill)
+        }
+        thenIdle(2)
+        thenExecute {
+            for (side in TurtleSide.entries) {
+                val drill = device(side) as? EquipmentPeripheral ?: throw AssertionError("The $side drill is no device: ${device(side)}")
+                assertEquals(EquipmentPeripheral.TYPE, drill.type)
+                assertEquals(setOf(EquipmentPeripheral.ENERGY_STORAGE), drill.additionalTypes, "The $side drill holds energy")
+            }
+            val equipped = helper.getToolTurtle().getUpgradeWithData(TurtleSide.RIGHT)!!
+            assertEquals(emptyDrill.holder(), equipped.holder(), "The upgrade stays cc_polyglot:tool")
+            assertTrue(ItemStack.isSameItemSameComponents(emptyDrill.upgradeItem, equipped.upgradeItem), "The drill stays as it was: ${equipped.upgradeItem}")
+            assertEquals(setOf(ModRegistry.DataComponents.DEVICE_ID.get()), equipped.data().entrySet().map { it.key }.toSet(), "Only the device id is added")
+            helper.getToolTurtle().setUpgrade(TurtleSide.LEFT, upgradeOf(ItemStack(Items.MACE)))
+        }
+        thenIdle(2)
+        thenExecute {
+            assertEquals(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), helper.getToolTurtle().getUpgrade(TurtleSide.LEFT)?.type, "The mace is a tool")
+            assertEquals(null, device(TurtleSide.LEFT), "The mace holds nothing")
+            assertTrue(helper.getToolTurtle().getUpgradeData(TurtleSide.LEFT).isEmpty, "The mace's upgrade data stay empty")
         }
     }
 

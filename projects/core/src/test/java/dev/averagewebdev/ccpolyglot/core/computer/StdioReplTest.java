@@ -11,7 +11,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The {@code js} REPL (#42) typed into the real bios, OS and bash: results, variables, unfinished input, errors,
+ * The {@code js} REPL (#42) typed into the real init, OS and bash: results, variables, unfinished input, errors,
  * completion, the dot commands, Ctrl+C on a running input, Ctrl+D, the history file. The evaluator alone is tested by
  * {@code stdio/repl.ts}.
  */

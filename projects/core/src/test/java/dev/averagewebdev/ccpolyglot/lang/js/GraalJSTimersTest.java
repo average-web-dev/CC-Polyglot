@@ -76,14 +76,14 @@ class GraalJSTimersTest {
         }
     });
 
-    private void boot(String bios) throws Exception {
+    private void boot(String init) throws Exception {
         machine = new GraalJSMachineBuilder()
             .api(system)
             .api(rec, rec.methods())
             .api("clock", Map.<String, ApiMethod>of("now", (target, context, args) -> MethodResult.of(now)))
             .timers(clock)
             .scheduleTick(() -> queue.add(event("cc:js-tick")))
-            .bios(PRELUDE + bios)
+            .init(PRELUDE + init)
             .build();
         deliver(null);
         drain();

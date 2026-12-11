@@ -115,6 +115,11 @@ public final class Kernel {
             streams = Map.copyOf(streams);
         }
 
+        /** The same, running {@code program} instead. */
+        public Exec withProgram(String program) {
+            return new Exec(program, argv, cwd, environment, stdin, stdout, stderr, data, streams);
+        }
+
         /** Run {@code program} with the streams of nothing ({@link Stdio.None}), and no data. */
         public static Exec of(String program) {
             var none = new Stdio.None();
@@ -439,6 +444,44 @@ public final class Kernel {
             if (e instanceof RuntimeException) LOG.error("Starting process {} failed", pid, e);
             throw ScriptError.of(ScriptError.Kind.STATE, e instanceof MachineException ? Objects.requireNonNull(e.getMessage())
                 : "The process could not be started").exception();
+        }
+    }
+
+    /**
+     * Start the root process (pid 0) with the init the firmware chose: the {@linkplain #languages() registry} picks its
+     * runtime as for {@link #start(int, Exec)}. The machine calls this once, when it first runs.
+     *
+     * @return Its runtime.
+     * @throws ScriptException {@code ENOEXEC} when the init is in no language that can run it, or the runtime's failure.
+     */
+    public ProcessRuntime startRoot(Exec exec) throws ScriptException {
+        var machine = this.machine;
+        if (machine == null) throw new IllegalStateException("The kernel has not booted");
+        var program = "/" + LEADING_SLASHES.matcher(exec.program()).replaceFirst("");
+
+        LanguageRuntime runtime;
+        try {
+            runtime = machine.runtime(languages().resolve(program, machine.firstLine(program)));
+        } catch (ExecFormatException e) {
+            throw ScriptError.of(ScriptError.Kind.UNSUPPORTED, "ENOEXEC", Objects.requireNonNull(e.getMessage()))
+                .withField("path", new Text(e.path())).exception();
+        } catch (MachineException e) {
+            throw ScriptError.of(ScriptError.Kind.STATE, Objects.requireNonNull(e.getMessage())).exception();
+        }
+
+        synchronized (this) {
+            if (exec.argv() != null) root.setArgv(exec.argv());
+            if (exec.cwd() != null) root.setCwd(exec.cwd());
+            root.setExec(exec);
+        }
+        var request = new StartRequest(
+            ROOT, program, root.argv(), root.cwd(), exec.environment(),
+            exec.stdin(), exec.stdout(), exec.stderr(), exec.data(), ResourceLimits.fromConfig()
+        );
+        try {
+            return runtime.start(request);
+        } catch (MachineException e) {
+            throw ScriptError.of(ScriptError.Kind.STATE, Objects.requireNonNull(e.getMessage())).exception();
         }
     }
 

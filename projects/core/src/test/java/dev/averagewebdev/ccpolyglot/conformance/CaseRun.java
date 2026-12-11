@@ -9,7 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerBootstrap;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
 import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
@@ -25,11 +25,8 @@ import dev.averagewebdev.ccpolyglot.core.tty.Pipe;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -62,8 +59,8 @@ public final class CaseRun implements AutoCloseable {
     static final String SECRET_FILE = "HOST FILE";
 
     /**
-     * The root process: it ends the boot (so the watchdog treats its children as programs) and stays alive. It has
-     * to be in the main language (JS until 19.6), which is the firmware's business, not the case's.
+     * The root process: it ends the boot (so the watchdog treats its children as programs) and stays alive. The
+     * firmware boots it as the init of the test boot target, so it is in the main language (JS), whatever the case's.
      */
     private static final String ROOT = """
         'use strict';
@@ -102,7 +99,7 @@ public final class CaseRun implements AutoCloseable {
      * @param files   The language's files, by their path below {@link ConformanceSuite#DIRECTORY}.
      * @param program The case's program among them.
      */
-    CaseRun(Map<String, byte[]> files, String program) throws IOException {
+    public CaseRun(Map<String, byte[]> files, String program) throws IOException {
         this.program = program;
         directory = Files.createTempDirectory("cc-polyglot-conformance");
         root = Files.createDirectories(directory.resolve("computer"));
@@ -114,18 +111,13 @@ public final class CaseRun implements AutoCloseable {
         Files.createDirectories(root.resolve(WORK_DIRECTORY));
 
         mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        var factory = MachineEngines.byName(MachineEngines.GRAALJS);
-        var biosPath = factory.biosDirectory() + "/bios.js";
-        var environment = new BasicEnvironment(new WritableFileMount(root.toFile(), 10_000_000)) {
-            @Override
-            public InputStream createResourceFile(String domain, String subPath) {
-                if (subPath.equals(biosPath)) return new ByteArrayInputStream(ROOT.getBytes(StandardCharsets.UTF_8));
-                return super.createResourceFile(domain, subPath);
-            }
-        };
-        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(factory).build();
+        var environment = new BasicEnvironment(new WritableFileMount(root.toFile(), 10_000_000));
+        context = ComputerContext.builder(environment).mainThreadScheduler(mainThread)
+            .machineFactory(ComputerBootstrap.factory())
+            .bootTarget(ComputerBootstrap.TEST_TARGET).defaultOs(ComputerBootstrap.TEST_TARGET.id()).build();
         computer = new Computer(context, environment, new Terminal(51, 19, true), 0);
         computer.addApi(new ConformanceAPI(computer));
+        computer.addApi(ComputerBootstrap.testRom(computer, ROOT));
 
         stdout.setSink(out::append);
         stderr.setSink(err::append);
@@ -163,6 +155,14 @@ public final class CaseRun implements AutoCloseable {
         return computer;
     }
 
+    /** Wait until the computer's root has booted. */
+    public void awaitBoot() {
+        await("the computer to boot", () -> {
+            var kernel = computer.getAPIEnvironment().kernel();
+            return kernel != null && kernel.machine() != null && !kernel.bootingAt(System.nanoTime());
+        });
+    }
+
     public void start() {
         start(List.of());
     }
@@ -173,10 +173,7 @@ public final class CaseRun implements AutoCloseable {
 
     /** Start the case's program as the root's child, with the suite's pipes as its streams. */
     public void start(List<String> args, String cwd, Map<String, String> environment) {
-        await("the computer to boot", () -> {
-            var kernel = computer.getAPIEnvironment().kernel();
-            return kernel != null && kernel.machine() != null && !kernel.bootingAt(System.nanoTime());
-        });
+        awaitBoot();
         var kernel = kernel();
         var path = "/" + ConformanceSuite.DIRECTORY + "/" + program;
         var argv = new ArrayList<String>();

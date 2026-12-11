@@ -43,8 +43,8 @@ public interface Guest {
     /** Create the guest's context and runtime. */
     void create();
 
-    /** Run the program's main code ({@code null}: the machine's bios). */
-    void runMain(@Nullable String program);
+    /** Run the program's main code. */
+    void runMain(String program);
 
     /**
      * Call the listeners of an event. The arguments are shared by every process that listens (they are immutable), so

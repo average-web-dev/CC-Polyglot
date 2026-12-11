@@ -127,7 +127,7 @@ class GraalJSFeatureTest {
         var machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .fileSystem(new FileSystem("hdd", mount))
-            .bios("import('/main.mjs').catch(e => require('probe').record('import failed: ' + e));")
+            .init("import('/main.mjs').catch(e => require('probe').record('import failed: ' + e));")
             .build();
         try {
             var result = machine.handleEvent(null, null);

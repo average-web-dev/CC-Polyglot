@@ -33,6 +33,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
@@ -690,8 +691,9 @@ public class TurtleBrain implements TurtleAccessInternal {
         if (upgrade == null || Objects.equals(upgrade.getData(), data)) return;
 
         upgrade.setData(data);
-        // A stack-aware upgrade keeps the item it was equipped with: its data (a device id) is stored beside it.
-        if (!(upgrade.getUpgrade() instanceof AbstractTurtleUpgrade.StackAware)) upgrade.recomputeItem();
+        // An upgrade that keeps the item it was equipped with stores its data (a device id) beside it.
+        var keepsItem = upgrade.getUpgrade() instanceof AbstractTurtleUpgrade.StackAware || upgrade.getUpgrade() instanceof GenericTurtleTool;
+        if (!keepsItem) upgrade.recomputeItem();
 
         BlockEntityHelpers.updateBlock(owner);
     }

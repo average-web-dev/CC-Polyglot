@@ -49,6 +49,8 @@ public final class TypeScriptBackend {
     public static final String LANGUAGE = "js";
     /** What a bytes parameter accepts: binary data, or a string (Latin-1). */
     private static final String BYTES_ARGUMENT = "string | ArrayBufferView | ArrayBuffer";
+    /** The width the generated files wrap long doc comments at. */
+    private static final int LINE_WIDTH = 120;
 
     /** A problem with the model this backend cannot render precisely. */
     public record Problem(Element element, String message) {
@@ -453,11 +455,28 @@ public final class TypeScriptBackend {
                 if (type.contains("unknown")) {
                     error(comp.origin(), "Record component " + comp.name() + " maps to an imprecise TS type (" + type + ")");
                 }
+                if (comp.doc() != null) out.append(fieldDoc(comp.doc()));
                 out.append("    ").append(comp.name()).append(separator).append(type).append(";\n");
             }
             out.append("}\n");
         }
         files.put(rec.name() + ".d.ts", out.toString());
+    }
+
+    /** A field's doc comment, indented for an interface: on one line if it fits, else wrapped. */
+    private static String fieldDoc(String text) {
+        var oneLine = "    /** " + text + " */\n";
+        if (oneLine.length() <= LINE_WIDTH + 1) return oneLine;
+        var out = new StringBuilder("    /**\n");
+        var line = new StringBuilder("     *");
+        for (var word : text.split(" ")) {
+            if (line.length() + 1 + word.length() > LINE_WIDTH && line.length() > "     *".length()) {
+                out.append(line).append('\n');
+                line = new StringBuilder("     *");
+            }
+            line.append(' ').append(word);
+        }
+        return out.append(line).append("\n     */\n").toString();
     }
 
     /** {@code @cc-r.param <component> <type>} tags on a record: TS types for components the Java type can't express. */

@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.core.host.Guest;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleEngine;
+import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageRuntime;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
@@ -53,6 +54,13 @@ public final class JsRuntime implements LanguageRuntime {
      */
     static final String LAUNCHER = "rom/os/process.js";
 
+    /**
+     * The module the root process of the ROM runs first ({@code /rom/os/init.ts}): it installs the globals and module
+     * paths, then runs the init the firmware chose ({@code internal/kernel.startInfo()}), or the JS OS when that is
+     * itself. Without the ROM, the init runs on its own.
+     */
+    static final String ROOT_LAUNCHER = "rom/os/init.js";
+
     private final MachineEnvironment environment;
 
     public JsRuntime(MachineEnvironment environment) {
@@ -69,13 +77,14 @@ public final class JsRuntime implements LanguageRuntime {
     @Override
     public ProcessRuntime start(StartRequest request) {
         var machine = HostMachine.of(environment.kernel());
-        return machine.start(request, this, hasLauncher(machine) ? "/" + LAUNCHER : request.program());
+        var launcher = request.pid() == Kernel.ROOT ? ROOT_LAUNCHER : LAUNCHER;
+        return machine.start(request, this, exists(machine, launcher) ? "/" + launcher : request.program());
     }
 
-    private static boolean hasLauncher(HostMachine machine) {
+    private static boolean exists(HostMachine machine, String path) {
         var fileSystem = machine.fileSystem();
         try {
-            return fileSystem != null && fileSystem.exists(LAUNCHER);
+            return fileSystem != null && fileSystem.exists(path);
         } catch (FileSystemException e) {
             return false;
         }

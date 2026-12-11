@@ -12,9 +12,6 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process';
 
 const eq = prelude.eq;
 
-// bash (for the programs) needs `env` from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 /** Whether calling `fn` throws an error with `code`. */
 function throwsCode(fn: () => unknown, code: string): boolean {
     try {
@@ -40,9 +37,9 @@ exports.main = function () {
     require('system').sleep(100000);
 };`);
 
-// The root process (the test bios) is pid 0.
+// The root process (the test init, started through /rom/os/init) is pid 0.
 eq(process.pid, 0);
-eq(system.process(0)?.argv[0], 'bash');
+eq(system.process(0)?.argv[0], 'init');
 eq(system.process(12345), undefined);
 
 // system.processes() / process(pid), and the events.

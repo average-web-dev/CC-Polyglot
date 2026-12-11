@@ -10,7 +10,8 @@
 // A module's forms of one operation share a member id: `readFileSync`, the callback `readFile` and
 // `fs/promises.readFile` are all `readFile`. The id is a member's `@docId` tag, else its name without `Sync`.
 // Members of a class are `<Class>.<member>`. The data shapes a member takes or returns (`FsStats`, `ReadFileOptions`)
-// are members of kind `shape` with their fields, on the module that declares them.
+// are members of kind `shape` with their fields, other object types (`ChildProcess`) members of kind `object` with
+// members like a class's, on the module that declares them.
 
 import ts from 'typescript';
 import fs from 'node:fs';
@@ -170,6 +171,8 @@ const classTypes = new Set(['Error', 'EventTarget']);
 const known = new Map();
 // The types of the members' signatures, from which the data shapes are found: `{ type, module }`.
 const roots = [];
+// The instance types of the modules' classes: an object type one of them extends is documented by that class.
+const classInstances = [];
 let currentModule;
 
 function classMembers(classId, constructs, members) {
@@ -211,6 +214,17 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
                 classMembers(id, constructs, members);
                 const instance = constructs[0].getReturnType().getSymbol();
                 if (instance !== undefined && !known.has(instance)) known.set(instance, `${name}.${id}`);
+                classInstances.push(constructs[0].getReturnType());
+            } else if (form.kind === 'class') {
+                // The promise flavour's class (readline/promises' Interface): its own members are the promise forms of
+                // the class's members.
+                const instance = constructs[0].getReturnType();
+                const symbol = instance.getSymbol();
+                if (symbol !== undefined && !known.has(symbol)) known.set(symbol, `${name}.${id}`);
+                for (const member of instance.getProperties()) {
+                    const { form: memberForm } = describe(member, node, { form: 'promise', module: `${name}/promises` });
+                    if (memberForm.origin?.owner === symbol?.getName()) addForm(members, `${id}.${member.getName()}`, memberForm);
+                }
             }
         }
     }
@@ -221,8 +235,10 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
         }
     }
     modules[name] = { doc: moduleDoc(symbol) || undefined, members };
-    const exported = symbol.exports?.get('export=');
-    if (exported !== undefined) {
+    // The module's value and its promise flavour's are the module, no object type of their own.
+    for (const value of [symbol, promises]) {
+        const exported = value?.exports?.get('export=');
+        if (exported === undefined) continue;
         const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
         const type = checker.getTypeOfSymbol(target).getSymbol();
         if (type !== undefined && !known.has(type)) known.set(type, name);
@@ -244,7 +260,10 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
                 if (symbol === undefined || members[symbol.getName()] !== undefined) continue;
                 currentModule = 'globals';
                 const { form, type, constructs } = describe(symbol, node, { module: 'globals' });
-                if (form.kind === 'function' || form.kind === 'class') roots.push({ type, module: 'globals' });
+                // `require` hands out every module's value, internal ones included: those are not the globals' types.
+                if ((form.kind === 'function' && symbol.getName() !== 'require') || form.kind === 'class') {
+                    roots.push({ type, module: 'globals' });
+                }
                 // The same class or value as a module's: described there (`Audio` is `audio.Audio`).
                 const same = known.get((form.kind === 'class' ? constructs[0].getReturnType() : type).getSymbol());
                 if (same !== undefined) form.sameAs = same;
@@ -312,87 +331,157 @@ const inPackage = (decl) => !path.relative(packageDir, decl.getSourceFile().file
 /** Whether a property is a method (`isFile(): boolean`), not a field holding a function. */
 const isMethod = (prop) => prop.getDeclarations()?.some((d) => ts.isMethodSignature(d) || ts.isMethodDeclaration(d)) ?? false;
 
+/** Whether `type` extends the interface `base`, directly or through other interfaces. */
+function extendsType(type, base, depth = 0) {
+    if (depth > 10 || !(type.flags & ts.TypeFlags.Object) || !(type.objectFlags & (ts.ObjectFlags.ClassOrInterface | ts.ObjectFlags.Reference))) return false;
+    const target = type.objectFlags & ts.ObjectFlags.Reference ? type.target : type;
+    return (checker.getBaseTypes(target) ?? []).some((parent) =>
+        parent.getSymbol() === base || extendsType(parent, base, depth + 1));
+}
+
+/** Whether a method only answers a question about its object (`isFile(): boolean`): it takes nothing, gives a boolean. */
+function isPredicate(prop) {
+    const sigs = checker.getTypeOfSymbol(prop).getCallSignatures();
+    return sigs.length > 0 && sigs.every((sig) => sig.getParameters().length === 0
+        && (sig.getReturnType().flags & ts.TypeFlags.BooleanLike) !== 0);
+}
+
 /**
- * The named data shape a type is, if it is one: an interface or an object type alias of the package, with fields and
- * without methods, that is no class or module value.
+ * The named object type of the package a type is, if it is one and is no class or module value: an interface or an
+ * object type alias with properties, not a list. It is a data `shape` when it has no methods but predicates
+ * (`FsStats`), else an `object` with members like a class (`ChildProcess`).
  */
-function shapeOf(type) {
+function objectTypeOf(type) {
     const symbol = type.aliasSymbol ?? type.getSymbol();
     const decl = symbol?.getDeclarations()?.[0];
     if (decl === undefined || !inPackage(decl)) return undefined;
     if (!ts.isInterfaceDeclaration(decl) && !(ts.isTypeAliasDeclaration(decl) && ts.isTypeLiteralNode(decl.type))) return undefined;
     if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return undefined;
+    if (type.getNumberIndexType() !== undefined || checker.isArrayType(type) || checker.isTupleType(type)) return undefined;
     if (classTypes.has(symbol.getName()) || known.has(symbol)) return undefined;
-    const props = type.getProperties();
-    if (props.length === 0 || props.some(isMethod)) return undefined;
-    return { symbol, decl, props };
+    const props = type.getProperties().filter((prop) => !prop.getName().startsWith('__'));
+    if (props.length === 0) return undefined;
+    const kind = props.filter(isMethod).every(isPredicate) ? 'shape' : 'object';
+    return { symbol, decl, type, props, kind };
 }
 
+/** The module of a type its file does not name (the generated handles and records), if not its first user. */
+const HOMES = { TtyHandle: 'tty', PipeHandle: 'tty', FramebufferHandle: 'tty', TtySize: 'tty', FramebufferSize: 'tty' };
+
+/** The neutral id of an object type: its name, a promise flavour's (`TtyHandlePromises`) that of its base type. */
+const PROMISES_SUFFIX = 'Promises';
+
 /**
- * Finds the data shapes the members' signatures name, transitively through the shapes' fields, and adds each as a
- * member of kind `shape` to a module: the one whose type file declares it (`rom/fs.d.ts` → `fs`), else the first that
- * uses it (modules in alphabetical order).
+ * Finds the object types the members' signatures name, transitively through their properties, and adds each to a
+ * module: the one whose type file declares it (`rom/fs.d.ts` → `fs`), else the first that hands it to programs (a
+ * result, an argument of a callback), else the first that takes it (modules in alphabetical order). A data shape
+ * becomes a member of kind `shape` with its fields; any other object type a member of kind `object` and its
+ * properties members `<Type>.<property>`, as a class's. The promise flavour of an object type (`TtyHandlePromises`) adds
+ * its methods as the `promise` forms of the base type's members.
  */
 function addShapes() {
-    const shapes = new Map(); // symbol → { shape, modules }
+    const found = new Map(); // symbol → { info, givers, takers }
     const seen = new Set();
-    const visit = (type, module) => {
-        if (type === undefined || seen.has(`${module}\0${checker.typeToString(type)}\0${type.id}`)) return;
-        seen.add(`${module}\0${checker.typeToString(type)}\0${type.id}`);
-        if (type.isUnionOrIntersection()) { for (const part of type.types) visit(part, module); return; }
-        for (const arg of type.aliasTypeArguments ?? []) visit(arg, module);
+    // `out`: whether the program receives values of this type (a result) rather than passing them (an argument).
+    const visit = (type, module, out) => {
+        const key = `${module}\0${out}\0${type?.id}`;
+        if (type === undefined || seen.has(key)) return;
+        seen.add(key);
+        if (type.isUnionOrIntersection()) { for (const part of type.types) visit(part, module, out); return; }
+        for (const arg of type.aliasTypeArguments ?? []) visit(arg, module, out);
         if (type.flags & ts.TypeFlags.Object && type.objectFlags & ts.ObjectFlags.Reference) {
-            for (const arg of checker.getTypeArguments(type)) visit(arg, module);
+            for (const arg of checker.getTypeArguments(type)) visit(arg, module, out);
         }
         for (const sig of [...type.getCallSignatures(), ...type.getConstructSignatures()]) {
-            for (const param of sig.getParameters()) visit(checker.getTypeOfSymbol(param), module);
-            visit(sig.getReturnType(), module);
+            for (const param of sig.getParameters()) visit(checker.getTypeOfSymbol(param), module, !out);
+            visit(sig.getReturnType(), module, out);
         }
-        const shape = shapeOf(type);
-        if (shape !== undefined) {
-            const entry = shapes.get(shape.symbol) ?? { shape, modules: [] };
-            shapes.set(shape.symbol, entry);
-            if (!entry.modules.includes(module)) entry.modules.push(module);
+        const info = objectTypeOf(type);
+        if (info !== undefined) {
+            const entry = found.get(info.symbol) ?? { info, givers: [], takers: [] };
+            found.set(info.symbol, entry);
+            const users = out ? entry.givers : entry.takers;
+            if (!users.includes(module)) users.push(module);
         }
-        // The fields of a shape and of an object type written in place (`{ x: number; y: number }`).
+        // The properties of an object type, also of one written in place (`{ x: number; y: number }`).
         const symbol = type.getSymbol();
-        if (shape !== undefined || (symbol !== undefined && symbol.getName() === '__type' && type.getCallSignatures().length === 0)) {
-            for (const prop of type.getProperties()) visit(checker.getTypeOfSymbol(prop), module);
+        if (info !== undefined || (symbol !== undefined && symbol.getName() === '__type' && type.getCallSignatures().length === 0)) {
+            for (const prop of type.getProperties()) {
+                const propType = checker.getTypeOfSymbol(prop);
+                // A method's type is visited as a function of the object's user: its result goes to the program.
+                visit(propType, module, isMethod(prop) ? true : out);
+            }
         }
     };
-    for (const root of roots) {
-        visit(root.type, root.module);
-    }
+    for (const root of roots) visit(root.type, root.module, true);
 
-    for (const { shape, modules: users } of shapes.values()) {
-        const file = path.relative(packageDir, shape.decl.getSourceFile().fileName).replace(/\\/g, '/');
+    const entries = [...found.values()];
+    const names = new Set(entries.map((entry) => entry.info.symbol.getName()));
+    const placed = new Map(); // name → module
+    // Base types first, so that a promise flavour finds its base type's members.
+    entries.sort((a, b) => Number(a.info.symbol.getName().endsWith(PROMISES_SUFFIX)) - Number(b.info.symbol.getName().endsWith(PROMISES_SUFFIX)));
+    for (const { info, givers, takers } of entries) {
+        const name = info.symbol.getName();
+        const file = path.relative(packageDir, info.decl.getSourceFile().fileName).replace(/\\/g, '/');
+        const users = [...givers, ...takers.filter((user) => !givers.includes(user))];
+        const base = name.endsWith(PROMISES_SUFFIX) ? name.slice(0, -PROMISES_SUFFIX.length) : undefined;
+        // A type a class extends (`TtyReadStream` of tty's `ReadStream`) is described by the class.
+        if (info.kind === 'object' && classInstances.some((instance) => extendsType(instance, info.symbol))) continue;
+        if (info.kind === 'object' && base !== undefined && names.has(base)) {
+            const members = modules[placed.get(base)].members;
+            for (const prop of info.props) {
+                const { form } = describe(prop, node, { form: 'promise' });
+                form.module = placed.get(base);
+                addForm(members, `${base}.${prop.getName()}`, form);
+            }
+            continue;
+        }
         // The web standard's types (rom/web.d.ts) are the globals'.
         const declaring = file === 'rom/web.d.ts' ? 'globals' : /^rom\/(.+)\.d\.ts$/.exec(file)?.[1];
-        const module = declaring !== undefined && modules[declaring] !== undefined ? declaring : users[0];
-        const name = shape.symbol.getName();
+        const module = HOMES[name] ?? (declaring !== undefined && modules[declaring] !== undefined ? declaring : users[0]);
+        placed.set(name, module);
         const members = modules[module].members;
-        if (members[name] !== undefined) throw new Error(`The shape ${name} has the id of a member of ${module}.`);
-        const doc = docOf(shape.symbol);
-        members[name] = { forms: [{
-            name, kind: 'shape', module,
+        // A module may export the type's prototype for `instanceof` (`ChildProcess: { prototype: ChildProcess }`): the
+        // member is then the type.
+        const exported = members[name]?.forms.every((f) => f.kind === 'property' && /\bprototype\b/.test(f.type ?? ''));
+        if (members[name] !== undefined && !exported) throw new Error(`The type ${name} has the id of a member of ${module}.`);
+        const doc = docOf(info.symbol);
+        const form = {
+            name, kind: info.kind, module,
             doc: doc.text || undefined,
             tags: Object.keys(doc.tags).length > 0 ? doc.tags : undefined,
             origin: { file, owner: undefined },
             usedBy: users.some((user) => user !== module) ? users.filter((user) => user !== module) : undefined,
-            fields: shape.props.map((prop) => {
+        };
+        members[name] = { forms: [form] };
+        if (info.kind === 'shape') {
+            form.fields = info.props.map((prop) => {
                 const decl = prop.getDeclarations()?.[0];
                 const declared = decl !== undefined && (ts.isPropertySignature(decl) || ts.isPropertyDeclaration(decl)) ? decl : undefined;
+                const method = isMethod(prop);
                 return {
-                    name: prop.getName(),
-                    type: declared?.type !== undefined ? declared.type.getText() : typeText(checker.getTypeOfSymbol(prop), node),
+                    name: method ? `${prop.getName()}()` : prop.getName(),
+                    type: method ? 'boolean'
+                        : declared?.type !== undefined ? declared.type.getText() : typeText(checker.getTypeOfSymbol(prop), node),
                     optional: (prop.flags & ts.SymbolFlags.Optional) !== 0 || undefined,
                     readonly: (declared !== undefined && ts.getCombinedModifierFlags(declared) & ts.ModifierFlags.Readonly) ? true : undefined,
+                    method: method || undefined,
                     doc: ts.displayPartsToString(prop.getDocumentationComment(checker)).trim() || undefined,
                 };
-            }),
-        }] };
+            });
+            continue;
+        }
+        classTypes.add(name);
+        for (const prop of info.props) {
+            const { form: member } = describe(prop, node, { form: 'instance' });
+            const owner = member.origin?.owner;
+            if (owner !== undefined && owner !== name) member.inherited = owner;
+            addForm(members, `${name}.${prop.getName()}`, member);
+        }
     }
 }
+
+addShapes();
 
 // Members of another public class (EventEmitter's on / off / …) or a built-in one are documented there, not again with
 // every subclass; members of a private base type (readline's InterfaceBase) are the class's own.
@@ -401,8 +490,6 @@ for (const module of Object.values(modules)) {
         for (const form of member.forms) if (form.inherited !== undefined && !classTypes.has(form.inherited)) delete form.inherited;
     }
 }
-
-addShapes();
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify({ language: 'ts', modules }, null, 2) + '\n');

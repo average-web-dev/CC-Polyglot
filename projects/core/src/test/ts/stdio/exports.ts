@@ -14,9 +14,6 @@ import * as prelude from './prelude';
 
 const eq = prelude.eq;
 
-// The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 // Every ROM program exports its command line (util.defineCommand) and main.
 const main = ['command', 'main'];
 const expected: Record<string, [string, string[]]> = {
@@ -44,7 +41,7 @@ const expected: Record<string, [string, string[]]> = {
         'formatError', 'groupExists', 'handleSignals', 'inUse', 'kill', 'killGroup', 'killPid', 'processOf', 'processes', 'requestExit',
         'root', 'run', 'runChild', 'runForeground', 'setForeground', 'signalName', 'signalsChanged', 'start', 'terminal',
         'ttyOf', 'ttyStdio', 'wait', 'waitAll', 'waitFor', 'waitForeground', 'waitOnce', 'whenEnded']],
-    '/rom/lib/internal/stream': ['object', ['FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
+    '/rom/lib/internal/stream': ['object', ['CorkedWrites', 'FileWriteStream', 'LocalListeners', 'NullWriteStream', 'PipeReadStream',
         'PipeWriteStream', 'createPipe', 'discardOutput', 'emptyInput', 'fileInput', 'later', 'validateChunk']],
     '/rom/lib/internal/services': ['object', ['ETC_UNITS', 'LOG_DIR', 'LOG_LIMIT', 'ROM_UNITS', 'bootAsync',
         'brokenUnits', 'currentService', 'disable', 'enable', 'list', 'loadUnits', 'logPath', 'logs', 'normalize',
@@ -88,12 +85,12 @@ const expected: Record<string, [string, string[]]> = {
     'snbt': ['object', ['SnbtSyntaxError', 'parse', 'stringify']],
     'canvas': ['object', ['CHAR_HEIGHT', 'CHAR_WIDTH', 'Canvas']],
     'system': ['object', ['Signal', 'cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getEngine', 'getHost', 'listenerCount',
-        'off', 'on', 'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'setEngine', 'shutdown',
+        'emit', 'epoch', 'gameDate', 'getComputerID', 'getComputerLabel', 'getHost', 'listenerCount',
+        'off', 'on', 'once', 'process', 'processes', 'reboot', 'setAlarm', 'setComputerLabel', 'shutdown',
         'sleep', 'startTimer', 'time', 'yield']],
     'system/promises': ['object', ['cancelAlarm', 'cancelTimer', 'clock', 'computerID', 'computerLabel', 'day',
-        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getEngine', 'getHost', 'process', 'processes', 'reboot',
-        'setAlarm', 'setComputerLabel', 'setEngine', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
+        'emit', 'epoch', 'getComputerID', 'getComputerLabel', 'getHost', 'process', 'processes', 'reboot',
+        'setAlarm', 'setComputerLabel', 'shutdown', 'sleep', 'startTimer', 'time', 'yield']],
     'peripheral': ['object', ['call', 'find', 'get', 'getDeviceOn', 'getMethods', 'getNames', 'getType', 'getUuid',
         'hasType', 'isPresent', 'list', 'off', 'on', 'once', 'wrap']],
     '/rom/lib/internal/devices': ['object', ['infoOf', 'start']],

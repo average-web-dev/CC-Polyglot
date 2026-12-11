@@ -13,9 +13,6 @@ import { spawn, spawnSync } from 'child_process';
 
 const eq = prelude.eq;
 
-// The programs need `env` (bash) from /rom/lib, which the test bios does not put on require.paths.
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 function throwsCode(fn: () => void, code: string, message: string): void {
     try { fn(); } catch (error: any) { eq(error.code, code, message + ': code'); return; }
     assert(false, message + ': did not throw');

@@ -69,3 +69,43 @@ How the waits of the promise flavour wait.
 - `ref` (boolean, optional): whether the timer keeps the program running; on if not given.
 - `signal` (abort signal, optional): cancels the wait; it then fails with an abort error (code `ABORT_ERR`) whose cause
   is the signal's reason.
+
+## Timeout {#Timeout}
+
+A timer of `setTimeout` or `setInterval` that has not run out, as Node's `Timeout`.
+
+## Timeout.ref {#Timeout.ref}
+
+Lets the timer keep the program running while it waits (the default).
+
+## Timeout.unref {#Timeout.unref}
+
+Lets the program end without waiting for the timer, if nothing else keeps it running.
+
+## Timeout.hasRef {#Timeout.hasRef}
+
+Whether the timer keeps the program running.
+
+## Timeout.refresh {#Timeout.refresh}
+
+Starts the countdown again from now, with the same delay; this also sets a timeout that already ran out again.
+
+## Timeout.close {#Timeout.close}
+
+Cancels the timer, as `clearTimeout` does.
+
+## Immediate {#Immediate}
+
+A function given to `setImmediate` that has not run yet, as Node's `Immediate`.
+
+## Immediate.ref {#Immediate.ref}
+
+Changes nothing: a pending immediate always runs before the program ends.
+
+## Immediate.unref {#Immediate.unref}
+
+Only changes what `hasRef` says: a pending immediate always runs before the program ends.
+
+## Immediate.hasRef {#Immediate.hasRef}
+
+Whether the immediate counts as keeping the program running.

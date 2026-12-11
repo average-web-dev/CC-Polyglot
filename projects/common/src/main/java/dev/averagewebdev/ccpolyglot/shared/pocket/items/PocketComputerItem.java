@@ -219,6 +219,10 @@ public class PocketComputerItem extends Item {
 
         stack.set(ModRegistry.DataComponents.COMPUTER.get(), new ServerComputerReference(registry.getSessionID(), computer.register()));
 
+        // Create the peripheral and turn the computer on only *after* the instance id is on the stack: only then is the
+        // holder valid, so the upgrade can read its data.
+        assert holder.isValid(computer);
+        brain.invalidatePeripheral();
         if (isMarkedOn(stack)) computer.turnOn();
 
         updateItem(stack, brain);

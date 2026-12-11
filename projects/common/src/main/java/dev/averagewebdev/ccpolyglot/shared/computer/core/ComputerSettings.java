@@ -6,10 +6,8 @@ package dev.averagewebdev.ccpolyglot.shared.computer.core;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,24 +19,24 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 
 /**
  * Settings the server keeps per computer ({@code computers.json} in the world's save folder, keyed by computer id):
- * {@code { "3": { "engine": "graaljs" } }}. Today the JavaScript engine a computer chose; later also its boot target
- * (Phase 20) and its persistent {@code /dev} names. A computer without an entry uses the defaults. Settings of
- * other kinds in the file are kept as they are.
+ * {@code { "3": { "os": "js" } }}. Today the operating system a computer boots (Phase 19.6); later also its persistent
+ * {@code /dev} names. A computer without an entry uses the defaults. Settings of other kinds in the file are kept as
+ * they are; the engine choice of earlier versions ({@code "engine"}) is dropped the next time the file is written.
  */
 public final class ComputerSettings {
     private static final Logger LOG = LoggerFactory.getLogger(ComputerSettings.class);
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    /** The key of the engine a computer chose (one of {@link MachineEngines#NAMES}); none: the server's default. */
+    /** The key of the operating system a computer boots (a boot target's id); none: the server's default. */
+    private static final String OS = "os";
+    /** The key of the engine choice, retired in Phase 19.6. */
     private static final String ENGINE = "engine";
 
     private final Path file;
@@ -51,48 +49,35 @@ public final class ComputerSettings {
     }
 
     /**
-     * The JavaScript engine computer {@code id} chose. It is read at every boot, so a change takes effect when the
-     * computer reboots.
+     * The operating system computer {@code id} boots. It is read at every boot, so a change takes effect when the
+     * computer reboots; the firmware falls back to the default for an id it does not know.
      *
      * @param id The computer's id.
-     * @return One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
+     * @return A boot target's id, or {@code null} for the server's default.
      */
-    public synchronized @Nullable String engine(int id) {
+    public synchronized @Nullable String os(int id) {
         var settings = computers().get(id);
-        var value = settings == null ? null : settings.get(ENGINE);
-        return value != null && value.isJsonPrimitive() ? MachineEngines.canonical(value.getAsString()) : null;
+        var value = settings == null ? null : settings.get(OS);
+        return value != null && value.isJsonPrimitive() ? value.getAsString() : null;
     }
 
     /**
-     * Choose the JavaScript engine of computer {@code id}, from its next boot on.
+     * Choose the operating system of computer {@code id}, from its next boot on.
      *
-     * @param id     The computer's id.
-     * @param engine One of {@link MachineEngines#NAMES}, or {@code null} for the server's default.
+     * @param id The computer's id.
+     * @param os A boot target's id, or {@code null} for the server's default.
      */
-    public synchronized void setEngine(int id, @Nullable String engine) {
+    public synchronized void setOs(int id, @Nullable String os) {
         var computers = computers();
-        // The stored text, not engine(id): clearing must also drop an entry that is ignored (e.g. a removed engine).
-        var stored = computers.get(id) instanceof JsonObject current && current.get(ENGINE) instanceof JsonElement value
-            && value.isJsonPrimitive() ? value.getAsString() : null;
-        if (Objects.equals(stored, engine)) return;
+        if (Objects.equals(os(id), os)) return;
         var settings = computers.computeIfAbsent(id, x -> new JsonObject());
-        if (engine == null) {
-            settings.remove(ENGINE);
+        if (os == null) {
+            settings.remove(OS);
             if (settings.isEmpty()) computers.remove(id);
         } else {
-            settings.addProperty(ENGINE, engine);
+            settings.addProperty(OS, os);
         }
         save(computers);
-    }
-
-    /** The engines some computer chose. */
-    public synchronized Collection<String> chosenEngines() {
-        var engines = new HashSet<String>();
-        for (var id : computers().keySet()) {
-            var engine = engine(id);
-            if (engine != null) engines.add(engine);
-        }
-        return engines;
     }
 
     private Map<Integer, JsonObject> computers() {
@@ -116,14 +101,8 @@ public final class ComputerSettings {
                     continue;
                 }
                 var settings = entry.getValue().getAsJsonObject();
-                if (settings.get(ENGINE) instanceof JsonElement engine && (!engine.isJsonPrimitive() || MachineEngines.canonical(engine.getAsString()) == null)) {
-                    if (engine.isJsonPrimitive() && MachineEngines.RHINO.equalsIgnoreCase(engine.getAsString().trim())) {
-                        LOG.warn("Computer {} chose Rhino, which was removed ({}); it boots with GraalJS", id, file);
-                    } else {
-                        LOG.warn("Computer {} chose an unknown engine {} ({}); it uses the default", id, engine, file);
-                    }
-                }
-                result.put(id, settings);
+                if (settings.remove(ENGINE) != null) LOG.debug("Dropping the engine choice of computer {} ({})", id, file);
+                if (!settings.isEmpty()) result.put(id, settings);
             }
         } catch (Exception e) {
             LOG.error("Cannot load computer settings file '{}'", file, e);

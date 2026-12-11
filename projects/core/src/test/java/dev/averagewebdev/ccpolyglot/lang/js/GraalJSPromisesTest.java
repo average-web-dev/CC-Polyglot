@@ -141,19 +141,19 @@ class GraalJSPromisesTest {
     private final GraalJSMachineBuilder.Recorder rec = new GraalJSMachineBuilder.Recorder();
     private @Nullable IMachine machine;
 
-    private IMachine boot(String bios) throws IOException {
+    private IMachine boot(String init) throws IOException {
         var machine = this.machine = new GraalJSMachineBuilder()
             .context(context)
             .api(api)
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var w = require('w');
                 var wp = require('w/promises');
                 var async = require('internal/async');
                 var events = require('internal/events');
                 var probe = require('probe');
                 function record(v) { probe.record(v); }
-                """ + bios)
+                """ + init)
             .build();
         assertOk(machine.handleEvent(null, null));
         return machine;

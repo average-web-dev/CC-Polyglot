@@ -14,8 +14,9 @@ import java.util.function.Consumer;
 
 /**
  * The cost of drawing through a TTY (#57): nanoseconds per cell for a full 51×19 frame written in the patterns of
- * {@code image.drawImage} (one blit per row) and a naive program (cursor + colour + one character per cell), through a
- * visible {@link Screen} console and through a bare {@link TerminalEmulator}. A frame ends with a server tick.
+ * {@code image.drawImage} (one blit per row) and a naive program (cursor + colour + one character per cell), each as
+ * many writes and as the one write of a corked stream, through a visible {@link Screen} console and through a bare
+ * {@link TerminalEmulator}. A frame ends with a server tick.
  * Run with {@code CC_POLYGLOT_BENCHMARK=1 tools/gradle-agent.sh :core:test --tests '*ScreenDrawBenchmark*' -PnoCoverage}.
  */
 @EnabledIfEnvironmentVariable(named = "CC_POLYGLOT_BENCHMARK", matches = "1")
@@ -57,13 +58,15 @@ class ScreenDrawBenchmark {
             tick.run();
         }
         var nanos = (System.nanoTime() - start) / (double) FRAMES;
-        System.out.printf("%-28s %6d writes  %10.0f ns/frame  %8.1f ns/cell%n", name, frame.size(), nanos, nanos / CELLS);
+        System.out.printf("%-36s %6d writes  %10.0f ns/frame  %8.1f ns/cell%n", name, frame.size(), nanos, nanos / CELLS);
     }
 
     @Test
     void draw() {
-        for (var pattern : List.of("blit rows", "per cell")) {
-            var frame = pattern.equals("blit rows") ? blitRows() : perCell();
+        for (var pattern : List.of("blit rows", "blit rows corked", "per cell", "per cell corked")) {
+            var frame = pattern.startsWith("blit rows") ? blitRows() : perCell();
+            // What a corked stream sends: the frame as one write.
+            if (pattern.endsWith("corked")) frame = List.of(String.join("", frame));
 
             var screen = new Screen(new Terminal(WIDTH, HEIGHT, true), 1, 0);
             screen.activate();

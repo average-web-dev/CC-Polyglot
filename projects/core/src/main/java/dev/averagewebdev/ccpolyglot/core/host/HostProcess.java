@@ -33,7 +33,7 @@ import java.util.function.Supplier;
 
 /**
  * One process of a host machine: a virtual thread running a Node-style loop (Phase 18.2), and the kernel's
- * {@link ProcessRuntime} for its pid; the root process (pid 0) runs the bios. This is the language-neutral host part:
+ * {@link ProcessRuntime} for its pid; the root process (pid 0) runs the init. This is the language-neutral host part:
  * the thread, the loop, parking, the permit, signals, timers and handles. Its guest (the language: a context and the
  * code in it) is a {@link Guest}, the JS binding for JavaScript; the host never touches a guest value.
  * <p>
@@ -124,7 +124,7 @@ public final class HostProcess implements ProcessRuntime {
     public final HostMachine machine;
     public final int pid;
     public final int ppid;
-    private final @Nullable String program;
+    private final String program;
     private final List<String> argv;
     private final String cwd;
     private final Map<String, String> environment;
@@ -182,10 +182,10 @@ public final class HostProcess implements ProcessRuntime {
 
     /**
      * @param runtime The runtime of its language, which makes its guest.
-     * @param program The module its guest runs, or {@code null} for the root process (the machine's bios).
+     * @param program The program its guest runs (or a launcher of its language that runs it).
      */
     HostProcess(
-        HostMachine machine, LanguageRuntime runtime, int pid, int ppid, @Nullable String program, List<String> argv,
+        HostMachine machine, LanguageRuntime runtime, int pid, int ppid, String program, List<String> argv,
         String cwd, Map<String, String> environment, Sink out, Sink err
     ) {
         this.machine = machine;
@@ -1042,7 +1042,7 @@ public final class HostProcess implements ProcessRuntime {
     /** End now with {@code code}, from inside a host call. */
     public void exitNow(int code) {
         machine.locked(() -> endCode = code);
-        if (isRoot()) machine.fail("The bios called process.exit(" + code + ")");
+        if (isRoot()) machine.fail("The init process called process.exit(" + code + ")");
         exitFromInside();
     }
 }

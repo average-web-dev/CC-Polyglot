@@ -68,7 +68,7 @@ the mod has to be rebuilt with a GraalJS at least that new; updates within a rel
 
 ## Check it in the log
 
-The engine logs one line when the first GraalJS computer starts:
+The engine logs one line when it has started, in the background while the world loads:
 
 ```
 GraalJS engine 25.0.4 started in 30 ms (Truffle runtime: Oracle GraalVM) on Java 25.0.4+7-LTS-jvmci-b01 (Oracle GraalVM 25.0.4+7.1), class loader cc-polyglot-graaljs
@@ -88,8 +88,8 @@ To see the compiler at work, add `-Dpolyglot.engine.TraceCompilation=true`: hot 
 ## How the mod carries GraalJS
 
 The GraalJS jars (12 jars, about 67 MiB unpacked) are stored inside the mod jar as plain files under
-`META-INF/cc-polyglot/graaljs/`. When the first GraalJS computer starts, the mod copies them to a new private directory in
-the system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
+`META-INF/cc-polyglot/graaljs/`. While the world loads, the mod copies them to a new private directory in the
+system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
 own (`cc-polyglot-graaljs` in the log line above). This is the same on Fabric and
 NeoForge, and it means:
 
@@ -142,7 +142,7 @@ the config file is `cc_polyglot-server.toml`.
 | Arguments of `apply` / spread | fixed (500,000) | catchable `RangeError` |
 | Call depth | none | the thread stack (`-Xss`, above); deeply nested source code and JSON are catchable `RangeError`s too |
 | Processes per computer | `max_processes` (64) | starting another one fails with `EAGAIN` |
-| CPU time | fixed: 7 s without yielding | the process is interrupted ("Too long without yielding", exit code 1), also inside a long regular expression; 1.5 s later it is closed. Only that process ends; the bios running away stops the computer |
+| CPU time | fixed: 7 s without yielding | the process is interrupted ("Too long without yielding", exit code 1), also inside a long regular expression; 1.5 s later it is closed. Only that process ends; the root process (init) running away stops the computer |
 | Heap | none per process (best effort) | when the old generation stays above 85 % of its maximum for three checks (2 s apart), the GraalJS process that allocated the most in the last 10 s (at least 16 MiB) is killed like `SIGKILL`; nobody is killed when the pressure does not come from GraalJS. Allocation is not retention, so it can hit a process that churns garbage instead of one that leaks |
 
 `max_processes` × about 175 KiB is the baseline heap of a full computer (64 × 175 KiB ≈ 11 MiB), plus what the programs

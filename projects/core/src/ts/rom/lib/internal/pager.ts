@@ -14,6 +14,7 @@ import { current, foreground, killGroup } from '/rom/lib/internal/tty';
 import { signalExitCode } from '/rom/lib/internal/constants';
 import { isSuspendKey, suspend } from '/rom/lib/internal/program';
 import { Signal, sleep } from '/rom/lib/system';
+import { batched, writeRaw } from '/rom/lib/internal/term_output';
 
 /** A piece of text in one colour. */
 export interface Span {
@@ -223,15 +224,19 @@ export function page(title: string, render: (width: number) => Line[], options: 
     let match = -1;
     let message: string | undefined;
 
-    let draw = () => {
+    let drawRow = (row: number) => {
+        let line = lines[top + row];
+        if (line === undefined) return;
+        term.setCursorPos({ x: 0, y: row });
+        writeRow(term, line);
+    };
+    let draw = () => batched(term, () => {
         term.setBackgroundColor(ColorIndex.BLACK);
         term.clear();
-        for (let row = 0; row < rows(); row++) {
-            let line = lines[top + row];
-            if (line === undefined) break;
-            term.setCursorPos({ x: 0, y: row });
-            writeRow(term, line);
-        }
+        for (let row = 0; row < rows(); row++) drawRow(row);
+        drawStatus();
+    });
+    let drawStatus = () => {
         let last = Math.min(lines.length, top + rows());
         let position = lines.length <= rows() ? '(END)' : last >= lines.length ? `lines ${top + 1}-${last}/${lines.length} (END)`
             : `lines ${top + 1}-${last}/${lines.length}`;
@@ -243,13 +248,26 @@ export function page(title: string, render: (width: number) => Line[], options: 
         term.setBackgroundColor(ColorIndex.BLACK);
         term.setTextColor(ColorIndex.WHITE);
     };
+    /**
+     * Move the view `shift` rows by scrolling the text rows within a scroll region, then draw only the rows that came
+     * in and the status row; false (nothing drawn) when the terminal cannot be written to directly.
+     */
+    let scrollRows = (shift: number): boolean => batched(term, () => {
+        if (!writeRaw(term, CSI.scrollRegion(0, rows() - 1) + CSI.scroll(shift) + CSI.scrollRegion())) return false;
+        let [from, to] = shift > 0 ? [rows() - shift, rows()] : [0, -shift];
+        for (let row = from; row < to; row++) drawRow(row);
+        drawStatus();
+        return true;
+    });
     let scrollTo = (next: number) => {
         next = Math.max(0, Math.min(maxTop(), next));
         match = -1;
         if (next !== top || message !== undefined) {
+            let shift = next - top;
+            let scrolls = message === undefined && typing === undefined && shift !== 0 && Math.abs(shift) < rows();
             top = next;
             message = undefined;
-            draw();
+            if (!scrolls || !scrollRows(shift)) draw();
         }
     };
     let found: Set<number> | undefined;

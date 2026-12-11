@@ -54,7 +54,7 @@ class ArchitectureTest {
 
     /**
      * Known violations, {@code "<class> -> <class>"}, names below {@link #ROOT} without it. Empty since 19.4, when
-     * {@code core.engine} went (the engine choice, {@code MachineEngines}, waits in {@code core.computer} for 19.6).
+     * {@code core.engine} went.
      */
     private static final Set<String> ALLOWED = Set.of();
 
@@ -204,7 +204,7 @@ class ArchitectureTest {
         assertNull(violation(ROOT + "lang.js.JsGuest", "org.graalvm.polyglot.Value"));
         assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "core.host.HostMachine"));
         assertNull(violation(ROOT + "lang.js.JsGuest", ROOT + "lang.js.JsProvider"));
-        assertNull(violation(ROOT + "core.computer.ComputerExecutor", ROOT + "core.computer.MachineEngines"));
+        assertNull(violation(ROOT + "core.computer.ComputerExecutor", ROOT + "core.computer.Firmware"));
         assertNull(violation(ROOT + "core.kernel.Kernel", ROOT + "core.machine.IMachine"));
     }
 }

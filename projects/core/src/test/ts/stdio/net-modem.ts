@@ -14,8 +14,6 @@ import system from 'system';
 
 const eq = prelude.eq;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 const CHANNEL = 65533;
 const top = peripheral.getDeviceOn('top')!;
 const left = peripheral.getDeviceOn('left')!;

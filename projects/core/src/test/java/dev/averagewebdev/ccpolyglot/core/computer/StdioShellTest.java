@@ -28,7 +28,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * End-to-end tests of the real boot (bios → OS → bash) with Node-style stdio (#34): the globals the bios leaves, bash
+ * End-to-end tests of the real boot (firmware → init → OS → bash) with Node-style stdio (#34): the globals init leaves, bash
  * on readline (editing, history, completion, Ctrl+C), and programs using readline, stdin and process.exit as
  * foreground jobs.
  */
@@ -159,7 +159,7 @@ class StdioShellTest {
         return n;
     }
 
-    /** With a local /boot.js the bios shows its boot menu, which reads the arrow keys and Enter from its TTY. */
+    /** With a local /boot.js the firmware shows its boot menu, which reads the arrow keys and Enter from its TTY. */
     @Test
     void boot_menu_reads_keys_from_the_tty() {
         var mount = programs().addFile("boot.js", "console.log('local boot ran');\n");
@@ -191,6 +191,30 @@ class StdioShellTest {
             h.waitFor("the disk selected", x -> x.screen().contains(" > Rescue"));
             h.key(KEY_ENTER);
             h.waitForText("disk boot ran");
+        }
+    }
+
+    /** A disk without a .label is named after where it is mounted. */
+    @Test
+    void boot_menu_names_unlabelled_disks_by_their_mount() {
+        var bootable = new MemoryMount().addFile("boot.js", "console.log('disk boot ran');\n");
+        try (var h = TerminalHarness.boot(programs(), x ->
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeDrive("mnt/disk", bootable)))) {
+            h.waitForText("Enter boot");
+            h.key(KEY_DOWN);
+            h.waitFor("the disk selected", x -> x.screen().contains(" > Disk (/mnt/disk)"));
+            h.key(KEY_ENTER);
+            h.waitForText("disk boot ran");
+        }
+    }
+
+    /** A computer that chose an OS the server does not have boots the default one, and says so. */
+    @Test
+    void unknown_os_falls_back_with_a_notice() {
+        try (var h = TerminalHarness.bootOs(programs(), "beos")) {
+            h.waitForText("firmware: unknown OS 'beos', booting js");
+            h.waitForText("CC: Polyglot");
+            waitForPrompt(h, "/");
         }
     }
 
@@ -353,6 +377,37 @@ class StdioShellTest {
     }
 
     /**
+     * vi scrolls the text rows within a scroll region instead of drawing them again (#57): what the screen shows after
+     * scrolling down and up is the file at the new position, the status row stays, and the shell gets the whole screen
+     * back.
+     */
+    @Test
+    void vi_scrolls_with_a_scroll_region() {
+        var text = new StringBuilder();
+        for (var i = 1; i <= 60; i++) text.append("line ").append(i).append('\n');
+        var mount = programs().addFile("long.txt", text.toString());
+        try (var h = TerminalHarness.boot(mount)) {
+            waitForPrompt(h, "/");
+            h.enter("vi /long.txt");
+            h.waitForText("line 1");
+            h.ctrl('E');
+            h.ctrl('E');
+            h.ctrl('E');
+            h.waitFor("scrolled down", x -> x.line(0).startsWith("line 4"));
+            for (var y = 0; y < 17; y++) assertEquals("line " + (y + 4), h.line(y).strip(), "row " + y + "\n" + h.dump());
+            h.ctrl('Y');
+            h.waitFor("scrolled up", x -> x.line(0).startsWith("line 3"));
+            for (var y = 0; y < 17; y++) assertEquals("line " + (y + 3), h.line(y).strip(), "row " + y + "\n" + h.dump());
+            h.type(":q");
+            h.key(KEY_ENTER);
+            waitForPrompt(h, "/");
+            for (var i = 0; i < 30; i++) h.enter("echo row" + i);
+            h.waitForText("row29");
+            assertTrue(h.rowOf("row29") > 0, "the shell scrolls the whole screen again\n" + h.dump());
+        }
+    }
+
+    /**
      * A program that ends without switching the mouse, bracketed paste and the alternate screen off again does not
      * leave them on; an error on the alternate screen is reported on the shell's screen.
      */
@@ -394,7 +449,7 @@ class StdioShellTest {
             var expected = new TreeSet<String>();
             expected.addAll(GraalJSSandboxTest.ECMA_GLOBALS);
             expected.addAll(GraalJSSandboxTest.ALLOWED_EXTRA);
-            expected.addAll(GraalJSSandboxTest.BIOS_GLOBALS);
+            expected.addAll(GraalJSSandboxTest.INIT_GLOBALS);
             var actual = new TreeSet<>(Arrays.asList(((String) h.probe().get(0)).split(",")));
             // GraalJS's allow-list has names its version may not define yet (explicit resource management).
             expected.removeAll(Set.of("SuppressedError", "DisposableStack", "AsyncDisposableStack"));
