@@ -66,9 +66,9 @@ tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
 
 ### Items: a shulker box
 
-Slots count from 1, as in the turtle:
+Slots count from 0 (from 1 in Lua), as in the turtle:
 
-- `size()` (27), `list()` (the non-empty slots), `getItemDetail(slot)`;
+- `size()` (27), `list()` (a `Map` of the non-empty slots), `getItemDetail(slot)`;
 - `pullItemsFromTurtle(fromSlot?, limit?, toSlot?)` moves items from the turtle (default: its selected slot) into the
   box, `pushItemsToTurtle(fromSlot, limit?, toSlot?)` from the box into the turtle. Both return how many items moved,
   `0` when none did (an empty slot, no room; a shulker box does not take another one).
@@ -77,7 +77,7 @@ Slots count from 1, as in the turtle:
 import peripheral from 'peripheral';
 
 let [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));
-for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
+for (let slot = 0; slot < 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ```
 
 ### Fluids: a tank

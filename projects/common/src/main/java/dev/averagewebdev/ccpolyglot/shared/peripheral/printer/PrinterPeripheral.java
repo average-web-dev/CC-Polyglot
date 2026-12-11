@@ -4,12 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.shared.peripheral.printer;
 
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.Coerced;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
-import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.util.StringUtil;
 import org.jspecify.annotations.Nullable;
@@ -69,7 +70,7 @@ public class PrinterPeripheral implements IPeripheral {
     public static final String NO_PAGE = "ERR_PRINTER_NO_PAGE";
 
     /** A cursor position on a page. Coordinates are 0-based, so {@code (0, 0)} is the top-left cell. */
-    public record CursorPosition(int x, int y) {
+    public record CursorPosition(@Index int x, @Index int y) {
     }
 
     /** The size of a page, in characters. */

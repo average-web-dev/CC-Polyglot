@@ -374,6 +374,7 @@ public final class TypeScriptBackend {
             case Type.MapOf map -> contains(map.key(), test) || contains(map.value(), test);
             case Type.ObjectOf object -> contains(object.value(), test);
             case Type.Optional optional -> contains(optional.value(), test);
+            case Type.Indexed indexed -> contains(indexed.value(), test);
             case Type.Union union -> union.variants().stream().anyMatch(v -> contains(v, test));
             case Type.Callback callback -> false;
             default -> false;
@@ -512,13 +513,21 @@ public final class TypeScriptBackend {
                 if (type.contains("unknown") && !(comp.type() instanceof Type.ObjectOf)) {
                     error(comp.origin(), "Record component " + comp.name() + " maps to an imprecise TS type (" + type + ")");
                 }
-                if (comp.doc() != null) out.append(fieldDoc(comp.doc()));
+                var compDoc = comp.type() instanceof Type.Indexed ? join(comp.doc(), INDEX_NOTE) : comp.doc();
+                if (compDoc != null) out.append(fieldDoc(compDoc));
                 out.append("    ").append(comp.name()).append(separator).append(type).append(";\n");
             }
             if (rec.open()) out.append("    /** Fields added by other mods' detail providers. */\n    [field: string]: unknown;\n");
             out.append("}\n");
         }
         files.put(rec.name() + ".d.ts", out.toString());
+    }
+
+    /** What an index's documentation says in JS. */
+    private static final String INDEX_NOTE = "Counts from 0.";
+
+    private static String join(String doc, String note) {
+        return doc == null || doc.isEmpty() ? note : doc + " " + note;
     }
 
     /** A field's doc comment, indented for an interface: on one line if it fits, else wrapped. */
@@ -659,6 +668,7 @@ public final class TypeScriptBackend {
             }
             case Type.Callback callback -> "(value: " + type(callback.argument()) + ") => void";
             case Type.Optional optional -> type(optional.value());
+            case Type.Indexed indexed -> type(indexed.value());
         };
     }
 }

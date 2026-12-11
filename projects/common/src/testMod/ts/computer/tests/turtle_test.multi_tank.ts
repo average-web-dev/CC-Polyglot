@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // A multi-tank equipped on a turtle (#104): one fluid_storage holding several fluids side by side.
-// In front: a water source (walled in). Above: a lava cauldron. Slots at the start: 1 a multi-tank, 2 an empty bucket.
+// In front: a water source (walled in). Above: a lava cauldron. Slots at the start: 0 a multi-tank, 1 an empty bucket.
 import peripheral from 'peripheral';
 import turtle from 'turtle';
 
@@ -14,7 +14,7 @@ function fluids(tank: Tank): string {
     return [...tank.tanks().values()].map((t) => `${t.name} ${t.amount}`).join(', ');
 }
 
-turtle.select(1);
+turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the multi-tank');
 let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage')) as Tank[];
 test.assert(tank !== undefined, 'a turtle_equipment device with a fluid_storage');
@@ -29,8 +29,8 @@ test.eq('minecraft:water 1000, minecraft:lava 1000', fluids(tank), 'water and la
 test.assert(tank.refuel(100) === 100, 'burn the lava, not the water before it');
 test.eq('minecraft:water 1000, minecraft:lava 900', fluids(tank));
 
-test.eq(1000, tank.fill(2), 'fill the bucket with the first fluid');
-test.eq('minecraft:water_bucket', turtle.getItemDetail(2)?.name);
+test.eq(1000, tank.fill(1), 'fill the bucket with the first fluid');
+test.eq('minecraft:water_bucket', turtle.getItemDetail(1)?.name);
 test.eq('minecraft:lava 900', fluids(tank), 'the lava is left');
 
 test.eq(true, turtle.equipLeft(), 'unequip');

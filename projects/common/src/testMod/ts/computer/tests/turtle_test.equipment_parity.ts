@@ -4,8 +4,9 @@
 
 // An equipped item is addressed and behaves like its placed counterpart (#104): the same steps against the placed block
 // and the equipped item give the same types and results. Other devices name the equipped item as they name a block.
-// Around the turtle: a chest in front (20 dirt, a shulker box), a shulker box behind, a tank above, a cctest:storage_test
-// below (empty). Turtle slots: 1 a white shulker box, 2 a tank, 3 a lava bucket, 4 an empty cctest:battery; 2000 fuel.
+// Around the turtle: a chest in front (slot 0 20 dirt, slot 1 a shulker box), a shulker box behind, a tank above, a
+// cctest:storage_test below (empty). Turtle slots: 0 a white shulker box, 1 a tank, 2 a lava bucket, 3 an empty
+// cctest:battery; 2000 fuel.
 import peripheral from 'peripheral';
 import turtle from 'turtle';
 
@@ -33,7 +34,8 @@ function types(device: Device): string {
 
 /** The names of the device's methods. */
 function methods(device: Device): string[] {
-    return Object.keys(device).filter((k) => typeof (device as unknown as Record<string, unknown>)[k] === 'function').sort();
+    let members = device as unknown as Record<string, unknown>;
+    return Object.keys(members).filter((k) => typeof members[k] === 'function').sort();
 }
 
 /** The message a call fails with, or "ok". */
@@ -56,9 +58,9 @@ let chest = placed<Box>('minecraft:chest');
 let storage = placed<Tank & Energy>('cctest:storage_test');
 
 // Items: the placed box and the white box equipped on the left.
-turtle.select(1);
+turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the white shulker box');
-turtle.select(2);
+turtle.select(1);
 test.eq(true, turtle.equipRight(), 'equip the tank');
 
 function boxSteps(box: Box): string {
@@ -66,15 +68,15 @@ function boxSteps(box: Box): string {
     return [
         `types ${types(box)}`,
         `size ${box.size()}`,
-        `dirt in ${chest.pushItems(box.id, 1, 5)}`,
-        `shulker in ${chest.pushItems(box.id, 2)}`,
+        `dirt in ${chest.pushItems(box.id, 0, 5)}`,
+        `shulker in ${chest.pushItems(box.id, 1)}`,
         `list ${list()}`,
-        `detail ${box.getItemDetail(1)?.name} ${box.getItemDetail(1)?.count}`,
-        `limit ${box.getItemLimit(1)}`,
-        `out ${box.pushItems(chest.id, 1, 2)}`,
+        `detail ${box.getItemDetail(0)?.name} ${box.getItemDetail(0)?.count}`,
+        `limit ${box.getItemLimit(0)}`,
+        `out ${box.pushItems(chest.id, 0, 2)}`,
         `list ${list()}`,
-        `missing ${failure(() => box.pushItems('nothing', 1))}`,
-        `range ${failure(() => box.pushItems(chest.id, 28))}`,
+        `missing ${failure(() => box.pushItems('nothing', 0))}`,
+        `range ${failure(() => box.pushItems(chest.id, 27))}`,
     ].join('\n');
 }
 
@@ -82,11 +84,11 @@ let placedBox = placed<Box>('minecraft:shulker_box');
 let equippedBox = equipped<Box>('inventory');
 test.eq(boxSteps(placedBox), boxSteps(equippedBox), 'the box placed and equipped');
 sameMethods(placedBox, equippedBox);
-test.eq(0, turtle.getItemCount(1) + turtle.getItemCount(5), "the chest's pushes went into the box, not the turtle");
+test.eq(0, turtle.getItemCount(0) + turtle.getItemCount(4), "the chest's pushes went into the box, not the turtle");
 
 // Fluids: the placed tank and the tank equipped on the right, filled from the storage block.
 let equippedTank = equipped<Tank>('fluid_storage');
-test.eq(1000, equippedTank.drain!(3), 'fill the equipped tank from the lava bucket');
+test.eq(1000, equippedTank.drain!(2), 'fill the equipped tank from the lava bucket');
 test.eq(1000, equippedTank.pushFluid(storage.id), 'move the lava into the storage block');
 
 function tankSteps(tank: Tank): string {
@@ -112,9 +114,9 @@ test.eq(tankSteps(placedTank), tankSteps(equippedTank), 'the tank placed and equ
 sameMethods(placedTank, equippedTank);
 
 // Energy: the storage block's energy and a battery (different types, the same methods and results).
-turtle.select(5);
-test.eq(true, turtle.equipLeft(), 'unequip the box into slot 5');
 turtle.select(4);
+test.eq(true, turtle.equipLeft(), 'unequip the box into slot 4');
+turtle.select(3);
 test.eq(true, turtle.equipLeft(), 'equip the battery');
 let battery = equipped<Energy>('energy_storage');
 test.eq(1000, battery.pullEnergyFromTurtle!(1000), 'charge the battery');

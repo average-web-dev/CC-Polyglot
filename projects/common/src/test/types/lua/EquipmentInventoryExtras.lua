@@ -5,15 +5,15 @@
 local EquipmentInventoryExtras = {}
 
 ---Move items from the equipped item into the turtle's inventory.
----@param fromSlot number
+---@param fromSlot number Counts from 1.
 ---@param limit? number
----@param toSlot? number
+---@param toSlot? number Counts from 1.
 ---@return number
 function EquipmentInventoryExtras:pushItemsToTurtle(fromSlot, limit, toSlot) end
 
 ---Move items from the turtle's inventory into the equipped item.
----@param fromSlot? number
+---@param fromSlot? number Counts from 1.
 ---@param limit? number
----@param toSlot? number
+---@param toSlot? number Counts from 1.
 ---@return number
 function EquipmentInventoryExtras:pullItemsFromTurtle(fromSlot, limit, toSlot) end

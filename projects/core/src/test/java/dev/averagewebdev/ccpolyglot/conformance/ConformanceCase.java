@@ -90,6 +90,16 @@ public enum ConformanceCase {
         run.assertExit(0, null);
     }),
 
+    /**
+     * Indices count from the language's base: {@code conformance.firstIndex()} is it, {@code indexSeen(base)} is 0 in
+     * Java, {@code indexed()} has its entry at the base. The program replies {@code ok} and ends with 0.
+     */
+    VALUE_INDEX("value.index", run -> {
+        run.start();
+        assertEquals(new Text("ok"), run.receiveData(), "the indices count from the language's base");
+        run.assertExit(0, null);
+    }),
+
     // ── Errors: a native failure of each kind reaches the program as its language's error ───────
 
     /** {@link #error}: {@code GENERAL}. */

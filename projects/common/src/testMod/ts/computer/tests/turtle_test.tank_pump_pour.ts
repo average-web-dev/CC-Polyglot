@@ -5,7 +5,7 @@
 // A tank equipped on a turtle (#81): its turtle_equipment device (a fluid_storage) pumps and pours fluids from and into the world, a
 // cauldron and buckets, burns lava, and the tank keeps its fluid when it is unequipped.
 // In front: a water source (walled in). Above: an empty cauldron.
-// Slots at the start: 1 a tank, 2 two empty buckets, 3 and 5 a lava bucket.
+// Slots at the start: 0 a tank, 1 two empty buckets, 2 and 4 a lava bucket.
 import { spawnSync } from 'child_process';
 import peripheral from 'peripheral';
 import turtle from 'turtle';
@@ -46,13 +46,13 @@ function fluid(tank: Tank): string {
 
 /** The first slot holding `name`. */
 function slotOf(name: string): number {
-    for (let slot = 1; slot <= 16; slot++) {
+    for (let slot = 0; slot < 16; slot++) {
         if (turtle.getItemDetail(slot)?.name === name) return slot;
     }
     throw new Error(`no ${name} in the inventory`);
 }
 
-turtle.select(1);
+turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the tank');
 
 let tank = findTank()!;
@@ -77,8 +77,8 @@ test.eq(null, contents(tank));
 test.eq(1000, tank.pumpUp(), 'pump the cauldron empty');
 
 // Buckets: one of the two is filled, and goes elsewhere into the inventory.
-test.eq(1000, tank.fill(2), 'fill a bucket');
-test.eq(1, turtle.getItemCount(2), 'one empty bucket left');
+test.eq(1000, tank.fill(1), 'fill a bucket');
+test.eq(1, turtle.getItemCount(1), 'one empty bucket left');
 test.eq(null, contents(tank));
 let water = slotOf('minecraft:water_bucket');
 test.eq(1000, tank.drain(water), 'drain the water bucket');
@@ -90,7 +90,7 @@ test.eq(1000, tank.pour(), 'pour a water source');
 test.eq(null, contents(tank));
 
 // Lava: burnt as fuel; a tank of lava does not take water.
-test.eq(1000, tank.drain(3), 'drain the lava bucket');
+test.eq(1000, tank.drain(2), 'drain the lava bucket');
 test.eq('ERR_TURTLE_NO_SPACE', errorCode(() => tank.pump()), 'water into a tank of lava');
 let energy = turtle.getEnergy();
 test.eq(1000, tank.refuel(), 'burn the lava');
@@ -104,7 +104,7 @@ let empty = refuel('--tank');
 test.eq(1, empty.status);
 test.eq('refuel: the tanks are empty\n', empty.err);
 
-test.eq(1000, tank.drain(5), 'drain the second lava bucket');
+test.eq(1000, tank.drain(4), 'drain the second lava bucket');
 let until = refuel('--tank', '--until', String(turtle.getEnergy() + 1));
 test.eq(0, until.status, until.err);
 test.assert(/^Refuelled with 1 mB; fuel level is \d+ \/ \d+\n$/.test(until.out), until.out);
@@ -119,10 +119,10 @@ test.eq(null, contents(tank), 'all the lava burnt (1 + 100 + 899 mB)');
 test.eq(1000, tank.pump(), 'pump the water source again');
 test.eq('ERR_TURTLE_NOT_FUEL', errorCode(() => tank.refuel()), 'water is no fuel');
 
-// Unequip into the empty slot 4: the tank keeps its water, and has it again once equipped.
-turtle.select(4);
+// Unequip into the empty slot 3: the tank keeps its water, and has it again once equipped.
+turtle.select(3);
 test.eq(true, turtle.equipLeft(), 'unequip');
-test.eq('cc_polyglot:tank', turtle.getItemDetail(4)?.name);
+test.eq('cc_polyglot:tank', turtle.getItemDetail(3)?.name);
 test.eq(true, turtle.equipLeft(), 'equip again');
 let again = findTank();
 test.assert(again !== undefined, 'a turtle_equipment device again');

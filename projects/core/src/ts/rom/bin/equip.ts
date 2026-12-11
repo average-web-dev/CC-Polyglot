@@ -11,7 +11,8 @@
 
 import { askSide, currentDevice, equipped, isSide, sidesWhere } from '/rom/lib/internal/equip';
 import { defineCommand } from 'util';
-import { actionFailed, fail, parseCount } from '/rom/lib/internal/program';
+import { actionFailed, fail } from '/rom/lib/internal/program';
+import { SLOTS } from '/rom/lib/internal/turtle_work';
 
 const sides = (partial: string) => ['left', 'right', 'back'].filter((side) => side.startsWith(partial));
 
@@ -22,7 +23,7 @@ export const command = defineCommand({
         + 'was there goes back into the inventory.',
     // Slot and side may come in either order.
     positionals: [
-        { name: 'slot', description: 'Turtle: the slot, 1-16', complete: (partial: string) => sides(partial) },
+        { name: 'slot', description: 'Turtle: the slot, 0-15', complete: (partial: string) => sides(partial) },
         { name: 'side', placeholder: 'left | right | back', complete: (partial: string) => sides(partial) },
     ],
     examples: ['equip', 'equip 3 left', 'equip right'],
@@ -34,11 +35,10 @@ export function main(argv: string[]): void {
     let slot: number | undefined;
     let side: string | undefined;
     for (let arg of args) {
-        if (/^\d+$/.test(arg) && slot === undefined) slot = parseCount(arg);
+        if (/^\d+$/.test(arg) && slot === undefined) slot = Number(arg);
         else if (isSide(arg) && side === undefined) side = arg;
         else return command.fail(`${arg}: Not a slot or side`);
     }
-    if (slot === undefined && args.some((arg) => /^\d+$/.test(arg))) return command.fail('Slots start at 1');
 
     let device = currentDevice();
     if (device === undefined) return fail('equip', 'requires a turtle or a pocket computer');
@@ -59,7 +59,7 @@ export function main(argv: string[]): void {
     if (side === 'back') return fail('equip', 'back: A turtle has a left and a right side');
     let selected = turtle.getSelectedSlot();
     let target = slot ?? selected;
-    if (target > 16) return fail('equip', `${target}: No such slot`);
+    if (target >= SLOTS) return fail('equip', `${target}: No such slot`);
     if (turtle.getItemCount(target) === 0) return fail('equip', `slot ${target} is empty`);
     if (side === undefined) {
         let free = sidesWhere(turtle, false);

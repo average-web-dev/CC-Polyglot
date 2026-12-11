@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.apis;
 
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleCommand;
@@ -540,8 +541,8 @@ public class TurtleAPI implements IComputerAPI {
      * @see #getSelectedSlot
      */
     @ScriptFunction(mainThread = true)
-    public final void select(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
-        turtle.setSelectedSlot(slot - 1);
+    public final void select(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
+        turtle.setSelectedSlot(slot);
     }
 
     /**
@@ -551,8 +552,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The number of items in this slot.
      */
     @ScriptFunction
-    public final int getItemCount(@IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot) {
-        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
+    public final int getItemCount(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
+        int actualSlot = slot.orElse(turtle.getSelectedSlot());
         return turtle.getInventory().getItem(actualSlot).getCount();
     }
 
@@ -565,8 +566,8 @@ public class TurtleAPI implements IComputerAPI {
      * @return The space left in this slot.
      */
     @ScriptFunction
-    public final int getItemSpace(@IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot) {
-        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
+    public final int getItemSpace(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot) {
+        int actualSlot = slot.orElse(turtle.getSelectedSlot());
         var stack = turtle.getInventory().getItem(actualSlot);
         return stack.isEmpty() ? 64 : Math.min(stack.getMaxStackSize(), 64) - stack.getCount();
     }
@@ -816,9 +817,9 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.since 1.4
      */
     @ScriptFunction(mainThread = true)
-    public final boolean compareTo(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
+    public final boolean compareTo(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
         metrics.observe(Metrics.TURTLE_OPS);
-        return toBool(new TurtleCompareToCommand(slot - 1).execute(turtle));
+        return toBool(new TurtleCompareToCommand(slot).execute(turtle));
     }
 
     /**
@@ -832,9 +833,9 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction(mainThread = true)
     public final Outcome<Integer> transferTo(
-        @IntegerValued @Range(min = 1, max = SLOTS) int slotArg, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> countArg
+        @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slotArg, @IntegerValued @Range(min = 0, max = 64) Optional<Integer> countArg
     ) throws ScriptException {
-        return toOutcome(new TurtleTransferToCommand(slotArg - 1, countArg.orElse(64)).execute(turtle));
+        return toOutcome(new TurtleTransferToCommand(slotArg, countArg.orElse(64)).execute(turtle));
     }
 
     /**
@@ -845,8 +846,8 @@ public class TurtleAPI implements IComputerAPI {
      * @see #select
      */
     @ScriptFunction
-    public final int getSelectedSlot() {
-        return turtle.getSelectedSlot() + 1;
+    public final @Index int getSelectedSlot() {
+        return turtle.getSelectedSlot();
     }
 
     /**
@@ -1099,12 +1100,12 @@ public class TurtleAPI implements IComputerAPI {
      * Whether the item in an inventory slot is a mining tool, as {@code isMiningTool(side)} would say once it is
      * equipped.
      *
-     * @param slot The slot, 1 to 16.
+     * @param slot The slot, 0 to 15.
      * @return Whether the item there is a mining tool; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isMiningTool(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
-        return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot - 1));
+    public final boolean isMiningTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
+        return TurtleTool.isMiningTool(turtle.getInventory().getItem(slot));
     }
 
     /**
@@ -1124,12 +1125,12 @@ public class TurtleAPI implements IComputerAPI {
     /**
      * Whether the item in an inventory slot is a tool, as {@code isTool(side)} would say once it is equipped.
      *
-     * @param slot The slot, 1 to 16.
+     * @param slot The slot, 0 to 15.
      * @return Whether the item there becomes a tool when equipped; {@code false} for an empty slot.
      */
     @ScriptFunction(mainThread = true)
-    public final boolean isTool(@IntegerValued @Range(min = 1, max = SLOTS) int slot) {
-        var stack = turtle.getInventory().getItem(slot - 1);
+    public final boolean isTool(@Index @IntegerValued @Range(min = 0, max = SLOTS - 1) int slot) {
+        var stack = turtle.getInventory().getItem(slot);
         if (stack.isEmpty()) return false;
         var upgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), stack);
         return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
@@ -1213,9 +1214,9 @@ public class TurtleAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final MethodResult getItemDetail(
-        IContext context, @IntegerValued @Range(min = 1, max = SLOTS) Optional<Integer> slot, Optional<Boolean> detailed
+        IContext context, @Index @IntegerValued @Range(min = 0, max = SLOTS - 1) Optional<Integer> slot, Optional<Boolean> detailed
     ) throws ScriptException {
-        int actualSlot = slot.map(x -> x - 1).orElse(turtle.getSelectedSlot());
+        int actualSlot = slot.orElse(turtle.getSelectedSlot());
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);

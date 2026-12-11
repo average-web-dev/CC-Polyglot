@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Event;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import org.jspecify.annotations.Nullable;
 
@@ -38,13 +39,13 @@ public final class PeripheralEvents {
      * An advanced monitor was right-clicked.
      *
      * @param side   The monitor's id.
-     * @param x      The column touched, starting at 1.
-     * @param y      The row touched, starting at 1.
+     * @param x      The column touched, starting at 0.
+     * @param y      The row touched, starting at 0.
      * @param pixelX The pixel column touched on the monitor's framebuffer grid (6 pixels per cell), starting at 0.
      * @param pixelY The pixel row touched (9 pixels per cell), starting at 0.
      */
     @Event("monitor_touch")
-    public record MonitorTouch(String side, int x, int y, int pixelX, int pixelY) {
+    public record MonitorTouch(String side, @Index int x, @Index int y, @Index int pixelX, @Index int pixelY) {
     }
 
     /** A disk was inserted into a disk drive. */

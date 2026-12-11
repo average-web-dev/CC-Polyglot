@@ -39,13 +39,15 @@ public final class ValueArguments implements IArguments {
         final ScriptValue[] values;
         final String[] types;
         final @Nullable Callbacks callbacks;
+        final int indexBase;
         @Nullable Object @Nullable [] java;
         boolean escaped;
 
-        Shared(ScriptValue[] values, String[] types, @Nullable Callbacks callbacks) {
+        Shared(ScriptValue[] values, String[] types, @Nullable Callbacks callbacks, int indexBase) {
             this.values = values;
             this.types = types;
             this.callbacks = callbacks;
+            this.indexBase = indexBase;
         }
     }
 
@@ -58,9 +60,43 @@ public final class ValueArguments implements IArguments {
      * @param callbacks How a function argument becomes a callback, or {@code null} if none can.
      */
     public ValueArguments(ScriptValue[] values, String[] types, @Nullable Callbacks callbacks) {
+        this(values, types, callbacks, 0);
+    }
+
+    /**
+     * @param values    The arguments.
+     * @param types     Their type names in the calling language, one per value.
+     * @param callbacks How a function argument becomes a callback, or {@code null} if none can.
+     * @param indexBase What the calling language counts indices from (see {@link IArguments#indexBase()}).
+     */
+    public ValueArguments(ScriptValue[] values, String[] types, @Nullable Callbacks callbacks, int indexBase) {
         if (values.length != types.length) throw new IllegalArgumentException("One type name per value");
-        this.shared = new Shared(values, types, callbacks);
+        this.shared = new Shared(values, types, callbacks, indexBase);
         this.offset = 0;
+    }
+
+    @Override
+    public int indexBase() {
+        return shared.indexBase;
+    }
+
+    /**
+     * These arguments with the indices of the given positions counted from 0 (shifted down by the base).
+     *
+     * @param shapes Where the indices are, by argument position ({@code null}: none there).
+     * @return The shifted arguments: base 0 from now on.
+     */
+    ValueArguments fromZero(@Nullable IndexShape[] shapes) {
+        var values = new ScriptValue[count()];
+        var types = new String[values.length];
+        for (var i = 0; i < values.length; i++) {
+            var shape = i < shapes.length ? shapes[i] : null;
+            values[i] = shape == null ? value(i) : shape.shift(value(i), -shared.indexBase);
+            types[i] = getType(i);
+        }
+        var shifted = new ValueArguments(values, types, shared.callbacks, 0);
+        shifted.shared.escaped = shared.escaped;
+        return shifted;
     }
 
     private ValueArguments(Shared shared, int offset) {

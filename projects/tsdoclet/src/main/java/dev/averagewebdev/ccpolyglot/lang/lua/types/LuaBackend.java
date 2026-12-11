@@ -39,6 +39,8 @@ import java.util.TreeMap;
 public final class LuaBackend {
     /** The language whose {@code @ScriptName} overrides this backend uses. */
     public static final String LANGUAGE = "lua";
+    /** What an index's documentation says in Lua: the binding shifts it. */
+    private static final String INDEX_NOTE = "Counts from 1.";
     private static final Set<String> KEYWORDS = Set.of(
         "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil",
         "not", "or", "repeat", "return", "then", "true", "until", "while");
@@ -178,11 +180,19 @@ public final class LuaBackend {
             }
             out.append('\n');
             summary(out, function.doc());
+            var indices = new java.util.HashSet<String>();
+            for (var p : function.params()) if (p.type() instanceof Type.Indexed) indices.add(identifier(p.name()));
             for (var param : first.params()) {
                 out.append("---@param ").append(param.rest() ? "..." : param.name() + (param.optional() ? "?" : ""))
-                    .append(' ').append(param.type()).append('\n');
+                    .append(' ').append(param.type());
+                if (indices.contains(param.name())) out.append(' ').append(INDEX_NOTE);
+                out.append('\n');
             }
-            for (var ret : first.returns()) out.append("---@return ").append(ret).append('\n');
+            for (var ret : first.returns()) {
+                out.append("---@return ").append(ret);
+                if (function.returns() instanceof Type.Indexed) out.append(" # ").append(INDEX_NOTE);
+                out.append('\n');
+            }
             for (var other : signatures.subList(1, signatures.size())) {
                 out.append("---@overload fun(").append(String.join(", ", other.params().stream().map(LuaBackend::funParam).toList()))
                     .append(')');
@@ -309,6 +319,7 @@ public final class LuaBackend {
                 var type = override != null ? fromTs(override) : type(comp.type());
                 out.append("---@field ").append(comp.name()).append(comp.nullable() ? "? " : " ").append(type);
                 if (comp.doc() != null) out.append(' ').append(comp.doc());
+                if (comp.type() instanceof Type.Indexed) out.append(comp.doc() != null ? " " : " ").append(INDEX_NOTE);
                 out.append('\n');
             }
             if (rec.open()) out.append("---@field [string] any Fields added by other mods' detail providers.\n");
@@ -449,6 +460,7 @@ public final class LuaBackend {
             }
             case Type.Callback callback -> "fun(value: " + type(callback.argument()) + ")";
             case Type.Optional optional -> type(optional.value());
+            case Type.Indexed indexed -> type(indexed.value());
         };
     }
 

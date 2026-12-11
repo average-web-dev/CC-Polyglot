@@ -27,7 +27,7 @@ export const command = defineCommand({
         + '--battery take from that source only (<count> in millibuckets or energy).',
     options: {
         until: { type: 'integer', min: 1, placeholder: 'level', description: 'Refuel from everything until this level' },
-        slot: { short: 's', type: 'integer', min: 1, max: SLOTS, placeholder: 'n', description: 'Take from this slot only' },
+        slot: { short: 's', type: 'integer', min: 0, max: SLOTS - 1, placeholder: 'n', description: 'Take from this slot only (0-15)' },
         tank: { short: 't', description: 'Burn fluid (lava) from the equipped tanks only' },
         battery: { short: 'b', description: 'Charge from the equipped batteries only' },
     },
@@ -197,9 +197,9 @@ export function main(argv: string[]): void {
 
         if (turtle.getEnergy() >= target) return void console.log(`Fuel level is ${turtle.getEnergy()} (${until === undefined ? 'full' : 'reached'})`);
         let items = 0;
-        for (let s = 1; s <= SLOTS && turtle.getEnergy() < target; s++) items += burn(turtle, s, undefined, target, capacity);
+        for (let s = 0; s < SLOTS && turtle.getEnergy() < target; s++) items += burn(turtle, s, undefined, target, capacity);
         let charged = 0;
-        for (let s = 1; s <= SLOTS && turtle.getEnergy() < target; s++) {
+        for (let s = 0; s < SLOTS && turtle.getEnergy() < target; s++) {
             // A spare energy tool keeps its charge for when it is equipped.
             if (turtle.getItemCount(s) === 0 || turtle.isTool(s)) continue;
             try {

@@ -70,7 +70,7 @@ export function refuelFor(turtle: TurtleModule, moves: number): boolean {
     if (canAfford(turtle, moves)) return true;
     let selected = turtle.getSelectedSlot();
     try {
-        for (let slot = 1; slot <= SLOTS && !canAfford(turtle, moves); slot++) {
+        for (let slot = 0; slot < SLOTS && !canAfford(turtle, moves); slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             turtle.select(slot);
             if (isFuel(turtle)) turtle.refuel();
@@ -81,18 +81,18 @@ export function refuelFor(turtle: TurtleModule, moves: number): boolean {
     return canAfford(turtle, moves);
 }
 
-/** The first empty slot, or 0 if every slot holds something. */
+/** The first empty slot, or -1 if every slot holds something. */
 export function emptySlot(turtle: TurtleModule): number {
-    for (let slot = 1; slot <= SLOTS; slot++) if (turtle.getItemCount(slot) === 0) return slot;
-    return 0;
+    for (let slot = 0; slot < SLOTS; slot++) if (turtle.getItemCount(slot) === 0) return slot;
+    return -1;
 }
 
-/** The first slot holding `name` (a block / item id), or 0. */
+/** The first slot holding `name` (a block / item id), or -1. */
 export function findItem(turtle: TurtleModule, name: string): number {
-    for (let slot = 1; slot <= SLOTS; slot++) {
+    for (let slot = 0; slot < SLOTS; slot++) {
         if (turtle.getItemCount(slot) > 0 && turtle.getItemDetail(slot)?.name === name) return slot;
     }
-    return 0;
+    return -1;
 }
 
 type Direction = 'forward' | 'up' | 'down';

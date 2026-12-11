@@ -433,15 +433,15 @@ export class Miner {
     private handleFluid(dir: Dir, block: BlockDetail): boolean {
         if (this.detect(dir)) return true; // A block with a level that is not a fluid (a composter …).
         if (block.name === LAVA && block.state.level === 0 && this.collectLava(dir)) return false;
-        let slot = this.state.sealItem === null ? 0 : findItem(this.turtle, this.state.sealItem);
-        if (slot === 0) return false;
+        let slot = this.state.sealItem === null ? -1 : findItem(this.turtle, this.state.sealItem);
+        if (slot === -1) return false;
         return this.withSlot(slot, () => this.attempt(() => this.place(dir)));
     }
 
     private collectLava(dir: Dir): boolean {
         let turtle = this.turtle;
         let slot = findItem(turtle, BUCKET);
-        if (slot === 0 || !turtle.isEnergyNeeded()) return false;
+        if (slot === -1 || !turtle.isEnergyNeeded()) return false;
         if (turtle.getEnergyCapacity() - turtle.getEnergy() < LAVA_MOVES * turtle.getEnergyPerMovement()) return false;
         return this.withSlot(slot, () => {
             if (!this.attempt(() => this.place(dir)) || turtle.getItemDetail(slot)?.name !== LAVA_BUCKET) return false;
@@ -454,7 +454,7 @@ export class Miner {
 
     private emptySlots(): number {
         let empty = 0;
-        for (let slot = 1; slot <= SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) empty++;
+        for (let slot = 0; slot < SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) empty++;
         return empty;
     }
 
@@ -482,15 +482,15 @@ export class Miner {
     /** Throw junk away, keeping one stack of sealing material. */
     private tidy(): void {
         let turtle = this.turtle;
-        let keep = 0;
-        for (let slot = 1; slot <= SLOTS; slot++) {
+        let keep = -1;
+        for (let slot = 0; slot < SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0) continue;
             let name = turtle.getItemDetail(slot)!.name;
             let kind = this.kind(slot, name);
             if (!kind.junk) continue;
             if (this.state.sealItem === null && kind.seal) this.state.sealItem = name;
             if (name === this.state.sealItem) {
-                if (keep === 0) {
+                if (keep === -1) {
                     keep = slot;
                     continue;
                 }
@@ -524,8 +524,8 @@ export class Miner {
         let next = entrance(this.pattern, state.tunnel);
         let reserve = 2 * (routeLength(this.pattern, START, next) + state.options.length) + VEIN_RESERVE;
         refuelFor(turtle, reserve);
-        let sealSlot = state.sealItem === null ? 0 : findItem(turtle, state.sealItem);
-        for (let slot = 1; slot <= SLOTS; slot++) {
+        let sealSlot = state.sealItem === null ? -1 : findItem(turtle, state.sealItem);
+        for (let slot = 0; slot < SLOTS; slot++) {
             if (turtle.getItemCount(slot) === 0 || slot === sealSlot) continue;
             let name = turtle.getItemDetail(slot)!.name;
             if (name === BUCKET || name === LAVA_BUCKET || isShulkerBox(name)) continue;

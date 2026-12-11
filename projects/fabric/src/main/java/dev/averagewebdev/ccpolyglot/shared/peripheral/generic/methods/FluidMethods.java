@@ -9,6 +9,7 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
@@ -56,9 +57,9 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
 
     @Override
     @ScriptFunction(mainThread = true)
-    public Map<Integer, Detail<FluidBasicDetail>> tanks(StorageWrapper fluids) {
+    public Map<@Index Integer, Detail<FluidBasicDetail>> tanks(StorageWrapper fluids) {
         Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
-        var index = 0;
+        var index = -1;
         for (var tank : fluids.container().tanks()) {
             index++;
             if (tank.isEmpty()) continue;
