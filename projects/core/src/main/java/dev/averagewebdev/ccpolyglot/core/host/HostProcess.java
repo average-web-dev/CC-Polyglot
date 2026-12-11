@@ -790,8 +790,16 @@ public final class HostProcess implements ProcessRuntime {
 
     @Override
     public void signal(Signal signal) {
-        queue(new SignalTask(signal));
+        // Sent from outside a slice (another computer's thread, a test), a caught signal needs one, as a continue does:
+        // a process that only waits (no timer) would otherwise not see it until something else asks for a tick.
+        var tick = machine.withLock(() -> {
+            tasks.add(new SignalTask(signal));
+            return hasWork() && !machine.gateOpen() && !machine.isClosed();
+        });
+        machine.signalAll();
+        if (tick) machine.requestTick();
     }
+
 
     @Override
     public void interrupt() {
