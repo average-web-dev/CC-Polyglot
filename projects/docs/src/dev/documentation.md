@@ -123,6 +123,12 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that
   another block imports a file name (` ```js file=lib/banner.js `).
+- `checkParity` (`scripts/check-parity.mjs`, Q31 of 20.L): Lua has JavaScript's modules and members, member by
+  member, the data shapes and objects by name across modules. Lua's side comes from its LuaLS stubs
+  (`scripts/extract-lua.mjs` → `build/lua/lua.json`: the checked-in stubs of the natives and the hand-written ones in
+  `projects/core/src/lua/types/`). Mapping: Lua's `x/async` is the async form of `x`, `C.new` is the class `C`, a
+  property is a field. Differences need an entry with its reason in `parity-exceptions.json` (a module, a member
+  `<module>#<member>`, a type `types#<Type>[.<member>]`); the list may only shrink, a stale entry fails.
 - The build itself fails on a link to a page that does not exist.
 
 ## Publishing

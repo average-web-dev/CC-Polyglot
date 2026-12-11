@@ -114,6 +114,48 @@ val checkApiDocs by tasks.registering(NpxExecToDir::class) {
     )
 }
 
+// Lua's side of the API (Q31 of 20.L), for the parity check: the checked-in stubs of the native modules (kept current
+// by :common:checkLuaTypes) and the hand-written ones of the ROM. Not in build/api yet, so the reference stays JS-only
+// until it gets Lua blocks.
+val extractLua by tasks.registering(NpxExecToDir::class) {
+    group = JavaBasePlugin.DOCUMENTATION_GROUP
+    description = "Extract the modules and members of the Lua API from its LuaLS stubs."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    mustRunAfter(":common:updateLuaTypes")
+    val nativeStubs = rootProject.file("projects/common/src/test/types/lua")
+    val romStubs = rootProject.file("projects/core/src/lua/types")
+    inputs.dir(nativeStubs).withPropertyName("nativeStubs")
+    inputs.dir(romStubs).withPropertyName("romStubs")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    output = layout.buildDirectory.dir("lua")
+
+    workingDir = projectDir
+    args = listOf("node", file("scripts/extract-lua.mjs").absolutePath, output.get().file("lua.json").asFile.absolutePath,
+        nativeStubs.absolutePath, romStubs.absolutePath)
+}
+
+val checkParity by tasks.registering(NpxExecToDir::class) {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Check that Lua has the modules and members of JavaScript, but for the listed exceptions."
+
+    setDependsOn(listOf(":core:npmInstall"))
+    inputs.files(extractApi).withPropertyName("api")
+    inputs.files(extractLua).withPropertyName("lua")
+    val exceptions = file("parity-exceptions.json")
+    inputs.file(exceptions).withPropertyName("exceptions")
+    inputs.files(fileTree("scripts")).withPropertyName("scripts")
+    output = layout.buildDirectory.dir("checkParity")
+
+    workingDir = projectDir
+    args = listOf(
+        "node", file("scripts/check-parity.mjs").absolutePath,
+        layout.buildDirectory.file("api/ts.json").get().asFile.absolutePath,
+        layout.buildDirectory.file("lua/lua.json").get().asFile.absolutePath,
+        exceptions.absolutePath,
+    )
+}
+
 tasks.assemble { dependsOn(buildDocs) }
 tasks.check { dependsOn(buildDocs, checkDocs, checkApiDocs) }
 // CI runs `test`, not `check`.
