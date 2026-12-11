@@ -201,6 +201,16 @@ public final class TerminalHarness implements AutoCloseable {
         input.keyUp(key);
     }
 
+    /** Press a key and keep it held, until {@link #release}. */
+    public void press(int key) {
+        input.keyDown(key, false);
+    }
+
+    /** Release a key held by {@link #press}. */
+    public void release(int key) {
+        input.keyUp(key);
+    }
+
     /** Press a key while Ctrl is held. */
     public void ctrl(int key) {
         input.keyDown(GlfwKeys.KEY_LEFT_CONTROL, false);

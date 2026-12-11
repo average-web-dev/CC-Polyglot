@@ -918,6 +918,9 @@ normal program in our OS. It works like DOSBox: the whole CraftOS world runs in 
 This does not change the rule in AGENTS.md that the *core runtime* is not compatible with the Lua API. CraftOS is a
 guest environment beside it.
 
+**Changed on 2026-12-11 (user):** Lua is a language of our OS too, with the same modules and methods as JS (20.L,
+before 20.3). A `.lua` runs in our Lua; CraftOS is only compatibility for old CC code, as a program or boot target.
+
 **Usage.**
 - `craftos` starts an interactive CraftOS shell on the current TTY.
 - `craftos -s <script> [args…]` runs the script in the CraftOS environment.
@@ -1028,6 +1031,146 @@ Decided (2026-12-11, recommendations taken):
   `autorun/.ignoreme` as CCPL (Daniel Ratcliffe), `motd.txt` and the modules' `.ignoreme` as MPL (as upstream).
   Checked by hand (no `reuse` tool here): every file has a header or an annotation.
 
+### 20.L — Our Lua: the same modules and methods as JS (L1–L6, before 20.3)
+Decided by the user on 2026-12-11. A `.lua` runs in our Lua, with or without a shebang. Our Lua gets the same module
+and method tree as JS, as far as Lua can express it (there are no promises). CraftOS is only compatibility for old
+CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8), like Wine on Linux. The plan is
+`p20-lua-stdlib-plan.md` of the coordinating session; its design questions Q19–Q31 were answered as below.
+
+**Decisions.**
+- **Q19, one OS:** one OS (JS: init, bash, services), two languages for programs. A Lua program sees the same system
+  through Lua libraries. The ROM programs stay JS; a Lua program runs them through `child_process`.
+- **Q20, globals:**
+  - Lua's standard library plays the part of JS's built-ins:
+    - `print`, `io.write`, `io.read`, `io.lines` and `io.stderr` over the process's streams;
+    - `os.time`, `os.date`, `os.clock`, `os.exit`, `os.getenv` (from `process.env`);
+    - no `io.open` (files go through `fs`, as in JS);
+    - `debug` only with `traceback` and `getinfo`.
+  - Plus the JS globals `process`, `console`, `require` and the timers.
+  - Gone from our Lua, kept only in CraftOS: `printError`, `os.pullEvent*`, `queueEvent`, `startTimer`,
+    `cancelTimer`, `sleep`, `getpid`, `parallel` and the CC event model (`listenAll`).
+- **Q21, how the libraries come over (a mix):**
+  - Native modules as they are. A `LuaBackend` in the doclet generates their Lua stubs.
+  - Thin public modules by hand in Lua.
+  - Language-neutral logic of more than ~300 lines moves to Java, case by case, with TS becoming a wrapper and its
+    tests green: `internal/keys`, `storage`, the validation of `config`, `snbt`, later the `readline` editor.
+  - Parts bound to the language are written as idiomatic Lua: `events`, `timers`, `process`, `console`,
+    `child_process`, `tty` / streams, `term`, `readline`, `dgram`, `service`, and a subset of `util`.
+  - Rejected: TypeScriptToLua, and a bridge process to the JS libraries.
+- **Q22, async without promises (after Neovim's `vim.async`, the user's direction):**
+  - Every entry point (the main chunk, a listener, a timer callback) runs as a top-level task of `async` (Q23), so
+    `await` works everywhere, as a top-level `await` in JS.
+  - `xSync` blocks the process as in JS (the host parks it). It does not yield a coroutine: otherwise there would be
+    two kinds of yield (the task scheduler's and the host's).
+  - `x(…, callback)` keeps Node's error-first callback form, which `async.await(argc, fn, …)` makes awaitable.
+  - The `/async` modules (Q24) are ready-made wrappers: `require('fs/async').readFile(p)` is
+    `async.await(2, fs.readFile, p)` with the error thrown; `timers/async.setTimeout` sleeps.
+  - The event loop is `HostProcess`, which is libuv-like already (the mapping is in `runtime.md`). There is no public
+    `uv` module. Timers and handles with ref / unref, callback operations, events and pipes with back-pressure
+    cover what a program needs; raw fds, sockets and threads do not exist in the sandbox. The Lua ROM uses
+    `internal/loop` (`schedule`, `handle`), as JS does.
+- **Q24, names:**
+  - camelCase and module names as in JS.
+  - **The `/promises` modules are called `/async` in Lua** (`fs/async`, `timers/async`, …; the user's change to the
+    recommendation). Same functions; each returns its value and yields its coroutine instead of a promise.
+  - The parity check maps `x/promises` → `x/async`.
+  - Checked: no conflict with the module `async`, a top-level name of its own. Lua registers no `/promises`
+    natives; the `/async` modules are ROM modules.
+- **Q23, the module `async` (after `vim.async`, names in camelCase, a mapping table in the docs):**
+  - Functions: `run([name,] fn, …)` → a task (inside a task, a child), `await(task | fn | argc, fn, …)`, `pawait`,
+    `wrap(argc, fn)`, `sleep(ms)`, `timeout(ms, task)`, `iter(tasks)`, `semaphore(n)`, `checkpoint()`,
+    `isClosing()`.
+  - Task methods: `onComplete`, `detach`, `close`, `completed`, `status`, `traceback`, `raiseOnError`, `name`.
+  - Structured concurrency: a child starts at its parent's next checkpoint, the parent ends after its children, an
+    unhandled failure of a child fails the parent and closes the other children. Cancelling (`close`) is cooperative,
+    at checkpoints; the operation the task waits for is closed first.
+  - No `Task:wait` / `pwait`: they would have to pump the loop from inside a task, which `HostProcess` does not do,
+    and every entry point is a task already.
+  - JS keeps its `async` (`run(generatorFn)`, tslib's `__awaiter`), which does not get this API for now: JS has
+    `async` / `await`, `Promise.all` / `race` and `AbortSignal`. The parity check lists `async` as language-specific.
+- **Q25, everything from 1 in Lua (against the recommendation):** positions and indices start at 1 in Lua, not only
+  lists. Docs and the parity check apply the rule "positions +1". APIs that carry positions or indices:
+
+  | API | JS today | Lua |
+  |---|---|---|
+  | `Term`: `getCursorPos` / `setCursorPos` (`CursorPosition`) | 0-based | +1 |
+  | `tty`: `cursorTo(x, y)`, `cursorColumn()`, `setScrollRegion(top, bottom)` | 0-based | +1 |
+  | `tty`: stdin `'mouse'` (`x`, `y`, also in pixels), `decodeInput` | 0-based | +1 |
+  | `readline`: `rl.cursor` (in `line`), `rl.getCursorPos()`, `cursorTo(stream, x, y)` | 0-based | +1 |
+  | `image`: `drawPixel` / `drawLine` / `drawBox` / `drawFilledBox` / `drawImage` positions | 0-based | +1 |
+  | `canvas`: `setPixel` / `getPixel`, `getPixels` / `putPixels`, `rect`, `circle`, `floodFill`, `text`, `drawImage`, mouse events | 0-based | +1 |
+  | `FramebufferHandle`: `setPixels` / `getPixels` / `fill` (`x`, `y`) | 0-based | +1 |
+  | `monitor_touch`: `pixelX` / `pixelY` | 0-based | +1 |
+  | `monitor_touch`: `x` / `y` (cells) | 1-based already | unchanged |
+  | `fs`: `ReadHandle.seek` offset and result, read / write positions and offsets of handles | 0-based | +1 |
+  | `screen`: `getConsole(index)`, `show(index)`, `getVisible()` | 0-based | +1 |
+  | `snbt`: `SnbtSyntaxError.position`; string offsets in `util` and `readline` (character positions in a string) | 0-based | +1 |
+  | turtle and inventory slots (`select`, `getItemDetail`, `list()` keys, `pushItems` / `pullItems`), tanks | 1-based already | unchanged |
+  | lists and arrays (`process.argv`, `readdir`, …) | 0-based arrays | Lua sequences from 1 |
+
+  Not positions, so the same number in both languages:
+  - values that are identifiers: palette / colour indices 0–15 (`ColorIndex`, named constants), signal numbers,
+    file descriptors 0–2, pids, timer ids, computer and device ids, ports, exit codes;
+  - sizes, counts and relative moves (`moveCursor(dx, dy)`, `width`, `columns`);
+  - world coordinates and angles (`gps`, `BlockPosition`, `geometry`, `getFacing`).
+
+  Where the shift happens:
+  - **Native parameters and results** carry a marker that `LuaBridge` shifts at the boundary and the backends
+    document: an annotation `@Position` on the parameter or record component, like `@Range`.
+  - **ROM libraries** shift in their own Lua code.
+  - The parity check reads the marker: a JSDoc `@position` in the `.d.ts` and the LuaLS stubs.
+- **Q26, errors:**
+  - Always thrown, never `nil, msg` (that stays in CraftOS).
+  - Error objects as in Q12: `code`, `name`, `message`, fields, and a `traceback`.
+  - The ROM's errors have the same codes and messages as in JS. `tostring` gives `name: message`.
+- **Q27, objects:**
+  - `:` for methods, `.` for modules.
+  - Classes as tables with `.new` (`Term.new(stream)`); JS properties are fields.
+  - Native handles take `:` (the bridge drops `self`) and still `.`.
+  - Bytes and text are both Lua strings; an `encoding` decodes as in JS (invalid bytes → U+FFFD).
+  - Web globals are not in L1–L5; L6 decides between a Lua `fetch` and an `http` module.
+- **Q28, where the libraries live:**
+  - `/rom/lib/<name>.lua` beside the `.js`; sources in `projects/core/src/lua/rom/lib/`, copied as `/rom/craftos` is.
+  - Lua's `require` looks for `.lua` (and `init.lua`) on `require.paths`. Names and the path list are shared with JS.
+- **Q29, programs:**
+  - As in JS: a chunk returns a table with `main(args, cwd)` and `command`, or has top-level code.
+  - `util.defineCommand` in Lua, with the same definitions and parser.
+  - Completion and `man` for Lua programs outside the ROM complete files only, until `lua --describe <program>`
+    gives bash the definition.
+- **Q30, order:** L1–L6 before CraftOS 20.3–20.8. 20.3's work so far is kept as a patch of the coordinating
+  session's notes (`p20-3-wip.patch`; CraftOS uses the natives directly, so it stays valid).
+- **Q31, parity:**
+  - LuaLS stubs (`---@meta`) are the Lua API's source: generated for natives (`LuaBackend`, checked in like the TS
+    types: `:common:checkLuaTypes` / `updateLuaTypes`), hand-written for the ROM (`src/lua/types/`).
+  - `projects/docs/scripts/extract-lua.mjs` → `build/api/lua.json`.
+  - `check-parity.mjs` compares it with `ts.json` member by member. Mapping rules:
+    - `Promise<T>` → `T`
+    - `x/promises` → `x/async`
+    - `new C` → `C.new`
+    - a property → a field
+    - `@position` → +1
+  - Exceptions go in a list with reasons that may only shrink.
+  - `checkApiDocs` per language, with Lua blocks from `lang/lua/`.
+  - Library tests are twins: `src/test/lua/stdio/<module>.lua` beside the `.ts`, with the runner per language.
+  - New runtime cases go into the conformance suite.
+
+**Stages.**
+- [ ] **L1, runtime:**
+  - `LuaGuest` runs listeners and timer callbacks in coroutines, with keep-alive and the end without ref'd work.
+  - The CC style leaves `runtime.lua`.
+  - `require` finds `/rom/lib/*.lua`.
+  - Error objects with `traceback`; `:` for handles; the `@Position` marker and its shift in `LuaBridge`.
+  - The `LuaBackend` and the parity check, with an exception list that names every module at first.
+  - `async` after `vim.async` (Q23), with every entry point as a top-level task.
+  - Conformance cases: a listener in its own task, an end without ref'd work.
+- [ ] **L2, core:** `process`, `console`, `events`, `timers` (+`/async`), `fs` (+`/async`), `path`, `system`,
+  `os`, `env`, `util` (subset).
+- [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
+- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
+- [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
+  the validation of `config` move to Java.
+- [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
+
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.
 - [ ] `os`: id, label, timers, `epoch` / `time` / `day`.
@@ -1055,9 +1198,11 @@ Decided (2026-12-11, recommendations taken):
 - [ ] Monitors through `monitor.getTty()` and `setTextScale`.
 
 ### 20.6 — Input events from the TTY
-- [ ] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` / `mouse_*` / `term_resize` /
-  `monitor_touch` from the TTY's input.
-- [ ] Ctrl+C (SIGINT) becomes `terminate`.
+- [x] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` from the TTY's input (a fix
+  pulled forward: edit's menu needs Ctrl alone; `StdioCraftOSTest.keys_reach_craftos_programs`). Ctrl+T held for a
+  second terminates, as in CC; Ctrl+R / Ctrl+S held reboot or shut down the computer (the client does that).
+- [ ] `mouse_*` / `term_resize` / `monitor_touch` from the TTY's input.
+- [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network
 - [ ] `rednet` / `gps` in CC's format, over modems.

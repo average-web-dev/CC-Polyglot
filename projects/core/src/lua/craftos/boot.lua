@@ -458,8 +458,9 @@ local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.get
 
 --- End the process, giving the terminal back as it was.
 local raw = false
+local restoreTerminal
 local function finish(code)
-    if raw then pcall(tty.setRaw, false) end
+    if restoreTerminal then restoreTerminal() end
     if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
     exit(code)
 end
@@ -516,15 +517,89 @@ if not bios then
     exit(1)
 end
 
--- ── Input: the terminal's bytes as CC's key and char events (the full keyboard comes with 20.5) ───────────
+-- ── Input: the terminal's keys as CC's key, key_up, char and paste events ─────────────────────────────
+
+-- Once raw, CraftOS asks the terminal for the kitty keyboard protocol (presses, repeats and releases of every key,
+-- the modifier keys too, with the text a key types): CC programs see Ctrl or Alt alone (edit's menu). Pasted text
+-- comes bracketed. Plain bytes (a pipe, typed text without a key) are decoded as a terminal sends them.
+local KITTY_FLAGS = 27 -- disambiguate (1), event types (2), all keys (8), their text (16)
 
 -- GLFW key codes, as CC's keys API has them.
-local KEY = { enter = 257, tab = 258, backspace = 259, insert = 260, delete = 261, right = 262, left = 263, down = 264,
-    up = 265, pageUp = 266, pageDown = 267, home = 268, ["end"] = 269, escape = 256 }
+local KEY = { space = 32, escape = 256, enter = 257, tab = 258, backspace = 259, insert = 260, delete = 261,
+    right = 262, left = 263, down = 264, up = 265, pageUp = 266, pageDown = 267, home = 268, ["end"] = 269,
+    f1 = 290, leftCtrl = 341, rightCtrl = 345, c = 67, t = 84 }
 local CONTROL = { ["\r"] = KEY.enter, ["\n"] = KEY.enter, ["\t"] = KEY.tab, ["\127"] = KEY.backspace, ["\8"] = KEY.backspace }
-local SEQUENCE = { A = KEY.up, B = KEY.down, C = KEY.right, D = KEY.left, H = KEY.home, F = KEY["end"],
-    ["1~"] = KEY.home, ["2~"] = KEY.insert, ["3~"] = KEY.delete, ["4~"] = KEY["end"], ["5~"] = KEY.pageUp,
-    ["6~"] = KEY.pageDown }
+-- The final character (and number) of CSI / SS3 sequences: cursor, editing and function keys.
+local FINAL = { A = KEY.up, B = KEY.down, C = KEY.right, D = KEY.left, H = KEY.home, F = KEY["end"],
+    P = KEY.f1, Q = KEY.f1 + 1, R = KEY.f1 + 2, S = KEY.f1 + 3 }
+local TILDE = { [1] = KEY.home, [2] = KEY.insert, [3] = KEY.delete, [4] = KEY["end"], [5] = KEY.pageUp,
+    [6] = KEY.pageDown, [7] = KEY.home, [8] = KEY["end"], [11] = KEY.f1, [12] = KEY.f1 + 1, [13] = KEY.f1 + 2,
+    [14] = KEY.f1 + 3, [15] = KEY.f1 + 4, [17] = KEY.f1 + 5, [18] = KEY.f1 + 6, [19] = KEY.f1 + 7, [20] = KEY.f1 + 8,
+    [21] = KEY.f1 + 9, [23] = KEY.f1 + 10, [24] = KEY.f1 + 11 }
+-- The kitty protocol's numbers for keys without a character (InputEncoder.kittyCode).
+local KITTY = { [27] = KEY.escape, [13] = KEY.enter, [9] = KEY.tab, [127] = KEY.backspace, [57358] = 280,
+    [57359] = 281, [57360] = 282, [57361] = 283, [57362] = 284, [57363] = 348, [57441] = 340, [57442] = 341,
+    [57443] = 342, [57444] = 343, [57447] = 344, [57448] = 345, [57449] = 346, [57450] = 347 }
+local PRESS, REPEAT, RELEASE = 1, 2, 3
+local MOD_CTRL = 4
+
+--- The GLFW key of a kitty key number.
+local function kittyKey(code)
+    if code >= 97 and code <= 122 then return code - 32 end -- a–z are A–Z
+    if code >= 32 and code <= 96 then return code end -- the other text keys are their ASCII code
+    if code >= 57399 and code <= 57416 then return 320 + code - 57399 end -- the keypad
+    if code >= 57376 and code <= 57388 then return 302 + code - 57376 end -- F13–F25
+    return KITTY[code]
+end
+
+-- Ctrl+T held for a second terminates, as on a CC computer (Ctrl+R / Ctrl+S held reboot or shut down the computer
+-- itself, in the client).
+local terminateTimer
+
+--- A key event with its modifiers and kind (PRESS, REPEAT, RELEASE), and the text it typed, as CC's events.
+local function keyEvent(into, key, mods, kind, text)
+    if key == nil then return end
+    local ctrl = bit32.band(mods - 1, MOD_CTRL) ~= 0
+    if ctrl and key == KEY.c and kind == PRESS then
+        into[#into + 1] = { "terminate" }
+        return
+    end
+    if kind == RELEASE then
+        if terminateTimer and (key == KEY.t or key == KEY.leftCtrl or key == KEY.rightCtrl) then
+            hostCancelTimer(terminateTimer)
+            terminateTimer = nil
+        end
+        into[#into + 1] = { "key_up", key }
+        return
+    end
+    if ctrl and key == KEY.t and kind == PRESS and terminateTimer == nil then terminateTimer = hostStartTimer(1) end
+    into[#into + 1] = { "key", key, kind == REPEAT }
+    if text and text ~= "" then into[#into + 1] = { "char", text } end
+end
+
+--- `CSI params final`: a kitty key report or a cursor / function key.
+local function csiKey(into, params, final)
+    local fields = {}
+    for field in (params .. ";"):gmatch("([^;]*);") do fields[#fields + 1] = field end
+    local modifiers = fields[2] or ""
+    local mods, kind = modifiers:match("^(%d*):?(%d*)$")
+    mods, kind = tonumber(mods) or 1, tonumber(kind) or PRESS
+    if final == "u" then
+        local code = tonumber((fields[1] or ""):match("^%d+"))
+        if code == nil then return end
+        local text
+        if fields[3] then
+            local chars = {}
+            for point in fields[3]:gmatch("%d+") do chars[#chars + 1] = utf8.char(tonumber(point)) end
+            text = table.concat(chars)
+        end
+        keyEvent(into, kittyKey(code), mods, kind, text)
+    elseif final == "~" then
+        keyEvent(into, TILDE[tonumber(fields[1])], mods, kind)
+    else
+        keyEvent(into, FINAL[final], mods, kind)
+    end
+end
 
 --- The events of one piece of input, in `into`.
 local function decode(data, into)
@@ -533,26 +608,35 @@ local function decode(data, into)
         local c = data:sub(i, i)
         local byte = c:byte()
         if c == "\27" then
-            local sequence = data:match("^%[([%d;]*[~A-Za-z])", i + 1) or data:match("^O([A-Za-z])", i + 1)
-            if sequence then
-                local key = SEQUENCE[sequence:gsub("^1;%d+", "")] or SEQUENCE[sequence]
-                if key then into[#into + 1] = { "key", key, false } end
-                i = i + 1 + #sequence + 1
+            local params, final = data:match("^%[([%d;:]*)([~A-Za-z])", i + 1)
+            local ss3 = data:match("^O([A-Za-z])", i + 1)
+            if params == "200" and final == "~" then
+                -- Bracketed paste: CC pastes the first line only.
+                local close = data:find("\27[201~", i, true)
+                local text = data:sub(i + 6, (close or #data + 1) - 1)
+                into[#into + 1] = { "paste", text:match("^[^\r\n]*") }
+                i = close and close + 6 or #data + 1
+            elseif params then
+                csiKey(into, params, final)
+                i = i + 2 + #params + 1
+            elseif ss3 then
+                keyEvent(into, FINAL[ss3], 1, PRESS)
+                i = i + 3
             else
-                into[#into + 1] = { "key", KEY.escape, false }
+                keyEvent(into, KEY.escape, 1, PRESS)
                 i = i + 1
             end
         elseif CONTROL[c] then
-            into[#into + 1] = { "key", CONTROL[c], false }
+            keyEvent(into, CONTROL[c], 1, PRESS)
             i = i + 1
         elseif byte == 3 or byte == 20 then
-            -- Ctrl+C, and CC's own Ctrl+T.
+            -- Ctrl+C, and CC's own Ctrl+T, without the keyboard protocol.
             into[#into + 1] = { "terminate" }
             i = i + 1
         elseif byte < 32 then
             i = i + 1
         else
-            -- One character, all of its UTF-8 bytes.
+            -- One character, all of its UTF-8 bytes; a letter, digit or space also as its key.
             local length = byte >= 0xF0 and 4 or byte >= 0xE0 and 3 or byte >= 0xC0 and 2 or 1
             local char = data:sub(i, i + length - 1)
             local upper = char:upper()
@@ -563,14 +647,21 @@ local function decode(data, into)
     end
 end
 
+--- Raw mode, the keyboard protocol and bracketed paste, on or off; finish() turns them off.
+local function setRaw(on)
+    if on == raw then return end
+    pcall(tty.setRaw, on)
+    raw = on
+    if plain then return end
+    write(on and ESC .. "[>" .. KITTY_FLAGS .. "u" .. ESC .. "[?2004h" or ESC .. "[<u" .. ESC .. "[?2004l")
+end
+restoreTerminal = function() setRaw(false) end
+
 local pending, first = {}, 1
 local function nextEvent(filter)
     -- Keys reach CraftOS once it waits for an event other than a native call's result. Until then the terminal stays
     -- cooked, so Ctrl+C still interrupts a busy script (SIGINT), which raw mode would only hand over as a key.
-    if not raw and filter ~= "cc:settle" and tty and streams.stdin.tty then
-        tty.setRaw(true)
-        raw = true
-    end
+    if not raw and filter ~= "cc:settle" and tty and streams.stdin.tty then setRaw(true) end
     while first > #pending do
         pending, first = {}, 1
         local event = table.pack(hostPull())
@@ -578,6 +669,9 @@ local function nextEvent(filter)
             if event[3] ~= nil then decode(event[3], pending) end
             stdin.acknowledge()
         elseif event[1] == "signal" then
+            pending[1] = { "terminate" }
+        elseif event[1] == "timer" and event[2] == terminateTimer then
+            terminateTimer = nil
             pending[1] = { "terminate" }
         else
             pending[1] = event
@@ -592,13 +686,24 @@ if stdin then stdin.setFlowing(true) end
 -- The bios runs as a coroutine that gets the events it waits for, as on a CC computer.
 local main = coroutine.create(bios)
 local resume = {}
-while true do
-    local result = table.pack(coroutine.resume(main, table.unpack(resume, 1, resume.n or #resume)))
-    if not result[1] then
-        write(ESC .. "[0m\ncraftos: " .. tostring(result[2]) .. "\n")
-        finish(1)
+--- Run the bios until it ends: the process's exit code.
+local function run()
+    while true do
+        local result = table.pack(coroutine.resume(main, table.unpack(resume, 1, resume.n or #resume)))
+        if not result[1] then
+            write(ESC .. "[0m\ncraftos: " .. tostring(result[2]) .. "\n")
+            return 1
+        end
+        if coroutine.status(main) == "dead" then return exitCode end
+        local filter = result[2]
+        repeat resume = nextEvent(filter) until filter == nil or resume[1] == filter or resume[1] == "terminate"
     end
-    if coroutine.status(main) == "dead" then finish(exitCode) end
-    local filter = result[2]
-    repeat resume = nextEvent(filter) until filter == nil or resume[1] == filter or resume[1] == "terminate"
 end
+
+-- A failure of the machine layer itself still gives the terminal back.
+local ok, code = pcall(run)
+if not ok then
+    write(ESC .. "[0m\ncraftos: " .. tostring(code) .. "\n")
+    code = 1
+end
+finish(code)

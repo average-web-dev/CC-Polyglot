@@ -37,6 +37,11 @@ export function main(argv: string[]): void {
     let shell = script === undefined;
     if (shell) process.stdout.write(CSI.alternateScreen(true));
     let result = spawnSync(BOOT, script === undefined ? [] : ['-s', script, ...words]);
+    // CraftOS asks for the keyboard protocol and bracketed paste while it reads keys and undoes that when it ends;
+    // killed, it cannot.
+    if (result.signal && process.stdout.isTTY) {
+        process.stdout.write(CSI.popKeyboardFlags() + CSI.bracketedPaste(false));
+    }
     if (shell) process.stdout.write(CSI.alternateScreen(false) + CSI.reset + CSI.showCursor);
     if (result.error !== undefined) {
         fail('craftos', String(result.error.message));

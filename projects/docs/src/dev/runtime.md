@@ -192,6 +192,26 @@ it to abort the request of a program that was ended. Plain pending promises and 
 If `main()` returned a thenable, its rejection is the program's error (exit code 1). `process.exit()` ends the
 program at once. Daemons that outlive their program are not supported; use services.
 
+## The loop, compared with libuv
+
+A process's loop (`HostProcess`) is language-neutral Java and works like libuv's, which Lua's async model (Phase
+20.L, after Neovim's `vim.async`) relies on as well:
+
+| libuv | `HostProcess` |
+|---|---|
+| the loop lives while ref'd handles and requests exist (`uv_loop_alive`) | the process ends once no task, pending operation, ref'd timer or ref'd handle is left (#46) |
+| `uv_ref` / `uv_unref` | `ref` / `unref` of timers and `internal/loop` handles |
+| timers phase | `Timer` tasks (the tick clock, `MachineTimers`) |
+| pending callbacks / poll (finished I/O) | `Settle` (a finished operation), `Event` (native events, `pipe_data`), `Resume` |
+| check phase (`setImmediate`) | `Immediate` tasks |
+| close callbacks | exit listeners (`runExitListeners`), handles closed when the process ends |
+| prepare / idle | none |
+| a blocking call | `park`: the process waits for its operation |
+
+The difference: one queue in arrival order instead of fixed phases, which programs do not see. There is no public
+`uv`-like module in any language: timers, handles with `ref` / `unref`, callback operations, events and pipes with
+back-pressure are what a program needs, and the sandbox has no raw file descriptors, sockets or threads.
+
 ## Timers (#45)
 
 `setTimeout` & co. are ROM TypeScript (`timers`, `timers/promises`) over `internal/loop`. Delays
@@ -381,9 +401,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     into a pipe or a file only the text and its line breaks are written;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
-  - input: stdin flowing; its bytes become `key` / `char` events, Ctrl+T and Ctrl+C `terminate`, a caught signal
-    too. The TTY turns raw only once CraftOS waits for an event (not a native call's result), so Ctrl+C still sends
-    SIGINT to a busy script. The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
+  - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
+    so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
+    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`, a caught signal too;
+    Ctrl+R / Ctrl+S held reboot or shut down the computer, in the client. Plain bytes (a pipe, typed text) are
+    decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event (not a native call's
+    result), so Ctrl+C still sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back.
+    The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
   - the process's working directory as `shell.dir()` for `-s`;
   - native modules for CC's `require`: `boot.lua` puts them into the registry's `_LOADED`, which `cc.require` copies
     into every program's `package.loaded`, so `require("internal/fs")` works without a change to CC's files.

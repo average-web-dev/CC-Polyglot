@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.core.computer;
 
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -31,7 +32,8 @@ class StdioCraftOSTest {
                 """)
             .addFile("bad.lua", "error(\"boom\")")
             .addFile("echo.lua", "print(\"x\" .. (...))")
-            .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())");
+            .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())")
+            .addFile("wait.lua", "while true do os.pullEvent() end");
     }
 
     private static void waitForPrompt(TerminalHarness h) {
@@ -83,6 +85,53 @@ class StdioCraftOSTest {
             h.enter("exit");
             h.waitForText("status 0");
             waitForPrompt(h);
+        }
+    }
+
+    /**
+     * CraftOS reads keys through the kitty keyboard protocol, so CC programs see a modifier key alone: edit's menu
+     * opens with Ctrl. Ctrl+T held for a second and Ctrl+C terminate.
+     */
+    @Test
+    void keys_reach_craftos_programs() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos; echo status $?");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("edit note.txt");
+            h.waitFor("edit's menu hint", x -> x.screen().contains("Ctrl"));
+            h.type("hi");
+            h.key(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitFor("edit's menu", x -> x.screen().contains("Exit"));
+            h.type("s");
+            h.waitForText("Saved to note.txt");
+            h.key(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitFor("edit's menu", x -> x.screen().contains("Exit"));
+            h.key(GlfwKeys.KEY_RIGHT);
+            h.type("e");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("wait.lua");
+            h.press(GlfwKeys.KEY_LEFT_CONTROL);
+            h.press('T');
+            h.ticks(30);
+            h.release('T');
+            h.release(GlfwKeys.KEY_LEFT_CONTROL);
+            h.waitForText("Terminated");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("wait.lua");
+            h.ticks(2);
+            h.ctrl('C');
+            h.waitFor("a second termination", x -> x.screen().split("Terminated", -1).length == 3);
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+
+            h.enter("exit");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+            h.enter("cat note.txt");
+            h.waitFor("the saved file", x -> x.line(x.cursorY() - 1).equals("hi"));
         }
     }
 }
