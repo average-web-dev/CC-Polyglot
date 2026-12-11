@@ -8,7 +8,9 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.platform.EquippedHandlers;
 import dev.averagewebdev.ccpolyglot.shared.util.CapabilityUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -85,6 +87,7 @@ public final class EnergyMethods extends AbstractEnergyMethods<IEnergyStorage> {
     }
 
     public static @Nullable IEnergyStorage extractHandler(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) return EquippedHandlers.energy(equipment);
         var object = peripheral.getTarget();
         if (object instanceof IEnergyStorage storage) return storage;
 

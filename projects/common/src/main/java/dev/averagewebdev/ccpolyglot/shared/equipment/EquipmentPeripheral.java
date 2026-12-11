@@ -21,6 +21,8 @@ import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,11 +30,12 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * An item equipped on a turtle or pocket computer, as a device whose type is the item's id
- * ({@code minecraft:shulker_box}). It also has the type of its carrier ({@link EquipmentCarrier#deviceType()},
+ * An item equipped on a turtle or pocket computer, as a device that is addressed and behaves like its placed
+ * counterpart: its primary type is that of the placed block ({@link #typeOf(ItemStack)}). It also has the type of its carrier ({@link EquipmentCarrier#deviceType()},
  * {@code turtle_equipment}) and of each thing the item holds, with that type's methods: {@code inventory} (a shulker
  * box), {@code fluid_storage} (a tank), {@code energy_storage} (a battery), plus the carrier's own methods of each
  * (moving between the item and the turtle, pumping and pouring).
@@ -80,7 +83,7 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
         var item = new EquippedItem(carrier, handle);
         String type;
         try {
-            type = BuiltInRegistries.ITEM.getKey(item.reference().get().getItem()).toString();
+            type = typeOf(item.reference().get());
         } catch (ScriptException e) {
             return null;
         }
@@ -116,6 +119,23 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
         for (var extras : carrier.extras(item, capabilities)) supplier.forEachMethod(extras, add);
 
         return new EquipmentPeripheral(item, type, Set.copyOf(types), names, methods);
+    }
+
+    /**
+     * The primary type of an equipped item: the type its placed block's device has (the block entity type, so every
+     * colour of shulker box is a {@code minecraft:shulker_box}), else the item's id.
+     *
+     * @param stack The item.
+     * @return The type.
+     */
+    static String typeOf(ItemStack stack) {
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            var state = blockItem.getBlock().defaultBlockState();
+            for (var type : BuiltInRegistries.BLOCK_ENTITY_TYPE) {
+                if (type.isValid(state)) return Objects.requireNonNull(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type)).toString();
+            }
+        }
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
     private static boolean hasType(@Nullable NamedMethod<PeripheralMethod> info, Set<String> types) {

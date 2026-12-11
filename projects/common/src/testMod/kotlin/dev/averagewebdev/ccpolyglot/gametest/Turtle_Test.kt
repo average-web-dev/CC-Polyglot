@@ -1581,6 +1581,13 @@ class Turtle_Test {
     }
 
     /**
+     * An equipped item is addressed and behaves like its placed counterpart: one program runs the same steps against
+     * the placed shulker box, tank and storage block and against the equipped box, tank and battery.
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Equipment_parity(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
+    /**
      * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`): it is charged from the
      * turtle, charges it back with `refuel --battery` and keeps its charge when it is unequipped and equipped again
      * (`turtle_test.battery_refuel.ts`).

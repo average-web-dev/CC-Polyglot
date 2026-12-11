@@ -8,14 +8,16 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelperImpl;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
-import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.EnergyStorage;
 import team.reborn.energy.api.EnergyStorageUtil;
 
@@ -95,6 +97,10 @@ public final class EnergyMethods extends AbstractEnergyMethods<EnergyStorage> {
     }
 
     public static @Nullable EnergyStorage extractHandler(IPeripheral peripheral) {
+        if (peripheral instanceof EquipmentPeripheral equipment) {
+            var item = PlatformHelperImpl.equippedItem(equipment);
+            return item == null ? null : PlatformHelperImpl.itemEnergyStorage(item);
+        }
         var object = peripheral.getTarget();
         if (object instanceof EnergyStorage storage) return storage;
 
