@@ -17,7 +17,8 @@
 
 import { EventEmitter } from '/rom/lib/internal/emitter';
 import * as tty from '/rom/lib/tty';
-import { decodeInput, InputType, isModifierKey, Key } from '/rom/lib/internal/keys';
+import { InputDecoder, InputType, isModifierKey, Key, SEQUENCE_TIMEOUT_MS } from '/rom/lib/internal/keys';
+import * as timers from '/rom/lib/timers';
 import * as util from '/rom/lib/internal/util/inspect';
 import { callable } from '/rom/lib/internal/callable';
 import events from 'internal/events';
@@ -74,19 +75,33 @@ export function clearScreenDown(stream: Writable | null | undefined, callback?: 
 
 /**
  * Call `onInput` for each key press and each (bracketed) paste in the input of `stream`: a TTY stream (process.stdin)
- * delivers them as 'keydown' / 'paste' events; any other stream is decoded from its 'data'. Releases and modifier keys
- * alone are skipped. Returns the events and listeners to add.
+ * delivers them as 'keydown' / 'paste' events; any other stream is decoded from its 'data', where a key's sequence may
+ * arrive in pieces. Releases and modifier keys alone are skipped. Returns the events and listeners to add.
  */
 function inputListeners(
     stream: ReadableInput, onInput: (input: TtyKeyInput | TtyPasteInput) => void,
 ): [string, (...args: any[]) => void][] {
     let press = (key: TtyKeyInput) => { if (!isModifierKey(key.code)) onInput(key); };
     if (stream instanceof tty.ReadStream) return [['keydown', press], ['paste', onInput]];
-    return [['data', (data: string | Uint8Array) => {
-        let text = typeof data === 'string' ? data : String.fromCharCode.apply(null, Array.prototype.slice.call(data));
-        for (let input of decodeInput(text)) {
+    let decoder = new InputDecoder();
+    let timer: Timeout | undefined;
+    let deliver = (inputs: TtyInput[]) => {
+        for (let input of inputs) {
             if (input.type === InputType.KEY_DOWN) press(input);
             else if (input.type === InputType.PASTE) onInput(input);
+        }
+    };
+    return [['data', (data: string | Uint8Array) => {
+        let text = typeof data === 'string' ? data : String.fromCharCode.apply(null, Array.prototype.slice.call(data));
+        if (timer !== undefined) timers.clearTimeout(timer);
+        timer = undefined;
+        deliver(decoder.feed(text));
+        if (decoder.timesOut) {
+            timer = timers.setTimeout(() => {
+                timer = undefined;
+                deliver(decoder.flush());
+            }, SEQUENCE_TIMEOUT_MS);
+            timer.unref();
         }
     }]];
 }

@@ -31,7 +31,12 @@
 //   fire monitor_touch.
 
 import { TTY, CSI } from '/rom/lib/tty';
-import { decodeFirst, hasSgrMouse, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton } from '/rom/lib/internal/keys';
+import {
+    decodeFirst, hasSgrMouse, incompleteAt, stripMouse, toLegacy, Key, InputType, MouseAction, MouseButton,
+    SEQUENCE_TIMEOUT_TICKS,
+} from '/rom/lib/internal/keys';
+import { PipeReadStream } from '/rom/lib/internal/stream';
+import native from 'internal/system';
 import { Color } from '/rom/lib/color';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { validateInteger, validateNumber, validateString } from '/rom/lib/internal/validators';
@@ -348,6 +353,29 @@ export class Term {
     }
 
     /**
+     * When keys may arrive in pieces (not on a device's TTY, see InputDecoder), wait for the rest of a sequence the
+     * buffered input starts with: a paste until its end, any other one until nothing came for SEQUENCE_TIMEOUT_TICKS.
+     */
+    #completeSequence(): void {
+        let input = this.#input as unknown;
+        if (!(input instanceof PipeReadStream) || !input.mayArriveSplit()) return;
+        let waited = false;
+        for (let kind = incompleteAt(this.#text, 0); kind !== undefined; kind = incompleteAt(this.#text, 0)) {
+            let more = kind === 'paste' ? input.readRawSync() : input.tryReadRawSync();
+            if (more === undefined) return;
+            if (more !== '') {
+                this.#text += more;
+                waited = false;
+            } else if (waited) {
+                return;
+            } else {
+                native.sleep(SEQUENCE_TIMEOUT_TICKS);
+                waited = true;
+            }
+        }
+    }
+
+    /**
      * Drop the mouse reports, key releases and paste brackets from the buffered input, keys as text (for the readers
      * of text).
      */
@@ -366,6 +394,7 @@ export class Term {
         while (this.#text.length === 0) {
             if (!this.#fill()) return undefined;
         }
+        this.#completeSequence();
         let mousePixels = hasSgrMouse(this.#text) && this.#input.isMousePixels();
         let [input, length] = decodeFirst(this.#text, { mousePixels })!;
         this.#text = this.#text.slice(length);

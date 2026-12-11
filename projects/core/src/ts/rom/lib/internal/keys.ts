@@ -11,6 +11,8 @@
 // CSI.pushKeyboardFlags (`CSI code;modifiers:event;text u`: presses, repeats and releases of every key, with its
 // physical key as `code`). Both decode to the same events.
 
+import { MS_PER_TICK } from '/rom/lib/internal/constants';
+
 /**
  * The physical keys (`event.code`, as the browser's KeyboardEvent.code), so code compares against constants, not
  * strings: `if (event.code === Key.ARROW_UP) …`.
@@ -327,6 +329,73 @@ function decodeAt(data: string, i: number, options: DecodeOptions): [TtyInput, n
     if (next === '') return [decodeChar('\x1b', '\x1b', false), i + 1];
     // ESC + character: the character with Alt.
     return [decodeChar(next, '\x1b' + next, true), i + 2];
+}
+
+// ── Input in pieces ──────────────────────────────────────────────────────────────
+
+/**
+ * How long a reader waits for the rest of a sequence that a chunk of input ended in, before it takes what came as it
+ * is (a lone ESC is then the Escape key, as on terminals: vim's ttimeoutlen): one game tick.
+ */
+export const SEQUENCE_TIMEOUT_TICKS = 1;
+export const SEQUENCE_TIMEOUT_MS = SEQUENCE_TIMEOUT_TICKS * MS_PER_TICK;
+
+/**
+ * Whether the input at `data[i]` may be a sequence whose rest has not arrived yet: 'sequence' for an ESC at the end, a
+ * CSI / SS3 sequence or a mouse report without its final character; 'paste' for a bracketed paste without its end.
+ */
+export function incompleteAt(data: string, i: number): 'sequence' | 'paste' | undefined {
+    if (data.charAt(i) !== '\x1b') return undefined;
+    if (i + 1 === data.length) return 'sequence';
+    if (data.startsWith(PASTE_START, i)) return data.includes(PASTE_END, i + PASTE_START.length) ? undefined : 'paste';
+    let next = data.charAt(i + 1);
+    if (next !== '[' && next !== 'O') return undefined;
+    if (next === '[' && data.charAt(i + 2) === 'M') return data.length < i + 6 ? 'sequence' : undefined;
+    let j = i + 2;
+    if (next === '[' && data.charAt(j) === '<') j++;
+    while (j < data.length && /[0-9;:]/.test(data.charAt(j))) j++;
+    return j === data.length ? 'sequence' : undefined;
+}
+
+/**
+ * A decoder for input that may arrive in pieces (a virtual TTY or a pipe that another program writes, unlike a
+ * device's TTY, which gets every key whole): an incomplete sequence at the end of a chunk is held back until the next
+ * chunk completes it. A reader takes it as it is with flush() once nothing came for SEQUENCE_TIMEOUT_MS; a bracketed
+ * paste is held until its end.
+ */
+export class InputDecoder {
+    #pending = '';
+
+    /** The inputs in what was held back followed by `data`; an incomplete sequence at the end is held back. */
+    feed(data: string, options: DecodeOptions = {}): TtyInput[] {
+        let text = this.#pending + data;
+        let out: TtyInput[] = [];
+        let i = 0;
+        while (i < text.length && incompleteAt(text, i) === undefined) {
+            let [input, next] = decodeAt(text, i, options);
+            out.push(input);
+            i = next;
+        }
+        this.#pending = text.slice(i);
+        return out;
+    }
+
+    /** What is held back ('' for nothing). */
+    get pending(): string {
+        return this.#pending;
+    }
+
+    /** Whether what is held back is a sequence to stop waiting for (not a paste, which waits for its end). */
+    get timesOut(): boolean {
+        return this.#pending !== '' && incompleteAt(this.#pending, 0) !== 'paste';
+    }
+
+    /** Take what is held back as it is. */
+    flush(options: DecodeOptions = {}): TtyInput[] {
+        let text = this.#pending;
+        this.#pending = '';
+        return decodeInput(text, options);
+    }
 }
 
 /** Split terminal input into keyboard, mouse and paste events, in order. */
