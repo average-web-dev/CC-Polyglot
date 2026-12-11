@@ -31,7 +31,7 @@ mod's upgrades by putting a file at the same path.
 |---|---|
 | `cc_polyglot:tool` | A tool: see [tools](#tools) |
 | `cc_polyglot:generic_tool` | Any other mod's tool (an item with the `minecraft:tool` component or in `c:tools`), also a `turtle_equipment` device when it holds items, fluids or energy; `item`: the items shown for it |
-| `cc_polyglot:equipment` | Any item that holds items, fluids or energy (shulker boxes, the tank, batteries); `item`: the items shown for it, which count even without such a capability |
+| `cc_polyglot:equipment` | Any item that holds items, fluids or energy (shulker boxes, the tank and multi-tank, batteries); `item`: the items shown for it, which count even without such a capability |
 | `cc_polyglot:hand` | The mechanical hand; `item` |
 | `cc_polyglot:wireless_modem` | `item`, and `advanced` (`true`: an ender modem with unlimited range) |
 | `cc_polyglot:speaker`, `cc_polyglot:compass`, `cc_polyglot:workbench` | `item`: the item that is equipped |

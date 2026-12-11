@@ -37,7 +37,8 @@ renders the model as LuaLS stubs (`---@meta`) into `common/build/types/lua`, che
   with `.`; an object, a peripheral, a record and an enum is `<Name>.lua`, the methods of an object and of a
   peripheral called with `:` (Q27); records are `---@class` with `---@field`s, enums `---@alias`es;
 - `devices.lua`: the class `PeripheralTypeMap`, the counterpart of the hand-written TS one, from the device ids (a
-  peripheral's id, a set of generic methods' id; `turtle_equipment.inventory` & co. compose `TurtleEquipmentDevice`);
+  peripheral's id, a set of generic methods' id; `turtle_equipment.inventory` & co., and further sets as
+  `turtle_equipment.fluid_storage.exchange`, compose `TurtleEquipmentDevice`);
 - `events.lua`: the alias `NativeEvent`, each event with its summary and arguments;
 - Java overloads are definitions of their own (LuaLS takes them as overloads in a `---@meta` file), `@Skippable`
   combinations `---@overload`s, an `Outcome` result two results (the value, then the reason or `nil`).

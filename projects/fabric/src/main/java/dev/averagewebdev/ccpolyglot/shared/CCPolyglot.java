@@ -21,10 +21,12 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMetho
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricConfigFile;
+import dev.averagewebdev.ccpolyglot.shared.platform.FabricMultiTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankBlockStorage;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricTankStorage;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -97,9 +99,14 @@ public class CCPolyglot {
             EnergyStorage.SIDED.registerForBlockEntity(
                 (be, dir) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), dir), turtle.get()
             );
+            // The equipped tanks, gated per tank by the rates set through their turtle_equipment devices.
+            FluidStorage.SIDED.registerForBlockEntity(
+                (be, dir) -> new TurtleFluidStorage((TurtleAccessInternal) be.getAccess(), dir, false), turtle.get()
+            );
         }
 
         FluidStorage.ITEM.registerForItems((stack, context) -> new FabricTankStorage(context), ModRegistry.Items.TANK.get());
+        FluidStorage.ITEM.registerForItems((stack, context) -> new FabricMultiTankStorage(context), ModRegistry.Items.MULTI_TANK.get());
         FluidStorage.SIDED.registerForBlockEntity((tank, side) -> tank.fluidStorage(FabricTankBlockStorage::new), ModRegistry.BlockEntities.TANK.get());
 
         // Register commands

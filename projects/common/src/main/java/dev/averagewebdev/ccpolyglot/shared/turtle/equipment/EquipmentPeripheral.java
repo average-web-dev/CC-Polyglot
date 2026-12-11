@@ -119,6 +119,7 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
         supplier.forEachMethod(item, add);
         if (types.contains(INVENTORY)) supplier.forEachMethod(new EquipmentInventoryExtras(item), add);
         if (types.contains(FLUID_STORAGE)) supplier.forEachMethod(new EquipmentTankExtras(item), add);
+        if (types.contains(FLUID_STORAGE)) supplier.forEachMethod(new EquipmentFluidExchange(item), add);
         if (types.contains(ENERGY_STORAGE)) supplier.forEachMethod(new EquipmentEnergyExtras(item), add);
 
         return new EquipmentPeripheral(item, Set.copyOf(types), names, methods);

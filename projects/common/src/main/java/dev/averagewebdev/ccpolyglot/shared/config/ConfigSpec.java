@@ -82,6 +82,10 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> turtleMaxDischargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultChargeRate;
     public static final ConfigFile.Value<Integer> turtleDefaultDischargeRate;
+    public static final ConfigFile.Value<Integer> turtleMaxFluidFillRate;
+    public static final ConfigFile.Value<Integer> turtleMaxFluidDrainRate;
+    public static final ConfigFile.Value<Integer> turtleDefaultFluidFillRate;
+    public static final ConfigFile.Value<Integer> turtleDefaultFluidDrainRate;
     public static final ConfigFile.Value<Boolean> turtlesCanPush;
     public static final ConfigFile.Value<TurtleToolDurability> turtleToolDurability;
     public static final ConfigFile.Value<Integer> turtleDigSpeed;
@@ -458,6 +462,31 @@ public final class ConfigSpec {
                     rates, so a change applies to turtles placed afterwards.""")
                 .defineInRange("default_discharge_rate", Config.turtleDefaultDischargeRate, 0, Integer.MAX_VALUE);
 
+            turtleMaxFluidFillRate = builder
+                .comment("""
+                    The most fluid (mB/t) a block next to a turtle may put into one of its equipped tanks, capping each
+                    tank's per-side fill rate and each absorbFluid call. The default is a bucket a tick.""")
+                .defineInRange("max_fluid_fill_rate", Config.turtleMaxFluidFillRate, 0, Integer.MAX_VALUE);
+
+            turtleMaxFluidDrainRate = builder
+                .comment("""
+                    The most fluid (mB/t) a block next to a turtle may take out of one of its equipped tanks, capping
+                    each tank's per-side drain rate and each transferFluid call. The default is a bucket a tick.""")
+                .defineInRange("max_fluid_drain_rate", Config.turtleMaxFluidDrainRate, 0, Integer.MAX_VALUE);
+
+            turtleDefaultFluidFillRate = builder
+                .comment("""
+                    The fill rate (mB/t) an equipped tank has on every side of the turtle until a script changes it.
+                    The default (the largest number) takes fluid in as fast as max_fluid_fill_rate allows. A tank
+                    starts with the defaults again whenever it is equipped.""")
+                .defineInRange("default_fluid_fill_rate", Config.turtleDefaultFluidFillRate, 0, Integer.MAX_VALUE);
+
+            turtleDefaultFluidDrainRate = builder
+                .comment("""
+                    The drain rate (mB/t) an equipped tank has on every side of the turtle until a script changes it.
+                    The default 0 lets no neighbour take fluid out.""")
+                .defineInRange("default_fluid_drain_rate", Config.turtleDefaultFluidDrainRate, 0, Integer.MAX_VALUE);
+
             turtlesCanPush = builder
                 .comment("""
                     If set to true, Turtles will push entities out of the way instead of stopping if
@@ -609,6 +638,10 @@ public final class ConfigSpec {
         Config.turtleMaxDischargeRate = turtleMaxDischargeRate.get();
         Config.turtleDefaultChargeRate = turtleDefaultChargeRate.get();
         Config.turtleDefaultDischargeRate = turtleDefaultDischargeRate.get();
+        Config.turtleMaxFluidFillRate = turtleMaxFluidFillRate.get();
+        Config.turtleMaxFluidDrainRate = turtleMaxFluidDrainRate.get();
+        Config.turtleDefaultFluidFillRate = turtleDefaultFluidFillRate.get();
+        Config.turtleDefaultFluidDrainRate = turtleDefaultFluidDrainRate.get();
         Config.turtlesCanPush = turtlesCanPush.get();
         Config.turtleToolDurability = turtleToolDurability.get();
         Config.turtleDigSpeed = turtleDigSpeed.get();

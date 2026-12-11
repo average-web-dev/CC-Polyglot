@@ -93,6 +93,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentEnergyMetho
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentFluidMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.turtle.inventory.TurtleMenu;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents;
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
@@ -332,6 +334,7 @@ public final class ModRegistry {
             () -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), properties()));
 
         public static final RegistryEntry<TankItem> TANK = ofBlock(Blocks.TANK, (block, properties) -> new TankItem(block, properties.stacksTo(1)));
+        public static final RegistryEntry<MultiTankItem> MULTI_TANK = REGISTRY.register("multi_tank", () -> new MultiTankItem(properties().stacksTo(1)));
         public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
     }
 
@@ -458,6 +461,16 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<TankContents>> TANK_CONTENTS = register("tank_contents", b -> b
             .persistent(TankContents.CODEC).networkSynchronized(TankContents.STREAM_CODEC)
+        );
+
+        /**
+         * The fluids in a multi-tank.
+         *
+         * @see MultiTankItem
+         * @see MultiTankContents
+         */
+        public static final RegistryEntry<DataComponentType<MultiTankContents>> MULTI_TANK_CONTENTS = register("multi_tank_contents", b -> b
+            .persistent(MultiTankContents.CODEC).networkSynchronized(MultiTankContents.STREAM_CODEC)
         );
     }
 
@@ -635,6 +648,7 @@ public final class ModRegistry {
 
                 out.accept(Items.SPEAKER.get());
                 out.accept(Items.TANK.get());
+                out.accept(Items.MULTI_TANK.get());
                 out.accept(Items.MECHANICAL_HAND.get());
 
                 out.accept(Items.PRINTER.get());

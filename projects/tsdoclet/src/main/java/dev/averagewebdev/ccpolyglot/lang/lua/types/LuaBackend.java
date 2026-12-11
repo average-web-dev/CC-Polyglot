@@ -319,8 +319,9 @@ public final class LuaBackend {
     /**
      * {@code devices.lua}: the class {@code PeripheralTypeMap}, a field per device type with the class of its methods.
      * A peripheral's type is its id; generic methods ({@code inventory}) are a type of their own, which a device has
-     * besides its own. Extras of a device for one of them ({@code turtle_equipment.inventory}) make a device class of
-     * their own ({@code TurtleEquipmentDevice}) with the generic methods and the extras.
+     * besides its own. Extras of a device for one of them ({@code turtle_equipment.inventory}, or a further set as
+     * {@code turtle_equipment.fluid_storage.exchange}) make a device class of their own ({@code TurtleEquipmentDevice})
+     * with the generic methods and the extras.
      */
     private void renderDevices() {
         var types = new TreeMap<String, String>();
@@ -334,10 +335,10 @@ public final class LuaBackend {
             }
             if (module.kind() == ModuleDef.Kind.PERIPHERAL_METHODS) genericIds.add(module.id());
         }
-        // Extras for a set of generic methods: `<device>.<generic id>`.
+        // Extras for a set of generic methods: `<device>.<generic id>[.<name>]`.
         for (var module : model.modules()) {
             var dot = module.id().indexOf('.');
-            if (!module.functions().isEmpty() && dot > 0 && genericIds.contains(module.id().substring(dot + 1))) {
+            if (!module.functions().isEmpty() && dot > 0 && genericIds.contains(genericOf(module.id(), dot))) {
                 byId.put(module.id(), module.name());
             }
         }
@@ -349,7 +350,7 @@ public final class LuaBackend {
                 continue;
             }
             var parts = composed.computeIfAbsent(id.substring(0, dot), k -> new ArrayList<>());
-            var generic = byId.get(id.substring(dot + 1));
+            var generic = byId.get(genericOf(id, dot));
             if (generic != null && !parts.contains(generic)) parts.add(generic);
             parts.add(entry.getValue());
         }
@@ -367,6 +368,12 @@ public final class LuaBackend {
         out.append("---@class PeripheralTypeMap\n");
         types.forEach((id, name) -> out.append("---@field ").append(id).append(' ').append(name).append('\n'));
         files.put("devices.lua", out.toString());
+    }
+
+    /** {@code turtle_equipment.fluid_storage.exchange} → {@code fluid_storage}. */
+    private static String genericOf(String id, int dot) {
+        var end = id.indexOf('.', dot + 1);
+        return end < 0 ? id.substring(dot + 1) : id.substring(dot + 1, end);
     }
 
     /** {@code turtle_equipment} → {@code TurtleEquipment}. */

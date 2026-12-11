@@ -15,7 +15,7 @@ tools what a player does with them. It runs the same shell and programs as any c
 
 ## Tools and energy
 A turtle has two sides for upgrades: a pickaxe to dig, a sword to fight, a crafting table to craft, a modem to talk to
-other computers, a shulker box, a tank or a battery to carry more. Put the item into the turtle's inventory and run
+other computers, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the turtle's inventory and run
 `equip` (or `equip 3 left` for slot 3 on the left).
 
 Moving costs energy (FE); `energy` shows how much the turtle holds, and a turtle item shows its energy in its
@@ -24,6 +24,10 @@ there, which it equips for a moment and puts back. `refuel all` fills the turtle
 items, batteries and other energy items in the inventory, equipped batteries and lava from equipped tanks (energy
 tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
 turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
+
+An equipped tank is reachable from outside: pipes and pumps fill it through the turtle's sides, and a bucket fills or
+empties it with a right click on the turtle. Which side may fill or drain a tank, and how fast, its device decides
+(`setFillRate`, `setDrainRate`): by default every side may fill it and none may drain it.
 
 By default a turtle holds 400,000 FE and an advanced turtle 2,000,000 FE, and a move costs 20 FE: 20,000 and 100,000
 moves on a full charge. Burning fuel is the emergency generator for the road: a coal gives 8,000 FE (400 moves), a

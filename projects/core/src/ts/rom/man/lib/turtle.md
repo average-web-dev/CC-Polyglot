@@ -38,7 +38,9 @@ The native functions are listed under "Functions" below. What they leave unsaid:
 - `dig()` only breaks blocks; `use()` is the tool's right click (a hoe tills, a shovel makes a path, an axe strips a
   log).
 - An equipped item that holds items, fluids or energy (a shulker box, a tank, a battery) is a `turtle_equipment`
-  device (see `man peripheral`).
+  device (see `man peripheral`). Pipes and pumps next to the turtle reach an equipped tank through its sides, each
+  side at the fill and drain rate the tank's device sets (`setFillRate`, `setDrainRate`; by default every side fills
+  and none drains), and a bucket fills or empties it with a right click on the turtle.
 - `getFacing()` needs a compass or a wireless modem equipped and throws an error with code `ERR_NO_COMPASS`
   otherwise.
 - The module adds the energy helpers `absorbUntil`, `transferUntil`, `chargeToFull` and `drainEmpty`.

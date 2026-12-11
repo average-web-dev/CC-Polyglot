@@ -98,16 +98,19 @@ for (const module of [...allModules].sort()) {
     if (!tsModules.has(module)) differences.push(`\`${module}\` is a module of Lua only`);
     else if (luaMembers === undefined) differences.push(`\`${module}\` has no Lua module`);
     else {
+        // An exception for a class (`util#MIMEType`) also excuses its members (`MIMEType.toString`).
+        const exceptionFor = (member) => [`${module}#${member}`, `${module}#${member.split('.')[0]}`]
+            .find((key) => memberExceptions[key] !== undefined);
         for (const member of [...tsMembers].sort()) {
             if (luaMembers.has(member)) continue;
-            const key = `${module}#${member}`;
-            if (memberExceptions[key] !== undefined) usedMembers.add(key);
+            const key = exceptionFor(member);
+            if (key !== undefined) usedMembers.add(key);
             else differences.push(`\`${module}.${member}\` is missing in Lua`);
         }
         for (const member of [...luaMembers].sort()) {
             if (tsMembers.has(member)) continue;
-            const key = `${module}#${member}`;
-            if (memberExceptions[key] !== undefined) usedMembers.add(key);
+            const key = exceptionFor(member);
+            if (key !== undefined) usedMembers.add(key);
             else differences.push(`\`${module}.${member}\` is in Lua only`);
         }
     }

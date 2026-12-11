@@ -81,6 +81,10 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.TANK.get(), "Fluid Tank");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB)");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".contents", "%s: %s / %s mB");
+        add(ModRegistry.Items.MULTI_TANK.get(), "Multi-Tank");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB of up to %s fluids)");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".fluid", "%s: %s mB");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".total", "%s / %s mB");
         add(TurtleItem.ENERGY_TOOLTIP, "Energy: %s / %s");
         add(ModRegistry.Items.MECHANICAL_HAND.get(), "Mechanical Hand");
         add(ModRegistry.Items.SPEAKER.get(), "Speaker");
@@ -323,6 +327,10 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Maximum discharge rate");
         addConfigEntry(ConfigSpec.turtleDefaultChargeRate, "Default charge rate");
         addConfigEntry(ConfigSpec.turtleDefaultDischargeRate, "Default discharge rate");
+        addConfigEntry(ConfigSpec.turtleMaxFluidFillRate, "Maximum fluid fill rate");
+        addConfigEntry(ConfigSpec.turtleMaxFluidDrainRate, "Maximum fluid drain rate");
+        addConfigEntry(ConfigSpec.turtleDefaultFluidFillRate, "Default fluid fill rate");
+        addConfigEntry(ConfigSpec.turtleDefaultFluidDrainRate, "Default fluid drain rate");
         addConfigEntry(ConfigSpec.turtlesCanPush, "Turtles can push entities");
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");

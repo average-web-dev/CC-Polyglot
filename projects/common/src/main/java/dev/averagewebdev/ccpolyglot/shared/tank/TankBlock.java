@@ -60,7 +60,13 @@ public class TankBlock extends BaseEntityBlock {
             : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
-    private static boolean isFluidContainer(ItemStack stack) {
+    /**
+     * Whether an item holds fluids (a bucket, a tank).
+     *
+     * @param stack The item.
+     * @return Whether it is a fluid container.
+     */
+    public static boolean isFluidContainer(ItemStack stack) {
         if (stack.isEmpty()) return false;
         var item = stack.copyWithCount(1);
         return PlatformHelper.get().getFluidContainer(new PlatformHelper.ItemReference() {

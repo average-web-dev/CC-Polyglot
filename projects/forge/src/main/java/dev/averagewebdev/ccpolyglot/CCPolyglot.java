@@ -29,9 +29,11 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMetho
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeConfigFile;
+import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
+import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -173,6 +175,11 @@ public final class CCPolyglot {
                 Capabilities.EnergyStorage.BLOCK, turtle.get(),
                 (be, side) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), side)
             );
+            // The equipped tanks, gated per tank by the rates set through their turtle_equipment devices.
+            event.registerBlockEntity(
+                Capabilities.FluidHandler.BLOCK, turtle.get(),
+                (be, side) -> new TurtleFluidHandler((TurtleAccessInternal) be.getAccess(), side, false)
+            );
         }
 
         event.registerBlockEntity(
@@ -181,6 +188,7 @@ public final class CCPolyglot {
         );
 
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
+        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModRegistry.BlockEntities.TANK.get(), (tank, side) -> new ForgeTankFluidHandler(tank));
     }
 

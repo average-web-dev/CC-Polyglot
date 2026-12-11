@@ -53,6 +53,12 @@ public final class Config {
     // charging as fast as the cap allows, discharging off.
     public static int turtleDefaultChargeRate = Integer.MAX_VALUE;
     public static int turtleDefaultDischargeRate = 0;
+    // Fluids (mB/t) between an equipped tank and the blocks around the turtle: caps, and the per-side rates a tank
+    // starts with when it is equipped (taking in as fast as the cap allows, giving out nothing).
+    public static int turtleMaxFluidFillRate = 1_000;
+    public static int turtleMaxFluidDrainRate = 1_000;
+    public static int turtleDefaultFluidFillRate = Integer.MAX_VALUE;
+    public static int turtleDefaultFluidDrainRate = 0;
     public static boolean turtlesCanPush = true;
     // Default for tool upgrades whose definition does not set consumeDurability itself.
     public static TurtleToolDurability turtleToolDurability = TurtleToolDurability.WHEN_ENCHANTED;

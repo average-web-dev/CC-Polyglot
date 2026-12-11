@@ -41,6 +41,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
@@ -1381,6 +1382,53 @@ class Turtle_Test {
     }
 
     /**
+     * A multi-tank equipped on a turtle holds water and lava side by side, burns the lava, fills a bucket with its first fluid and keeps
+     * its fluids when it is unequipped (`turtle_test.multi_tank.ts`).
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Multi_tank(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val item = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            assertEquals(listOf(TankContents.of(Fluids.LAVA, 900)), MultiTankContents.get(item).fluids())
+        }
+    }
+
+    /**
+     * A multi-tank is a fluid container with a tank per fluid on both loaders: up to eight fluids, 8000 mB in all.
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Multi_tank_fluid_container(helper: GameTestHelper) = helper.immediate {
+        val tank = object : PlatformHelper.ItemReference {
+            var item = ItemStack(ModRegistry.Items.MULTI_TANK.get())
+            override fun get() = item
+            override fun set(stack: ItemStack) {
+                item = stack
+            }
+        }
+        val fluids = PlatformHelper.get().getFluidContainer(tank)!!
+        assertEquals(8000L, fluids.capacity())
+        assertEquals(1000L, fluids.insert(Fluids.WATER, 1000, false))
+        assertEquals(7000L, fluids.insert(Fluids.LAVA, 9000, false), "Lava up to the room left")
+        assertEquals(0L, fluids.insert(Fluids.WATER, 1, false), "Full")
+        assertEquals(
+            listOf(FluidContainer.Amount(Fluids.WATER, 1000), FluidContainer.Amount(Fluids.LAVA, 7000)),
+            fluids.tanks().filter { !it.isEmpty },
+        )
+
+        assertEquals(FluidContainer.Amount(Fluids.LAVA, 500), fluids.extract(Fluids.LAVA, 500, false))
+        assertEquals(FluidContainer.Amount(Fluids.WATER, 1000), fluids.extract(null, 2000, false), "Any fluid: the first")
+        assertEquals(listOf(TankContents.of(Fluids.LAVA, 6500)), MultiTankContents.get(tank.item).fluids())
+
+        val upgrade = TurtleUpgrades.instance().get(helper.level.registryAccess(), ItemStack(ModRegistry.Items.MULTI_TANK.get()))
+        assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "A multi-tank is turtle equipment")
+    }
+
+    /**
      * A tank equipped on a turtle is a `turtle_equipment` device (a `fluid_storage`) that pumps and pours fluids from and into the world, a
      * cauldron and buckets, burns lava as fuel, and keeps its fluid (the equipped item) when it is unequipped and
      * equipped again (`turtle_test.tank_pump_pour.ts`).
@@ -1476,6 +1524,58 @@ class Turtle_Test {
         thenExecute {
             assertEquals(TankContents.of(Fluids.WATER, 2000), helper.getBlockEntity(BlockPos(1, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
             assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(BlockPos(3, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
+        }
+    }
+
+    /**
+     * Tanks equipped on a turtle are reached from outside (`turtle_test.tank_fluid_exchange.ts` sets the rates): blocks
+     * fill and drain them through the turtle's sides, each tank at its own rate per side, and a bucket fills and empties
+     * them without rates. The rates go back to the defaults when a tank is equipped again.
+     *
+     * @see [#120](https://github.com/average-web-dev/CC-Polyglot/issues/120)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Tank_fluid_exchange(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        fun turtle() = helper.turtleAt(turtlePos) as TurtleAccessInternal
+        fun side(dir: Direction) = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(turtlePos), dir)!!
+        fun water(side: TurtleSide) = TankContents.get(turtle().getUpgradeHandle(side)!!.item).amount()
+
+        thenComputerOk()
+        thenExecute {
+            assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TANK.get()).contents, "The tank in front after absorbing and transferring")
+            assertEquals(700, water(TurtleSide.LEFT))
+
+            assertEquals(250L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "Drained at the left tank's top rate")
+            assertEquals(0L, side(Direction.NORTH).extract(Fluids.WATER, 1000, false).amount(), "The front drains nothing")
+            assertEquals(450, water(TurtleSide.LEFT))
+
+            assertEquals(1000L, side(Direction.NORTH).insert(Fluids.WATER, 5000, false), "Filled at the maximum rate, not into the closed right tank")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(0, water(TurtleSide.RIGHT))
+
+            assertEquals(400L, side(Direction.DOWN).insert(Fluids.WATER, 400, false), "The left tank's bottom is closed")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(400, water(TurtleSide.RIGHT))
+
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            fun useBucket(bucket: ItemStack) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, bucket)
+                val pos = helper.absolutePos(turtlePos)
+                helper.getBlockState(turtlePos).useItemOn(bucket, helper.level, player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))
+            }
+            useBucket(ItemStack(Items.BUCKET))
+            assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
+            assertEquals(450, water(TurtleSide.LEFT))
+            useBucket(ItemStack(Items.WATER_BUCKET))
+            assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
+            assertEquals(1450, water(TurtleSide.LEFT))
+
+            val left = turtle().getUpgradeWithData(TurtleSide.LEFT)
+            turtle().setUpgrade(TurtleSide.LEFT, null)
+            turtle().setUpgrade(TurtleSide.LEFT, left)
+            assertEquals(0, turtle().getFluidDrainRate(TurtleSide.LEFT, ComputerSide.TOP), "The rates are reset when equipped again")
+            assertEquals(0L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "The top drains nothing again")
         }
     }
 
