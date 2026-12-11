@@ -61,5 +61,6 @@ and an error without `error` listeners is still thrown.
 
 ## StaticEventEmitterOptions {#StaticEventEmitterOptions}
 
-<!-- seed -->
-- `signal` (`AbortSignalLike`, optional): Stops waiting (an AbortError) when it aborts.
+How the module's functions that wait for an event wait.
+
+- `signal` (abort signal, optional): stops waiting when it aborts; the wait then fails with an abort error.

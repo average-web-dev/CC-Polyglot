@@ -70,28 +70,32 @@ Stops everything the speakers play, also what an `Audio` streams (which then goe
 
 ## AudioInit {#AudioInit}
 
-<!-- seed -->
-Options of `new Audio(src, options)`.
+How a new audio player plays.
 
-- `speakers` (`string | readonly string[]`, optional): Which speakers play (ids, /dev paths or sides); default: every speaker of the computer.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
 
 ## PlayNoteOptions {#PlayNoteOptions}
 
-<!-- seed -->
-- `pitch` (number, optional): In semitones, 0 to 24 (0, 12 and 24 are F#). Default 12.
-- `volume` (number, optional): 0 to 3, default 1.
-- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.
+How a note is played.
+
+- `pitch` (number, optional): the pitch in semitones, from 0 to 24 (0, 12 and 24 are F♯); 12 if not given.
+- `volume` (number, optional): from 0 to 3; 1 if not given.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
 
 ## PlaySoundOptions {#PlaySoundOptions}
 
-<!-- seed -->
-- `volume` (number, optional): 0 to 3, default 1.
-- `pitch` (number, optional): 0.5 to 2, default 1.
-- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.
+How a sound is played.
+
+- `volume` (number, optional): from 0 to 3; 1 if not given.
+- `pitch` (number, optional): the speed the sound is played at, from 0.5 to 2; 1 if not given.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
 
 ## AudioTargetOptions {#AudioTargetOptions}
 
-<!-- seed -->
-Which speakers a call goes to.
+The speakers an operation goes to.
 
-- `speakers` (`string | readonly string[]`, optional): Speaker ids, /dev paths or sides; default: every speaker of the computer.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.

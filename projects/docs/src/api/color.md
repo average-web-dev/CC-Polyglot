@@ -22,10 +22,9 @@ colours of wool.
 
 ## RgbaChannels {#RgbaChannels}
 
-<!-- seed -->
-Anything with integer `r`, `g` and `b` channels (0–255), and optionally alpha `a` (0–1, default 1).
+A colour as its channels: anything with these fields can be given where a colour is expected.
 
-- `r` (number)
-- `g` (number)
-- `b` (number)
-- `a` (number, optional)
+- `r` (number): red, a whole number from 0 to 255.
+- `g` (number): green, from 0 to 255.
+- `b` (number): blue, from 0 to 255.
+- `a` (number, optional): the opacity, from 0 (transparent) to 1 (opaque); 1 if not given.

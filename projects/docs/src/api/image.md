@@ -59,17 +59,15 @@ Draws a pixel or text image from a top left cell; transparent pixels keep what i
 
 ## TextImageRow {#TextImageRow}
 
-<!-- seed -->
-A row of a text image: text with one text and one background blit digit per character.
+A row of a text image: three strings of the same length, one character per cell.
 
-- `text` (string)
-- `textColor` (string)
-- `backgroundColor` (string)
+- `text` (string): the characters.
+- `textColor` (string): the colour of each character, as a colour digit.
+- `backgroundColor` (string): the background of each character, as a colour digit.
 
 ## CursorPosition {#CursorPosition}
 
-<!-- seed -->
-A cursor position on a page.
+A cursor position.
 
-- `x` (number)
-- `y` (number)
+- `x` (number): the column, counted from 0.
+- `y` (number): the row, counted from 0.

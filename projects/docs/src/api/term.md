@@ -38,8 +38,7 @@ The mouse buttons; the same as `tty`'s.
 
 ## TermSize {#TermSize}
 
-<!-- seed -->
-The size of a Term in characters.
+The size of a terminal.
 
-- `width` (number)
-- `height` (number)
+- `width` (number): its width in characters.
+- `height` (number): its height in lines.

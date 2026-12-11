@@ -52,8 +52,7 @@ How much paper is left.
 
 ## PageSize {#PageSize}
 
-<!-- seed -->
-The size of a page, in characters.
+The size of a page.
 
-- `width` (number)
-- `height` (number)
+- `width` (number): its width in characters.
+- `height` (number): its height in lines.

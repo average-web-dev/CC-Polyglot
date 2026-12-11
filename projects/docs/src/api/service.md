@@ -86,38 +86,45 @@ Stops calling a function that `on` added.
 
 ## ServiceUnit {#ServiceUnit}
 
-<!-- seed -->
-A service unit: `/rom/services/<name>.json` (system units) or `/etc/services/<name>.json` (own units; one with a
-system unit's name overrides its fields).
+A service's unit: what runs and how. A system unit lies in `/rom/services/<name>.json`, an own one in
+`/etc/services/<name>.json`; an own unit with a system unit's name overrides the fields it sets.
 
-- `description` (string, optional): What the service is, for `systemctl status` / `list`.
-- `exec` (`string[] | string`): The program (a path, or a name on PATH) and its arguments; a string is split at spaces.
-- `cwd` (string, optional): The working directory (default '/').
-- `env` (`Record<string, string>`, optional): Environment variables of the service (process.env), over the shared ones.
-- `restart` (`"no" | "on-failure" | "always"`, optional): When it is started again after it ended: 'no' (the default), 'on-failure' (an exit code other than 0, or a signal), 'always'.
-- `restartDelay` (number, optional): Seconds before the first restart (default 1); the delay doubles with each restart in a row, up to 60.
-- `restartLimit` (number, optional): Give up (state 'failed') after this many restarts in a row (default 5); a run of 10 s counts afresh.
-- `after` (list of strings, optional): Units this one starts after (once they are up, if they are starting).
-- `requires` (list of strings, optional): Units this one needs: they are started first, and if they fail, this one does not start.
-- `type` (`"simple" | "notify"`, optional): 'simple' (the default): up once started. 'notify': up once it calls service.ready() (units `after` it wait for that), at most `startTimeout` seconds.
-- `enabled` (boolean, optional): Started at boot (before the first shell).
-- `startTimeout` (number, optional): Seconds a 'notify' unit (or a dependency) may take to become ready (default 5).
-- `stopTimeout` (number, optional): Seconds between SIGTERM and SIGKILL when it is stopped (default 5).
+- `description` (string, optional): what the service is, shown by `systemctl status` and `list`.
+- `exec` (list of strings, or string): the program (a path, or a name on the program path) and its arguments; a
+  string is split at spaces.
+- `cwd` (string, optional): the working directory; `/` if not given.
+- `env` (object of strings, optional): environment variables of the service, over the shared ones.
+- `restart` (string, optional): when the service is started again after it ended: `no` (the default), `on-failure`
+  (an exit code other than 0, or a signal) or `always`.
+- `restartDelay` (number, optional): the seconds before the first restart; 1 if not given. The delay doubles with each
+  restart in a row, up to 60.
+- `restartLimit` (number, optional): how many restarts in a row before giving up (state `failed`); 5 if not given. A
+  run of 10 seconds starts the count afresh.
+- `after` (list of strings, optional): the units this one starts after, once they are up (if they are starting).
+- `requires` (list of strings, optional): the units this one needs: they are started first, and if one fails, this one
+  does not start.
+- `type` (string, optional): `simple` (the default) is up once it started; `notify` is up once it reports that it is
+  ready, within `startTimeout`, and the units after it wait for that.
+- `enabled` (boolean, optional): start it at boot, before the first shell.
+- `startTimeout` (number, optional): the seconds a `notify` unit (or one it needs) may take to become ready; 5 if not
+  given.
+- `stopTimeout` (number, optional): the seconds between `SIGTERM` and `SIGKILL` when it is stopped; 5 if not given.
 
 ## ServiceStatus {#ServiceStatus}
 
-<!-- seed -->
-A snapshot of a service (service.status(), service.list()).
+A service, as `status` and `list` report it at the time of the call.
 
-- `name` (string)
-- `description` (string)
-- `enabled` (boolean)
-- `state` (`ServiceStateName`)
-- `pid` (`number | null`): The pid of its process while it runs, else null.
-- `since` (`number | null`): When its current (or last) run started, in milliseconds since the epoch; null if it never ran.
-- `restarts` (number): Restarts in a row (after failures or exits, by its restart policy).
-- `exitCode` (`number | null`): The exit code of its last run, or null (still running, never ran, or a signal ended it).
-- `signal` (`SignalName | null`): The signal that ended its last run, or null.
-- `path` (string): The unit's file (the /etc one for an override).
-- `source` (`"rom" | "etc"`)
-- `unit` (`Readonly<Required<ServiceUnit>> & { readonly exec: readonly string[] }`): The unit with its defaults filled in.
+- `name` (string): the service's name.
+- `description` (string): what it is, from its unit.
+- `enabled` (boolean): whether it starts at boot.
+- `state` (string): `inactive`, `starting`, `running`, `stopping`, `restarting` or `failed`.
+- `pid` (number, or nothing): the process id while it runs; nothing otherwise.
+- `since` (number, or nothing): when its current (or last) run started, in milliseconds since the epoch; nothing if it
+  never ran.
+- `restarts` (number): its restarts in a row, after it failed or ended, by its restart policy.
+- `exitCode` (number, or nothing): the exit code of its last run; nothing while it runs, if it never ran, or if a
+  signal ended it.
+- `signal` (string, or nothing): the signal that ended its last run, such as `SIGTERM`; nothing otherwise.
+- `path` (string): the unit's file (the one in `/etc` for an override).
+- `source` (string): where the unit comes from: `rom` or `etc`.
+- `unit` (service unit): the unit, with the defaults filled in and `exec` as a list.

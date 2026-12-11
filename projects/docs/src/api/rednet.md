@@ -58,17 +58,19 @@ that hosts it.
 
 ## Message {#Message}
 
-<!-- seed -->
 A received message.
 
-- `sender` (number): The sender's computer id.
-- `message` (`unknown`)
-- `protocol` (`string | undefined`)
-- `distance` (`number | null`): Blocks between the modems; null for another dimension or this computer.
+- `sender` (number): the sender's computer id.
+- `message` (any): what was sent.
+- `protocol` (string, optional): the protocol it was sent with; none if it was sent without one.
+- `distance` (number, or nothing): the distance in blocks between the modems; nothing from another dimension or from
+  this computer.
 
 ## ReceiveOptions {#ReceiveOptions}
 
-<!-- seed -->
-- `protocol` (string, optional): Only messages of this protocol.
-- `from` (number, optional): Only messages of this computer.
-- `timeout` (number, optional): Seconds to wait; the result is null after that. Without it, wait for ever.
+Which message `receive` waits for, and how long.
+
+- `protocol` (string, optional): only messages sent with this protocol.
+- `from` (number, optional): only messages from this computer.
+- `timeout` (number, optional): how long to wait, in seconds; then the result is nothing. Without it, wait until a
+  message arrives.

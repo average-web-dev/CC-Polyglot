@@ -87,19 +87,20 @@ Whether the socket keeps the program alive.
 
 ## SocketOptions {#SocketOptions}
 
-<!-- seed -->
-- `type` (string, optional): Ignored (`'udp4'` by convention).
-- `reuseAddr` (boolean, optional): Several sockets of this computer may bind the same port; each gets the datagrams.
-- `signal` (`AbortSignal`, optional)
+How a new socket works.
+
+- `type` (string, optional): accepted and ignored; `udp4` by convention.
+- `reuseAddr` (boolean, optional): let several sockets of this computer bind the same port; each gets the datagrams.
+- `signal` (abort signal, optional): closes the socket when it aborts.
 
 ## RemoteInfo {#RemoteInfo}
 
-<!-- seed -->
-Where a datagram came from.
+Where a received datagram came from.
 
-- `address` (string): The sender's computer id, as a string.
-- `family` (string): Always `'computer'`.
-- `port` (number)
-- `size` (number): The size of the message: its length for strings and binary data, else of its JSON.
-- `distance` (`number | null`): Blocks between the sender's modem and the receiving one; null for another dimension, a wired modem or this computer.
-- `broadcast` (boolean): Whether it was sent to every computer (`BROADCAST`).
+- `address` (string): the sender's computer id, as a string.
+- `family` (string): always `computer`.
+- `port` (number): the port it was sent from.
+- `size` (number): the size of the message: the length of a string or of binary data, else of its JSON.
+- `distance` (number, or nothing): the distance in blocks between the sending and the receiving modem; nothing from
+  another dimension, through a wired modem or from this computer.
+- `broadcast` (boolean): whether it was sent to every computer.

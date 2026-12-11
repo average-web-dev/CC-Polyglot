@@ -372,32 +372,34 @@ nothing for an empty slot. The detailed description holds much more and takes lo
 
 ## DirectionVector {#DirectionVector}
 
-<!-- seed -->
-A direction in the world as a vector, as geometry's Vector has it: east is +x, up +y, south +z (north is -z).
+A direction in the world, as a vector of length 1: east is +x, up +y, south +z (north is z = -1).
 
-- `x` (number)
-- `y` (number)
-- `z` (number)
+- `x` (number): along west to east.
+- `y` (number): along down to up.
+- `z` (number): along north to south.
 
 ## DigOptions {#DigOptions}
 
-<!-- seed -->
-Options for dig, digUp and digDown.
+How `dig` digs.
 
-- `force` (boolean, optional)
+- `force` (boolean, optional): with a mechanical hand, break whatever a player could break by hand, even with an item
+  that does not harvest the block (its drops are then lost, as for a player). Without a hand, a forced dig fails.
 
 ## UseOptions {#UseOptions}
 
-<!-- seed -->
-Options for use, useUp and useDown.
+How `use` uses the item in a mechanical hand; the options change nothing for other tools.
 
-- `sneak` (boolean, optional)
-- `ticks` (number, optional)
+- `sneak` (boolean, optional): click while sneaking: the block's own interaction is skipped, so the item is used on it
+  instead (a block is placed against a chest rather than opening it).
+- `ticks` (number, optional): how long to hold the item in use, from 1 to 200 ticks. If not given, as long as the item
+  needs: a brush brushes until the block is done, a shield, spyglass or goat horn is held for 1 tick, anything else
+  for its use time. The call returns when the turtle lets go.
 
 ## PlaceOptions {#PlaceOptions}
 
-<!-- seed -->
-Options for place, placeUp and placeDown.
+How `place` places.
 
-- `text` (string, optional)
-- `look` (`DirectionVector`, optional)
+- `text` (string, optional): when placing a sign, its text.
+- `look` (direction, optional): place as if the turtle looked this way, as a player looking in that direction: any
+  vector but the zero vector (north-east is x = 1, z = -1). The block decides what that means: a furnace faces back at
+  the turtle, stairs face away, a standing sign turns in 16 steps. Where the turtle looks if not given.

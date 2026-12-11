@@ -30,12 +30,15 @@ The promise flavour, `dns/promises`.
 
 ## LookupOptions {#LookupOptions}
 
-<!-- seed -->
-- `all` (boolean, optional): Return every answer (waits for the whole timeout) as an array.
-- `timeout` (number, optional): Seconds to wait for the network (default `net.timeout`, 1).
+How `lookup` asks.
+
+- `all` (boolean, optional): give every answer, as a list, waiting for the whole timeout, instead of the first.
+- `timeout` (number, optional): how long to wait for the network, in seconds; the `net.timeout` setting (1) if not
+  given.
 
 ## LookupAddress {#LookupAddress}
 
-<!-- seed -->
-- `address` (string): The computer's id, as a string.
-- `family` (`0`): Always 0: there are no IP families.
+An answer of `lookup`.
+
+- `address` (string): the computer's id, as a string.
+- `family` (number): always 0, as there are no address families.

@@ -68,18 +68,16 @@ matches. Fails when the selector cannot be read.
 
 ## CommandOutput {#CommandOutput}
 
-<!-- seed -->
-What a command printed, when it succeeded.
+What a command that succeeded printed.
 
-- `stdout` (string)
-- `stderr` (string)
-- `affected` (number)
+- `stdout` (string): its output.
+- `stderr` (string): its error output.
+- `affected` (number): how many objects it affected; what counts depends on the command.
 
 ## BlockPosition {#BlockPosition}
 
-<!-- seed -->
-A block position in the world.
+A block's position in the world.
 
-- `x` (number)
-- `y` (number)
-- `z` (number)
+- `x` (number): the position from west to east.
+- `y` (number): the height.
+- `z` (number): the position from north to south.

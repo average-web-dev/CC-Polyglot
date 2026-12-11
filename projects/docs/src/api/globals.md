@@ -328,83 +328,95 @@ The reason the other side gave, or empty.
 
 ## AddEventListenerOptions {#AddEventListenerOptions}
 
-<!-- seed -->
-- `capture` (boolean, optional)
-- `once` (boolean, optional): Remove the listener after its first call.
-- `passive` (boolean, optional)
-- `signal` (`AbortSignal`, optional): Remove the listener when this signal aborts.
+How `addEventListener` adds a listener.
+
+- `capture` (boolean, optional): accepted for compatibility; events here have no capture phase.
+- `once` (boolean, optional): remove the listener after its first call.
+- `passive` (boolean, optional): accepted for compatibility.
+- `signal` (abort signal, optional): remove the listener when the signal aborts.
 
 ## TextDecoderOptions {#TextDecoderOptions}
 
-<!-- seed -->
-- `fatal` (boolean, optional): Throw a `TypeError` (code `ERR_ENCODING_INVALID_ENCODED_DATA`) on invalid data instead of inserting U+FFFD.
-- `ignoreBOM` (boolean, optional): Keep a leading byte order mark instead of dropping it.
+How a `TextDecoder` decodes.
+
+- `fatal` (boolean, optional): fail with `ERR_ENCODING_INVALID_ENCODED_DATA` on invalid data instead of putting the
+  replacement character (U+FFFD) in its place.
+- `ignoreBOM` (boolean, optional): keep a leading byte order mark instead of dropping it.
 
 ## TextDecodeOptions {#TextDecodeOptions}
 
-<!-- seed -->
-- `stream` (boolean, optional): More chunks follow: an incomplete sequence at the end is kept for the next call.
+How one call of `decode` treats its bytes.
+
+- `stream` (boolean, optional): more bytes follow, so an incomplete character at the end is kept for the next call.
 
 ## EventInit {#EventInit}
 
-<!-- seed -->
-- `bubbles` (boolean, optional)
-- `cancelable` (boolean, optional)
-- `composed` (boolean, optional)
+How a new `Event` is made.
+
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
 
 ## CustomEventInit {#CustomEventInit}
 
-<!-- seed -->
-- `detail` (`T`, optional)
-- `bubbles` (boolean, optional)
-- `cancelable` (boolean, optional)
-- `composed` (boolean, optional)
+How a new `CustomEvent` is made.
+
+- `detail` (any, optional): the data the event carries.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
 
 ## StructuredSerializeOptions {#StructuredSerializeOptions}
 
-<!-- seed -->
-- `transfer` (`ArrayBuffer[]`, optional): `ArrayBuffer`s to move instead of copy (the source buffer is detached).
+How `structuredClone` copies.
+
+- `transfer` (list of buffers, optional): buffers to move into the copy instead of copying them; the originals are
+  detached and empty afterwards.
 
 ## RequestInit {#RequestInit}
 
-<!-- seed -->
-- `method` (string, optional)
-- `headers` (`HeadersInit`, optional)
-- `body` (`BodyInit | null`, optional)
-- `redirect` (`RequestRedirect`, optional): `"follow"` (default), `"manual"` (the 3xx response is returned) or `"error"` (a redirect rejects).
-- `signal` (`AbortSignal | null`, optional): Abort the request: the promise rejects with the signal's reason.
+How `fetch` (or a new `Request`) asks.
+
+- `method` (string, optional): the HTTP method; `GET` if not given.
+- `headers` (headers, optional): the request's headers, as `Headers` or an object or list of name and value.
+- `body` (body, optional): what is sent: text, binary data, `URLSearchParams` or nothing.
+- `redirect` (string, optional): what a redirect does: `follow` (the default) follows it, `manual` gives the
+  redirecting response, `error` fails.
+- `signal` (abort signal, optional): aborts the request; it then fails with the signal's reason.
 
 ## ResponseInit {#ResponseInit}
 
-<!-- seed -->
-- `status` (number, optional)
-- `statusText` (string, optional)
-- `headers` (`HeadersInit`, optional)
+How a new `Response` is made.
+
+- `status` (number, optional): the status code; 200 if not given.
+- `statusText` (string, optional): the status message.
+- `headers` (headers, optional): the response's headers.
 
 ## MessageEventInit {#MessageEventInit}
 
-<!-- seed -->
-- `data` (`T`, optional)
-- `origin` (string, optional)
-- `lastEventId` (string, optional)
-- `bubbles` (boolean, optional)
-- `cancelable` (boolean, optional)
-- `composed` (boolean, optional)
+How a new `MessageEvent` is made.
+
+- `data` (any, optional): the message.
+- `origin` (string, optional): where the message came from.
+- `lastEventId` (string, optional): the id of the last event, for event streams.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
 
 ## CloseEventInit {#CloseEventInit}
 
-<!-- seed -->
-- `wasClean` (boolean, optional)
-- `code` (number, optional)
-- `reason` (string, optional)
-- `bubbles` (boolean, optional)
-- `cancelable` (boolean, optional)
-- `composed` (boolean, optional)
+How a new `CloseEvent` is made.
+
+- `wasClean` (boolean, optional): whether the connection was closed cleanly.
+- `code` (number, optional): the close code.
+- `reason` (string, optional): the reason given for closing.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
 
 ## WebSocketInit {#WebSocketInit}
 
-<!-- seed -->
-Options of the second constructor argument besides a list of subprotocols (as in Node's `WebSocket`).
+How a new `WebSocket` connects, when it is given more than a list of subprotocols (as Node's `WebSocket` allows).
 
-- `protocols` (`string | string[]`, optional)
-- `headers` (`Record<string, string>`, optional): Extra headers of the handshake request.
+- `protocols` (string or list of strings, optional): the subprotocols to offer.
+- `headers` (object of strings, optional): extra headers of the handshake request.

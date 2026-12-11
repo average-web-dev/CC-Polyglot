@@ -224,22 +224,27 @@ and reports usage errors. A program exports it as `command`.
 
 ## InspectOptions {#InspectOptions}
 
-<!-- seed -->
-- `showHidden` (boolean, optional): Include non-enumerable properties (default false).
-- `depth` (`number | null`, optional): How many levels to recurse into (default 2; null or Infinity: all).
-- `colors` (boolean, optional): Colour the output with ANSI codes (inspect.styles, default false; console turns it on for colour TTYs).
-- `customInspect` (boolean, optional): Call `value[util.inspect.custom](depth, options, inspect)` when present (default true).
-- `showProxy` (boolean, optional)
-- `maxArrayLength` (`number | null`, optional): Array / Set / Map elements shown (default 100).
-- `maxStringLength` (`number | null`, optional): Characters of a string shown (default 10000).
-- `breakLength` (number, optional): Line length at which entries are split over several lines (default 80).
-- `compact` (`boolean | number`, optional): false/number: how many inner levels are combined on one line (default 3); true: as few lines as possible.
-- `sorted` (`boolean | ((a: string, b: string) => number)`, optional)
-- `getters` (boolean, optional): Show getter values (default false: `[Getter]`).
+How `inspect` shows a value.
+
+- `showHidden` (boolean, optional): include properties that are not enumerable; off if not given.
+- `depth` (number, or nothing, optional): how many levels deep to show; 2 if not given, nothing or infinity for all.
+- `colors` (boolean, optional): colour the output with terminal colour codes; off if not given (the console turns it
+  on for a terminal with colours).
+- `customInspect` (boolean, optional): let a value show itself through its custom inspect function; on if not given.
+- `showProxy` (boolean, optional): show a proxy as a proxy, with its target and handler; off if not given.
+- `maxArrayLength` (number, or nothing, optional): the most elements of a list, set or map shown; 100 if not given.
+- `maxStringLength` (number, or nothing, optional): the most characters of a string shown; 10 000 if not given.
+- `breakLength` (number, optional): the line length at which entries are split over several lines; 80 if not given.
+- `compact` (boolean or number, optional): a number (3 if not given) puts that many inner levels on one line; true
+  uses as few lines as possible, false a line per entry.
+- `sorted` (boolean or function, optional): sort the keys of objects, sets and maps, by a given comparison or by
+  default order.
+- `getters` (boolean, optional): show the values of getters instead of `[Getter]`.
 
 ## ParsedResults {#ParsedResults}
 
-<!-- seed -->
-- `values` (`ParsedValues<T>`)
-- `positionals` (list of strings)
-- `tokens` (`ParseArgsToken[]`, optional)
+What `parseArgs` gives.
+
+- `values` (object): the options, by name.
+- `positionals` (list of strings): the arguments that are no options.
+- `tokens` (list, optional): every argument as a token, in order; only when asked for.

@@ -49,20 +49,23 @@ the answer.
 
 ## InterfaceOptions {#InterfaceOptions}
 
-<!-- seed -->
-- `input` (`ReadableInput`)
-- `output` (`Writable | null`, optional)
-- `completer` (`Completer`, optional)
-- `terminal` (boolean, optional): Edit lines on a terminal (key presses, raw mode); default: `output.isTTY`.
-- `history` (list of strings, optional): Initial history, newest first.
-- `historySize` (number, optional): Maximum history length (default 30; 0 disables history).
-- `removeHistoryDuplicates` (boolean, optional)
-- `prompt` (string, optional): Default "> ".
-- `crlfDelay` (number, optional)
-- `tabSize` (number, optional)
+How a new interface reads lines.
+
+- `input` (readable stream): where the lines come from.
+- `output` (writable stream, optional): where the prompt and the echo go; none if not given.
+- `completer` (function, optional): suggests completions for the text before the cursor when Tab is pressed.
+- `terminal` (boolean, optional): edit lines as on a terminal (keys, raw mode); on when the output is a terminal.
+- `history` (list of strings, optional): the history to start with, newest first.
+- `historySize` (number, optional): the most lines kept in the history; 30 if not given, 0 turns it off.
+- `removeHistoryDuplicates` (boolean, optional): keep a repeated line only once in the history.
+- `prompt` (string, optional): the prompt; `> ` if not given.
+- `crlfDelay` (number, optional): how long, in milliseconds, a line feed after a carriage return still belongs to the
+  same line end.
+- `tabSize` (number, optional): the width of a tab in columns; 8 if not given.
 
 ## CursorPos {#CursorPos}
 
-<!-- seed -->
-- `rows` (number)
-- `cols` (number)
+Where the cursor is in the text being edited, counted from the start of the prompt.
+
+- `rows` (number): the row, counted from 0.
+- `cols` (number): the column, counted from 0.

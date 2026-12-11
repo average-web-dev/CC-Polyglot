@@ -92,15 +92,15 @@ function and its own arguments.
 
 ## DeviceInfo {#DeviceInfo}
 
-<!-- seed -->
-A device, as peripheral.list() / get() report it (a snapshot).
+A device, as `list` and `get` report it at the time of the call.
 
-- `id` (string): Its id: `<type>_<n>`, the same on every computer.
-- `uuid` (string): Its UUID, kept with the device next to its id (as a Linux file system's UUID).
-- `types` (`readonly string[]`): Its types: the primary type first, then any additional types.
-- `path` (string, optional): Its device file (`/dev/monitor0`), once the OS named it (/rom/lib/internal/devices).
+- `id` (string): its id, `<type>_<n>`, the same on every computer.
+- `uuid` (string): its UUID, kept with the device next to its id (as a file system's UUID on Linux).
+- `types` (list of strings): its types: the main type first, then any others.
+- `path` (string, optional): its device file, such as `/dev/monitor0`, once the system named it.
 
 ## IPeripheral {#IPeripheral}
 
-<!-- seed -->
-- `type` (string)
+What every wrapped device has.
+
+- `type` (string): the device's main type.

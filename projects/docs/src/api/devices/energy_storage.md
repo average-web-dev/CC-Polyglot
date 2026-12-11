@@ -38,10 +38,9 @@ Moves energy from another energy storage of the computer, named by its id, into 
 
 ## EnergyLimits {#EnergyLimits}
 
-<!-- seed -->
-The limits of an energy storage.
+What an energy storage allows now.
 
-- `canInsert` (boolean)
-- `canExtract` (boolean)
-- `maxInsert` (number)
-- `maxExtract` (number)
+- `canInsert` (boolean): whether energy may go in at all.
+- `canExtract` (boolean): whether energy may be taken out at all.
+- `maxInsert` (number): how much energy one move would put in now, as far as the room left allows.
+- `maxExtract` (number): how much energy one move would take out now, as far as the energy stored allows.

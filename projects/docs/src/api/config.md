@@ -151,25 +151,23 @@ Stops calling a function that `on` or `once` added.
 
 ## ConfigChange {#ConfigChange}
 
-<!-- seed -->
-What the `config_change` event and `on('change')` listeners get.
+A change of a configuration value, as the change event reports it.
 
-- `name` (string): The configuration, e.g. `'gps'`.
-- `key` (string): The key within it, e.g. `'timeout'`.
-- `path` (string): `<name>.<key>`.
-- `value` (`any`): The effective value now (the default after an `unset`).
-- `oldValue` (`any`): The effective value before.
+- `name` (string): the configuration, such as `gps`.
+- `key` (string): the key within it, such as `timeout`.
+- `path` (string): both together, `<name>.<key>`.
+- `value` (any): the value that applies now: the default after the value was removed.
+- `oldValue` (any): the value that applied before.
 
 ## ConfigEntry {#ConfigEntry}
 
-<!-- seed -->
-A key as `list` reports it.
+A key of a configuration, as `list` reports it.
 
-- `path` (string)
-- `name` (string)
-- `key` (string)
-- `type` (`ConfigOption['type']`)
-- `value` (`any`): The effective value.
-- `default` (`any`)
-- `isSet` (boolean): Whether a value is stored (otherwise the default applies).
-- `description` (string)
+- `path` (string): `<name>.<key>`.
+- `name` (string): the configuration.
+- `key` (string): the key within it.
+- `type` (string): the type of its values: `string`, `number`, `boolean`, `array`, `object` or `any`.
+- `value` (any): the value that applies: the stored one, else the default.
+- `default` (any): the default.
+- `isSet` (boolean): whether a value is stored; if not, the default applies.
+- `description` (string): what the key is for.

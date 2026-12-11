@@ -29,5 +29,6 @@ distances do not fit the hosts' positions.
 
 ## LocateOptions {#LocateOptions}
 
-<!-- seed -->
-- `timeout` (number, optional): Seconds to wait for answers (config `gps.timeout`, default 2).
+How `locate` asks.
+
+- `timeout` (number, optional): how long to wait for answers, in seconds; the `gps.timeout` setting (2) if not given.

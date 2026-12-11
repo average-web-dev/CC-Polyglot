@@ -105,10 +105,13 @@ of the entries (or only the properties asked for). A value that is neither is pr
 
 ## ConsoleOptions {#ConsoleOptions}
 
-<!-- seed -->
-- `stdout` (`ConsoleStream`)
-- `stderr` (`ConsoleStream`, optional)
-- `ignoreErrors` (boolean, optional): Ignore errors thrown by the streams' write (default true).
-- `inspectOptions` (`InspectOptions`, optional): Options for util.inspect; by default lines break at the stream's width.
-- `colorMode` (`boolean | 'auto'`, optional): Colour inspected values: 'auto' (default) on a colour TTY (`stream.hasColors()`), or always / never. An explicit `inspectOptions.colors` wins.
-- `groupIndentation` (number, optional): Spaces added per console.group() (default 2).
+Where a new console writes and how.
+
+- `stdout` (writable stream): where logs go.
+- `stderr` (writable stream, optional): where warnings and errors go; `stdout` if not given.
+- `ignoreErrors` (boolean, optional): ignore errors of the streams when writing; on if not given.
+- `inspectOptions` (inspect options, optional): how values are shown (see `util.inspect`); by default lines break at
+  the stream's width.
+- `colorMode` (boolean or `auto`, optional): whether values are shown in colour: `auto` (the default) on a terminal
+  that has colours, or always or never. A colour setting in `inspectOptions` wins.
+- `groupIndentation` (number, optional): the spaces added for each open group; 2 if not given.

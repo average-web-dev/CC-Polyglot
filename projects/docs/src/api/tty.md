@@ -74,59 +74,63 @@ or a file.
 
 ## TtyMouseInput {#TtyMouseInput}
 
-<!-- seed -->
-A mouse report from tty.decodeInput() / Term.readInput() / stdin's 'mouse' event (only sent after `CSI.mouse(true)`):
-in cells, or in pixels after `CSI.mouse(true, { pixels: true })` (then `pixels` is true).
+A mouse report, from `decodeInput`, a terminal's input reading and the input's mouse event. Reports are only sent after
+the program turned them on (`CSI.mouse`); they are in cells, or in pixels when it asked for pixels.
 
-- `type` (`"mouse"`)
-- `action` (`TtyMouseAction`): What happened; `'move'` (no button held) only after `CSI.mouse(true, { move: true })`.
-- `button` (`TtyMouseButton | undefined`): The button pressed, released or dragged with (undefined for scroll, move and an X10 release).
-- `direction` (`-1 | 0 | 1`): For scroll: -1 up, 1 down; otherwise 0.
-- `x` (number): Column, starting at 0 (as Term's cursor); with `pixels`, the pixel column of the display's framebuffer grid (6 pixels per cell, as canvas / Framebuffer).
-- `y` (number): Row, starting at 0; with `pixels`, the pixel row (9 pixels per cell).
-- `pixels` (boolean): Whether x / y are pixels (the terminal reports the mouse in pixels: xterm's SGR-Pixels, `CSI ? 1016 h`).
-- `ctrlKey` (boolean)
-- `shiftKey` (boolean)
-- `altKey` (boolean)
-- `metaKey` (boolean): Never reported by terminals; false.
-- `sequence` (string): The characters of the report.
+- `type` (string): always `mouse`.
+- `action` (string): what happened: `press`, `release`, `drag`, `scroll`, or `move` (no button held; only when moves
+  were asked for).
+- `button` (string, optional): the button pressed, released or dragged with: `left`, `middle` or `right`; none for a
+  scroll, a move and a release the terminal does not name.
+- `direction` (number): for a scroll, -1 up and 1 down; otherwise 0.
+- `x` (number): the column, counted from 0; with `pixels`, the pixel column (6 pixels per cell).
+- `y` (number): the row, counted from 0; with `pixels`, the pixel row (9 pixels per cell).
+- `pixels` (boolean): whether `x` and `y` are pixels.
+- `ctrlKey` (boolean): whether Ctrl was held.
+- `shiftKey` (boolean): whether Shift was held.
+- `altKey` (boolean): whether Alt was held.
+- `metaKey` (boolean): never reported by terminals; always false.
+- `sequence` (string): the characters of the report.
 
 ## TtyKeyInput {#TtyKeyInput}
 
-<!-- seed -->
-A key from tty.decodeInput(), Term.readKey() / readInput() and the stdin events 'keydown' / 'keyup', like the
-browser's KeyboardEvent.
+A key, from `decodeInput`, a terminal's key and input reading and the input's key events, like a browser's keyboard
+event.
 
-- `type` (`"keydown" | "keyup"`)
-- `key` (string): What the key types (`"a"`, `"A"`, `"ä"`), or its name (`"Enter"`, `"ArrowUp"`, `"Shift"`, `"F1"`, …).
-- `code` (string): The physical key, as KeyboardEvent.code: compare against Key (`Key.KEY_A`, `Key.ARROW_UP`, …). With Ctrl or Alt held it is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is `Key.KEY_Z` on QWERTZ too).
-- `repeat` (boolean): Whether the key is held and repeats.
-- `ctrlKey` (boolean)
-- `shiftKey` (boolean)
-- `altKey` (boolean)
-- `metaKey` (boolean): The Super (Windows / Command) key.
-- `sequence` (string): The characters the terminal sent for the key.
+- `type` (string): `keydown` or `keyup`.
+- `key` (string): what the key types (`a`, `A`, `ä`), or its name (`Enter`, `ArrowUp`, `Shift`, `F1`, …).
+- `code` (string): the physical key, as in a browser; compare it with the constants of `Key`. With Ctrl or Alt held it
+  is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is the Z key on a German keyboard
+  too).
+- `repeat` (boolean): whether the key is held and repeats.
+- `ctrlKey` (boolean): whether Ctrl was held.
+- `shiftKey` (boolean): whether Shift was held.
+- `altKey` (boolean): whether Alt was held.
+- `metaKey` (boolean): whether the Super key (Windows, Command) was held.
+- `sequence` (string): the characters the terminal sent for the key.
 
 ## TtyPasteInput {#TtyPasteInput}
 
-<!-- seed -->
-Pasted text, from tty.decodeInput() / Term.readInput() / stdin's 'paste' event: only sent bracketed (so it can be
-told apart from typing) after `CSI.bracketedPaste(true)`; otherwise a paste arrives as typed text.
+Pasted text, from `decodeInput`, a terminal's input reading and the input's paste event. It only arrives as a paste
+after the program turned bracketed paste on (`CSI.bracketedPaste`), so it can be told apart from typing; otherwise a
+paste arrives as typed text.
 
-- `type` (`"paste"`)
-- `text` (string): The pasted text, line endings as `"\r"`.
-- `sequence` (string): The characters of the bracketed paste (`ESC [ 200 ~ … ESC [ 201 ~`).
+- `type` (string): always `paste`.
+- `text` (string): the pasted text, with carriage returns as line ends.
+- `sequence` (string): the characters of the bracketed paste.
 
 ## TtyReadStreamOptions {#TtyReadStreamOptions}
 
-<!-- seed -->
-Options for a tty.ReadStream (used by process.stdin) and the ROM's pipe streams.
+How a new terminal input stream decides who gets its input; the system's job control uses these.
 
-- `owner` (`() => number`, optional): Who adds listeners now (the running job): removeAllListeners() only removes the current owner's.
-- `onFlowing` (`(flowing: boolean) => void`, optional): Called when the stream starts (true) or stops (false) flowing.
-- `accept` (`(owner: number) => boolean`, optional): Whether input may reach the listeners of `owner` now (job control: only the TTY's foreground process group).
+- `owner` (function, optional): gives the process id of the program that adds listeners now; removing all listeners
+  only removes that program's.
+- `onFlowing` (function, optional): called with true when the stream starts flowing, false when it stops.
+- `accept` (function, optional): given a process id, says whether input may reach that program's listeners now (only
+  the terminal's foreground process group, for job control).
 
 ## TtyDecodeOptions {#TtyDecodeOptions}
 
-<!-- seed -->
-- `mousePixels` (boolean, optional): The terminal reports the mouse in pixels.
+How `decodeInput` reads mouse reports.
+
+- `mousePixels` (boolean, optional): the terminal reports the mouse in pixels.
