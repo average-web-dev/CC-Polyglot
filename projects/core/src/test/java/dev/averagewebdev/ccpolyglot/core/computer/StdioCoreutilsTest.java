@@ -260,7 +260,7 @@ class StdioCoreutilsTest {
     void rom_layout() {
         try (var h = TerminalHarness.boot(files(), 51, 19)) {
             waitForPrompt(h);
-            run(h, "ls -1 /rom", "bin/", "commands.json", "games/", "lib/", "man/", "motd.txt", "os/", "services/");
+            run(h, "ls -1 /rom", "bin/", "commands.json", "craftos/", "games/", "lib/", "man/", "motd.txt", "os/", "services/");
             run(h, "which worm", "/rom/games/worm");
             run(h, "man ls | grep -c 'One name per line'", "1");
             run(h, "man which | grep -c 'bash builtin.*type'", "1");

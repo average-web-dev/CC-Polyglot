@@ -964,12 +964,29 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
     (`HostProcess.signal`), as a continue does. A process that only waits, with no timer, did not see it before.
 
 ### 20.2 — CraftOS environment in the process
+Decided (2026-12-11, recommendations taken):
+- **Q15, sources:** `projects/core/src/lua/craftos/`, copied as it is to `/rom/craftos` by `transpileTypeScript`
+  (`copyFrom` / `copyInto` of `ExecToDir`), so the jar and the dev runs' `rom-dir` have it. `/rom/craftos` holds
+  `bios.lua`, the machine layer and `rom/`, CC's ROM; CraftOS sees only `rom/` (Q5).
+- **Q16, the program:** `/rom/bin/craftos` in TypeScript with `defineCommand` (`craftos`, `craftos -s <script>
+  [args…]`), which starts `bios.lua` as a Lua child in the foreground. It replaces Q8 (a), the hand-written manifest
+  entry: `defineCommand` brings completion and `man`.
+- **Q17, the machine layer:** what CC's `bios.lua` expects from Java (`fs`, a minimal `term`, the `os` natives) is
+  Lua over our natives. It invents no rights: what was native in CC (shutdown, reboot, the label) goes through our
+  natives, so the checks in Java apply to the calling process. Shutdown ends the process until CraftOS is a boot
+  target (20.8). The full APIs are 20.3 and 20.5.
+- **Q7, follow-up:** CraftOS's `require` falls back to a native module when no Lua module has the name (CC's module
+  names are never `internal/…`). A lone `.lua` keeps `runtime.lua` until the CraftOS environment boots; switching it
+  over is a commit of its own with the suite green.
+
 - [ ] A Lua BIOS.
-- [ ] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
-  `textutils`, `parallel`, `window`, `paintutils`, `colors`, `keys`, `cc.*`, the shell and the programs.
-- [ ] Check the licences and the REUSE data first. Most of these files carry `LicenseRef-CCPL` (Daniel Ratcliffe):
-  check that it allows shipping them here and how they are annotated. `help/**` and parts of
-  `programs/fun/advanced/levels` were bulk-licensed in the old `REUSE.toml`.
+- [x] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
+  all 220 files, unchanged so far, in `projects/core/src/lua/craftos/`.
+- [x] Licences: CCPL §5 allows shipping them, modified too, as long as they stay CCPL (`LICENSES/LicenseRef-CCPL.txt`).
+  80 files carry `LicenseRef-CCPL` headers and 23 `MPL-2.0` ones; both are kept as they are, and no CCPL file gets an
+  MPL header. The files without a header are in `REUSE.toml`: `help/**`, `programs/fun/advanced/levels/**` and
+  `autorun/.ignoreme` as CCPL (Daniel Ratcliffe), `motd.txt` and the modules' `.ignoreme` as MPL (as upstream).
+  Checked by hand (no `reuse` tool here): every file has a header or an annotation.
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.

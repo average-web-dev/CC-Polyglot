@@ -51,6 +51,9 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom) and lang/js/bios.js.
     output = layout.buildDirectory.dir("generated/romData")
+    // CraftOS (Phase 20.2): its bios, machine layer and CC's ROM are Lua, copied as they are to /rom/craftos.
+    copyFrom = layout.projectDirectory.dir("src/lua/craftos")
+    copyInto = "rom/craftos"
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")

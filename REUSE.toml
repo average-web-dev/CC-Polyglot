@@ -46,6 +46,27 @@ path = [
 ]
 
 [[annotations]]
+# The CraftOS ROM (Phase 20.2), restored from the tag lua-rom-last: its files without a header of their own.
+SPDX-FileCopyrightText = "The CC: Tweaked Developers"
+SPDX-License-Identifier = "MPL-2.0"
+path = [
+    "projects/core/src/lua/craftos/rom/modules/command/.ignoreme",
+    "projects/core/src/lua/craftos/rom/modules/main/.ignoreme",
+    "projects/core/src/lua/craftos/rom/modules/turtle/.ignoreme",
+    "projects/core/src/lua/craftos/rom/motd.txt",
+]
+
+[[annotations]]
+# The CraftOS ROM's original help pages and levels (as in CC: Tweaked).
+SPDX-FileCopyrightText = "2011 Daniel Ratcliffe"
+SPDX-License-Identifier = "LicenseRef-CCPL"
+path = [
+    "projects/core/src/lua/craftos/rom/autorun/.ignoreme",
+    "projects/core/src/lua/craftos/rom/help/**",
+    "projects/core/src/lua/craftos/rom/programs/fun/advanced/levels/**",
+]
+
+[[annotations]]
 # Bulk-license original assets as CCPL.
 SPDX-FileCopyrightText = "2011 Daniel Ratcliffe"
 SPDX-License-Identifier = "LicenseRef-CCPL"
