@@ -606,6 +606,7 @@ public final class ModRegistry {
         public static final Predicate<CommandSourceStack> PERMISSION_TRACK = REGISTRY.registerCommand("track", UserLevel.OWNER_OP);
         public static final Predicate<CommandSourceStack> PERMISSION_QUEUE = REGISTRY.registerCommand("queue", UserLevel.ANYONE);
         public static final Predicate<CommandSourceStack> PERMISSION_VIEW = REGISTRY.registerCommand("view", UserLevel.OP);
+        public static final Predicate<CommandSourceStack> PERMISSION_LOG = REGISTRY.registerCommand("log", UserLevel.OWNER_OP);
     }
 
     static class CreativeTabs {

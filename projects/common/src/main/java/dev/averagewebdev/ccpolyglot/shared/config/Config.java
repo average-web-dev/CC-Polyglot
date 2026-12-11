@@ -16,6 +16,9 @@ public final class Config {
     public static int uploadMaxSize = 512 * 1024; // 512 KB
     public static boolean commandRequireCreative = true;
 
+    /** Whether every computer writes a log for debugging (see {@code /ccpolyglot log}). */
+    public static boolean logComputers = false;
+
     /**
      * Whether the detailed information of an item shows its components ({@code components}, {@code componentsOmitted}).
      */

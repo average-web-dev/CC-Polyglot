@@ -20,6 +20,8 @@ import dev.averagewebdev.ccpolyglot.core.filesystem.FileMount;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
+import dev.averagewebdev.ccpolyglot.core.kernel.ProcessInfo;
+import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
@@ -457,6 +459,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     private Kernel createKernel() {
         var screen = computer.getScreen();
         var kernel = new Kernel(() -> screen.visible().tty().id());
+        kernel.addWatcher(new LogWatcher());
         var environment = new MachineEnvironment(
             new MainThreadContext(computer), metrics, executor.timeoutState(),
             () -> apis.stream().map(ApiWrapper::api).iterator(),
@@ -472,6 +475,33 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             computer, environment, machineFactory, context.bootTargets(), computerEnvironment.os(), context.defaultOs()
         ));
         return kernel;
+    }
+
+    /** The processes' starts, stops and ends in the computer's log. */
+    private final class LogWatcher implements Kernel.ProcessWatcher {
+        @Override
+        public void started(ProcessInfo process) {
+            if (computer.getLog() == null) return;
+            computer.log("kernel", "pid " + process.pid() + " started (parent " + process.ppid() + "): "
+                + String.join(" ", process.argv()));
+        }
+
+        @Override
+        public void stopped(int pid, boolean stopped) {
+            computer.log("kernel", "pid " + pid + (stopped ? " stopped" : " continued"));
+        }
+
+        @Override
+        public void failed(ProcessInfo process, String report) {
+            computer.log("kernel", "pid " + process.pid() + " failed: " + report);
+        }
+
+        @Override
+        public void exited(ProcessInfo process, int code, @Nullable Signal signal, int releasedTty) {
+            if (computer.getLog() == null) return;
+            computer.log("kernel", "pid " + process.pid() + " exited with code " + code
+                + (signal == null ? "" : " (" + signal.name() + ")") + ": " + String.join(" ", process.argv()));
+        }
     }
 
     private void turnOn() throws InterruptedException {
@@ -494,6 +524,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
             computer.getEnvironment().reset();
             for (var api : apis) api.startup();
 
+            computer.log("computer", "Turned on");
             kernel = createKernel();
 
             // Initialisation has finished, so let's mark ourselves as on.
@@ -510,6 +541,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     private void shutdown() throws InterruptedException {
         isOnLock.lockInterruptibly();
         try {
+            if (isOn) computer.log("computer", "Shut down");
             isOn = wasPaused = startRequested = false;
             synchronized (queueLock) {
                 eventQueue.clear();
@@ -624,6 +656,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
     }
 
     private void displayFailure(String message, @Nullable String extra) {
+        computer.log("computer", extra == null ? message : message + ": " + extra);
         var terminal = computer.getTerminal();
         terminal.reset();
 

@@ -357,15 +357,15 @@ class KernelTest {
         var watched = new ArrayList<String>();
         kernel.addWatcher(new Kernel.ProcessWatcher() {
             @Override
-            public void exited(ProcessInfo process, int code, int releasedTty) {
-                watched.add(process.pid() + " " + code);
+            public void exited(ProcessInfo process, int code, @Nullable Signal signal, int releasedTty) {
+                watched.add(process.pid() + " " + code + " " + signal);
             }
         });
 
         kernel.kill(child, Signal.SIGSTOP);
         kernel.exited(child, 143, Signal.SIGTERM);
         assertEquals(List.of(Notice.CHILD, Notice.CHILD), parentRuntime.wakes);
-        assertEquals(List.of(child + " 143"), watched);
+        assertEquals(List.of(child + " 143 SIGTERM"), watched);
         var inbox = Nullability.assertNonNull(kernel.inbox(parent));
         assertEquals(new ChildStatus(child, ChildStatus.EXITED, 143, "SIGTERM"), inbox.takeExit(child));
         assertEquals(List.of(new ChildStatus(child, ChildStatus.STOPPED, 0, null)), kernel.reap(parent));

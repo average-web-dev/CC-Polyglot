@@ -167,7 +167,7 @@ public final class HostMachine implements IMachine {
             }
 
             @Override
-            public void exited(ProcessInfo process, int code, int releasedTty) {
+            public void exited(ProcessInfo process, int code, @Nullable Signal signal, int releasedTty) {
                 emitAll(PROCESS_END_EVENT, List.of(withState(process, "running"), (long) code));
                 if (releasedTty >= 0) emitAll(TTY_RELEASED_EVENT, List.of((long) releasedTty));
             }

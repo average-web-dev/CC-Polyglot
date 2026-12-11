@@ -379,17 +379,23 @@ public final class HostProcess implements ProcessRuntime {
                     }
                     return watchdog ? TimeoutState.ABORT_MESSAGE : null;
                 });
-                if (reason != null) fail(reason);
+                if (reason != null) fail(reported(reason));
             }
             case EXHAUSTED -> {
                 listenersDone = true;
-                fail(OUT_OF_MEMORY_MESSAGE);
+                fail(reported(OUT_OF_MEMORY_MESSAGE));
             }
-            case GUEST -> fail(Objects.requireNonNullElse(failure.message(), "Error"));
-            case INTERNAL -> fail(HostMachine.INTERNAL_MESSAGE);
+            case GUEST -> fail(reported(Objects.requireNonNullElse(failure.message(), "Error")));
+            case INTERNAL -> fail(reported(HostMachine.INTERNAL_MESSAGE));
             case HANDLED -> {
             }
         }
+    }
+
+    /** Tell the kernel why the process fails (see {@link Kernel.ProcessWatcher#failed}). */
+    private String reported(String message) {
+        machine.kernel().failed(pid, message);
+        return message;
     }
 
     /** The process failed (exit code 1), or, for the root, the computer. */
@@ -991,9 +997,17 @@ public final class HostProcess implements ProcessRuntime {
         machine.locked(() -> tasks.removeIf(task -> task instanceof Immediate immediate && immediate.id() == id));
     }
 
-    /** An uncaught error or unhandled rejection during the current task: the first one ends the process. */
-    public void reportFailure(Supplier<String> message) {
-        if (failure == null) failure = message.get();
+    /**
+     * An uncaught error or unhandled rejection during the current task: the first one ends the process.
+     *
+     * @param report   What failed, with the stack.
+     * @param reported Whether the runtime showed it already (the ROM writes it to the program's stderr).
+     */
+    public void reportFailure(Supplier<String> report, boolean reported) {
+        if (failure != null) return;
+        var text = report.get();
+        machine.kernel().failed(pid, text);
+        failure = reported ? "" : text;
     }
 
     public int openHandle() {
