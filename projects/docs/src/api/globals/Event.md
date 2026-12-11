@@ -11,80 +11,66 @@ SPDX-License-Identifier: MPL-2.0
 
 # Event
 
-<!-- seed -->
-An event. There is no tree: events are only delivered to the target they are dispatched on.
+An event, as in a browser, but without a tree: an event reaches only the target it is dispatched to, so it neither
+captures nor bubbles.
 
 ## Event {#Event}
 
-<!-- seed -->
-An event. There is no tree: events are only delivered to the target they are dispatched on.
+Makes an event of a type, optionally one that bubbles, can be cancelled or is composed (flags that are kept, though
+there is no tree).
 
 ## type {#Event.type}
 
-<!-- seed -->
-
+The type of the event (`abort`, `message`, …).
 
 ## target {#Event.target}
 
-<!-- seed -->
-
+The target the event was dispatched to, or nothing before that.
 
 ## currentTarget {#Event.currentTarget}
 
-<!-- seed -->
-
+The target whose listeners are being called: the same as `target` during a dispatch, nothing afterwards.
 
 ## eventPhase {#Event.eventPhase}
 
-<!-- seed -->
-
+The phase of the dispatch: 2 (at the target) during it, 0 otherwise.
 
 ## bubbles {#Event.bubbles}
 
-<!-- seed -->
-
+Whether the event was made to bubble.
 
 ## cancelable {#Event.cancelable}
 
-<!-- seed -->
-
+Whether the event can be cancelled.
 
 ## composed {#Event.composed}
 
-<!-- seed -->
-
+Whether the event was made composed.
 
 ## defaultPrevented {#Event.defaultPrevented}
 
-<!-- seed -->
-
+Whether a listener cancelled the event (only an event that can be cancelled).
 
 ## isTrusted {#Event.isTrusted}
 
-<!-- seed -->
-
+Whether the system made the event: always false.
 
 ## timeStamp {#Event.timeStamp}
 
-<!-- seed -->
-
+When the event was made, in milliseconds since 1970.
 
 ## composedPath {#Event.composedPath}
 
-<!-- seed -->
-
+The targets of the dispatch: the current target during it, else an empty list.
 
 ## preventDefault {#Event.preventDefault}
 
-<!-- seed -->
-
+Cancels the event, if it can be cancelled.
 
 ## stopPropagation {#Event.stopPropagation}
 
-<!-- seed -->
-
+Stops the event from going further: without a tree, it does nothing more than mark it.
 
 ## stopImmediatePropagation {#Event.stopImmediatePropagation}
 
-<!-- seed -->
-
+Stops calling the target's remaining listeners for this event.
