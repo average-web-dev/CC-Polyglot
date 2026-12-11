@@ -887,9 +887,12 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
 
 ### 20.1 — Runtime
 - [x] Cobalt as a dependency again (`cc.tweaked:cobalt` 0.9.10, Lua 5.2). It was removed from this fork with the Lua
-  ROM in #76. For now `:core` compiles against it and only its tests run it.
-  - [ ] Packaging: the mod jars do not carry it yet. Until then `LuaProvider.create` fails with a `MachineException`.
-    Proposed: an isolated loader like GraalJS's (`TruffleLoader`, made general).
+  ROM in #76. `:core` only compiles against it.
+  - [x] Packaging (Q6a): the mod jars carry it as a resource (`META-INF/cc-polyglot/cobalt/`,
+    `cc-tweaked.isolated-libraries`, which also bundles GraalJS), and `core.host.IsolatedLoader` loads it with
+    `lang.lua` in a class loader of its own. `IsolatedLoader` is `TruffleLoader` made neutral (`TruffleLoader` now
+    only holds the GraalJS instance); addon languages can use it too (#111). Tests `IsolatedLoaderTest`, gametest
+    `graaljs_test.lua`.
 - [x] A host for the runtime: `lang.lua` (`LuaProvider`, `LuaRuntime`, `LuaGuest`, `LuaBridge`, `LuaValues`). Each
   process is a `LuaGuest` on the shared `HostMachine` / `HostProcess` (Cobalt needs no host of its own).
   - [x] Watchdog and interrupt: Cobalt's interrupt handler throws `Stop`, an `Error` that `pcall` cannot catch.

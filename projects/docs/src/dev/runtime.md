@@ -327,8 +327,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
 - Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`: `print`, `printError`, `io.write`,
   `os.exit`, `os.getpid`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program). A number it
   returns is its exit code.
-- `:core` compiles against Cobalt, but the mod jars do not carry it yet: until the packaging is done (JS_MIGRATION
-  20.1), `LuaProvider.create` fails with a `MachineException`.
+- `:core` only compiles against Cobalt. The mod jars carry its jar as a resource, and `IsolatedLoader` loads it
+  together with `lang.lua` (without `LuaProvider`) in a class loader of its own, as GraalJS (see
+  [Architecture](architecture.md#layers-of-the-runtime)).
 
 Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
 `lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process).

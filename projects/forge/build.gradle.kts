@@ -10,14 +10,14 @@ plugins {
     id("cc-tweaked.forge")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
-    id("cc-tweaked.graaljs-bundle")
+    id("cc-tweaked.isolated-libraries")
 }
 
 val modVersion: String by extra
 
 val allProjects = listOf(":core-api", ":core", ":forge-api").map { evaluationDependsOn(it) }
 
-// GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle). -PgraaljsIsolated=false jar-in-jars
+// GraalJS: isolated in its own class loader by default (cc-tweaked.isolated-libraries). -PgraaljsIsolated=false jar-in-jars
 // the jars instead; -PgraaljsForGraalVM=true then leaves out the modules a GraalVM JDK has itself (that jar does not
 // start on a stock JDK).
 val graaljsIsolated = providers.gradleProperty("graaljsIsolated").map { it.toBoolean() }.getOrElse(true)
@@ -225,7 +225,7 @@ dependencies {
     // ScriptUtil reads jspecify's @Nullable at run time (options records); neither Minecraft nor NeoForge ships it.
     jarJar(libs.jspecify)
     // GraalJS (Phase 18.2): with -PgraaljsIsolated=false every jar one by one jar-in-jar-ed (otherwise resources for
-    // TruffleLoader, see cc-tweaked.graaljs-bundle).
+    // IsolatedLoader, see cc-tweaked.isolated-libraries).
     if (!graaljsIsolated) {
         for (lib in libs.bundles.graaljs.get()) {
             if (graaljsForGraalVM && lib.module.toString() in graalvmProvided) continue

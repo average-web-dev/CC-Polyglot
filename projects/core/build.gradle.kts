@@ -81,13 +81,13 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 dependencies {
     api(project(":core-api"))
     // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
-    // bundle it and TruffleLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
+    // bundle it and IsolatedLoader loads it (cc-tweaked.isolated-libraries), so the published core does not pull GraalJS into
     // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
     // rejects.
     compileOnly(libs.graal.polyglot)
     testImplementation(libs.graal.polyglot)
     testRuntimeOnly(libs.bundles.graaljs)
-    // Cobalt (Phase 20), Lua for lang.lua: only compiled against, as GraalJS (the mod jars bundle it).
+    // Cobalt (Phase 20), Lua for lang.lua: only compiled against, as GraalJS (the mod jars bundle it for IsolatedLoader).
     compileOnly(libs.cobalt)
     testImplementation(libs.cobalt)
     implementation(libs.fastutil)
