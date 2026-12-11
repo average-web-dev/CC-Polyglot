@@ -25,6 +25,11 @@ local native = {
     peripheral = require("internal/peripheral"),
     kernel = require("internal/kernel"),
 }
+if script then
+    -- The script's directory is the process's: relative paths resolve as they would from bash.
+    local info = native.kernel.startInfo()
+    script.dir = info and info.cwd or "/"
+end
 local exit, write, hostPull = os.exit, io.write, os.pullEventRaw
 local streams = native.kernel.stdio()
 local hostStartTimer, hostCancelTimer, hostQueue = os.startTimer, os.cancelTimer, os.queueEvent
@@ -295,11 +300,13 @@ end
 -- ── term (the minimal native terminal: CSI sequences on stdout; the grid and its palette come with 20.5) ─────
 -- The shell owns the screen (craftos switches to the alternate screen). A script (-s) writes below what is already
 -- there: its row on the screen is not known, so it starts on the bottom row and moves relatively; a new line is a
--- line feed, which scrolls only once the real cursor reaches the bottom.
+-- line feed, which scrolls only once the real cursor reaches the bottom. Into a pipe or a file (plain), only the text
+-- and its line breaks are written.
 
 local ESC = "\27"
 local tty = streams.tty
-local relative = script ~= nil
+local plain = streams.stdout.tty == nil
+local relative = script ~= nil or plain
 local cursorX, cursorY, blink = 1, 1, false
 local textColour, backgroundColour = 0, 15
 local HEX = "0123456789abcdef"
@@ -327,21 +334,28 @@ end
 
 function term.write(text)
     text = tostring(text)
+    cursorX = cursorX + #text
+    if plain then return write(text) end
     local digit = HEX:sub(textColour + 1, textColour + 1)
     local back = HEX:sub(backgroundColour + 1, backgroundColour + 1)
     write(ESC .. "Pcc-blit;" .. digit:rep(#text) .. ";" .. back:rep(#text) .. ";" .. text .. ESC .. "\\")
-    cursorX = cursorX + #text
 end
 
 function term.blit(text, fg, bg)
     if #fg ~= #text or #bg ~= #text then error("Arguments must be the same length", 2) end
+    if plain then
+        cursorX = cursorX + #text
+        return write(text)
+    end
     write(ESC .. "Pcc-blit;" .. fg:lower() .. ";" .. bg:lower() .. ";" .. text .. ESC .. "\\")
     cursorX = cursorX + #text
 end
 
 function term.setCursorPos(x, y)
     x, y = math.floor(x), math.floor(y)
-    if relative then
+    if plain then
+        if y > cursorY then write(("\n"):rep(y - cursorY)) end
+    elseif relative then
         local dy = y - cursorY
         if dy < 0 then write(ESC .. "[" .. -dy .. "A") elseif dy > 0 then write(ESC .. "[" .. dy .. "B") end
         write(ESC .. "[" .. math.max(x, 1) .. "G")
@@ -355,19 +369,21 @@ function term.getCursorPos() return cursorX, cursorY end
 
 function term.setCursorBlink(on)
     blink = on and true or false
-    write(ESC .. (blink and "[?25h" or "[?25l"))
+    if not plain then write(ESC .. (blink and "[?25h" or "[?25l")) end
 end
 
 function term.getCursorBlink() return blink end
 
 local function sgr() return ESC .. "[38;6;" .. textColour .. ";48;6;" .. backgroundColour .. "m" end
 
-function term.clear() write(sgr() .. ESC .. "[2J") end
-function term.clearLine() write(sgr() .. ESC .. "[2K") end
+function term.clear() if not plain then write(sgr() .. ESC .. "[2J") end end
+function term.clearLine() if not plain then write(sgr() .. ESC .. "[2K") end end
 
 function term.scroll(n)
     n = math.floor(n)
-    if relative and n > 0 then
+    if plain then
+        if n > 0 then write(("\n"):rep(n)) end
+    elseif relative and n > 0 then
         write(sgr() .. ("\n"):rep(n) .. ESC .. "[" .. math.max(cursorX, 1) .. "G")
     elseif n > 0 then
         write(sgr() .. ESC .. "[" .. n .. "S")
@@ -376,16 +392,16 @@ function term.scroll(n)
     end
 end
 
-function term.isColour() return tty == nil or tty.isColor() end
+function term.isColour() return not plain and tty ~= nil and tty.isColor() end
 
 function term.setTextColour(colour)
     textColour = index(colour, 1)
-    write(sgr())
+    if not plain then write(sgr()) end
 end
 
 function term.setBackgroundColour(colour)
     backgroundColour = index(colour, 1)
-    write(sgr())
+    if not plain then write(sgr()) end
 end
 
 function term.getTextColour() return 2 ^ textColour end
@@ -408,7 +424,7 @@ end
 term.nativePaletteColour = term.getPaletteColour
 
 if relative then
-    local column = tty and tty.getCursorColumn()
+    local column = not plain and tty and tty.getCursorColumn()
     local _, rows = term.getSize()
     cursorX, cursorY = (column or 0) + 1, rows
 end
@@ -441,9 +457,10 @@ local exitCode = 0
 local stdin = streams.stdin.pipe or (streams.stdin.tty and streams.stdin.tty.getStdin())
 
 --- End the process, giving the terminal back as it was.
+local raw = false
 local function finish(code)
-    if tty then pcall(tty.setRaw, false) end
-    write(ESC .. "[0m" .. ESC .. "[?25h")
+    if raw then pcall(tty.setRaw, false) end
+    if not plain then write(ESC .. "[0m" .. ESC .. "[?25h") end
     exit(code)
 end
 function os.shutdown() finish(exitCode) end
@@ -473,6 +490,15 @@ globals.fs, globals.term, globals.redstone, globals.rs, globals.peripheral = fs,
 globals._HOST = system.getHost()
 -- Our runtime's helpers that CC has no counterpart of.
 os.exit, os.getpid = nil, nil
+-- CC programs get their require from the shell (cc.require), whose package.loaded starts as a copy of the registry's
+-- _LOADED: the native modules put there are found by name (`require("internal/fs")`), without a change to CC's files.
+local registry = debug.getregistry()
+registry._LOADED = registry._LOADED or {}
+for _, name in ipairs(os.nativeModules()) do
+    local ok, module = pcall(require, name)
+    if ok and module ~= nil then registry._LOADED[name] = module end
+end
+os.nativeModules = nil
 globals.require, globals.io = nil, nil
 
 
@@ -538,7 +564,13 @@ local function decode(data, into)
 end
 
 local pending, first = {}, 1
-local function nextEvent()
+local function nextEvent(filter)
+    -- Keys reach CraftOS once it waits for an event other than a native call's result. Until then the terminal stays
+    -- cooked, so Ctrl+C still interrupts a busy script (SIGINT), which raw mode would only hand over as a key.
+    if not raw and filter ~= "cc:settle" and tty and streams.stdin.tty then
+        tty.setRaw(true)
+        raw = true
+    end
     while first > #pending do
         pending, first = {}, 1
         local event = table.pack(hostPull())
@@ -555,7 +587,6 @@ local function nextEvent()
     return pending[first - 1]
 end
 
-if tty then tty.setRaw(true) end
 if stdin then stdin.setFlowing(true) end
 
 -- The bios runs as a coroutine that gets the events it waits for, as on a CC computer.
@@ -569,5 +600,5 @@ while true do
     end
     if coroutine.status(main) == "dead" then finish(exitCode) end
     local filter = result[2]
-    repeat resume = nextEvent() until filter == nil or resume[1] == filter or resume[1] == "terminate"
+    repeat resume = nextEvent(filter) until filter == nil or resume[1] == filter or resume[1] == "terminate"
 end
