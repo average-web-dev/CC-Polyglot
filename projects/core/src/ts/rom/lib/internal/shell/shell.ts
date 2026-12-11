@@ -181,7 +181,6 @@ export class Shell {
         let previousOutput: PipeReadStream | null = null;
         let count = pipeline.commands.length;
         try {
-            // Plain loops: a builtin may block, which it cannot inside an Array callback.
             for (let index = 0; index < count; index++) {
                 let command = pipeline.commands[index]!;
                 let input = previousOutput;
