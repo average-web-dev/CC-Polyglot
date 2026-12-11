@@ -58,6 +58,7 @@ modules: `turtle`, `peripheral`, `redstone`, `term` and more. [Writing programs]
 put together.
 
 ## Next steps
+- [Tutorials](../tutorials/): build a whole program step by step, starting with [a to-do list](../tutorials/todo/).
 - [Writing programs](programs.md): arguments, input and output, events, ending a program.
 - [Modules](modules.md): the computer's modules and your own.
 - [Turtles](turtles.md): robots that dig, build and craft.

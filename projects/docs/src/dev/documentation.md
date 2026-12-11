@@ -6,8 +6,8 @@ SPDX-License-Identifier: MPL-2.0
 
 # The documentation website
 
-This website is a [VitePress](https://vitepress.dev/) site in `projects/docs`. The guides and the pages under
-`reference/` and `dev/` are written by hand. The [API](../api/) and [program](../programs/) references are made from
+This website is a [VitePress](https://vitepress.dev/) site in `projects/docs`. The guides, the tutorials and the pages
+under `reference/` and `dev/` are written by hand. The [API](../api/) and [program](../programs/) references are made from
 the sources and checked against them.
 
 ```sh

@@ -66,12 +66,51 @@ export default defineConfig({
         logo: { src: '/logo.png', alt: '' },
         nav: [
             { text: 'Guide', link: '/guide/', activeMatch: '^/guide/' },
+            { text: 'Tutorials', link: '/tutorials/', activeMatch: '^/tutorials/' },
             { text: 'API', link: '/api/', activeMatch: '^/api/' },
             { text: 'Programs', link: '/programs/', activeMatch: '^/programs/' },
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
             { text: 'Development', link: '/dev/', activeMatch: '^/dev/' },
         ],
         sidebar: {
+            '/tutorials/': [
+                { text: 'Tutorials', items: [{ text: 'Overview', link: '/tutorials/' }] },
+                {
+                    text: 'A to-do list',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/todo/' },
+                        { text: '1. The first program', link: '/tutorials/todo/first-program' },
+                        { text: '2. Keeping the list in a file', link: '/tutorials/todo/files' },
+                        { text: '3. Reminders', link: '/tutorials/todo/reminders' },
+                        { text: '4. A real command line', link: '/tutorials/todo/command-line' },
+                        { text: '5. Saving safely', link: '/tutorials/todo/storage' },
+                        { text: '6. Settings', link: '/tutorials/todo/config' },
+                    ],
+                },
+                {
+                    text: 'A furnace feeder',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/furnace/' },
+                        { text: '1. Finding the devices', link: '/tutorials/furnace/devices' },
+                        { text: '2. Moving items', link: '/tutorials/furnace/moving' },
+                        { text: '3. Devices that come and go', link: '/tutorials/furnace/robust' },
+                        { text: '4. A status monitor', link: '/tutorials/furnace/monitor' },
+                        { text: '5. Running as a service', link: '/tutorials/furnace/service' },
+                        { text: '6. Settings that change', link: '/tutorials/furnace/config' },
+                    ],
+                },
+                {
+                    text: 'A mining turtle',
+                    items: [
+                        { text: 'Overview', link: '/tutorials/miner/' },
+                        { text: '1. First steps', link: '/tutorials/miner/first-steps' },
+                        { text: '2. A tunnel program', link: '/tutorials/miner/tunnel' },
+                        { text: '3. Knowing where it is', link: '/tutorials/miner/position' },
+                        { text: '4. Reporting by radio', link: '/tutorials/miner/radio' },
+                        { text: '5. Orders from afar', link: '/tutorials/miner/remote' },
+                    ],
+                },
+            ],
             '/guide/': [
                 {
                     text: 'Introduction',
