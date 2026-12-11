@@ -423,3 +423,45 @@ How `place` places.
 - `look` (direction, optional): place as if the turtle looked this way, as a player looking in that direction: any
   vector but the zero vector (north-east is x = 1, z = -1). The block decides what that means: a furnace faces back at
   the turtle, stairs face away, a standing sign turns in 16 steps. Where the turtle looks if not given.
+
+## ItemEnergy {#ItemEnergy}
+
+The energy an item holds, in [item details](../reference/item-details.md).
+
+- `stored` (number): the energy stored, in FE.
+- `capacity` (number): the most energy it can hold, in FE.
+
+## ItemGroup {#ItemGroup}
+
+A creative tab an item appears on, in [item details](../reference/item-details.md).
+
+- `id` (string or null): the tab's id, if it has one.
+- `displayName` (string): the tab's name.
+
+## ItemEnchantment {#ItemEnchantment}
+
+An enchantment of an item, in [item details](../reference/item-details.md).
+
+- `name` (string): the enchantment's id.
+- `level` (number): its level.
+- `displayName` (string): its name and level, as the tooltip shows them.
+
+## ItemPotionEffect {#ItemPotionEffect}
+
+An effect of a potion, tipped arrow or similar, in [item details](../reference/item-details.md).
+
+- `name` (string): the effect's id.
+- `displayName` (string): its name, as the tooltip shows it.
+- `potency` (number or null): its potency (II, III, …) if above I.
+- `duration` (number or null): its duration in seconds (`Infinity` for an endless effect); `null` for an instant one.
+
+## ItemAttribute {#ItemAttribute}
+
+An attribute modifier of an item (`+7 Attack Damage` in its tooltip), in [item details](../reference/item-details.md).
+
+- `attribute` (string): the attribute's id.
+- `displayName` (string): the attribute's name.
+- `id` (string): the modifier's id.
+- `amount` (number): the amount the modifier adds or multiplies.
+- `operation` (string): how the amount applies (`add_value`, `add_multiplied_base`, …).
+- `slot` (string): where the item must be for the modifier to apply (`mainhand`, `any`, …).

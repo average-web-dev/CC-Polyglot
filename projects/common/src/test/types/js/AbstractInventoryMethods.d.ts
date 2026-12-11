@@ -2,7 +2,7 @@ interface AbstractInventoryMethods {
     /** Get the size of this inventory. */
     size(): number;
     /** List all items in this inventory. */
-    list(): Record<number, ItemBasicDetail>;
+    list(): Map<number, ItemBasicDetail>;
     /** Get detailed information about an item. */
     getItemDetail(slot: number): ItemDetail | null;
     /** Get the maximum number of items which can be stored in this slot. */

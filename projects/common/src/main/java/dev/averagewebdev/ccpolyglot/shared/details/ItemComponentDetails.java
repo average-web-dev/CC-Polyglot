@@ -9,6 +9,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JavaOps;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import net.minecraft.core.RegistryAccess;
@@ -42,10 +43,23 @@ public final class ItemComponentDetails {
     private ItemComponentDetails() {
     }
 
-    public static void fill(Map<? super String, Object> data, ItemStack stack) {
-        if (!Config.itemComponents) return;
+    /**
+     * The components of an item, as its detailed information shows them.
+     *
+     * @param components The components by id, or {@code null} if there are none to show.
+     * @param omitted    The components that could not be shown, or {@code null} if none.
+     * @param removed    The default components the stack removed, or {@code null} if none.
+     */
+    public record Components(
+        @Nullable ScriptObject<String, Object> components, @Nullable List<String> omitted, @Nullable List<String> removed
+    ) {
+        public static final Components NONE = new Components(null, null, null);
+    }
+
+    public static Components read(ItemStack stack) {
+        if (!Config.itemComponents) return Components.NONE;
         var patch = stack.getComponentsPatch();
-        if (patch.isEmpty()) return;
+        if (patch.isEmpty()) return Components.NONE;
 
         @SuppressWarnings("deprecation")
         var server = CommonHooks.getServer();
@@ -79,9 +93,11 @@ public final class ItemComponentDetails {
             }
         }
 
-        if (!components.isEmpty()) data.put("components", components);
-        if (!omitted.isEmpty()) data.put("componentsOmitted", omitted.stream().sorted().toList());
-        if (!removed.isEmpty()) data.put("componentsRemoved", removed.stream().sorted().toList());
+        return new Components(
+            components.isEmpty() ? null : ScriptObject.of(components),
+            omitted.isEmpty() ? null : omitted.stream().sorted().toList(),
+            removed.isEmpty() ? null : removed.stream().sorted().toList()
+        );
     }
 
     @SuppressWarnings("unchecked")

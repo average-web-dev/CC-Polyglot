@@ -253,11 +253,11 @@ function turtle.equipLeft() end
 function turtle.equipRight() end
 
 ---Get the upgrade currently equipped on the left of the turtle.
----@return any
+---@return ItemDetail|nil
 function turtle.getEquippedLeft() end
 
 ---Get the upgrade currently equipped on the right of the turtle.
----@return any
+---@return ItemDetail|nil
 function turtle.getEquippedRight() end
 
 ---Whether the tool equipped on a side digs what a pickaxe digs: a pickaxe (minecraft:pickaxes), a mining tool (c:tools/mining_tool), or another tool that harvests stone (another mod's drill).
@@ -281,24 +281,24 @@ function turtle.isTool(side) end
 function turtle.isTool(slot) end
 
 ---Get information about the block in front of the turtle.
----@return any
+---@return BlockDetail|nil
 ---@return string|nil
 function turtle.inspect() end
 
 ---Get information about the block above the turtle.
----@return any
+---@return BlockDetail|nil
 ---@return string|nil
 function turtle.inspectUp() end
 
 ---Get information about the block below the turtle.
----@return any
+---@return BlockDetail|nil
 ---@return string|nil
 function turtle.inspectDown() end
 
 ---Get information about the items in the given slot.
 ---@param slot? number
 ---@param detailed? boolean
----@return any
+---@return ItemDetail|nil
 function turtle.getItemDetail(slot, detailed) end
 
 return turtle

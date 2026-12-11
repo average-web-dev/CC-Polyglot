@@ -5,6 +5,7 @@ package dev.averagewebdev.ccpolyglot.core.apis;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.redstone.RedstoneAccess;
@@ -139,9 +140,10 @@ public class RedstoneMethods {
      * @param side The side to get.
      * @return Whether each of the 16 channels is on, keyed by dye: {@code getBundledOutput("back")[Dye.RED]}.
      * @cc-r.return Record<Dye, boolean>
+     * @cc.open An object keyed by the 16 dyes, as {@code setBundledOutput} takes it.
      */
     @ScriptFunction
-    public final Map<Integer, Boolean> getBundledOutput(ComputerSide side) {
+    public final ScriptObject<Integer, Boolean> getBundledOutput(ComputerSide side) {
         return toStates(redstone.getBundledOutput(side));
     }
 
@@ -151,9 +153,10 @@ public class RedstoneMethods {
      * @param side The side to get.
      * @return Whether each of the 16 channels is on, keyed by dye: {@code getBundledInput("back")[Dye.RED]}.
      * @cc-r.return Record<Dye, boolean>
+     * @cc.open An object keyed by the 16 dyes, as {@code setBundledOutput} takes it.
      */
     @ScriptFunction
-    public final Map<Integer, Boolean> getBundledInput(ComputerSide side) {
+    public final ScriptObject<Integer, Boolean> getBundledInput(ComputerSide side) {
         return toStates(redstone.getBundledInput(side));
     }
 
@@ -169,8 +172,8 @@ public class RedstoneMethods {
     }
 
     /** Whether each channel (0–15) is on in a bit mask, keyed by channel. */
-    private static Map<Integer, Boolean> toStates(int mask) {
-        var states = new LinkedHashMap<Integer, Boolean>();
+    private static ScriptObject<Integer, Boolean> toStates(int mask) {
+        var states = new ScriptObject<Integer, Boolean>(16);
         for (var channel = 0; channel < 16; channel++) states.put(channel, (mask & (1 << channel)) != 0);
         return states;
     }

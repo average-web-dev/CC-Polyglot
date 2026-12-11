@@ -4,9 +4,9 @@
 
 package dev.averagewebdev.ccpolyglot.lang.js;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.IFunction;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Callable;
@@ -95,8 +95,8 @@ final class JsBridge {
         var api = machine.api(base);
         if (api == null) return null;
         module = object(api, publicName(base), promises, -1);
-        if (module == null) module = values.toJs(Map.of(), false);
-        for (var constant : api.getConstants().entrySet()) module.putMember(constant.getKey(), values.toJs(constant.getValue(), false));
+        if (module == null) module = values.toJsObject(Map.of(), false);
+        for (var constant : api.getConstants().entrySet()) module.putMember(constant.getKey(), values.toJsObject(constant.getValue(), false));
         modules.put(name, module);
         return module;
     }
@@ -157,7 +157,7 @@ final class JsBridge {
 
         Value props = null;
         if (java instanceof ObjectProperties properties) {
-            props = values.toJs(properties.getScriptProperties(), false);
+            props = values.toJsObject(properties.getScriptProperties(), false);
         }
         return makeObject.execute(ProxyArray.fromList(names), ProxyArray.fromList(calls), props, handle);
     }
@@ -311,7 +311,7 @@ final class JsBridge {
     Value errorValue(ScriptError error, @Nullable String function, Value @Nullable [] arguments) {
         var argument = JsArgumentErrors.render(error, function == null ? "function" : function, arguments);
         if (argument != null) {
-            return makeError.execute(argument.message(), values.toJs(Map.of("code", argument.code()), false), argument.className());
+            return makeError.execute(argument.message(), values.toJsObject(Map.of("code", argument.code()), false), argument.className());
         }
 
         String name;
@@ -331,7 +331,7 @@ final class JsBridge {
             var properties = new LinkedHashMap<String, Object>();
             if (code != null) properties.put("code", code);
             properties.putAll(error.fields());
-            fields = values.toJs(properties, false);
+            fields = values.toJsObject(properties, false);
         }
         return makeError.execute(error.message(), fields, name);
     }

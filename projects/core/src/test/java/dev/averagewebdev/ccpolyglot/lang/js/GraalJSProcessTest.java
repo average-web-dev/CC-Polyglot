@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptCallback;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptTask;
 import dev.averagewebdev.ccpolyglot.api.scripting.TaskCompletion;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
@@ -138,9 +139,9 @@ class GraalJSProcessTest {
                 },
                 "give", (target, context, args) -> {
                     var value = java.util.Objects.requireNonNull(kept);
-                    return MethodResult.of(List.of(value, Map.of("f", value)));
+                    return MethodResult.of(List.of(value, ScriptObject.of(Map.of("f", value))));
                 },
-                "proto", (target, context, args) -> MethodResult.of(Map.of("__proto__", Map.of("polluted", true), "x", 1)),
+                "proto", (target, context, args) -> MethodResult.of(ScriptObject.of(Map.of("__proto__", Map.of("polluted", true), "x", 1))),
                 "where", (target, context, args) -> MethodResult.pullEvent("go", event -> MethodResult.of(Thread.currentThread().getName())),
                 "call", (target, context, args) -> {
                     // Call a JS function back from Java (JS → host → JS → …).
@@ -454,7 +455,7 @@ class GraalJSProcessTest {
 
         var callback = callbacks.callbacks.getFirst();
         elsewhere(() -> {
-            callback.call(Map.of("a", 1));
+            callback.call(ScriptObject.of(Map.of("a", 1)));
             callback.call("again");
         });
         until(() -> rec.values.contains("exit 0"), "the child to end");

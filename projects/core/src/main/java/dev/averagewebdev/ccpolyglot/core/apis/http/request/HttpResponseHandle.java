@@ -58,11 +58,15 @@ public class HttpResponseHandle implements ObjectSource {
      * Get an object containing the response's headers, in a format similar to that required by {@link HTTPAPI#request}.
      * If multiple headers are sent with the same name, they will be combined with a comma.
      *
-     * @return The response's headers.
+     * @return The response's headers, as [name, value] pairs (what {@code new Headers()} takes).
+     * @cc-r.return [string, string][]
      */
     @ScriptFunction
-    public final Map<String, String> getResponseHeaders() {
-        return responseHeaders;
+    public final String[][] getResponseHeaders() {
+        var pairs = new String[responseHeaders.size()][];
+        var i = 0;
+        for (var entry : responseHeaders.entrySet()) pairs[i++] = new String[]{ entry.getKey(), entry.getValue() };
+        return pairs;
     }
 
     @Override

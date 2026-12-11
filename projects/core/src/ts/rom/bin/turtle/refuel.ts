@@ -62,7 +62,7 @@ function burnTanks(turtle: TurtleModule, limit: number | undefined, target: numb
     let burnt = 0;
     let notFuel: string | undefined;
     for (let tank of equipped<AbstractFluidMethods & EquipmentTankExtras>(turtle, 'fluid_storage')) {
-        let fluid = Object.values(tank.tanks())[0];
+        let fluid = tank.tanks().values().next().value;
         if (fluid === undefined) continue;
         if (wanted(turtle, target, limit, burnt) <= 0) break;
         try {

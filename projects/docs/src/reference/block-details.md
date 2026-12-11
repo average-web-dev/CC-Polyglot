@@ -52,9 +52,9 @@ An extended piston, facing upwards:
 ## Block tags
 The [tags][block tags] a block has.
 
- - `tags: { [tag: string]: boolean }`: The set of tags for this block. This is a mapping of tag name to `true`.
+ - `tags: Set<string>`: The set of tags for this block (in Lua a table mapping each tag name to `true`).
 
-While the representation of tags is a little more complicated than a single list, this makes it very easy to check if a
+A set makes it very easy to check if a
 block has a certain tag:
 
 ```js
@@ -62,7 +62,7 @@ import turtle from 'turtle';
 
 /** Whether the block in front of the turtle is a log. */
 function isLog() {
-    return turtle.inspect()?.tags['minecraft:logs'] === true;
+    return turtle.inspect()?.tags?.has('minecraft:logs') === true;
 }
 ```
 
@@ -73,8 +73,8 @@ A fully hydrated block of farmland:
 {
     name: "minecraft:farmland",
     state: { /* … */ },
-    tags: {
-        "minecraft:mineable/shovel": true,
+    tags: Set(1) {
+        "minecraft:mineable/shovel",
     },
 }
 ```

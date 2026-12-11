@@ -7,18 +7,15 @@ package dev.averagewebdev.ccpolyglot.shared.details;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-import java.util.Map;
-
 public class FluidData {
-    public static void fillBasic(Map<? super String, Object> data, FluidStack stack) {
-        data.put("name", DetailHelpers.getId(BuiltInRegistries.FLUID, stack.getFluid()));
-        data.put("amount", stack.getAmount());
+    public static FluidBasicDetail basic(FluidStack stack) {
+        return new FluidBasicDetail(DetailHelpers.getId(BuiltInRegistries.FLUID, stack.getFluid()), stack.getAmount());
     }
 
-    public static void fill(Map<? super String, Object> data, FluidStack stack) {
+    public static FluidDetail full(FluidStack stack) {
         // FluidStack doesn't have a getTags method, so we need to use the deprecated builtInRegistryHolder.
         @SuppressWarnings("deprecation")
         var holder = stack.getFluid().builtInRegistryHolder();
-        data.put("tags", DetailHelpers.getTags(holder));
+        return new FluidDetail(DetailHelpers.getId(BuiltInRegistries.FLUID, stack.getFluid()), stack.getAmount(), DetailHelpers.getTags(holder));
     }
 }

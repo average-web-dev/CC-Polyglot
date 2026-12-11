@@ -35,7 +35,7 @@ function findTank(): Tank | undefined {
 
 /** A tank's fluid, or null if it is empty. */
 function contents(tank: Tank): FluidBasicDetail | null {
-    return Object.values(tank.tanks())[0] ?? null;
+    return tank.tanks().values().next().value ?? null;
 }
 
 /** A tank's fluid as text, for comparing. */

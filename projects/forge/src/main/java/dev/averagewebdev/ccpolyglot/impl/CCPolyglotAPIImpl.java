@@ -26,7 +26,7 @@ import java.util.Objects;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIForgeService {
-    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>(FluidData::fillBasic);
+    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>(FluidData::basic, FluidData::full);
 
     private @Nullable String version;
 

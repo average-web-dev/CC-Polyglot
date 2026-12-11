@@ -5,13 +5,13 @@
 package dev.averagewebdev.ccpolyglot.api.scripting.value;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
 import org.jspecify.annotations.Nullable;
 
 import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -180,7 +180,8 @@ public final class MapValue implements ScriptValue {
     public Map<String, Object> toJava() {
         var out = new LinkedHashMap<String, Object>(keys.length * 2);
         for (var i = 0; i < keys.length; i++) out.put(keys[i], values[i].toJava());
-        return Collections.unmodifiableMap(out);
+        // An object stays an object when it goes back to a script.
+        return ScriptObject.readOnly(out);
     }
 
     @Override

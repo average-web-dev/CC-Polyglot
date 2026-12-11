@@ -159,10 +159,10 @@ export function newJob(turtle: TurtleModule, options: Options): JobState {
     };
 }
 
-function matches(filters: readonly string[], name: string, tags: Record<string, boolean> | undefined): boolean {
+function matches(filters: readonly string[], name: string, tags: ReadonlySet<string> | undefined): boolean {
     return filters.some((filter) => {
         let id = filter.startsWith('#') ? filter.slice(1) : filter;
-        return id === name || tags?.[id] === true;
+        return id === name || tags?.has(id) === true;
     });
 }
 
@@ -471,7 +471,7 @@ export class Miner {
     private kind(slot: number, name: string): { junk: boolean; seal: boolean } {
         let kind = this.kinds.get(name);
         if (kind === undefined) {
-            let tags = this.turtle.getItemDetail(slot, true)?.tags ?? {};
+            let tags = this.turtle.getItemDetail(slot, true)?.tags;
             let junk = name !== BUCKET && name !== LAVA_BUCKET && matches(this.state.options.junk, name, tags);
             kind = { junk, seal: junk && matches(SEALING, name, tags) };
             this.kinds.set(name, kind);

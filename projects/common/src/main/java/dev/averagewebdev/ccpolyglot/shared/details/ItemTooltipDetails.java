@@ -9,10 +9,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Map;
+import java.util.List;
 
 /**
  * The tooltip of an item in its detailed information, as a player sees it with advanced tooltips (F3 + H): {@code
@@ -25,15 +26,17 @@ public final class ItemTooltipDetails {
     private ItemTooltipDetails() {
     }
 
-    public static void fill(Map<? super String, Object> data, ItemStack stack) {
+    /** The tooltip of an item, one string per line, or {@code null} if it cannot be built. */
+    public static @Nullable List<String> read(ItemStack stack) {
         @SuppressWarnings("deprecation")
         var server = CommonHooks.getServer();
         var context = server == null ? Item.TooltipContext.EMPTY : Item.TooltipContext.of(server.overworld());
         try {
             var lines = stack.getTooltipLines(context, null, TooltipFlag.ADVANCED);
-            data.put("tooltip", lines.stream().map(Component::getString).toList());
+            return lines.stream().map(Component::getString).toList();
         } catch (RuntimeException | LinkageError e) {
             LOG.debug("Cannot build the tooltip of {}", stack, e);
+            return null;
         }
     }
 }

@@ -311,6 +311,7 @@ public final class LuaBackend {
                 if (comp.doc() != null) out.append(' ').append(comp.doc());
                 out.append('\n');
             }
+            if (rec.open()) out.append("---@field [string] any Fields added by other mods' detail providers.\n");
         }
         files.put(rec.name() + ".lua", out.toString());
     }
@@ -431,6 +432,9 @@ public final class LuaBackend {
             }
             case Type.MapOf map -> "table<" + (type(map.key()).equals("number") ? "number" : "string") + ", "
                 + type(map.value()) + ">";
+            // A set is a table mapping each item to true.
+            case Type.SetOf set -> "table<" + type(set.element()) + ", true>";
+            case Type.ObjectOf object -> "table<" + type(object.key()) + ", " + type(object.value()) + ">";
             case Type.Named named -> {
                 if (model.records().containsKey(named.qualifiedName()) || model.enums().containsKey(named.qualifiedName())) {
                     referenced.add(named.qualifiedName());

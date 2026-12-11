@@ -19,7 +19,7 @@ export type { Side };
 /** What the stash needs of an equipped box's device. */
 export interface StorageDevice {
     size(): number;
-    list(): Record<number, ItemBasicDetail>;
+    list(): Map<number, ItemBasicDetail>;
     pushItemsToTurtle(fromSlot: number, limit?: number, toSlot?: number): number;
     pullItemsFromTurtle(fromSlot?: number, limit?: number, toSlot?: number): number;
 }
@@ -248,7 +248,7 @@ export class Stash {
 
     private reload(): void {
         let list = this.box!.list();
-        this.contents = this.contents.map((_, i) => list[i + 1] ?? null);
+        this.contents = this.contents.map((_, i) => list.get(i + 1) ?? null);
     }
 
     /** Take every stack of the equipped box out and drop it. */
@@ -329,7 +329,7 @@ export class Stash {
                 this.box = device;
                 let list = device.list();
                 this.contents = [];
-                for (let i = 0, size = device.size(); i < size; i++) this.contents.push(list[i + 1] ?? null);
+                for (let i = 0, size = device.size(); i < size; i++) this.contents.push(list.get(i + 1) ?? null);
                 return true;
             }
             this.wait(1);

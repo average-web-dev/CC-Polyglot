@@ -439,7 +439,7 @@ export class Response extends BodyMixin {
 /** What `internal/http` gives for a received response (`HttpResponseHandle`). */
 interface ResponseHandle {
     getResponseCode(): { code: number; message: string };
-    getResponseHeaders(): Record<string, string>;
+    getResponseHeaders(): [string, string][];
     readAll(): Uint8Array | string | null;
     close(): void;
 }

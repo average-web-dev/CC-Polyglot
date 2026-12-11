@@ -12,12 +12,6 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.apis.events.RedstoneEvent;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.JsModules;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleFileSystem;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleFormat;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.ModulePath;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleSources;
-import dev.averagewebdev.ccpolyglot.lang.js.modules.RomCache;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
 import dev.averagewebdev.ccpolyglot.core.host.Guest;
@@ -26,6 +20,12 @@ import dev.averagewebdev.ccpolyglot.core.host.HostProcess;
 import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.host.truffle.TruffleEngine;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.JsModules;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleFileSystem;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleFormat;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.ModulePath;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.ModuleSources;
+import dev.averagewebdev.ccpolyglot.lang.js.modules.RomCache;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.PolyglotException;
 import org.graalvm.polyglot.Source;
@@ -261,7 +261,7 @@ final class JsGuest implements Guest {
         var result = new HashMap<String, Object>();
         if (isNative(id)) {
             result.put("native", id);
-            return bridge.values.toJs(result, false);
+            return bridge.values.toJsObject(result, false);
         }
         if (JsModules.missingHardware(id, name -> JsRuntime.isNativeModule(machine, name))) throw moduleNotFound(id);
         var resolved = resolveFile(id, dir, () -> strings(paths), true);
@@ -269,7 +269,7 @@ final class JsGuest implements Guest {
         var file = resolved.computerPath();
         result.put("path", "/" + file);
         result.put("dir", "/" + FileSystem.getDirectory(file));
-        return bridge.values.toJs(result, false);
+        return bridge.values.toJsObject(result, false);
     }
 
     /**

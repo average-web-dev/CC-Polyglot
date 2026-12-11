@@ -10,11 +10,15 @@ import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import dev.averagewebdev.ccpolyglot.api.component.AdminComputer;
 import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
-import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.Logging;
+import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails.BlockDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.BlockDetails;
+import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails.EntityDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.EntityDetails;
 import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
@@ -124,13 +128,14 @@ public class CommandAPI implements IComputerAPI {
         int successes;
     }
 
-    private static Map<?, ?> getBlockInfo(Level world, BlockPos pos) {
+    private static Detail<BlockDetail> getBlockInfo(Level world, BlockPos pos) {
         // Get the details of the block
         var block = new BlockReference(world, pos);
-        var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block);
+        var table = BlockDetails.details(block);
 
         var tile = block.blockEntity();
-        if (tile != null) table.put("nbt", NBTUtil.toScript(tile.saveWithFullMetadata(world.registryAccess())));
+        var nbt = tile == null ? null : NBTUtil.toScript(tile.saveWithFullMetadata(world.registryAccess()));
+        if (nbt != null) table.put("nbt", nbt);
 
         return table;
     }
@@ -247,7 +252,7 @@ public class CommandAPI implements IComputerAPI {
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public final List<Map<?, ?>> getBlockInfos(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Optional<String> dimension) throws ScriptException {
+    public final List<Detail<BlockDetail>> getBlockInfos(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Optional<String> dimension) throws ScriptException {
         // Get the details of the block
         var world = getLevel(dimension);
         var min = new BlockPos(
@@ -267,7 +272,7 @@ public class CommandAPI implements IComputerAPI {
         var blocks = (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1);
         if (blocks > 4096) throw new ScriptException("Too many blocks");
 
-        List<Map<?, ?>> results = new ArrayList<>(blocks);
+        List<Detail<BlockDetail>> results = new ArrayList<>(blocks);
         for (var y = min.getY(); y <= max.getY(); y++) {
             for (var z = min.getZ(); z <= max.getZ(); z++) {
                 for (var x = min.getX(); x <= max.getX(); x++) {
@@ -297,7 +302,7 @@ public class CommandAPI implements IComputerAPI {
      * @cc.changed 1.99 Added {@code dimension} argument.
      */
     @ScriptFunction(mainThread = true)
-    public final Map<?, ?> getBlockInfo(int x, int y, int z, Optional<String> dimension) throws ScriptException {
+    public final Detail<BlockDetail> getBlockInfo(int x, int y, int z, Optional<String> dimension) throws ScriptException {
         var level = getLevel(dimension);
         var position = new BlockPos(x, y, z);
         if (!level.isInWorldBounds(position)) throw new ScriptException("Co-ordinates out of range");
@@ -310,7 +315,6 @@ public class CommandAPI implements IComputerAPI {
      * @param selector An <a href="https://minecraft.wiki/w/Target_selectors">entity selector</a>, such as
      *                 <code>@p</code> or <code>@a</code>.
      * @return A list of information about all matching entities.
-     * @cc-r.return EntityDetail[]
      * @throws ScriptException If the entity selector cannot be parsed.
      * @cc.since 1.118.0
      * @cc.usage Print the name of all entities within 10 blocks of the command computer.
@@ -322,14 +326,14 @@ public class CommandAPI implements IComputerAPI {
      * @cc.see entity_details
      */
     @ScriptFunction(mainThread = true)
-    public final List<Map<?, ?>> getEntities(String selector) throws ScriptException {
+    public final List<Detail<EntityDetail>> getEntities(String selector) throws ScriptException {
         try {
             var reader = new StringReader(selector);
             var entitySelector = new EntitySelectorParser(reader, true).parse();
             if (reader.canRead()) throw new ScriptException("Invalid entity selector");
 
             return entitySelector.findEntities(getSource()).stream()
-                .<Map<?, ?>>map(VanillaDetailRegistries.ENTITY::getDetails)
+                .map(EntityDetails::details)
                 .toList();
         } catch (CommandSyntaxException e) {
             throw new ScriptException("Invalid entity selector: " + e.getRawMessage().getString());

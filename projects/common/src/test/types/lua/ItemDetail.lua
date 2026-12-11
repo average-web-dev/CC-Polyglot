@@ -1,0 +1,28 @@
+---@meta
+
+---Full information about an item (getItemDetail, turtle.getItemDetail(slot, true), turtle.getEquippedLeft(), …).
+---@class ItemDetail
+---@field name string The item id, e.g. "minecraft:dirt".
+---@field count number The number of items.
+---@field nbt? string A hash of the item's non-default components.
+---@field displayName string The item's name as a player sees it.
+---@field maxCount number How many of the item fit in one stack.
+---@field damage? number The damage taken, if the item can be damaged.
+---@field maxDamage? number The damage the item takes before it breaks, if it can be damaged.
+---@field durability? number The remaining durability between 0 and 1, when the item shows a durability bar.
+---@field energy? ItemEnergy The energy the item holds, if it holds energy (FE).
+---@field tags table<string, true> Every tag id the item has.
+---@field itemGroups ItemGroup[] The creative tabs the item appears on.
+---@field lore? string[] The lines of the item's lore.
+---@field enchantments? ItemEnchantment[] The item's enchantments (stored ones of a book too), as its tooltip shows them.
+---@field potionEffects? ItemPotionEffect[] The effects of a potion, tipped arrow and similar.
+---@field unbreakable? boolean Whether the item is unbreakable (when its tooltip shows it).
+---@field attributes? ItemAttribute[] The item's attribute modifiers, hidden ones too.
+---@field componentCount number How many components the item has, its defaults included.
+---@field mapColor? number The map colour of the item's block, if it places one.
+---@field mapColour? number The same as mapColor.
+---@field components? table<string, any> The components that make the item differ from a plain one of its kind, by id, as they are saved; only in the detailed form and while the server shows them (item_components).
+---@field componentsOmitted? string[] Components that could not be shown: too large, or no plain value.
+---@field componentsRemoved? string[] Default components of the item that this stack removed.
+---@field tooltip? string[] The item's tooltip as with advanced tooltips (F3 + H), one string per line; only in the detailed form.
+---@field [string] any Fields added by other mods' detail providers.

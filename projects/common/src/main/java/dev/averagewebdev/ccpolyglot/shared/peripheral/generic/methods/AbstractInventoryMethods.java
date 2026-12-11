@@ -5,20 +5,23 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
-import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
-import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
-import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
-import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralType;
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.IntegerValued;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Range;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
+import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -70,37 +73,36 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     }
 
     /**
-     * List all items in this inventory. This returns an object, with an entry for each slot.
+     * List all items in this inventory. This returns a map, with an entry for each slot.
      * <p>
      * Each item in the inventory is represented by an object containing [some basic information][`item_details`]. More
      * information can be fetched with {@link #getItemDetail}. The object contains the item `name`, the
      * `count` and an optional hash of the item's `nbt`. This hash doesn't contain anything useful, but allows you to
      * distinguish identical-looking items.
      * <p>
-     * The returned object is keyed by (1-based) slot number and only has entries for non-empty slots.
+     * The returned map is keyed by (1-based) slot number and only has entries for non-empty slots.
      *
      * @param inventory The current inventory.
      * @return Basic information about all items in this inventory.
      * @cc-r.hide inventory
-     * @cc-r.return Record<number, ItemBasicDetail>
      * @cc.usage Find an adjacent chest and print all items in it.
      *
      * <pre>{@code
      * const [chest] = peripheral.find('minecraft:chest');
-     * for (const [slot, item] of Object.entries(chest.list())) {
+     * for (const [slot, item] of chest.list()) {
      *     console.log(`${item.count} x ${item.name} in slot ${slot}`);
      * }
      * }</pre>
      * @cc.see item_details
      */
     @ScriptFunction(mainThread = true)
-    public final Map<Integer, Map<String, ?>> list(T inventory) throws ScriptException {
+    public final Map<Integer, Detail<ItemBasicDetail>> list(T inventory) throws ScriptException {
         var container = getContainer(inventory);
-        Map<Integer, Map<String, ?>> result = new HashMap<>();
+        Map<Integer, Detail<ItemBasicDetail>> result = new LinkedHashMap<>();
         var i = 0;
         for (var slots = container.contents(); slots.hasNext(); i++) {
             var stack = slots.next();
-            if (!stack.isEmpty()) result.put(i + 1, VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack));
+            if (!stack.isEmpty()) result.put(i + 1, ItemDetails.basicDetails(stack));
         }
 
         return result;
@@ -114,7 +116,6 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @return Information about the item in this slot, or {@code null} if it is empty.
      * @throws ScriptException If the slot is out of range.
      * @cc-r.hide inventory
-     * @cc-r.return ItemDetail | null
      * @cc.usage Print some information about the first in a chest.
      *
      * <pre>{@code
@@ -132,12 +133,12 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      */
     @Nullable
     @ScriptFunction(mainThread = true)
-    public final Map<?, ?> getItemDetail(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
+    public final Detail<ItemDetail> getItemDetail(T inventory, @IntegerValued @Range(min = 1) int slot) throws ScriptException {
         var container = getContainer(inventory);
         checkSlot(slot, container, 0, "slot");
 
         var stack = container.getItem(slot - 1);
-        return stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
+        return stack.isEmpty() ? null : ItemDetails.details(stack);
     }
 
     /**

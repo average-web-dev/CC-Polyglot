@@ -190,6 +190,7 @@ tasks.javadoc {
         stdOptions.tags(
             listOf(
                 "cc.since", "cc.changed", "cc.module", "cc.usage", "cc.see", "cc.param", "cc.tparam", "cc.treturn",
+                "cc.open", "cc.map",
                 "cc-r.return", "cc-r.params", "cc-r.param", "cc-r.hide", "cc-r.eventlistener", "cc-r.union",
                 "cc-r.interface", "cc-r.overload", "cc-r.options", "cc-r.extends", "cc-r.property",
             ).map { "$it:X" },
