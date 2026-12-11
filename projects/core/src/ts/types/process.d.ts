@@ -146,7 +146,7 @@ interface TtyReadStream extends ReadableInput {
 
 /**
  * `process` always means the calling program: each program (started by the shell or child_process) has its own TTY,
- * argv, working directory and exit code. Outside of a program (the bios, the OS layer) it is the computer's root
+ * argv, working directory and exit code. Outside of a program (init, the OS layer) it is the computer's root
  * process on the first console.
  */
 interface Process {
@@ -182,7 +182,7 @@ interface Process {
     chdir(directory: string): void;
     /**
      * End the running program with `code` (default `exitCode`, else 0). It throws a signal that unwinds the program,
-     * which the shell catches; outside of a program (shell, bios) it shuts the computer down.
+     * which the shell catches; outside of a program (shell, init) it shuts the computer down.
      */
     exit(code?: number): never;
     /**

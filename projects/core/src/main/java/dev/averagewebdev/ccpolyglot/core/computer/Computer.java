@@ -114,16 +114,6 @@ public class Computer {
         return executor.isOn();
     }
 
-    /** The engine the computer runs on, or ran on last (the default before its first boot). */
-    public String engine() {
-        return executor.engine();
-    }
-
-    /** The server's default engine. */
-    public String defaultEngine() {
-        return executor.defaultEngine();
-    }
-
     public void turnOn() {
         executor.queueDelayedStart();
     }

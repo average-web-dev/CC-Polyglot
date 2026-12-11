@@ -10,7 +10,6 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.metrics.Metrics;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerArgumentType;
@@ -100,17 +99,6 @@ public final class CommandCCPolyglot {
                 .requires(ModRegistry.Permissions.PERMISSION_VIEW)
                 .arg("computer", ComputerArgumentType.get())
                 .executes(c -> view(c.getSource(), ComputerArgumentType.getOne(c, "computer"))))
-
-            .then(literal("engine")
-                .requires(ModRegistry.Permissions.PERMISSION_ENGINE)
-                .then(RequiredArgumentBuilder.<CommandSourceStack, ComputerSelector>argument("computers", ComputerArgumentType.get())
-                    .executes(c -> showEngine(c.getSource(), ComputerArgumentType.getMany(c, "computers")))
-                    .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("engine", StringArgumentType.word())
-                        .suggests((c, builder) -> {
-                            for (var engine : MachineEngines.NAMES) builder.suggest(engine);
-                            return builder.suggest(DEFAULT_ENGINE).buildFuture();
-                        })
-                        .executes(c -> setEngine(c.getSource(), ComputerArgumentType.getMany(c, "computers"), StringArgumentType.getString(c, "engine"))))))
 
             .then(choice("track")
                 .requires(ModRegistry.Permissions.PERMISSION_TRACK)
@@ -224,50 +212,6 @@ public final class CommandCCPolyglot {
         var didOn = on;
         source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.turn_on.done", didOn, computers.size()), false);
         return on;
-    }
-
-    /** The name {@code /ccpolyglot engine} takes for the server's default engine. */
-    private static final String DEFAULT_ENGINE = "default";
-
-    /**
-     * Show the JavaScript engine of computers: the one each runs on and the one it chose.
-     *
-     * @param source    The thing that executed this command.
-     * @param computers The computers.
-     * @return The number of computers.
-     */
-    private static int showEngine(CommandSourceStack source, Collection<ServerComputer> computers) {
-        for (var computer : computers) {
-            var chosen = computer.engine();
-            var choice = chosen == null
-                ? Component.translatable("commands.cc_polyglot.engine.default", computer.defaultEngine())
-                : Component.literal(chosen);
-            source.sendSuccess(() -> Component.translatable(
-                "commands.cc_polyglot.engine.info", "#" + computer.getID(), computer.runningEngine(), choice
-            ), false);
-        }
-        return computers.size();
-    }
-
-    /**
-     * Choose the JavaScript engine of computers, from their next boot on.
-     *
-     * @param source    The thing that executed this command.
-     * @param computers The computers.
-     * @param engine    The engine's name, or {@value DEFAULT_ENGINE}.
-     * @return The number of computers.
-     * @throws CommandSyntaxException If there is no such engine.
-     */
-    private static int setEngine(CommandSourceStack source, Collection<ServerComputer> computers, String engine) throws CommandSyntaxException {
-        String chosen = null;
-        if (!engine.equalsIgnoreCase(DEFAULT_ENGINE)) {
-            chosen = MachineEngines.canonical(engine);
-            if (chosen == null) throw Exceptions.UNKNOWN_ENGINE.create(engine);
-        }
-        for (var computer : computers) computer.setEngine(chosen);
-        var name = chosen == null ? DEFAULT_ENGINE : chosen;
-        source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.engine.done", computers.size(), name), true);
-        return computers.size();
     }
 
     /**

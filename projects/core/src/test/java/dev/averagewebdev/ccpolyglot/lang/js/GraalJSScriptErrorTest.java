@@ -27,16 +27,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * Optional} and {@link Outcome} returns, and per-language method names.
  */
 class GraalJSScriptErrorTest {
-    private List<Object> run(String bios, Map<String, ApiMethod> methods) throws Exception {
+    private List<Object> run(String init, Map<String, ApiMethod> methods) throws Exception {
         var rec = new GraalJSMachineBuilder.Recorder();
         var machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
             .api("t", new HashMap<>(methods))
-            .bios("var probe = require('probe'); var t = require('t');\n" + bios)
+            .init("var probe = require('probe'); var t = require('t');\n" + init)
             .build();
         try {
             var result = machine.handleEvent(null, null);
-            assertFalse(result.isError(), "bios should succeed: " + result.getMessage());
+            assertFalse(result.isError(), "init should succeed: " + result.getMessage());
             return List.copyOf(rec.values);
         } finally {
             machine.close();

@@ -42,6 +42,8 @@ public final class CoreConfig {
     /** How many lines that scrolled off the top each virtual console keeps (Shift+PageUp); 0 keeps none. */
     public static int scrollbackLines = 500;
     public static String defaultComputerSettings = "";
+    /** The operating system computers boot unless they chose one (a {@code BootTarget}'s id). */
+    public static String defaultOs = "js";
 
     public static boolean httpEnabled = true;
     public static boolean httpWebsocketEnabled = true;

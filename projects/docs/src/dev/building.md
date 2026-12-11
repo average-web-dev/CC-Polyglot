@@ -54,7 +54,7 @@ Fabric. To play with it in a normal Minecraft instance, run `./gradlew assemble`
 ## Working on the ROM in game
 The `client` and `server` run configurations (NeoForge and Fabric) set
 `-Dcc-polyglot.rom-dir=projects/core/build/generated/romData`, the build laid out as the mod's `data/cc_polyglot/`.
-Computers then load the bios (`lang/js/bios.js`) and mount `/rom` from there, read again on every boot, instead of
+Computers then mount `/rom` (init included) from there, read again on every boot, instead of
 from the mod's resources. Keep
 
 ```sh

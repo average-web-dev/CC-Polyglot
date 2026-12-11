@@ -14,7 +14,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The Linux basics (M8, #73) that need a terminal, typed into the real bios, OS and bash: the pagers {@code less} and
+ * The Linux basics (M8, #73) that need a terminal, typed into the real init, OS and bash: the pagers {@code less} and
  * {@code more} (also at the end of a pipe), {@code tail -f}, and filters reading the keyboard until Ctrl+D.
  * Everything else is in {@code stdio/coreutils.ts}.
  */

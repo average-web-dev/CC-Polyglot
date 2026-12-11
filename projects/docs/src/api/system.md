@@ -152,16 +152,6 @@ Returns the label of the computer, or nil if none is set.
 <!-- seed -->
 Set the label of this computer.
 
-## getEngine {#getEngine}
-
-<!-- seed -->
-The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's default.
-
-## setEngine {#setEngine}
-
-<!-- seed -->
-Choose the JavaScript engine this computer boots with from its next boot on (reboot).
-
 ## clock {#clock}
 
 <!-- seed -->

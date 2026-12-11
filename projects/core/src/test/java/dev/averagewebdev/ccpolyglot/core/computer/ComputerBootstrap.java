@@ -12,13 +12,12 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.core.ComputerContext;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThread;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
+import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystemException;
+import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.host.HostMachine;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
-import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
-import dev.averagewebdev.ccpolyglot.core.machine.MachineException;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.test.core.computer.BasicEnvironment;
 import org.intellij.lang.annotations.Language;
@@ -27,9 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -47,19 +44,18 @@ public class ComputerBootstrap {
     private static final int BOOT_TICKS = TPS * 10;
 
     /**
-     * The minimal bios which runs {@code /test.js} instead of booting the OS, as the root process of a GraalJS computer
-     * over GraalJS's build of the ROM. Like the real bios it first installs the {@code process} and {@code console}
-     * globals. {@code /test.js} is imported, so it may be an ES module with top-level {@code await} (the compiled
-     * TypeScript tests), or a CommonJS script (the JS snippets of the Java tests); the test ends when its module (and so
-     * every {@code await} at its top level) has settled. Any error thrown by the test (including timeouts) is reported
-     * through {@link AssertApi}, and the computer shuts down once the test finishes.
+     * The init of {@link #run}, which runs {@code /test.js} instead of the OS, as the root process of the computer:
+     * the firmware boots it as the test's {@linkplain #TEST_TARGET boot target}, after {@code /rom/os/init} installed the
+     * {@code process} and {@code console} globals. {@code /test.js} is imported, so it may be an ES module with top-level
+     * {@code await} (the compiled TypeScript tests), or a CommonJS script (the JS snippets of the Java tests); the test
+     * ends when its module (and so every {@code await} at its top level) has settled. Any error thrown by the test
+     * (including timeouts) is reported through {@link AssertApi}, and the computer shuts down once the test finishes.
      *
      * <p>Tests of a native module use the global {@code requireInternal(id)}: a {@code require} of a module the test
      * mounts into the ROM ({@link TestRomApi}), as ROM library code requires the native {@code internal/*} modules.
      */
-    private static final String GRAAL_SCRIPT_BIOS = """
+    private static final String SCRIPT_INIT = """
         'use strict';
-        require('/rom/lib/internal/globals');
         const assertion = require('assertion');
         globalThis.assert = (value, message) => assertion.assert(value, message);
         globalThis.requireInternal = require('/rom/lib/test/internal');
@@ -82,6 +78,12 @@ public class ComputerBootstrap {
         });
         """;
 
+    /** Where the test's init is mounted ({@link TestRomApi}): inside the ROM, so the computer's drive stays the test's. */
+    public static final String TEST_INIT = "/rom/test/init.js";
+
+    /** The boot target of the test computers: their init instead of the OS. */
+    static final BootTarget TEST_TARGET = new BootTarget("test", "Test", TEST_INIT);
+
     /** Run {@code program} as {@code /test.js} on a computer. */
     public static void run(@Language("js") String program, Consumer<Computer> setup, int maxTimes) {
         var mount = new MemoryMount().addFile("test.js", program);
@@ -95,36 +97,23 @@ public class ComputerBootstrap {
 
     /** The machine factory of the computers the tests boot. */
     public static IMachine.Factory factory() {
-        return MachineEngines.byName(MachineEngines.GRAALJS);
+        return HostMachine.FACTORY;
     }
 
     /**
-     * The bios of {@link #runGraal} (the resource {@code test-bios.js} next to this class): as the root process of a
-     * GraalJS computer it imports {@code /test.mjs} (an ES module, with GraalJS's build of the ROM mounted at
-     * {@code /rom}) and reports whether that failed.
+     * The init of {@link #runGraal} (the resource {@code test-init.js} next to this class): as the root process of a
+     * computer it imports {@code /test.mjs} (an ES module, with the ROM mounted at {@code /rom}) and reports whether that
+     * failed.
      */
-    private static final String GRAAL_TEST_BIOS = testBios();
+    private static final String GRAAL_TEST_INIT = testInit();
 
-    private static String testBios() {
-        try (var stream = ComputerBootstrap.class.getResourceAsStream("test-bios.js")) {
-            return new String(Objects.requireNonNull(stream, "Missing test-bios.js").readAllBytes(), StandardCharsets.UTF_8);
+    private static String testInit() {
+        try (var stream = ComputerBootstrap.class.getResourceAsStream("test-init.js")) {
+            return new String(Objects.requireNonNull(stream, "Missing test-init.js").readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
-
-    /** GraalJS's machine running the bios it is given (not its own), over the ROM. */
-    private static final IMachine.Factory GRAALJS = new IMachine.Factory() {
-        @Override
-        public IMachine create(MachineEnvironment environment, InputStream bios) throws IOException, MachineException {
-            return new HostMachine(environment, bios);
-        }
-
-        @Override
-        public String biosDirectory() {
-            return MachineEngines.BIOS_DIRECTORY;
-        }
-    };
 
     /** Run the ES module {@code program} as {@code /test.mjs} on a GraalJS computer, over the ROM (Phase 18.4). */
     public static void runGraal(@Language("js") String program, int maxTicks) {
@@ -134,7 +123,7 @@ public class ComputerBootstrap {
     /** Run {@code /test.mjs} of {@code mount} on a GraalJS computer, over the ROM (Phase 18.4). */
     public static void runGraal(WritableMount mount, int maxTicks) {
         run(mount, x -> {
-        }, maxTicks, GRAALJS, GRAAL_TEST_BIOS);
+        }, maxTicks, GRAAL_TEST_INIT);
     }
 
     /** The test resources holding the compiled TypeScript tests ({@code :core:transpileTestTypeScript}, ES modules). */
@@ -144,7 +133,7 @@ public class ComputerBootstrap {
 
     /** Run {@code /test.js} of {@code mount} on a computer, after {@code setup}. */
     public static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks) {
-        run(mount, setup, maxTicks, GRAALJS, GRAAL_SCRIPT_BIOS);
+        run(mount, setup, maxTicks, SCRIPT_INIT);
     }
 
     /** How long the warm-up's computer may take, in seconds (a cold JVM on Windows CI took over 20). */
@@ -164,7 +153,7 @@ public class ComputerBootstrap {
             var start = System.nanoTime();
             try {
                 run(new MemoryMount().addFile("test.js", "export {};"), x -> {
-                }, WARM_UP_SECONDS, GRAALJS, GRAAL_SCRIPT_BIOS);
+                }, WARM_UP_SECONDS, SCRIPT_INIT);
                 LOG.info("Warmed up in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
             } catch (AssertionError e) {
                 // The first test reports what is broken.
@@ -173,24 +162,18 @@ public class ComputerBootstrap {
         }
     }
 
-    private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, IMachine.Factory factory, String bios) {
+    private static void run(WritableMount mount, Consumer<Computer> setup, int maxTicks, String init) {
         warmUp();
         var term = new Terminal(51, 19, true);
         var mainThread = new MainThread(new MainThreadConfig.Basic(Integer.MAX_VALUE, Integer.MAX_VALUE));
-        var biosPath = factory.biosDirectory() + "/bios.js";
-        var environment = new BasicEnvironment(mount) {
-            @Override
-            public InputStream createResourceFile(String domain, String subPath) {
-                if (subPath.equals(biosPath)) return new ByteArrayInputStream(bios.getBytes(StandardCharsets.UTF_8));
-                return super.createResourceFile(domain, subPath);
-            }
-        };
-        var context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(factory).build();
+        var environment = new BasicEnvironment(mount);
+        var context = ComputerContext.builder(environment).mainThreadScheduler(mainThread).machineFactory(factory())
+            .bootTarget(TEST_TARGET).defaultOs(TEST_TARGET.id()).build();
         final var computer = new Computer(context, environment, term, 0);
 
         var api = new AssertApi();
         computer.addApi(api);
-        computer.addApi(new TestRomApi(computer));
+        computer.addApi(new TestRomApi(computer, init));
 
         setup.accept(computer);
 
@@ -261,12 +244,31 @@ public class ComputerBootstrap {
         }
     }
 
-    /** Mounts {@code /rom/lib/test/internal.js}, a ROM library module that passes its {@code require} on. */
+    /**
+     * Mount {@code js} as a test's init at {@value #TEST_INIT}: inside the ROM, so the computer's drive stays the
+     * test's. Engine tests start their root with the result.
+     */
+    public static Kernel.Exec mountInit(FileSystem fileSystem, String js) throws FileSystemException {
+        fileSystem.mountRom("test", "rom/test", new MemoryMount().addFile("init.js", js));
+        return Kernel.Exec.of(TEST_INIT);
+    }
+
+    /** The API that mounts a test's ROM additions and {@code init} at {@value #TEST_INIT} when the computer starts. */
+    static IComputerAPI testRom(Computer computer, String init) {
+        return new TestRomApi(computer, init);
+    }
+
+    /**
+     * Mounts {@code /rom/lib/test/internal.js}, a ROM library module that passes its {@code require} on, and the test's
+     * init at {@value #TEST_INIT}.
+     */
     private static final class TestRomApi implements IComputerAPI {
         private final Computer computer;
+        private final String init;
 
-        TestRomApi(Computer computer) {
+        TestRomApi(Computer computer, String init) {
             this.computer = computer;
+            this.init = init;
         }
 
         @Override
@@ -278,7 +280,9 @@ public class ComputerBootstrap {
         public void startup() {
             var mount = new MemoryMount().addFile("internal.js", "module.exports = function (id) { return require(id); };");
             try {
-                computer.getAPIEnvironment().getFileSystem().mountRom("test", "rom/lib/test", mount);
+                var fileSystem = computer.getAPIEnvironment().getFileSystem();
+                fileSystem.mountRom("test", "rom/lib/test", mount);
+                mountInit(fileSystem, init);
             } catch (FileSystemException e) {
                 throw new IllegalStateException(e);
             }

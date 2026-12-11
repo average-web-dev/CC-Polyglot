@@ -96,7 +96,7 @@ Change the working directory; throws ENOENT / ENOTDIR like Node.
 
 <!-- seed -->
 End the running program with `code` (default `exitCode`, else 0). It throws a signal that unwinds the program,
-which the shell catches; outside of a program (shell, bios) it shuts the computer down.
+which the shell catches; outside of a program (shell, init) it shuts the computer down.
 
 ## kill {#kill}
 

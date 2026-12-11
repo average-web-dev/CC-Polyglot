@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * ({@link ExecFormatException}, {@code ENOEXEC}). Explicit registrations are kept per computer, as long as it runs.
  */
 public final class LanguageRegistry {
-    /** The language of the OS, the shell and the system programs until the boot target configures it (19.6). */
+    /** The main language until the firmware sets the language of the booted init ({@link #setMainLanguage}). */
     public static final String DEFAULT_MAIN_LANGUAGE = "js";
 
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9_-]*");
@@ -42,7 +42,7 @@ public final class LanguageRegistry {
     /** Ids and interpreter names. */
     private final Map<String, LanguageProvider> byName = new HashMap<>();
     private final Map<String, LanguageProvider> registered = new HashMap<>();
-    private final LanguageProvider mainLanguage;
+    private volatile LanguageProvider mainLanguage;
 
     /**
      * @param providers    The languages it knows.
@@ -112,6 +112,18 @@ public final class LanguageRegistry {
     /** The language of files nothing else decides for. */
     public LanguageProvider mainLanguage() {
         return mainLanguage;
+    }
+
+    /**
+     * Make {@code id} the main language: the firmware does so with the language of the init it boots, before the
+     * computer's machine is made.
+     *
+     * @throws IllegalArgumentException If there is no language {@code id}.
+     */
+    public void setMainLanguage(String id) {
+        var main = byId.get(id);
+        if (main == null) throw new IllegalArgumentException("Unknown main language " + id);
+        mainLanguage = main;
     }
 
     /**

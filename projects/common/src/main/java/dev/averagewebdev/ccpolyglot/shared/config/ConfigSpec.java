@@ -12,7 +12,6 @@ import dev.averagewebdev.ccpolyglot.core.Logging;
 import dev.averagewebdev.ccpolyglot.core.apis.http.NetworkUtils;
 import dev.averagewebdev.ccpolyglot.core.apis.http.options.ProxyType;
 import dev.averagewebdev.ccpolyglot.core.computer.mainthread.MainThreadConfig;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.TerminalSize;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
@@ -41,7 +40,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<List<? extends String>> disabledGenericMethods;
 
     public static final ConfigFile.Value<Integer> computerThreads;
-    public static final ConfigFile.Value<String> defaultEngine;
+    public static final ConfigFile.Value<String> defaultOs;
     public static final ConfigFile.Value<Integer> maxMainGlobalTime;
     public static final ConfigFile.Value<Integer> maxMainComputerTime;
     public static final ConfigFile.Value<Integer> jsMaxStringLength;
@@ -187,14 +186,12 @@ public final class ConfigSpec {
                 .worldRestart()
                 .defineInRange("computer_threads", 1, 1, Integer.MAX_VALUE);
 
-            defaultEngine = builder
+            defaultOs = builder
                 .comment("""
-                    The JavaScript engine computers boot with unless they chose one themselves
-                    (the "engine" program, or /ccpolyglot engine): "graaljs", the only one left
-                    (Rhino was removed; "rhino" boots GraalJS). The JVM property -Dcc-polyglot.engine
-                    overrides it.""")
-                .worldRestart()
-                .define("default_engine", MachineEngines.DEFAULT);
+                    The operating system computers boot unless they chose one ("os" in the world's
+                    cc_polyglot/computers.json): "js", the JS OS, the only one so far. An unknown
+                    name boots the JS OS.""")
+                .define("default_os", CoreConfig.defaultOs);
 
             maxMainGlobalTime = builder
                 .comment("""
@@ -500,6 +497,7 @@ public final class ConfigSpec {
         Config.uploadMaxSize = uploadMaxSize.get();
         CoreConfig.maximumFilesOpen = maximumFilesOpen.get();
         CoreConfig.defaultComputerSettings = defaultComputerSettings.get();
+        CoreConfig.defaultOs = defaultOs.get();
         Config.commandRequireCreative = commandRequireCreative.get();
         Config.itemComponents = itemComponents.get();
 

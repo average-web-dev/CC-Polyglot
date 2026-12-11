@@ -14,8 +14,6 @@ Generated from the declarations of the native module `internal/system`.
 - `getComputerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
 - `computerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
 - `setComputerLabel(label?: string): void`: Set the label of this computer.
-- `getEngine(): EngineInfo`: The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's default.
-- `setEngine(engine?: 'graaljs' | 'default' | null): void`: Choose the JavaScript engine this computer boots with from its next boot on (reboot).
 - `clock(): number`: Returns the number of seconds that the computer has been running.
 - `time(locale?: string): number`: Returns the current time depending on the string passed in.
 - `day(locale?: string): number`: Returns the day depending on the locale specified.

@@ -16,7 +16,7 @@ is about what holds them together.
 
 ## Globals, like Node
 
-The engine injects only `require`; the bios adds `process`, `console`, the timer functions
+The engine injects only `require`; init (`/rom/os/init.ts`) adds `process`, `console`, the timer functions
 (`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`setImmediate`/`clearImmediate`) and `queueMicrotask`
 (`/rom/lib/internal/globals`, also `require('process')` / `require('console')` / `require('timers')`, same
 objects). The web-standard globals (`TextEncoder`, `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`,
@@ -24,13 +24,13 @@ objects). The web-standard globals (`TextEncoder`, `TextDecoder`, `atob`, `btoa`
 `Request`, `Response`, `Headers`, `WebSocket`, `MessageEvent`, `CloseEvent`, `Audio`, `MediaError`, the ES2026
 `Uint8Array` base64 / hex methods) and `console` are installed **lazily** by the same file: an accessor that
 `require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value. A new one goes into
-`lazyGlobals(…)` there, `GraalJSSandboxTest.BIOS_GLOBALS` (which pins the list) and `types/web.d.ts`. They follow
+`lazyGlobals(…)` there, `GraalJSSandboxTest.INIT_GLOBALS` (which pins the list) and `types/web.d.ts`. They follow
 the web standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). There is no
 `print`/`write` (use `console.log` / `process.stdout.write`) and no global `sleep` (`require('system').sleep(ticks)`).
 
 ## Processes
 
-Every process (a program run, the shell, a service; pid 0 is the root = bios + OS) is a GraalJS
+Every process (a program run, the shell, a service; pid 0 is the root = init + OS) is a GraalJS
 context of its own from one shared `Engine`, on its own virtual thread, without host access (`TruffleEngine`). Its
 loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:**
 what crosses processes is an immutable `ScriptValue`: a queued native event is converted once and shared by every
@@ -52,12 +52,17 @@ before the OS's `endBoot()` gets 60 s instead of 7 s) run per process. A runtime
 the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`, `killGroup`, `foreground`, …; types
 `kernel.d.ts`).
 
-## Engine choice
+## Boot (19.6)
 
-GraalJS is the only engine (`MachineEngines`). A computer's stored choice (`computers.json`,
-`ComputerEnvironment.engine()`; `/ccpolyglot engine`, the `engine` program, `system.setEngine`) or the server's
-`default_engine` (overridden by `-Dcc-polyglot.engine`) may still say `rhino`: that logs a warning and boots GraalJS;
-`setEngine('rhino')` throws.
+The kernel boots the Java `Firmware` first. It picks the boot target (`ComputerEnvironment.os()`
+= `os` in `computers.json`, else the server's `default_os`, else the first target; an unknown name boots the
+default with the notice `firmware: unknown OS '<name>', booting <id>`), collects the boot entries (the target's
+init, `/boot.<ext>` on the computer and on every disk, resolved through the registry), shows the boot menu on
+console 0's TTY when there is more than one (5 s countdown, arrows + Enter), makes the entry's language the main
+language and starts pid 0 with it (`IMachine.Factory.create(env, Kernel.Exec)`, `Kernel.startRoot`). The JS
+runtime runs every JS root through `/rom/os/init.js` (`JsRuntime.ROOT_LAUNCHER`): globals, module paths, then
+`/rom/os/index.ts` (with the banner) or the boot entry. There is no engine choice any more (a stored `engine` key
+is dropped); GraalJS is the JS language's engine.
 
 ## Rights
 

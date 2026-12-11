@@ -39,7 +39,7 @@ class GraalJSRomTest {
             });
             return out;
         }
-        // Without the test bios's own module (ComputerBootstrap's /rom/lib/test).
+        // Without the test init's own module (ComputerBootstrap's /rom/lib/test).
         var modules = walk('/rom/lib', []).filter(function (path) { return path.indexOf('/rom/lib/test/') !== 0; });
         ['/rom/bin', '/rom/os/bin', '/rom/os/sbin', '/rom/games'].forEach(function (dir) {
             walk(dir, []).forEach(function (path) {

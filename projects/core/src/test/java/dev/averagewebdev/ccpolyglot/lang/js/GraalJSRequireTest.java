@@ -47,7 +47,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var g = require('/greeting');
                 var probe = require('probe');
                 probe.record(g.value);
@@ -72,7 +72,7 @@ class GraalJSRequireTest {
 
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
-            .bios("""
+            .init("""
                 var a = require('/counter');
                 var b = require('/counter');
                 if (a !== b) throw new Error('expected cached module identity');
@@ -91,7 +91,7 @@ class GraalJSRequireTest {
     void missing_module_throws_module_not_found() throws Exception {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(new MemoryMount()))
-            .bios("require('/nope');")
+            .init("require('/nope');")
             .build();
         try {
             var result = machine.handleEvent(null, null);
@@ -120,7 +120,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var a = require('/a');
                 var probe = require('probe');
                 probe.record(a.fromB);
@@ -149,7 +149,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("require('probe').record(require('/self').selfBefore);")
+            .init("require('probe').record(require('/self').selfBefore);")
             .build();
         try {
             var result = machine.handleEvent(null, null);
@@ -167,7 +167,7 @@ class GraalJSRequireTest {
 
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
-            .bios("""
+            .init("""
                 var f = require('/fn');
                 if (typeof f !== 'function' || f() !== 'called') throw new Error('expected reassigned exports');
                 if (require('/fn') !== f) throw new Error('expected cached reassigned exports');
@@ -192,7 +192,7 @@ class GraalJSRequireTest {
 
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
-            .bios("""
+            .init("""
                 var threw = false;
                 try { require('/flaky'); } catch (e) { threw = true; }
                 if (!threw) throw new Error('expected first require to throw');
@@ -219,7 +219,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var probe = require('probe');
                 probe.record(require.uncached('/prog').run);
                 probe.record(require.uncached('/prog').run);
@@ -249,7 +249,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(writer, writerMethods(mount))
-            .bios("""
+            .init("""
                 if (require.uncached('/prog').v !== 'old') throw new Error('expected old');
                 require('writer').write('prog.js', "exports.v = 'new';");
                 if (require.uncached('/prog').v !== 'new') throw new Error('expected edited source');
@@ -272,7 +272,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var probe = require('probe');
                 require.paths = ['/bin'];
                 probe.record(require.resolve('broken'));
@@ -299,7 +299,7 @@ class GraalJSRequireTest {
         var machine = new GraalJSMachineBuilder()
             .fileSystem(fsWith(mount))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var probe = require('probe');
                 try { require.uncached('/bad'); } catch (e) {
                     probe.record(e.message);
@@ -344,13 +344,13 @@ class GraalJSRequireTest {
         return files.stream().map(f -> "'/" + f + "'").collect(Collectors.joining(", ", "[", "]"));
     }
 
-    /** Run {@code bios} with the native module {@code internal/secret} and return what it recorded. */
-    private List<Object> runWithSecret(FileSystem fs, String bios) throws Exception {
+    /** Run {@code init} with the native module {@code internal/secret} and return what it recorded. */
+    private List<Object> runWithSecret(FileSystem fs, String init) throws Exception {
         var rec = new GraalJSMachineBuilder.Recorder();
         var machine = withSecret(new GraalJSMachineBuilder())
             .fileSystem(fs)
             .api(rec, rec.methods())
-            .bios(bios)
+            .init(init)
             .build();
         try {
             var result = machine.handleEvent(null, null);
@@ -416,7 +416,7 @@ class GraalJSRequireTest {
             .api("internal/turtle", Map.of("value", (target, context, args) -> MethodResult.of("turtle")))
             .fileSystem(withRom(new MemoryMount(), rom))
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var probe = require('probe');
                 probe.record(require('turtle').value());
                 ['pocket', 'node:pocket', 'pocket/promises'].forEach(function (id) {
@@ -467,7 +467,7 @@ class GraalJSRequireTest {
         var rec = new GraalJSMachineBuilder.Recorder();
         var machine = withSecret(new GraalJSMachineBuilder())
             .api(rec, rec.methods())
-            .bios("""
+            .init("""
                 var probe = require('probe');
                 probe.record(Object.getPrototypeOf(require('internal/secret')) === null);
                 probe.record(Object.getPrototypeOf(require('internal/loop')) === null);

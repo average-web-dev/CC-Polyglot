@@ -108,7 +108,7 @@ async function babelWorker() {
                     sourceFileName: path.relative(path.dirname(outFile), fileName).split(path.sep).join("/"),
                     babelrc: false,
                     configFile: false,
-                    // A file that is not a module (e.g. the bios) runs in the global scope: Babel must not add
+                    // A file that is not a module (a plain script) runs in the global scope: Babel must not add
                     // top-level declarations to it.
                     sourceType: module ? "module" : "script",
                     plugins: [elideTypeOnlyImports],

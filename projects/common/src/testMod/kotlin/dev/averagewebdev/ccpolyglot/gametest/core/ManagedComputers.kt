@@ -5,7 +5,8 @@
 package dev.averagewebdev.ccpolyglot.gametest.core
 
 import dev.averagewebdev.ccpolyglot.core.apis.SystemAPI
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines
+import dev.averagewebdev.ccpolyglot.core.host.HostMachine
+import dev.averagewebdev.ccpolyglot.core.kernel.Kernel
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnComputer
@@ -18,8 +19,6 @@ import net.minecraft.gametest.framework.GameTestAssertPosException
 import net.minecraft.gametest.framework.GameTestInfo
 import net.minecraft.gametest.framework.GameTestSequence
 import org.slf4j.LoggerFactory
-import java.io.ByteArrayInputStream
-import java.io.InputStream
 import java.util.*
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentLinkedDeque
@@ -32,13 +31,14 @@ import java.util.concurrent.atomic.AtomicReference
  * each test.
  *
  * The JS computers run on GraalJS (Phase 18.7), with its build of the test programs and the ROM. A computer without a
- * label boots the real bios (GraalJS_Test types into its shell); labelled ones run their test program.
+ * label boots the JS OS (GraalJS_Test types into its shell); labelled ones boot `/startup.js` instead (compiled from
+ * `src/testMod/ts/computer/startup.ts`), which runs `/tests/<label>.js` and reports back through [TestAPI].
  *
  * @see GameTestSequence.thenOnComputer
  */
 object ManagedComputers : IMachine.Factory {
     private val LOGGER = LoggerFactory.getLogger(ManagedComputers::class.java)
-    private val engine: IMachine.Factory = MachineEngines.selected()
+    private val engine: IMachine.Factory = HostMachine.FACTORY
     private val computers: MutableMap<String, Queue<suspend ScriptTaskContext.() -> Unit>> = mutableMapOf()
 
     internal fun reset() {
@@ -67,42 +67,26 @@ object ManagedComputers : IMachine.Factory {
         return monitor
     }
 
-    override fun create(environment: MachineEnvironment, bios: InputStream): IMachine {
+    override fun create(environment: MachineEnvironment, init: Kernel.Exec): IMachine {
         val system = environment.apis.asSequence().filterIsInstance<SystemAPI>().first()
         val id = system.computerID
         val label = system.computerLabel
         return when {
             // Any id: a Kotlin machine always has a label, and the structures' ids differ between the loaders.
-            label == null -> engine.create(environment, bios)
+            label == null -> engine.create(environment, init)
 
-            id != 1 -> jsMachine(environment)
+            // A labelled computer runs its drive's /startup.js in place of the firmware's choice (the JS OS): the boot
+            // targets are the server's, while only the labelled computers are tests.
+            id != 1 -> engine.create(environment, init.withProgram(TEST_INIT))
 
             else -> ManagedMachine(environment, label)
         }
     }
 
-    override fun biosDirectory(): String = engine.biosDirectory()
-
-    override fun name(): String = engine.name()
-
     override fun warmUp() = engine.warmUp()
 
-    private fun jsMachine(environment: MachineEnvironment): IMachine = engine.create(environment, testBios())
-
-    private fun testBios(): InputStream = ByteArrayInputStream(TEST_BIOS)
-
-    /**
-     * A minimal bios used by every JS computer in the test world, in place of the real ROM boot sequence (see
-     * `ComputerBootstrap` for the unit-test equivalent): the resource `test-bios.js` next to this class.
-     *
-     * Like the real bios it installs the `process` and `console` globals (from the ROM), exposes the `test` API as a
-     * global (with assertion helpers), and then runs `/startup.js` if present. The startup script
-     * (compiled from `src/testMod/ts/computer/startup.ts`) runs `/tests/<label>.js` and reports back through
-     * [TestAPI]. The `test` global is declared for the TypeScript test programs in `src/testMod/ts/types/test.d.ts`.
-     */
-    private val TEST_BIOS: ByteArray by lazy {
-        ManagedComputers::class.java.getResourceAsStream("test-bios.js")!!.use { it.readBytes() }
-    }
+    /** The init of the labelled JS computers, in place of the firmware's choice (the JS OS). */
+    private const val TEST_INIT = "/startup.js"
 
     private class ManagedMachine(environment: MachineEnvironment, private val label: String) :
         KotlinMachine(environment) {

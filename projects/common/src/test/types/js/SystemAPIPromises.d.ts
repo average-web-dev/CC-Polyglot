@@ -24,10 +24,6 @@ interface SystemAPIPromises {
     computerLabel(): Promise<string | null>;
     /** Set the label of this computer. */
     setComputerLabel(label?: string): Promise<void>;
-    /** The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's default. */
-    getEngine(): Promise<EngineInfo>;
-    /** Choose the JavaScript engine this computer boots with from its next boot on (reboot). */
-    setEngine(engine?: 'graaljs' | 'default' | null): Promise<void>;
     /** Returns the number of seconds that the computer has been running. */
     clock(): Promise<number>;
     /** Returns the current time depending on the string passed in. */

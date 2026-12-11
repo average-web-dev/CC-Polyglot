@@ -25,8 +25,6 @@ const { solve, trilaterate } = require('/rom/lib/internal/gps') as any;
 const { REDNET_PORT } = require('/rom/lib/internal/rednet') as any;
 const net = require('/rom/lib/internal/net') as any;
 
-if (require.paths.indexOf('/rom/lib') < 0) require.paths.push('/rom/lib');
-
 async function rejection(promise: Promise<unknown>): Promise<any> {
     try {
         await promise;

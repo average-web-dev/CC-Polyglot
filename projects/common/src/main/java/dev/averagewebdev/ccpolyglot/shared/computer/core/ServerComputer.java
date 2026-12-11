@@ -17,7 +17,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerEnvironment;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
-import dev.averagewebdev.ccpolyglot.core.computer.MachineEngines;
 import dev.averagewebdev.ccpolyglot.core.input.EventComputerInput;
 import dev.averagewebdev.ccpolyglot.core.input.UserComputerInput;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
@@ -325,26 +324,8 @@ public class ServerComputer implements ComputerEnvironment {
     }
 
     @Override
-    public final @Nullable String engine() {
-        return ServerContext.get(level.getServer()).computerSettings().engine(getID());
-    }
-
-    @Override
-    public final boolean setEngine(@Nullable String engine) {
-        ServerContext.get(level.getServer()).computerSettings().setEngine(getID(), engine);
-        // Load and warm the engine now rather than when the computer reboots.
-        if (engine != null) MachineEngines.byName(engine).warmUp();
-        return true;
-    }
-
-    /** The engine the computer runs on, or ran on last. */
-    public final String runningEngine() {
-        return computer.engine();
-    }
-
-    /** The server's default engine. */
-    public final String defaultEngine() {
-        return computer.defaultEngine();
+    public final @Nullable String os() {
+        return ServerContext.get(level.getServer()).computerSettings().os(getID());
     }
 
     @Override

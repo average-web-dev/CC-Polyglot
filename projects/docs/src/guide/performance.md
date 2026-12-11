@@ -142,7 +142,7 @@ the config file is `cc_polyglot-server.toml`.
 | Arguments of `apply` / spread | fixed (500,000) | catchable `RangeError` |
 | Call depth | none | the thread stack (`-Xss`, above); deeply nested source code and JSON are catchable `RangeError`s too |
 | Processes per computer | `max_processes` (64) | starting another one fails with `EAGAIN` |
-| CPU time | fixed: 7 s without yielding | the process is interrupted ("Too long without yielding", exit code 1), also inside a long regular expression; 1.5 s later it is closed. Only that process ends; the bios running away stops the computer |
+| CPU time | fixed: 7 s without yielding | the process is interrupted ("Too long without yielding", exit code 1), also inside a long regular expression; 1.5 s later it is closed. Only that process ends; the root process (init) running away stops the computer |
 | Heap | none per process (best effort) | when the old generation stays above 85 % of its maximum for three checks (2 s apart), the GraalJS process that allocated the most in the last 10 s (at least 16 MiB) is killed like `SIGKILL`; nobody is killed when the pressure does not come from GraalJS. Allocation is not retention, so it can hit a process that churns garbage instead of one that leaks |
 
 `max_processes` × about 175 KiB is the baseline heap of a full computer (64 × 175 KiB ≈ 11 MiB), plus what the programs
