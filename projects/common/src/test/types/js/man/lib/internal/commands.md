@@ -2,8 +2,7 @@
 
 Generated from the declarations of the native module `internal/commands`.
 
-- `exec(command: string): CommandResult`: Execute a specific command.
-- `execAsync(command: string): number`: Asynchronously execute a command.
+- `exec(command: string): CommandOutput`: Execute a specific command and return what it printed.
 - `list(...path: string[]): string[]`: List all available commands which the computer has permission to execute.
 - `getDimension(): string`: Get the name of the dimension the current command computer is in, such as minecraft:overworld.
 - `getBlockPosition(): BlockPosition`: Get the position of the current command computer.

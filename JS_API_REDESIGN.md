@@ -598,8 +598,9 @@ Slots and counts are checked as declared constraints (`ERR_OUT_OF_RANGE`).
 
 | Function | Parameters | Return (new) | today |
 |---|---|---|---|
-| `exec` | `command` | `CommandResult` `{success: boolean, output: string[], affected: number \| null}` | 3 returns |
-| `execAsync` | `command` | `number` (taskId; `task_complete` carries the `CommandResult`) | same |
+| `exec` | `command` | `CommandOutput` `{stdout: string, stderr: string, affected: number}`; a failure throws `ERR_COMMAND_FAILED` with `command`, `stdout`, `stderr`, `status` (1), `affected` (#108) | 3 returns |
+| `spawn` (ROM) | `command` | `CommandProcess` (ChildProcess-like: `stdout` / `stderr` `'data'` + `'end'`, `'exit'` / `'close'` 0 or 1, `'error'` for `ERR_COMMANDS_DISABLED`) (#108) | – |
+| ~~`execAsync`~~ | | removed (#108): `commands/promises.exec` or `spawn` | taskId |
 | `list` | `...subcmd` | `string[]` | same |
 | `getDimension` | – | `string` | same |
 | `getBlockPosition` | – | `{x, y, z}` | was 3 returns |
