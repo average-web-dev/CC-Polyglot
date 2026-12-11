@@ -187,7 +187,7 @@ for (const name of ['turtle', 'turtle/promises', 'pocket', 'commands', 'node:tur
 // The native modules are meant for ROM library code, but every module may require them (Phase 18.3 dropped #78): the
 // native functions that change other processes or the OS check the caller's rights instead (stdio/kernel.ts).
 const natives = ['internal/fs', 'internal/fs/promises', 'internal/peripheral', 'internal/loop', 'internal/events',
-    'internal/codec', 'internal/pty', 'internal/async', 'internal/kernel'];
+    'internal/codec', 'internal/input', 'internal/pty', 'internal/async', 'internal/kernel'];
 const globalRequires: [string, typeof require][] = [
     ['eval', (0, eval)('require') as typeof require],
     ['new Function', new Function('return require')() as typeof require],

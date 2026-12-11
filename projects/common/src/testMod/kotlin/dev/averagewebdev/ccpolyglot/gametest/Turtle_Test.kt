@@ -42,6 +42,7 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
 import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleEquipmentCarrier
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import dev.averagewebdev.ccpolyglot.shared.turtle.recipes.TurtleUpgradeRecipe
@@ -1379,6 +1380,53 @@ class Turtle_Test {
             val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(DataComponents.CONTAINER)
             assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
         }
+    }
+
+    /**
+     * A multi-tank equipped on a turtle holds water and lava side by side, burns the lava, fills a bucket with its first fluid and keeps
+     * its fluids when it is unequipped (`turtle_test.multi_tank.ts`).
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Multi_tank(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk()
+        thenExecute {
+            val item = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            assertEquals(listOf(TankContents.of(Fluids.LAVA, 900)), MultiTankContents.get(item).fluids())
+        }
+    }
+
+    /**
+     * A multi-tank is a fluid container with a tank per fluid on both loaders: up to eight fluids, 8000 mB in all.
+     *
+     * @see [#104](https://github.com/average-web-dev/CC-Polyglot/issues/104)
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Multi_tank_fluid_container(helper: GameTestHelper) = helper.immediate {
+        val tank = object : PlatformHelper.ItemReference {
+            var item = ItemStack(ModRegistry.Items.MULTI_TANK.get())
+            override fun get() = item
+            override fun set(stack: ItemStack) {
+                item = stack
+            }
+        }
+        val fluids = PlatformHelper.get().getFluidContainer(tank)!!
+        assertEquals(8000L, fluids.capacity())
+        assertEquals(1000L, fluids.insert(Fluids.WATER, 1000, false))
+        assertEquals(7000L, fluids.insert(Fluids.LAVA, 9000, false), "Lava up to the room left")
+        assertEquals(0L, fluids.insert(Fluids.WATER, 1, false), "Full")
+        assertEquals(
+            listOf(FluidContainer.Amount(Fluids.WATER, 1000), FluidContainer.Amount(Fluids.LAVA, 7000)),
+            fluids.tanks().filter { !it.isEmpty },
+        )
+
+        assertEquals(FluidContainer.Amount(Fluids.LAVA, 500), fluids.extract(Fluids.LAVA, 500, false))
+        assertEquals(FluidContainer.Amount(Fluids.WATER, 1000), fluids.extract(null, 2000, false), "Any fluid: the first")
+        assertEquals(listOf(TankContents.of(Fluids.LAVA, 6500)), MultiTankContents.get(tank.item).fluids())
+
+        val upgrade = TurtleUpgrades.instance().get(helper.level.registryAccess(), ItemStack(ModRegistry.Items.MULTI_TANK.get()))
+        assertEquals(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), upgrade?.upgrade()?.type, "A multi-tank is turtle equipment")
     }
 
     /**

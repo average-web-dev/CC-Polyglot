@@ -294,8 +294,10 @@ Is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline` (+`/pr
 `TTY` class. While a `ReadStream` flows, the TTY pushes what can be read as `pipe_data` events; input typed while
 stdin is paused stays in the TTY. Keys: browser-like `'keydown'` / `'keyup'` (`TtyKeyInput`; compare `code`
 against the `Key` constants); no Node `'keypress'`. In raw mode on a device TTY the stream asks for the kitty
-protocol, while `'data'` / `readSync` still get legacy bytes. `readline.Interface#question` without a callback
-blocks; `readline/promises` returns a promise.
+protocol, while `'data'` / `readSync` still get legacy bytes. The decoding (keys, mouse reports, pastes, input in
+pieces, back to the legacy encoding) is Java's `KeyDecoder` behind the native `internal/input`, shared by every
+language (Q21); `/rom/lib/internal/keys` holds the constants and wraps it. `readline.Interface#question` without a
+callback blocks; `readline/promises` returns a promise.
 
 ## TTYs (#50)
 
@@ -407,7 +409,7 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - its arguments as `...` and `arg` (`arg[0]` is the program); a chunk that returns a table with `main` has
     `main(args, cwd)` called, as in JS;
   - `process` (`pid`, `ppid`, `argv`, `env`, `exitCode`, `cwd()`, `exit`, `kill`, `nextTick`, `on` / `off` for
-    `'exit'` and signals), `console`, `print`, `io.write` / `io.stdout` / `io.stderr`, and the timers
+    `'exit'` and signals), `print`, `io.write` / `io.stdout` / `io.stderr` (no `console`: it is JS's), and the timers
     (`setTimeout` & co. in milliseconds, `Timeout` objects with `:ref()`, `:unref()`, `:refresh()`, `:close()`);
   - `os`: `exit`, `getenv` (from `process.env`), `time` / `date` / `clock`. Dates are in UTC (`LuaDates`): a
     computer has no time zone;
@@ -427,9 +429,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (`/rom/lib`), as `name.lua` or `name/init.lua`. The chunk gets `name, path` and returns the module. The
     libraries' sources are `projects/core/src/lua/rom/lib/`, copied to `/rom/lib` beside the JS ones;
   - the ROM libraries (20.L, L2) are the JS modules in Lua, same names and members (checked by `:docs:checkParity`):
-    `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `console`
-    so far. A JS module's `/promises` flavour is `/async` in Lua,
-    whose functions wait in a task (`async.await`) and return the value or raise the error; the callback forms keep
+    `path`, `env`, `os`, `system`, `fs` + `fs/async`, `events`, `timers` + `timers/async`, `process` and `util`
+    (L2). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
+    raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).
     `require("os")` is Node's `os`, the global `os` stays Lua's standard library. Their errors are the error objects
     above, with JS's codes and messages (`internal/errors`, `internal/validators`). File offsets count from 0 as in
@@ -438,9 +441,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (Lua 5.2 has no to-be-closed variables, so `break` does not close it). `events` is a table holding the class
     `EventEmitter` (`.new()`, methods with `:`) and the helpers, as the class's methods and the helpers would share
     a table. The globals `process` and the timers live in `runtime.lua`; `require("process")` / `require("timers")`
-    return them. The global `console` is the ROM's `console.lua`, loaded on first use (plain writers without a ROM);
-    it and `util` print values in Lua's syntax (`{ 1, 2 }`, `{ a = 1 }`, `<function>`, `<cycle>`;
-    `internal/inspect.lua`) and read Node's placeholders (`%s %d %i %f %j %o %O %c %%`);
+    return them. `util.inspect` / `util.format` write values in Lua's syntax (`{ 1, 2 }`, `{ a = 1 }`,
+    `<function>`, `<cycle>`; `internal/inspect.lua`) and read Node's placeholders (`%s %d %i %f %j %o %O %c %%`). `util` is the part of
+    Node's that means something in Lua (Q21): no `promisify` (`async.await` waits for a callback function),
+    `inherits` or `types`; `callbackify` runs a task function; `parseArgs`' token indices count from 1;
+    `defineCommand` comes with the Lua programs (L3);
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and

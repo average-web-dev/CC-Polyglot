@@ -2,6 +2,7 @@
   "type": "cc_polyglot:equipment",
   "item": [
     {"item": "cc_polyglot:tank"},
+    {"item": "cc_polyglot:multi_tank"},
     {"item": "minecraft:shulker_box"},
     {"item": "minecraft:white_shulker_box"},
     {"item": "minecraft:orange_shulker_box"},

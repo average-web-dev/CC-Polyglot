@@ -168,7 +168,8 @@ public final class EquipmentTankExtras {
 
     /**
      * Burn fluid from this tank as the turtle's fuel. A fluid is fuel when its bucket is (lava): 1000 mB give
-     * as much energy as the bucket. No more is burnt than the turtle has room for.
+     * as much energy as the bucket. No more is burnt than the turtle has room for. A tank of several fluids (a
+     * multi-tank) burns the first one that is fuel.
      *
      * @param limit The most to burn, in millibuckets. Defaults to as much as the turtle has room for.
      * @return The amount burnt, {@code 0} if the tank is empty or the turtle is full.
@@ -177,11 +178,19 @@ public final class EquipmentTankExtras {
     @ScriptFunction(mainThread = true)
     public int refuel(Optional<Integer> limit) throws ScriptException {
         var tank = item.fluids();
-        var contents = first(tank);
         var max = limit(limit);
-        if (contents.isEmpty() || max == 0) return 0;
+        if (first(tank).isEmpty() || max == 0) return 0;
 
-        var energyPerBucket = energyPerBucket(contents.fluid());
+        var contents = FluidContainer.Amount.EMPTY;
+        var energyPerBucket = 0L;
+        for (var held : tank.tanks()) {
+            if (held.isEmpty()) continue;
+            energyPerBucket = energyPerBucket(held.fluid());
+            if (energyPerBucket > 0) {
+                contents = held;
+                break;
+            }
+        }
         if (energyPerBucket <= 0) throw error("Fluid not combustible", NOT_FUEL);
 
         var space = carrier.turtle().getEnergyCapacity() - carrier.turtle().getEnergyLevel();

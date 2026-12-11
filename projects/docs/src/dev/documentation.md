@@ -128,8 +128,8 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
   (`scripts/extract-lua.mjs` → `build/lua/lua.json`: the checked-in stubs of the natives and the hand-written ones in
   `projects/core/src/lua/types/`). Mapping: Lua's `x/async` is the async form of `x`, `C.new` is the class `C`, a
   property is a field. Differences need an entry with its reason in `parity-exceptions.json` (a module, a member
-  `<module>#<member>`, a type `types#<Type>[.<member>]`), a member Lua names differently (`end` → `close`) an entry in
-  `renamed`; the list may only shrink, a stale entry fails.
+  `<module>#<member>`, which for a class also covers its members, a type `types#<Type>[.<member>]`), a member Lua
+  names differently (`end` → `close`) an entry in `renamed`; the list may only shrink, a stale entry fails.
 - The build itself fails on a link to a page that does not exist.
 
 ## Publishing
