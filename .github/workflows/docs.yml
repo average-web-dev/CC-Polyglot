@@ -1,11 +1,24 @@
 name: Documentation
 
 # Builds the documentation website (projects/docs) and publishes it to GitHub Pages
-# (https://average-web-dev.github.io/CC-Polyglot/). Run by hand for now (Actions → Documentation → Run workflow).
-# Prerequisite (set up once by the maintainer): Settings → Pages → Source "GitHub Actions". Every CI run builds the
-# site too (:docs:buildDocs is part of assemble and test), so a broken page fails there first.
+# (https://average-web-dev.github.io/CC-Polyglot/): on every published release, and by hand (Actions → Documentation
+# → Run workflow). Every CI run builds the site too (:docs:buildDocs is part of assemble and test), so a broken page
+# fails there first.
+#
+# A release builds the site of its tag: actions/checkout checks out GITHUB_REF, which is refs/tags/<tag> for a release.
+# A run by hand builds the branch it was started on.
+#
+# Set up once by the maintainer:
+# - Settings → Pages → Source "GitHub Actions". That creates the environment github-pages.
+# - Settings → Environments → github-pages → Deployment branches and tags: by default only the default branch may
+#   deploy, so a release (a tag) is refused. Add a tag rule for the release tags (v*). Runs by hand deploy only from a
+#   branch the rule allows (the default branch).
+# - Releases must be published by a person or with a token other than GITHUB_TOKEN: events made with GITHUB_TOKEN start
+#   no workflows.
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
