@@ -35,18 +35,42 @@ export default defineConfig({
         sidebar: {
             '/guide/': [
                 {
+                    text: 'Introduction',
+                    items: [
+                        { text: 'Getting started', link: '/guide/' },
+                        { text: 'Using the shell', link: '/guide/shell' },
+                    ],
+                },
+                {
                     text: 'Writing programs',
                     items: [
+                        { text: 'Writing programs', link: '/guide/programs' },
+                        { text: 'Modules', link: '/guide/modules' },
                         { text: 'Writing programs in your editor', link: '/guide/editor' },
                         { text: 'Writing fast programs', link: '/guide/fast-programs' },
                     ],
                 },
                 {
+                    text: 'Devices',
+                    items: [
+                        { text: 'Turtles', link: '/guide/turtles' },
+                        { text: 'Setting up GPS', link: '/guide/gps' },
+                        { text: 'Playing audio with speakers', link: '/guide/audio' },
+                    ],
+                },
+                {
                     text: 'Running a server',
-                    items: [{ text: 'Running GraalJS fast', link: '/guide/performance' }],
+                    items: [
+                        { text: 'Running GraalJS fast', link: '/guide/performance' },
+                        { text: 'Allowing access to local IPs', link: '/guide/local-ips' },
+                    ],
                 },
             ],
             '/reference/': [
+                {
+                    text: 'The mod',
+                    items: [{ text: 'The /ccpolyglot command', link: '/reference/command' }],
+                },
                 {
                     text: 'Data shapes',
                     items: [
