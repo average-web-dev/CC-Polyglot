@@ -33,6 +33,9 @@
         ],
         "emi": [
             "dev.averagewebdev.ccpolyglot.client.integration.emi.EMICCPolyglot"
+        ],
+        "jade": [
+            "dev.averagewebdev.ccpolyglot.shared.integration.jade.JadeCCPolyglot"
         ]
     },
     "mixins": [
