@@ -40,5 +40,11 @@
     },
     "members": {
         "types#FluidBasicDetail": "L4: the item / fluid / block details are hand-written in TS (details.d.ts); Lua's stubs for them come with the device modules."
+    },
+    "renamed": {
+        "types#PipeHandle.end": {
+            "lua": "close",
+            "reason": "end is a Lua keyword: pipe:end() would not parse (the user's decision, 2026-12-11)."
+        }
     }
 }

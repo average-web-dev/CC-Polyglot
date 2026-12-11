@@ -4,5 +4,6 @@
 
 import { receive } from './lib';
 
-const { pipe } = receive() as { pipe: { write(text: string): boolean } };
+const { pipe } = receive() as { pipe: { write(text: string): boolean; end(): void } };
 pipe.write('through the handle\n');
+pipe.end();
