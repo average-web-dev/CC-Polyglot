@@ -295,6 +295,8 @@ a shulker box's contents), as they are saved:
    booleans.
  - `componentsOmitted?: string[]`: The ids of components that could not be shown: deeper than 16 levels, more than 1024
    values (4096 for the whole item), or not saved as plain data.
+ - `componentsRemoved?: string[]`: The ids of default components of the item that this stack removed (`!minecraft:food`
+   in a command), so an apple without `minecraft:food` cannot be eaten.
 
 Components in the item component tag `cc_polyglot:hidden_item_components` are never shown, nor named: by default keys
 (`minecraft:lock`), loot seeds, `minecraft:custom_data` and the data of an entity or block the item places. A server

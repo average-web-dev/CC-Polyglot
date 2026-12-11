@@ -42,6 +42,8 @@ interface ItemDetail extends ItemBasicDetail {
     components?: Record<string, unknown>;
     /** Components that could not be shown: too large, or no plain value. */
     componentsOmitted?: string[];
+    /** Default components of the item that this stack removed (e.g. `minecraft:food`). */
+    componentsRemoved?: string[];
     mapColor?: number;
     mapColour?: number;
     /** Fields added by other mods' detail providers. */
