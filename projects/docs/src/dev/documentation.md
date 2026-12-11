@@ -125,4 +125,12 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
   another block imports a file name (` ```js file=lib/banner.js `).
 - The build itself fails on a link to a page that does not exist.
 
-The `docs.yml` workflow publishes the site to GitHub Pages; it runs only when started by hand.
+## Publishing
+The `docs.yml` workflow builds the site and publishes it to GitHub Pages, for every published release and when
+started by hand (Actions → Documentation → Run workflow). A release builds the site of its tag, a run by hand that of
+the branch it was started on.
+
+GitHub Pages deploys through the environment `github-pages`, which by default accepts only the default branch. For the
+releases, its deployment branches and tags (Settings → Environments → github-pages) need a rule for the release tags
+(`v*`). A release published by a workflow with `GITHUB_TOKEN` starts no workflow, so releases are published by hand or
+with another token.

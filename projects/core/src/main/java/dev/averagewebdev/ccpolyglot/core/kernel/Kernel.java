@@ -234,9 +234,18 @@ public final class Kernel {
          * {@code process} ended with {@code code}, as its runtime {@linkplain #exited reported} (after
          * {@link #ended}).
          *
+         * @param signal      The signal that ended it, or {@code null}.
          * @param releasedTty The TTY no running process uses any more because of this, or -1.
          */
-        default void exited(ProcessInfo process, int code, int releasedTty) {
+        default void exited(ProcessInfo process, int code, @Nullable Signal signal, int releasedTty) {
+        }
+
+        /**
+         * {@code process} failed: an uncaught error (with its stack, as far as the language has one), or the watchdog,
+         * the heap guard or the runtime ended it. Reported in addition to what the program's stderr shows, before it
+         * {@linkplain #exited exits}.
+         */
+        default void failed(ProcessInfo process, String report) {
         }
 
         /** The kernel closed: every process ended. */
@@ -551,6 +560,14 @@ public final class Kernel {
      * do not run any more); a signal it does not catch whose default action ends a process still ends the exit
      * listeners, but is never kept pending.
      */
+    /** The runtime of {@code pid} reports why it failed (see {@link ProcessWatcher#failed}). */
+    public synchronized void failed(int pid, String report) {
+        var process = table.get(pid);
+        if (process == null) return;
+        var info = process.info();
+        for (var watcher : watchers) watcher.failed(info, report);
+    }
+
     public synchronized void exiting(int pid) {
         var process = table.get(pid);
         if (process == null || pid == ROOT || process.exiting()) return;
@@ -573,7 +590,7 @@ public final class Kernel {
         var info = process.info();
         tellParent(process, new ChildStatus(pid, ChildStatus.EXITED, code, signal == null ? null : signal.name()));
         var released = exit(pid);
-        for (var watcher : watchers) watcher.exited(info, code, released);
+        for (var watcher : watchers) watcher.exited(info, code, signal, released);
         return released;
     }
 

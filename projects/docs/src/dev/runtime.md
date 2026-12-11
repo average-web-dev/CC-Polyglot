@@ -309,6 +309,18 @@ cells or, with mode 1016, in pixels). Keys, characters, pastes and the mouse rea
 `'resize'`. There is no native `term`: the ROM's `Term` draws by writing ANSI, and `tty.CSI` (`internal/csi`)
 holds the escape sequences (no raw `'\x1b[…'` in ROM code). The table above lists the classes.
 
+## Computer log
+
+For debugging, a computer can write a plain-text log (`core.computer.ComputerLog`, set with `Computer.setLog`;
+`ServerComputer` makes it from `/ccpolyglot log` or the server option `log_computers`, in
+`<world>/cc_polyglot/logs/computer-<id>.log`, rotated at 1 MiB). It is language-neutral and hooks in below the
+runtimes: each console's `TerminalEmulator` reports the lines it shows once a newline ends them
+(`setLineListener`: rendered text, wrapped rows joined, nothing from the alternate screen, so input that is not
+echoed never reaches it), a `Kernel.ProcessWatcher` in `ComputerExecutor` logs starts, stops, ends (with the signal)
+and failures, and `displayFailure` the computer's own errors. A runtime reports why a process failed with
+`Kernel.failed(pid, report)` (`HostProcess` does for every guest failure, with the stack), also when the ROM already
+showed the short form on the program's stderr.
+
 ## Devices (#61, #89)
 
 Every peripheral has an id like computers and disks (`monitor_3`) plus a UUID, the same on

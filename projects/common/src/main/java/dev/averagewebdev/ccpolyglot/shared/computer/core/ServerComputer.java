@@ -16,6 +16,7 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerEnvironment;
+import dev.averagewebdev.ccpolyglot.core.computer.ComputerLog;
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide;
 import dev.averagewebdev.ccpolyglot.core.input.EventComputerInput;
 import dev.averagewebdev.ccpolyglot.core.input.UserComputerInput;
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +64,11 @@ public class ServerComputer implements ComputerEnvironment {
     private final Map<ComputerComponent<?>, Object> components;
 
     private int ticksSincePing;
+    /**
+     * Whether this computer logs: switched on or off by {@code /ccpolyglot log}, or {@code null} to follow the server's
+     * {@code log_computers}. Not kept across restarts: the option is for logging all the time.
+     */
+    private @Nullable Boolean logging;
 
     public ServerComputer(ServerLevel level, BlockPos position, Properties properties) {
         this.level = level;
@@ -118,6 +125,7 @@ public class ServerComputer implements ComputerEnvironment {
 
     protected void tickServer() {
         ticksSincePing++;
+        updateLog();
         computer.tick();
         if (terminalChanged.getAndSet(false)) onTerminalChanged();
     }
@@ -158,7 +166,30 @@ public class ServerComputer implements ComputerEnvironment {
 
     public final void close() {
         unload();
+        computer.setLog(null);
         ServerContext.get(level.getServer()).registry().remove(this);
+    }
+
+    /** Switch this computer's log on or off ({@code null}: as the server's {@code log_computers} says). */
+    public final void setLogging(@Nullable Boolean logging) {
+        this.logging = logging;
+        updateLog();
+    }
+
+    /** Whether this computer writes its log ({@link #logFile()}). */
+    public final boolean isLogging() {
+        return computer.getLog() != null;
+    }
+
+    /** Where this computer's log goes: {@code <world>/cc_polyglot/logs/computer-<id>.log}. */
+    public final Path logFile() {
+        return ServerContext.get(level.getServer()).storageDir().resolve("logs").resolve("computer-" + getID() + ".log");
+    }
+
+    private void updateLog() {
+        var wanted = logging != null ? logging : Config.logComputers;
+        if (wanted == isLogging()) return;
+        computer.setLog(wanted ? new ComputerLog(logFile()) : null);
     }
 
     /**
@@ -247,7 +278,8 @@ public class ServerComputer implements ComputerEnvironment {
     }
 
     public final UserComputerInput createComputerInput() {
-        return new UserComputerInput(new EventComputerInput(computer), terminal);
+        // Players type through a client, which tells the characters its keyboard layout composed (TerminalWidget).
+        return new UserComputerInput(new EventComputerInput(computer, true), terminal);
     }
 
     public final int getRedstoneOutput(ComputerSide side) {

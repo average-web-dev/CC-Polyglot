@@ -17,7 +17,6 @@ import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.scripting.Events;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeBase;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.core.util.Colour;
@@ -150,6 +149,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -606,6 +606,7 @@ public final class ModRegistry {
         public static final Predicate<CommandSourceStack> PERMISSION_TRACK = REGISTRY.registerCommand("track", UserLevel.OWNER_OP);
         public static final Predicate<CommandSourceStack> PERMISSION_QUEUE = REGISTRY.registerCommand("queue", UserLevel.ANYONE);
         public static final Predicate<CommandSourceStack> PERMISSION_VIEW = REGISTRY.registerCommand("view", UserLevel.OP);
+        public static final Predicate<CommandSourceStack> PERMISSION_LOG = REGISTRY.registerCommand("log", UserLevel.OWNER_OP);
     }
 
     static class CreativeTabs {
@@ -619,8 +620,11 @@ public final class ModRegistry {
                 out.accept(new ItemStack(Items.COMPUTER_NORMAL.get()));
                 out.accept(new ItemStack(Items.COMPUTER_ADVANCED.get()));
                 if (context.hasPermissions()) out.accept(new ItemStack(Items.COMPUTER_COMMAND.get()));
-                addTurtle(out, Items.TURTLE_NORMAL.get(), context.holders());
-                addTurtle(out, Items.TURTLE_ADVANCED.get(), context.holders());
+                // Turtles only without upgrades, as they are easy to equip (and the equipment and tool upgrades take any
+                // suitable item, so their variants cannot all be listed); recipe mods still show them. Pocket computers
+                // are harder to equip, so they come with every registered upgrade.
+                out.accept(new ItemStack(Items.TURTLE_NORMAL.get()));
+                out.accept(new ItemStack(Items.TURTLE_ADVANCED.get()));
                 addPocket(out, Items.POCKET_COMPUTER_NORMAL.get(), context.holders());
                 addPocket(out, Items.POCKET_COMPUTER_ADVANCED.get(), context.holders());
 
@@ -780,23 +784,11 @@ public final class ModRegistry {
         void registerFallback(BiFunction<ItemStack, @Nullable Void, @Nullable T> provider);
     }
 
-    private static void addTurtle(CreativeModeTab.Output out, TurtleItem turtle, HolderLookup.Provider registries) {
-        out.accept(new ItemStack(turtle));
-        registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements()
-            .filter(ModRegistry::isOurUpgrade)
-            .map(x -> DataComponentUtil.createStack(turtle, DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(x)))
-            .forEach(out::accept);
-    }
-
     private static void addPocket(CreativeModeTab.Output out, PocketComputerItem pocket, HolderLookup.Provider registries) {
         out.accept(new ItemStack(pocket));
         registries.lookupOrThrow(IPocketUpgrade.REGISTRY).listElements()
-            .filter(ModRegistry::isOurUpgrade)
-            .map(x -> DataComponentUtil.createStack(pocket, DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(x))).forEach(out::accept);
-    }
-
-    private static boolean isOurUpgrade(Holder.Reference<? extends UpgradeBase> upgrade) {
-        var namespace = upgrade.key().location().getNamespace();
-        return namespace.equals("minecraft") || namespace.equals(CCPolyglotAPI.MOD_ID);
+            .sorted(Comparator.comparing(x -> x.key().location()))
+            .map(x -> DataComponentUtil.createStack(pocket, DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(x)))
+            .forEach(out::accept);
     }
 }

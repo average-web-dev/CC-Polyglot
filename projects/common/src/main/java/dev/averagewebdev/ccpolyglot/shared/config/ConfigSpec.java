@@ -34,6 +34,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> maximumFilesOpen;
     public static final ConfigFile.Value<String> defaultComputerSettings;
     public static final ConfigFile.Value<Boolean> logComputerErrors;
+    public static final ConfigFile.Value<Boolean> logComputers;
     public static final ConfigFile.Value<Boolean> commandRequireCreative;
     public static final ConfigFile.Value<Boolean> itemComponents;
     public static final ConfigFile.Value<Integer> uploadMaxSize;
@@ -98,6 +99,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<MonitorRenderer> monitorRenderer;
     public static final ConfigFile.Value<Integer> monitorDistance;
     public static final ConfigFile.Value<Integer> uploadNagDelay;
+    public static final ConfigFile.Value<MacOptionAsAlt> macosOptionAsAlt;
 
     private static MarkerFilter logFilter = MarkerFilter.createFilter(Logging.COMPUTER_ERROR.getName(), Filter.Result.ACCEPT, Filter.Result.NEUTRAL);
 
@@ -143,6 +145,14 @@ public final class ConfigSpec {
                     for mod authors to debug problems, but may result in log spam should people use
                     buggy methods.""")
                 .define("log_computer_errors", true);
+
+            logComputers = builder
+                .comment("""
+                    Make every computer write a log for debugging: the lines its consoles show, the
+                    processes it starts and how they end, errors with their stack. The logs are plain
+                    text in the world's cc_polyglot/logs folder (computer-<id>.log). /ccpolyglot log
+                    switches the log of single computers on or off.""")
+                .define("log_computers", Config.logComputers);
 
             commandRequireCreative = builder
                 .comment("""
@@ -488,6 +498,13 @@ public final class ConfigSpec {
         uploadNagDelay = clientBuilder
             .comment("The delay in seconds after which we'll notify about unhandled imports. Set to 0 to disable.")
             .defineInRange("upload_nag_delay", Config.uploadNagDelay, 0, 60);
+        macosOptionAsAlt = clientBuilder
+            .comment("""
+                macOS only: which Option keys are Alt on a computer ("none", "left", "right" or "both").
+                macOS types a character for every Option+key (Option+L = @ on German keyboards), so
+                with "none" Alt shortcuts such as Alt+B in the shell do not exist. An Option key used
+                as Alt types the key's own character instead, with Alt.""")
+            .defineEnum("macos_option_as_alt", Config.macosOptionAsAlt);
 
         clientSpec = clientBuilder.build(ConfigSpec::syncClient);
     }
@@ -499,6 +516,7 @@ public final class ConfigSpec {
         CoreConfig.defaultComputerSettings = defaultComputerSettings.get();
         CoreConfig.defaultOs = defaultOs.get();
         Config.commandRequireCreative = commandRequireCreative.get();
+        Config.logComputers = logComputers.get();
         Config.itemComponents = itemComponents.get();
 
         // Execution. The stack depth is read when a computer's JS context is created, so it applies on the next boot.
@@ -570,5 +588,6 @@ public final class ConfigSpec {
         Config.monitorRenderer = monitorRenderer.get();
         Config.monitorDistance = monitorDistance.get();
         Config.uploadNagDelay = uploadNagDelay.get();
+        Config.macosOptionAsAlt = macosOptionAsAlt.get();
     }
 }

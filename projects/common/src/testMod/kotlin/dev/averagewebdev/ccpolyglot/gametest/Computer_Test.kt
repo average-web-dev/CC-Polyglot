@@ -10,11 +10,14 @@ import dev.averagewebdev.ccpolyglot.core.apis.tty.ScreenAPI
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTest
+import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -24,8 +27,10 @@ import net.minecraft.world.level.block.LeverBlock
 import net.minecraft.world.level.block.RedstoneLampBlock
 import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.lwjgl.glfw.GLFW
+import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 
 class Computer_Test {
@@ -172,6 +177,40 @@ class Computer_Test {
                 term.getLine(2).toString().trim(),
                 "Terminal contents is synced",
             )
+        }
+    }
+
+    /**
+     * `/ccpolyglot log` makes a computer write its log: what its console shows and the processes it starts.
+     */
+    @GameTest(template = "default", timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Log_command(context: GameTestHelper) = context.sequence {
+        val pos = BlockPos(2, 2, 2)
+        lateinit var computer: ServerComputer
+        fun command(text: String) {
+            val server = context.level.server
+            server.commands.performPrefixedCommand(server.createCommandSourceStack(), text)
+        }
+        fun log() = computer.logFile().let { if (Files.exists(it)) Files.readString(it) else "" }
+
+        thenExecute {
+            context.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
+            computer = (context.getBlockEntity(pos) as AbstractComputerBlockEntity).createServerComputer()
+            Files.deleteIfExists(computer.logFile())
+            command("ccpolyglot log on @c[instance=${computer.instanceUUID}]")
+            assertTrue(computer.isLogging, "the computer logs")
+            computer.turnOn()
+        }
+        thenWaitUntil {
+            if (!log().contains("[kernel] pid 1 started (parent 0): bash")) throw GameTestAssertException("The shell has not started yet")
+        }
+        thenExecute {
+            val log = log()
+            assertTrue(log.contains("[computer] Turned on"), log)
+            assertTrue(log.contains("[tty0] CC: Polyglot"), log)
+            command("ccpolyglot log off @c[instance=${computer.instanceUUID}]")
+            assertFalse(computer.isLogging, "the computer stopped logging")
+            computer.shutdown()
         }
     }
 }

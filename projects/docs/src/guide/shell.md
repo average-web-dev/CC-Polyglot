@@ -47,6 +47,15 @@ An advanced computer's screen has several consoles (4 unless the server sets ano
 its own: <kbd>Alt</kbd>+<kbd>1</kbd>, <kbd>Alt</kbd>+<kbd>2</kbd>, … switch between them (or `chvt 2`). A program that runs long in one console leaves the
 others free. A normal computer has one console.
 
+## Keyboard
+Keys follow your keyboard layout. A character your layout composes, such as <kbd>AltGr</kbd>+<kbd>Q</kbd> = `@` on a
+German keyboard, is typed as it is; <kbd>Alt</kbd> with a key that types its own character, such as
+<kbd>Alt</kbd>+<kbd>B</kbd> (a word back in the shell), is a shortcut. On macOS the <kbd>Option</kbd> keys compose a
+character with every key (<kbd>Option</kbd>+<kbd>B</kbd> = `∫`), so they have no Alt shortcuts unless you make one or
+both of them Alt: `macos_option_as_alt` in `config/cc_polyglot-client.toml` (`none`, `left`, `right` or `both`; the
+default is `none`), as in kitty or Alacritty. An Option key used as Alt no longer types characters such as `@`, so a
+German keyboard keeps one of them for that.
+
 ## Services
 Programs that should run all the time, from the moment the computer boots, are *services*. `systemctl` starts and stops
 them, `systemctl enable` starts one at every boot, `systemctl status` shows how it is doing; its output goes to

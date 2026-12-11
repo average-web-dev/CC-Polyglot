@@ -5,21 +5,31 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
+import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.craftItem
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers
+import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator
 import dev.averagewebdev.ccpolyglot.shared.recipe.ConversionRecipe
+import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ResolvableProfile
 import net.minecraft.world.item.crafting.RecipeType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.*
 
 class Recipe_Test {
@@ -54,6 +64,48 @@ class Recipe_Test {
             if (conversions.size != expected) {
                 throw GameTestAssertException("Expected $expected conversion recipes, got ${conversions.map { it.id() }}")
             }
+        }
+    }
+
+    /**
+     * The upgrade recipes our JEI and REI plugins show ([UpgradeRecipeGenerator]) take any item the crafting recipe
+     * takes, not only an upgrade's crafting item, and lead to turtles with two upgrades.
+     */
+    @GameTest(template = Structures.DEFAULT)
+    fun Recipe_mod_upgrade_recipes(context: GameTestHelper) = context.sequence {
+        thenExecute {
+            val registries = context.level.registryAccess()
+            val generator = UpgradeRecipeGenerator({ it }, registries)
+
+            // The drill and the battery are no upgrade's crafting item: the generic tool and the equipment take them.
+            for ((id, upgrade) in listOf("energy_drill" to "tool", "battery" to "equipment")) {
+                val item = ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", id)))
+                assertTrue(generator.isUpgrade(item), "$id is an upgrade")
+
+                val recipes = generator.findRecipesWithInput(item)
+                assertEquals(2, recipes.size, "A normal and an advanced turtle with $id")
+                val turtle = recipes[0].getResultItem(registries)
+                val right = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT) ?: throw GameTestAssertException("No upgrade on $turtle")
+                assertEquals(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, upgrade), right.holder().key().location())
+                assertEquals(item.item, right.upgradeItem.item, "The turtle keeps the $id")
+            }
+
+            assertFalse(generator.isUpgrade(ItemStack(Items.DIRT)), "Dirt is no upgrade")
+
+            // A mining crafting turtle comes from a mining turtle with a crafting table, or the other way round.
+            val pickaxe = TurtleUpgrades.instance().get(registries, ItemStack(Items.DIAMOND_PICKAXE))!!
+            val table = TurtleUpgrades.instance().get(registries, ItemStack(Items.CRAFTING_TABLE))!!
+            val turtle = ModRegistry.Items.TURTLE_ADVANCED.get()
+            val ways = generator.findRecipesWithOutput(RecipeModHelpers.turtle(turtle, pickaxe, table))
+            assertEquals(2, ways.size, "Two ways to a turtle with two upgrades")
+
+            // A turtle with one upgrade takes every upgrade on its other side.
+            val usages = generator.findRecipesWithInput(RecipeModHelpers.turtle(turtle, null, pickaxe))
+            assertEquals(RecipeModHelpers.turtleUpgrades(registries).size, usages.size)
+            assertTrue(
+                usages.any { TurtleItem.getUpgrade(it.getResultItem(registries), TurtleSide.LEFT) == table.upgrade() },
+                "The crafting table is one of them",
+            )
         }
     }
 }

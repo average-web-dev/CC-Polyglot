@@ -44,7 +44,8 @@ public final class KeyEventServerMessage extends ComputerServerMessage {
             case UP -> input.keyUp(key);
             case DOWN -> input.keyDown(key, false);
             case REPEAT -> input.keyDown(key, true);
-            case CHAR -> input.charTyped((byte) key);
+            case CHAR -> input.charTyped((byte) key, false);
+            case TEXT -> input.charTyped((byte) key, true);
         }
     }
 
@@ -54,6 +55,8 @@ public final class KeyEventServerMessage extends ComputerServerMessage {
     }
 
     public enum Action {
-        DOWN, REPEAT, UP, CHAR
+        DOWN, REPEAT, UP, CHAR,
+        /** A character the keyboard layout composed: Ctrl and Alt held for it are no shortcut. */
+        TEXT,
     }
 }

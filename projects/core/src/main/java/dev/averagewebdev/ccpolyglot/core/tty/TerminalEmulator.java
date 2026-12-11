@@ -142,6 +142,10 @@ public final class TerminalEmulator {
     /** Answers to queries, sent to {@link #replyTo} once the output is rendered. */
     private final StringBuilder replies = new StringBuilder();
     private @Nullable Consumer<String> replyTo;
+    /** Receives each finished row of the normal screen (see {@link #setLineListener}). */
+    private @Nullable Consumer<String> lineListener;
+    /** The rows a line wrapped across so far, before the row it ends on. */
+    private final StringBuilder wrappedRows = new StringBuilder();
 
     /** A row of the terminal: its text, text colours and background colours (blit digits). */
     public record Line(String text, String textColour, String backgroundColour) {
@@ -201,6 +205,16 @@ public final class TerminalEmulator {
     public void attach(Tty tty) {
         setReplyTo(tty::input);
         tty.attach(this::writeOut, this::writeErr);
+    }
+
+    /**
+     * Receive the text of each line once a newline ends it, as it is shown: colours and cursor movements applied, a line
+     * wrapped across rows joined, trailing blanks dropped. Lines of the alternate screen (full-screen programs) are not
+     * reported. Called while this emulator is locked.
+     */
+    public synchronized void setLineListener(@Nullable Consumer<String> listener) {
+        lineListener = listener;
+        wrappedRows.setLength(0);
     }
 
     /** Where answers to queries in the output go: the input of the TTY this emulator shows. */
@@ -407,13 +421,16 @@ public final class TerminalEmulator {
             flushRun();
             i++;
             switch (ch) {
-                case '\n' -> newLine();
+                case '\n' -> {
+                    endLine();
+                    newLine();
+                }
                 case '\r' -> terminal.setCursorPos(0, terminal.getCursorY());
                 case '\t' -> {
                     var x = terminal.getCursorX();
                     var width = terminal.getWidth();
                     if (x >= width) {
-                        newLine();
+                        wrapLine();
                         x = 0;
                     }
                     putText(" ".repeat(Math.min(8 - (x % 8), width - x)));
@@ -645,6 +662,23 @@ public final class TerminalEmulator {
         terminal.setCursorPos(0, terminal.getCursorY());
     }
 
+    /** Continue the text on the next row: the row is part of the line that a newline ends later. */
+    private void wrapLine() {
+        if (lineListener != null && normalScreen == null) wrappedRows.append(terminal.getLine(terminal.getCursorY()));
+        newLine();
+    }
+
+    /** A newline ends the line the cursor is on: report it. */
+    private void endLine() {
+        var listener = lineListener;
+        if (listener == null) return;
+        if (normalScreen == null) {
+            var line = wrappedRows.append(terminal.getLine(terminal.getCursorY())).toString().stripTrailing();
+            listener.accept(line);
+        }
+        wrappedRows.setLength(0);
+    }
+
     /** IND ({@code ESC D}): one row down in the same column, scrolling the region at its last row. */
     private void index() {
         var x = terminal.getCursorX();
@@ -707,7 +741,7 @@ public final class TerminalEmulator {
         while (!text.isEmpty()) {
             var room = width - terminal.getCursorX();
             if (room <= 0) { // pending wrap: the row is full
-                newLine();
+                wrapLine();
                 continue;
             }
             if (text.length() <= room) {
@@ -716,7 +750,7 @@ public final class TerminalEmulator {
             }
             writeAtCursor(text.substring(0, room));
             text = text.substring(room);
-            newLine();
+            wrapLine();
         }
     }
 

@@ -24,7 +24,7 @@ import static dev.averagewebdev.ccpolyglot.core.tty.GlfwKeys.*;
  * Each console is a {@link Tty} whose output a {@link TerminalEmulator} renders into its own off-screen buffer; the
  * buffer of the <em>visible</em> console is copied onto the computer's {@link Terminal}, which is what players see.
  * Keyboard, paste and mouse input go to the visible console (through an {@link InputEncoder}). With Alt held, the digit
- * keys 1–9 switch consoles.
+ * keys 1–9 switch consoles, unless the layout composes a character from them (macOS Option+8 = <code>{</code>).
  * <p>
  * The screen is inactive until a script {@linkplain #activate() takes it over}: until then it neither draws nor takes
  * input, so code that draws on the terminal directly is not disturbed. Thread-safe: input arrives on the server thread,
@@ -54,12 +54,27 @@ public final class Screen {
     private final InputEncoder encoder = new InputEncoder();
     /** Keys the scrollback took: their releases are not sent either. */
     private final Set<Integer> scrollKeys = new HashSet<>();
+    /**
+     * An Alt+digit console switch waiting for the key's character: a text character (macOS Option+8 = <code>{</code>)
+     * types it instead, the digit itself, the key's release, the next key or the second tick switch.
+     */
+    private int heldSwitch = -1;
+    private int heldSwitchKey = -1;
+    private boolean heldSwitchRepeat;
+    private int heldSwitchTicks;
     private List<Console> consoles = List.of();
     private int visible;
     private boolean active;
     private @Nullable IntConsumer onShow;
     private @Nullable IntConsumer onInterrupt;
     private @Nullable IntConsumer onSuspend;
+    private @Nullable LineListener lineListener;
+
+    /** Receives the lines the consoles show (see {@link TerminalEmulator#setLineListener}). */
+    @FunctionalInterface
+    public interface LineListener {
+        void line(int console, String text);
+    }
 
     /** One virtual console: a TTY and the emulator rendering it into an off-screen buffer. */
     public final class Console implements Framebuffer.Host {
@@ -84,6 +99,7 @@ public final class Screen {
             buffer = new Terminal(display.getWidth(), display.getHeight(), display.isColour());
             emulator = new TerminalEmulator(buffer);
             emulator.setScrollbackLimit(scrollbackLines.getAsInt());
+            listenToLines();
             emulator.setReplyTo(tty::input);
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
@@ -98,6 +114,11 @@ public final class Screen {
                 emulator.writeErr(text);
                 rendered(this);
             });
+        }
+
+        private void listenToLines() {
+            var listener = lineListener;
+            emulator.setLineListener(listener == null ? null : text -> listener.line(index, text));
         }
 
         /** The position of this console, starting at 0. */
@@ -272,9 +293,25 @@ public final class Screen {
         if (callback != null) callback.accept(tty);
     }
 
+    /** Report the lines every console shows, now and after a {@link #reset}, to {@code listener} (or to no one). */
+    public synchronized void setLineListener(@Nullable LineListener listener) {
+        lineListener = listener;
+        for (var console : consoles) console.listenToLines();
+    }
+
     /** Called (on the thread that switched) when another console becomes visible. */
     public synchronized void setOnShow(@Nullable IntConsumer onShow) {
         this.onShow = onShow;
+    }
+
+    /**
+     * Whether the keyboard is a client's that marks the characters its layout composed as text (see
+     * {@link InputEncoder#setLayoutFromClient(boolean)}).
+     *
+     * @param layoutFromClient Whether a client marks composed characters.
+     */
+    public synchronized void setLayoutFromClient(boolean layoutFromClient) {
+        encoder.setLayoutFromClient(layoutFromClient);
     }
 
     /**
@@ -305,7 +342,9 @@ public final class Screen {
      * @param repeat Whether the key is held and repeats.
      */
     public void keyDown(int key, boolean repeat) {
-        var switchTo = -1;
+        var switchTo = takeHeldSwitch();
+        if (switchTo >= 0) show(switchTo);
+
         String data = null;
         Tty tty = null;
         synchronized (this) {
@@ -315,7 +354,10 @@ public final class Screen {
             }
             // Alt+1 … Alt+9 switch consoles, even while the program on the visible one hangs.
             if (encoder.isAlt() && !encoder.isCtrl() && key >= KEY_1 && key < KEY_1 + 9 && consoles.size() > 1) {
-                switchTo = key - KEY_1;
+                heldSwitch = key - KEY_1;
+                heldSwitchKey = key;
+                heldSwitchRepeat = repeat;
+                heldSwitchTicks = 0;
             } else {
                 var console = consoles.get(visible);
                 var rows = scrollRows(console, key);
@@ -329,11 +371,24 @@ public final class Screen {
                 data = encoder.keyDown(key, repeat, keyboardFlags(console));
             }
         }
-        if (switchTo >= 0) show(switchTo);
         if (data != null && tty != null) tty.input(data);
     }
 
+    /** The console of an Alt+digit switch still waiting for its character, or -1; no longer waiting after this. */
+    private synchronized int takeHeldSwitch() {
+        var index = heldSwitch;
+        heldSwitch = -1;
+        heldSwitchKey = -1;
+        return index;
+    }
+
     public void keyUp(int key) {
+        if (key == heldSwitchKey) {
+            var switchTo = takeHeldSwitch();
+            if (switchTo >= 0) show(switchTo);
+            return;
+        }
+
         String data;
         Tty tty = null;
         synchronized (this) {
@@ -350,18 +405,50 @@ public final class Screen {
     }
 
     public void charTyped(char ch) {
-        String data;
-        Tty tty;
+        charTyped(ch, false);
+    }
+
+    /**
+     * A character was typed.
+     *
+     * @param ch   The character.
+     * @param text Whether it was composed by the keyboard layout (see {@link InputEncoder#charTyped(char, int, boolean)}).
+     */
+    public void charTyped(char ch, boolean text) {
+        var switchTo = -1;
+        String data = null;
+        Tty tty = null;
         synchronized (this) {
             if (!active) return;
-            // The digit of an Alt+digit switch also arrives as a character.
-            if (encoder.isAlt() && !encoder.isCtrl() && ch >= '1' && ch <= '9' && consoles.size() > 1) return;
-            var console = consoles.get(visible);
-            scrollToBottom(console);
-            tty = console.tty;
-            data = encoder.charTyped(ch, keyboardFlags(console));
+            if (heldSwitch >= 0) {
+                if (text) {
+                    // Not a switch after all: the key composed a character.
+                    var key = heldSwitchKey;
+                    var repeat = heldSwitchRepeat;
+                    takeHeldSwitch();
+                    var console = consoles.get(visible);
+                    scrollToBottom(console);
+                    tty = console.tty;
+                    var flags = keyboardFlags(console);
+                    var keyReport = encoder.keyDown(key, repeat, flags);
+                    var charReport = encoder.charTyped(ch, flags, true);
+                    data = keyReport == null ? charReport : charReport == null ? keyReport : keyReport + charReport;
+                } else {
+                    // The digit of an Alt+digit switch.
+                    switchTo = takeHeldSwitch();
+                }
+            } else if (!text && encoder.isAlt() && !encoder.isCtrl() && ch >= '1' && ch <= '9' && consoles.size() > 1) {
+                // The digit of a switch that did not wait for it.
+                return;
+            } else {
+                var console = consoles.get(visible);
+                scrollToBottom(console);
+                tty = console.tty;
+                data = encoder.charTyped(ch, keyboardFlags(console), text);
+            }
         }
-        if (data != null) tty.input(data);
+        if (switchTo >= 0) show(switchTo);
+        if (data != null && tty != null) tty.input(data);
     }
 
     /** The kitty keyboard flags of a console's program; they only apply in raw mode (cooked mode edits lines). */
@@ -483,11 +570,25 @@ public final class Screen {
         console.dirty = true;
     }
 
-    /** Show what the visible console rendered since the last tick. Called once per server tick. */
-    public synchronized void tick() {
-        if (!active) return;
-        var console = consoles.get(visible);
-        if (console.dirty) copyToDisplay(console);
+    /**
+     * Show what the visible console rendered since the last tick, and stop waiting for the character of a key that
+     * might have composed one. Called once per server tick.
+     */
+    public void tick() {
+        var switchTo = -1;
+        String data;
+        Tty tty;
+        synchronized (this) {
+            if (!active) return;
+            if (heldSwitch >= 0 && ++heldSwitchTicks >= 2) switchTo = takeHeldSwitch();
+            var console = consoles.get(visible);
+            tty = console.tty;
+            // A key that waited for a character that never came (Ctrl+Alt+letter).
+            data = encoder.tick();
+            if (console.dirty) copyToDisplay(console);
+        }
+        if (data != null) tty.input(data);
+        if (switchTo >= 0) show(switchTo);
     }
 
     /** Show a console on the display, scrolled back as its view is. Called with the screen's lock held. */

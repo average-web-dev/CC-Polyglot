@@ -4,11 +4,14 @@
 
 package dev.averagewebdev.ccpolyglot.shared.computer.terminal;
 
+import dev.averagewebdev.ccpolyglot.core.terminal.Palette;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -47,6 +50,55 @@ public class TerminalStateTest {
         TerminalState.STREAM_CODEC.encode(buffer, TerminalState.create(terminal));
         TerminalState.STREAM_CODEC.decode(buffer).apply(copy);
         assertNull(copy.getPixels(), "back to text");
+    }
+
+    /**
+     * While pixels are shown the text is not drawn and not sent (#57): a state carries the palette and the pixels. The
+     * first state after the pixels are gone carries the text as it is then.
+     */
+    @Test
+    public void textLeftOutWhilePixelsShown() {
+        var terminal = randomTerminal();
+        var viewer = roundTrip(terminal).create();
+        checkEqual(terminal, viewer);
+
+        var pixels = new byte[terminal.pixelWidth() * terminal.pixelHeight()];
+        Arrays.fill(pixels, (byte) 14);
+        terminal.setPixels(pixels);
+        terminal.getLine(0).write("changed...");
+        terminal.getPalette().setColour(14, 0.5, 0.25, 1);
+
+        var state = TerminalState.create(terminal);
+        assertEquals(Palette.PALETTE_SIZE * 3 + PixelCodec.encode(pixels).length, state.size(), "no text in the state");
+        roundTrip(terminal).apply(viewer);
+        assertArrayEquals(pixels, viewer.getPixels());
+        assertArrayEquals(rgb8(terminal), rgb8(viewer), "the palette is sent with the pixels");
+        assertNotEquals(terminal.getLine(0).toString(), viewer.getLine(0).toString(), "the hidden text is not sent");
+
+        // A viewer who arrives while pixels are shown gets them, and a blank text it does not draw.
+        var late = roundTrip(terminal).create();
+        assertArrayEquals(pixels, late.getPixels());
+
+        terminal.setPixels(null);
+        roundTrip(terminal).apply(viewer);
+        roundTrip(terminal).apply(late);
+        assertNull(viewer.getPixels(), "text again");
+        checkEqual(terminal, viewer);
+        checkEqual(terminal, late);
+    }
+
+    private static TerminalState roundTrip(NetworkedTerminal terminal) {
+        var buffer = new FriendlyByteBuf(Unpooled.directBuffer());
+        TerminalState.STREAM_CODEC.encode(buffer, TerminalState.create(terminal));
+        var state = TerminalState.STREAM_CODEC.decode(buffer);
+        assertEquals(0, buffer.readableBytes());
+        return state;
+    }
+
+    private static int[] rgb8(Terminal terminal) {
+        var rgb8 = new int[Palette.PALETTE_SIZE];
+        for (var i = 0; i < Palette.PALETTE_SIZE; i++) rgb8[i] = Palette.encodeRGB8(terminal.getPalette().getColour(i));
+        return rgb8;
     }
 
     private static NetworkedTerminal randomTerminal() {

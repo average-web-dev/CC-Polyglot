@@ -534,11 +534,11 @@ final class JsGuest implements Guest {
         host.put("uncaught", fn(args -> {
             // Quiet: the ROM reported it on the program's stderr (internal/process hooks).
             var quiet = args.length > 1 && args[1].isBoolean() && args[1].asBoolean();
-            process.reportFailure(() -> quiet ? "" : describe(args[0]));
+            process.reportFailure(() -> describe(args[0]), quiet);
             return null;
         }));
         host.put("unhandled", fn(args -> {
-            process.reportFailure(() -> "Unhandled promise rejection: " + describe(args[0]));
+            process.reportFailure(() -> "Unhandled promise rejection: " + describe(args[0]), false);
             return null;
         }));
         host.put("timerStart", fn(args -> process.timerStart(args[0].asLong(), args[1].asBoolean(), args[2].asBoolean(), args[3].asInt())));

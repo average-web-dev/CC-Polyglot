@@ -132,7 +132,7 @@ final class LuaGuest implements Guest {
         }));
         host.rawset("uncaught", LibFunction.create((s, message) -> {
             var text = LuaValues.text(message.checkLuaString());
-            process.reportFailure(() -> text);
+            process.reportFailure(() -> text, false);
             return Constants.NIL;
         }));
         host.rawset("native", LibFunction.create((s, name) -> {

@@ -76,6 +76,7 @@ export default defineConfig({
                         { text: 'Modules', link: '/guide/modules' },
                         { text: 'Writing programs in your editor', link: '/guide/editor' },
                         { text: 'Writing fast programs', link: '/guide/fast-programs' },
+                        { text: 'Finding errors', link: '/guide/debugging' },
                     ],
                 },
                 {
