@@ -270,6 +270,16 @@ function turtle.isMiningTool(side) end
 ---@return boolean
 function turtle.isMiningTool(slot) end
 
+---Whether the upgrade equipped on a side is a tool (a pickaxe, a sword, shears, another mod's drill), not equipment such as a battery or a peripheral such as a modem.
+---@param side TurtleSide
+---@return boolean
+function turtle.isTool(side) end
+
+---Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
+---@param slot number
+---@return boolean
+function turtle.isTool(slot) end
+
 ---Get information about the block in front of the turtle.
 ---@return any
 ---@return string|nil
@@ -287,9 +297,8 @@ function turtle.inspectDown() end
 
 ---Get information about the items in the given slot.
 ---@param slot? number
----@param detailed? false
+---@param detailed? boolean
 ---@return any
----@overload fun(slot: number|nil, detailed: boolean): any
 function turtle.getItemDetail(slot, detailed) end
 
 return turtle
