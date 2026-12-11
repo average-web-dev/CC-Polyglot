@@ -6,14 +6,11 @@ package dev.averagewebdev.ccpolyglot.core.asm;
 
 import dev.averagewebdev.ccpolyglot.api.scripting.Coerced;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.*;
 import java.util.Optional;
 
 final class Reflect {
-    private static final Logger LOG = LoggerFactory.getLogger(Reflect.class);
     static final java.lang.reflect.Type OPTIONAL_IN = Optional.class.getTypeParameters()[0];
     static final java.lang.reflect.Type COERCED_IN = Coerced.class.getTypeParameters()[0];
 
@@ -34,7 +31,8 @@ final class Reflect {
                             continue;
                         }
 
-                        LOG.error("Method {}.{} has generic type {} with non-wildcard argument {}.", method.getDeclaringClass(), method.getName(), root, arg);
+                        GenerationProblems.report(method, "generic type " + root.getTypeName() + " with the non-wildcard argument "
+                            + arg.getTypeName() + " (take ScriptValue or a wildcard)");
                         return null;
                     }
                 }
@@ -44,7 +42,7 @@ final class Reflect {
                 continue;
             }
 
-            LOG.error("Method {}.{} has unknown generic type {}.", method.getDeclaringClass(), method.getName(), root);
+            GenerationProblems.report(method, "unknown generic type " + root.getTypeName());
             return null;
         }
     }

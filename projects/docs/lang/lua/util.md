@@ -147,3 +147,176 @@ local parsed = util.parseArgs({
 })
 print(parsed.values.depth, parsed.values.verbose or false, #parsed.positionals)
 ```
+
+## defineCommand {#defineCommand}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({
+    name = 'tunnel',
+    description = 'Dig a tunnel.',
+    options = {
+        torches = { type = 'boolean', short = 't', description = 'Place torches' },
+        depth = { type = 'integer', min = 1, placeholder = 'n' },
+    },
+    positionals = { { name = 'length', required = true, type = 'integer', min = 1 } },
+    examples = { 'tunnel 20', 'tunnel -t 64' },
+})
+
+local args = command:parse()
+print(args.positionals.length, args:get('torches'))
+```
+
+## Command.parse {#Command.parse}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ options = { all = { type = 'boolean', short = 'a' } } })
+-- --help prints the help and exits with 0; a wrong command line prints the usage and exits with 2.
+local args = command:parse()
+if args:get('all') then print('showing hidden files') end
+```
+
+## Command.tryParse {#Command.tryParse}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ positionals = { { name = 'count', type = 'integer' } } })
+local outcome = command:tryParse({ 'ten' })
+if not outcome.ok and outcome.error then print(outcome.error.message) end
+-- count: 'ten' is not a number
+```
+
+## Command.fail {#Command.fail}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ positionals = { { name = 'from' }, { name = 'to' } } })
+local args = command:parse()
+if args.positionals.from == args.positionals.to then
+    command:fail('from and to are the same')   -- prints the usage and exits with 2
+end
+```
+
+## Command.usage {#Command.usage}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ name = 'cp', positionals = { { name = 'source', required = true }, { name = 'target' } } })
+print(command:usage())   -- Usage: cp <source> [target]
+```
+
+## Command.help {#Command.help}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ name = 'ls', description = 'List files.' })
+print(command:help(nil, 40))
+```
+
+## Command.complete {#Command.complete}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ options = { sort = { choices = { 'name', 'size' } } } })
+for _, candidate in ipairs(command:complete({ '--sort' }, 's')) do print(candidate) end   -- size
+```
+
+## Command.definition {#Command.definition}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ name = 'ping', description = 'Send echo requests.' })
+print(command.definition.description)
+```
+
+## Command.name {#Command.name}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ description = 'A tool.' })
+print(command.name)   -- the program's file name without .lua
+```
+
+## Command.description {#Command.description}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ description = 'Refuel from the selected slot.' })
+print(command.description)
+```
+
+## Args.has {#Args.has}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ options = { depth = { type = 'integer', default = 32 } } })
+local args = command:parse()
+if not args:has('depth') then print('digging to the default depth, ' .. args:get('depth')) end
+```
+
+## Args.get {#Args.get}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ options = { ignore = { multiple = true, short = 'I' } } })
+local args = command:parse()
+for _, pattern in ipairs(args:get('ignore')) do print('ignoring ' .. pattern) end
+```
+
+## Args.values {#Args.values}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ options = { verbose = { type = 'boolean', short = 'v' } } })
+local args = command:parse()
+for name, value in pairs(args.values) do print(name, value) end
+```
+
+## Args.positionals {#Args.positionals}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ positionals = { { name = 'files', variadic = true } } })
+local args = command:parse()
+for _, file in ipairs(args.positionals.files) do print(file) end
+```
+
+## Args.rest {#Args.rest}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({ positionals = { { name = 'program' }, { name = 'args', variadic = true, passthrough = true } } })
+local args = command:parse()
+print(table.concat(args.rest, ' '))
+```
+
+## Args.subcommand {#Args.subcommand}
+
+```lua
+local util = require('util')
+
+local command = util.defineCommand({
+    subcommands = {
+        start = util.defineCommand({ positionals = { { name = 'unit', required = true } } }),
+        stop = util.defineCommand({ positionals = { { name = 'unit', required = true } } }),
+    },
+})
+local args = command:parse()
+if args.subcommand then print(args.subcommand.name, args.subcommand.args.positionals.unit) end
+```

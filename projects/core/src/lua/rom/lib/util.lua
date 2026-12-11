@@ -17,6 +17,7 @@ util.formatWithOptions = inspect.formatWithOptions
 util.inspect = inspect.inspect
 util.stripVTControlCharacters = inspect.stripVTControlCharacters
 util.parseArgs = parseArgs.parseArgs
+util.defineCommand = require("internal/define_command").defineCommand
 
 --- ANSI codes per styleText format: { open, close }.
 local STYLES = {

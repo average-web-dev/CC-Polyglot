@@ -126,4 +126,82 @@ function util.getSystemErrorMap() end
 ---@return ParsedResults
 function util.parseArgs(config) end
 
+---What tab completion knows about the line besides the word being completed.
+---@class CompletionContext
+---@field cwd? string The working directory.
+---@field words? string[] The words before the one being completed (of this command or subcommand).
+---@field showHidden? boolean Whether names starting with a dot are candidates.
+
+---A parsed command line.
+---@class Args
+---@field values table<string, any> Every option's value (nil for one without a value or default).
+---@field positionals table<string, any> The positionals by name.
+---@field rest string[] The positionals as given, in order.
+---@field subcommand? { name: string, args: Args } The subcommand given and its arguments.
+local Args = {}
+
+---Whether the option was given on the command line.
+---@param name string
+---@return boolean
+function Args:has(name) end
+
+---The option's value: what was given, else its default (false for a flag, {} for `multiple`, else nil).
+---@param name string
+---@return any
+function Args:get(name) end
+
+---A command line made by `util.defineCommand`.
+---@class Command
+---@field definition table The definition.
+---@field name string The program's name (the definition's, else the running program's file name).
+---@field description? string
+local Command = {}
+
+---Parse a command line (default: the program's arguments). `--help` / `-h` prints the help and exits with code 0;
+---a wrong command line prints `prog: message` and the usage on stderr and exits with code 2.
+---@param argv? string[]
+---@return Args
+function Command:parse(argv) end
+
+---Parse without printing or exiting: `{ ok = true, args }`, `{ ok = false, help, command }` or
+---`{ ok = false, error, command }` (`error.code` "ERR_USAGE", with `command` and `usage`).
+---@param argv? string[]
+---@param prefix? string The name in messages.
+---@return table
+function Command:tryParse(argv, prefix) end
+
+---Report a wrong command line found by the program (`prog: message`, the usage) and exit with code 2.
+---@param message string
+function Command:fail(message) end
+
+---`Usage: name [options] <args>`.
+---@param prefix? string
+---@return string
+function Command:usage(prefix) end
+
+---The generated help text.
+---@param prefix? string
+---@param width? integer
+---@return string
+function Command:help(prefix, width) end
+
+---Tab completion: the candidates for `partial` after `words` (the arguments before it). `context`: `cwd` (default:
+---the working directory) and `showHidden`; `words` is filled in.
+---@param words string[]
+---@param partial string
+---@param context? CompletionContext
+---@return string[]
+function Command:complete(words, partial, context) end
+
+---Describe a program's command line once: parsing, validation, `--help` and Tab completion come from it. The
+---definition: `name`, `description`, `options` (`{ name = { type = "string"|"boolean"|"number"|"integer", short,
+---multiple, default, choices, min, max, description, placeholder, validate, complete } }`, listed by name),
+---`positionals` (`{ { name, required, variadic, passthrough, type, choices, min, max, description, placeholder,
+---validate, complete } }`), `subcommands` (`{ name = util.defineCommand({…}) }`) and `examples`. `complete` is a
+---function `(partial, ctx) → candidates` or one of "file", "directory", "program", "device"; `validate` returns
+---true, or a message.
+---@param definition table
+---@return Command
+function util.defineCommand(definition) end
+
 return util

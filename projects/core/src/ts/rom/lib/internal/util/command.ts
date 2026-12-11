@@ -23,14 +23,18 @@
 // A `passthrough` positional (the last, variadic one) takes the words after the positionals before it as they are,
 // options included (`bash script.sh -v`, `monitor right ls -l`). A word that looks like a negative number (`-1`) is a
 // positional unless the command has a digit as a short option.
+//
+// The logic is Java's (`internal/command`: the parser, the help, completion and the checks of a definition), shared
+// by every language (#79, 20.L). This wrapper sends the definition as data and keeps what is JavaScript's: the
+// functions in it (validate, complete; called when Java asks), the program's name, the help width, printing and
+// exiting, the built-in completions and the error objects.
 
-import { tokenize, Token, OptionTypes } from '/rom/lib/internal/util/parse_args';
+import native from 'internal/command';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { ExitCode } from '/rom/lib/internal/constants';
 
 type Definition = CommandDefinition;
-type OptionDef = CommandOption;
-type PositionalDef = CommandPositional;
+type Callback = (...args: never[]) => unknown;
 
 const own = (object: object, key: string): boolean => Object.prototype.hasOwnProperty.call(object, key);
 
@@ -48,99 +52,59 @@ export class UsageError extends Error {
     }
 }
 
-const BUILTIN_KINDS = ['file', 'directory', 'program', 'device'];
+/** How a definition error's expected type reads in JavaScript. */
+const EXPECTED: Record<NativeCommandDefinitionError['expected'] & string, string> = {
+    object: 'object',
+    list: 'Array',
+    string: 'string',
+    command: 'a command from util.defineCommand',
+};
 
-function validateDefinition(definition: Definition, where: string): void {
-    if (definition === null || typeof definition !== 'object') throw new ERR_INVALID_ARG_TYPE(where, 'object', definition);
-    let options = definition.options ?? {};
-    let shorts = new Set<string>();
-    for (let name of Object.keys(options)) {
-        let option = options[name]!;
-        let at = `${where}.options.${name}`;
-        if (option === null || typeof option !== 'object') throw new ERR_INVALID_ARG_TYPE(at, 'object', option);
-        if (option.type !== undefined && !['string', 'boolean', 'number', 'integer'].includes(option.type)) {
-            throw new ERR_INVALID_ARG_VALUE(`${at}.type`, option.type, "must be one of: 'string', 'boolean', 'number', 'integer'");
-        }
-        if (option.choices !== undefined && (!Array.isArray(option.choices) || option.choices.length === 0)) {
-            throw new ERR_INVALID_ARG_VALUE(`${at}.choices`, option.choices, 'must be a non-empty array');
-        }
-        if (option.short !== undefined) {
-            if (typeof option.short !== 'string' || option.short.length !== 1 || option.short === '-') {
-                throw new ERR_INVALID_ARG_VALUE(`${at}.short`, option.short, 'must be a single character');
-            }
-            if (shorts.has(option.short)) throw new ERR_INVALID_ARG_VALUE(`${at}.short`, option.short, 'is used twice');
-            shorts.add(option.short);
-        }
-        checkCompleter(option.complete, `${at}.complete`);
+/**
+ * The definition as data for internal/command: a function becomes a marker with its slot in `functions`, null, a
+ * command (a subcommand, with its own definition) and other objects become markers, undefined is left out.
+ */
+function toData(value: unknown, functions: Callback[]): unknown {
+    if (value === null) return { $kind: 'null' };
+    if (typeof value === 'function') {
+        functions.push(value as Callback);
+        return { $kind: 'function', slot: functions.length - 1 };
     }
-    let positionals = definition.positionals ?? [];
-    if (!Array.isArray(positionals)) throw new ERR_INVALID_ARG_TYPE(`${where}.positionals`, 'Array', positionals);
-    positionals.forEach((positional, index) => {
-        let at = `${where}.positionals[${index}]`;
-        if (positional === null || typeof positional !== 'object' || typeof positional.name !== 'string') {
-            throw new ERR_INVALID_ARG_TYPE(`${at}.name`, 'string', positional?.name);
-        }
-        if (positional.variadic && index !== positionals.length - 1) {
-            throw new ERR_INVALID_ARG_VALUE(`${at}.variadic`, true, 'is only allowed on the last positional');
-        }
-        if (positional.passthrough && !positional.variadic) {
-            throw new ERR_INVALID_ARG_VALUE(`${at}.passthrough`, true, 'is only allowed on a variadic positional');
-        }
-        checkCompleter(positional.complete, `${at}.complete`);
-    });
-    if (definition.subcommands !== undefined) {
-        if (positionals.length > 0) {
-            throw new ERR_INVALID_ARG_VALUE(`${where}.positionals`, positionals, 'cannot be combined with subcommands');
-        }
-        for (let name of Object.keys(definition.subcommands)) {
-            if (!(definition.subcommands[name] instanceof CommandImpl)) {
-                throw new ERR_INVALID_ARG_TYPE(`${where}.subcommands.${name}`, 'a command from util.defineCommand',
-                    definition.subcommands[name]);
-            }
-        }
+    if (value instanceof CommandImpl) return { $kind: 'command', spec: toData(value.definition, functions) };
+    if (Array.isArray(value)) return value.map((item) => toData(item, functions));
+    if (typeof value === 'symbol' || typeof value === 'bigint') return { $kind: 'other' };
+    if (typeof value !== 'object') return value;
+    let prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return { $kind: 'other' };
+    let out: Record<string, unknown> = {};
+    for (let key of Object.keys(value)) {
+        let item = (value as Record<string, unknown>)[key];
+        if (item !== undefined) out[key] = toData(item, functions);
     }
+    return out;
 }
 
-function checkCompleter(complete: unknown, at: string): void {
-    if (complete === undefined || typeof complete === 'function') return;
-    if (typeof complete !== 'string' || !BUILTIN_KINDS.includes(complete)) {
-        throw new ERR_INVALID_ARG_VALUE(at, complete, `must be a function or one of: ${BUILTIN_KINDS.join(', ')}`);
+/** Raise what Java found wrong with a definition, naming the value as it is in the definition. */
+function raise(definition: unknown, error: NativeCommandDefinitionError): never {
+    let value = error.value;
+    if (value === null) {
+        value = definition;
+        for (let key of error.path) value = (value as Record<string | number, unknown> | null | undefined)?.[key];
     }
+    if (error.kind === 'type') throw new ERR_INVALID_ARG_TYPE(error.where, EXPECTED[error.expected!]!, value);
+    throw new ERR_INVALID_ARG_VALUE(error.where, value, error.reason!);
 }
 
-/** Whether the option takes a value (every type but boolean; choices make a string option). */
-function takesValue(option: OptionDef): boolean {
-    return option.choices !== undefined || (option.type !== undefined && option.type !== 'boolean');
+/** Java's map with null for undefined, as JavaScript has it. */
+function withUndefined(record: Record<string, unknown>): Record<string, unknown> {
+    for (let key of Object.keys(record)) if (record[key] === null) record[key] = undefined;
+    return record;
 }
 
-function placeholderOf(def: OptionDef | PositionalDef, fallback: string): string {
-    if (def.placeholder !== undefined) return def.placeholder;
-    if (def.choices !== undefined && def.choices.join('|').length <= 24) return def.choices.join('|');
-    if (def.type === 'number' || def.type === 'integer') return 'n';
-    return fallback;
-}
-
-/** Convert and check one value of an option or positional; returns the value or a message. */
-function convert(def: OptionDef | PositionalDef, raw: string, what: string): { value: unknown } | { error: string } {
-    let value: unknown = raw;
-    if (def.type === 'number' || def.type === 'integer') {
-        let n = raw.trim() === '' ? NaN : Number(raw);
-        if (Number.isNaN(n)) return { error: `${what}: '${raw}' is not a number` };
-        if (def.type === 'integer' && !Number.isInteger(n)) return { error: `${what}: '${raw}' is not an integer` };
-        if (def.min !== undefined && n < def.min) return { error: `${what}: must be at least ${def.min}, got ${raw}` };
-        if (def.max !== undefined && n > def.max) return { error: `${what}: must be at most ${def.max}, got ${raw}` };
-        value = n;
-    }
-    if (def.choices !== undefined && !def.choices.includes(raw)) {
-        return { error: `${what}: '${raw}' is not one of ${def.choices.join(', ')}` };
-    }
-    if (typeof def.validate === 'function') {
-        let verdict = def.validate(value as never);
-        if (verdict !== true) {
-            return { error: `${what}: ${typeof verdict === 'string' && verdict !== '' ? verdict : `'${raw}' is not valid`}` };
-        }
-    }
-    return { value };
+function toArgs(data: NativeCommandArgs): ArgsImpl {
+    let sub = data.subcommand;
+    return new ArgsImpl(withUndefined(data.values), new Set(data.given), withUndefined(data.positionals), data.rest,
+        sub === null ? undefined : { name: sub.name, args: toArgs(sub.args) });
 }
 
 /** The parsed command line (Args in util.d.ts). */
@@ -186,15 +150,17 @@ interface Context {
 
 class CommandImpl {
     readonly definition: Definition;
-    #help: OptionDef | undefined;
+    #native: NativeCommand;
+    #functions: Callback[];
 
     constructor(definition: Definition) {
-        validateDefinition(definition, 'definition');
+        let functions: Callback[] = [];
+        let data = toData(definition, functions);
+        let defined = native.define(data === undefined ? { $kind: 'null' } : data);
+        if (defined.error !== null) raise(definition, defined.error);
         this.definition = definition;
-        let options = definition.options ?? {};
-        let shortTaken = Object.keys(options).some((name) => options[name]!.short === 'h');
-        this.#help = own(options, 'help') ? undefined
-            : { type: 'boolean', short: shortTaken ? undefined : 'h', description: 'Show this help and exit' };
+        this.#native = defined.command!;
+        this.#functions = functions;
     }
 
     /** The program's name: the definition's, else the running program's file name. */
@@ -208,196 +174,38 @@ class CommandImpl {
         return this.definition.description;
     }
 
-    /** The options including the built-in --help. */
-    #options(): Record<string, OptionDef> {
-        let options = this.definition.options ?? {};
-        return this.#help === undefined ? options : { ...options, help: this.#help };
-    }
-
-    #types(): OptionTypes {
-        let types: OptionTypes = {};
-        let options = this.#options();
-        for (let name of Object.keys(options)) {
-            let option = options[name]!;
-            types[name] = { type: takesValue(option) ? 'string' : 'boolean', short: option.short };
-        }
-        return types;
-    }
-
     /** `Usage: name [options] <a> [b...]`. */
     usage(prefix = this.name): string {
-        let parts = [prefix];
-        let options = this.definition.options ?? {};
-        if (Object.keys(options).length > 0) parts.push('[options]');
-        for (let positional of this.definition.positionals ?? []) {
-            let name = positional.placeholder ?? positional.name;
-            let dots = positional.variadic ? '...' : '';
-            parts.push(positional.required ? `<${name}>${dots}` : `[${name}${dots}]`);
-        }
-        if (this.definition.subcommands !== undefined) parts.push('<command> [args...]');
-        return `Usage: ${parts.join(' ')}`;
+        return this.#native.usage(prefix);
     }
 
     /** The generated help: usage, description, arguments, options, commands, examples. */
     help(prefix = this.name, width = helpWidth()): string {
-        let out: string[] = [this.usage(prefix)];
-        if (this.definition.description !== undefined) out.push('', ...wrap(this.definition.description, width));
-        let rows = (title: string, entries: [string, string][]) => {
-            if (entries.length === 0) return;
-            out.push('', `${title}:`);
-            let column = Math.min(Math.max(...entries.map(([left]) => left.length)) + 4, Math.floor(width / 2));
-            for (let [left, text] of entries) {
-                let lines = wrap(text, Math.max(width - column, 12));
-                if (left.length + 2 + 2 > column) {
-                    out.push(`  ${left}`);
-                    for (let line of lines) out.push(' '.repeat(column) + line);
-                } else {
-                    out.push((`  ${left}`.padEnd(column) + (lines[0] ?? '')).replace(/ +$/, ''));
-                    for (let line of lines.slice(1)) out.push(' '.repeat(column) + line);
-                }
-            }
-        };
-        rows('Arguments', (this.definition.positionals ?? []).filter((p) => p.description !== undefined || p.choices)
-            .map((p) => [p.placeholder ?? p.name, describe(p)]));
-        let options = this.#options();
-        rows('Options', Object.keys(options).map((name) => {
-            let option = options[name]!;
-            let left = (option.short !== undefined ? `-${option.short}, ` : '    ') + `--${name}`;
-            if (takesValue(option)) left += ` <${placeholderOf(option, 'value')}>`;
-            return [left, describe(option)];
-        }));
-        let subcommands = this.definition.subcommands ?? {};
-        rows('Commands', Object.keys(subcommands).map((name) => {
-            let sub = subcommands[name] as unknown as CommandImpl;
-            return [name, sub.definition.description ?? ''];
-        }));
-        if (this.definition.examples !== undefined && this.definition.examples.length > 0) {
-            out.push('', 'Examples:');
-            for (let example of this.definition.examples) out.push(`  ${example}`);
-        }
-        if (Object.keys(subcommands).length > 0) out.push('', `Run '${prefix} <command> --help' for a command's options.`);
-        return out.join('\n');
+        return this.#native.help(prefix, width);
     }
 
     /** Parse without printing or exiting: the arguments, the help that was asked for, or the usage error. */
     tryParse(argv: string[] = process.argv.slice(2), prefix = this.name): ParseOutcome {
         if (!Array.isArray(argv)) throw new ERR_INVALID_ARG_TYPE('argv', 'Array', argv);
-        let fail = (message: string): ParseOutcome =>
-            ({ ok: false, error: new UsageError(message, prefix, this.usage(prefix)), command: prefix });
-        let options = this.#options();
-        let types = this.#types();
-        let tokens: Token[] = tokenize(argv.map(String), types);
-        let values: Record<string, unknown> = {};
-        let given = new Set<string>();
-        let positionalValues: string[] = [];
-        let subcommands = this.definition.subcommands;
-        let passIndex = passthroughIndex(this.definition);
-        let digitShort = Object.keys(types).some((name) => /^\d$/.test(types[name]!.short ?? ''));
-        let numberIndex = -1;
-
-        for (let token of tokens) {
-            if (token.kind === 'option-terminator') continue;
-            if (token.kind === 'option' && token.index === numberIndex) continue;
-            if (token.kind === 'option' && !digitShort && !token.rawName.startsWith('--')
-                && /^-\d+(\.\d+)?$/.test(argv[token.index]!)) {
-                // `-1`: a negative number. Its digits are one token each; the first stands for the word.
-                numberIndex = token.index;
-                token = { kind: 'positional', index: token.index, value: argv[token.index]! };
-            }
-            if (token.kind === 'positional') {
-                if (passIndex >= 0 && positionalValues.length === passIndex) {
-                    positionalValues.push(...argv.slice(token.index));
-                    break;
+        let words = argv.map(String);
+        let width = helpWidth();
+        // Java stops at each validation function it needs a verdict of; the verdicts so far go with the next try.
+        let verdicts: (boolean | string)[] = [];
+        for (;;) {
+            let result = this.#native.tryParse(words, prefix, width, verdicts);
+            switch (result.kind) {
+                case 'validate': {
+                    let verdict = this.#functions[result.slot]!(result.value as never);
+                    verdicts.push(verdict === true ? true : typeof verdict === 'string' ? verdict : false);
+                    continue;
                 }
-                if (subcommands !== undefined && positionalValues.length === 0) {
-                    let name = token.value;
-                    if (!own(subcommands, name)) return fail(`unknown command '${name}'`);
-                    // Options before the subcommand's name are checked first (and --help is this level's).
-                    this.#defaults(values, given, options);
-                    if (values.help === true && this.#help !== undefined) return { ok: false, help: this.help(prefix), command: prefix };
-                    let rest = argv.slice(token.index + 1);
-                    let sub = subcommands[name] as unknown as CommandImpl;
-                    let outcome = sub.tryParse(rest, `${prefix} ${name}`);
-                    if (!outcome.ok) return outcome;
-                    return { ok: true, args: new ArgsImpl(values, given, {}, [], { name, args: outcome.args }) };
-                }
-                positionalValues.push(token.value);
-                if (passIndex >= 0 && positionalValues.length === passIndex) {
-                    positionalValues.push(...argv.slice(token.index + 1));
-                    break;
-                }
-                continue;
-            }
-            let option = own(options, token.name) ? options[token.name] : undefined;
-            if (option === undefined) return fail(`unknown option '${token.rawName}'`);
-            let display = token.rawName.startsWith('--') ? token.rawName : `-${option.short}`;
-            if (!takesValue(option)) {
-                if (token.value !== undefined && token.inlineValue) return fail(`option '${display}' does not take a value`);
-                values[token.name] = true;
-                given.add(token.name);
-                continue;
-            }
-            if (token.value === undefined) return fail(`option '${display}' needs a value`);
-            if (!token.inlineValue && token.value.length > 1 && token.value.startsWith('-')
-                && !((option.type === 'number' || option.type === 'integer') && !Number.isNaN(Number(token.value)))) {
-                return fail(`option '${display}' needs a value (to pass one starting with '-', use ${token.rawName.startsWith('--') ? `${display}=${token.value}` : `--${token.name}=${token.value}`})`);
-            }
-            let converted = convert(option, token.value, `option '${display}'`);
-            if ('error' in converted) return fail(converted.error);
-            if (option.multiple) {
-                let list = (values[token.name] as unknown[] | undefined) ?? [];
-                list.push(converted.value);
-                values[token.name] = list;
-            } else {
-                values[token.name] = converted.value;
-            }
-            given.add(token.name);
-        }
-
-        this.#defaults(values, given, options);
-        if (values.help === true && this.#help !== undefined) return { ok: false, help: this.help(prefix), command: prefix };
-
-        // Positionals, in order; a variadic last one takes the rest.
-        let defs = this.definition.positionals ?? [];
-        let positionals: Record<string, unknown> = {};
-        let index = 0;
-        for (let def of defs) {
-            if (def.variadic) {
-                let list: unknown[] = [];
-                for (; index < positionalValues.length; index++) {
-                    let converted = convert(def, positionalValues[index]!, def.placeholder ?? def.name);
-                    if ('error' in converted) return fail(converted.error);
-                    list.push(converted.value);
-                }
-                if (def.required && list.length === 0) return fail(`missing argument <${def.placeholder ?? def.name}>`);
-                positionals[def.name] = list;
-                continue;
-            }
-            if (index >= positionalValues.length) {
-                if (def.required) return fail(`missing argument <${def.placeholder ?? def.name}>`);
-                positionals[def.name] = undefined;
-                continue;
-            }
-            let converted = convert(def, positionalValues[index]!, def.placeholder ?? def.name);
-            if ('error' in converted) return fail(converted.error);
-            positionals[def.name] = converted.value;
-            index++;
-        }
-        if (index < positionalValues.length) return fail(`unexpected argument '${positionalValues[index]}'`);
-        return { ok: true, args: new ArgsImpl(values, given, positionals, positionalValues, undefined) };
-    }
-
-    /** Defaults for the options not given (false for flags, [] for `multiple`). */
-    #defaults(values: Record<string, unknown>, given: Set<string>, options: Record<string, OptionDef>): void {
-        for (let name of Object.keys(options)) {
-            if (given.has(name)) continue;
-            let option = options[name]!;
-            if (option.default !== undefined) {
-                values[name] = Array.isArray(option.default) ? option.default.slice() : option.default;
-            } else if (option.multiple) {
-                values[name] = [];
-            } else {
-                values[name] = takesValue(option) ? undefined : false;
+                case 'ok':
+                    return { ok: true, args: toArgs(result.args) };
+                case 'help':
+                    return { ok: false, help: result.help, command: result.command };
+                case 'error':
+                    return { ok: false, error: new UsageError(result.message, result.command, result.usage),
+                        command: result.command };
             }
         }
     }
@@ -434,134 +242,27 @@ class CommandImpl {
      * without the program's name).
      */
     complete(words: string[], partial: string, context: Partial<Context> = {}): string[] {
-        let ctx: Context = { cwd: context.cwd ?? process.cwd(), words, showHidden: context.showHidden };
-        let options = this.#options();
-        let types = this.#types();
-        let pending: OptionDef | undefined;
-        let afterTerminator = false;
-        let positionals = 0;
-        let seen = new Set<string>();
-        let passIndex = passthroughIndex(this.definition);
-        let passing = () => passIndex >= 0 && positionals >= passIndex && (passIndex > 0 || positionals > 0);
-        for (let i = 0; i < words.length; i++) {
-            let word = words[i]!;
-            if (pending !== undefined) { pending = undefined; continue; }
-            if (passing()) { positionals++; continue; }
-            if (afterTerminator || !word.startsWith('-') || word === '-' || /^-\d/.test(word)) {
-                if (this.definition.subcommands !== undefined && positionals === 0 && own(this.definition.subcommands, word)) {
-                    let sub = this.definition.subcommands[word] as unknown as CommandImpl;
-                    return sub.complete(words.slice(i + 1), partial, ctx);
-                }
-                positionals++;
-                continue;
-            }
-            if (word === '--') { afterTerminator = true; continue; }
-            if (word.startsWith('--')) {
-                let name = word.slice(2).split('=')[0]!;
-                seen.add(name);
-                if (!word.includes('=') && own(options, name) && takesValue(options[name]!)) pending = options[name];
-                continue;
-            }
-            // A short option or group: the last one may take the next word.
-            for (let j = 1; j < word.length; j++) {
-                let name = Object.keys(types).find((key) => types[key]!.short === word[j]);
-                if (name === undefined) continue;
-                seen.add(name);
-                if (takesValue(options[name]!)) {
-                    if (j === word.length - 1) pending = options[name];
-                    break;
-                }
-            }
+        let cwd = context.cwd ?? process.cwd();
+        let showHidden = context.showHidden;
+        let given = words.map(String);
+        let result = this.#native.complete(given, partial, undefined);
+        if (result.kind === 'call') {
+            let candidates = this.#functions[result.slot]!(result.partial as never, { cwd, words: result.words, showHidden } as never);
+            result = this.#native.complete(given, partial, Array.isArray(candidates) ? candidates.map(String) : []);
         }
-        if (pending !== undefined) return completeValue(pending, partial, ctx, false);
-        if (passing()) afterTerminator = true;
-        if (!afterTerminator && partial.startsWith('--') && partial.includes('=')) {
-            let name = partial.slice(2, partial.indexOf('='));
-            let option = own(options, name) ? options[name] : undefined;
-            if (option === undefined || !takesValue(option)) return [];
-            let prefix = partial.slice(0, partial.indexOf('=') + 1);
-            return completeValue(option, partial.slice(prefix.length), ctx, false).map((value) => prefix + value);
+        if (result.kind === 'builtin') {
+            let prefix = result.prefix;
+            return (require('/rom/lib/internal/completion') as typeof import('/rom/lib/internal/completion'))
+                .completeKind(result.builtin, result.partial, { cwd, words: result.words, showHidden })
+                .map((value) => prefix + value);
         }
-        if (!afterTerminator && partial.startsWith('-')) {
-            let out: string[] = [];
-            for (let name of Object.keys(options)) {
-                let option = options[name]!;
-                if (seen.has(name) && !option.multiple) continue;
-                let long = `--${name}` + (takesValue(option) ? '=' : '');
-                if (long.startsWith(partial)) out.push(long);
-                if (partial.length <= 2 && option.short !== undefined && `-${option.short}`.startsWith(partial)) {
-                    out.push(`-${option.short}`);
-                }
-            }
-            return out.sort();
-        }
-        if (this.definition.subcommands !== undefined && positionals === 0) {
-            return Object.keys(this.definition.subcommands).filter((name) => name.startsWith(partial)).sort();
-        }
-        let defs = this.definition.positionals ?? [];
-        let def = positionals < defs.length ? defs[positionals] : defs[defs.length - 1]?.variadic ? defs[defs.length - 1] : undefined;
-        if (def === undefined) return [];
-        return completeValue(def, partial, ctx, true);
+        return result.kind === 'done' ? result.candidates : [];
     }
-}
-
-/** The index of the passthrough positional, or -1. */
-function passthroughIndex(definition: Definition): number {
-    let positionals = definition.positionals ?? [];
-    let last = positionals.length - 1;
-    return last >= 0 && positionals[last]!.passthrough ? last : -1;
-}
-
-function describe(def: OptionDef | PositionalDef): string {
-    let text = def.description ?? '';
-    if (def.choices !== undefined && placeholderOf({ ...def, placeholder: undefined }, '') !== def.choices.join('|')) {
-        text += `${text === '' ? '' : ' '}(one of: ${def.choices.join(', ')})`;
-    }
-    let fallback = (def as OptionDef).default;
-    if (fallback !== undefined && fallback !== false && !(Array.isArray(fallback) && fallback.length === 0)) {
-        text += `${text === '' ? '' : ' '}(default: ${Array.isArray(fallback) ? fallback.join(', ') : String(fallback)})`;
-    }
-    return text;
-}
-
-/** Candidates for a value: choices, a built-in kind, the definition's function; files for a plain positional. */
-function completeValue(def: OptionDef | PositionalDef, partial: string, ctx: Context, positional: boolean): string[] {
-    let candidates: string[];
-    if (def.choices !== undefined) {
-        candidates = def.choices.slice();
-    } else if (typeof def.complete === 'function') {
-        let result = def.complete(partial, ctx);
-        candidates = Array.isArray(result) ? result.map(String) : [];
-    } else if (typeof def.complete === 'string') {
-        return (require('/rom/lib/internal/completion') as typeof import('/rom/lib/internal/completion'))
-            .completeKind(def.complete, partial, ctx);
-    } else if (positional && (def.type === undefined || def.type === 'string')) {
-        return (require('/rom/lib/internal/completion') as typeof import('/rom/lib/internal/completion'))
-            .completeKind('file', partial, ctx);
-    } else {
-        return [];
-    }
-    return candidates.filter((candidate) => candidate.startsWith(partial)).sort();
 }
 
 function helpWidth(): number {
     let stdout = process.stdout as { isTTY?: boolean; columns?: number };
     return stdout.isTTY && typeof stdout.columns === 'number' && stdout.columns > 20 ? stdout.columns - 1 : 79;
-}
-
-/** Break `text` into lines of at most `width` characters (at spaces; explicit newlines are kept). */
-export function wrap(text: string, width: number): string[] {
-    let lines: string[] = [];
-    for (let paragraph of text.split('\n')) {
-        let line = '';
-        for (let word of paragraph.split(/ +/)) {
-            if (line === '') line = word;
-            else if (line.length + 1 + word.length <= width) line += ' ' + word;
-            else { lines.push(line); line = word; }
-        }
-        lines.push(line);
-    }
-    return lines;
 }
 
 /** util.defineCommand. */

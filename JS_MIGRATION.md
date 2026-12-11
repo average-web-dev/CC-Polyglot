@@ -1189,10 +1189,29 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     isDeepStrictEqual, callbackify (a task function), deprecate, debuglog, parseEnv, the system errors, parseArgs
     (`internal/parse_args.lua`). `console`, written in L2b, is gone again: the user decided it is JS-specific (Lua
     prints with `print` / `io.write`; inspect / format are `util`'s). Left out with reasons in `parity-exceptions.json`: `promisify`, `inherits`, `types`,
-    `toUSVString`; the web classes and `aborted` (L6); `defineCommand` (L3, a candidate for Java).
+    `toUSVString`; the web classes and `aborted` (L6). `defineCommand` came with L3a.
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
   - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
     stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
+  - [ ] **L3a, `defineCommand` in Java** (the user's decision): one implementation, wrapped thinly by JS and Lua.
+    - [x] The Java module (`core/command`, native `internal/command`): the definition as data (functions, null and
+      subcommands as `$kind` markers; definition errors returned as data and raised by the wrapper in its words);
+      parsing asks for each validation function's verdict and parses again; completion asks for a function's
+      candidates or names a built-in kind. `command.ts` is the JS wrapper; messages and help unchanged.
+    - [x] `util.defineCommand` in Lua (`internal/define_command.lua`; options always sorted by name in help and
+      completion: `define(data, { tables = true })`), a twin of command.ts (`src/test/lua/stdio/command.lua`).
+    - [ ] Completion of programs without a manifest entry, as on Linux: a completions file
+      (`/etc/completions/<prog>.json`, a manifest entry) first, else the program in completion mode (an environment
+      variable; `command.parse()` prints the candidates and exits; a time limit; "before parse(), only define").
+      Decided: completion mode only for programs whose source contains `defineCommand` (as argcomplete's marker),
+      2 s limit, `POLYGLOT_COMPLETE=candidates|definition`; the bash builtin `complete <prog>` writes the file
+      (`-r` removes it). Started, not committed: a stash "L3a commit 3 WIP: completion paths" (`metadata.ts`:
+      search order and `completeByRunning`, `bash.ts`: async completer, `builtins.ts`: `complete`,
+      `core/command/CommandManifest.java`: a definition as a manifest entry). Open: `parse()` in completion mode
+      (JS and Lua; a native `manifest(data)` over `CommandManifest`), tests, docs.
+- [ ] **20.L step 6 (from #109):** Lua counts from 1 — `LuaBridge` `new ValueArguments(…, 1)`, `LuaGuest.indexBase()`
+  = 1, `dispatchEvent` with `IndexShape.ofEvent`, conformance `value.index.lua` (Lua's n/a goes), the Q25 table; check
+  that Lua's keys wrapper shifts the mouse x / y of `internal/input`.
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
