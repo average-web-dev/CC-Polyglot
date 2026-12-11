@@ -171,6 +171,22 @@ class HostMachineTest {
     }
 
     @Test
+    void the_roots_start_asks_for_no_tick_but_a_process_started_outside_a_slice_does() throws Exception {
+        var machine = boot("setTimeout(() => {}, 1e9);", "setTimeout(() => {}, 1e9);");
+        assertFalse(machine.handleEvent(null, null).isError());
+        // The root's slice follows its start at once. A tick asked for before the computer runs may be dropped, and
+        // the machine then believed one queued and asked for none again: a process started from outside never ran.
+        assertEquals(0, ticks.get(), "no tick for the root, which went idle in its slice");
+
+        var kernel = machine.kernel();
+        var pid = kernel.spawn(Kernel.ROOT, new Kernel.Spawn(List.of("child"), "/", false, null, false, null, null));
+        kernel.start(pid, Kernel.Exec.of("/child.js"));
+        assertEquals(1, ticks.get(), "a tick for the process started outside a slice");
+        assertFalse(machine.handleEvent(HostMachine.TICK_EVENT, null).isError());
+        until(() -> timerIds.get() >= 2, "the child to run");
+    }
+
+    @Test
     void a_failure_between_events_asks_for_a_tick_and_is_reported_after_close() throws Exception {
         var machine = boot("setTimeout(() => {}, 1e9);", "");
         assertFalse(machine.handleEvent(null, null).isError());
