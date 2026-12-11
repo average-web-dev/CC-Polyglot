@@ -29,6 +29,7 @@ import org.squiddev.cobalt.compiler.LoadState;
 import org.squiddev.cobalt.function.LibFunction;
 import org.squiddev.cobalt.function.LuaFunction;
 import org.squiddev.cobalt.interrupt.InterruptAction;
+import org.squiddev.cobalt.lib.Bit32Lib;
 import org.squiddev.cobalt.lib.CoreLibraries;
 
 import java.io.ByteArrayInputStream;
@@ -42,8 +43,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * The Lua binding of a process: its Cobalt {@link LuaState} (Lua 5.2 without {@code io}, {@code os}, {@code debug} or
- * host access), the runtime's environment ({@code runtime.lua}) and the natives ({@link LuaBridge}). The thread, loop,
+ * The Lua binding of a process: its Cobalt {@link LuaState} (Lua 5.2 with CC's libraries: Cobalt's {@code debug},
+ * which reaches nothing outside the state, and {@code bit32}; no {@code io}, {@code os} or host access), the runtime's
+ * environment ({@code runtime.lua}) and the natives ({@link LuaBridge}). The thread, loop,
  * parking, permit, signals and timers are the host's ({@link HostProcess}), as for JavaScript.
  * <p>
  * The script runs as a coroutine (the core of 20.4): when it yields ({@code os.pullEvent}, a blocking native call),
@@ -97,7 +99,9 @@ final class LuaGuest implements Guest {
             .build();
         var bridge = this.bridge = new LuaBridge(process);
         try {
-            CoreLibraries.standardGlobals(state);
+            // CC's libraries: debug (CraftOS's error reports, traceback) and bit32 are not among Cobalt's standard ones.
+            CoreLibraries.debugGlobals(state);
+            Bit32Lib.add(state);
             var host = new LuaTable();
             host.rawset("write", LibFunction.create((s, fd, text) -> {
                 write(fd.checkInteger(), LuaValues.text(text.checkLuaString()));
@@ -116,6 +120,13 @@ final class LuaGuest implements Guest {
             host.rawset("cancelTimer", LibFunction.create((s, id) -> {
                 process.timerCancel(id.checkInteger());
                 return Constants.NIL;
+            }));
+            // An event for this process only (os.queueEvent): queued after what is already waiting, as in CC.
+            host.rawset("queue", LibFunction.createV((s, args) -> {
+                var event = new LuaValue[args.count()];
+                for (var i = 0; i < event.length; i++) event[i] = args.arg(i + 1);
+                queue.add(ValueFactory.varargsOf(event));
+                return Constants.NONE;
             }));
             host.rawset("maxString", ValueFactory.valueOf(ResourceLimits.fromConfig().maxStringLength()));
             host.rawset("epoch", LibFunction.create(s -> ValueFactory.valueOf((double) System.currentTimeMillis())));

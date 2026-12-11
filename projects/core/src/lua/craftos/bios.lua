@@ -2,6 +2,11 @@
 --
 -- SPDX-License-Identifier: LicenseRef-CCPL
 
+-- CC: Polyglot (Phase 20.2): what /rom/craftos/boot.lua, the machine layer, hands over (the script of
+-- `craftos -s`, and how its outcome becomes the exit code); see "Run the shell" below.
+local craftos = _CRAFTOS
+_CRAFTOS = nil
+
 -- Load in expect from the module path.
 --
 -- Ideally we'd use require, but that is part of the shell, and so is not
@@ -728,8 +733,14 @@ if fs.exists(".settings") then
 end
 
 -- Run the shell
+-- CC: Polyglot: with `craftos -s`, the script instead of the shell (in the shell's environment, so it can use
+-- `shell` and `require`); whether it ran without an error becomes the exit code.
 local ok, err = pcall(parallel.waitForAny,
     function()
+        if craftos and craftos.script then
+            craftos.finished(os.run({ _CRAFTOS_SCRIPT = craftos.script }, "rom/programs/shell.lua"))
+            return
+        end
         local sShell
         if term.isColour() and settings.get("bios.use_multishell") then
             sShell = "rom/programs/advanced/multishell.lua"

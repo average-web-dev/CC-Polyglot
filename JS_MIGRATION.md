@@ -979,7 +979,20 @@ Decided (2026-12-11, recommendations taken):
   names are never `internal/…`). A lone `.lua` keeps `runtime.lua` until the CraftOS environment boots; switching it
   over is a commit of its own with the suite green.
 
-- [ ] A Lua BIOS.
+- [x] A Lua BIOS: CC's `bios.lua` runs over the machine layer `/rom/craftos/boot.lua` (Lua, MPL): `fs` with the
+  `rom/` remap and CC's error strings, a minimal `term` (CSI and blit sequences on stdout; relative from the bottom
+  row with `-s`), `os` over `internal/system`, `redstone` and a thin `peripheral`, stdin bytes as `key` / `char` /
+  `terminate` events, the bios as a coroutine. `bios.lua` and `programs/shell.lua` hand `-s` over (marked
+  `CC: Polyglot`). `os.queueEvent` (this process only) is in `runtime.lua` too.
+- [x] The program `craftos` (`/rom/bin/craftos`, man page): the shell in the alternate screen, `-s script args…`,
+  the exit code passed on. Tests `StdioCraftOSTest`.
+- [x] CC's libraries in every Lua guest: `bit32` and `debug`, whole, as CC: Tweaked had them (the old
+  `CobaltLuaMachine` called `CoreLibraries.debugGlobals`; CC's ROM uses `getregistry`, `getlocal`, `getupvalue`,
+  `getmetatable`). Handles keep their Java object on the Java side (`LuaBridge.handles`), not in a metatable
+  `debug.getmetatable` opens. `escape.globals` walks everything `debug` reaches (registry, metatables, upvalues,
+  locals, natives, handles) for userdata and class names; `watchdog.soft` spins under a hook that never returns.
+- [ ] CraftOS's `require` falls back to a native module (Q7 follow-up).
+- [ ] A lone `.lua` runs in CraftOS (Q7; a commit of its own, suite green).
 - [x] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
   all 220 files, unchanged so far, in `projects/core/src/lua/craftos/`.
 - [x] Licences: CCPL §5 allows shipping them, modified too, as long as they stay CCPL (`LICENSES/LicenseRef-CCPL.txt`).

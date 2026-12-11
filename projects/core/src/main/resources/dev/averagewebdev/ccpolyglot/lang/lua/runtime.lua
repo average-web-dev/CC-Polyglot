@@ -76,6 +76,11 @@ os = {
     getpid = function() return host.pid end,
     pullEventRaw = pullEventRaw,
     pullEvent = pullEventRaw,
+    --- Queue an event for this process (after those already waiting).
+    queueEvent = function(name, ...)
+        expect(1, name, "string", "queueEvent")
+        host.queue(name, ...)
+    end,
     startTimer = startTimer,
     cancelTimer = function(id)
         expect(1, id, "number", "cancelTimer")

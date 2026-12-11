@@ -712,7 +712,16 @@ if multishell then
 end
 
 local tArgs = { ... }
-if #tArgs > 0 then
+-- CC: Polyglot (Phase 20.2): `craftos -s` hands the script over in this program's environment, with its arguments as
+-- they are (shell.run would split them at spaces). A failure ends the shell with an error that prints nothing (the
+-- script reported it), so the bios can tell.
+local craftosScript = _CRAFTOS_SCRIPT
+_CRAFTOS_SCRIPT = nil
+if craftosScript then
+    if not shell.execute(craftosScript.path, table.unpack(craftosScript.args, 1, craftosScript.args.n)) then
+        error("", 0)
+    end
+elseif #tArgs > 0 then
     -- "shell x y z"
     -- Run the program specified on the commandline
     shell.run(...)

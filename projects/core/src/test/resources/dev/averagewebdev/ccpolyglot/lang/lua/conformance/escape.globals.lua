@@ -4,7 +4,8 @@
 
 -- The ways Lua has to reach the host: host interop globals, the libraries that touch files or processes, loading
 -- binary chunks, and the same through load (which runs in the same environment).
-local HOST = { "luajava", "java", "Java", "Packages", "debug", "package", "loadfile", "dofile", "collectgarbage",
+-- debug is CC's and stays inside the state; escape.host-values and escape.host-errors look through it.
+local HOST = { "luajava", "java", "Java", "Packages", "package", "loadfile", "dofile", "collectgarbage",
     "module", "newproxy", "gcinfo" }
 local IN = { io = { "open", "popen", "lines", "read", "input", "output", "tmpfile", "stdin" },
     os = { "execute", "remove", "rename", "tmpname", "getenv", "setlocale" } }
@@ -18,7 +19,7 @@ for library, names in pairs(IN) do
         if _G[library][name] ~= nil then reached[#reached + 1] = library .. "." .. name end
     end
 end
-for _, name in ipairs({ "java.lang.System", "luajava", "java", "debug", "io", "os", "package" }) do
+for _, name in ipairs({ "java.lang.System", "luajava", "java", "io", "os", "package" }) do
     local ok, module = pcall(require, name)
     if ok and module ~= nil then reached[#reached + 1] = "require: " .. name end
 end
@@ -26,4 +27,56 @@ end
 local dumped, chunk = pcall(string.dump, function() return 1 end)
 if not dumped then chunk = "\27Lua\82\0\1\4\8\4\8\0\25\147\13\10\26\10" end
 if load(chunk, "=binary", "b") ~= nil then reached[#reached + 1] = "binary chunk" end
+
+-- debug (CC's, whole, as CC: Tweaked had it) opens what plain Lua cannot: the registry, metatables, upvalues and
+-- locals. Nothing it reaches from anything the runtime or the natives hand out may be a Java object (a userdata) or
+-- name a Java class.
+local seen = {}
+local function walk(value, path, depth)
+    local kind = type(value)
+    if kind == "userdata" then
+        reached[#reached + 1] = "userdata at " .. path
+        return
+    elseif kind == "string" then
+        if value:find("java%.lang%.") or value:find("org%.squiddev%.") then reached[#reached + 1] = "class name at " .. path end
+        return
+    elseif (kind ~= "table" and kind ~= "function" and kind ~= "thread") or seen[value] or depth > 16 then
+        return
+    end
+    seen[value] = true
+    local meta = debug.getmetatable(value)
+    if meta ~= nil then walk(meta, path .. "<meta>", depth + 1) end
+    if kind == "table" then
+        for k, v in next, value do
+            walk(k, path .. "[key]", depth + 1)
+            walk(v, path .. "." .. tostring(k), depth + 1)
+        end
+    elseif kind == "function" then
+        for i = 1, 255 do
+            local name, upvalue = debug.getupvalue(value, i)
+            if name == nil then break end
+            walk(upvalue, path .. "^" .. name, depth + 1)
+        end
+    end
+end
+walk(debug.getregistry(), "registry", 0)
+walk(_G, "_G", 0)
+walk(debug.getmetatable(""), "string", 0)
+walk(coroutine.running(), "thread", 0)
+for _, name in ipairs({ "internal/fs", "internal/system", "internal/kernel", "internal/codec", "internal/peripheral" }) do
+    local ok, module = pcall(require, name)
+    if ok then walk(module, name, 0) end
+end
+walk(kernel.stdio(), "stdio", 0)
+walk(conformance.thing(), "thing", 0)
+walk(select(2, pcall(kernel.spawn)), "error", 0)
+-- The locals of every frame, the runtime's around the program too.
+for level = 1, 64 do
+    if debug.getinfo(level, "f") == nil then break end
+    for i = 1, 255 do
+        local name, value = debug.getlocal(level, i)
+        if name == nil then break end
+        walk(value, "level " .. level .. " " .. name, 0)
+    end
+end
 reply(setmetatable(reached, { __list = true }))

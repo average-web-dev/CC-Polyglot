@@ -28,7 +28,6 @@ import org.squiddev.cobalt.LuaState;
 import org.squiddev.cobalt.LuaString;
 import org.squiddev.cobalt.LuaThread;
 import org.squiddev.cobalt.LuaTable;
-import org.squiddev.cobalt.LuaUserdata;
 import org.squiddev.cobalt.LuaValue;
 import org.squiddev.cobalt.ValueFactory;
 import org.squiddev.cobalt.UnwindThrowable;
@@ -38,12 +37,14 @@ import org.squiddev.cobalt.function.LibFunction;
 import org.squiddev.cobalt.function.ResumableVarArgFunction;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * The natives of a Lua process: an {@link dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI} as a table of
@@ -62,7 +63,6 @@ import java.util.Set;
 final class LuaBridge {
     /** The language whose names {@code @ScriptFunction(names = …)} may override. */
     static final String LANGUAGE = "lua";
-    private static final String HANDLE_KEY = "__handle";
     /** The event that resumes a coroutine waiting for a native operation: {@code id, ok, results… | error}. */
     static final String SETTLE_EVENT = "cc:settle";
     /** Where an error object keeps its text (in its hidden metatable), for messages made in Java. */
@@ -71,6 +71,13 @@ final class LuaBridge {
     private final HostProcess process;
     private final LuaValues values;
     private final Map<String, LuaTable> modules = new HashMap<>();
+
+    /**
+     * The Java object behind each handle table, kept on the Java side only: nothing in Lua leads to it, not even
+     * {@code debug.getmetatable} (which ignores {@code __metatable}). Tables compare by identity; a table no script
+     * holds any more drops its entry.
+     */
+    private final Map<LuaTable, Object> handles = Collections.synchronizedMap(new WeakHashMap<>());
 
     LuaBridge(HostProcess process) {
         this.process = process;
@@ -122,18 +129,12 @@ final class LuaBridge {
                 table.rawset(property.getKey(), toLua(property.getValue()));
             }
         }
-        var meta = new LuaTable();
-        meta.rawset(HANDLE_KEY, new LuaUserdata(java));
-        // getmetatable answers this instead of the table, so scripts cannot reach the Java object.
-        meta.rawset("__metatable", ValueFactory.valueOf(false));
-        table.setMetatable(null, meta);
+        handles.put(table, java);
         return table;
     }
 
-    private static @Nullable Object handleTarget(LuaTable table) {
-        var meta = table.getMetatable(null);
-        if (meta == null) return null;
-        return meta.rawget(HANDLE_KEY) instanceof LuaUserdata userdata ? userdata.userdata() : null;
+    private @Nullable Object handleTarget(LuaTable table) {
+        return handles.get(table);
     }
 
     /** A script method; {@code cloned} / {@code bytes}: the positions of its {@code @Cloned} and bytes parameters. */
