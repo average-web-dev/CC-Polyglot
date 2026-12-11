@@ -221,3 +221,30 @@ positional arguments, and the tokens it read.
 
 Describes a program's command line (see Command lines) and gives the command, which parses arguments, prints the help
 and reports usage errors. A program exports it as `command`.
+
+## InspectOptions {#InspectOptions}
+
+How `inspect` shows a value.
+
+- `showHidden` (boolean, optional): include properties that are not enumerable; off if not given.
+- `depth` (number, or nothing, optional): how many levels deep to show; 2 if not given, nothing or infinity for all.
+- `colors` (boolean, optional): colour the output with terminal colour codes; off if not given (the console turns it
+  on for a terminal with colours).
+- `customInspect` (boolean, optional): let a value show itself through its custom inspect function; on if not given.
+- `showProxy` (boolean, optional): show a proxy as a proxy, with its target and handler; off if not given.
+- `maxArrayLength` (number, or nothing, optional): the most elements of a list, set or map shown; 100 if not given.
+- `maxStringLength` (number, or nothing, optional): the most characters of a string shown; 10 000 if not given.
+- `breakLength` (number, optional): the line length at which entries are split over several lines; 80 if not given.
+- `compact` (boolean or number, optional): a number (3 if not given) puts that many inner levels on one line; true
+  uses as few lines as possible, false a line per entry.
+- `sorted` (boolean or function, optional): sort the keys of objects, sets and maps, by a given comparison or by
+  default order.
+- `getters` (boolean, optional): show the values of getters instead of `[Getter]`.
+
+## ParsedResults {#ParsedResults}
+
+What `parseArgs` gives.
+
+- `values` (object): the options, by name.
+- `positionals` (list of strings): the arguments that are no options.
+- `tokens` (list, optional): every argument as a token, in order; only when asked for.

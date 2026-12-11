@@ -157,3 +157,29 @@ meanwhile; the promise form lets it go on.
 ## yield {#yield}
 
 Lets other waiting work of the computer run and goes on at the next tick.
+
+## ProcessInfo {#ProcessInfo}
+
+A running program, as `processes` reports it at the time of the call.
+
+- `pid` (number): its process id; 0 is the root process (the firmware and the system).
+- `ppid` (number): the process id of the program that started it; 0 for the system.
+- `pgid` (number): its process group, the programs that are signalled together: a shell runs each command in one, and
+  Ctrl+C reaches the group in the foreground.
+- `sid` (number): its session: a shell's, a service's, or that of a program on another terminal.
+- `argv` (list of strings): its argument list as the program sees it: the runner and the program's path first, then
+  its arguments.
+- `cwd` (string): its working directory.
+- `tty` (number, or nothing): the id of its controlling terminal; nothing for a service, a detached program or the
+  system.
+- `state` (string): `running`, or `stopped` after `SIGSTOP` or `SIGTSTP` (Ctrl+Z) until `SIGCONT`.
+- `service` (string, optional): the service it runs as, if it is one.
+- `startTime` (number): when it started, in milliseconds since the epoch.
+
+## EngineInfo {#EngineInfo}
+
+The script engines of a computer, as `getEngine` reports them.
+
+- `running` (string): the engine the computer runs on now: `graaljs`.
+- `selected` (string, or nothing): the engine chosen for its next boots; nothing for the server's default.
+- `serverDefault` (string): the server's default engine: `graaljs`.

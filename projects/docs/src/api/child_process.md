@@ -43,3 +43,48 @@ there is no such program. An extension of the computer.
 A program started with `spawn`: its pid, its terminal, the pipes to its input and from its output and error output
 (where they are pipes), its exit code or the signal that ended it once it ended, and a way to send it a signal. It
 emits `exit` and then `close`, with the exit code and the signal, when the program ends.
+
+## SpawnOptions {#SpawnOptions}
+
+How a child program is started.
+
+- `cwd` (string, optional): the child's working directory; the parent's if not given.
+- `stdio` (string, terminal or list, optional): where the child's standard streams go: `pipe` (to the parent),
+  `inherit` (the parent's), `ignore`, a terminal, or a list with one of these per stream; `pipe` for `spawn`, `exec`
+  and `execSync`, `inherit` for `spawnSync` if not given.
+- `detached` (boolean, optional): run the child in a session of its own, without a controlling terminal, so the
+  parent's terminal sends it no signals.
+- `env` (object of strings, optional): environment variables for the child (and its children), over the parent's.
+
+## SpawnSyncOptions {#SpawnSyncOptions}
+
+How a child program is started and waited for.
+
+- `input` (string or bytes, optional): what the child reads on a piped standard input; the input ends after it.
+- `maxBuffer` (number, optional): the most characters collected from a piped standard output or error; 1 MiB if not
+  given. Beyond it the child is ended with `SIGTERM` and the call fails with `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`.
+- `cwd` (string, optional): the child's working directory; the parent's if not given.
+- `stdio` (string, terminal or list, optional): where the child's standard streams go: `pipe` (to the parent),
+  `inherit` (the parent's), `ignore`, a terminal, or a list with one of these per stream; `pipe` for `spawn`, `exec`
+  and `execSync`, `inherit` for `spawnSync` if not given.
+- `detached` (boolean, optional): run the child in a session of its own, without a controlling terminal, so the
+  parent's terminal sends it no signals.
+- `env` (object of strings, optional): environment variables for the child (and its children), over the parent's.
+
+## SpawnSyncResult {#SpawnSyncResult}
+
+How a child program that was waited for ended.
+
+- `pid` (number): the child's process id.
+- `status` (number, or nothing): its exit code; nothing if it could not be started or a signal ended it.
+- `signal` (string, or nothing): the signal that ended it, such as `SIGTERM`; nothing if it exited.
+- `stdout` (string): what it wrote to a piped standard output; empty otherwise.
+- `stderr` (string): what it wrote to a piped standard error; empty otherwise.
+- `error` (error, optional): why it could not be started, such as `ENOENT` for a program that does not exist.
+
+## RunOptions {#RunOptions}
+
+Where `run` runs a program.
+
+- `tty` (terminal, optional): the terminal to run it on; the caller's streams if not given.
+- `cwd` (string, optional): its working directory; the caller's if not given.

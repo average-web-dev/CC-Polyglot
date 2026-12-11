@@ -9,12 +9,13 @@
 //     [<programs.json from extract-programs.mjs>]
 //
 // Errors: a public module without a page, a member of any language without a section, a section or fragment for a
-// member no language has, a man page without a program or builtin. A section still marked `<!-- seed -->` is counted as a warning.
+// member no language has, a man page without a program or builtin, a shape's section that misses one of its fields or
+// lists a field the shape does not have. A section still marked `<!-- seed -->` is counted as a warning.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { INTRO_ID, memberSections, moduleFile } from './api-pages.mjs';
+import { INTRO_ID, REFERENCE_SHAPES, listedFields, memberSections, moduleFile } from './api-pages.mjs';
 
 const [modelDir, apiDir, langDir, programsFile] = process.argv.slice(2).map((p) => path.resolve(p));
 
@@ -35,12 +36,21 @@ function frontmatter(text) {
 
 // module → member id → the languages that have it (members only inherited from another class are not their own).
 const members = new Map();
+// `module.id` of a data shape → its fields (of every language).
+const shapeFields = new Map();
 for (const file of fs.readdirSync(modelDir).filter((f) => f.endsWith('.json'))) {
     const model = JSON.parse(fs.readFileSync(path.join(modelDir, file), 'utf8'));
     for (const [module, { members: own }] of Object.entries(model.modules)) {
         if (!members.has(module)) members.set(module, new Map());
         for (const [id, member] of Object.entries(own)) {
             if (member.forms.every((form) => form.inherited !== undefined)) continue;
+            const shape = member.forms.find((form) => form.kind === 'shape');
+            if (shape !== undefined) {
+                if (REFERENCE_SHAPES[id] !== undefined) continue;
+                const fields = shapeFields.get(`${module}.${id}`) ?? new Set();
+                for (const field of shape.fields) fields.add(field.name);
+                shapeFields.set(`${module}.${id}`, fields);
+            }
             const languages = members.get(module).get(id) ?? [];
             members.get(module).set(id, [...languages, model.language]);
         }
@@ -74,6 +84,19 @@ for (const page of markdown(apiDir)) {
             errors.push(`${where(file, section.line)}: no language has a member \`${section.id}\` in \`${module}\`.`);
         }
         described.get(module).add(section.id);
+        const fields = shapeFields.get(`${module}.${section.id}`);
+        if (fields === undefined) continue;
+        const listed = listedFields(text, section);
+        for (const field of listed) {
+            if (!fields.has(field.name)) {
+                errors.push(`${where(file, field.line)}: the shape \`${module}.${section.id}\` has no field \`${field.name}\`.`);
+            }
+        }
+        for (const field of fields) {
+            if (!listed.some((entry) => entry.name === field)) {
+                errors.push(`${where(file, section.line)}: the field \`${field}\` of \`${module}.${section.id}\` is not in its field list.`);
+            }
+        }
     }
 }
 

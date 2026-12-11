@@ -56,3 +56,18 @@ Draws the box with two corners, filled.
 ## drawImage {#drawImage}
 
 Draws a pixel or text image from a top left cell; transparent pixels keep what is there.
+
+## TextImageRow {#TextImageRow}
+
+A row of a text image: three strings of the same length, one character per cell.
+
+- `text` (string): the characters.
+- `textColor` (string): the colour of each character, as a colour digit.
+- `backgroundColor` (string): the background of each character, as a colour digit.
+
+## CursorPosition {#CursorPosition}
+
+A cursor position.
+
+- `x` (number): the column, counted from 0.
+- `y` (number): the row, counted from 0.

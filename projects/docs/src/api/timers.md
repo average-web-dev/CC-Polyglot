@@ -61,3 +61,11 @@ The promise flavour of the module, also available as `timers/promises`.
 
 Two waits of the promise flavour: one for a delay in milliseconds, one until the program is next idle (the same as
 the promise flavour's `setImmediate`).
+
+## TimerOptions {#TimerOptions}
+
+How the waits of the promise flavour wait.
+
+- `ref` (boolean, optional): whether the timer keeps the program running; on if not given.
+- `signal` (abort signal, optional): cancels the wait; it then fails with an abort error (code `ABORT_ERR`) whose cause
+  is the signal's reason.

@@ -54,3 +54,28 @@ The width of a character cell in pixels: 6.
 ## CHAR_HEIGHT {#CHAR_HEIGHT}
 
 The height of a character cell in pixels: 9.
+
+## CanvasOptions {#CanvasOptions}
+
+Where a new canvas draws and listens.
+
+- `output` (TTY output stream, optional): the display to draw on; the program's standard output if not given.
+- `input` (TTY input stream, optional): where the display's mouse reports arrive, for mouse listeners; the program's
+  standard input if not given.
+- `background` (colour, optional): the colour of a cleared canvas; black if not given.
+
+## ShapeOptions {#ShapeOptions}
+
+How a rectangle, circle or other shape is drawn.
+
+- `fill` (boolean, optional): fill the shape instead of drawing its outline.
+- `thickness` (number, optional): the width of lines and outlines in pixels; 1 if not given.
+
+## ImageOptions {#ImageOptions}
+
+How an image is drawn onto the canvas.
+
+- `width` (number, optional): the width of an image given as one flat list of colours, row after row; not needed for
+  an image given as rows.
+- `dither` (boolean, optional): spread the error of colours the palette lacks onto the neighbouring pixels
+  (Floyd–Steinberg), instead of taking the nearest colour for each pixel.

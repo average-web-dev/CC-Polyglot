@@ -102,3 +102,16 @@ Prints the label and the time of a running timer, followed by the values given, 
 
 Prints a list or an object, a map or a set, as a table drawn with characters: a row per entry, a column per property
 of the entries (or only the properties asked for). A value that is neither is printed as `log` prints it.
+
+## ConsoleOptions {#ConsoleOptions}
+
+Where a new console writes and how.
+
+- `stdout` (writable stream): where logs go.
+- `stderr` (writable stream, optional): where warnings and errors go; `stdout` if not given.
+- `ignoreErrors` (boolean, optional): ignore errors of the streams when writing; on if not given.
+- `inspectOptions` (inspect options, optional): how values are shown (see `util.inspect`); by default lines break at
+  the stream's width.
+- `colorMode` (boolean or `auto`, optional): whether values are shown in colour: `auto` (the default) on a terminal
+  that has colours, or always or never. A colour setting in `inspectOptions` wins.
+- `groupIndentation` (number, optional): the spaces added for each open group; 2 if not given.

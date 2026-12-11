@@ -71,3 +71,66 @@ and releases, the shifted key, every key as an escape code.
 
 Whether one of the program's standard streams (0: input, 1: output, 2: error output) is a terminal rather than a pipe
 or a file.
+
+## TtyMouseInput {#TtyMouseInput}
+
+A mouse report, from `decodeInput`, a terminal's input reading and the input's mouse event. Reports are only sent after
+the program turned them on (`CSI.mouse`); they are in cells, or in pixels when it asked for pixels.
+
+- `type` (string): always `mouse`.
+- `action` (string): what happened: `press`, `release`, `drag`, `scroll`, or `move` (no button held; only when moves
+  were asked for).
+- `button` (string, optional): the button pressed, released or dragged with: `left`, `middle` or `right`; none for a
+  scroll, a move and a release the terminal does not name.
+- `direction` (number): for a scroll, -1 up and 1 down; otherwise 0.
+- `x` (number): the column, counted from 0; with `pixels`, the pixel column (6 pixels per cell).
+- `y` (number): the row, counted from 0; with `pixels`, the pixel row (9 pixels per cell).
+- `pixels` (boolean): whether `x` and `y` are pixels.
+- `ctrlKey` (boolean): whether Ctrl was held.
+- `shiftKey` (boolean): whether Shift was held.
+- `altKey` (boolean): whether Alt was held.
+- `metaKey` (boolean): never reported by terminals; always false.
+- `sequence` (string): the characters of the report.
+
+## TtyKeyInput {#TtyKeyInput}
+
+A key, from `decodeInput`, a terminal's key and input reading and the input's key events, like a browser's keyboard
+event.
+
+- `type` (string): `keydown` or `keyup`.
+- `key` (string): what the key types (`a`, `A`, `ä`), or its name (`Enter`, `ArrowUp`, `Shift`, `F1`, …).
+- `code` (string): the physical key, as in a browser; compare it with the constants of `Key`. With Ctrl or Alt held it
+  is the key of the keyboard layout, so a shortcut follows the key's label (Ctrl+Z is the Z key on a German keyboard
+  too).
+- `repeat` (boolean): whether the key is held and repeats.
+- `ctrlKey` (boolean): whether Ctrl was held.
+- `shiftKey` (boolean): whether Shift was held.
+- `altKey` (boolean): whether Alt was held.
+- `metaKey` (boolean): whether the Super key (Windows, Command) was held.
+- `sequence` (string): the characters the terminal sent for the key.
+
+## TtyPasteInput {#TtyPasteInput}
+
+Pasted text, from `decodeInput`, a terminal's input reading and the input's paste event. It only arrives as a paste
+after the program turned bracketed paste on (`CSI.bracketedPaste`), so it can be told apart from typing; otherwise a
+paste arrives as typed text.
+
+- `type` (string): always `paste`.
+- `text` (string): the pasted text, with carriage returns as line ends.
+- `sequence` (string): the characters of the bracketed paste.
+
+## TtyReadStreamOptions {#TtyReadStreamOptions}
+
+How a new terminal input stream decides who gets its input; the system's job control uses these.
+
+- `owner` (function, optional): gives the process id of the program that adds listeners now; removing all listeners
+  only removes that program's.
+- `onFlowing` (function, optional): called with true when the stream starts flowing, false when it stops.
+- `accept` (function, optional): given a process id, says whether input may reach that program's listeners now (only
+  the terminal's foreground process group, for job control).
+
+## TtyDecodeOptions {#TtyDecodeOptions}
+
+How `decodeInput` reads mouse reports.
+
+- `mousePixels` (boolean, optional): the terminal reports the mouse in pixels.

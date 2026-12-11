@@ -65,3 +65,19 @@ position is outside the world or not loaded.
 
 The details of every entity a [target selector](https://minecraft.wiki/w/Target_selectors) such as `@p` or `@a`
 matches. Fails when the selector cannot be read.
+
+## CommandOutput {#CommandOutput}
+
+What a command that succeeded printed.
+
+- `stdout` (string): its output.
+- `stderr` (string): its error output.
+- `affected` (number): how many objects it affected; what counts depends on the command.
+
+## BlockPosition {#BlockPosition}
+
+A block's position in the world.
+
+- `x` (number): the position from west to east.
+- `y` (number): the height.
+- `z` (number): the position from north to south.

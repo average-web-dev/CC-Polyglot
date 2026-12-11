@@ -148,3 +148,26 @@ Like `on`, but only for the next change.
 ## off {#off}
 
 Stops calling a function that `on` or `once` added.
+
+## ConfigChange {#ConfigChange}
+
+A change of a configuration value, as the change event reports it.
+
+- `name` (string): the configuration, such as `gps`.
+- `key` (string): the key within it, such as `timeout`.
+- `path` (string): both together, `<name>.<key>`.
+- `value` (any): the value that applies now: the default after the value was removed.
+- `oldValue` (any): the value that applied before.
+
+## ConfigEntry {#ConfigEntry}
+
+A key of a configuration, as `list` reports it.
+
+- `path` (string): `<name>.<key>`.
+- `name` (string): the configuration.
+- `key` (string): the key within it.
+- `type` (string): the type of its values: `string`, `number`, `boolean`, `array`, `object` or `any`.
+- `value` (any): the value that applies: the stored one, else the default.
+- `default` (any): the default.
+- `isSet` (boolean): whether a value is stored; if not, the default applies.
+- `description` (string): what the key is for.

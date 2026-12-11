@@ -31,3 +31,14 @@ Takes the back upgrade off, into the player's inventory. False when there was no
 ## getFacing {#getFacing}
 
 Which way the pocket computer faces: the way its holder looks, as a direction and as yaw and pitch.
+
+## PocketFacing {#PocketFacing}
+
+Which way a pocket computer faces: the way its holder (or the reader of the lectern it lies on) looks.
+
+- `x` (number): the direction along west to east: -1, 0 or 1.
+- `y` (number): always 0.
+- `z` (number): the direction along north to south: -1, 0 or 1. Together with `x` one of the four directions, as a
+  turtle's facing (north is `z` = -1).
+- `yaw` (number): the exact horizontal angle in degrees: 0 south, 90 west, -90 east, -180 north.
+- `pitch` (number): the exact vertical angle in degrees: -90 straight up, 90 straight down.

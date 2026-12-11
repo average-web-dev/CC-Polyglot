@@ -89,3 +89,18 @@ The names of the functions a device has.
 
 Calls a function of a device with arguments and gives its result. Errors about the arguments name the device's
 function and its own arguments.
+
+## DeviceInfo {#DeviceInfo}
+
+A device, as `list` and `get` report it at the time of the call.
+
+- `id` (string): its id, `<type>_<n>`, the same on every computer.
+- `uuid` (string): its UUID, kept with the device next to its id (as a file system's UUID on Linux).
+- `types` (list of strings): its types: the main type first, then any others.
+- `path` (string, optional): its device file, such as `/dev/monitor0`, once the system named it.
+
+## IPeripheral {#IPeripheral}
+
+What every wrapped device has.
+
+- `type` (string): the device's main type.

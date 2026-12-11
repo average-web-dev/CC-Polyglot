@@ -49,3 +49,10 @@ How much ink is left.
 ## getPaperLevel {#getPaperLevel}
 
 How much paper is left.
+
+## PageSize {#PageSize}
+
+The size of a page.
+
+- `width` (number): its width in characters.
+- `height` (number): its height in lines.

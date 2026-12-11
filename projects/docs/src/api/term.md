@@ -35,3 +35,10 @@ What a mouse event reports; the same as `tty`'s.
 ## MouseButton {#MouseButton}
 
 The mouse buttons; the same as `tty`'s.
+
+## TermSize {#TermSize}
+
+The size of a terminal.
+
+- `width` (number): its width in characters.
+- `height` (number): its height in lines.

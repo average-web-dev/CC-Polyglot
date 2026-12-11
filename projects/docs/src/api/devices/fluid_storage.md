@@ -39,3 +39,29 @@ Moves fluid from this storage to another fluid storage of the computer, named by
 ## pullFluid {#pullFluid}
 
 Moves fluid from another fluid storage of the computer, named by its id, into this one: at most a limit, of one fluid or any. Gives the amount moved.
+
+## FluidBasicDetail {#FluidBasicDetail}
+
+A fluid in a storage, as `tanks` reports it.
+
+- `name` (string): the fluid's id, such as `minecraft:water`.
+- `amount` (number): how much there is, in millibuckets.
+
+## TankInfo {#TankInfo}
+
+A tank of a fluid storage, as `getTanks` reports it.
+
+- `name` (string, or nothing): the id of the fluid in it; nothing for an empty tank.
+- `amount` (number): how much fluid it holds, in millibuckets.
+- `capacity` (number): how much it can hold, in millibuckets.
+
+## FluidLimits {#FluidLimits}
+
+What a fluid storage allows now for one fluid.
+
+- `fluid` (string, or nothing): the fluid these limits are for; nothing when the storage holds no fluid and none was
+  asked for (then nothing can move).
+- `canInsert` (boolean): whether fluid may go in at all.
+- `canExtract` (boolean): whether fluid may be taken out at all.
+- `maxInsert` (number): how much of the fluid one move would put in now, in millibuckets.
+- `maxExtract` (number): how much of the fluid one move would take out now, in millibuckets.

@@ -325,3 +325,98 @@ The code the connection closed with (1000 is a normal close, 1006 one without a 
 ## CloseEvent.reason {#CloseEvent.reason}
 
 The reason the other side gave, or empty.
+
+## AddEventListenerOptions {#AddEventListenerOptions}
+
+How `addEventListener` adds a listener.
+
+- `capture` (boolean, optional): accepted for compatibility; events here have no capture phase.
+- `once` (boolean, optional): remove the listener after its first call.
+- `passive` (boolean, optional): accepted for compatibility.
+- `signal` (abort signal, optional): remove the listener when the signal aborts.
+
+## TextDecoderOptions {#TextDecoderOptions}
+
+How a `TextDecoder` decodes.
+
+- `fatal` (boolean, optional): fail with `ERR_ENCODING_INVALID_ENCODED_DATA` on invalid data instead of putting the
+  replacement character (U+FFFD) in its place.
+- `ignoreBOM` (boolean, optional): keep a leading byte order mark instead of dropping it.
+
+## TextDecodeOptions {#TextDecodeOptions}
+
+How one call of `decode` treats its bytes.
+
+- `stream` (boolean, optional): more bytes follow, so an incomplete character at the end is kept for the next call.
+
+## EventInit {#EventInit}
+
+How a new `Event` is made.
+
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
+
+## CustomEventInit {#CustomEventInit}
+
+How a new `CustomEvent` is made.
+
+- `detail` (any, optional): the data the event carries.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
+
+## StructuredSerializeOptions {#StructuredSerializeOptions}
+
+How `structuredClone` copies.
+
+- `transfer` (list of buffers, optional): buffers to move into the copy instead of copying them; the originals are
+  detached and empty afterwards.
+
+## RequestInit {#RequestInit}
+
+How `fetch` (or a new `Request`) asks.
+
+- `method` (string, optional): the HTTP method; `GET` if not given.
+- `headers` (headers, optional): the request's headers, as `Headers` or an object or list of name and value.
+- `body` (body, optional): what is sent: text, binary data, `URLSearchParams` or nothing.
+- `redirect` (string, optional): what a redirect does: `follow` (the default) follows it, `manual` gives the
+  redirecting response, `error` fails.
+- `signal` (abort signal, optional): aborts the request; it then fails with the signal's reason.
+
+## ResponseInit {#ResponseInit}
+
+How a new `Response` is made.
+
+- `status` (number, optional): the status code; 200 if not given.
+- `statusText` (string, optional): the status message.
+- `headers` (headers, optional): the response's headers.
+
+## MessageEventInit {#MessageEventInit}
+
+How a new `MessageEvent` is made.
+
+- `data` (any, optional): the message.
+- `origin` (string, optional): where the message came from.
+- `lastEventId` (string, optional): the id of the last event, for event streams.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
+
+## CloseEventInit {#CloseEventInit}
+
+How a new `CloseEvent` is made.
+
+- `wasClean` (boolean, optional): whether the connection was closed cleanly.
+- `code` (number, optional): the close code.
+- `reason` (string, optional): the reason given for closing.
+- `bubbles` (boolean, optional): kept on the event; events here have no tree to bubble through.
+- `cancelable` (boolean, optional): whether a listener can cancel the event's default action.
+- `composed` (boolean, optional): kept on the event, for compatibility.
+
+## WebSocketInit {#WebSocketInit}
+
+How a new `WebSocket` connects, when it is given more than a list of subprotocols (as Node's `WebSocket` allows).
+
+- `protocols` (string or list of strings, optional): the subprotocols to offer.
+- `headers` (object of strings, optional): extra headers of the handshake request.

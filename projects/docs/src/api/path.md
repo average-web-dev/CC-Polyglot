@@ -77,3 +77,13 @@ extension).
 ## toNamespacedPath {#toNamespacedPath}
 
 The path unchanged: namespaced paths exist only on Windows.
+
+## PathParts {#PathParts}
+
+The parts of a path, as `parse` gives them and `format` takes them.
+
+- `root` (string): `/` for an absolute path, empty otherwise.
+- `dir` (string): the directory the last segment is in.
+- `base` (string): the last segment: `name` and `ext` together.
+- `ext` (string): the extension of the last segment, with its dot; empty when there is none.
+- `name` (string): the last segment without its extension.

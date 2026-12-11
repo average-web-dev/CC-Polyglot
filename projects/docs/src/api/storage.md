@@ -64,3 +64,25 @@ added and the newest ones read.
 
 Runs a function while holding the lock of a value (named as for `open`; a journal by its path) and gives its result.
 A process that holds the lock may take it again, so the function may update the value.
+
+## StoreOptions {#StoreOptions}
+
+How a stored value is written.
+
+- `indent` (number, optional): indent the JSON by this many spaces, for a file people read or edit by hand; 0 (the
+  default) writes it on one line.
+
+## JournalOptions {#JournalOptions}
+
+How a journal keeps its entries.
+
+- `limit` (number, optional): keep only the newest this many entries: reading gives at most that many, and once the
+  file holds a quarter more, an append cuts it back (at once, as a whole). No limit if not given.
+- `json` (boolean, optional): the entries are JSON values, one per line, instead of lines of text.
+
+## LockOptions {#LockOptions}
+
+How long taking a lock waits.
+
+- `timeout` (number, optional): how long to wait for the lock, in milliseconds, before failing with
+  `ERR_STORAGE_LOCKED`; 10 000 if not given, 0 tries once.

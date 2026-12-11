@@ -46,3 +46,26 @@ Clears a terminal stream from the cursor to the end of the screen.
 
 The promise flavour of the module, also available as `readline/promises`: its interfaces' `question` gives a promise of
 the answer.
+
+## InterfaceOptions {#InterfaceOptions}
+
+How a new interface reads lines.
+
+- `input` (readable stream): where the lines come from.
+- `output` (writable stream, optional): where the prompt and the echo go; none if not given.
+- `completer` (function, optional): suggests completions for the text before the cursor when Tab is pressed.
+- `terminal` (boolean, optional): edit lines as on a terminal (keys, raw mode); on when the output is a terminal.
+- `history` (list of strings, optional): the history to start with, newest first.
+- `historySize` (number, optional): the most lines kept in the history; 30 if not given, 0 turns it off.
+- `removeHistoryDuplicates` (boolean, optional): keep a repeated line only once in the history.
+- `prompt` (string, optional): the prompt; `> ` if not given.
+- `crlfDelay` (number, optional): how long, in milliseconds, a line feed after a carriage return still belongs to the
+  same line end.
+- `tabSize` (number, optional): the width of a tab in columns; 8 if not given.
+
+## CursorPos {#CursorPos}
+
+Where the cursor is in the text being edited, counted from the start of the prompt.
+
+- `rows` (number): the row, counted from 0.
+- `cols` (number): the column, counted from 0.

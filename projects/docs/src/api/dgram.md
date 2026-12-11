@@ -84,3 +84,23 @@ Lets the program end although the socket is bound.
 ## Socket.hasRef {#Socket.hasRef}
 
 Whether the socket keeps the program alive.
+
+## SocketOptions {#SocketOptions}
+
+How a new socket works.
+
+- `type` (string, optional): accepted and ignored; `udp4` by convention.
+- `reuseAddr` (boolean, optional): let several sockets of this computer bind the same port; each gets the datagrams.
+- `signal` (abort signal, optional): closes the socket when it aborts.
+
+## RemoteInfo {#RemoteInfo}
+
+Where a received datagram came from.
+
+- `address` (string): the sender's computer id, as a string.
+- `family` (string): always `computer`.
+- `port` (number): the port it was sent from.
+- `size` (number): the size of the message: the length of a string or of binary data, else of its JSON.
+- `distance` (number, or nothing): the distance in blocks between the sending and the receiving modem; nothing from
+  another dimension, through a wired modem or from this computer.
+- `broadcast` (boolean): whether it was sent to every computer.

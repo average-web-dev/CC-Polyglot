@@ -55,3 +55,22 @@ a timeout in seconds; without one it waits for ever.
 
 Asks who hosts a protocol: under a name, the first computer that answers (or nothing), without a name, every computer
 that hosts it.
+
+## Message {#Message}
+
+A received message.
+
+- `sender` (number): the sender's computer id.
+- `message` (any): what was sent.
+- `protocol` (string, optional): the protocol it was sent with; none if it was sent without one.
+- `distance` (number, or nothing): the distance in blocks between the modems; nothing from another dimension or from
+  this computer.
+
+## ReceiveOptions {#ReceiveOptions}
+
+Which message `receive` waits for, and how long.
+
+- `protocol` (string, optional): only messages sent with this protocol.
+- `from` (number, optional): only messages from this computer.
+- `timeout` (number, optional): how long to wait, in seconds; then the result is nothing. Without it, wait until a
+  message arrives.

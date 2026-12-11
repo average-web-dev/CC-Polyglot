@@ -27,3 +27,18 @@ The ids of a hostname, as `lookup` finds them.
 ## promises {#promises}
 
 The promise flavour, `dns/promises`.
+
+## LookupOptions {#LookupOptions}
+
+How `lookup` asks.
+
+- `all` (boolean, optional): give every answer, as a list, waiting for the whole timeout, instead of the first.
+- `timeout` (number, optional): how long to wait for the network, in seconds; the `net.timeout` setting (1) if not
+  given.
+
+## LookupAddress {#LookupAddress}
+
+An answer of `lookup`.
+
+- `address` (string): the computer's id, as a string.
+- `family` (number): always 0, as there are no address families.

@@ -67,3 +67,35 @@ plays one sound at a time; music discs are refused.
 ## stop {#stop}
 
 Stops everything the speakers play, also what an `Audio` streams (which then goes silent).
+
+## AudioInit {#AudioInit}
+
+How a new audio player plays.
+
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
+
+## PlayNoteOptions {#PlayNoteOptions}
+
+How a note is played.
+
+- `pitch` (number, optional): the pitch in semitones, from 0 to 24 (0, 12 and 24 are F♯); 12 if not given.
+- `volume` (number, optional): from 0 to 3; 1 if not given.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
+
+## PlaySoundOptions {#PlaySoundOptions}
+
+How a sound is played.
+
+- `volume` (number, optional): from 0 to 3; 1 if not given.
+- `pitch` (number, optional): the speed the sound is played at, from 0.5 to 2; 1 if not given.
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
+
+## AudioTargetOptions {#AudioTargetOptions}
+
+The speakers an operation goes to.
+
+- `speakers` (string or list of strings, optional): the speakers that play, by id, device path or side; every speaker of
+  the computer if not given.
