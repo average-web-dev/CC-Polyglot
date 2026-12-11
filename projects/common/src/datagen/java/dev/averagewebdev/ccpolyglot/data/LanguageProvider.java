@@ -81,6 +81,10 @@ public final class LanguageProvider implements DataProvider {
         add(ModRegistry.Items.TANK.get(), "Fluid Tank");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB)");
         add(ModRegistry.Items.TANK.get().getDescriptionId() + ".contents", "%s: %s / %s mB");
+        add(ModRegistry.Items.MULTI_TANK.get(), "Multi-Tank");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".empty", "Empty (holds %s mB of up to %s fluids)");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".fluid", "%s: %s mB");
+        add(ModRegistry.Items.MULTI_TANK.get().getDescriptionId() + ".total", "%s / %s mB");
         add(TurtleItem.ENERGY_TOOLTIP, "Energy: %s / %s");
         add(ModRegistry.Items.MECHANICAL_HAND.get(), "Mechanical Hand");
         add(ModRegistry.Items.SPEAKER.get(), "Speaker");

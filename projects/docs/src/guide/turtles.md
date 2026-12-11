@@ -15,7 +15,7 @@ tools what a player does with them. It runs the same shell and programs as any c
 
 ## Tools and energy
 A turtle has two sides for upgrades: a pickaxe to dig, a sword to fight, a crafting table to craft, a modem to talk to
-other computers, a shulker box, a tank or a battery to carry more. Put the item into the turtle's inventory and run
+other computers, a shulker box, a tank (or a multi-tank for several fluids) or a battery to carry more. Put the item into the turtle's inventory and run
 `equip` (or `equip 3 left` for slot 3 on the left).
 
 Moving costs energy (FE); `energy` shows how much the turtle holds, and a turtle item shows its energy in its

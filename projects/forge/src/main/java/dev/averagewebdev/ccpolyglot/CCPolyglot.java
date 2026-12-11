@@ -54,6 +54,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.BlockCapability;
+import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
@@ -190,6 +191,7 @@ public final class CCPolyglot {
         );
 
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
+        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModRegistry.BlockEntities.TANK.get(), (tank, side) -> new ForgeTankFluidHandler(tank));
     }
 

@@ -42,6 +42,7 @@ class TurtleUpgradeProvider {
         // Any item with an item, fluid or energy capability; the ingredient is what recipe viewers show.
         var equipment = new ArrayList<ItemLike>();
         equipment.add(ModRegistry.Items.TANK.get());
+        equipment.add(ModRegistry.Items.MULTI_TANK.get());
         equipment.addAll(TurtleEquipment.SHULKER_BOXES);
         upgrades.register(id("equipment"), new TurtleEquipment(Ingredient.of(equipment.toArray(ItemLike[]::new))));
         // Any other tool (with the minecraft:tool component or in c:tools); the ingredient is what recipe viewers show.

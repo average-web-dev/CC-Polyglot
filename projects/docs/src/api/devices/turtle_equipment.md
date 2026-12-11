@@ -33,6 +33,11 @@ block where a bucket could place one; fills and empties fluid containers in the 
 buckets); and burns fuel fluids as the turtle's energy (1000 millibuckets of lava give as much as a lava bucket). Other
 mods' pipes and tanks see the tank item as a fluid container.
 
+The multi-tank (a tank in glass and copper) holds up to eight different fluids at once, 8000 millibuckets in all, and
+is only an item. Equipped, it does all the tank does; `tanks` lists its fluids in the order they came in, and pumping,
+pouring or filling a bucket takes the first, burning the first that is fuel. A fluid that runs out leaves its place to
+the ones after it.
+
 Only while it is equipped on a turtle, the blocks around the turtle reach the tank too: pipes and pumps fill it and
 drain it through the turtle's sides, and a player fills or empties a bucket on it by right-clicking the turtle (when
 nothing moves, the turtle's inventory opens as before). Each side of the turtle has its own fill and drain rate for
@@ -141,7 +146,7 @@ Empties a fluid container in a slot of the turtle into the tank: a full bucket b
 
 ## refuel {#refuel}
 
-Burns fluid from the tank as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
+Burns fluid from the tank (of a multi-tank the first fluid that is fuel) as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
 
 ## setFillRate {#setFillRate}
 
