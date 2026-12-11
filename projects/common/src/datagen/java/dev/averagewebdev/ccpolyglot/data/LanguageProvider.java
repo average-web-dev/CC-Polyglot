@@ -323,6 +323,10 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.turtleMaxDischargeRate, "Maximum discharge rate");
         addConfigEntry(ConfigSpec.turtleDefaultChargeRate, "Default charge rate");
         addConfigEntry(ConfigSpec.turtleDefaultDischargeRate, "Default discharge rate");
+        addConfigEntry(ConfigSpec.turtleMaxFluidFillRate, "Maximum fluid fill rate");
+        addConfigEntry(ConfigSpec.turtleMaxFluidDrainRate, "Maximum fluid drain rate");
+        addConfigEntry(ConfigSpec.turtleDefaultFluidFillRate, "Default fluid fill rate");
+        addConfigEntry(ConfigSpec.turtleDefaultFluidDrainRate, "Default fluid drain rate");
         addConfigEntry(ConfigSpec.turtlesCanPush, "Turtles can push entities");
         addConfigEntry(ConfigSpec.turtleToolDurability, "Tool durability");
         addConfigEntry(ConfigSpec.turtleDigSpeed, "Dig speed (%)");

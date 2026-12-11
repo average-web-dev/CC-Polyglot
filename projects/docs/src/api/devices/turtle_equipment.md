@@ -33,6 +33,14 @@ block where a bucket could place one; fills and empties fluid containers in the 
 buckets); and burns fuel fluids as the turtle's energy (1000 millibuckets of lava give as much as a lava bucket). Other
 mods' pipes and tanks see the tank item as a fluid container.
 
+Only while it is equipped on a turtle, the blocks around the turtle reach the tank too: pipes and pumps fill it and
+drain it through the turtle's sides, and a player fills or empties a bucket on it by right-clicking the turtle (when
+nothing moves, the turtle's inventory opens as before). Each side of the turtle has its own fill and drain rate for
+each tank, in millibuckets per tick: `setFillRate` / `setDrainRate`, capped by the server's maximum (1000 by default,
+the server options `max_fluid_fill_rate` and `max_fluid_drain_rate`). By default every side may fill a tank and none
+may drain it (`default_fluid_fill_rate`, `default_fluid_drain_rate`); the rates go back to these whenever a tank is
+equipped. `transferFluid` and `absorbFluid` move fluid between the tank and the block on a side at once.
+
 ### Energy: a battery
 Energy moves between the item and the turtle, in either direction, only when a program asks: nothing is charged on
 its own.
@@ -134,6 +142,38 @@ Empties a fluid container in a slot of the turtle into the tank: a full bucket b
 ## refuel {#refuel}
 
 Burns fluid from the tank as the turtle's fuel, at most a limit (by default as much as the turtle has room for): 1000 millibuckets of lava give what a lava bucket gives. Gives the amount burnt. Fails with `ERR_TURTLE_NOT_FUEL` for a fluid that does not burn.
+
+## setFillRate {#setFillRate}
+
+Sets how much fluid a block on a side of the turtle (front, back, left, right, top, bottom) may put into this tank, in millibuckets per tick; 0 closes that side for filling. Capped by the server's maximum.
+
+## getFillRate {#getFillRate}
+
+How much fluid a block on a side of the turtle may put into this tank, in millibuckets per tick.
+
+## setDrainRate {#setDrainRate}
+
+Sets how much fluid a block on a side of the turtle may take out of this tank, in millibuckets per tick; 0 closes that side for draining. Capped by the server's maximum.
+
+## getDrainRate {#getDrainRate}
+
+How much fluid a block on a side of the turtle may take out of this tank, in millibuckets per tick.
+
+## getMaxFillRate {#getMaxFillRate}
+
+The server's maximum fill rate, in millibuckets per tick (1000 by default).
+
+## getMaxDrainRate {#getMaxDrainRate}
+
+The server's maximum drain rate, in millibuckets per tick (1000 by default).
+
+## transferFluid {#transferFluid}
+
+Moves fluid from the tank into the block on a side of the turtle (a tank, a machine) at once: at most an amount (by default the server's maximum drain rate, which also caps it), of one fluid if one is named (`"minecraft:water"`). The side's drain rate does not apply. Gives the amount moved, 0 when nothing moved. Fails for an unknown fluid.
+
+## absorbFluid {#absorbFluid}
+
+Moves fluid from the block on a side of the turtle into the tank at once, as `transferFluid` does the other way, capped by the server's maximum fill rate.
 
 ## getEnergy {#getEnergy}
 

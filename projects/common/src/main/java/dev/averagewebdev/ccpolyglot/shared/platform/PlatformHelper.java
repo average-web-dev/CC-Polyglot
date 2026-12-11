@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.impl.Services;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.core.BlockPos;
@@ -414,6 +415,17 @@ public interface PlatformHelper {
      * @return Whether any fluid moved.
      */
     boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side);
+
+    /**
+     * Fill or empty the item in a player's hand (a bucket) from or into the tanks equipped on a turtle, without the
+     * rates that apply to blocks around it.
+     *
+     * @param player The player.
+     * @param hand   The hand holding the item.
+     * @param turtle The turtle.
+     * @return Whether any fluid moved.
+     */
+    boolean interactWithTurtleTanks(Player player, InteractionHand hand, TurtleAccessInternal turtle);
 
     /**
      * The result of attempting to use an item on a block.

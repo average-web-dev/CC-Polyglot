@@ -9,7 +9,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlock;
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.AbstractComputerBlockEntity;
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.TurtleTanks;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockCodecs;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers;
@@ -157,6 +161,15 @@ public class TurtleBlock extends AbstractComputerBlock<TurtleBlockEntity> implem
                 currentItem.shrink(1);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        // A bucket fills or empties the equipped tanks; when nothing moves the turtle's GUI opens as usual.
+        if (level.getBlockEntity(pos) instanceof TurtleBlockEntity turtle && TankBlock.isFluidContainer(currentItem)
+            && TurtleTanks.hasTank((TurtleAccessInternal) turtle.getAccess())) {
+            if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+            if (PlatformHelper.get().interactWithTurtleTanks(player, hand, (TurtleAccessInternal) turtle.getAccess())) {
+                return ItemInteractionResult.CONSUME;
+            }
         }
 
         return super.useItemOn(currentItem, state, level, pos, player, hand, hit);

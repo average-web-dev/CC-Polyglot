@@ -74,6 +74,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     public static final String NBT_RIGHT_UPGRADE = "RightUpgrade";
     private static final String NBT_CHARGE_RATES = "ChargeRates";
     private static final String NBT_DISCHARGE_RATES = "DischargeRates";
+    private static final String NBT_FLUID_FILL_RATES = "FluidFillRates";
+    private static final String NBT_FLUID_DRAIN_RATES = "FluidDrainRates";
 
     private static final String NBT_SLOT = "Slot";
 
@@ -100,6 +102,9 @@ public class TurtleBrain implements TurtleAccessInternal {
     // Charging is unlimited by default (turtles accept energy out of the box), discharging is off.
     private final int[] chargeRate = newRates(Config.turtleDefaultChargeRate);
     private final int[] dischargeRate = newRates(Config.turtleDefaultDischargeRate);
+    // Per equipped tank (left, right) and turtle-relative side: the mB/t neighbours may put in / take out.
+    private final int[] fluidFillRate = newFluidRates(Config.turtleDefaultFluidFillRate);
+    private final int[] fluidDrainRate = newFluidRates(Config.turtleDefaultFluidDrainRate);
     private int colourHex = -1;
     private @Nullable Holder<TurtleOverlay> overlay = null;
 
@@ -178,6 +183,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         fuelLevel = nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0;
         readRates(nbt, NBT_CHARGE_RATES, chargeRate, Config.turtleDefaultChargeRate);
         readRates(nbt, NBT_DISCHARGE_RATES, dischargeRate, Config.turtleDefaultDischargeRate);
+        readRates(nbt, NBT_FLUID_FILL_RATES, fluidFillRate, Config.turtleDefaultFluidFillRate);
+        readRates(nbt, NBT_FLUID_DRAIN_RATES, fluidDrainRate, Config.turtleDefaultFluidDrainRate);
         overlay = nbt.contains(NBT_OVERLAY) ? NBTUtil.decodeFrom(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY) : null;
 
         // Read upgrades
@@ -189,6 +196,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         nbt.putInt(NBT_FUEL, fuelLevel);
         nbt.putIntArray(NBT_CHARGE_RATES, chargeRate.clone());
         nbt.putIntArray(NBT_DISCHARGE_RATES, dischargeRate.clone());
+        nbt.putIntArray(NBT_FLUID_FILL_RATES, fluidFillRate.clone());
+        nbt.putIntArray(NBT_FLUID_DRAIN_RATES, fluidDrainRate.clone());
         if (colourHex != -1) nbt.putInt(NBT_COLOUR, colourHex);
         if (overlay != null) NBTUtil.encodeTo(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY, overlay);
 
@@ -471,6 +480,44 @@ public class TurtleBrain implements TurtleAccessInternal {
         }
     }
 
+    @Override
+    public int getFluidFillRate(TurtleSide tank, ComputerSide side) {
+        return fluidFillRate[fluidIndex(tank, side)];
+    }
+
+    @Override
+    public void setFluidFillRate(TurtleSide tank, ComputerSide side, int rate) {
+        fluidFillRate[fluidIndex(tank, side)] = Math.max(0, rate);
+        owner.onTileEntityChange();
+    }
+
+    @Override
+    public int getFluidDrainRate(TurtleSide tank, ComputerSide side) {
+        return fluidDrainRate[fluidIndex(tank, side)];
+    }
+
+    @Override
+    public void setFluidDrainRate(TurtleSide tank, ComputerSide side, int rate) {
+        fluidDrainRate[fluidIndex(tank, side)] = Math.max(0, rate);
+        owner.onTileEntityChange();
+    }
+
+    private static int fluidIndex(TurtleSide tank, ComputerSide side) {
+        return tank.ordinal() * ComputerSide.COUNT + side.ordinal();
+    }
+
+    private void resetFluidRates(TurtleSide tank) {
+        var from = tank.ordinal() * ComputerSide.COUNT;
+        Arrays.fill(fluidFillRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidFillRate);
+        Arrays.fill(fluidDrainRate, from, from + ComputerSide.COUNT, Config.turtleDefaultFluidDrainRate);
+    }
+
+    private static int[] newFluidRates(int value) {
+        var rates = new int[TurtleSide.values().length * ComputerSide.COUNT];
+        Arrays.fill(rates, value);
+        return rates;
+    }
+
     private static int[] newRates(int value) {
         var rates = new int[ComputerSide.COUNT];
         Arrays.fill(rates, value);
@@ -617,6 +664,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     @Override
     public void setUpgrade(TurtleSide side, @Nullable UpgradeData<ITurtleUpgrade> upgrade) {
         if (!setUpgradeDirect(side, upgrade) || owner.getLevel() == null) return;
+        // The fluid rates belong to the item on this side, and are lost with it.
+        resetFluidRates(side);
 
         // This is a separate function to avoid updating the block when reading the NBT. We don't need to do this as
         // either the block is newly placed (and so won't have changed) or is being updated with /data, which calls

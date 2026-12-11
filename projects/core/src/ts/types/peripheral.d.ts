@@ -21,12 +21,12 @@ interface DeviceInfo {
 
 /**
  * An item equipped on a turtle (a shulker box, a tank, a battery). Its methods depend on what the item holds, as its
- * `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with {@link EquipmentTankExtras},
- * `energy_storage` with {@link EquipmentEnergyExtras}.
+ * `types` say: `inventory` with {@link EquipmentInventoryExtras}, `fluid_storage` with {@link EquipmentTankExtras} and
+ * {@link EquipmentFluidExchange} (only while equipped on a turtle), `energy_storage` with {@link EquipmentEnergyExtras}.
  */
 type TurtleEquipmentDevice = IPeripheral & Partial<
     AbstractInventoryMethods & EquipmentInventoryExtras &
-    AbstractFluidMethods & EquipmentTankExtras &
+    AbstractFluidMethods & EquipmentTankExtras & EquipmentFluidExchange &
     AbstractEnergyMethods & EquipmentEnergyExtras
 >;
 

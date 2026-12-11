@@ -25,6 +25,10 @@ items, batteries and other energy items in the inventory, equipped batteries and
 tools are left alone). `refuel --battery` and `refuel --tank` take from one source only. Energy blocks of other mods can charge a
 turtle too, and `turtle.absorbEnergy` pulls energy from the block next to it.
 
+An equipped tank is reachable from outside: pipes and pumps fill it through the turtle's sides, and a bucket fills or
+empties it with a right click on the turtle. Which side may fill or drain a tank, and how fast, its device decides
+(`setFillRate`, `setDrainRate`): by default every side may fill it and none may drain it.
+
 By default a turtle holds 400,000 FE and an advanced turtle 2,000,000 FE, and a move costs 20 FE: 20,000 and 100,000
 moves on a full charge. Burning fuel is the emergency generator for the road: a coal gives 8,000 FE (400 moves), a
 third of what a generator of another mod makes of it, so charging from an energy network pays off. Turtles take and

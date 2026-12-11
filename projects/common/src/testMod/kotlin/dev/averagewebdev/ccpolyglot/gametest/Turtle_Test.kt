@@ -1480,6 +1480,58 @@ class Turtle_Test {
     }
 
     /**
+     * Tanks equipped on a turtle are reached from outside (`turtle_test.tank_fluid_exchange.ts` sets the rates): blocks
+     * fill and drain them through the turtle's sides, each tank at its own rate per side, and a bucket fills and empties
+     * them without rates. The rates go back to the defaults when a tank is equipped again.
+     *
+     * @see [#120](https://github.com/average-web-dev/CC-Polyglot/issues/120)
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Tank_fluid_exchange(helper: GameTestHelper) = helper.sequence {
+        val turtlePos = BlockPos(2, 2, 2)
+        fun turtle() = helper.turtleAt(turtlePos) as TurtleAccessInternal
+        fun side(dir: Direction) = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(turtlePos), dir)!!
+        fun water(side: TurtleSide) = TankContents.get(turtle().getUpgradeHandle(side)!!.item).amount()
+
+        thenComputerOk()
+        thenExecute {
+            assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TANK.get()).contents, "The tank in front after absorbing and transferring")
+            assertEquals(700, water(TurtleSide.LEFT))
+
+            assertEquals(250L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "Drained at the left tank's top rate")
+            assertEquals(0L, side(Direction.NORTH).extract(Fluids.WATER, 1000, false).amount(), "The front drains nothing")
+            assertEquals(450, water(TurtleSide.LEFT))
+
+            assertEquals(1000L, side(Direction.NORTH).insert(Fluids.WATER, 5000, false), "Filled at the maximum rate, not into the closed right tank")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(0, water(TurtleSide.RIGHT))
+
+            assertEquals(400L, side(Direction.DOWN).insert(Fluids.WATER, 400, false), "The left tank's bottom is closed")
+            assertEquals(1450, water(TurtleSide.LEFT))
+            assertEquals(400, water(TurtleSide.RIGHT))
+
+            val player = helper.makeMockPlayer(GameType.SURVIVAL)
+            fun useBucket(bucket: ItemStack) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, bucket)
+                val pos = helper.absolutePos(turtlePos)
+                helper.getBlockState(turtlePos).useItemOn(bucket, helper.level, player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))
+            }
+            useBucket(ItemStack(Items.BUCKET))
+            assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
+            assertEquals(450, water(TurtleSide.LEFT))
+            useBucket(ItemStack(Items.WATER_BUCKET))
+            assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
+            assertEquals(1450, water(TurtleSide.LEFT))
+
+            val left = turtle().getUpgradeWithData(TurtleSide.LEFT)
+            turtle().setUpgrade(TurtleSide.LEFT, null)
+            turtle().setUpgrade(TurtleSide.LEFT, left)
+            assertEquals(0, turtle().getFluidDrainRate(TurtleSide.LEFT, ComputerSide.TOP), "The rates are reset when equipped again")
+            assertEquals(0L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "The top drains nothing again")
+        }
+    }
+
+    /**
      * A battery equipped on a turtle is a `turtle_equipment` device (an `energy_storage`): it is charged from the
      * turtle, charges it back with `refuel --battery` and keeps its charge when it is unequipped and equipped again
      * (`turtle_test.battery_refuel.ts`).

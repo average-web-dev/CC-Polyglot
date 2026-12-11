@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.platform.*;
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -151,6 +152,11 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
 
     @Override
     public boolean interactWithFluidBlock(Player player, InteractionHand hand, Level level, BlockPos pos, Direction side) {
+        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+    }
+
+    @Override
+    public boolean interactWithTurtleTanks(Player player, InteractionHand hand, TurtleAccessInternal turtle) {
         throw new UnsupportedOperationException("Cannot interact with the world inside tests");
     }
 

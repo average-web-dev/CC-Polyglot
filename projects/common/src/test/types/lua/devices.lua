@@ -1,6 +1,6 @@
 ---@meta
 
----@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentInventoryExtras, EquipmentTankExtras
+---@class TurtleEquipmentDevice: IPeripheral, AbstractEnergyMethods, AbstractFluidMethods, AbstractInventoryMethods, EquipmentEnergyExtras, EquipmentFluidExchange, EquipmentInventoryExtras, EquipmentTankExtras
 ---@field type "turtle_equipment"
 
 ---The device types (`peripheral.find("monitor")`): type → the class of its methods.
