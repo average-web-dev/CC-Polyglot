@@ -73,7 +73,8 @@ Developing the ROM (init included) in game: the `client` / `server` run configur
 `./gradlew :core:transpileTypeScript --continuous` running and `reboot` the computer after a change; only Java changes
 need a restart. The gametest runs and the built jar use the resources.
 
-CI (`.github/workflows/main-ci.yml`) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
+CI (`.github/workflows/main-ci.yml`, started by hand or by a `v*` tag, not on every push; tests run locally
+before a merge) runs `assemble`, `test`, `runGametest` and `runGametestWithCCTweaked` on Linux
 and `:core:test` on Windows. Lua lint and the TeaVM web emulator are disabled (`TODO(polyglot)`, #17); the upstream
 docs website (illuaminate, `:web:docWebsite`) is gone: the documentation is the VitePress site in `projects/docs`
 (#51), built and checked by `test` (`.github/workflows/docs.yml` deploys it to GitHub Pages,

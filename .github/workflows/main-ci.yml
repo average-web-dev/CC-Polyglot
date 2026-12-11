@@ -1,6 +1,11 @@
 name: Build
 
-on: [push, pull_request]
+# Started by hand (Actions → Build → Run workflow) and by a release tag; not on every push while
+# the work is tested locally (2026-12-11). Run it once in full before a release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
 
 jobs:
   build:
