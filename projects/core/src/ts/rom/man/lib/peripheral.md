@@ -50,13 +50,15 @@ Two readings at different places, with `gps`, give the target's position.
 ## Items equipped on a turtle
 
 An item that holds items, fluids or energy (a shulker box, a fluid tank, another mod's battery or tank item) can be
-equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a device whose type is the item's id
-(`minecraft:shulker_box`, `cc_polyglot:tank`; its id is named after it, `cc_polyglot:tank_0`, an older one stays) and
-whose other types are `turtle_equipment` and what it holds: `inventory`, `fluid_storage`, `energy_storage`. It has those types' methods, which move things
-between the item and other devices (`pushItems`, `pullFluid`, `pushEnergy`, … with a device's id), plus methods for
-the turtle itself. "Push" always moves out of the equipped item, "pull" into it. The transfers go from the equipped
-item only: a block's device cannot name it yet (a chest's `pushItems('minecraft:shulker_box_0')` fails, the box's
-`pullItems('chest_0', …)` works).
+equipped on a turtle (`equipLeft()` / `equipRight()`, or `equip`). It is then a device that is addressed and behaves
+like the placed block: its type is the placed block's (`minecraft:shulker_box` for a box of any colour,
+`cc_polyglot:tank`), or the item's id for an item that is no block, its id is named after it (`cc_polyglot:tank_0`; an
+older one stays), and its other types are `turtle_equipment` and what it holds: `inventory`, `fluid_storage`,
+`energy_storage`. It has those types' methods, which move things between the item and other devices (`pushItems`,
+`pullFluid`, `pushEnergy`, … with a device's id), plus methods for the turtle itself. "Push" always moves out of the
+equipped item, "pull" into it. Other devices name it by its id as they name a block (a chest's
+`pushItems('minecraft:shulker_box_0', 1)` fills the box). Other methods a mod gives its placed block are not there
+yet; mods will be able to add them through the API later.
 
 The item keeps what it holds when it is unequipped, and when the turtle is broken. Any item that holds something can be
 equipped, also from a stack (the turtle takes one item, with what it holds); a datapack excludes items with the item

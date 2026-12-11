@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
+import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
@@ -28,6 +29,8 @@ public final class InventoryMethods extends AbstractInventoryMethods<IItemHandle
 
     @Override
     public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
+        // An equipped item's target is its carrier (the turtle), whose own inventory is not the item's.
+        if (peripheral instanceof EquipmentPeripheral equipment) return equipment.items();
         var handler = extractHandler(peripheral);
         return handler == null ? null : new ForgeItemContainer(handler);
     }

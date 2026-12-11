@@ -27,7 +27,8 @@ test.eq(true, turtle.equipLeft(), 'equip the battery');
 
 let battery = findBattery()!;
 test.assert(battery !== undefined, 'a turtle_equipment device with an energy_storage');
-// The device's type is the item's id, and its id is named after it; the carrier and what the item holds are further types.
+// The device's type is the placed block's, else the item's id, and its id is named after it; the carrier and what the
+// item holds are further types.
 test.eq('cctest:battery', battery.types[0]);
 test.assert(battery.types.includes('turtle_equipment'), `types: ${battery.types.join(', ')}`);
 test.assert(battery.id.startsWith('cctest:battery_'), `id: ${battery.id}`);
