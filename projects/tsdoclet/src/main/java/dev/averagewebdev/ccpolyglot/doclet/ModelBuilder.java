@@ -165,7 +165,7 @@ public final class ModelBuilder {
         }
         return new FunctionDef(
             canonicalNames(method, annotation), languageNames(annotation), methodDoc(method), List.copyOf(params),
-            typeOf(method.getReturnType()), isNullable(method), method
+            typeOf(method.getReturnType()), isNullable(method), simpleName(method.getReturnType()).equals("Outcome"), method
         );
     }
 

@@ -68,8 +68,9 @@ illuaminate {
     version = libs.versions.illuaminate
 }
 
-val generateTsTypes by tasks.registering(Javadoc::class) {
-    description = "Generate the TypeScript .d.ts declarations and module man page references from @ScriptFunction methods."
+/** A Javadoc task that renders the script API with one language's backend of the doclet into build/types/<language>. */
+fun registerTypes(name: String, language: String, what: String) = tasks.register<Javadoc>(name) {
+    description = "Generate $what from @ScriptFunction methods."
     group = JavaBasePlugin.DOCUMENTATION_GROUP
 
     val sourceSets = listOf(sourceSets.main.get(), project(":core").sourceSets.main.get(), project(":core-api").sourceSets.main.get())
@@ -78,10 +79,9 @@ val generateTsTypes by tasks.registering(Javadoc::class) {
         classpath += sourceSet.compileClasspath
     }
 
-    // The TypeScript backend's output; other languages' backends would write build/types/<language>.
-    val tsTypesDir = layout.buildDirectory.dir("types/js").get().asFile
-    destinationDir = tsTypesDir
-    doFirst { delete(tsTypesDir) } // remove stale outputs so renamed/removed types don't linger
+    val typesDir = layout.buildDirectory.dir("types/$language").get().asFile
+    destinationDir = typesDir
+    doFirst { delete(typesDir) } // remove stale outputs so renamed/removed types don't linger
 
     // Build the doclet (a project dependency) before running, and put it on the doclet path.
     val tsDoclet = configurations["tsDoclet"]
@@ -90,60 +90,66 @@ val generateTsTypes by tasks.registering(Javadoc::class) {
     val options = options as StandardJavadocDocletOptions
     options.docletpath = tsDoclet.files.toList()
     options.doclet = "dev.averagewebdev.ccpolyglot.doclet.ApiDoclet"
+    options.addStringOption("language", language)
     options.noTimestamp(false)
 
     javadocTool = javaToolchains.javadocToolFor { languageVersion = CCTweakedPlugin.JDK_VERSION }
 }
 
-// The generated types and man page references, checked in (19.7): a change of the script API shows up as a change of
-// its declarations. checkTsTypes (part of check and test) fails when the build's output differs; updateTsTypes accepts
-// it.
-val tsTypesGolden = layout.projectDirectory.dir("src/test/types/js")
+val generateTsTypes = registerTypes("generateTsTypes", "js", "the TypeScript .d.ts declarations and module man page references")
+val generateLuaTypes = registerTypes("generateLuaTypes", "lua", "the LuaLS stubs of the native modules")
 
-val checkTsTypes by tasks.registering {
-    group = LifecycleBasePlugin.VERIFICATION_GROUP
-    description = "Check that the generated types match the checked-in copy (src/test/types/js)."
+// The generated types, checked in (19.7; Lua's since 20.L): a change of the script API shows up as a change of its
+// declarations. check<Lang>Types (part of check and test) fails when the build's output differs; update<Lang>Types
+// accepts it.
+fun registerTypesCheck(language: String, label: String, generate: TaskProvider<Javadoc>) {
+    val golden = layout.projectDirectory.dir("src/test/types/$language")
+    val update = tasks.register<Sync>("update${label}Types") {
+        group = JavaBasePlugin.DOCUMENTATION_GROUP
+        description = "Accept the generated types: copy them to src/test/types/$language."
+        from(generate)
+        into(golden)
+    }
+    val check = tasks.register("check${label}Types") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Check that the generated types match the checked-in copy (src/test/types/$language)."
 
-    val generated = layout.buildDirectory.dir("types/js")
-    inputs.dir(generated).withPropertyName("generated")
-    inputs.dir(tsTypesGolden).withPropertyName("golden")
-    dependsOn(generateTsTypes)
+        val generated = layout.buildDirectory.dir("types/$language")
+        inputs.dir(generated).withPropertyName("generated")
+        inputs.dir(golden).withPropertyName("golden")
+        dependsOn(generate)
+        mustRunAfter(update)
 
-    doLast {
-        val actualDir = generated.get().asFile
-        val expectedDir = tsTypesGolden.asFile
-        fun files(dir: File) = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath }.toSortedSet()
-        val actual = files(actualDir)
-        val expected = files(expectedDir)
-        val problems = mutableListOf<String>()
-        for (path in expected - actual) problems.add("removed: $path")
-        for (path in actual - expected) problems.add("added: $path")
-        for (path in actual.intersect(expected)) {
-            val now = actualDir.resolve(path).readLines()
-            val before = expectedDir.resolve(path).readLines()
-            if (now == before) continue
-            val line = (0 until maxOf(now.size, before.size)).first { now.getOrNull(it) != before.getOrNull(it) }
-            problems.add("changed: $path, line ${line + 1}\n  was: ${before.getOrNull(line) ?: "(end)"}\n  now: ${now.getOrNull(line) ?: "(end)"}")
-        }
-        if (problems.isNotEmpty()) {
-            throw GradleException(
-                "The generated types differ from src/test/types/js:\n" + problems.joinToString("\n") +
-                    "\nIf the change is intended, run :common:updateTsTypes and commit the result.",
-            )
+        doLast {
+            val actualDir = generated.get().asFile
+            val expectedDir = golden.asFile
+            fun files(dir: File) = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath }.toSortedSet()
+            val actual = files(actualDir)
+            val expected = files(expectedDir)
+            val problems = mutableListOf<String>()
+            for (path in expected - actual) problems.add("removed: $path")
+            for (path in actual - expected) problems.add("added: $path")
+            for (path in actual.intersect(expected)) {
+                val now = actualDir.resolve(path).readLines()
+                val before = expectedDir.resolve(path).readLines()
+                if (now == before) continue
+                val line = (0 until maxOf(now.size, before.size)).first { now.getOrNull(it) != before.getOrNull(it) }
+                problems.add("changed: $path, line ${line + 1}\n  was: ${before.getOrNull(line) ?: "(end)"}\n  now: ${now.getOrNull(line) ?: "(end)"}")
+            }
+            if (problems.isNotEmpty()) {
+                throw GradleException(
+                    "The generated types differ from src/test/types/$language:\n" + problems.joinToString("\n") +
+                        "\nIf the change is intended, run :common:update${label}Types and commit the result.",
+                )
+            }
         }
     }
+    tasks.check { dependsOn(check) }
+    tasks.test { dependsOn(check) }
 }
 
-val updateTsTypes by tasks.registering(Sync::class) {
-    group = JavaBasePlugin.DOCUMENTATION_GROUP
-    description = "Accept the generated types: copy them to src/test/types/js."
-    from(generateTsTypes)
-    into(tsTypesGolden)
-}
-
-checkTsTypes { mustRunAfter(updateTsTypes) }
-tasks.check { dependsOn(checkTsTypes) }
-tasks.test { dependsOn(checkTsTypes) }
+registerTypesCheck("js", "Ts", generateTsTypes)
+registerTypesCheck("lua", "Lua", generateLuaTypes)
 
 // The programs run by the gametest computers (src/testMod/ts/computer/: startup.js and tests/<label>.js), type-checked
 // against the ROM and API types and compiled with the ROM's compiler settings. The gametest runs copy the output into

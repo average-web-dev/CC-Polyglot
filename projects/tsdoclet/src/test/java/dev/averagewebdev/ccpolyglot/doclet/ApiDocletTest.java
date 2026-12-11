@@ -105,12 +105,19 @@ class ApiDocletTest {
     /** Run a doclet over one source file of package {@code fixture}; whether it succeeded. */
     private static boolean runDoclet(Path dir, String className, String source, Class<? extends Doclet> doclet, Path out)
         throws IOException {
+        return runDoclet(dir, className, source, doclet, out, List.of());
+    }
+
+    private static boolean runDoclet(
+        Path dir, String className, String source, Class<? extends Doclet> doclet, Path out, List<String> extra
+    ) throws IOException {
         var file = dir.resolve("src/fixture/" + className + ".java");
         Files.createDirectories(file.getParent());
         Files.writeString(file, source);
         var tool = ToolProvider.getSystemDocumentationTool();
         var files = tool.getStandardFileManager(null, null, null);
-        var options = out == null ? List.of("-quiet") : List.of("-d", out.toString(), "-quiet");
+        var options = new java.util.ArrayList<>(out == null ? List.of("-quiet") : List.of("-d", out.toString(), "-quiet"));
+        options.addAll(extra);
         return tool.getTask(null, files, null, doclet, options, files.getJavaFileObjects(file)).call();
     }
 
@@ -213,5 +220,30 @@ class ApiDocletTest {
         assertTrue(man.startsWith("## Functions\n"), man);
         assertTrue(man.contains("- `write(path: string, mode: number | undefined, data: string): void`, "
             + "`write(path: string, data: string): void`: Write data.\n"), man);
+    }
+
+    @Test
+    void lua_stubs(@TempDir Path dir) throws IOException {
+        var out = dir.resolve("out");
+        assertTrue(runDoclet(dir, "SampleAPI", FIXTURE, ApiDoclet.class, out, List.of("-language", "lua")), "the doclet runs");
+
+        var module = Files.readString(out.resolve("internal/sample.lua"));
+        assertTrue(module.startsWith("---@meta internal/sample\n"), module);
+        for (var lines : List.of(
+            // Java overloads are definitions of their own, which LuaLS takes as overloads in a ---@meta file.
+            "---@param text string\n---@return string\nfunction sample.pick(text) end\n",
+            "---@param number number\n---@return string\nfunction sample.pick(number) end\n",
+            "---@param path string\n---@param mode number|nil\n---@param data string\n---@overload fun(path: string, data: string)\n"
+                + "function sample.write(path, mode, data) end\n",
+            "---@param label string\n---@param ... number\n---@return number\nfunction sample.sum(label, ...) end\n",
+            "---@param done fun(value: string)\nfunction sample.later(done) end\n",
+            "---@param choice? \"a\"|\"b\"|Options\nfunction sample.choose(choice) end\n",
+            "---@param payload string\nfunction sample.send(payload) end\n",
+            "---@param mode? \"x\"|nil\nfunction sample.tag(mode) end\n"
+        )) {
+            assertTrue(module.contains(lines), () -> "missing\n" + lines + "in\n" + module);
+        }
+        assertTrue(module.endsWith("\nreturn sample\n"), module);
+        assertEquals("---@meta\n\n---@class Options\n---@field flag? boolean\n", Files.readString(out.resolve("Options.lua")));
     }
 }

@@ -19,11 +19,12 @@ import java.util.Map;
  * @param returns       The result: {@link Type#NOTHING} for none, an {@link Type.Optional} for a result that may be
  *                      absent.
  * @param nullable      Whether the result may be {@code null} ({@code @Nullable}).
+ * @param outcome       Whether the result is an {@code Outcome} (D9): its value, or "nothing to do" with a reason.
  * @param origin        The Java method, for diagnostics.
  */
 public record FunctionDef(
     List<String> names, Map<String, List<String>> languageNames, Doc doc, List<ParamDef> params, Type returns,
-    boolean nullable, Element origin
+    boolean nullable, boolean outcome, Element origin
 ) {
     /** The names in a language: its {@code @ScriptName} override, else the canonical names. */
     public List<String> names(String language) {
