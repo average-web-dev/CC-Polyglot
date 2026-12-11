@@ -1,4 +1,5 @@
 -- SPDX-FileCopyrightText: 2017 Daniel Ratcliffe
+-- SPDX-FileCopyrightText: 2026 average-web-dev
 --
 -- SPDX-License-Identifier: LicenseRef-CCPL
 

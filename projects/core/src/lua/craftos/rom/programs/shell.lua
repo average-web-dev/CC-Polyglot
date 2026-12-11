@@ -1,4 +1,5 @@
 -- SPDX-FileCopyrightText: 2017 Daniel Ratcliffe
+-- SPDX-FileCopyrightText: 2026 average-web-dev
 --
 -- SPDX-License-Identifier: LicenseRef-CCPL
 
@@ -718,6 +719,7 @@ local tArgs = { ... }
 local craftosScript = _CRAFTOS_SCRIPT
 _CRAFTOS_SCRIPT = nil
 if craftosScript then
+    pcall(shell.setDir, craftosScript.dir or "")
     if not shell.execute(craftosScript.path, table.unpack(craftosScript.args, 1, craftosScript.args.n)) then
         error("", 0)
     end

@@ -1049,6 +1049,11 @@ public final class HostMachine implements IMachine {
         return apis.get(name);
     }
 
+    /** The names of the native modules this computer has. */
+    public java.util.Set<String> apiNames() {
+        return java.util.Set.copyOf(apis.keySet());
+    }
+
     boolean isClosed() {
         return closed;
     }

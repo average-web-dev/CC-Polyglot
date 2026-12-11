@@ -38,6 +38,7 @@ import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
@@ -114,6 +115,13 @@ final class LuaGuest implements Guest {
             host.rawset("native", LibFunction.create((s, name) -> {
                 var module = bridge.module(name.checkString());
                 return module == null ? Constants.NIL : module;
+            }));
+            host.rawset("natives", LibFunction.create(s -> {
+                var names = new ArrayList<>(process.machine.apiNames());
+                java.util.Collections.sort(names);
+                var list = new LuaTable(names.size(), 0);
+                for (var i = 0; i < names.size(); i++) list.rawset(i + 1, LuaValues.utf8(names.get(i)));
+                return list;
             }));
             host.rawset("pid", ValueFactory.valueOf(process.pid));
             host.rawset("startTimer", LibFunction.create((s, ticks) -> ValueFactory.valueOf(process.timerStart(ticks.checkLong(), false, true, 0))));

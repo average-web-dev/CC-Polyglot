@@ -30,7 +30,8 @@ class StdioCraftOSTest {
                 print("read " .. fs.open("note.txt", "r").readLine())
                 """)
             .addFile("bad.lua", "error(\"boom\")")
-            .addFile("echo.lua", "print(\"x\" .. (...))");
+            .addFile("echo.lua", "print(\"x\" .. (...))")
+            .addFile("sub/where.lua", "print(\"dir \" .. shell.dir())");
     }
 
     private static void waitForPrompt(TerminalHarness h) {
@@ -54,6 +55,14 @@ class StdioCraftOSTest {
             h.enter("craftos -s bad.lua; echo status $?");
             h.waitForText("bad.lua:1: boom");
             h.waitForText("status 1");
+            waitForPrompt(h);
+            // Into a pipe only the text; the working directory is shell.dir().
+            h.enter("craftos -s echo.lua z | cat; echo piped $?");
+            h.waitForText("xz");
+            h.waitForText("piped 0");
+            waitForPrompt(h);
+            h.enter("cd /sub; craftos -s where.lua; cd /");
+            h.waitForText("dir sub");
             waitForPrompt(h);
             h.enter("craftos -s nothing.lua; echo status $?");
             h.waitForText("No such program");

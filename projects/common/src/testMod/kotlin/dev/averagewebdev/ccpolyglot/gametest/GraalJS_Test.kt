@@ -104,7 +104,10 @@ class GraalJS_Test {
         }
     }
 
-    /** A Lua program (Phase 20) runs from bash: Cobalt from the mod jar, in its own class loader (`IsolatedLoader`). */
+    /**
+     * A Lua program (Phase 20) runs from bash: Cobalt from the mod jar, in its own class loader (`IsolatedLoader`).
+     * A CC program runs in CraftOS (`craftos -s`): CC's ROM from `/rom/craftos`, a native module through its `require`.
+     */
     private fun lua(helper: GameTestHelper) = helper.sequence {
         lateinit var computer: ServerComputer
         thenExecute {
@@ -113,6 +116,11 @@ class GraalJS_Test {
                 """
                 local fs = require("internal/fs")
                 print("lua " .. _VERSION .. " " .. table.concat({...}, ",") .. " " .. tostring(fs.exists("/program.lua")))
+                fs.writeFile("/cc.lua", [[
+                local native = require("internal/fs")
+                print("cc " .. tostring(native.exists("/cc.lua")) .. " " .. textutils.serialise({ fs.exists("rom/programs/shell.lua") }, { compact = true }))
+                error("five", 0)
+                ]])
                 return 5
                 """.trimIndent(),
                 "program.lua",
@@ -121,7 +129,15 @@ class GraalJS_Test {
         thenWaitUntil { helper.waitForText(computer, "/ $") }
         thenExecute { enter(computer, "/program.lua a b; echo status $?") }
         thenWaitUntil { helper.waitForText(computer, "status 5") }
-        thenExecute { helper.waitForText(computer, "lua Lua 5.2 a,b true") }
+        thenExecute {
+            helper.waitForText(computer, "lua Lua 5.2 a,b true")
+            enter(computer, "craftos -s /cc.lua; echo craftos $?")
+        }
+        thenWaitUntil { helper.waitForText(computer, "craftos 1") }
+        thenExecute {
+            helper.waitForText(computer, "cc true {true,}")
+            helper.waitForText(computer, "five")
+        }
     }
 
     /** The terminate button (Ctrl+C) interrupts a program: SIGINT, exit code 130. */

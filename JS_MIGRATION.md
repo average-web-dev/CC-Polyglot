@@ -996,8 +996,7 @@ Decided (2026-12-11, recommendations taken):
   natives, so the checks in Java apply to the calling process. Shutdown ends the process until CraftOS is a boot
   target (20.8). The full APIs are 20.3 and 20.5.
 - **Q7, follow-up:** CraftOS's `require` falls back to a native module when no Lua module has the name (CC's module
-  names are never `internal/…`). A lone `.lua` keeps `runtime.lua` until the CraftOS environment boots; switching it
-  over is a commit of its own with the suite green.
+  names are never `internal/…`). A lone `.lua` keeps `runtime.lua` (since 2026-12-11 for good: see below).
 
 - [x] A Lua BIOS: CC's `bios.lua` runs over the machine layer `/rom/craftos/boot.lua` (Lua, MPL): `fs` with the
   `rom/` remap and CC's error strings, a minimal `term` (CSI and blit sequences on stdout; relative from the bottom
@@ -1011,8 +1010,16 @@ Decided (2026-12-11, recommendations taken):
   `getmetatable`). Handles keep their Java object on the Java side (`LuaBridge.handles`), not in a metatable
   `debug.getmetatable` opens. `escape.globals` walks everything `debug` reaches (registry, metatables, upvalues,
   locals, natives, handles) for userdata and class names; `watchdog.soft` spins under a hook that never returns.
-- [ ] CraftOS's `require` falls back to a native module (Q7 follow-up).
-- [ ] A lone `.lua` runs in CraftOS (Q7; a commit of its own, suite green).
+- [x] CraftOS's `require` finds native modules (Q7 follow-up): `boot.lua` puts them into the registry's `_LOADED`,
+  which `cc.require` copies into each program's `package.loaded`; CC's files stay unchanged (names from
+  `os.nativeModules()` of `runtime.lua`).
+- [x] ~~A lone `.lua` runs in CraftOS~~: decided otherwise by the user (2026-12-11), replacing Q7's plan and Q18. A
+  `.lua` always runs in our Lua, with or without a shebang; our Lua gets the same modules and methods as JS (a stage
+  of its own, planned next). CraftOS is only compatibility for old CC: Tweaked code, an OS / program of its own,
+  started as `craftos` / `craftos -s` or booted (20.8), like Wine on Linux. Kept for `craftos -s`: plain text into
+  a pipe or a file, the TTY raw only once CraftOS waits for an event (Ctrl+C still interrupts a busy script), the
+  working directory as `shell.dir()` (`StdioCraftOSTest`). The gametest `graaljs_test.lua` runs a Lua program and a
+  CC program through `craftos -s`.
 - [x] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
   all 220 files, unchanged so far, in `projects/core/src/lua/craftos/`.
 - [x] Licences: CCPL §5 allows shipping them, modified too, as long as they stay CCPL (`LICENSES/LicenseRef-CCPL.txt`).

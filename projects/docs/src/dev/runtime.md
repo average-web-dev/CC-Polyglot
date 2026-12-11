@@ -357,9 +357,12 @@ Lua is the second built-in language (other languages come from addon mods). It r
   - CC differs: there a Lua string is Latin-1 text, one character per byte, and the glyphs 128–255 are the
     terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
     the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
-- Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`. It has `print`, `printError`,
+- A `.lua` always runs in our Lua, with or without a shebang; CraftOS is a program of its own (`craftos`,
+  `craftos -s <script>`, later a boot target), run like an emulator. Today a script sees `lang/lua/runtime.lua`. It
+  has `print`, `printError`,
   `io.write`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program).
-  - `os`: `exit`, `getpid`, `pullEvent` / `pullEventRaw`, `queueEvent` (for this process only), `startTimer` /
+  - `os`: `exit`, `getpid`, `pullEvent` / `pullEventRaw`, `queueEvent` (for this process only), `nativeModules`
+    (the names `require` finds), `startTimer` /
     `cancelTimer`, `sleep`, and `time` /
     `date` / `clock`. Dates are in UTC (`LuaDates`): a computer has no time zone.
   - `parallel.waitForAny` / `waitForAll`.
@@ -375,10 +378,15 @@ Lua is the second built-in language (other languages come from addon mods). It r
     strings, handles over whole-file reads and writes;
   - a minimal `term` that writes CSI sequences and the blit sequence to stdout (the full one with windows,
     palette and glyphs is 20.5). With `-s` the script's row is unknown, so it moves relatively from the bottom row;
+    into a pipe or a file only the text and its line breaks are written;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
-  - input: stdin in raw mode and flowing; its bytes become `key` / `char` events, Ctrl+T and Ctrl+C `terminate`,
-    a signal too. The bios runs as a coroutine that gets the events it waits for, as on a CC computer.
+  - input: stdin flowing; its bytes become `key` / `char` events, Ctrl+T and Ctrl+C `terminate`, a caught signal
+    too. The TTY turns raw only once CraftOS waits for an event (not a native call's result), so Ctrl+C still sends
+    SIGINT to a busy script. The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
+  - the process's working directory as `shell.dir()` for `-s`;
+  - native modules for CC's `require`: `boot.lua` puts them into the registry's `_LOADED`, which `cc.require` copies
+    into every program's `package.loaded`, so `require("internal/fs")` works without a change to CC's files.
 
   It invents no rights: everything CC did natively goes through a native module, so the checks in Java apply to
   the process. Changes to CC's files are marked `CC: Polyglot` (the `-s` hand-over in `bios.lua` and

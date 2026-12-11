@@ -76,6 +76,8 @@ os = {
     getpid = function() return host.pid end,
     pullEventRaw = pullEventRaw,
     pullEvent = pullEventRaw,
+    --- The names of the computer's native modules, for require.
+    nativeModules = function() return host.natives() end,
     --- Queue an event for this process (after those already waiting).
     queueEvent = function(name, ...)
         expect(1, name, "string", "queueEvent")
