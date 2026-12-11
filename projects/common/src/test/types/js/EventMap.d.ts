@@ -4,7 +4,7 @@ interface EventMap {
     alarm: [id: number];
     /** A command computer was sent arguments with /ccpolyglot queue: one event argument per word. */
     computer_command: [...args: string[]];
-    /** A virtual console of the screen became visible (Alt+1 \u2026 Alt+9 or screen.show). */
+    /** A virtual console of the screen became visible (Alt+1 … Alt+9 or screen.show). */
     console_show: [console: number];
     /** A disk was inserted into a disk drive. */
     disk: [side: string];
