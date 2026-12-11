@@ -89,7 +89,8 @@ public final class EquipmentFluidMethods extends AbstractFluidMethods<EquippedIt
     public int pushFluid(
         EquippedItem from, IComputerAccess computer, String toName, Optional<Integer> limit, Optional<String> fluidName
     ) throws ScriptException {
-        return move(from.fluids(), find(computer, toName), limit, fluidName);
+        var fluids = from.fluids();
+        return move(fluids, find(computer, toName, from, fluids), limit, fluidName);
     }
 
     @Override
@@ -97,7 +98,8 @@ public final class EquipmentFluidMethods extends AbstractFluidMethods<EquippedIt
     public int pullFluid(
         EquippedItem to, IComputerAccess computer, String fromName, Optional<Integer> limit, Optional<String> fluidName
     ) throws ScriptException {
-        return move(find(computer, fromName), to.fluids(), limit, fluidName);
+        var fluids = to.fluids();
+        return move(find(computer, fromName, to, fluids), fluids, limit, fluidName);
     }
 
     private static int move(FluidContainer from, FluidContainer to, Optional<Integer> limit, Optional<String> fluidName) throws ScriptException {
@@ -107,9 +109,11 @@ public final class EquipmentFluidMethods extends AbstractFluidMethods<EquippedIt
         return (int) FluidContainer.move(from, to, fluid, actualLimit).amount();
     }
 
-    private static FluidContainer find(IComputerAccess computer, String name) throws ScriptException {
+    /** The other end of a move: the item's own container if it names the item itself (see {@link EquippedItem#isDevice}). */
+    private static FluidContainer find(IComputerAccess computer, String name, EquippedItem self, FluidContainer own) throws ScriptException {
         var location = computer.getAvailablePeripheral(name);
         if (location == null) throw new ScriptException("Target '" + name + "' does not exist");
+        if (self.isDevice(location)) return own;
 
         var container = PlatformHelper.get().getFluidContainer(location);
         if (container == null) throw new ScriptException("Target '" + name + "' is not a tank");

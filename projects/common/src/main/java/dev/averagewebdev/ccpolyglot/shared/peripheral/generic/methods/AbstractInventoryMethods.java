@@ -20,6 +20,7 @@ import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -60,6 +61,18 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
      * @return The resulting {@link ItemContainer}, or {@code null} if this peripheral is not a container.
      */
     protected abstract @Nullable ItemContainer getContainer(IPeripheral peripheral);
+
+    /**
+     * Whether a device is this inventory itself, whose own container must then be used for both ends of a move: two
+     * containers over one inventory that each write back a copy would lose what was moved.
+     *
+     * @param inventory The inventory.
+     * @param peripheral The other device of a move.
+     * @return Whether they are the same and need one container.
+     */
+    protected boolean isSelf(T inventory, IPeripheral peripheral) {
+        return false;
+    }
 
     /**
      * Get the size of this inventory.
@@ -170,6 +183,31 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
     }
 
     /**
+     * Move items from one slot of this inventory to another slot of it.
+     *
+     * @param inventory The inventory.
+     * @param fromSlot  The slot to move items from.
+     * @param limit     The maximum number of items to move. Defaults to the current stack limit.
+     * @param toSlot    The slot to move to. If not given, the items go into the other slots that take them: stacks of the
+     *                  same item first, then empty slots, as a shift-click fills them.
+     * @return The number of moved items.
+     * @throws ScriptException If either slot is out of range, or this inventory has no single slots.
+     * @cc.usage Move the items of the first slot of a chest into its last slot.
+     * @cc-r.hide inventory
+     * <pre>{@code
+     * const [chest] = peripheral.find('minecraft:chest');
+     * chest.moveItems(0, undefined, chest.size() - 1);
+     * }</pre>
+     */
+    @ScriptFunction(mainThread = true)
+    public final int moveItems(
+        T inventory, @Index @IntegerValued @Range(min = 0) int fromSlot, Optional<Integer> limit,
+        @Index @IntegerValued @Range(min = 0) Optional<Integer> toSlot
+    ) throws ScriptException {
+        return moveWithin(getContainer(inventory), fromSlot, limit, toSlot);
+    }
+
+    /**
      * Push items from one inventory to another connected one.
      * <p>
      * The other inventory is any device attached to the computer: next to it, or behind a wired modem.
@@ -199,10 +237,11 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var location = computer.getAvailablePeripheral(toName);
         if (location == null) throw new ScriptException("Target '" + toName + "' does not exist");
 
-        var to = getContainer(location);
+        var fromContainer = getContainer(from);
+        var to = isSelf(from, location) ? fromContainer : getContainer(location);
         if (to == null) throw new ScriptException("Target '" + toName + "' is not an inventory");
 
-        return move(getContainer(from), fromSlot, to, toSlot, limit, 1, 3);
+        return move(fromContainer, fromSlot, to, toSlot, limit, 1, 3);
     }
 
     /**
@@ -235,10 +274,11 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var location = computer.getAvailablePeripheral(fromName);
         if (location == null) throw new ScriptException("Source '" + fromName + "' does not exist");
 
-        var from = getContainer(location);
+        var toContainer = getContainer(to);
+        var from = isSelf(to, location) ? toContainer : getContainer(location);
         if (from == null) throw new ScriptException("Source '" + fromName + "' is not an inventory");
 
-        return move(from, fromSlot, getContainer(to), toSlot, limit, 1, 3);
+        return move(from, fromSlot, toContainer, toSlot, limit, 1, 3);
     }
 
     /**
@@ -271,6 +311,56 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         if (actualLimit <= 0) return 0;
 
         return Math.max(0, from.moveTo(fromSlot, to, actualLimit));
+    }
+
+    /**
+     * Move items between two slots of one container, through that container alone, so the move is one change of it
+     * (two views of one item would each write back their own copy, #124).
+     *
+     * @param container The container.
+     * @param fromSlot  The slot to move from.
+     * @param limit     The most items to move.
+     * @param toSlot    The slot to move to, or the other slots that take the items.
+     * @return The number of items moved.
+     * @throws ScriptException If a slot is out of range, or the container has no single slots.
+     */
+    public static int moveWithin(ItemContainer container, int fromSlot, Optional<Integer> limit, Optional<Integer> toSlot) throws ScriptException {
+        checkSlot(fromSlot, container, 0, "fromSlot");
+        if (toSlot.isPresent()) checkSlot(toSlot.get(), container, 2, "toSlot");
+
+        int remaining = limit.orElse(Integer.MAX_VALUE);
+        if (remaining <= 0) return 0;
+
+        if (toSlot.isPresent()) {
+            if (toSlot.get() == fromSlot) return 0;
+            return Math.max(0, container.moveTo(fromSlot, singleSlot(container, toSlot.get()), remaining));
+        }
+
+        var item = container.getItem(fromSlot).copy();
+        if (item.isEmpty()) return 0;
+
+        var moved = 0;
+        // Stacks of the same item first, then empty slots.
+        for (var pass = 0; pass < 2; pass++) {
+            for (var slot = 0; slot < container.size(); slot++) {
+                if (slot == fromSlot) continue;
+                var there = container.getItem(slot);
+                if (pass == 0 ? there.isEmpty() || !ItemStack.isSameItemSameComponents(there, item) : !there.isEmpty()) continue;
+
+                var result = container.moveTo(fromSlot, singleSlot(container, slot), remaining);
+                if (result <= 0) continue;
+                moved += result;
+                remaining -= result;
+                if (remaining <= 0 || container.getItem(fromSlot).isEmpty()) return moved;
+            }
+        }
+        return moved;
+    }
+
+    private static ItemContainer singleSlot(ItemContainer container, int slot) throws ScriptException {
+        var single = container.singleSlot(slot);
+        if (single == null) throw new ScriptException("Cannot move between the slots of this inventory");
+        return single;
     }
 
     /** The upper bound of a slot, which depends on the container (the lower bound is a {@link Range} annotation). */

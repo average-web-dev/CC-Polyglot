@@ -43,6 +43,16 @@ const [barrel] = peripheral.find('inventory');
 console.log(barrel.getItemLimit(0));   // 64 for a barrel
 ```
 
+## moveItems {#moveItems}
+
+```ts
+import peripheral from 'peripheral';
+
+const [chest] = peripheral.find('inventory');
+chest.moveItems(0);                         // the first slot onto stacks of the same item, then into empty slots
+chest.moveItems(1, 16, chest.size() - 1);   // 16 items of the second slot into the last slot
+```
+
 ## pushItems {#pushItems}
 
 ```ts

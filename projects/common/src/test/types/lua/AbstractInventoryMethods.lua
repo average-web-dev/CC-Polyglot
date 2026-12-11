@@ -22,6 +22,13 @@ function AbstractInventoryMethods:getItemDetail(slot) end
 ---@return number
 function AbstractInventoryMethods:getItemLimit(slot) end
 
+---Move items from one slot of this inventory to another slot of it.
+---@param fromSlot number Counts from 1.
+---@param limit? number
+---@param toSlot? number Counts from 1.
+---@return number
+function AbstractInventoryMethods:moveItems(fromSlot, limit, toSlot) end
+
 ---Push items from one inventory to another connected one.
 ---@param toName string
 ---@param fromSlot number Counts from 1.

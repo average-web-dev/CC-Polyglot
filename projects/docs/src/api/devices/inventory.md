@@ -31,6 +31,10 @@ The [details](../../reference/item-details.md) of the items in a slot, or nothin
 
 How many items a slot can hold: usually 64, hundreds or thousands in some inventories (barrels, caches). Fails for a slot out of range.
 
+## moveItems {#moveItems}
+
+Moves items from one slot of this inventory to another slot of it: at most a limit (by default a stack), into a slot or, without one, into the other slots that take them, stacks of the same item first and then empty slots. Gives the number of items moved. Fails when a slot is out of range.
+
 ## pushItems {#pushItems}
 
 Moves items from a slot of this inventory to another inventory of the computer, named by its id: at most a limit (by default a stack), into a slot or wherever they fit. Gives the number of items moved. Fails when the other device is no inventory or a slot is out of range.
