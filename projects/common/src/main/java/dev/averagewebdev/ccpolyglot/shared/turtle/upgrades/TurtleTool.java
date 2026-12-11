@@ -82,13 +82,14 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     /**
-     * A tool upgrade for many items, which keeps the item it was equipped with ({@link GenericTurtleTool}).
+     * A tool upgrade for many items, which keeps the item it was equipped with ({@link GenericTurtleTool}). It is
+     * {@linkplain TurtleUpgradeType#BOTH both}: a tool whose item also holds items, fluids or energy is a device too.
      *
      * @param spec       The tool's template; its {@link TurtleToolSpec#item()} is not used.
      * @param ingredient The items shown in recipe viewers.
      */
     protected TurtleTool(TurtleToolSpec spec, Ingredient ingredient) {
-        super(TurtleUpgradeType.TOOL, spec.adjective(), ingredient);
+        super(TurtleUpgradeType.BOTH, spec.adjective(), ingredient);
         this.spec = spec;
         this.breakable = spec.breakable().orElse(null);
     }

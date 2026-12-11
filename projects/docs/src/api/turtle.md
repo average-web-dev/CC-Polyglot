@@ -56,8 +56,17 @@ a log); digging only breaks blocks.
 Other mods' tools are equipped too: any item with the `minecraft:tool` component or in the `c:tools` tag (not those in
 the item tag `cc_polyglot:turtle_tool_excluded`). The turtle is named after its tool. A tool that holds energy is
 charged from the turtle before every dig, attack and use and on every tick of a dig, up to its capacity or the
-server's `tool_charge` (10,000 FE by default; 0 never charges). Bows, crossbows, tridents, fishing rods and shields
-are not equipped as tools: a turtle neither aims nor blocks.
+server's `tool_charge` (10,000 FE by default; 0 never charges). A tool that holds items, fluids or energy is also a
+[`turtle_equipment`](devices/turtle_equipment.md) device on its side, with the methods of what it holds; other tools
+are no device. Bows, crossbows, tridents, fishing rods and shields are not equipped as tools: a turtle neither aims
+nor blocks.
+
+A tool's energy is the loader's item energy: Forge Energy (`IEnergyStorage`) on NeoForge, Tech Reborn Energy on
+Fabric. Most tech mods offer it for their energy tools (on NeoForge for example Thermal, Powah, Immersive Engineering,
+Ender IO, Applied Energistics 2, and Mekanism with its Forge Energy compatibility switched on, as it is by default; on
+Fabric Tech Reborn and Modern Industrialization). A mod with only an energy system of its own, such as GregTech's EU,
+is not charged by the turtle. This list is not checked in game: a mod may
+offer more or less than described.
 
 Enchantments work as in a player's hand: Silk Touch, Fortune, Looting, Sharpness, Smite, Bane of Arthropods, Fire
 Aspect, Knockback, Unbreaking and Mending, which repairs the tool with the experience its work drops. Sweeping Edge
