@@ -35,6 +35,11 @@ CC: Polyglot has several test suites, each for a different layer:
   package. Add `no-check` to a fence's info string for a block that is not meant to compile (a data shape, a
   fragment), and `file=<path>` to make a block a file that the page's other blocks can import.
 
+**Which suites a change needs:** `tools/affected-tests.sh [<base>]` prints the Gradle tasks for the files changed
+since `<base>` (default `origin/master`, uncommitted files included), and `--run` runs them. Documentation runs
+`:docs:test`, the ROM `:core:test` and `:docs:test`, Java of core and the game also the gametests; a path the script
+does not know runs everything. The GitHub CI (started by hand or by a `v*` tag) runs all of it before a release.
+
 Most tests are written in Java with [JUnit](https://junit.org/junit5/), some properties with
 [jqwik](https://jqwik.net/); the gametests are Kotlin.
 

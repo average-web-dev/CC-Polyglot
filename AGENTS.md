@@ -88,6 +88,11 @@ started by hand or by a published release).
   - `--exclusive` for `runGametest*`, `runClient` / `runServer` and `check` / `build`.
   - It always passes `--no-daemon`. **Never** run `./gradlew --stop`: it stops every Gradle daemon of the user,
     including a running `runClient` / `runServer` of theirs.
+- **Which tests a change needs:** `tools/affected-tests.sh [<base>]` prints them from the files changed since `<base>`
+  (default `origin/master`, uncommitted files included); `--run` runs them through `gradle-agent.sh` (`--exclusive`
+  when the gametests are among them). Unknown paths run everything; Java and the ROM's device programs run the
+  gametests. Use it before a commit or a merge instead of the whole suite; the full run is the GitHub CI before a
+  release.
 - New `@cc.*` / `@cc-r.*` javadoc tags used by the TypeScript doclet must be added to the hidden-tag list in
   `buildSrc/src/main/kotlin/cc-tweaked.java-convention.gradle.kts`, otherwise `:common-api:javadoc` fails in CI.
 - **Types, the compiler and the tests** are described in [dev/types.md](projects/docs/src/dev/types.md) (the type
