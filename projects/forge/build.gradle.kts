@@ -78,6 +78,8 @@ neoForge {
 
         register("client") {
             client()
+            // The client source set's classpath: main's plus the client-only mods (clientRuntimeOnly: JEI, Jade).
+            sourceSet = sourceSets.client
             systemProperty("cc-polyglot.rom-dir", romDir)
         }
 

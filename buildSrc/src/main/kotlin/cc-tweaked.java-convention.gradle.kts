@@ -53,12 +53,19 @@ repositories {
             includeGroup("net.commoble.morered")
             includeGroup("dev.architectury")
             includeGroup("dev.emi")
-            includeGroup("maven.modrinth")
+            includeModule("maven.modrinth", "iris")
+            includeModule("maven.modrinth", "sodium")
             includeGroup("me.shedaniel.cloth")
             includeGroup("me.shedaniel")
             includeGroup("mezz.jei")
             includeModule("com.terraformersmc", "modmenu")
         }
+    }
+
+    // Mods only the dev clients run (Jade), which the mirror does not have.
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+        filter { includeModule("maven.modrinth", "jade") }
     }
 }
 
