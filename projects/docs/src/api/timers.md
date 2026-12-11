@@ -69,3 +69,53 @@ How the waits of the promise flavour wait.
 - `ref` (boolean, optional): whether the timer keeps the program running; on if not given.
 - `signal` (abort signal, optional): cancels the wait; it then fails with an abort error (code `ABORT_ERR`) whose cause
   is the signal's reason.
+
+## Timeout {#Timeout}
+
+<!-- seed -->
+A pending `setTimeout`/`setInterval` timer (Node's `Timeout`).
+
+## Timeout.ref {#Timeout.ref}
+
+<!-- seed -->
+Keep the program alive while this timer is pending (the default).
+
+## Timeout.unref {#Timeout.unref}
+
+<!-- seed -->
+Do not keep the program alive for this timer: if nothing else is pending, the program ends without it.
+
+## Timeout.hasRef {#Timeout.hasRef}
+
+<!-- seed -->
+
+
+## Timeout.refresh {#Timeout.refresh}
+
+<!-- seed -->
+Restart the countdown from now with the same delay (also re-arms a timeout that has already fired).
+
+## Timeout.close {#Timeout.close}
+
+<!-- seed -->
+Cancel the timer, like `clearTimeout(timeout)`.
+
+## Immediate {#Immediate}
+
+<!-- seed -->
+A pending `setImmediate` callback (Node's `Immediate`).
+
+## Immediate.ref {#Immediate.ref}
+
+<!-- seed -->
+No effect: a pending immediate always runs (on the next tick) before the program ends.
+
+## Immediate.unref {#Immediate.unref}
+
+<!-- seed -->
+Only changes `hasRef()`: a pending immediate always runs (on the next tick) before the program ends.
+
+## Immediate.hasRef {#Immediate.hasRef}
+
+<!-- seed -->
+

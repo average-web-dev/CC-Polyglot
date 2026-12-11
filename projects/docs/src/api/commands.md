@@ -81,3 +81,85 @@ A block's position in the world.
 - `x` (number): the position from west to east.
 - `y` (number): the height.
 - `z` (number): the position from north to south.
+
+## CommandProcess.command {#CommandProcess.command}
+
+<!-- seed -->
+
+
+## CommandProcess.stdout {#CommandProcess.stdout}
+
+<!-- seed -->
+
+
+## CommandProcess.stderr {#CommandProcess.stderr}
+
+<!-- seed -->
+
+
+## CommandProcess.exitCode {#CommandProcess.exitCode}
+
+<!-- seed -->
+
+
+## CommandProcess.affected {#CommandProcess.affected}
+
+<!-- seed -->
+The number of objects the command affected, once it exited.
+
+## CommandProcess.on {#CommandProcess.on}
+
+<!-- seed -->
+
+
+## CommandProcess.once {#CommandProcess.once}
+
+<!-- seed -->
+
+
+## CommandProcess.off {#CommandProcess.off}
+
+<!-- seed -->
+
+
+## CommandProcess.emit {#CommandProcess.emit}
+
+<!-- seed -->
+
+
+## CommandOutputStream {#CommandOutputStream}
+
+<!-- seed -->
+What a spawned command printed on one stream: its whole text as one 'data' chunk, then 'end'.
+
+## CommandOutputStream.on {#CommandOutputStream.on}
+
+<!-- seed -->
+
+
+## CommandOutputStream.once {#CommandOutputStream.once}
+
+<!-- seed -->
+
+
+## CommandOutputStream.off {#CommandOutputStream.off}
+
+<!-- seed -->
+
+
+## CommandError {#CommandError}
+
+<!-- seed -->
+The error `exec` throws: `ERR_COMMAND_FAILED` when the command ran and failed (with its output),
+`ERR_COMMANDS_DISABLED` when the server disabled command blocks.
+
+- `code` (`"ERR_COMMAND_FAILED" | "ERR_COMMANDS_DISABLED"`)
+- `command` (string): The command (ERR_COMMAND_FAILED only, as the fields below).
+- `stdout` (string): The command's messages, every line ending with a newline.
+- `stderr` (string): The command's error messages, in the same form.
+- `status` (number): 1, as the exit code of a failed program (`spawn`'s `exitCode`).
+- `affected` (number)
+- `name` (string)
+- `message` (string)
+- `stack` (string, optional)
+- `cause` (`unknown`, optional)

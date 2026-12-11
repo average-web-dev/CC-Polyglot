@@ -171,3 +171,58 @@ A key of a configuration, as `list` reports it.
 - `default` (any): the default.
 - `isSet` (boolean): whether a value is stored; if not, the default applies.
 - `description` (string): what the key is for.
+
+## ConfigOption {#ConfigOption}
+
+<!-- seed -->
+One configuration key.
+
+## ConfigOption.type {#ConfigOption.type}
+
+<!-- seed -->
+The JSON type of the value (`'any'` leaves checking to `enum` / `validate`).
+
+## ConfigOption.default {#ConfigOption.default}
+
+<!-- seed -->
+Used while the key has no valid stored value; must itself be valid.
+
+## ConfigOption.description {#ConfigOption.description}
+
+<!-- seed -->
+What the key does (shown by `config list`).
+
+## ConfigOption.integer {#ConfigOption.integer}
+
+<!-- seed -->
+`'number'`: the value must be an integer.
+
+## ConfigOption.min {#ConfigOption.min}
+
+<!-- seed -->
+`'number'`: the smallest allowed value.
+
+## ConfigOption.max {#ConfigOption.max}
+
+<!-- seed -->
+`'number'`: the largest allowed value.
+
+## ConfigOption.enum {#ConfigOption.enum}
+
+<!-- seed -->
+The only allowed values (compared as JSON).
+
+## ConfigOption.items {#ConfigOption.items}
+
+<!-- seed -->
+`'array'`: the type every item must have.
+
+## ConfigOption.values {#ConfigOption.values}
+
+<!-- seed -->
+`'object'`: the type every property value must have.
+
+## ConfigOption.validate {#ConfigOption.validate}
+
+<!-- seed -->
+A further check: return a message to reject the value.

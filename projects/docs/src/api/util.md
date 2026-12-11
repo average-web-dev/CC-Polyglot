@@ -248,3 +248,96 @@ What `parseArgs` gives.
 - `values` (object): the options, by name.
 - `positionals` (list of strings): the arguments that are no options.
 - `tokens` (list, optional): every argument as a token, in order; only when asked for.
+
+## Command {#Command}
+
+<!-- seed -->
+
+
+## Command.definition {#Command.definition}
+
+<!-- seed -->
+
+
+## Command.name {#Command.name}
+
+<!-- seed -->
+The program's name (the definition's, else the running program's).
+
+## Command.description {#Command.description}
+
+<!-- seed -->
+
+
+## Command.parse {#Command.parse}
+
+<!-- seed -->
+Parse a command line (default: the program's arguments). `--help` / `-h` prints the help and exits with code 0;
+a wrong command line prints `prog: message` and the usage on stderr and exits with code 2.
+
+## Command.tryParse {#Command.tryParse}
+
+<!-- seed -->
+Parse without printing or exiting (bash's builtins use it). `prefix` is the name in messages.
+
+## Command.fail {#Command.fail}
+
+<!-- seed -->
+Report a wrong command line found by the program (`prog: message`, the usage) and exit with code 2.
+
+## Command.usage {#Command.usage}
+
+<!-- seed -->
+`Usage: name [options] <args>`.
+
+## Command.help {#Command.help}
+
+<!-- seed -->
+The generated help text.
+
+## Command.complete {#Command.complete}
+
+<!-- seed -->
+Tab completion: the candidates for `partial` after `words` (the arguments before it).
+
+## Args {#Args}
+
+<!-- seed -->
+A parsed command line.
+
+## Args.has {#Args.has}
+
+<!-- seed -->
+Whether the option was given on the command line.
+
+## Args.get {#Args.get}
+
+<!-- seed -->
+The option's value: what was given, else its default (false for a flag, [] for `multiple`, else undefined).
+
+## Args.values {#Args.values}
+
+<!-- seed -->
+Every option's value.
+
+## Args.positionals {#Args.positionals}
+
+<!-- seed -->
+The positionals by name.
+
+## Args.rest {#Args.rest}
+
+<!-- seed -->
+The positionals as given, in order.
+
+## Args.subcommand {#Args.subcommand}
+
+<!-- seed -->
+The subcommand given and its arguments (undefined if there is none).
+
+## CompletionContext {#CompletionContext}
+
+<!-- seed -->
+- `cwd` (string): The working directory of the shell.
+- `words` (list of strings): The arguments before the word being completed (of this (sub)command level).
+- `showHidden` (boolean, optional): Whether names starting with a dot are offered (bash.autocompleteHidden).

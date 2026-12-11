@@ -151,3 +151,126 @@ whether it was binary.
 ## websocket_success {#websocket_success}
 
 A WebSocket connected. Gives the connection's id, the URL and the connection.
+
+## TransferredFiles {#TransferredFiles}
+
+<!-- seed -->
+
+
+## TransferredFiles.getFiles {#TransferredFiles.getFiles}
+
+<!-- seed -->
+All the files that are being transferred to this computer.
+
+## TransferredFile {#TransferredFile}
+
+<!-- seed -->
+
+
+## TransferredFile.getName {#TransferredFile.getName}
+
+<!-- seed -->
+Get the name of this file being transferred.
+
+## TransferredFile.read {#TransferredFile.read}
+
+<!-- seed -->
+Read a number of bytes from this file.
+
+## TransferredFile.readAll {#TransferredFile.readAll}
+
+<!-- seed -->
+Read the remainder of the file.
+
+## TransferredFile.readLine {#TransferredFile.readLine}
+
+<!-- seed -->
+Read a line from the file.
+
+## TransferredFile.seek {#TransferredFile.seek}
+
+<!-- seed -->
+Seek to a new position within the file, changing where bytes are written to.
+
+## TransferredFile.close {#TransferredFile.close}
+
+<!-- seed -->
+Close this file, freeing any resources it uses.
+
+## HttpResponseHandle {#HttpResponseHandle}
+
+<!-- seed -->
+
+
+## HttpResponseHandle.getResponseCode {#HttpResponseHandle.getResponseCode}
+
+<!-- seed -->
+Returns the response code and response message returned by the server.
+
+## HttpResponseHandle.getResponseHeaders {#HttpResponseHandle.getResponseHeaders}
+
+<!-- seed -->
+Get an object containing the response's headers, in a format similar to that required by HTTPAPI.request.
+
+## HttpResponseHandle.read {#HttpResponseHandle.read}
+
+<!-- seed -->
+Read a number of bytes from this file.
+
+## HttpResponseHandle.readAll {#HttpResponseHandle.readAll}
+
+<!-- seed -->
+Read the remainder of the file.
+
+## HttpResponseHandle.readLine {#HttpResponseHandle.readLine}
+
+<!-- seed -->
+Read a line from the file.
+
+## HttpResponseHandle.seek {#HttpResponseHandle.seek}
+
+<!-- seed -->
+Seek to a new position within the file, changing where bytes are written to.
+
+## HttpResponseHandle.close {#HttpResponseHandle.close}
+
+<!-- seed -->
+Close this file, freeing any resources it uses.
+
+## HttpStatus {#HttpStatus}
+
+<!-- seed -->
+The HTTP status code and reason phrase of a response.
+
+- `code` (number): The status code, e.g. 200.
+- `message` (string): The reason phrase, e.g. "OK".
+
+## WebsocketHandle {#WebsocketHandle}
+
+<!-- seed -->
+
+
+## WebsocketHandle.id {#WebsocketHandle.id}
+
+<!-- seed -->
+
+
+## WebsocketHandle.receive {#WebsocketHandle.receive}
+
+<!-- seed -->
+Wait for a message from the server.
+
+## WebsocketHandle.send {#WebsocketHandle.send}
+
+<!-- seed -->
+Send a websocket message to the connected server.
+
+## WebsocketHandle.close {#WebsocketHandle.close}
+
+<!-- seed -->
+Close this websocket: send a close frame to the server and wait for its answer.
+
+## WebsocketHandle.getResponseHeaders {#WebsocketHandle.getResponseHeaders}
+
+<!-- seed -->
+Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request.

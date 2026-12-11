@@ -420,3 +420,13 @@ How a new `WebSocket` connects, when it is given more than a list of subprotocol
 
 - `protocols` (string or list of strings, optional): the subprotocols to offer.
 - `headers` (object of strings, optional): extra headers of the handshake request.
+
+## EventListenerObject {#EventListenerObject}
+
+<!-- seed -->
+
+
+## EventListenerObject.handleEvent {#EventListenerObject.handleEvent}
+
+<!-- seed -->
+

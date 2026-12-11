@@ -86,3 +86,72 @@ How long taking a lock waits.
 
 - `timeout` (number, optional): how long to wait for the lock, in milliseconds, before failing with
   `ERR_STORAGE_LOCKED`; 10 000 if not given, 0 tries once.
+
+## StoredValue {#StoredValue}
+
+<!-- seed -->
+One value kept in a file (storage.open).
+
+## StoredValue.path {#StoredValue.path}
+
+<!-- seed -->
+The file.
+
+## StoredValue.get {#StoredValue.get}
+
+<!-- seed -->
+The value, or undefined when there is none. Falls back to a complete replacement that a restart left before it
+was renamed; a damaged file with nothing to fall back to throws `ERR_STORAGE_INVALID`.
+
+## StoredValue.set {#StoredValue.set}
+
+<!-- seed -->
+Replace the value: the new JSON is written to a temporary file next to it and renamed over the file, so a restart
+at any moment leaves the old or the new value. Takes no lock: of two processes writing, the last one wins.
+
+## StoredValue.update {#StoredValue.update}
+
+<!-- seed -->
+Read, change and write the value under the lock (`storage.lock`), so that two processes updating it at once lose
+neither change. `fn` gets the current value (undefined: none) and returns the new one; undefined deletes it.
+Returns the new value.
+
+## StoredValue.delete {#StoredValue.delete}
+
+<!-- seed -->
+Delete the value (and a replacement left by a restart).
+
+## StoredJournal {#StoredJournal}
+
+<!-- seed -->
+An append-only log kept in a file, one entry per line, oldest first (storage.journal).
+
+## StoredJournal.path {#StoredJournal.path}
+
+<!-- seed -->
+The file.
+
+## StoredJournal.limit {#StoredJournal.limit}
+
+<!-- seed -->
+The most entries it keeps, or null.
+
+## StoredJournal.append {#StoredJournal.append}
+
+<!-- seed -->
+Append entries (a text entry must be one line), under the lock; cuts the file back once it is 25 % over the limit.
+
+## StoredJournal.read {#StoredJournal.read}
+
+<!-- seed -->
+The newest `limit` entries, oldest first.
+
+## StoredJournal.rewrite {#StoredJournal.rewrite}
+
+<!-- seed -->
+Replace every entry (atomically, under the lock).
+
+## StoredJournal.clear {#StoredJournal.clear}
+
+<!-- seed -->
+Delete every entry.

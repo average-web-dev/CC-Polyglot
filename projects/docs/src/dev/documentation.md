@@ -69,7 +69,9 @@ The parts of a path, as `parse` returns them and `format` takes them.
 - `ext` (string): the extension, with its dot; empty when there is none.
 ```
 
-Field names stay in code font: they are the keys of the data, the same in every language. The language blocks show
+A data shape may have methods that only answer a question about it (`isFile()` of `FsStats`): they are listed as
+fields, with their parentheses. Field names stay in code font: they are the keys of the data, the same in every
+language. The language blocks show
 the shape as declared (an interface in TypeScript, a JSDoc `@typedef` in JavaScript). The details of items, blocks and
 entities are described on their reference pages instead (`REFERENCE_SHAPES` in `scripts/api-pages.mjs`).
 
@@ -80,9 +82,12 @@ device types (`devices/<type>.md`).
 `scripts/extract-ts.mjs` (`:docs:extractApi`) reads the `@cc-polyglot/types` package with the TypeScript compiler,
 the same types an editor sees. It groups the forms of one operation under one member: `fs.readFileSync`, the
 callback form `fs.readFile` and `fs/promises.readFile` are all `readFile`. The id of a form is its `@docId` JSDoc tag
-if it has one, else its name without `Sync`. It follows the members' parameter and return types, and the fields of
-what it finds, to the data shapes: every interface or object type of the package with fields and no methods that is
-not a class. JavaScript is printed from the same model: its signatures as JSDoc, its
+if it has one, else its name without `Sync`. It follows the members' parameter and return types, and the properties
+of what it finds, to the object types of the package that are no class and no module value. One with fields only
+(and methods that only answer a question about it) is a data shape; any other (`ChildProcess`, `TtyHandle`,
+`StoredValue`) is described like a class: a section for the type, one per member (`{#ChildProcess.kill}`), and a page
+of its own from 12 members on. A type that a class extends is described by the class (`TtyReadStream` by tty's
+`ReadStream`); the promise flavour of a type (`TtyHandlePromises`) gives the promise forms of its members. JavaScript is printed from the same model: its signatures as JSDoc, its
 examples as the TypeScript examples without their types.
 
 ### The fragments

@@ -230,3 +230,47 @@ The error of a failed operation (see [Paths and errors](#paths-and-errors)).
 - `message` (string): a message for people, with the code, the operation and the path.
 - `stack` (string, optional): where the error was made.
 - `cause` (any, optional): the error that caused this one, if any.
+
+## FsStats {#FsStats}
+
+<!-- seed -->
+Node-style `fs.Stats`. Times are epoch milliseconds (there are no `Date` fields).
+
+- `dev` (number)
+- `ino` (number)
+- `mode` (number)
+- `nlink` (number)
+- `uid` (number)
+- `gid` (number)
+- `rdev` (number)
+- `size` (number)
+- `blksize` (number)
+- `blocks` (number)
+- `atimeMs` (number)
+- `mtimeMs` (number)
+- `ctimeMs` (number)
+- `birthtimeMs` (number)
+- `readOnly` (boolean): CC extension: the path lives on a read-only mount.
+- `isFile()` (boolean)
+- `isDirectory()` (boolean)
+- `isSymbolicLink()` (boolean)
+- `isBlockDevice()` (boolean)
+- `isCharacterDevice()` (boolean)
+- `isFIFO()` (boolean)
+- `isSocket()` (boolean)
+
+## FsDirent {#FsDirent}
+
+<!-- seed -->
+Node-style `fs.Dirent`, returned by `readdir` with `withFileTypes`.
+
+- `name` (string)
+- `parentPath` (string): Absolute path of the directory containing the entry.
+- `path` (string): Deprecated alias of `parentPath`.
+- `isFile()` (boolean)
+- `isDirectory()` (boolean)
+- `isSymbolicLink()` (boolean)
+- `isBlockDevice()` (boolean)
+- `isCharacterDevice()` (boolean)
+- `isFIFO()` (boolean)
+- `isSocket()` (boolean)

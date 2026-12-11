@@ -134,3 +134,21 @@ How a new terminal input stream decides who gets its input; the system's job con
 How `decodeInput` reads mouse reports.
 
 - `mousePixels` (boolean, optional): the terminal reports the mouse in pixels.
+
+## TtySize {#TtySize}
+
+<!-- seed -->
+The size of a TTY.
+
+- `columns` (number): The width in characters.
+- `rows` (number): The height in characters.
+
+## FramebufferSize {#FramebufferSize}
+
+<!-- seed -->
+The size of a framebuffer: width × height pixels, columns × rows character cells of 6 × 9 pixels.
+
+- `width` (number): The width in pixels.
+- `height` (number): The height in pixels.
+- `columns` (number): The width in characters.
+- `rows` (number): The height in characters.

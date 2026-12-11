@@ -64,3 +64,48 @@ and an error without `error` listeners is still thrown.
 How the module's functions that wait for an event wait.
 
 - `signal` (abort signal, optional): stops waiting when it aborts; the wait then fails with an abort error.
+
+## EmitterLike {#EmitterLike}
+
+<!-- seed -->
+Anything with Node's `on` / `off` (or `removeListener`) pair.
+
+## EmitterLike.on {#EmitterLike.on}
+
+<!-- seed -->
+
+
+## EmitterLike.off {#EmitterLike.off}
+
+<!-- seed -->
+
+
+## EmitterLike.removeListener {#EmitterLike.removeListener}
+
+<!-- seed -->
+
+
+## AbortSignalLike {#AbortSignalLike}
+
+<!-- seed -->
+An AbortSignal-like object (`aborted`, `reason`, `addEventListener('abort', …)`).
+
+## AbortSignalLike.aborted {#AbortSignalLike.aborted}
+
+<!-- seed -->
+
+
+## AbortSignalLike.reason {#AbortSignalLike.reason}
+
+<!-- seed -->
+
+
+## AbortSignalLike.addEventListener {#AbortSignalLike.addEventListener}
+
+<!-- seed -->
+
+
+## AbortSignalLike.removeEventListener {#AbortSignalLike.removeEventListener}
+
+<!-- seed -->
+
