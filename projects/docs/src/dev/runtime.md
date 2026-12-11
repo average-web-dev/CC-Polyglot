@@ -381,9 +381,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     into a pipe or a file only the text and its line breaks are written;
   - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
     CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
-  - input: stdin flowing; its bytes become `key` / `char` events, Ctrl+T and Ctrl+C `terminate`, a caught signal
-    too. The TTY turns raw only once CraftOS waits for an event (not a native call's result), so Ctrl+C still sends
-    SIGINT to a busy script. The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
+  - input: stdin flowing. Once raw, CraftOS asks the terminal for the kitty keyboard protocol and bracketed paste,
+    so its keys become CC's `key` (repeats with `isHeld`), `key_up`, `char` and `paste` events, a modifier key alone
+    too (edit's menu opens with Ctrl). Ctrl+C and Ctrl+T held for a second are `terminate`, a caught signal too;
+    Ctrl+R / Ctrl+S held reboot or shut down the computer, in the client. Plain bytes (a pipe, typed text) are
+    decoded as a terminal sends them. The TTY turns raw only once CraftOS waits for an event (not a native call's
+    result), so Ctrl+C still sends SIGINT to a busy script; killed, `craftos` gives the keyboard protocol back.
+    The bios runs as a coroutine that gets the events it waits for, as on a CC computer;
   - the process's working directory as `shell.dir()` for `-s`;
   - native modules for CC's `require`: `boot.lua` puts them into the registry's `_LOADED`, which `cc.require` copies
     into every program's `package.loaded`, so `require("internal/fs")` works without a change to CC's files.

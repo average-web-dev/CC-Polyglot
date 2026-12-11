@@ -1055,9 +1055,11 @@ Decided (2026-12-11, recommendations taken):
 - [ ] Monitors through `monitor.getTty()` and `setTextScale`.
 
 ### 20.6 — Input events from the TTY
-- [ ] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` / `mouse_*` / `term_resize` /
-  `monitor_touch` from the TTY's input.
-- [ ] Ctrl+C (SIGINT) becomes `terminate`.
+- [x] In raw mode with the kitty protocol, recover `key` / `key_up` / `char` / `paste` from the TTY's input (a fix
+  pulled forward: edit's menu needs Ctrl alone; `StdioCraftOSTest.keys_reach_craftos_programs`). Ctrl+T held for a
+  second terminates, as in CC; Ctrl+R / Ctrl+S held reboot or shut down the computer (the client does that).
+- [ ] `mouse_*` / `term_resize` / `monitor_touch` from the TTY's input.
+- [x] Ctrl+C (SIGINT, or the key in raw mode) becomes `terminate`.
 
 ### 20.7 — Network
 - [ ] `rednet` / `gps` in CC's format, over modems.
