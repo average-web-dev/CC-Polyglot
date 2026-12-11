@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared.integration;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
@@ -51,8 +50,8 @@ public final class RecipeModHelpers {
     }
 
     /**
-     * Get additional CC: Polyglot-related items which may not be visible in a creative tab. This includes upgraded
-     * turtle and pocket computers for each upgrade.
+     * Get additional CC: Polyglot-related items which are not in a creative tab: a turtle for each upgrade. The creative
+     * tab only has turtles without upgrades, but every pocket computer variant.
      *
      * @param registries The currently available registries.
      * @return The additional stacks to show.
@@ -63,13 +62,6 @@ public final class RecipeModHelpers {
             var turtle = turtleSupplier.get();
             forEachRegistry(registries, ITurtleUpgrade.REGISTRY, upgrade ->
                 upgradeItems.add(DataComponentUtil.createStack(turtle, ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(upgrade)))
-            );
-        }
-
-        for (var pocketSupplier : POCKET_COMPUTERS) {
-            var pocket = pocketSupplier.get();
-            forEachRegistry(registries, IPocketUpgrade.REGISTRY, upgrade ->
-                upgradeItems.add(DataComponentUtil.createStack(pocket, ModRegistry.DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(upgrade)))
             );
         }
 
