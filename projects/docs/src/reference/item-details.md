@@ -29,9 +29,9 @@ import peripheral from 'peripheral';
 let item = turtle.getItemDetail();
 let detailed = turtle.getItemDetail(3, true);
 
-// A chest next to the computer, or behind a wired modem. Slots count from 1.
+// A chest next to the computer, or behind a wired modem. Slots count from 1; list() is a Map.
 let [chest] = peripheral.find('inventory');
-for (let [slot, stack] of Object.entries(chest.list())) {
+for (let [slot, stack] of chest.list()) {
     console.log(`${slot}: ${stack.count} × ${stack.name}`);
 }
 let first = chest.getItemDetail(1);
@@ -107,9 +107,9 @@ A stack of Stripped Acacia Logs:
 ## Item tags
 The [tags][item tags] an item has.
 
- - `tags: { [tag: string]: boolean }`: The set of tags for this item. This is a mapping of tag name to `true`.
+ - `tags: Set<string>`: The set of tags for this item (in Lua a table mapping each tag name to `true`).
 
-While the representation of tags is a little more complicated than a single list, this makes it very easy to check if an
+A set makes it very easy to check if an
 item has a certain tag:
 
 ```js
@@ -120,7 +120,7 @@ import turtle from 'turtle';
  * @param {number} slot
  */
 function isLog(slot) {
-    return turtle.getItemDetail(slot, true)?.tags['minecraft:logs'] === true;
+    return turtle.getItemDetail(slot, true)?.tags?.has('minecraft:logs') === true;
 }
 ```
 
@@ -131,10 +131,10 @@ A stack of Stripped Acacia Logs:
 {
     name: "minecraft:stripped_acacia_log",
     count: 32,
-    tags: {
-        "minecraft:acacia_logs": true,
-        "minecraft:logs": true,
-        "minecraft:logs_that_burn": true,
+    tags: Set(3) {
+        "minecraft:acacia_logs",
+        "minecraft:logs",
+        "minecraft:logs_that_burn",
     },
 }
 ```
@@ -142,7 +142,7 @@ A stack of Stripped Acacia Logs:
 ## Item groups
 The creative tabs this item appears on:
 
- - `itemGroups: { id?: string, displayName: string }[]`: The item groups this item appears on, each with its id and
+ - `itemGroups: { id: string | null, displayName: string }[]`: The item groups this item appears on, each with its id and
    display name.
 
 ### Example
@@ -237,13 +237,13 @@ A diamond pickaxe with Efficiency V:
 ## Potion effects
 The effects this potion (or potion-imbued item, such as a tipped arrow) has:
 
- - `potionEffects?: { name: string, displayName: string, potency?: number, duration?: number }[]`: The effects this
+ - `potionEffects?: { name: string, displayName: string, potency: number | null, duration: number | null }[]`: The effects this
    item has; missing when it has none. Each potion effect has:
     - `name`: The namespaced ID for this effect, e.g. `minecraft:regeneration`. See [the Minecraft wiki][effect
       ids] for a list of vanilla effect IDs.
     - `displayName`: The translated display name for this potion effect.
-    - `potency`: The potency of this effect (`2` for "Regeneration II"); missing for the first level.
-    - `duration`: How long this effect lasts, in seconds (`Infinity` for an endless one); missing for an instant
+    - `potency`: The potency of this effect (`2` for "Regeneration II"); `null` for the first level.
+    - `duration`: How long this effect lasts, in seconds (`Infinity` for an endless one); `null` for an instant
       effect.
 
 ### Example

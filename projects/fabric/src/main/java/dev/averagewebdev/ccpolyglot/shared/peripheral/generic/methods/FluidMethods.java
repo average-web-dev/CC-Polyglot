@@ -4,14 +4,16 @@
 
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
+import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
+import dev.averagewebdev.ccpolyglot.shared.details.FluidBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.platform.FabricFluidContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
-import dev.averagewebdev.ccpolyglot.shared.details.DetailHelpers;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -26,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,16 +54,13 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
 
     @Override
     @ScriptFunction(mainThread = true)
-    public Map<Integer, Map<String, ?>> tanks(StorageWrapper fluids) {
-        Map<Integer, Map<String, ?>> result = new HashMap<>();
+    public Map<Integer, Detail<FluidBasicDetail>> tanks(StorageWrapper fluids) {
+        Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
         var index = 0;
         for (var tank : fluids.container().tanks()) {
             index++;
             if (tank.isEmpty()) continue;
-            result.put(index, Map.of(
-                "name", DetailHelpers.getId(BuiltInRegistries.FLUID, tank.fluid()),
-                "amount", tank.amount()
-            ));
+            result.put(index, new Detail<>(new FluidBasicDetail(DetailHelpers.getId(BuiltInRegistries.FLUID, tank.fluid()), tank.amount())));
         }
         return result;
     }

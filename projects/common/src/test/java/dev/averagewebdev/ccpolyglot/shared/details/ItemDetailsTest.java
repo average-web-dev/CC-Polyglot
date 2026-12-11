@@ -5,6 +5,8 @@
 package dev.averagewebdev.ccpolyglot.shared.details;
 
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.test.core.CustomMatchers;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +14,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import org.hamcrest.Matcher;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -26,34 +27,29 @@ import static org.hamcrest.Matchers.not;
 
 @WithMinecraft
 class ItemDetailsTest {
-    @BeforeAll
-    public static void setup() {
-        VanillaDetailRegistries.ITEM_STACK.addProvider(ItemDetails::fill);
-    }
-
     /**
      * Test that all potion-imbued items (potions, throwables and arrows) have the correct duration.
      */
     @Test
     public void testPotionDurations() {
         assertThat(
-            VanillaDetailRegistries.ITEM_STACK.getDetails(PotionContents.createItemStack(Items.POTION, Potions.LONG_NIGHT_VISION)),
-            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 480.0))))
+            details(PotionContents.createItemStack(Items.POTION, Potions.LONG_NIGHT_VISION)),
+            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 480L))))
         );
 
         assertThat(
-            VanillaDetailRegistries.ITEM_STACK.getDetails(PotionContents.createItemStack(Items.LINGERING_POTION, Potions.LONG_NIGHT_VISION)),
-            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 120.0))))
+            details(PotionContents.createItemStack(Items.LINGERING_POTION, Potions.LONG_NIGHT_VISION)),
+            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 120L))))
         );
 
         assertThat(
-            VanillaDetailRegistries.ITEM_STACK.getDetails(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.LONG_NIGHT_VISION)),
-            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 480.0))))
+            details(PotionContents.createItemStack(Items.SPLASH_POTION, Potions.LONG_NIGHT_VISION)),
+            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 480L))))
         );
 
         assertThat(
-            VanillaDetailRegistries.ITEM_STACK.getDetails(PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.LONG_NIGHT_VISION)),
-            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 60.0))))
+            details(PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.LONG_NIGHT_VISION)),
+            containsEntryWith("potionEffects", contains(allOf(containsEntry("name", "minecraft:night_vision"), containsEntry("duration", 60L))))
         );
     }
 
@@ -62,15 +58,25 @@ class ItemDetailsTest {
      */
     @Test
     public void testAttributesAndComponentCount() {
-        var details = VanillaDetailRegistries.ITEM_STACK.getDetails(new ItemStack(Items.DIAMOND_SWORD));
+        var details = details(new ItemStack(Items.DIAMOND_SWORD));
         assertThat(details, containsEntryWith("attributes", hasItem(allOf(
             containsEntry("attribute", "minecraft:generic.attack_damage"),
-            containsEntry("amount", 6.0),
+            containsEntry("amount", 6L),
             containsEntry("operation", "add_value"),
             containsEntry("slot", "mainhand")
         ))));
-        assertThat(details, containsEntry("componentCount", new ItemStack(Items.DIAMOND_SWORD).getComponents().size()));
-        assertThat(VanillaDetailRegistries.ITEM_STACK.getDetails(new ItemStack(Items.DIRT)), not(hasKey("attributes")));
+        assertThat(details, containsEntry("componentCount", (long) new ItemStack(Items.DIAMOND_SWORD).getComponents().size()));
+        assertThat(details(new ItemStack(Items.DIRT)), not(hasKey("attributes")));
+    }
+
+    /** The details as a script sees them, as plain Java maps and lists. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, ?> details(ItemStack stack) {
+        try {
+            return (Map<String, ?>) ScriptValue.from(VanillaDetailRegistries.ITEM_STACK.getDetails(stack)).toJava();
+        } catch (ScriptException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static Matcher<Map<? extends String, ?>> containsEntry(String key, Object value) {

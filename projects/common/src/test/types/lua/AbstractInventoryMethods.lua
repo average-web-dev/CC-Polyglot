@@ -9,12 +9,12 @@ local AbstractInventoryMethods = {}
 function AbstractInventoryMethods:size() end
 
 ---List all items in this inventory.
----@return table<number, any>
+---@return table<number, ItemBasicDetail>
 function AbstractInventoryMethods:list() end
 
 ---Get detailed information about an item.
 ---@param slot number
----@return any
+---@return ItemDetail|nil
 function AbstractInventoryMethods:getItemDetail(slot) end
 
 ---Get the maximum number of items which can be stored in this slot.

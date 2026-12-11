@@ -7,15 +7,18 @@ package dev.averagewebdev.ccpolyglot.lang.js;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bool;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Bytes;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Callable;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.KeyedValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.SetValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.CoreConfig;
 import org.graalvm.polyglot.Value;
@@ -26,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -54,6 +58,8 @@ final class JsValues {
     private static final int KIND_OBJECT = 7;
     /** An object made by {@link JsBridge#wrap}. */
     private static final int KIND_HANDLE = 9;
+    private static final int KIND_MAP = 10;
+    private static final int KIND_SET = 11;
 
     private static final Object IN_PROGRESS = new Object();
 
@@ -68,6 +74,10 @@ final class JsValues {
     private final Value newArray;
     private final Value defineAll;
     private final Value fillArray;
+    private final Value mapEntriesOf;
+    private final Value setItemsOf;
+    private final Value newMap;
+    private final Value newSet;
     final Value undefined;
 
     JsValues(JsBridge bridge, Value runtime) {
@@ -82,6 +92,10 @@ final class JsValues {
         newArray = runtime.getMember("newArray");
         defineAll = runtime.getMember("defineAll");
         fillArray = runtime.getMember("fillArray");
+        mapEntriesOf = runtime.getMember("mapEntriesOf");
+        setItemsOf = runtime.getMember("setItemsOf");
+        newMap = runtime.getMember("newMap");
+        newSet = runtime.getMember("newSet");
         undefined = runtime.getMember("undefined");
     }
 
@@ -180,7 +194,7 @@ final class JsValues {
                 var target = bridge.handleTarget(value);
                 return target == null ? Absent.INSTANCE : Handle.of(target);
             }
-            case KIND_ARRAY, KIND_OBJECT -> {
+            case KIND_ARRAY, KIND_OBJECT, KIND_MAP, KIND_SET -> {
                 // Values are trees (D2): a cycle is refused, a shared (non-cyclic) reference becomes a copy.
                 if (walk.seen.putIfAbsent(value, IN_PROGRESS) != null) {
                     throw mode == Mode.ARGUMENT ? new ScriptException("Cannot serialise recursive object") : dataClone("circular structure");
@@ -193,7 +207,12 @@ final class JsValues {
                         return done.value();
                     }
                     var before = walk.count;
-                    var converted = kind == KIND_ARRAY ? toListValue(value, mode, walk, depth) : toMapValue(value, mode, walk, depth);
+                    var converted = switch (kind) {
+                        case KIND_ARRAY -> toListValue(value, mode, walk, depth);
+                        case KIND_MAP -> toKeyedValue(value, mode, walk, depth);
+                        case KIND_SET -> toSetValue(value, mode, walk, depth);
+                        default -> toMapValue(value, mode, walk, depth);
+                    };
                     walk.done.put(value, new Done(converted, walk.count - before));
                     return converted;
                 } finally {
@@ -238,6 +257,40 @@ final class JsValues {
             builder.put(entries.getArrayElement(i).asString(), converted);
         }
         return builder.build();
+    }
+
+    /** A JS Map: its keys must be numbers, strings or booleans. */
+    private KeyedValue toKeyedValue(Value value, Mode mode, Walk walk, int depth) throws ScriptException {
+        var entries = mapEntriesOf.execute(value);
+        var size = entries.getArraySize();
+        walk.count(size / 2);
+        var out = new LinkedHashMap<ScriptValue, ScriptValue>((int) size);
+        for (long i = 0; i + 1 < size; i += 2) {
+            var key = toValue(entries.getArrayElement(i), mode, walk, depth + 1);
+            if (!KeyedValue.isKey(key)) throw mapKey(mode, "Map key");
+            out.put(key, toValue(entries.getArrayElement(i + 1), mode, walk, depth + 1));
+        }
+        return KeyedValue.of(out);
+    }
+
+    /** A JS Set: its items must be numbers, strings or booleans. */
+    private SetValue toSetValue(Value value, Mode mode, Walk walk, int depth) throws ScriptException {
+        var items = setItemsOf.execute(value);
+        var size = items.getArraySize();
+        walk.count(size);
+        var out = new ArrayList<ScriptValue>((int) size);
+        for (long i = 0; i < size; i++) {
+            var item = toValue(items.getArrayElement(i), mode, walk, depth + 1);
+            if (!KeyedValue.isKey(item)) throw mapKey(mode, "Set item");
+            out.add(item);
+        }
+        return SetValue.of(out);
+    }
+
+    private static ScriptException mapKey(Mode mode, String what) {
+        return mode == Mode.ARGUMENT
+            ? new ScriptException(what + " must be a number, string or boolean")
+            : dataClone(what + " that is not a number, string or boolean");
     }
 
     private boolean isUndefined(Value value) {
@@ -285,6 +338,8 @@ final class JsValues {
             case Callable ignored -> "function";
             case ListValue ignored -> "object";
             case MapValue ignored -> "object";
+            case KeyedValue ignored -> "object";
+            case SetValue ignored -> "object";
             case Handle ignored -> "object";
             case Bytes ignored -> value.hasBufferElements() ? "ArrayBuffer" : "ArrayBufferView";
             case Absent ignored -> typeOf(value);
@@ -333,6 +388,18 @@ final class JsValues {
      * converted is thrown into the guest as its error.
      */
     Value toJs(@Nullable Object java, boolean promises) {
+        return toJsValue(java, promises);
+    }
+
+    /**
+     * Like {@link #toJs}, but a {@link Map} is a JS object (with every map inside it), not a JS {@code Map}: for the
+     * binding's own objects (a module's constants, an error's fields, a resolved module).
+     */
+    Value toJsObject(@Nullable Object java, boolean promises) {
+        return toJsValue(java instanceof Map<?, ?> map && !(map instanceof ScriptObject<?, ?>) ? ScriptObject.of(map) : java, promises);
+    }
+
+    private Value toJsValue(@Nullable Object java, boolean promises) {
         ScriptValue value;
         try {
             value = ScriptValue.from(java);
@@ -372,6 +439,20 @@ final class JsValues {
                     values.add(fromValue(entry.getValue(), promises));
                 }
                 yield defineAll.execute(newObject.execute(), ProxyArray.fromList(names), ProxyArray.fromList(values));
+            }
+            case KeyedValue map -> {
+                var keys = new ArrayList<Object>(map.size());
+                var values = new ArrayList<Object>(map.size());
+                for (var entry : map.entries().entrySet()) {
+                    keys.add(fromValue(entry.getKey(), promises));
+                    values.add(fromValue(entry.getValue(), promises));
+                }
+                yield newMap.execute(ProxyArray.fromList(keys), ProxyArray.fromList(values));
+            }
+            case SetValue set -> {
+                var items = new ArrayList<Object>(set.size());
+                for (var item : set) items.add(fromValue(item, promises));
+                yield newSet.execute(ProxyArray.fromList(items));
             }
             case Callable callable -> {
                 var function = callable.function();

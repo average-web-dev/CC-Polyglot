@@ -77,7 +77,7 @@ export class CloseEvent extends Event {
 interface SocketHandle {
     send(message: string | ArrayBuffer | ArrayBufferView): void;
     close(code?: number, reason?: string): void;
-    getResponseHeaders(): Record<string, string>;
+    getResponseHeaders(): [string, string][];
 }
 
 interface HttpModule {
@@ -266,9 +266,8 @@ export class WebSocket extends EventTarget {
                 return;
             }
             this.#socket = socket;
-            let headers = socket.getResponseHeaders();
-            for (let name of Object.keys(headers)) {
-                if (name.toLowerCase() === 'sec-websocket-protocol') this.#protocol = headers[name];
+            for (let [name, value] of socket.getResponseHeaders()) {
+                if (name.toLowerCase() === 'sec-websocket-protocol') this.#protocol = value;
             }
             this.#state = WebSocket.OPEN;
             this.dispatchEvent(new Event('open'));

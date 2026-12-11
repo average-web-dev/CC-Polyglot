@@ -6,7 +6,6 @@ package dev.averagewebdev.ccpolyglot;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.ForgeCCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.api.detail.ForgeDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.media.MediaCapability;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementCapability;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralCapability;
@@ -19,7 +18,6 @@ import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
-import dev.averagewebdev.ccpolyglot.shared.details.FluidData;
 import dev.averagewebdev.ccpolyglot.shared.integration.CreateIntegration;
 import dev.averagewebdev.ccpolyglot.shared.integration.MoreRedIntegration;
 import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessage;
@@ -31,6 +29,8 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.FluidMetho
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.InventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.DeviceIdAttachment;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeConfigFile;
+import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
+import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
@@ -54,8 +54,6 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.BlockCapability;
-import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
-import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -126,7 +124,6 @@ public final class CCPolyglot {
         ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.FluidHandler.BLOCK);
         ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.EnergyStorage.BLOCK);
 
-        ForgeDetailRegistries.FLUID_STACK.addProvider(FluidData::fill);
 
         if (ModList.get().isLoaded(CreateIntegration.ID)) event.enqueueWork(CreateIntegration::setup);
     }

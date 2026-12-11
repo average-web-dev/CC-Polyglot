@@ -27,11 +27,11 @@ test.eq('minecraft:white_shulker_box', box.types[0]);
 test.assert(box.types.includes('turtle_equipment'), `types: ${box.types.join(', ')}`);
 test.assert(box.id.startsWith('minecraft:white_shulker_box_'), `id: ${box.id}`);
 test.eq(27, box.size());
-test.eq(0, Object.keys(box.list()).length, 'empty at first');
+test.eq(0, box.list().size, 'empty at first');
 
 test.eq(32, box.pullItemsFromTurtle(2), 'pull the dirt from slot 2');
 test.eq(0, turtle.getItemCount(2));
-test.eq('minecraft:dirt', box.list()[1]?.name);
+test.eq('minecraft:dirt', box.list().get(1)?.name);
 test.eq(32, box.getItemDetail(1)?.count);
 test.eq(null, box.getItemDetail(2), 'slot 2 of the box is empty');
 

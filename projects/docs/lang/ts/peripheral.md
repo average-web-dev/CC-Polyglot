@@ -27,5 +27,5 @@ for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
 import peripheral from 'peripheral';
 
 let [tank] = peripheral.find('turtle_equipment', (d) => d.types.includes('fluid_storage'));
-if (tank && tank.pumpDown!() > 0) console.log(tank.tanks!()[1]);
+if (tank && tank.pumpDown!() > 0) console.log(tank.tanks!().get(1));
 ```

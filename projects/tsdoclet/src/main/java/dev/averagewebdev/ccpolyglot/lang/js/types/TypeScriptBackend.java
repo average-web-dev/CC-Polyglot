@@ -12,7 +12,6 @@ import dev.averagewebdev.ccpolyglot.doclet.ParamDef;
 import dev.averagewebdev.ccpolyglot.doclet.RecordDef;
 import dev.averagewebdev.ccpolyglot.doclet.Type;
 
-import javax.lang.model.element.Element;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
+import javax.lang.model.element.Element;
 
 /**
  * The TypeScript backend: renders the {@link ApiModel} as ambient {@code .d.ts} declarations, one file per module,
@@ -122,7 +122,10 @@ public final class TypeScriptBackend {
 
     private void renderModule(ModuleDef module) {
         var body = new ArrayList<String>();
-        for (var function : module.functions()) body.addAll(renderFunction(function, false));
+        for (var function : module.functions()) {
+            checkReturn(function);
+            body.addAll(renderFunction(function, false));
+        }
         if (body.isEmpty()) return;
 
         var isPeripheral = module.kind() == ModuleDef.Kind.PERIPHERAL;
@@ -334,6 +337,49 @@ public final class TypeScriptBackend {
         files.put("man/lib/" + module.id() + ".md", out.toString());
     }
 
+    /**
+     * What a function returns must say why it is no record: an open object ({@code ScriptObject}) needs
+     * {@code @cc.open <reason>}, a map with text keys (usually an object in disguise) {@code @cc.map <reason>}. An
+     * override that gives exactly the derived type is redundant.
+     */
+    private void checkReturn(FunctionDef function) {
+        var doc = function.doc();
+        if (doc.override("cc-r.overload") != null || doc.override("cc-r.return") == null && function.returns() instanceof Type.Opaque) return;
+        if (contains(function.returns(), t -> t instanceof Type.ObjectOf) && doc.override("cc.open") == null) {
+            error(function.origin(), "Returns an open object (ScriptObject): give the reason with @cc.open, or return a record");
+        }
+        if (contains(function.returns(), TypeScriptBackend::isTextMap) && doc.override("cc.map") == null) {
+            error(function.origin(), "Returns a map with text keys (a JS Map): give the reason with @cc.map, or return a record");
+        }
+        var override = doc.override("cc-r.return");
+        if (override != null && !(function.returns() instanceof Type.Opaque)) {
+            var derived = type(function.returns());
+            if (function.returns() instanceof Type.Optional) derived += " | undefined";
+            else if (function.nullable() && !derived.contains("null")) derived += " | null";
+            if (override.trim().equals(derived)) error(function.origin(), "@cc-r.return " + override.trim() + " is the derived type: remove it");
+        }
+    }
+
+    /** Whether a type is a map with text keys. */
+    private static boolean isTextMap(Type type) {
+        return type instanceof Type.MapOf map && map.key().equals(Type.TEXT);
+    }
+
+    /** Whether {@code type} or a type in it matches. */
+    private static boolean contains(Type type, java.util.function.Predicate<Type> test) {
+        if (test.test(type)) return true;
+        return switch (type) {
+            case Type.ListOf list -> contains(list.element(), test);
+            case Type.SetOf set -> contains(set.element(), test);
+            case Type.MapOf map -> contains(map.key(), test) || contains(map.value(), test);
+            case Type.ObjectOf object -> contains(object.value(), test);
+            case Type.Optional optional -> contains(optional.value(), test);
+            case Type.Union union -> union.variants().stream().anyMatch(v -> contains(v, test));
+            case Type.Callback callback -> false;
+            default -> false;
+        };
+    }
+
     /** A parameter of a TS signature. */
     private record Param(String name, String type, boolean optional, boolean skippable, boolean rest) {
     }
@@ -385,7 +431,7 @@ public final class TypeScriptBackend {
     }
 
     private Param param(ParamDef p) {
-        var type = type(p.type());
+        var type = input(() -> type(p.type()));
         if (p.rest()) {
             return new Param(p.name(), type.contains(" ") ? "(" + type + ")[]" : type + "[]", false, false, true);
         }
@@ -437,12 +483,23 @@ public final class TypeScriptBackend {
         if (unionType != null) {
             out.append("type ").append(rec.name()).append(" =\n    | ").append(unionType.replace(" | ", "\n    | ")).append(";\n");
         } else {
-            // An options bag passed *into* a function: a nullable component may be left out.
-            var options = rec.options() || doc.override("cc-r.options") != null;
+            // An options bag passed *into* a function, or an open object (which leaves null fields out): a nullable
+            // component may be missing.
+            var options = rec.options() || rec.open() || doc.override("cc-r.options") != null;
             var overrides = componentOverrides(doc);
             out.append("interface ").append(rec.name()).append(" {\n");
+            var inputRecord = rec.options() || doc.override("cc-r.options") != null;
+            if (!inputRecord) {
+                var open = rec.open() || rec.components().stream().anyMatch(c -> contains(c.type(), t -> t instanceof Type.ObjectOf));
+                if (open && doc.override("cc.open") == null) {
+                    error(rec.origin(), "Record " + rec.name() + " has open fields: give the reason with @cc.open");
+                }
+                if (rec.components().stream().anyMatch(c -> contains(c.type(), TypeScriptBackend::isTextMap)) && doc.override("cc.map") == null) {
+                    error(rec.origin(), "Record " + rec.name() + " holds a map with text keys (a JS Map): give the reason with @cc.map");
+                }
+            }
             for (var comp : rec.components()) {
-                var derived = type(comp.type());
+                var derived = inputRecord ? input(() -> type(comp.type())) : type(comp.type());
                 var type = overrides.getOrDefault(comp.name(), derived);
                 var separator = ": ";
                 if (comp.nullable()) {
@@ -452,12 +509,13 @@ public final class TypeScriptBackend {
                         type += " | null";
                     }
                 }
-                if (type.contains("unknown")) {
+                if (type.contains("unknown") && !(comp.type() instanceof Type.ObjectOf)) {
                     error(comp.origin(), "Record component " + comp.name() + " maps to an imprecise TS type (" + type + ")");
                 }
                 if (comp.doc() != null) out.append(fieldDoc(comp.doc()));
                 out.append("    ").append(comp.name()).append(separator).append(type).append(";\n");
             }
+            if (rec.open()) out.append("    /** Fields added by other mods' detail providers. */\n    [field: string]: unknown;\n");
             out.append("}\n");
         }
         files.put(rec.name() + ".d.ts", out.toString());
@@ -544,6 +602,19 @@ public final class TypeScriptBackend {
 
     // ── Types ───────────────────────────────────────────────────────────────────
 
+    /** Whether the type being rendered is passed in (a parameter, an options record) rather than returned. */
+    private boolean input;
+
+    private String input(java.util.function.Supplier<String> render) {
+        var was = input;
+        input = true;
+        try {
+            return render.get();
+        } finally {
+            input = was;
+        }
+    }
+
     /** A type in TS syntax. The records and enums it names are declared too. */
     private String type(Type type) {
         return switch (type) {
@@ -560,9 +631,15 @@ public final class TypeScriptBackend {
                 var element = type(list.element());
                 yield (element.contains("|") || element.contains("=>") ? "(" + element + ")" : element) + "[]";
             }
-            // Numeric keys (e.g. slot → item) are numbers, anything else strings.
-            case Type.MapOf map -> "Record<" + (type(map.key()).equals("number") ? "number" : "string") + ", "
-                + type(map.value()) + ">";
+            // A Java map is a JS Map: numeric keys (e.g. slot → item) are numbers, anything else strings.
+            case Type.MapOf map -> {
+                var key = type(map.key()).equals("number") ? "number" : "string";
+                var value = type(map.value());
+                // A map passed in may also be a plain object.
+                yield input ? "Record<" + key + ", " + value + "> | Map<" + key + ", " + value + ">" : "Map<" + key + ", " + value + ">";
+            }
+            case Type.SetOf set -> "Set<" + type(set.element()) + ">";
+            case Type.ObjectOf object -> "Record<" + type(object.key()) + ", " + type(object.value()) + ">";
             case Type.Named named -> {
                 if (model.records().containsKey(named.qualifiedName()) || model.enums().containsKey(named.qualifiedName())) {
                     referenced.add(named.qualifiedName());

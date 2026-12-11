@@ -8,7 +8,7 @@ interface HttpRequestOptions {
      */
     body?: string | ArrayBufferView | ArrayBuffer;
     /** Additional request headers. */
-    headers?: Record<string, string>;
+    headers?: Record<string, string> | Map<string, string>;
     /** Whether to read the response in binary mode. */
     binary?: boolean;
     /** The HTTP method, e.g. "PUT". Defaults to GET, or POST with a body. */

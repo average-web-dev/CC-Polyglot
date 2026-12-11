@@ -39,6 +39,17 @@ public sealed interface Type {
     record MapOf(Type key, Type value) implements Type {
     }
 
+    /** A set of distinct values ({@code Set}). */
+    record SetOf(Type element) implements Type {
+    }
+
+    /**
+     * An object with open fields ({@code ScriptObject}): keys of the key type (text, an enum's names, {@code @OneOf}
+     * values), values of the value type.
+     */
+    record ObjectOf(Type key, Type value) implements Type {
+    }
+
     /**
      * A named type: a record or enum of the model ({@link ApiModel#records()}, {@link ApiModel#enums()}), or a script
      * object ({@link ModuleDef}).

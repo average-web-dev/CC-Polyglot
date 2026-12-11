@@ -11,7 +11,7 @@ type Tank = Device<IPeripheral & AbstractFluidMethods & EquipmentTankExtras>;
 
 /** The fluids as text, in the tank's order. */
 function fluids(tank: Tank): string {
-    return Object.values(tank.tanks()).map((t) => `${t.name} ${t.amount}`).join(', ');
+    return [...tank.tanks().values()].map((t) => `${t.name} ${t.amount}`).join(', ');
 }
 
 turtle.select(1);

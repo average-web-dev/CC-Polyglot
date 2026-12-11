@@ -14,19 +14,21 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Callable;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.KeyedValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.SetValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import org.jspecify.annotations.Nullable;
 import org.squiddev.cobalt.Constants;
 import org.squiddev.cobalt.LuaError;
-import org.squiddev.cobalt.function.LuaFunction;
 import org.squiddev.cobalt.LuaInteger;
 import org.squiddev.cobalt.LuaString;
 import org.squiddev.cobalt.LuaTable;
 import org.squiddev.cobalt.LuaValue;
 import org.squiddev.cobalt.ValueFactory;
+import org.squiddev.cobalt.function.LuaFunction;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -106,6 +108,17 @@ final class LuaValues {
                     table.rawset(entry.getKey(), item instanceof Callable callable && callable.function() != null
                         ? handles.function(callable.function(), table) : toLua(item));
                 }
+                yield table;
+            }
+            case KeyedValue map -> {
+                var table = new LuaTable(0, map.size());
+                for (var entry : map.entries().entrySet()) table.rawset(toLua(entry.getKey()), toLua(entry.getValue()));
+                yield table;
+            }
+            // A set is a table mapping each item to true.
+            case SetValue set -> {
+                var table = new LuaTable(0, set.size());
+                for (var item : set) table.rawset(toLua(item), Constants.TRUE);
                 yield table;
             }
             case Handle handle -> handles.toLua(handle);

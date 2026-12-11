@@ -21,5 +21,5 @@ function WebsocketHandle:send(message, binary) end
 function WebsocketHandle:close(code, reason) end
 
 ---Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request.
----@return table<string, string>
+---@return table[]
 function WebsocketHandle:getResponseHeaders() end

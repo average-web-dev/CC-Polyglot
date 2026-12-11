@@ -69,8 +69,20 @@ without `@cc-r.return` / `@cc-r.params` / `@cc-r.overload`. Other tags:
 name are overloads, a union is the union of its variants (a `@Wraps` record its component's type, `@OneOf` a
 literal union), varargs a rest parameter, `ScriptCallback<T>` `(value: T) => void`, a `@Skippable` parameter one
 overload with and one without it, an optional parameter before a required one `T | undefined`
-(`ApiDocletTest` in `projects/tsdoclet`). Item/block/entity/fluid detail shapes are hand-written in
+(`ApiDocletTest` in `projects/tsdoclet`).
+
+The Java type decides the TS type, as it decides the runtime value: a record is an interface, a `Map<K, V>` a
+`Map<K, V>` (as a parameter or in an options record also `Record<K, V>`, which Java accepts too), a `Set<T>` a
+`Set<T>`, a `ScriptObject<K, V>` a `Record<K, V>` (an enum or `@OneOf` key narrows `K`). A `Detail<R>` is the
+interface of `R`, an `@OpenFields` record: its `null` components are optional fields and it has an index signature
+for the fields other mods' detail providers add. The item, block, entity and fluid details are such records
+(`ItemDetails.ItemDetail` & co., marked `@cc-r.interface`); only `BlockInfo` is still hand-written in
 `projects/core/src/ts/types/details.d.ts`.
+
+Objects should be records. The backend **fails** a function that returns, or an output record that holds, an open
+object (`ScriptObject`, an `@OpenFields` record) without `@cc.open <reason>`, or a map with text keys (usually an
+object in disguise) without `@cc.map <reason>`; maps with number keys need no reason. It also fails a `@cc-r.return`
+that is exactly the derived type: remove such an override.
 
 ## Javadoc tags
 
