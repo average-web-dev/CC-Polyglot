@@ -11,104 +11,89 @@ SPDX-License-Identifier: MPL-2.0
 
 # Console
 
-<!-- seed -->
+A console writing to streams of the program's choice instead of its standard output and error output. Its functions
+do what the [console module's](../console.md) do, on its own streams, with its own counters, timers and groups.
 
 ## Console {#Console}
 
-<!-- seed -->
-
+Makes a console from an output stream and an optional error stream (else the output stream for both), or from
+options: the streams, whether write errors are ignored (the default), the colour mode (automatic: colours on a colour
+terminal; or always or never), the indentation of groups and the inspection options for values. It can be made
+without `new`, as in Node.js.
 
 ## log {#Console.log}
 
-<!-- seed -->
-Print to stdout, formatted like util.format (`%s %d %i %f %j %o %O %c %%`).
+Prints values to the console's output stream, formatted; see [`console.log`](../console.md#log).
 
 ## info {#Console.info}
 
-<!-- seed -->
-
+The same as `log`.
 
 ## debug {#Console.debug}
 
-<!-- seed -->
-
+The same as `log`.
 
 ## dirxml {#Console.dirxml}
 
-<!-- seed -->
-
+The same as `log`.
 
 ## warn {#Console.warn}
 
-<!-- seed -->
-Print to stderr (red on colour terminals).
+Prints values to the console's error stream, formatted; see [`console.warn`](../console.md#warn).
 
 ## error {#Console.error}
 
-<!-- seed -->
-
+The same as `warn`.
 
 ## dir {#Console.dir}
 
-<!-- seed -->
-Print util.inspect(object, options) to stdout.
+Prints one inspected value to the output stream; see [`console.dir`](../console.md#dir).
 
 ## trace {#Console.trace}
 
-<!-- seed -->
-Print "Trace: message" and the current stack to stderr.
+Prints the values and the call stack to the error stream; see [`console.trace`](../console.md#trace).
 
 ## assert {#Console.assert}
 
-<!-- seed -->
-Print "Assertion failed[: …]" to stderr unless `value` is truthy.
+Prints `Assertion failed` and the messages to the error stream when a value is false; see
+[`console.assert`](../console.md#assert).
 
 ## clear {#Console.clear}
 
-<!-- seed -->
-Clear the terminal and move the cursor to the top left.
+Clears the terminal when the output stream is one; see [`console.clear`](../console.md#clear).
 
 ## count {#Console.count}
 
-<!-- seed -->
-
+Counts the calls with a label and prints the count; see [`console.count`](../console.md#count).
 
 ## countReset {#Console.countReset}
 
-<!-- seed -->
-
+Sets the count of a label back to zero.
 
 ## group {#Console.group}
 
-<!-- seed -->
-
+Indents what the console prints afterwards, until `groupEnd`; see [`console.group`](../console.md#group).
 
 ## groupCollapsed {#Console.groupCollapsed}
 
-<!-- seed -->
-
+The same as `group`.
 
 ## groupEnd {#Console.groupEnd}
 
-<!-- seed -->
-
+Ends the innermost group.
 
 ## time {#Console.time}
 
-<!-- seed -->
-
+Starts a timer with a label; see [`console.time`](../console.md#time).
 
 ## timeEnd {#Console.timeEnd}
 
-<!-- seed -->
-
+Stops a timer and prints the time it ran.
 
 ## timeLog {#Console.timeLog}
 
-<!-- seed -->
-
+Prints the time of a running timer without stopping it.
 
 ## table {#Console.table}
 
-<!-- seed -->
-Print an array or object (or Map/Set) as a table, drawn with ASCII characters.
+Prints a list or an object as a table; see [`console.table`](../console.md#table).

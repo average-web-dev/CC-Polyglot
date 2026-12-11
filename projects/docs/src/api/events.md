@@ -11,59 +11,50 @@ SPDX-License-Identifier: MPL-2.0
 
 # events
 
-<!-- seed -->
-Node's `EventEmitter`: `import EventEmitter from 'events'` (the module is the class).
+Objects that announce named events to the functions that listen for them, as in Node.js's `events`: the module is
+the [`EventEmitter`](events/EventEmitter.md) class, with a few helpers to wait for events.
 
-- `on(name, listener)`, `once`, `off`, `emit(name, ...args)`, `listenerCount(name)`, `removeAllListeners(name?)`,
-  `prependListener`, `setMaxListeners`.
-- Statics: `EventEmitter.once(emitter, name)` (a promise), `EventEmitter.on(emitter, name)` (an async iterator),
-  `errorMonitor`.
-
-The computer's own events (`timer`, `redstone`, `peripheral`, …) are on the `system` module's bus.
+The computer's own events (timers, redstone, devices, …) are not emitted here but on the event bus of the `system`
+module.
 
 ## prototype {#prototype}
 
-<!-- seed -->
-
+The prototype of the emitters: the functions every `EventEmitter` has, and what a class that extends it inherits.
 
 ## defaultMaxListeners {#defaultMaxListeners}
 
-<!-- seed -->
-The default of getMaxListeners() for emitters without their own limit (10).
+The listener limit of an emitter that has none of its own (10). The limit is only stored: going over it gives no
+warning.
 
 ## once {#once}
 
-<!-- seed -->
-The arguments of the next `event`; rejects with the error if 'error' is emitted first (unless `event` is
-'error'), or with an AbortError when `options.signal` aborts.
+Waits for the next time an emitter emits an event, and gives the values it was emitted with. Fails with the error if
+the emitter emits `error` first (unless the event waited for is `error`), and with an abort error when the given abort
+signal aborts.
 
 ## on {#on}
 
-<!-- seed -->
-Every `event` from now on, as the array of its arguments (queued while not consumed), until the loop is
-left; 'error' or an abort makes the iteration throw.
+Every later emission of an event, one after the other, as the list of its values, for a loop that waits for each.
+Emissions that come while the loop is busy are queued. It ends when the loop is left, and fails when the emitter emits
+`error` or the given abort signal aborts.
 
 ## getEventListeners {#getEventListeners}
 
-<!-- seed -->
-
+The functions listening for an event on an emitter.
 
 ## getMaxListeners {#getMaxListeners}
 
-<!-- seed -->
-
+The listener limit of an emitter.
 
 ## setMaxListeners {#setMaxListeners}
 
-<!-- seed -->
-Set the limit of `emitters`, or with none, `defaultMaxListeners`.
+Sets the listener limit of the given emitters, or, given none, the default for emitters without a limit of their own.
 
 ## listenerCount {#listenerCount}
 
-<!-- seed -->
-
+How many functions listen for an event on an emitter. Deprecated, as in Node.js: emitters count their own listeners.
 
 ## errorMonitor {#errorMonitor}
 
-<!-- seed -->
-Listeners of this symbol see every 'error' first, without handling it.
+A key to listen for errors without handling them: its functions see every `error` before the `error` listeners do,
+and an error without `error` listeners is still thrown.

@@ -11,77 +11,76 @@ SPDX-License-Identifier: MPL-2.0
 
 # dgram
 
-<!-- seed -->
+Datagram sockets over modems, as Node.js's `dgram` has them over UDP. A computer's address is its id (a hostname
+works too, see [`dns`](./dns.md)); a port is a number from 0 to 65535 and has nothing to do with modem channels.
+Datagrams travel on one modem channel (65533) through every modem the computer uses, also through repeaters, and are
+delivered once. A message is any plain value (text, a number, a list, an object, bytes) and arrives as it was sent.
+There are no IPv6, multicast or connected sockets.
+
+What a message comes with: the sender's id (as text), the family (`computer`), the sender's port, the message's size,
+the distance in blocks between the two modems (nothing for another dimension, a wired modem or the same computer) and
+whether it was broadcast.
+
+The sender's address can be forged by anyone on the network: it proves nothing. The network is no place for secrets
+or for anything that must be authentic.
 
 ## createSocket {#createSocket}
 
-<!-- seed -->
-
+Makes a socket, optionally with a function for its messages. The type (`udp4` by convention) is ignored; with
+`reuseAddr`, several sockets of the computer may bind the same port and each gets the datagrams; a signal closes the
+socket when it aborts.
 
 ## BROADCAST {#BROADCAST}
 
-<!-- seed -->
-The address that reaches every computer (the sending socket needs `setBroadcast(true)`).
+The address that reaches every computer. A socket needs broadcasting allowed to send to it.
 
 ## Socket {#Socket}
 
-<!-- seed -->
-
+A datagram socket: it binds a port to receive and sends to ports of other computers.
 
 ## Socket.on {#Socket.on}
 
-<!-- seed -->
-'message' (message, rinfo), 'listening', 'close', 'error'.
+Calls a function for every event of a type: `message` (the message and where it came from), `listening` (bound),
+`close` and `error`.
 
 ## Socket.once {#Socket.once}
 
-<!-- seed -->
-
+Like `on`, but only for the next event.
 
 ## Socket.bind {#Socket.bind}
 
-<!-- seed -->
-Receive datagrams for `port` (0 or none: a free port ≥ 49152); 'listening' follows.
+Receives the datagrams of a port (0 or none: a free port from 49152 up); `listening` follows.
 
 ## Socket.send {#Socket.send}
 
-<!-- seed -->
-Send a message — any plain value: string, number, array, object, `Uint8Array` — to `port` of a computer
-(default: this one). An unbound socket binds a free port first. `callback(error, bytes)` runs once it is out.
-The message must be structured-cloneable (as for `structuredClone`; no functions): otherwise nothing is sent
-and the error is a `DataCloneError`.
+Sends a message (or a part of text or bytes) to a port of a computer, by default this one. An unbound socket binds a
+free port first. A function, if given, is called once the datagram is out, with an error or the number of bytes. A
+message must be a value a structured copy can make: otherwise nothing is sent and the error is a `DataCloneError`.
 
 ## Socket.address {#Socket.address}
 
-<!-- seed -->
-
+Where the socket is bound: this computer's id, the family and the port.
 
 ## Socket.close {#Socket.close}
 
-<!-- seed -->
-
+Closes the socket; `close` follows.
 
 ## Socket.setBroadcast {#Socket.setBroadcast}
 
-<!-- seed -->
-Allow sending to `BROADCAST`.
+Allows or forbids sending to `BROADCAST`.
 
 ## Socket.setTTL {#Socket.setTTL}
 
-<!-- seed -->
-How many repeaters may pass the socket's datagrams on (default 8; 0: only modems in range).
+How many repeaters may pass the socket's datagrams on: 8 by default, 0 for only the modems in range.
 
 ## Socket.ref {#Socket.ref}
 
-<!-- seed -->
-A bound socket keeps the program alive (default); `unref()` lets the program end.
+Lets a bound socket keep the program alive again (the default).
 
 ## Socket.unref {#Socket.unref}
 
-<!-- seed -->
-
+Lets the program end although the socket is bound.
 
 ## Socket.hasRef {#Socket.hasRef}
 
-<!-- seed -->
-
+Whether the socket keeps the program alive.

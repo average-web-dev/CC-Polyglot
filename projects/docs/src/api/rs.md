@@ -11,74 +11,60 @@ SPDX-License-Identifier: MPL-2.0
 
 # rs
 
-<!-- seed -->
+The [`redstone`](./redstone.md) module by a shorter name: the same functions.
 
 ## getSides {#getSides}
 
-<!-- seed -->
-Returns a table containing the six sides of the computer.
+The same as [`getSides` of `redstone`](./redstone.md#getSides).
 
 ## setOutput {#setOutput}
 
-<!-- seed -->
-Turn the redstone signal of a specific side on or off.
+The same as [`setOutput` of `redstone`](./redstone.md#setOutput).
 
 ## getOutput {#getOutput}
 
-<!-- seed -->
-Get the current redstone output of a specific side.
+The same as [`getOutput` of `redstone`](./redstone.md#getOutput).
 
 ## getInput {#getInput}
 
-<!-- seed -->
-Get the current redstone input of a specific side.
+The same as [`getInput` of `redstone`](./redstone.md#getInput).
 
 ## setAnalogOutput {#setAnalogOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+The same as [`setAnalogOutput` of `redstone`](./redstone.md#setAnalogOutput).
 
 ## setAnalogueOutput {#setAnalogueOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+The same as [`setAnalogueOutput` of `redstone`](./redstone.md#setAnalogueOutput).
 
 ## getAnalogOutput {#getAnalogOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+The same as [`getAnalogOutput` of `redstone`](./redstone.md#getAnalogOutput).
 
 ## getAnalogueOutput {#getAnalogueOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+The same as [`getAnalogueOutput` of `redstone`](./redstone.md#getAnalogueOutput).
 
 ## getAnalogInput {#getAnalogInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+The same as [`getAnalogInput` of `redstone`](./redstone.md#getAnalogInput).
 
 ## getAnalogueInput {#getAnalogueInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+The same as [`getAnalogueInput` of `redstone`](./redstone.md#getAnalogueInput).
 
 ## setBundledOutput {#setBundledOutput}
 
-<!-- seed -->
-Turn channels of the bundled cable output on a specific side on or off: the channels named in states change, the others stay as they are.
+The same as [`setBundledOutput` of `redstone`](./redstone.md#setBundledOutput).
 
 ## setAllBundledOutput {#setAllBundledOutput}
 
-<!-- seed -->
-Turn all 16 channels of the bundled cable output on a specific side on or off.
+The same as [`setAllBundledOutput` of `redstone`](./redstone.md#setAllBundledOutput).
 
 ## getBundledOutput {#getBundledOutput}
 
-<!-- seed -->
-Get the bundled cable output for a specific side.
+The same as [`getBundledOutput` of `redstone`](./redstone.md#getBundledOutput).
 
 ## getBundledInput {#getBundledInput}
 
-<!-- seed -->
-Get the bundled cable input for a specific side.
+The same as [`getBundledInput` of `redstone`](./redstone.md#getBundledInput).

@@ -11,159 +11,143 @@ SPDX-License-Identifier: MPL-2.0
 
 # Native events
 
-<!-- seed -->
+The events the computer and its devices put on the [`system` event bus](./system.md#on). A program listens to them by
+name and gets their values as the listener's arguments. Most are also told in a friendlier form by a module: a
+device's arrival by `peripheral`, a TTY's input and size by the `tty` streams, HTTP by `fetch`, so a program rarely
+needs the raw event. The ROM's own libraries use these.
 
 ## alarm {#alarm}
 
-<!-- seed -->
-An alarm set with system.setAlarm fired.
+An alarm set with `system` rang. Gives the alarm's id.
 
 ## computer_command {#computer_command}
 
-<!-- seed -->
-A command computer was sent arguments with /ccpolyglot queue: one event argument per word.
+A command computer was sent words with `/ccpolyglot queue`. Gives the words, one argument each.
 
 ## console_show {#console_show}
 
-<!-- seed -->
-A virtual console of the screen became visible (Alt+1 \u2026 Alt+9 or screen.show).
+A virtual console of the screen became visible (Alt+1 to Alt+9, or the `screen` module). Gives the console, counted
+from 0.
 
 ## disk {#disk}
 
-<!-- seed -->
-A disk was inserted into a disk drive.
+A disk was put into a disk drive. Gives the drive.
 
 ## disk_eject {#disk_eject}
 
-<!-- seed -->
-A disk was removed from a disk drive.
+A disk was taken out of a disk drive. Gives the drive.
 
 ## file_transfer {#file_transfer}
 
-<!-- seed -->
-Files were dropped onto the computer's terminal.
+Files were dropped onto the computer's terminal. Gives the files, to be read and closed.
 
 ## http_check {#http_check}
 
-<!-- seed -->
-The result of http.checkURL.
+The answer to a check of a URL against the server's rules for HTTP. Gives the URL, whether it is allowed and, if not,
+why.
 
 ## http_failure {#http_failure}
 
-<!-- seed -->
-An HTTP request failed; response is set when the server answered with an error status.
+An HTTP request failed. Gives the request's id, the URL, the reason and, when the server answered with an error status,
+its response.
 
 ## http_success {#http_success}
 
-<!-- seed -->
-An HTTP request succeeded.
+An HTTP request succeeded. Gives the request's id, the URL and the response.
 
 ## modem_message {#modem_message}
 
-<!-- seed -->
-A modem received a message on an open channel.
+A modem received a message on a channel it has open. Gives the modem, the channel, the reply channel, the message and
+the distance to the sender (nothing for a sender in another dimension).
 
 ## monitor_resize {#monitor_resize}
 
-<!-- seed -->
-A monitor changed size.
+A monitor changed its size. Gives the monitor.
 
 ## monitor_touch {#monitor_touch}
 
-<!-- seed -->
-An advanced monitor was right-clicked.
+An advanced monitor was right-clicked. Gives the monitor, the column and row touched (counted from 1), and the pixel
+column and row on its grid of 6 × 9 pixels per cell (counted from 0).
 
 ## peripheral {#peripheral}
 
-<!-- seed -->
-A device was attached: on a side, or reached through a wired network.
+A device was attached: on a side, or through a wired network. Gives the device's id.
 
 ## peripheral_detach {#peripheral_detach}
 
-<!-- seed -->
-A device was detached.
+A device was detached. Gives the device's id.
 
 ## pipe_data {#pipe_data}
 
-<!-- seed -->
-Data read from a flowing TTY pipe (see setFlowing): the streams of the ROM's tty module turn it into their 'data' and 'end' events.
+Text was read from a pipe that flows on its own (a TTY's input). Gives the pipe, the text (nothing at the end of
+input) and the TTY it belongs to, if any. The `tty` streams turn it into their `data` and `end` events.
 
 ## pipe_drain {#pipe_drain}
 
-<!-- seed -->
-A full pipe drained below its capacity (or ended): its writers may go on.
+A full pipe has room again (or ended): its writers may go on. Gives the pipe.
 
 ## pipe_readable {#pipe_readable}
 
-<!-- seed -->
-A TTY pipe that a program is waiting on became readable (data, end of input or closed).
+A pipe a program waits on can be read: it has data, its input ended or it was closed. Gives the pipe.
 
 ## redstone {#redstone}
 
-<!-- seed -->
-Fired when the redstone state on one of the computer's sides changes.
+A redstone input of the computer changed. Gives the side and the new strength.
 
 ## speaker_audio_empty {#speaker_audio_empty}
 
-<!-- seed -->
-A speaker has room for more audio after playAudio filled its buffer.
+A speaker has room for more audio. Gives the speaker.
 
 ## task_complete {#task_complete}
 
-<!-- seed -->
-A main-thread task finished: result is the task's value on success, or the error message on failure.
+A task done on the server's main thread finished. Gives the task's id, whether it succeeded, and its result or the
+error message.
 
 ## terminate {#terminate}
 
-<!-- seed -->
-Ctrl+C was typed on a TTY in cooked mode (or the terminate button was pressed): the foreground program should stop.
+Ctrl+C was typed on a TTY that is not in raw mode, or the terminate button was pressed: the program in the foreground
+should stop. Gives the TTY (the visible console), or 0 for every program.
 
 ## timer {#timer}
 
-<!-- seed -->
-A timer started with system.startTimer fired.
+A timer started with `system` fired. Gives the timer's id.
 
 ## tty_resize {#tty_resize}
 
-<!-- seed -->
-A TTY changed its size (a monitor that grew or changed its text scale, a virtual TTY given a new size).
+A TTY changed its size (a monitor that grew or changed its text scale, a virtual TTY given a new size). Gives the TTY.
 
 ## tty_suspend {#tty_suspend}
 
-<!-- seed -->
-Ctrl+Z was typed on a TTY in cooked mode: the foreground process group of the TTY should stop (SIGTSTP).
+Ctrl+Z was typed on a TTY that is not in raw mode: the TTY's foreground process group should stop. Gives the TTY.
 
 ## turtle_inventory {#turtle_inventory}
 
-<!-- seed -->
 The turtle's inventory changed.
 
 ## turtle_tool_broken {#turtle_tool_broken}
 
-<!-- seed -->
-A tool equipped on the turtle broke while digging or attacking and was removed.
+A tool equipped on the turtle broke while digging or attacking and was removed. Gives the side (left or right) and the
+tool's item id.
 
 ## unhandled_rejection {#unhandled_rejection}
 
-<!-- seed -->
-A promise was rejected without a handler, and no running thread owns it (a program's own unhandled rejections fail that program instead).
+A promise was rejected without a handler and no running program owns it. Gives the error. (A program's own unhandled
+rejections end that program instead.)
 
 ## websocket_closed {#websocket_closed}
 
-<!-- seed -->
-A websocket was closed: the server closed it, answered the close frame sent by close(), or did not answer it in time (code 1006); or the connection was lost (no code).
+A WebSocket closed: the server closed it, it answered the close frame sent to it, it did not answer in time (code 1006),
+or the connection was lost (no code). Gives the connection's id, the URL, the reason and the code.
 
 ## websocket_failure {#websocket_failure}
 
-<!-- seed -->
-A websocket could not connect.
+A WebSocket could not connect. Gives the connection's id, the URL and the reason.
 
 ## websocket_message {#websocket_message}
 
-<!-- seed -->
-A websocket received a message: a text frame as a string (String), a binary frame as a Uint8Array (byte[]).
+A WebSocket received a message. Gives the connection's id, the URL, the message (text, or bytes for a binary frame) and
+whether it was binary.
 
 ## websocket_success {#websocket_success}
 
-<!-- seed -->
-A websocket connected.
+A WebSocket connected. Gives the connection's id, the URL and the connection.

@@ -11,90 +11,75 @@ SPDX-License-Identifier: MPL-2.0
 
 # Point
 
-<!-- seed -->
-A place in the world.
+A place in the world, given by x, y and z (east, up and south), as GPS gives it. Points and
+[vectors](./Vector.md) cannot be changed: their methods give new ones. A point is where something is, a vector which
+way and how far.
 
 ## Point {#Point}
 
-<!-- seed -->
-
+Makes a point from x, y and z. A point can also be made from anything with x, y and z or a list of three numbers; the
+origin (0, 0, 0) is at hand, and two points can be compared.
 
 ## add {#Point.add}
 
-<!-- seed -->
-This point moved by `vector`.
+The point moved by a vector.
 
 ## sub {#Point.sub}
 
-<!-- seed -->
-This point moved back by `vector`.
+The point moved back by a vector.
 
 ## relative {#Point.relative}
 
-<!-- seed -->
-The point `steps` (default 1) steps in `direction`.
+The point a number of steps (one by default) away in a direction.
 
 ## vectorTo {#Point.vectorTo}
 
-<!-- seed -->
-The vector from this point to `other` (Vector.between(this, other)).
+The vector from this point to another.
 
 ## distance {#Point.distance}
 
-<!-- seed -->
-
+The straight distance to another point.
 
 ## distanceSquared {#Point.distanceSquared}
 
-<!-- seed -->
-
+The square of the distance to another point, quicker to compute for comparing distances.
 
 ## manhattan {#Point.manhattan}
 
-<!-- seed -->
-The Manhattan (block) distance: how many single steps along the axes lead to `other`.
+The distance in blocks: how many single steps along the axes lead to another point, as a turtle moves.
 
 ## floor {#Point.floor}
 
-<!-- seed -->
-Each component rounded down: the block this point is in.
+Each coordinate rounded down: the block the point is in.
 
 ## round {#Point.round}
 
-<!-- seed -->
-Each component rounded to the nearest multiple of `tolerance` (default 1: whole numbers).
+Each coordinate rounded to the nearest multiple of a step (1 by default: whole numbers).
 
 ## equals {#Point.equals}
 
-<!-- seed -->
-Whether `other` is the same place (each component within `epsilon`, default exactly).
+Whether another point is the same place: each coordinate the same, or within a tolerance.
 
 ## toArray {#Point.toArray}
 
-<!-- seed -->
-
+The coordinates as a list: x, y, z.
 
 ## toJSON {#Point.toJSON}
 
-<!-- seed -->
-`{ x, y, z }`.
+The point as an object with x, y and z, for JSON.
 
 ## toString {#Point.toString}
 
-<!-- seed -->
-`"x,y,z"`.
+The point as text: `x,y,z`.
 
 ## x {#Point.x}
 
-<!-- seed -->
-
+The x coordinate: east (+) or west (-).
 
 ## y {#Point.y}
 
-<!-- seed -->
-
+The y coordinate: up (+) or down (-).
 
 ## z {#Point.z}
 
-<!-- seed -->
-
+The z coordinate: south (+) or north (-).

@@ -11,31 +11,25 @@ SPDX-License-Identifier: MPL-2.0
 
 # env
 
-<!-- seed -->
-The program's environment variables (also `process.env`): `get(name)`, `set(name, value)`, `unset(name)`, `has(name)`,
-`all()`. `PATH` lists the directories the shell searches for programs.
+The program's environment variables, the same as the process's environment. A child program gets a copy. `PATH`
+lists the directories the shell searches for programs.
 
 ## get {#get}
 
-<!-- seed -->
-Get a variable's value, or `null` if it is not set.
+A variable's value, or nothing when it is not set.
 
 ## set {#set}
 
-<!-- seed -->
-Set (or overwrite) a variable.
+Sets a variable, replacing its value.
 
 ## unset {#unset}
 
-<!-- seed -->
-Remove a variable.
+Removes a variable.
 
 ## has {#has}
 
-<!-- seed -->
 Whether a variable is set.
 
 ## all {#all}
 
-<!-- seed -->
-A shallow copy of every variable, for listing/iteration.
+A copy of every variable, to list them.
