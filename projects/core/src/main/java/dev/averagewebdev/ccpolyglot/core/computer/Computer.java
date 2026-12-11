@@ -60,6 +60,7 @@ public class Computer {
     // Additional state about the computer and its environment.
     private final Environment internalEnvironment;
     private final RedstoneState redstone = new RedstoneState();
+    private volatile @Nullable ComputerLog log;
 
     public Computer(ComputerContext context, ComputerEnvironment environment, Terminal terminal, int id) {
         if (id < 0) throw new IllegalStateException("Id has not been assigned");
@@ -96,6 +97,28 @@ public class Computer {
     /** The virtual consoles on this computer's screen. */
     public Screen getScreen() {
         return screen;
+    }
+
+    /**
+     * Log what the computer does to {@code log} from now on (or stop with {@code null}, closing the one before): the
+     * lines its consoles show, the processes' starts and ends, boots and failures.
+     */
+    public void setLog(@Nullable ComputerLog log) {
+        var previous = this.log;
+        if (previous == log) return;
+        this.log = log;
+        screen.setLineListener(log == null ? null : (console, text) -> log.write("tty" + console, text));
+        if (previous != null) previous.close();
+    }
+
+    public @Nullable ComputerLog getLog() {
+        return log;
+    }
+
+    /** Write {@code text} to the computer's log, if it has one. */
+    void log(String source, String text) {
+        var log = this.log;
+        if (log != null) log.write(source, text);
     }
 
     public Environment getEnvironment() {

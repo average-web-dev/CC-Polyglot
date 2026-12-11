@@ -163,6 +163,19 @@ public final class LanguageProvider implements DataProvider {
         add("commands.cc_polyglot.view.desc", "Open the terminal of a computer, allowing remote control of a computer. This does not provide access to turtle's inventories. You can either specify the computer's instance id (e.g. 123) or computer id (e.g #123).");
         add("commands.cc_polyglot.view.action", "View this computer");
         add("commands.cc_polyglot.view.not_player", "Cannot open terminal for non-player");
+        add("commands.cc_polyglot.log.synopsis", "Write a log of computers for debugging.");
+        add("commands.cc_polyglot.log.desc", "Make computers write what their consoles show, the processes they start and how these end, and errors with their stack to a plain text file: <world>/cc_polyglot/logs/computer-<id>.log. The switch lasts until the server restarts; the server option log_computers logs every computer. You can specify the computer's instance id (e.g. 123), computer id (e.g #123) or label (e.g. \"@My Computer\").");
+        add("commands.cc_polyglot.log.on.synopsis", "Start logging computers.");
+        add("commands.cc_polyglot.log.on.desc", "Start logging the listed computers, or all if none are specified.");
+        add("commands.cc_polyglot.log.on.done", "Logging %s computers to %s");
+        add("commands.cc_polyglot.log.off.synopsis", "Stop logging computers.");
+        add("commands.cc_polyglot.log.off.desc", "Stop logging the listed computers, or all if none are specified, even if log_computers is on.");
+        add("commands.cc_polyglot.log.off.done", "Stopped logging %s computers");
+        add("commands.cc_polyglot.log.status.synopsis", "Show which computers write a log.");
+        add("commands.cc_polyglot.log.status.desc", "Show whether the listed computers, or all if none are specified, write a log, and where to.");
+        add("commands.cc_polyglot.log.status.on", "Computer %s logs to %s");
+        add("commands.cc_polyglot.log.status.off", "Computer %s does not log");
+        add("commands.cc_polyglot.log.status.none", "No computers");
         add("commands.cc_polyglot.track.synopsis", "Track execution times for computers.");
         add("commands.cc_polyglot.track.desc", "Track how long computers execute for, as well as how many events they handle. This presents information in a similar way to /forge track and can be useful for diagnosing lag.");
         add("commands.cc_polyglot.track.start.synopsis", "Start tracking all computers");
@@ -250,6 +263,7 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.maximumFilesOpen, "Maximum files open per computer");
         addConfigEntry(ConfigSpec.defaultComputerSettings, "Default Computer settings");
         addConfigEntry(ConfigSpec.logComputerErrors, "Log computer errors");
+        addConfigEntry(ConfigSpec.logComputers, "Log computers");
         addConfigEntry(ConfigSpec.commandRequireCreative, "Command computers require creative");
         addConfigEntry(ConfigSpec.itemComponents, "Show item components");
         addConfigEntry(ConfigSpec.disabledGenericMethods, "Disabled generic methods");

@@ -34,6 +34,7 @@ public final class ConfigSpec {
     public static final ConfigFile.Value<Integer> maximumFilesOpen;
     public static final ConfigFile.Value<String> defaultComputerSettings;
     public static final ConfigFile.Value<Boolean> logComputerErrors;
+    public static final ConfigFile.Value<Boolean> logComputers;
     public static final ConfigFile.Value<Boolean> commandRequireCreative;
     public static final ConfigFile.Value<Boolean> itemComponents;
     public static final ConfigFile.Value<Integer> uploadMaxSize;
@@ -143,6 +144,14 @@ public final class ConfigSpec {
                     for mod authors to debug problems, but may result in log spam should people use
                     buggy methods.""")
                 .define("log_computer_errors", true);
+
+            logComputers = builder
+                .comment("""
+                    Make every computer write a log for debugging: the lines its consoles show, the
+                    processes it starts and how they end, errors with their stack. The logs are plain
+                    text in the world's cc_polyglot/logs folder (computer-<id>.log). /ccpolyglot log
+                    switches the log of single computers on or off.""")
+                .define("log_computers", Config.logComputers);
 
             commandRequireCreative = builder
                 .comment("""
@@ -499,6 +508,7 @@ public final class ConfigSpec {
         CoreConfig.defaultComputerSettings = defaultComputerSettings.get();
         CoreConfig.defaultOs = defaultOs.get();
         Config.commandRequireCreative = commandRequireCreative.get();
+        Config.logComputers = logComputers.get();
         Config.itemComponents = itemComponents.get();
 
         // Execution. The stack depth is read when a computer's JS context is created, so it applies on the next boot.

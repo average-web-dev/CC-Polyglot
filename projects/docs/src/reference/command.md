@@ -1,6 +1,6 @@
 ---
 title: The /ccpolyglot command
-description: "Manage the computers on a server: list, turn on and off, teleport, view, profile."
+description: "Manage the computers on a server: list, turn on and off, teleport, view, profile, log."
 ---
 
 <!--
@@ -77,6 +77,18 @@ The computers record more than that, such as the time of their work on the serve
 - `/ccpolyglot track dump server_tasks_count server_tasks`: how many tasks each computer ran on the server thread, and
   how long they took in total.
 - `/ccpolyglot track dump http_upload http_download`: how many bytes each computer sent and received over HTTP.
+
+### `log on | off | status [computers…]` {#log}
+A log of the selected computers, or every loaded computer, for finding errors: a plain text file per computer,
+`<world>/cc_polyglot/logs/computer-<id>.log`, with the lines its consoles show, the programs it starts and how they
+end, and errors with their stack ([Finding errors](../guide/debugging) shows what it looks like).
+
+- `/ccpolyglot log on #12`: computer 12 writes its log from now on.
+- `/ccpolyglot log off #12`: it stops.
+- `/ccpolyglot log status`: which computers write a log, and the file of each (click it to copy the path).
+
+The switch lasts until the server restarts. The server option `log_computers` (in `cc_polyglot-server.toml`, off by
+default) makes every computer write its log; `log off` still switches single computers off.
 
 ### `queue <computer> [args…]` {#queue}
 Send the event `computer_command` with the given words to command computers. Any player may use it, like vanilla's

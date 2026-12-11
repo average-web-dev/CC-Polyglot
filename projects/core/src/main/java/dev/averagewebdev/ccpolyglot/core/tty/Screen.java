@@ -60,6 +60,13 @@ public final class Screen {
     private @Nullable IntConsumer onShow;
     private @Nullable IntConsumer onInterrupt;
     private @Nullable IntConsumer onSuspend;
+    private @Nullable LineListener lineListener;
+
+    /** Receives the lines the consoles show (see {@link TerminalEmulator#setLineListener}). */
+    @FunctionalInterface
+    public interface LineListener {
+        void line(int console, String text);
+    }
 
     /** One virtual console: a TTY and the emulator rendering it into an off-screen buffer. */
     public final class Console implements Framebuffer.Host {
@@ -84,6 +91,7 @@ public final class Screen {
             buffer = new Terminal(display.getWidth(), display.getHeight(), display.isColour());
             emulator = new TerminalEmulator(buffer);
             emulator.setScrollbackLimit(scrollbackLines.getAsInt());
+            listenToLines();
             emulator.setReplyTo(tty::input);
             tty.setColumnSource(buffer::getCursorX);
             tty.setPaletteSource(emulator::paletteColour);
@@ -98,6 +106,11 @@ public final class Screen {
                 emulator.writeErr(text);
                 rendered(this);
             });
+        }
+
+        private void listenToLines() {
+            var listener = lineListener;
+            emulator.setLineListener(listener == null ? null : text -> listener.line(index, text));
         }
 
         /** The position of this console, starting at 0. */
@@ -270,6 +283,12 @@ public final class Screen {
             callback = onInterrupt;
         }
         if (callback != null) callback.accept(tty);
+    }
+
+    /** Report the lines every console shows, now and after a {@link #reset}, to {@code listener} (or to no one). */
+    public synchronized void setLineListener(@Nullable LineListener listener) {
+        lineListener = listener;
+        for (var console : consoles) console.listenToLines();
     }
 
     /** Called (on the thread that switched) when another console becomes visible. */

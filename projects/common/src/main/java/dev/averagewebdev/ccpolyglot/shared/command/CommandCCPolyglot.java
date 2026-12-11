@@ -100,6 +100,18 @@ public final class CommandCCPolyglot {
                 .arg("computer", ComputerArgumentType.get())
                 .executes(c -> view(c.getSource(), ComputerArgumentType.getOne(c, "computer"))))
 
+            .then(choice("log")
+                .requires(ModRegistry.Permissions.PERMISSION_LOG)
+                .then(command("on")
+                    .argManyValue("computers", ComputerArgumentType.get(), ComputerSelector.all())
+                    .executes((c, a) -> log(c.getSource(), unwrap(c.getSource(), a), true)))
+                .then(command("off")
+                    .argManyValue("computers", ComputerArgumentType.get(), ComputerSelector.all())
+                    .executes((c, a) -> log(c.getSource(), unwrap(c.getSource(), a), false)))
+                .then(command("status")
+                    .argManyValue("computers", ComputerArgumentType.get(), ComputerSelector.all())
+                    .executes((c, a) -> logStatus(c.getSource(), unwrap(c.getSource(), a)))))
+
             .then(choice("track")
                 .requires(ModRegistry.Permissions.PERMISSION_TRACK)
                 .then(command("start").executes(c -> trackStart(c.getSource())))
@@ -212,6 +224,49 @@ public final class CommandCCPolyglot {
         var didOn = on;
         source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.turn_on.done", didOn, computers.size()), false);
         return on;
+    }
+
+    /**
+     * Switch the log of computers on or off (until the server restarts).
+     *
+     * @param source    The thing that executed this command.
+     * @param computers The computers.
+     * @param on        Whether they log from now on.
+     * @return The number of computers.
+     */
+    private static int log(CommandSourceStack source, Collection<ServerComputer> computers, boolean on) {
+        for (var computer : computers) computer.setLogging(on);
+        var folder = ServerContext.get(source.getServer()).storageDir().resolve("logs").toAbsolutePath().toString();
+        source.sendSuccess(() -> on
+            ? Component.translatable("commands.cc_polyglot.log.on.done", computers.size(), copy(folder))
+            : Component.translatable("commands.cc_polyglot.log.off.done", computers.size()), false);
+        return computers.size();
+    }
+
+    /**
+     * Show which computers log, and where to.
+     *
+     * @param source    The thing that executed this command.
+     * @param computers The computers.
+     * @return The number of computers that log.
+     */
+    private static int logStatus(CommandSourceStack source, Collection<ServerComputer> computers) {
+        var sorted = new ArrayList<>(computers);
+        sorted.sort(Comparator.comparingInt(ServerComputer::getID));
+        var logging = 0;
+        for (var computer : sorted) {
+            if (computer.isLogging()) {
+                logging++;
+                var file = computer.logFile().toAbsolutePath().toString();
+                source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.log.status.on",
+                    makeComputerDumpCommand(computer), copy(file)), false);
+            } else {
+                source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.log.status.off",
+                    makeComputerDumpCommand(computer)), false);
+            }
+        }
+        if (sorted.isEmpty()) source.sendSuccess(() -> Component.translatable("commands.cc_polyglot.log.status.none"), false);
+        return logging;
     }
 
     /**
