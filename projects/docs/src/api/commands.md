@@ -81,3 +81,73 @@ A block's position in the world.
 - `x` (number): the position from west to east.
 - `y` (number): the height.
 - `z` (number): the position from north to south.
+
+## CommandProcess.command {#CommandProcess.command}
+
+The command that runs.
+
+## CommandProcess.stdout {#CommandProcess.stdout}
+
+What the command prints: its messages, as one piece of text once it ended.
+
+## CommandProcess.stderr {#CommandProcess.stderr}
+
+What the command prints as errors, in the same way.
+
+## CommandProcess.exitCode {#CommandProcess.exitCode}
+
+0 once the command succeeded, 1 once it failed; nothing while it runs.
+
+## CommandProcess.affected {#CommandProcess.affected}
+
+The number of objects the command affected, once it ended; nothing before.
+
+## CommandProcess.on {#CommandProcess.on}
+
+Adds a listener for an event: `exit` and then `close` with the exit code once the command ended, `error` with the error
+when it failed. Returns the object, so calls can be chained.
+
+## CommandProcess.once {#CommandProcess.once}
+
+Adds a listener that is removed after its first call.
+
+## CommandProcess.off {#CommandProcess.off}
+
+Removes a listener that was added for an event.
+
+## CommandProcess.emit {#CommandProcess.emit}
+
+Calls the listeners of an event with the given values, in the order they were added. True if there were any.
+
+## CommandOutputStream {#CommandOutputStream}
+
+What a started command printed on one of its outputs: its whole text arrives as one `data` event (none when it printed
+nothing), then `end`.
+
+## CommandOutputStream.on {#CommandOutputStream.on}
+
+Adds a listener for `data` (with the text) or `end`.
+
+## CommandOutputStream.once {#CommandOutputStream.once}
+
+Adds a listener that is removed after its first call.
+
+## CommandOutputStream.off {#CommandOutputStream.off}
+
+Removes a listener.
+
+## CommandError {#CommandError}
+
+The error of a command that failed: `ERR_COMMAND_FAILED` when it ran and failed, with its output;
+`ERR_COMMANDS_DISABLED` when the server turned command computers off.
+
+- `code` (string): `ERR_COMMAND_FAILED` or `ERR_COMMANDS_DISABLED`.
+- `command` (string): the command; only with `ERR_COMMAND_FAILED`, as the fields below.
+- `stdout` (string): the command's messages, each line ending with a line feed.
+- `stderr` (string): the command's error messages, in the same form.
+- `status` (number): 1, as the exit code of a failed program.
+- `affected` (number): the number of objects it affected.
+- `name` (string): the name of the error's kind.
+- `message` (string): a message for people.
+- `stack` (string, optional): where the error was made.
+- `cause` (any, optional): the error that caused this one, if any.

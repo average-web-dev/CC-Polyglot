@@ -171,3 +171,49 @@ A key of a configuration, as `list` reports it.
 - `default` (any): the default.
 - `isSet` (boolean): whether a value is stored; if not, the default applies.
 - `description` (string): what the key is for.
+
+## ConfigOption {#ConfigOption}
+
+One key of a configuration, as `define` takes it: the type of its values, its default and what it is for, and the rules
+a value must follow.
+
+## ConfigOption.type {#ConfigOption.type}
+
+The type of the values: `string`, `number`, `boolean`, `array`, `object`, or `any`, which leaves the checking to `enum`
+and `validate`.
+
+## ConfigOption.default {#ConfigOption.default}
+
+The value while the key has no valid stored value; it must follow the rules itself.
+
+## ConfigOption.description {#ConfigOption.description}
+
+What the key does, as `config list` shows it.
+
+## ConfigOption.integer {#ConfigOption.integer}
+
+For a number: it must be a whole number.
+
+## ConfigOption.min {#ConfigOption.min}
+
+For a number: the smallest allowed value.
+
+## ConfigOption.max {#ConfigOption.max}
+
+For a number: the largest allowed value.
+
+## ConfigOption.enum {#ConfigOption.enum}
+
+The only allowed values, compared as JSON.
+
+## ConfigOption.items {#ConfigOption.items}
+
+For a list: the type every item must have.
+
+## ConfigOption.values {#ConfigOption.values}
+
+For an object: the type every value in it must have.
+
+## ConfigOption.validate {#ConfigOption.validate}
+
+A further check of a value: it gives a message to reject the value, or nothing to accept it.

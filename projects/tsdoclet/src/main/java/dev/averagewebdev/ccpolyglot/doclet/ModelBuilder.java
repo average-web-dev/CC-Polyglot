@@ -10,6 +10,7 @@ import com.sun.source.doctree.EndElementTree;
 import com.sun.source.doctree.InheritDocTree;
 import com.sun.source.doctree.LinkTree;
 import com.sun.source.doctree.LiteralTree;
+import com.sun.source.doctree.ParamTree;
 import com.sun.source.doctree.StartElementTree;
 import com.sun.source.doctree.TextTree;
 import com.sun.source.doctree.UnknownBlockTagTree;
@@ -32,6 +33,7 @@ import javax.lang.model.util.Elements;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -221,10 +223,20 @@ public final class ModelBuilder {
         if (records.containsKey(key) || !pendingRecords.add(key)) return;
 
         var doc = docTrees.getDocCommentTree(rec);
+        var componentDocs = new HashMap<String, String>();
+        if (doc != null) {
+            for (var tag : doc.getBlockTags()) {
+                if (tag instanceof ParamTree param && !param.isTypeParameter()) {
+                    var text = links(flatten(param.getDescription())).replace("*/", "*\\/");
+                    if (!text.isEmpty()) componentDocs.put(param.getName().getName().toString(), text);
+                }
+            }
+        }
         var components = new ArrayList<RecordDef.Component>();
         for (var comp : rec.getRecordComponents()) {
+            var name = comp.getSimpleName().toString();
             components.add(new RecordDef.Component(
-                comp.getSimpleName().toString(), constrained(comp, typeOf(comp.asType())), isNullableComponent(comp), comp
+                name, constrained(comp, typeOf(comp.asType())), isNullableComponent(comp), componentDocs.get(name), comp
             ));
         }
         var varargs = ElementFilter.constructorsIn(rec.getEnclosedElements()).stream()

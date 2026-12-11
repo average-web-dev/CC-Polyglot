@@ -152,7 +152,8 @@ function ownMembers(members, cls) {
 
 /** The page (relative to src/api) a member of a module is described on, and its class if that is a page of its own. */
 export function pageOf(module, id, members) {
-    const cls = classOf(id) ?? (members[id]?.forms[0]?.kind === 'class' ? id : undefined);
+    const kind = members[id]?.forms[0]?.kind;
+    const cls = classOf(id) ?? (kind === 'class' || kind === 'object' ? id : undefined);
     if (cls !== undefined && ownMembers(members, cls) >= CLASS_PAGE_MEMBERS) {
         return { file: `${module.replace(':', '-')}/${cls}.md`, class: cls };
     }
