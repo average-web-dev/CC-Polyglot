@@ -71,6 +71,21 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
      * @return The device, or {@code null} if nothing is equipped there.
      */
     public static @Nullable EquipmentPeripheral create(ITurtleAccess turtle, TurtleSide side) {
+        return create(turtle, side, false);
+    }
+
+    /**
+     * Create the device of an item equipped for something else (a tool), if it holds items, fluids or energy.
+     *
+     * @param turtle The turtle.
+     * @param side   The side the item is on.
+     * @return The device, or {@code null} if nothing is equipped there or the item holds nothing.
+     */
+    public static @Nullable EquipmentPeripheral createHolding(ITurtleAccess turtle, TurtleSide side) {
+        return create(turtle, side, true);
+    }
+
+    private static @Nullable EquipmentPeripheral create(ITurtleAccess turtle, TurtleSide side, boolean holding) {
         var handle = turtle.getUpgradeHandle(side);
         var server = turtle.getLevel().getServer();
         if (handle == null || server == null) return null;
@@ -85,6 +100,7 @@ public final class EquipmentPeripheral implements IDynamicPeripheral {
         } catch (ScriptException e) {
             return null;
         }
+        if (holding && types.isEmpty()) return null;
 
         var names = new ArrayList<String>();
         var methods = new ArrayList<BoundMethod>();

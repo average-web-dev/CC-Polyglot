@@ -5,11 +5,13 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.upgrades;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
+import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.impl.upgrades.TurtleToolSpec;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.turtle.equipment.EquipmentPeripheral;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -89,6 +92,15 @@ public final class GenericTurtleTool extends TurtleTool {
     protected void storeToolStack(ITurtleAccess turtle, TurtleSide side, ItemStack stack) {
         var handle = turtle.getUpgradeHandle(side);
         if (handle != null) handle.setItem(stack.copy());
+    }
+
+    /**
+     * A tool that also holds items, fluids or energy (an energy drill, a tool with a pouch or a tank) is a
+     * {@code turtle_equipment} device as well, with the methods of what it holds (#107); any other tool is none.
+     */
+    @Override
+    public @Nullable IPeripheral createPeripheral(ITurtleAccess turtle, TurtleSide side) {
+        return EquipmentPeripheral.createHolding(turtle, side);
     }
 
     @Override

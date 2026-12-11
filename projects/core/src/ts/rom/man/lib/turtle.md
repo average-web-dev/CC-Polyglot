@@ -65,7 +65,10 @@ its tool ("Mace Turtle"; "Tooled Turtle" for a long name). It digs, attacks and 
 right-clicks the block in front with it (to switch a tool's mode, sneak with the mechanical hand instead). A tool
 that holds energy is charged from the turtle's energy before every dig, attack and use and on every tick of a dig, up
 to its capacity or `tool_charge` FE in the `turtle` section of `cc_polyglot-server.toml` (10 000 by default; 0 never
-charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel.
+charges), whichever is less; every FE is taken from the turtle, also on servers where turtles need no fuel. A tool
+that holds items, fluids or energy (an energy drill, a tool with a pouch or a tank) is also a `turtle_equipment`
+device on its side, with the methods of what it holds (`getEnergy()`, `pullEnergyFromTurtle()`, …); other tools are
+no device.
 
 `isMiningTool(side)` tells whether the tool on a side digs what a pickaxe digs: a pickaxe, a tool in
 `c:tools/mining_tool`, or one that harvests stone; `isMiningTool(slot)` asks the same of the item in an inventory slot
