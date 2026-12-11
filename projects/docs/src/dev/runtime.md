@@ -445,7 +445,10 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `<function>`, `<cycle>`; `internal/inspect.lua`) and read Node's placeholders (`%s %d %i %f %j %o %O %c %%`). `util` is the part of
     Node's that means something in Lua (Q21): no `promisify` (`async.await` waits for a callback function),
     `inherits` or `types`; `callbackify` runs a task function; `parseArgs`' token indices count from 1;
-    `defineCommand` comes with the Lua programs (L3);
+    `defineCommand`'s logic (parser, help, completion, the checks of a definition) is Java's `internal/command`
+    (`core/command`), which each language wraps: the wrapper sends the definition as data, keeps its functions
+    (`validate`, `complete`; Java asks for a verdict or candidates by slot) and prints, exits and raises in its own
+    words; Lua's wrapper comes with the Lua programs (L3);
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and

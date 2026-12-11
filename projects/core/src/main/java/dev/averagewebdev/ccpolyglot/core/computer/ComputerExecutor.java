@@ -196,6 +196,7 @@ final class ComputerExecutor implements ComputerScheduler.Worker {
         addApi(new PtyAPI(environment));
         addApi(new CodecAPI());
         addApi(new InputAPI());
+        addApi(new CommandLineAPI());
         addApi(new ScreenAPI(environment));
         if (CoreConfig.httpEnabled) addApi(new HTTPAPI(environment));
     }

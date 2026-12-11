@@ -1193,6 +1193,15 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
 - [ ] **L3, stdio:** `tty` and streams, `term`, `readline`, `child_process`; `internal/keys` moves to Java first.
   - [x] `internal/keys` in Java: `KeyDecoder` behind the native `internal/input` (decode, input in pieces, toLegacy,
     stripMouse; whole strings in and out, no index); the TS module keeps the constants and wraps it.
+  - [ ] **L3a, `defineCommand` in Java** (the user's decision): one implementation, wrapped thinly by JS and Lua.
+    - [x] The Java module (`core/command`, native `internal/command`): the definition as data (functions, null and
+      subcommands as `$kind` markers; definition errors returned as data and raised by the wrapper in its words);
+      parsing asks for each validation function's verdict and parses again; completion asks for a function's
+      candidates or names a built-in kind. `command.ts` is the JS wrapper; messages and help unchanged.
+    - [ ] `util.defineCommand` in Lua (options always sorted by name in help and completion), a twin of command.ts.
+    - [ ] Completion of programs without a manifest entry, as on Linux: a completions file
+      (`/etc/completions/<prog>.json`, a manifest entry) first, else the program in completion mode (an environment
+      variable; `command.parse()` prints the candidates and exits; a time limit; "before parse(), only define").
 - [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`.
 - [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java.
