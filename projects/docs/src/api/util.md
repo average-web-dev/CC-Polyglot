@@ -11,257 +11,240 @@ SPDX-License-Identifier: MPL-2.0
 
 # util
 
-<!-- seed -->
-Node's `util` module: `import util from 'util'`.
-
-- `format(fmt, ...args)`, `inspect(value, options?)`, `isDeepStrictEqual(a, b)`, `styleText(style, text)`.
-- `promisify(fn)`, `callbackify(fn)`, `deprecate(fn, message, code?)`, `debuglog(section)` (`NODE_DEBUG`).
-- `types` (`isPromise`, `isDate`, `isRegExp`, …), `parseEnv(text)`, `getSystemErrorName(errno)`, `aborted(signal)`.
-- `TextEncoder`, `TextDecoder`, `MIMEType`, `stripVTControlCharacters(text)`, `inherits`.
+Helpers for programs, as in Node.js's `util`: formatting and inspecting values, comparing them, turning functions
+that take a callback into functions that give a promise and back, deprecation and debug messages, MIME types, and the
+description of a program's command line.
 
 ### Command lines
-
-`parseArgs({ args, options, allowPositionals })` is Node's parser. `defineCommand(definition)` describes a program's
-command line once: options, positionals, subcommands and examples. Its `parse(argv)` returns typed arguments, prints
-`--help` and reports mistakes (`prog: message`, exit code 2). A program that exports it as `command` gets Tab
-completion, `--help` and its man page from it:
-
-Option types: `boolean` (the default), `string`, `number`, `integer` (with `min` / `max`), or `choices`. Positionals
-may be `required` or `variadic` (the last one). `complete` is `'file'`, `'directory'`, `'program'`, `'device'` or a
-function `(partial, context) => string[]`.
+`defineCommand` describes a program's command line once: its options, its positional arguments, its subcommands and
+examples. From that description the program parses its arguments (typed, with `--help` and a usage error with exit code
+2 for a mistake), and when the program exports it as `command`, the shell completes its arguments with Tab and `man`
+shows its help. Options are switches, text, numbers or integers (with a smallest and a largest value), or one of a
+list of choices; positional arguments may be required, and the last may take the rest of the arguments. An argument
+completes as a file, a directory, a program, a device or by a function of the program's own. The description must be
+a literal: the ROM's build reads it without running the program.
 
 ## format {#format}
 
-<!-- seed -->
-printf-like formatting: `%s %d %i %f %j %o %O %c %%`; extra arguments are appended (inspected unless strings).
+Text from a format and values, as `printf` does: `%s` (text), `%d` and `%i` (numbers, integers), `%f` (a decimal
+number), `%j` (JSON), `%o` and `%O` (an inspected value), `%c` (a style, ignored) and `%%`. Values without a
+placeholder are added after a space, inspected unless they are text.
 
 ## formatWithOptions {#formatWithOptions}
 
-<!-- seed -->
-
+Like `format`, with inspection options for the values it inspects.
 
 ## inspect {#inspect}
 
-<!-- seed -->
-A string representation of any value, for debugging (circular references, depth limit, line breaking).
+A readable description of any value, for debugging: objects and lists with their contents, up to a depth, with
+circular references marked, broken into lines at a width, optionally coloured. A value may describe itself with a
+custom inspection function.
 
 ## inherits {#inherits}
 
-<!-- seed -->
-Make `constructor.prototype` inherit from `superConstructor.prototype` (legacy).
+Makes the objects of one constructor inherit from those of another, in the style before classes. Deprecated, as in
+Node.js.
 
 ## promisify {#promisify}
 
-<!-- seed -->
-Turn a function taking an error-first callback as its last argument into one returning a Promise.
+Turns a function whose last argument is a callback (called with an error or a result) into one that gives a promise.
 
 ## stripVTControlCharacters {#stripVTControlCharacters}
 
-<!-- seed -->
-Remove ANSI escape sequences.
+Text without its terminal escape sequences.
 
 ## styleText {#styleText}
 
-<!-- seed -->
-Wrap `text` in the ANSI codes of one or more styles, e.g. `styleText("red", "error")`.
+Text wrapped in the escape sequences of one or more styles (a colour, bold, underline, …).
 
 ## isDeepStrictEqual {#isDeepStrictEqual}
 
-<!-- seed -->
-Deep strict equality of two values.
+Whether two values are deeply and strictly equal: the same types, prototypes and contents, all the way down.
 
 ## types {#types}
 
-<!-- seed -->
-Type checks by a value's built-in type (`isPromise`, `isDate`, `isUint8Array`, …).
+Checks of a value's built-in type: whether it is a promise, a date, a regular expression, a typed array, a map, a
+proxy, and so on.
 
 ## callbackify {#callbackify}
 
-<!-- seed -->
-The callback version of a function returning a promise: its last argument becomes `(err, value) => …`.
+Turns a function that gives a promise into one whose last argument is a callback, called with an error or the result.
 
 ## deprecate {#deprecate}
 
-<!-- seed -->
-Wrap `fn` so that its first call prints a DeprecationWarning; with `code`, once for every function sharing it.
+Wraps a function so that its first call prints a deprecation warning; given a code, the warning is printed once for
+all functions with that code.
 
 ## debuglog {#debuglog}
 
-<!-- seed -->
-A logger writing `SECTION pid: message` to stderr while NODE_DEBUG names the section (`*` wildcards).
+A function that prints debug messages for a section (`SECTION pid: message`, to the error output) while the
+environment variable `NODE_DEBUG` names that section (with `*` as a wildcard), and does nothing otherwise.
 
 ## debug {#debug}
 
-<!-- seed -->
-Alias of debuglog.
+The same as `debuglog`.
 
 ## parseEnv {#parseEnv}
 
-<!-- seed -->
-Parse the content of a `.env` file (`KEY=value`, `export`, comments, quotes).
+The variables of a `.env` file's text: `KEY=value` lines, with `export`, comments and quotes.
 
 ## aborted {#aborted}
 
-<!-- seed -->
-A promise that resolves once `signal` aborts.
+A promise that is fulfilled once an abort signal aborts.
 
 ## getSystemErrorName {#getSystemErrorName}
 
-<!-- seed -->
-The name of a (negative) system error number: `-2` → `'ENOENT'`.
+The name of a system error number (negative, as Node.js has them): -2 is `ENOENT`.
 
 ## getSystemErrorMessage {#getSystemErrorMessage}
 
-<!-- seed -->
-The message of a (negative) system error number: `-2` → `'no such file or directory'`.
+The message of a system error number: -2 is "no such file or directory".
 
 ## getSystemErrorMap {#getSystemErrorMap}
 
-<!-- seed -->
-Every known system error: errno → [name, message].
+Every known system error: its number, its name and its message.
 
 ## toUSVString {#toUSVString}
 
-<!-- seed -->
-The string with lone surrogates replaced by U+FFFD.
+Text with every unpaired surrogate replaced by the replacement character U+FFFD.
 
 ## TextEncoder {#TextEncoder}
 
-<!-- seed -->
-The global TextEncoder / TextDecoder.
+The text encoder, the same as the global one: text to UTF-8 bytes.
 
 ## TextEncoder.encoding {#TextEncoder.encoding}
 
-<!-- seed -->
-
+The encoding: always `utf-8`.
 
 ## TextEncoder.encode {#TextEncoder.encode}
 
-<!-- seed -->
-
+The UTF-8 bytes of a text.
 
 ## TextEncoder.encodeInto {#TextEncoder.encodeInto}
 
-<!-- seed -->
-Encode as much of `source` as fits into `destination` (never half a character).
+Encodes as much of a text as fits into a byte array (never half a character), and tells how much it read and wrote.
 
 ## TextDecoder {#TextDecoder}
 
-<!-- seed -->
-
+The text decoder, the same as the global one: bytes to text, in UTF-8, Latin-1 or windows-1252.
 
 ## TextDecoder.encoding {#TextDecoder.encoding}
 
-<!-- seed -->
-
+The decoder's encoding.
 
 ## TextDecoder.fatal {#TextDecoder.fatal}
 
-<!-- seed -->
-
+Whether bytes that are not valid make decoding fail instead of giving the replacement character.
 
 ## TextDecoder.ignoreBOM {#TextDecoder.ignoreBOM}
 
-<!-- seed -->
-
+Whether a byte order mark at the start is kept in the text.
 
 ## TextDecoder.decode {#TextDecoder.decode}
 
-<!-- seed -->
-
+The text of some bytes. Decoding in parts (streaming) keeps a character split between two parts whole.
 
 ## MIMEType {#MIMEType}
 
-<!-- seed -->
-A MIME type (WHATWG): `type/subtype` and parameters.
+A MIME type, parsed as the WHATWG standard does: its type, subtype and parameters (`text/plain; charset=utf-8`).
 
 ## MIMEType.type {#MIMEType.type}
 
-<!-- seed -->
-
+The type (`text`); can be changed.
 
 ## MIMEType.subtype {#MIMEType.subtype}
 
-<!-- seed -->
-
+The subtype (`plain`); can be changed.
 
 ## MIMEType.essence {#MIMEType.essence}
 
-<!-- seed -->
-`type/subtype`.
+The type and subtype: `text/plain`.
 
 ## MIMEType.params {#MIMEType.params}
 
-<!-- seed -->
-
+The parameters (`charset=utf-8`).
 
 ## MIMEType.toString {#MIMEType.toString}
 
-<!-- seed -->
-
+The MIME type as text.
 
 ## MIMEType.toJSON {#MIMEType.toJSON}
 
-<!-- seed -->
-
+The MIME type as text, for JSON.
 
 ## MIMEParams {#MIMEParams}
 
-<!-- seed -->
-
+The parameters of a MIME type, by name.
 
 ## MIMEParams.delete {#MIMEParams.delete}
 
-<!-- seed -->
-
+Removes a parameter.
 
 ## MIMEParams.get {#MIMEParams.get}
 
-<!-- seed -->
-
+The value of a parameter, or nothing.
 
 ## MIMEParams.has {#MIMEParams.has}
 
-<!-- seed -->
-
+Whether there is a parameter of a name.
 
 ## MIMEParams.set {#MIMEParams.set}
 
-<!-- seed -->
-
+Sets a parameter.
 
 ## MIMEParams.entries {#MIMEParams.entries}
 
-<!-- seed -->
-
+The parameters as pairs of name and value.
 
 ## MIMEParams.keys {#MIMEParams.keys}
 
-<!-- seed -->
-
+The names of the parameters.
 
 ## MIMEParams.values {#MIMEParams.values}
 
-<!-- seed -->
-
+The values of the parameters.
 
 ## MIMEParams.toString {#MIMEParams.toString}
 
-<!-- seed -->
-Returns a string representation of an object.
+The parameters as text (`charset=utf-8`).
 
 ## MIMEParams.toJSON {#MIMEParams.toJSON}
 
-<!-- seed -->
-
+The parameters as text, for JSON.
 
 ## parseArgs {#parseArgs}
 
-<!-- seed -->
-Node's command line parser: GNU-style options, `--`, short groups, tokens.
+Node.js's command line parser: options in the GNU style (long and short, grouped short options, values), `--` before
+positional arguments, and the tokens it read.
 
 ## defineCommand {#defineCommand}
 
-<!-- seed -->
-Define a program's command line (#79): the definition drives parsing (`command.parse(argv)` → typed `Args`),
-validation, the generated `--help`, Tab completion in bash and the man page. Export it as `command`.
+Describes a program's command line (see Command lines) and gives the command, which parses arguments, prints the help
+and reports usage errors. A program exports it as `command`.
+
+## InspectOptions {#InspectOptions}
+
+How `inspect` shows a value.
+
+- `showHidden` (boolean, optional): include properties that are not enumerable; off if not given.
+- `depth` (number, or nothing, optional): how many levels deep to show; 2 if not given, nothing or infinity for all.
+- `colors` (boolean, optional): colour the output with terminal colour codes; off if not given (the console turns it
+  on for a terminal with colours).
+- `customInspect` (boolean, optional): let a value show itself through its custom inspect function; on if not given.
+- `showProxy` (boolean, optional): show a proxy as a proxy, with its target and handler; off if not given.
+- `maxArrayLength` (number, or nothing, optional): the most elements of a list, set or map shown; 100 if not given.
+- `maxStringLength` (number, or nothing, optional): the most characters of a string shown; 10 000 if not given.
+- `breakLength` (number, optional): the line length at which entries are split over several lines; 80 if not given.
+- `compact` (boolean or number, optional): a number (3 if not given) puts that many inner levels on one line; true
+  uses as few lines as possible, false a line per entry.
+- `sorted` (boolean or function, optional): sort the keys of objects, sets and maps, by a given comparison or by
+  default order.
+- `getters` (boolean, optional): show the values of getters instead of `[Getter]`.
+
+## ParsedResults {#ParsedResults}
+
+What `parseArgs` gives.
+
+- `values` (object): the options, by name.
+- `positionals` (list of strings): the arguments that are no options.
+- `tokens` (list, optional): every argument as a token, in order; only when asked for.

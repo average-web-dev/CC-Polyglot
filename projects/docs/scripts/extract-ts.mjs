@@ -9,7 +9,8 @@
 //
 // A module's forms of one operation share a member id: `readFileSync`, the callback `readFile` and
 // `fs/promises.readFile` are all `readFile`. The id is a member's `@docId` tag, else its name without `Sync`.
-// Members of a class are `<Class>.<member>`.
+// Members of a class are `<Class>.<member>`. The data shapes a member takes or returns (`FsStats`, `ReadFileOptions`)
+// are members of kind `shape` with their fields, on the module that declares them.
 
 import ts from 'typescript';
 import fs from 'node:fs';
@@ -167,6 +168,9 @@ function addForm(target, id, form) {
 const classTypes = new Set(['Error', 'EventTarget']);
 // The type symbols of the modules' classes and values, so that a global that is one of them points there.
 const known = new Map();
+// The types of the members' signatures, from which the data shapes are found: `{ type, module }`.
+const roots = [];
+let currentModule;
 
 function classMembers(classId, constructs, members) {
     const instance = constructs[0].getReturnType();
@@ -175,7 +179,8 @@ function classMembers(classId, constructs, members) {
     for (const name of own) if (name !== undefined) classTypes.add(name);
     for (const prop of instance.getProperties()) {
         if (prop.getName().startsWith('#') || prop.getName().startsWith('__')) continue;
-        const { form } = describe(prop, node, { form: 'instance' });
+        const { form, type } = describe(prop, node, { form: 'instance' });
+        if (form.kind === 'function') roots.push({ type, module: currentModule });
         const owner = form.origin?.owner;
         if (owner !== undefined && !own.has(owner)) form.inherited = owner;
         addForm(members, `${classId}.${prop.getName()}`, form);
@@ -184,6 +189,7 @@ function classMembers(classId, constructs, members) {
 
 for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b))) {
     if (!isPublic(name)) continue;
+    currentModule = name;
     const members = {};
     const flavours = [[moduleProps(symbol), undefined]];
     const promises = byName.get(`${name}/promises`);
@@ -195,11 +201,12 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
             let formKind = flavour;
             if (formKind === undefined) formKind = propName.endsWith('Sync') ? 'sync' : undefined;
             const id = flavour === 'promise' ? memberId(propName, propDoc, 'sync') : memberId(propName, propDoc, formKind);
-            const { form, constructs } = describe(prop, node, {
+            const { form, type, constructs } = describe(prop, node, {
                 module: flavour === 'promise' ? `${name}/promises` : name,
                 form: formKind,
             });
             addForm(members, id, form);
+            if (form.kind === 'function' || form.kind === 'class') roots.push({ type, module: name });
             if (form.kind === 'class' && flavour === undefined) {
                 classMembers(id, constructs, members);
                 const instance = constructs[0].getReturnType().getSymbol();
@@ -235,7 +242,9 @@ for (const [name, symbol] of [...byName].sort(([a], [b]) => a.localeCompare(b)))
             for (const name of names) {
                 const symbol = checker.getSymbolAtLocation(name);
                 if (symbol === undefined || members[symbol.getName()] !== undefined) continue;
+                currentModule = 'globals';
                 const { form, type, constructs } = describe(symbol, node, { module: 'globals' });
+                if (form.kind === 'function' || form.kind === 'class') roots.push({ type, module: 'globals' });
                 // The same class or value as a module's: described there (`Audio` is `audio.Audio`).
                 const same = known.get((form.kind === 'class' ? constructs[0].getReturnType() : type).getSymbol());
                 if (same !== undefined) form.sameAs = same;
@@ -273,6 +282,7 @@ function globalInterface(name) {
                 rest: element.dotDotDotToken !== undefined, doc: '' }
             : { name: `arg${index}`, type: element.getText(), optional: false, rest: false, doc: '' });
         const doc = docOf(prop);
+        roots.push({ type: checker.getTypeOfSymbol(prop), module: 'events:native' });
         addForm(members, prop.getName(), {
             name: prop.getName(), kind: 'event', module: 'events:native',
             doc: doc.text || undefined, origin: origin(prop),
@@ -289,10 +299,99 @@ for (const prop of globalInterface('PeripheralTypeMap')?.getProperties() ?? []) 
     const type = checker.getTypeOfSymbol(prop);
     for (const method of type.getProperties()) {
         if (method.getName() === 'type') continue;
-        const { form } = describe(method, node, { module: `devices/${prop.getName()}` });
+        const { form, type: methodType } = describe(method, node, { module: `devices/${prop.getName()}` });
+        if (form.kind === 'function') roots.push({ type: methodType, module: `devices/${prop.getName()}` });
         addForm(members, method.getName(), form);
     }
     modules[`devices/${prop.getName()}`] = { doc: docOf(prop).text || undefined, members };
+}
+
+/** Whether a declaration is part of the types package (not TypeScript's own lib). */
+const inPackage = (decl) => !path.relative(packageDir, decl.getSourceFile().fileName).startsWith('..');
+
+/** Whether a property is a method (`isFile(): boolean`), not a field holding a function. */
+const isMethod = (prop) => prop.getDeclarations()?.some((d) => ts.isMethodSignature(d) || ts.isMethodDeclaration(d)) ?? false;
+
+/**
+ * The named data shape a type is, if it is one: an interface or an object type alias of the package, with fields and
+ * without methods, that is no class or module value.
+ */
+function shapeOf(type) {
+    const symbol = type.aliasSymbol ?? type.getSymbol();
+    const decl = symbol?.getDeclarations()?.[0];
+    if (decl === undefined || !inPackage(decl)) return undefined;
+    if (!ts.isInterfaceDeclaration(decl) && !(ts.isTypeAliasDeclaration(decl) && ts.isTypeLiteralNode(decl.type))) return undefined;
+    if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return undefined;
+    if (classTypes.has(symbol.getName()) || known.has(symbol)) return undefined;
+    const props = type.getProperties();
+    if (props.length === 0 || props.some(isMethod)) return undefined;
+    return { symbol, decl, props };
+}
+
+/**
+ * Finds the data shapes the members' signatures name, transitively through the shapes' fields, and adds each as a
+ * member of kind `shape` to a module: the one whose type file declares it (`rom/fs.d.ts` → `fs`), else the first that
+ * uses it (modules in alphabetical order).
+ */
+function addShapes() {
+    const shapes = new Map(); // symbol → { shape, modules }
+    const seen = new Set();
+    const visit = (type, module) => {
+        if (type === undefined || seen.has(`${module}\0${checker.typeToString(type)}\0${type.id}`)) return;
+        seen.add(`${module}\0${checker.typeToString(type)}\0${type.id}`);
+        if (type.isUnionOrIntersection()) { for (const part of type.types) visit(part, module); return; }
+        for (const arg of type.aliasTypeArguments ?? []) visit(arg, module);
+        if (type.flags & ts.TypeFlags.Object && type.objectFlags & ts.ObjectFlags.Reference) {
+            for (const arg of checker.getTypeArguments(type)) visit(arg, module);
+        }
+        for (const sig of [...type.getCallSignatures(), ...type.getConstructSignatures()]) {
+            for (const param of sig.getParameters()) visit(checker.getTypeOfSymbol(param), module);
+            visit(sig.getReturnType(), module);
+        }
+        const shape = shapeOf(type);
+        if (shape !== undefined) {
+            const entry = shapes.get(shape.symbol) ?? { shape, modules: [] };
+            shapes.set(shape.symbol, entry);
+            if (!entry.modules.includes(module)) entry.modules.push(module);
+        }
+        // The fields of a shape and of an object type written in place (`{ x: number; y: number }`).
+        const symbol = type.getSymbol();
+        if (shape !== undefined || (symbol !== undefined && symbol.getName() === '__type' && type.getCallSignatures().length === 0)) {
+            for (const prop of type.getProperties()) visit(checker.getTypeOfSymbol(prop), module);
+        }
+    };
+    for (const root of roots) {
+        visit(root.type, root.module);
+    }
+
+    for (const { shape, modules: users } of shapes.values()) {
+        const file = path.relative(packageDir, shape.decl.getSourceFile().fileName).replace(/\\/g, '/');
+        // The web standard's types (rom/web.d.ts) are the globals'.
+        const declaring = file === 'rom/web.d.ts' ? 'globals' : /^rom\/(.+)\.d\.ts$/.exec(file)?.[1];
+        const module = declaring !== undefined && modules[declaring] !== undefined ? declaring : users[0];
+        const name = shape.symbol.getName();
+        const members = modules[module].members;
+        if (members[name] !== undefined) throw new Error(`The shape ${name} has the id of a member of ${module}.`);
+        const doc = docOf(shape.symbol);
+        members[name] = { forms: [{
+            name, kind: 'shape', module,
+            doc: doc.text || undefined,
+            tags: Object.keys(doc.tags).length > 0 ? doc.tags : undefined,
+            origin: { file, owner: undefined },
+            usedBy: users.some((user) => user !== module) ? users.filter((user) => user !== module) : undefined,
+            fields: shape.props.map((prop) => {
+                const decl = prop.getDeclarations()?.[0];
+                const declared = decl !== undefined && (ts.isPropertySignature(decl) || ts.isPropertyDeclaration(decl)) ? decl : undefined;
+                return {
+                    name: prop.getName(),
+                    type: declared?.type !== undefined ? declared.type.getText() : typeText(checker.getTypeOfSymbol(prop), node),
+                    optional: (prop.flags & ts.SymbolFlags.Optional) !== 0 || undefined,
+                    readonly: (declared !== undefined && ts.getCombinedModifierFlags(declared) & ts.ModifierFlags.Readonly) ? true : undefined,
+                    doc: ts.displayPartsToString(prop.getDocumentationComment(checker)).trim() || undefined,
+                };
+            }),
+        }] };
+    }
 }
 
 // Members of another public class (EventEmitter's on / off / …) or a built-in one are documented there, not again with
@@ -302,6 +401,8 @@ for (const module of Object.values(modules)) {
         for (const form of member.forms) if (form.inherited !== undefined && !classTypes.has(form.inherited)) delete form.inherited;
     }
 }
+
+addShapes();
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify({ language: 'ts', modules }, null, 2) + '\n');

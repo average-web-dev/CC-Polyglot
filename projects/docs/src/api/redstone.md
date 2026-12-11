@@ -11,78 +11,63 @@ SPDX-License-Identifier: MPL-2.0
 
 # redstone
 
-<!-- seed -->
-The computer's redstone signals (also `rs`): `import redstone from 'redstone'`. Analogue strengths are 0-15; bundled
-cables take and give `{ [dye]: on }` (dyes from `color.Dye`).
-
-A change of an input queues a `redstone` event on the `system` bus.
+The computer's redstone signals on its six sides (also as `rs`): plain signals, which are on or off, analogue
+strengths from 0 to 15, and bundled cables, whose 16 channels are named by [dye](./color.md#Dye). A change of an input
+is announced on the `system` bus as `redstone`. The module comes in a blocking and a promise flavour
+(`redstone/promises`).
 
 ## getSides {#getSides}
 
-<!-- seed -->
-Returns a table containing the six sides of the computer.
+The six sides of the computer: top, bottom, left, right, front, back.
 
 ## setOutput {#setOutput}
 
-<!-- seed -->
-Turn the redstone signal of a specific side on or off.
+Turns the signal of a side on (strength 15) or off.
 
 ## getOutput {#getOutput}
 
-<!-- seed -->
-Get the current redstone output of a specific side.
+Whether the computer emits a signal on a side.
 
 ## getInput {#getInput}
 
-<!-- seed -->
-Get the current redstone input of a specific side.
+Whether a signal comes in on a side.
 
 ## setAnalogOutput {#setAnalogOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+Sets the strength of the signal on a side, from 0 to 15.
 
 ## setAnalogueOutput {#setAnalogueOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+The same as `setAnalogOutput`.
 
 ## getAnalogOutput {#getAnalogOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+The strength of the signal the computer emits on a side.
 
 ## getAnalogueOutput {#getAnalogueOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+The same as `getAnalogOutput`.
 
 ## getAnalogInput {#getAnalogInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+The strength of the signal that comes in on a side.
 
 ## getAnalogueInput {#getAnalogueInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+The same as `getAnalogInput`.
 
 ## setBundledOutput {#setBundledOutput}
 
-<!-- seed -->
-Turn channels of the bundled cable output on a specific side on or off: the channels named in states change, the others stay as they are.
+Turns channels of the bundled cable on a side on or off: the channels named change, the others stay as they are.
 
 ## setAllBundledOutput {#setAllBundledOutput}
 
-<!-- seed -->
-Turn all 16 channels of the bundled cable output on a specific side on or off.
+Turns all 16 channels of the bundled cable on a side on or off.
 
 ## getBundledOutput {#getBundledOutput}
 
-<!-- seed -->
-Get the bundled cable output for a specific side.
+Which channels the computer turns on in the bundled cable on a side, by dye.
 
 ## getBundledInput {#getBundledInput}
 
-<!-- seed -->
-Get the bundled cable input for a specific side.
+Which channels are on in the bundled cable coming in on a side, by dye.

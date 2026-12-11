@@ -1,5 +1,5 @@
 interface RedstoneAPI {
-    /** Returns a table containing the six sides of the computer. */
+    /** Returns a list containing the six sides of the computer. */
     getSides(): ComputerSide[];
     /** Turn the redstone signal of a specific side on or off. */
     setOutput(side: ComputerSide, on: boolean): void;

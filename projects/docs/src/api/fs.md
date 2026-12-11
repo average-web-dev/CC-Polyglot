@@ -151,3 +151,82 @@ The access mode "can be written", the same as `constants.W_OK`.
 ## X_OK {#X_OK}
 
 The access mode "can be executed", the same as `constants.X_OK`.
+
+## FsWriteFileOptions {#FsWriteFileOptions}
+
+How `writeFile` and `appendFile` write.
+
+- `encoding` (string, optional): how text is turned into bytes (see [Text and bytes](#text-and-bytes)); UTF-8 if not
+  given.
+- `flag` (string, optional): `w` to replace the content (the default of `writeFile`) or `a` to add to its end (the
+  default of `appendFile`); with `x`, writing fails with `EEXIST` if the file exists. A `+` is accepted and changes
+  nothing.
+- `mode` (number, optional): accepted and ignored, as files have no permissions.
+
+## FsCpOptions {#FsCpOptions}
+
+How `cp` copies.
+
+- `recursive` (boolean, optional): copy a directory with everything in it; without it, copying a directory fails.
+- `force` (boolean, optional): overwrite existing files; on by default.
+- `errorOnExist` (boolean, optional): when not overwriting, fail with `EEXIST` at an existing file instead of skipping
+  it.
+
+## FsStatOptions {#FsStatOptions}
+
+How `stat` and `lstat` treat a missing path.
+
+- `throwIfNoEntry` (boolean, optional): `false` gives nothing for a missing path instead of failing with `ENOENT`.
+
+## FsMkdirOptions {#FsMkdirOptions}
+
+How `mkdir` creates a directory.
+
+- `recursive` (boolean, optional): create the missing parents too, and accept a directory that already exists.
+- `mode` (number, optional): accepted and ignored, as files have no permissions.
+
+## FsReaddirOptions {#FsReaddirOptions}
+
+What `readdir` lists.
+
+- `encoding` (string, optional): accepted and ignored; names are always strings.
+- `withFileTypes` (boolean, optional): list entries that also say whether each is a file or a directory, instead of
+  names.
+- `recursive` (boolean, optional): include the contents of the subdirectories, as paths relative to the listed
+  directory.
+
+## FsReadFileOptions {#FsReadFileOptions}
+
+How `readFile` reads.
+
+- `encoding` (string, optional): the encoding to decode the content with (see [Text and bytes](#text-and-bytes));
+  without it, the result is bytes.
+- `flag` (string, optional): accepted for compatibility; reading always opens the file for reading.
+
+## FsRmOptions {#FsRmOptions}
+
+How `rm` deletes.
+
+- `recursive` (boolean, optional): delete a directory with everything in it; without it, deleting a directory fails.
+- `force` (boolean, optional): a path that does not exist is no error.
+
+## FsRmdirOptions {#FsRmdirOptions}
+
+How `rmdir` deletes.
+
+- `recursive` (boolean, optional): delete the directory with everything in it, as `rm` does when recursive. Node
+  deprecated this.
+
+## FsError {#FsError}
+
+The error of a failed operation (see [Paths and errors](#paths-and-errors)).
+
+- `code` (string): what went wrong, as Node names it: `ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`, `EROFS`, ….
+- `errno` (number, optional): the number of the error, negative as in Node.
+- `syscall` (string, optional): the operation that failed, such as `open` or `mkdir`.
+- `path` (string, optional): the path concerned, absolute.
+- `dest` (string, optional): for a copy or a move, the destination.
+- `name` (string): the name of the error's kind.
+- `message` (string): a message for people, with the code, the operation and the path.
+- `stack` (string, optional): where the error was made.
+- `cause` (any, optional): the error that caused this one, if any.

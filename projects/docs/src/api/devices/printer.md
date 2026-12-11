@@ -11,49 +11,48 @@ SPDX-License-Identifier: MPL-2.0
 
 # printer
 
-<!-- seed -->
+A printer: it prints text on pages from its paper and ink. Positions on a page count from 0, the top left
+cell being (0, 0). Everything but the levels needs a page being printed.
 
 ## write {#write}
 
-<!-- seed -->
-Writes text to the current page.
+Writes text on the page at the cursor.
 
 ## getCursorPos {#getCursorPos}
 
-<!-- seed -->
-Returns the current position of the cursor on the page.
+Where the cursor is on the page.
 
 ## setCursorPos {#setCursorPos}
 
-<!-- seed -->
-Sets the position of the cursor on the page.
+Moves the cursor on the page.
 
 ## getPageSize {#getPageSize}
 
-<!-- seed -->
-Returns the size of the current page.
+The size of the page, in characters.
 
 ## newPage {#newPage}
 
-<!-- seed -->
-Starts printing a new page.
+Starts a new page, outputting the page being printed first. Fails with `ERR_PRINTER_NO_INK`, `ERR_PRINTER_NO_PAPER` or `ERR_PRINTER_FULL` (the output tray is full).
 
 ## endPage {#endPage}
 
-<!-- seed -->
-Finalizes printing of the current page and outputs it to the tray.
+Finishes the page and puts it into the output tray. Fails with `ERR_PRINTER_NO_PAGE` when no page is being printed and `ERR_PRINTER_FULL` when the tray is full.
 
 ## setPageTitle {#setPageTitle}
 
-<!-- seed -->
-Sets the title of the current page.
+Sets the title of the page, or clears it.
 
 ## getInkLevel {#getInkLevel}
 
-<!-- seed -->
-Returns the amount of ink left in the printer.
+How much ink is left.
 
 ## getPaperLevel {#getPaperLevel}
 
-<!-- seed -->
-Returns the amount of paper left in the printer.
+How much paper is left.
+
+## PageSize {#PageSize}
+
+The size of a page.
+
+- `width` (number): its width in characters.
+- `height` (number): its height in lines.

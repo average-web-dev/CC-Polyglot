@@ -11,213 +11,172 @@ SPDX-License-Identifier: MPL-2.0
 
 # Interface
 
-<!-- seed -->
+Reads lines from an input stream, one after the other, and emits each as a `line` event. On a terminal it shows a
+prompt and lets the line be edited before it is accepted. Its other events: `close` (the input ended or the interface
+was closed), `pause` and `resume`, `SIGINT` (Ctrl+C while someone listens for it; otherwise the program gets the
+signal) and `history` (the history changed).
 
 ## Interface {#Interface}
 
-<!-- seed -->
-
+Makes an interface, as `createInterface` does. It can be made without `new`, as in Node.js.
 
 ## question {#Interface.question}
 
-<!-- seed -->
-Show `query` and read one line. Without a callback this **blocks** the calling thread and returns the answer
-(throws an AbortError if the interface is closed meanwhile); with one it returns at once, as in Node.
-
-The callback overloads come first: a function is also an `object`, so `question(query, callback)` would
-otherwise resolve to the blocking overload (returning `string`, with an untyped callback parameter).
+Shows a question and reads one line as its answer. The blocking form waits for the answer (and fails with an abort
+error when the interface is closed meanwhile); the other forms give the answer to a function or as a promise.
 
 ## input {#Interface.input}
 
-<!-- seed -->
-
+The stream the interface reads from.
 
 ## output {#Interface.output}
 
-<!-- seed -->
-
+The stream the interface writes its prompt and echo to, if any.
 
 ## terminal {#Interface.terminal}
 
-<!-- seed -->
-
+Whether the interface edits lines as a terminal.
 
 ## line {#Interface.line}
 
-<!-- seed -->
-The line being edited.
+The line being typed, as far as it is.
 
 ## cursor {#Interface.cursor}
 
-<!-- seed -->
-Cursor position within `line`.
+The position of the cursor in the line being typed.
 
 ## history {#Interface.history}
 
-<!-- seed -->
-Past lines, newest first.
+The lines typed before, the newest first.
 
 ## historySize {#Interface.historySize}
 
-<!-- seed -->
-
+How many lines the history keeps (0: none).
 
 ## historyIndex {#Interface.historyIndex}
 
-<!-- seed -->
-
+Which line of the history is shown while browsing it (-1: the line being typed).
 
 ## removeHistoryDuplicates {#Interface.removeHistoryDuplicates}
 
-<!-- seed -->
-
+Whether a line already in the history is moved to its front instead of being kept twice.
 
 ## crlfDelay {#Interface.crlfDelay}
 
-<!-- seed -->
-
+How long, in milliseconds, a line feed after a carriage return still counts as part of the same line end.
 
 ## tabSize {#Interface.tabSize}
 
-<!-- seed -->
-
+The width of a tab in the line being typed.
 
 ## completer {#Interface.completer}
 
-<!-- seed -->
-
+The function that suggests completions for Tab, if any.
 
 ## isCompletionEnabled {#Interface.isCompletionEnabled}
 
-<!-- seed -->
-
+Whether Tab completes (a completer is given and the interface edits as a terminal).
 
 ## closed {#Interface.closed}
 
-<!-- seed -->
-
+Whether the interface is closed.
 
 ## paused {#Interface.paused}
 
-<!-- seed -->
-
+Whether the interface is paused.
 
 ## columns {#Interface.columns}
 
-<!-- seed -->
-
+The width of the output terminal, in columns.
 
 ## setPrompt {#Interface.setPrompt}
 
-<!-- seed -->
-
+Sets the prompt shown before the line.
 
 ## getPrompt {#Interface.getPrompt}
 
-<!-- seed -->
-
+The prompt shown before the line.
 
 ## prompt {#Interface.prompt}
 
-<!-- seed -->
-Show the prompt (and the line being edited); resumes a paused interface.
+Shows the prompt and the line being typed, and resumes the interface if it is paused.
 
 ## pause {#Interface.pause}
 
-<!-- seed -->
-Pause input; a paused interface ignores input.
+Pauses the interface: it reads no input until resumed.
 
 ## resume {#Interface.resume}
 
-<!-- seed -->
-
+Resumes reading input.
 
 ## write {#Interface.write}
 
-<!-- seed -->
-Insert `data` as if typed, or simulate a key (`rl.write(null, { ctrlKey: true, code: Key.KEY_U })`).
+Inserts text into the line as if it had been typed, or acts as if a key had been pressed.
 
 ## getCursorPos {#Interface.getCursorPos}
 
-<!-- seed -->
-
+Where the cursor is on the screen relative to the start of the prompt, in rows and columns (the line may wrap).
 
 ## clearLine {#Interface.clearLine}
 
-<!-- seed -->
-Move below the line being edited and start a new, empty one (without emitting 'line').
+Leaves the line being typed below and starts a new, empty one, without emitting `line`.
 
 ## close {#Interface.close}
 
-<!-- seed -->
-Close: restores cooked mode, removes the input listeners, emits 'close'.
+Closes the interface: gives the terminal back its normal mode, stops reading the input and emits `close`.
 
 ## on {#Interface.on}
 
-<!-- seed -->
-
+Calls a function every time the interface emits an event (see above).
 
 ## addListener {#Interface.addListener}
 
-<!-- seed -->
-
+The same as `on`.
 
 ## prependListener {#Interface.prependListener}
 
-<!-- seed -->
-
+Like `on`, but the function comes before the functions already there.
 
 ## once {#Interface.once}
 
-<!-- seed -->
-
+Like `on`, but only for the next time.
 
 ## prependOnceListener {#Interface.prependOnceListener}
 
-<!-- seed -->
-
+Like `once`, but the function comes before the functions already there.
 
 ## off {#Interface.off}
 
-<!-- seed -->
-
+Stops calling a function for an event.
 
 ## removeListener {#Interface.removeListener}
 
-<!-- seed -->
-
+The same as `off`.
 
 ## removeAllListeners {#Interface.removeAllListeners}
 
-<!-- seed -->
-
+Removes every function of an event, or of every event.
 
 ## emit {#Interface.emit}
 
-<!-- seed -->
-
+Emits an event of the interface: calls its functions with the given values. Whether there were any.
 
 ## listenerCount {#Interface.listenerCount}
 
-<!-- seed -->
-
+How many functions listen for an event.
 
 ## listeners {#Interface.listeners}
 
-<!-- seed -->
-
+The functions that listen for an event.
 
 ## eventNames {#Interface.eventNames}
 
-<!-- seed -->
-
+The events that have functions.
 
 ## setMaxListeners {#Interface.setMaxListeners}
 
-<!-- seed -->
-
+Sets the listener limit (only stored).
 
 ## getMaxListeners {#Interface.getMaxListeners}
 
-<!-- seed -->
-
+The listener limit.

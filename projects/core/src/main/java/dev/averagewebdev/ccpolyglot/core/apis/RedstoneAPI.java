@@ -65,10 +65,10 @@ public class RedstoneAPI extends RedstoneMethods implements IComputerAPI {
     }
 
     /**
-     * Returns a table containing the six sides of the computer. Namely, "top", "bottom", "left", "right", "front" and
+     * Returns a list containing the six sides of the computer. Namely, "top", "bottom", "left", "right", "front" and
      * "back".
      *
-     * @return A table of valid sides.
+     * @return A list of valid sides.
      * @cc.since 1.2
      * @cc-r.return ComputerSide[]
      */

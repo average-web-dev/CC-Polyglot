@@ -11,69 +11,57 @@ SPDX-License-Identifier: MPL-2.0
 
 # redstone_relay
 
-<!-- seed -->
+A block that reads and sets redstone signals on its six sides, as a computer does with the
+[`redstone`](../redstone.md) module. Behind wired modems, one computer can work with the signals of many places.
 
 ## setOutput {#setOutput}
 
-<!-- seed -->
-Turn the redstone signal of a specific side on or off.
+As [`setOutput` of `redstone`](../redstone.md#setOutput), on a side of the relay.
 
 ## getOutput {#getOutput}
 
-<!-- seed -->
-Get the current redstone output of a specific side.
+As [`getOutput` of `redstone`](../redstone.md#getOutput), on a side of the relay.
 
 ## getInput {#getInput}
 
-<!-- seed -->
-Get the current redstone input of a specific side.
+As [`getInput` of `redstone`](../redstone.md#getInput), on a side of the relay.
 
 ## setAnalogOutput {#setAnalogOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+As [`setAnalogOutput` of `redstone`](../redstone.md#setAnalogOutput), on a side of the relay.
 
 ## setAnalogueOutput {#setAnalogueOutput}
 
-<!-- seed -->
-Set the redstone signal strength for a specific side.
+As [`setAnalogueOutput` of `redstone`](../redstone.md#setAnalogueOutput), on a side of the relay.
 
 ## getAnalogOutput {#getAnalogOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+As [`getAnalogOutput` of `redstone`](../redstone.md#getAnalogOutput), on a side of the relay.
 
 ## getAnalogueOutput {#getAnalogueOutput}
 
-<!-- seed -->
-Get the redstone output signal strength for a specific side.
+As [`getAnalogueOutput` of `redstone`](../redstone.md#getAnalogueOutput), on a side of the relay.
 
 ## getAnalogInput {#getAnalogInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+As [`getAnalogInput` of `redstone`](../redstone.md#getAnalogInput), on a side of the relay.
 
 ## getAnalogueInput {#getAnalogueInput}
 
-<!-- seed -->
-Get the redstone input signal strength for a specific side.
+As [`getAnalogueInput` of `redstone`](../redstone.md#getAnalogueInput), on a side of the relay.
 
 ## setBundledOutput {#setBundledOutput}
 
-<!-- seed -->
-Turn channels of the bundled cable output on a specific side on or off: the channels named in states change, the others stay as they are.
+As [`setBundledOutput` of `redstone`](../redstone.md#setBundledOutput), on a side of the relay.
 
 ## setAllBundledOutput {#setAllBundledOutput}
 
-<!-- seed -->
-Turn all 16 channels of the bundled cable output on a specific side on or off.
+As [`setAllBundledOutput` of `redstone`](../redstone.md#setAllBundledOutput), on a side of the relay.
 
 ## getBundledOutput {#getBundledOutput}
 
-<!-- seed -->
-Get the bundled cable output for a specific side.
+As [`getBundledOutput` of `redstone`](../redstone.md#getBundledOutput), on a side of the relay.
 
 ## getBundledInput {#getBundledInput}
 
-<!-- seed -->
-Get the bundled cable input for a specific side.
+As [`getBundledInput` of `redstone`](../redstone.md#getBundledInput), on a side of the relay.

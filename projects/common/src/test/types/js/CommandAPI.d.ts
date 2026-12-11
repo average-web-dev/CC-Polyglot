@@ -1,8 +1,6 @@
 interface CommandAPI {
-    /** Execute a specific command. */
-    exec(command: string): CommandResult;
-    /** Asynchronously execute a command. */
-    execAsync(command: string): number;
+    /** Execute a specific command and return what it printed. */
+    exec(command: string): CommandOutput;
     /** List all available commands which the computer has permission to execute. */
     list(...path: string[]): string[];
     /** Get the name of the dimension the current command computer is in, such as minecraft:overworld. */

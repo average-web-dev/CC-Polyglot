@@ -11,105 +11,87 @@ SPDX-License-Identifier: MPL-2.0
 
 # Vector
 
-<!-- seed -->
-A displacement or direction: which way and how far.
+A displacement or a direction: which way and how far, in x, y and z (east, up and south). Vectors cannot be changed:
+their methods give new ones. [Points](./Point.md) are moved by vectors.
 
 ## Vector {#Vector}
 
-<!-- seed -->
-
+Makes a vector from x, y and z. A vector can also be made from anything with x, y and z or a list of three numbers, or
+as the vector between two points. The zero vector and the six directions (up, down, north, south, east, west) are at
+hand.
 
 ## add {#Vector.add}
 
-<!-- seed -->
-
+The sum of two vectors.
 
 ## sub {#Vector.sub}
 
-<!-- seed -->
-
+The difference of two vectors.
 
 ## mul {#Vector.mul}
 
-<!-- seed -->
-Scaled by `factor`.
+The vector scaled by a factor.
 
 ## div {#Vector.div}
 
-<!-- seed -->
-Divided by `divisor`.
+The vector divided by a number.
 
 ## negate {#Vector.negate}
 
-<!-- seed -->
 The opposite direction.
 
 ## dot {#Vector.dot}
 
-<!-- seed -->
-
+The dot product with another vector.
 
 ## cross {#Vector.cross}
 
-<!-- seed -->
-
+The cross product with another vector: a vector at right angles to both.
 
 ## length {#Vector.length}
 
-<!-- seed -->
-
+The length.
 
 ## lengthSquared {#Vector.lengthSquared}
 
-<!-- seed -->
-
+The square of the length, quicker to compute for comparing lengths.
 
 ## manhattanLength {#Vector.manhattanLength}
 
-<!-- seed -->
-The length in single steps along the axes (`|x| + |y| + |z|`), as a turtle moves.
+The length in single steps along the axes (the sum of the coordinates without their signs), as a turtle moves.
 
 ## normalize {#Vector.normalize}
 
-<!-- seed -->
-The same direction with length 1; the zero vector stays Vector.ZERO.
+The same direction with length 1; the zero vector stays the zero vector.
 
 ## round {#Vector.round}
 
-<!-- seed -->
-Each component rounded to the nearest multiple of `tolerance` (default 1: whole numbers).
+Each coordinate rounded to the nearest multiple of a step (1 by default: whole numbers).
 
 ## equals {#Vector.equals}
 
-<!-- seed -->
-Whether `other` has the same components (each within `epsilon`, default exactly).
+Whether another vector has the same coordinates, exactly or within a tolerance.
 
 ## toArray {#Vector.toArray}
 
-<!-- seed -->
-
+The coordinates as a list: x, y, z.
 
 ## toJSON {#Vector.toJSON}
 
-<!-- seed -->
-`{ x, y, z }`.
+The vector as an object with x, y and z, for JSON.
 
 ## toString {#Vector.toString}
 
-<!-- seed -->
-`"x,y,z"`.
+The vector as text: `x,y,z`.
 
 ## x {#Vector.x}
 
-<!-- seed -->
-
+The x part: east (+) or west (-).
 
 ## y {#Vector.y}
 
-<!-- seed -->
-
+The y part: up (+) or down (-).
 
 ## z {#Vector.z}
 
-<!-- seed -->
-
+The z part: south (+) or north (-).

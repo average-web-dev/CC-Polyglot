@@ -11,213 +11,180 @@ SPDX-License-Identifier: MPL-2.0
 
 # Audio
 
-<!-- seed -->
-A sound played through the computer's speakers. All speakers of a play get the same audio at the same time. A playing
-`Audio` keeps the program alive until it ends or is paused; when the program ends the speakers are stopped.
+A sound played through the computer's speakers, as an audio element in a browser plays it: from a file, a URL or bytes,
+in DFPWM or WAV. It is a global value. Every speaker of a play gets the same audio at the same time; the sound is fed
+to them as they ask for more. A playing sound keeps the program alive until it ends or is paused, and the speakers stop
+when the program ends.
+
+What happens is told by events, as in a browser: loading (`loadstart`, `durationchange`, `loadedmetadata`,
+`loadeddata`, `canplay`, `canplaythrough`), playing (`play`, `playing`, `pause`, `ended`), the position (`timeupdate`,
+four times a second while playing; `seeking`, `seeked`), the volume (`volumechange`) and errors (`error`).
 
 ## Audio {#Audio}
 
-<!-- seed -->
-The global `Audio`.
+Makes a sound, optionally from a path or URL right away.
 
 ## src {#Audio.src}
 
-<!-- seed -->
-The path or URL; a relative path is resolved against the working directory when it is set. `""` for `srcObject`.
+The path or URL of the sound. A relative path is taken from the working directory when it is set; an http or https
+URL is downloaded. Empty when the sound is given as bytes.
 
 ## currentSrc {#Audio.currentSrc}
 
-<!-- seed -->
-
+The source in use: the same as `src`.
 
 ## srcObject {#Audio.srcObject}
 
-<!-- seed -->
-The sound as bytes (DFPWM or WAV data) instead of a `src`.
+The sound as bytes (DFPWM or WAV data) instead of a path or URL.
 
 ## speakers {#Audio.speakers}
 
-<!-- seed -->
-The speakers that play (ids); empty: every speaker. Takes effect with the next `play()`.
+The speakers that play it (ids, paths in `/dev` or sides); empty means every speaker. A change applies from the next
+play.
 
 ## error {#Audio.error}
 
-<!-- seed -->
-
+Why the sound could not play, as a [media error](../audio.md#MediaError), or nothing.
 
 ## readyState {#Audio.readyState}
 
-<!-- seed -->
-0 until the source is loaded, then 4.
+How far the sound is loaded: 0 until it is loaded, then 4.
 
 ## paused {#Audio.paused}
 
-<!-- seed -->
-
+Whether the sound is paused (also before it was ever played, and after it ended).
 
 ## ended {#Audio.ended}
 
-<!-- seed -->
-
+Whether the sound played to its end.
 
 ## seeking {#Audio.seeking}
 
-<!-- seed -->
-
+Whether the position is being changed: always false, as a change applies at once.
 
 ## duration {#Audio.duration}
 
-<!-- seed -->
-Seconds; `NaN` until the source is loaded.
+The length in seconds; not a number until the sound is loaded.
 
 ## currentTime {#Audio.currentTime}
 
-<!-- seed -->
-Seconds. Setting it while playing continues from there.
+The position in seconds. Changing it while the sound plays continues from there.
 
 ## loop {#Audio.loop}
 
-<!-- seed -->
-
+Whether the sound starts over at its end.
 
 ## muted {#Audio.muted}
 
-<!-- seed -->
-
+Whether the sound is silent; it keeps playing.
 
 ## volume {#Audio.volume}
 
-<!-- seed -->
-0 to 1: the speaker's volume (1 is normal). Applies to the next chunk, a second or two later.
+The volume, from 0 to 1 (1 is the speaker's normal volume). A change is heard a second or two later, with the next
+part fed to the speakers. Fails with `IndexSizeError` outside that range.
 
 ## playbackRate {#Audio.playbackRate}
 
-<!-- seed -->
-
+The speed: always 1.
 
 ## defaultPlaybackRate {#Audio.defaultPlaybackRate}
 
-<!-- seed -->
-
+The default speed: always 1.
 
 ## play {#Audio.play}
 
-<!-- seed -->
-Start or continue playing. Resolves once the speakers have the first audio; rejects with `NotSupportedError` (no
-source, a bad one, no speaker) or `AbortError` (`pause()` or a new source came first). At the end of the sound
-it starts over.
+Starts or continues playing; a sound that ended starts over. Gives a promise that is fulfilled once the speakers have
+the first audio, and rejected with `NotSupportedError` (no source, one that cannot be read, no speaker) or `AbortError`
+(paused or given another source first).
 
 ## pause {#Audio.pause}
 
-<!-- seed -->
-Stop playing; `currentTime` stays.
+Stops playing; the position stays.
 
 ## load {#Audio.load}
 
-<!-- seed -->
-Load the source again (stops playing, goes back to the start).
+Loads the source again: playing stops and the position goes back to the start.
 
 ## onplay {#Audio.onplay}
 
-<!-- seed -->
-
+The function called for `play`: playing was asked for.
 
 ## onplaying {#Audio.onplaying}
 
-<!-- seed -->
-
+The function called for `playing`: the speakers have the first audio.
 
 ## onpause {#Audio.onpause}
 
-<!-- seed -->
-
+The function called for `pause`.
 
 ## onended {#Audio.onended}
 
-<!-- seed -->
-
+The function called for `ended`: the sound played to its end.
 
 ## onerror {#Audio.onerror}
 
-<!-- seed -->
-
+The function called for `error`.
 
 ## ontimeupdate {#Audio.ontimeupdate}
 
-<!-- seed -->
-
+The function called for `timeupdate`: the position changed.
 
 ## onvolumechange {#Audio.onvolumechange}
 
-<!-- seed -->
-
+The function called for `volumechange`: the volume or muting changed.
 
 ## onloadstart {#Audio.onloadstart}
 
-<!-- seed -->
-
+The function called for `loadstart`: loading began.
 
 ## ondurationchange {#Audio.ondurationchange}
 
-<!-- seed -->
-
+The function called for `durationchange`: the length is known.
 
 ## onloadedmetadata {#Audio.onloadedmetadata}
 
-<!-- seed -->
-
+The function called for `loadedmetadata`.
 
 ## onloadeddata {#Audio.onloadeddata}
 
-<!-- seed -->
-
+The function called for `loadeddata`.
 
 ## oncanplay {#Audio.oncanplay}
 
-<!-- seed -->
-
+The function called for `canplay`.
 
 ## oncanplaythrough {#Audio.oncanplaythrough}
 
-<!-- seed -->
-
+The function called for `canplaythrough`: the whole sound is loaded.
 
 ## onseeking {#Audio.onseeking}
 
-<!-- seed -->
-
+The function called for `seeking`: the position is being changed.
 
 ## onseeked {#Audio.onseeked}
 
-<!-- seed -->
-
+The function called for `seeked`: the position was changed.
 
 ## HAVE_NOTHING {#Audio.HAVE_NOTHING}
 
-<!-- seed -->
-
+The ready state of a sound not loaded yet: 0.
 
 ## HAVE_METADATA {#Audio.HAVE_METADATA}
 
-<!-- seed -->
-
+The ready state once the length is known: 1.
 
 ## HAVE_CURRENT_DATA {#Audio.HAVE_CURRENT_DATA}
 
-<!-- seed -->
-
+The ready state once the current position can play: 2.
 
 ## HAVE_FUTURE_DATA {#Audio.HAVE_FUTURE_DATA}
 
-<!-- seed -->
-
+The ready state once more than the current position can play: 3.
 
 ## HAVE_ENOUGH_DATA {#Audio.HAVE_ENOUGH_DATA}
 
-<!-- seed -->
-
+The ready state of a sound that is loaded: 4.
 
 ## addEventListener {#Audio.addEventListener}
 
-<!-- seed -->
-
+Calls a function for every event of a type, as for any event target.

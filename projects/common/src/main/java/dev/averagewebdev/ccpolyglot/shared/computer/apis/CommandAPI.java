@@ -12,21 +12,25 @@ import dev.averagewebdev.ccpolyglot.api.component.AdminComputer;
 import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.*;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.Logging;
 import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,18 +57,23 @@ public class CommandAPI implements IComputerAPI {
         return new String[]{ "internal/commands" };
     }
 
+    /** The code of a command that ran and failed (D9): {@link #exec} throws it with the output attached. */
+    public static final String ERR_COMMAND_FAILED = "ERR_COMMAND_FAILED";
+
+    /** The code of a command that could not run at all because the server disabled command blocks. */
+    public static final String ERR_COMMANDS_DISABLED = "ERR_COMMANDS_DISABLED";
+
+    /** The {@code status} of a failed command, as the exit code of a failed program (Node's execSync error). */
+    private static final int FAILED_STATUS = 1;
+
     /**
-     * The result of running a command with {@link #exec} (or, as the {@code task_complete} result, {@link #execAsync}).
+     * What a command printed, when it succeeded.
      *
-     * @param success  Whether the command executed successfully.
-     * @param output   The output of the command, as a list of lines.
-     * @param affected The number of "affected" objects (the definition varies from command to command), or
-     *                 {@code null} if the command could not be run at all.
+     * @param stdout   The command's messages, one line each, every line ending with a newline.
+     * @param stderr   The command's error messages, in the same form.
+     * @param affected The number of "affected" objects (the definition varies from command to command).
      */
-    public record CommandResult(boolean success, List<String> output, @Nullable Integer affected) {
-        static CommandResult fail(String message) {
-            return new CommandResult(false, List.of(message), null);
-        }
+    public record CommandOutput(String stdout, String stderr, int affected) {
     }
 
     /**
@@ -77,23 +86,38 @@ public class CommandAPI implements IComputerAPI {
     public record BlockPosition(int x, int y, int z) {
     }
 
-    private CommandResult doCommand(String command) {
+    private CommandOutput doCommand(String command) throws ScriptException {
         var server = computer.getLevel().getServer();
-        if (!server.isCommandBlockEnabled()) return CommandResult.fail("Command blocks disabled by server");
+        if (!server.isCommandBlockEnabled()) {
+            throw ScriptError.state(ERR_COMMANDS_DISABLED, "Command blocks are disabled by the server").exception();
+        }
 
         var commandManager = server.getCommands();
+        var state = new CommandState();
+        receiver.clearOutput();
         try {
-            receiver.clearOutput();
-            var state = new CommandState();
             var source = getSource().withCallback((success, x) -> {
                 if (success) state.successes++;
             });
             commandManager.performPrefixedCommand(source, command);
-            return new CommandResult(state.successes > 0, receiver.copyOutput(), state.successes);
         } catch (Throwable t) {
             LOG.error(Logging.JAVA_ERROR, "Error running command.", t);
-            return CommandResult.fail("Java Exception Thrown: " + t);
+            receiver.stderr.append("Java Exception Thrown: ").append(t).append('\n');
+            state.successes = 0;
         }
+
+        var stdout = receiver.stdout.toString();
+        var stderr = receiver.stderr.toString();
+        if (state.successes > 0) return new CommandOutput(stdout, stderr, state.successes);
+
+        var firstError = stderr.isEmpty() ? "" : ": " + stderr.lines().findFirst().orElse("");
+        throw ScriptError.state(ERR_COMMAND_FAILED, "Command failed: " + command + firstError)
+            .withField("command", new Text(command))
+            .withField("stdout", new Text(stdout))
+            .withField("stderr", new Text(stderr))
+            .withField("status", new Int(FAILED_STATUS))
+            .withField("affected", new Int(0))
+            .exception();
     }
 
     private static final class CommandState {
@@ -112,45 +136,26 @@ public class CommandAPI implements IComputerAPI {
     }
 
     /**
-     * Execute a specific command.
+     * Execute a specific command and return what it printed.
+     * <p>
+     * Like Node's {@code child_process.execSync}, the command's messages come back as {@code stdout}, its error
+     * messages as {@code stderr}.
+     * <p>
+     * A command that fails throws an error with the code {@code ERR_COMMAND_FAILED} and the fields {@code command},
+     * {@code stdout}, {@code stderr}, {@code status} (1) and {@code affected}; {@code ERR_COMMANDS_DISABLED} when the server disabled
+     * command blocks.
      *
      * @param command The command to execute.
-     * @return Whether the command succeeded, its output, and the number of objects it affected.
-     * @cc.changed 1.71 Added return value with command output.
-     * @cc.changed 1.85.0 Added return value with the number of affected objects.
+     * @return The command's output and the number of objects it affected.
+     * @throws ScriptException If the command failed or could not run.
      * @cc.usage Set the block above the command computer to stone.
      * <pre>{@code
      * commands.exec("setblock ~ ~1 ~ minecraft:stone")
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
-    public final CommandResult exec(String command) {
+    public final CommandOutput exec(String command) throws ScriptException {
         return doCommand(command);
-    }
-
-    /**
-     * Asynchronously execute a command.
-     * <p>
-     * Unlike {@link #exec}, this will immediately return, instead of waiting for the
-     * command to execute. This allows you to run multiple commands at the same
-     * time.
-     * <p>
-     * When this command has finished executing, it will queue a {@code task_complete}
-     * event whose result is the {@link CommandResult} {@link #exec} would return.
-     *
-     * @param context The context this command executes under.
-     * @param command The command to execute.
-     * @return The "task id". When this command has been executed, it will queue a `task_complete` event with a matching id.
-     * @throws ScriptException (hidden) If the task cannot be created.
-     * @cc.usage Asynchronously sets the block above the computer to stone.
-     * <pre>{@code
-     * commands.execAsync("setblock ~ ~1 ~ minecraft:stone")
-     * }</pre>
-     * @cc.see parallel One may also use the parallel API to run multiple commands at once.
-     */
-    @ScriptFunction
-    public final long execAsync(IContext context, String command) throws ScriptException {
-        return context.issueMainThreadTask(() -> doCommand(command));
     }
 
     /**
@@ -208,7 +213,7 @@ public class CommandAPI implements IComputerAPI {
      * blocks at once.
      * <p>
      * Blocks are traversed by ascending y level, followed by z and x - the returned
-     * table may be indexed using `x + z*width + y*width*depth + 1`.
+     * list may be indexed using {@code x + z * width + y * width * depth} (counted from the start of the range).
      *
      * @param minX      The start x coordinate of the range to query.
      * @param minY      The start y coordinate of the range to query.
@@ -226,20 +231,19 @@ public class CommandAPI implements IComputerAPI {
      * @cc.usage Print out all blocks in a cube around the computer.
      *
      * <pre>{@code
-     * -- Get a 3x3x3 cube around the computer
-     * local x, y, z = commands.getBlockPosition()
-     * local min_x, min_y, min_z, max_x, max_y, max_z = x - 1, y - 1, z - 1, x + 1, y + 1, z + 1
-     * local blocks = commands.getBlockInfos(min_x, min_y, min_z, max_x, max_y, max_z)
+     * // Get a 3x3x3 cube around the computer
+     * const { x, y, z } = commands.getBlockPosition();
+     * const blocks = commands.getBlockInfos(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
      *
-     * -- Then loop over all blocks and print them out.
-     * local width, height, depth = max_x - min_x + 1, max_y - min_y + 1, max_z - min_z + 1
-     * for x = min_x, max_x do
-     *   for y = min_y, max_y do
-     *     for z = min_z, max_z do
-     *       print(("%d, %d %d => %s"):format(x, y, z, blocks[(x - min_x) + (z - min_z) * width + (y - min_y) * width * depth + 1].name))
-     *     end
-     *   end
-     * end
+     * // Then loop over all blocks and print them out: y, then z, then x.
+     * let i = 0;
+     * for (let dy = -1; dy <= 1; dy++) {
+     *     for (let dz = -1; dz <= 1; dz++) {
+     *         for (let dx = -1; dx <= 1; dx++) {
+     *             console.log(`${x + dx}, ${y + dy}, ${z + dz} => ${blocks[i++].name}`);
+     *         }
+     *     }
+     * }
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
@@ -279,7 +283,7 @@ public class CommandAPI implements IComputerAPI {
     /**
      * Get some basic information about a block.
      * <p>
-     * The returned table contains the the same information as listed in [`block_details`]. If there is a block entity
+     * The returned object contains the same information as listed in [`block_details`]. If there is a block entity
      * for that block, its NBT will also be returned.
      *
      * @param x         The x position of the block to query.
@@ -307,13 +311,13 @@ public class CommandAPI implements IComputerAPI {
      *                 <code>@p</code> or <code>@a</code>.
      * @return A list of information about all matching entities.
      * @cc-r.return EntityDetail[]
-     * @throws ScriptException If the entity selector canont be parsed.
+     * @throws ScriptException If the entity selector cannot be parsed.
      * @cc.since 1.118.0
      * @cc.usage Print the name of all entities within 10 blocks of the command computer.
      * <pre>{@code
-     * for _, entity in ipairs(commands.getEntities("@e[distance=..10]")) do
-     *   print(entity.displayName)
-     * end
+     * for (const entity of commands.getEntities('@e[distance=..10]')) {
+     *     console.log(entity.displayName);
+     * }
      * }</pre>
      * @cc.see entity_details
      */
@@ -360,22 +364,30 @@ public class CommandAPI implements IComputerAPI {
     }
 
     /**
-     * A {@link CommandSource} that consumes output messages and stores them to a list.
+     * A {@link CommandSource} that collects a command's messages: those {@link CommandSourceStack#sendFailure} sends
+     * (wrapped in an empty, red component) as stderr, the others as stdout.
      */
     private final class OutputReceiver implements CommandSource {
-        private final List<String> output = new ArrayList<>();
+        private final StringBuilder stdout = new StringBuilder();
+        private final StringBuilder stderr = new StringBuilder();
 
         void clearOutput() {
-            output.clear();
-        }
-
-        List<String> copyOutput() {
-            return List.copyOf(output);
+            stdout.setLength(0);
+            stderr.setLength(0);
         }
 
         @Override
         public void sendSystemMessage(Component textComponent) {
-            output.add(textComponent.getString());
+            if (isFailure(textComponent)) {
+                stderr.append(textComponent.getSiblings().getFirst().getString()).append('\n');
+            } else {
+                stdout.append(textComponent.getString()).append('\n');
+            }
+        }
+
+        private static boolean isFailure(Component component) {
+            return component.getContents() == PlainTextContents.EMPTY && component.getSiblings().size() == 1
+                && Objects.equals(component.getStyle().getColor(), TextColor.fromLegacyFormat(ChatFormatting.RED));
         }
 
         @Override

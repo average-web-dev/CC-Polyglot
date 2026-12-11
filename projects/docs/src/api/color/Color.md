@@ -11,72 +11,61 @@ SPDX-License-Identifier: MPL-2.0
 
 # Color
 
-<!-- seed -->
-An RGBA color: r, g, b 0–255, alpha 0–1.
+An RGBA colour: red, green and blue from 0 to 255, and an opacity (alpha) from 0 (transparent) to 1 (opaque, the
+default), as in CSS. A colour has no name and cannot be changed: its methods give new colours.
 
 ## Color {#Color}
 
-<!-- seed -->
-
+Makes a colour from its red, green, blue and opacity. A colour can also be made from text (`#rrggbb`, `#rrggbbaa`,
+`#rgb`, `#rgba`), from a number `0xRRGGBB` (opaque), from anything with the channels, or from a list of them; two
+colours can be compared.
 
 ## a {#Color.a}
 
-<!-- seed -->
-Alpha: 0 transparent … 1 opaque.
+The opacity: 0 transparent to 1 opaque.
 
 ## equals {#Color.equals}
 
-<!-- seed -->
-Whether `other` has the same channels (alpha included).
+Whether another colour has the same channels, opacity included.
 
 ## add {#Color.add}
 
-<!-- seed -->
-The colors added (additive mixing, like light), each in proportion to its alpha: the result's alpha is the sum
-(at most 1), its channels the alpha-weighted sum divided by that (at most 255). Two opaque colors simply add up;
-adding something fully transparent changes nothing.
+Two colours added, as light mixes, each in proportion to its opacity: the opacities add up (to at most 1), the
+channels are the sum weighted by opacity, divided by that (at most 255). Two opaque colours simply add up; adding a
+transparent one changes nothing.
 
 ## lighten {#Color.lighten}
 
-<!-- seed -->
-Brighter: each of r, g, b moved `amount` (0–1) of the way to 255 (1 is white); alpha stays.
+A brighter colour: red, green and blue moved a share (0 to 1) of the way to 255 (1 is white). The opacity stays.
 
 ## darken {#Color.darken}
 
-<!-- seed -->
-Darker: each of r, g, b moved `amount` (0–1) of the way to 0 (1 is black); alpha stays.
+A darker colour: red, green and blue moved a share (0 to 1) of the way to 0 (1 is black). The opacity stays.
 
 ## withAlpha {#Color.withAlpha}
 
-<!-- seed -->
-The same color with alpha `a` (0 transparent … 1 opaque).
+The same colour with another opacity.
 
 ## toNumber {#Color.toNumber}
 
-<!-- seed -->
-`0xRRGGBB` (without alpha).
+The colour as a number `0xRRGGBB`, without its opacity.
 
 ## toString {#Color.toString}
 
-<!-- seed -->
-`'#rrggbb'`, or `'#rrggbbaa'` if not opaque.
+The colour as text: `#rrggbb`, or `#rrggbbaa` when it is not opaque.
 
 ## toJSON {#Color.toJSON}
 
-<!-- seed -->
-As toString.
+The colour as text, for JSON.
 
 ## r {#Color.r}
 
-<!-- seed -->
-
+The red channel, 0 to 255.
 
 ## g {#Color.g}
 
-<!-- seed -->
-
+The green channel, 0 to 255.
 
 ## b {#Color.b}
 
-<!-- seed -->
-
+The blue channel, 0 to 255.

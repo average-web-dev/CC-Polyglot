@@ -497,4 +497,13 @@ class KernelTest {
         kernel.setCaller(() -> 42);
         assertEquals(42, kernel.caller());
     }
+
+    @Test
+    void a_call_on_behalf_of_a_process_has_its_caller() throws Exception {
+        kernel.setCaller(() -> 42);
+        assertEquals(7, (int) kernel.callAs(7, () -> kernel.callAs(8, () -> 0) + kernel.caller()));
+        assertEquals(42, kernel.caller(), "after the call");
+        var other = new Kernel();
+        assertEquals(Kernel.ROOT, (int) kernel.callAs(7, other::caller), "another computer's kernel");
+    }
 }

@@ -11,154 +11,122 @@ SPDX-License-Identifier: MPL-2.0
 
 # Term
 
-<!-- seed -->
-A drawing and input API over a TTY: it writes ANSI escape sequences into the TTY (and reads from it), so it works
-on any TTY (a console of the screen, a monitor, a virtual TTY). Colors apply to what is written through this Term
-only; write() cuts text off at the Term's width, print() wraps; the Term tracks its cursor itself.
+Draws on a terminal and reads its input. It keeps its own cursor and colours: they apply to what is written through
+it. `write` cuts text off at the edge, `print` wraps it, so drawing can fill a screen without scrolling it.
 
 ## Term {#Term}
 
-<!-- seed -->
-A Term over `tty`, or (without one) over the calling program's process.stdin / process.stdout.
+Makes a term over a terminal, or, given none, over the program's own input and output.
 
 ## tty {#Term.tty}
 
-<!-- seed -->
-The TTY this Term draws on, if it was given one (otherwise it uses process.stdin / process.stdout).
+The terminal the term draws on, if it was given one.
 
 ## getSize {#Term.getSize}
 
-<!-- seed -->
-The size print() wraps and write() cuts off at: the TTY's, unless set with setSize.
+The width and height the term wraps and cuts off at: the terminal's, unless set otherwise.
 
 ## setSize {#Term.setSize}
 
-<!-- seed -->
-Wrap text at `width` and treat `height` as the last row.
+Sets the width text wraps and is cut off at, and the height whose last row scrolls.
 
 ## isColor {#Term.isColor}
 
-<!-- seed -->
-
+Whether the terminal shows colours.
 
 ## getCursorPos {#Term.getCursorPos}
 
-<!-- seed -->
-
+The position of the cursor: its column and row, counted from 0.
 
 ## setCursorPos {#Term.setCursorPos}
 
-<!-- seed -->
-
+Moves the cursor to a column and row, counted from 0.
 
 ## getCursorBlink {#Term.getCursorBlink}
 
-<!-- seed -->
-
+Whether the cursor blinks (is shown).
 
 ## setCursorBlink {#Term.setCursorBlink}
 
-<!-- seed -->
-
+Shows or hides the blinking cursor.
 
 ## getTextColor {#Term.getTextColor}
 
-<!-- seed -->
-
+The colour text is written in.
 
 ## setTextColor {#Term.setTextColor}
 
-<!-- seed -->
-The color index (0–15, see ColorIndex) text is written in.
+Sets the colour text is written in: one of the 16 colours (see `ColorIndex`).
 
 ## getBackgroundColor {#Term.getBackgroundColor}
 
-<!-- seed -->
-
+The colour behind the text.
 
 ## setBackgroundColor {#Term.setBackgroundColor}
 
-<!-- seed -->
-The color index (0–15, see ColorIndex) behind the text.
+Sets the colour behind the text: one of the 16 colours.
 
 ## setPaletteColor {#Term.setPaletteColor}
 
-<!-- seed -->
-Let color `index` (0–15) show `color` on the whole TTY, also what is already on screen, until resetPalette() (it
-stays after the program ends, as on Linux). A translucent color is taken over black: #ff0000 with alpha 0.5 is
-#7f0000.
+Sets what one of the 16 colours looks like on the whole terminal, also on what is already shown, until the palette is
+reset (it stays after the program ends, as on Linux). A colour with transparency is mixed with black.
 
 ## getPaletteColor {#Term.getPaletteColor}
 
-<!-- seed -->
-The color index `index` (0–15) shows on the device, or `undefined` on a virtual TTY.
+What one of the 16 colours looks like on the device; nothing on a virtual terminal.
 
 ## resetPalette {#Term.resetPalette}
 
-<!-- seed -->
-Let color `index` (or, without one, every color) show its default again.
+Gives one colour, or all of them, its default look again.
 
 ## write {#Term.write}
 
-<!-- seed -->
-Write text at the cursor in this Term's colors, cut off at the right edge (never wraps, so drawing on the last row
-does not scroll); `\n` starts a new row. The cursor moves behind the text, also past the edge.
+Writes text at the cursor in the term's colours, cut off at the right edge: it never wraps, so writing on the last row
+does not scroll. A line break starts a new row. The cursor moves behind the text, also past the edge.
 
 ## print {#Term.print}
 
-<!-- seed -->
-Write text and start a new row, wrapping at the Term's width (scrolling at the bottom), like console.log.
+Writes text and starts a new row, wrapping at the term's width and scrolling at the bottom.
 
 ## blit {#Term.blit}
 
-<!-- seed -->
-Write `text` with one color per character (blit digits `0` … `f`), without wrapping.
+Writes text with a text and a background colour for each character (given as the hexadecimal digits `0` to `f`),
+without wrapping.
 
 ## clear {#Term.clear}
 
-<!-- seed -->
-Clear the whole TTY in the background color (the cursor stays).
+Clears the whole terminal in the background colour. The cursor stays where it is.
 
 ## clearLine {#Term.clearLine}
 
-<!-- seed -->
-Clear the cursor's row in the background color (the cursor stays).
+Clears the cursor's row in the background colour. The cursor stays where it is.
 
 ## scroll {#Term.scroll}
 
-<!-- seed -->
-Scroll the contents up by `n` rows (down if negative).
+Moves the contents up by a number of rows (down for a negative number).
 
 ## tabulate {#Term.tabulate}
 
-<!-- seed -->
-Print lists of words in columns as wide as the longest word (like `ls`): each list starts on a new row; a
-ColorIndex in between switches the text color for the lists after it (restored afterwards).
+Prints lists of words in columns as wide as the longest word, as `ls` does; each list starts on a new row. A colour
+between the lists sets the text colour of the lists after it.
 
 ## page {#Term.page}
 
-<!-- seed -->
-Print text a screen at a time, asking to "Press any key to continue" after each; false if `q` was pressed or the
-input ended.
+Prints text a screen at a time, waiting for a key after each screen. False when `q` was pressed or the input ended.
 
 ## readInput {#Term.readInput}
 
-<!-- seed -->
-Wait for the next input: a keyboard event ('keydown' / 'keyup') or (after `CSI.mouse(true)`) a mouse event, or
-`undefined` at end of input. Compare `type` against InputType, `code` against Key, `action` against MouseAction,
-`button` against MouseButton.
+Waits for the next input event and gives it: a key pressed or released, a paste, or a mouse event once the program
+asked for them. Nothing at the end of the input.
 
 ## readKey {#Term.readKey}
 
-<!-- seed -->
-Wait for a key press (a 'keydown' event), or `undefined` at end of input. Releases and mouse are skipped.
+Waits for a key press and gives it; releases and mouse events are skipped. Nothing at the end of the input.
 
 ## readChar {#Term.readChar}
 
-<!-- seed -->
-Wait for one character of input, or `undefined` at end of input.
+Waits for one character of input. Nothing at the end of the input.
 
 ## readLine {#Term.readLine}
 
-<!-- seed -->
-Wait for a line of input (without its line ending), or `undefined` at end of input.
+Waits for a line of input and gives it without its line ending. Nothing at the end of the input.

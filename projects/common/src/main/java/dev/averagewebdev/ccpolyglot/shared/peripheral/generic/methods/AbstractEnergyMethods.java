@@ -87,7 +87,7 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      *
      * @param from     The storage to move energy from.
      * @param computer The current computer.
-     * @param toName   The name of the device to move energy to, as given to [`peripheral.wrap`].
+     * @param toName   The id of the device to move energy to (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param limit    The most energy to move. Both storages may move less at once.
      * @return The energy moved, 0 when none could move.
      * @throws ScriptException If the device to move energy to doesn't exist or isn't an energy storage, or the limit
@@ -102,7 +102,7 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      *
      * @param to       The storage to move energy to.
      * @param computer The current computer.
-     * @param fromName The name of the device to move energy from, as given to [`peripheral.wrap`].
+     * @param fromName The id of the device to move energy from (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param limit    The most energy to move. Both storages may move less at once.
      * @return The energy moved, 0 when none could move.
      * @throws ScriptException If the device to move energy from doesn't exist or isn't an energy storage, or the

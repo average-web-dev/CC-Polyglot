@@ -11,44 +11,66 @@ SPDX-License-Identifier: MPL-2.0
 
 # rednet
 
-<!-- seed -->
+Messages between computers over [`dgram`](./dgram.md): a message goes to a computer by id or hostname, or to every
+computer in range, optionally with a protocol, and computers can host a protocol under a name for others to look up.
+Messages are plain values (text, numbers, lists, objects, bytes). It is not compatible on the wire with CC: Tweaked's
+rednet.
+
+A received message has its sender's id, the message, its protocol and the distance between the modems (nothing for
+another dimension or this computer). Messages that arrive before the program's first use of rednet are not kept.
+Sending, receiving and looking up wait for the network, so they are in the promise flavour (`rednet/promises`); the
+plain module has the listeners and hosting.
 
 ## on {#on}
 
-<!-- seed -->
-Call `listener` for every message that nobody is `receive`ing; it replaces the queue.
+Calls a function for every message that nobody is waiting to receive; it takes the place of the queue.
 
 ## off {#off}
 
-<!-- seed -->
-
+Stops calling a function that `on` added.
 
 ## host {#host}
 
-<!-- seed -->
-Answer lookups for `protocol` as `name` (keeps the program alive).
+Answers lookups for a protocol under a name. Keeps the program alive.
 
 ## unhost {#unhost}
 
-<!-- seed -->
-
+Stops answering lookups for a protocol (under a name, or under all of them).
 
 ## send {#send}
 
-<!-- seed -->
-Send a message to a computer (id or hostname). Resolves to whether it went out, not whether it arrived.
+Sends a message to a computer, by id or hostname, optionally with a protocol. Gives whether it went out, not whether
+it arrived.
 
 ## broadcast {#broadcast}
 
-<!-- seed -->
-Send a message to every computer in range (and to this computer's other programs).
+Sends a message to every computer in range, and to this computer's other programs.
 
 ## receive {#receive}
 
-<!-- seed -->
-The next message: from the queue, or as it arrives; null after `timeout`.
+The next message (optionally only of a protocol, or from a computer): from the queue, or as it arrives. Nothing after
+a timeout in seconds; without one it waits for ever.
 
 ## lookup {#lookup}
 
-<!-- seed -->
-Find who hosts `protocol` as `name` (the first answer, or undefined), or everybody that hosts it (an array).
+Asks who hosts a protocol: under a name, the first computer that answers (or nothing), without a name, every computer
+that hosts it.
+
+## Message {#Message}
+
+A received message.
+
+- `sender` (number): the sender's computer id.
+- `message` (any): what was sent.
+- `protocol` (string, optional): the protocol it was sent with; none if it was sent without one.
+- `distance` (number, or nothing): the distance in blocks between the modems; nothing from another dimension or from
+  this computer.
+
+## ReceiveOptions {#ReceiveOptions}
+
+Which message `receive` waits for, and how long.
+
+- `protocol` (string, optional): only messages sent with this protocol.
+- `from` (number, optional): only messages from this computer.
+- `timeout` (number, optional): how long to wait, in seconds; then the result is nothing. Without it, wait until a
+  message arrives.

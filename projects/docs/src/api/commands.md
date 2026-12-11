@@ -11,46 +11,73 @@ SPDX-License-Identifier: MPL-2.0
 
 # commands
 
-<!-- seed -->
-Minecraft commands (only on command computers): `import commands from 'commands'`. `exec(command)` runs a command
-and returns `{ success, output, affected }`; `list(...path)` lists the commands and what may follow a path.
+Minecraft commands and the world, on a command computer only: on any other computer, loading the module fails with
+`MODULE_NOT_FOUND`. Commands run as the computer, with its permission level, at its position.
+
+### Output and errors
+Like a program started through `child_process`, a command has two kinds of output: its messages are its
+**stdout**, its error messages its **stderr**, every line ending with a newline. A command that ran and failed is an
+error with the code `ERR_COMMAND_FAILED`, carrying the command, its stdout and stderr, a `status` of 1 (as the exit
+code of a failed program) and the number of objects it affected. When the server disabled command blocks, no command
+runs and the error is `ERR_COMMANDS_DISABLED`.
 
 ## exec {#exec}
 
-<!-- seed -->
-Execute a specific command.
+Runs a command and waits for it. The result is its stdout, its stderr and the number of objects it affected (what
+counts depends on the command). A command that fails throws `ERR_COMMAND_FAILED` with its output attached. The
+module's promise flavour has the same `exec`, resolved with the result or rejected with the error.
 
-## execAsync {#execAsync}
+## spawn {#spawn}
 
-<!-- seed -->
-Asynchronously execute a command.
+Starts a command and returns at once with a `CommandProcess`, like `child_process.spawn`. A command runs completely
+within one server tick, so its output arrives all at once, after the call returned.
+
+## CommandProcess {#CommandProcess}
+
+A command started with `spawn`. Its `stdout` and `stderr` each emit the command's text as one `'data'` chunk (none
+when it printed nothing) and then `'end'`; the process then emits `'exit'` and `'close'` with the exit code: 0 when
+the command succeeded, 1 when it failed. By then `exitCode` and `affected` are set. `'error'` is emitted instead when
+the command could not run at all (`ERR_COMMANDS_DISABLED`).
 
 ## list {#list}
 
-<!-- seed -->
-List all available commands which the computer has permission to execute.
+The commands the computer may run, or, after a path of words, what may follow it.
 
 ## getDimension {#getDimension}
 
-<!-- seed -->
-Get the name of the dimension the current command computer is in, such as minecraft:overworld.
+The dimension the command computer is in, such as `minecraft:overworld`.
 
 ## getBlockPosition {#getBlockPosition}
 
-<!-- seed -->
-Get the position of the current command computer.
+Where the command computer is: x, y and z.
 
 ## getBlockInfos {#getBlockInfos}
 
-<!-- seed -->
-Get information about a range of blocks.
+The details of every block in a box between two corners (in a dimension, by default this one), at most 4096 blocks:
+by ascending y, then z, then x. Fails when the box is outside the world or too large.
 
 ## getBlockInfo {#getBlockInfo}
 
-<!-- seed -->
-Get some basic information about a block.
+The details of one block (in a dimension, by default this one): its name, state and tags, and its data. Fails when the
+position is outside the world or not loaded.
 
 ## getEntities {#getEntities}
 
-<!-- seed -->
-Get all entities matching the given selector.
+The details of every entity a [target selector](https://minecraft.wiki/w/Target_selectors) such as `@p` or `@a`
+matches. Fails when the selector cannot be read.
+
+## CommandOutput {#CommandOutput}
+
+What a command that succeeded printed.
+
+- `stdout` (string): its output.
+- `stderr` (string): its error output.
+- `affected` (number): how many objects it affected; what counts depends on the command.
+
+## BlockPosition {#BlockPosition}
+
+A block's position in the world.
+
+- `x` (number): the position from west to east.
+- `y` (number): the height.
+- `z` (number): the position from north to south.

@@ -156,22 +156,10 @@ public class WebsocketHandle implements ObjectProperties {
     }
 
     /**
-     * Get a table containing the headers from the handshake response, in a format similar to that required by
+     * Get an object containing the headers from the handshake response, in a format similar to that required by
      * {@link HTTPAPI#request}. If multiple headers are sent with the same name, they will be combined with a comma.
      *
      * @return The response's headers.
-     * @cc.usage Make a websocket connection to [example.tweaked.cc](https://example.tweaked.cc), and print the
-     * returned headers.
-     * <pre>{@code
-     * local ws = http.websocket("wss://example.tweaked.cc/echo")
-     * print(textutils.serialize(ws.getResponseHeaders()))
-     * -- => {
-     * --  Connection = "Upgrade",
-     * --  Upgrade = "websocket",
-     * --  ...
-     * -- }
-     * ws.close()
-     * }</pre>
      * @since 1.117.0
      */
     @ScriptFunction

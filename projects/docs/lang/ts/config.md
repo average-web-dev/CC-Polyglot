@@ -8,8 +8,9 @@ SPDX-License-Identifier: MPL-2.0
 
 ## Introduction {#_intro}
 
-<!-- seed -->
-```
+```ts
+import config from 'config';
+
 const settings = config.define('myprog', {
     speed: { type: 'number', default: 1, min: 0, description: 'How fast.' },
 });

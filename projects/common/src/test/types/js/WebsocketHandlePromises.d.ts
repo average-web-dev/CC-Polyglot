@@ -7,6 +7,6 @@ interface WebsocketHandlePromises {
     send(message: string | ArrayBufferView | ArrayBuffer, binary?: boolean): Promise<void>;
     /** Close this websocket: send a close frame to the server and wait for its answer. */
     close(code?: number, reason?: string): Promise<void>;
-    /** Get a table containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
+    /** Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
     getResponseHeaders(): Promise<Record<string, string>>;
 }

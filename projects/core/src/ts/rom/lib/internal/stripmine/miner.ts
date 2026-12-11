@@ -658,8 +658,13 @@ export class Miner {
         let band = bandOf(this.pattern, y);
         if (z === 0 && y === bandBase(this.pattern, band)) {
             if (x > 0) air.add(3);
+            else rock.add(3);
             if (x < this.galleryEnd(band)) air.add(1);
+            else rock.add(1);
         }
+        // Ahead of the gallery and the shafts is rock, except where a tunnel starts. Without these hints a restart in
+        // the middle of a turn there can leave two headings that fit what the turtle knows.
+        if (z === 0 && !this.tunnelStartsAt(x, y)) rock.add(0);
         let tunnel = entrance(this.pattern, state.tunnel);
         if (state.frames.length <= 1 && x === tunnel.x && y === tunnel.y) {
             // Until the turtle gets there, `reach` is still the previous tunnel's.
@@ -681,6 +686,15 @@ export class Miner {
         let next = phase === 'paused' ? resumeAt : phase;
         if (next === 'home') next = after;
         return next === 'dig' || next === 'back' || next === 'tripBack';
+    }
+
+    /** Whether a tunnel dug so far, or the current one, starts at `x`, `y`. */
+    private tunnelStartsAt(x: number, y: number): boolean {
+        for (let index = 0; index <= this.state.tunnel; index++) {
+            let start = entrance(this.pattern, index);
+            if (start.x === x && start.y === y) return true;
+        }
+        return false;
     }
 
     /** How far the base row of `band` is surely dug (the x of its farthest tunnel reached so far). */

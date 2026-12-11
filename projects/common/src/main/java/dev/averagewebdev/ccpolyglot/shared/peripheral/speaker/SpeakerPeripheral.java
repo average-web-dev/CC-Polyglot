@@ -307,16 +307,15 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * While the speaker accepts 8-bit PCM audio, the audio stream is re-encoded before being played. This means that
      * the supplied samples may not be played out exactly.
      * <p>
-     * [`speaker_audio`] provides a more complete guide to using speakers.
+     * The {@code audio} module (and the global {@code Audio}) plays through every speaker of the computer and is easier
+     * to use.
      *
      * @param context The script context.
      * @param audio   The audio data to play.
-     * @param volume  The volume to play this audio at.
+     * @param volume  The volume to play this audio at. If not given, defaults to the previous volume given to
+     *                {@link #playAudio}.
      * @return Whether there was room to accept this audio data.
      * @throws ScriptException If the audio data is malformed.
-     * @cc.tparam {number...} audio A list of amplitudes.
-     * @cc.tparam [opt] number volume The volume to play this audio at. If not given, defaults to the previous volume
-     * given to {@link #playAudio}.
      * @cc-r.param audio {@code Int8Array | number[]}
      * @cc.since 1.100
      * @cc.usage Read an audio file, decode it using {@code audio/dfpwm}, and play it using the speaker.
