@@ -41,9 +41,11 @@ public class HttpRequest extends Resource<HttpRequest> {
 
     private static final int MAX_REDIRECTS = 16;
 
-    private @Nullable Future<?> executorFuture;
-    private @Nullable ChannelFuture connectFuture;
-    private @Nullable HttpRequestHandler currentRequest;
+    // Volatile: assigned on one thread, then checkClosed(); dispose() may run on another at the same time, and one of
+    // the two must see the other's write, or the connection stays open.
+    private volatile @Nullable Future<?> executorFuture;
+    private volatile @Nullable ChannelFuture connectFuture;
+    private volatile @Nullable HttpRequestHandler currentRequest;
 
     private final IAPIEnvironment environment;
 
