@@ -156,6 +156,23 @@ class HostMachineTest {
     }
 
     @Test
+    void listening_to_all_events_leaves_out_the_internal_ones() throws Exception {
+        var machine = boot("setTimeout(() => {}, 1e9);", "");
+        assertFalse(machine.handleEvent(null, null).isError());
+        var root = java.util.Objects.requireNonNull(machine.process(0));
+        machine.locked(() -> assertFalse(root.listensTo("alarm")));
+        root.listenAll(true);
+        machine.locked(() -> {
+            assertTrue(root.listensTo("alarm"));
+            assertTrue(root.listensTo("key"));
+            assertFalse(root.listensTo(HostMachine.MESSAGE_EVENT));
+            assertFalse(root.listensTo(HostMachine.CHILD_EVENT));
+        });
+        root.listenAll(false);
+        machine.locked(() -> assertFalse(root.listensTo("alarm")));
+    }
+
+    @Test
     void idle_processes_do_not_wake_each_other() throws Exception {
         var machine = boot("""
             const kernel = require('internal/kernel');

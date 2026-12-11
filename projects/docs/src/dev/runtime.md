@@ -325,18 +325,42 @@ Lua is the second built-in language (other languages come from addon mods). It r
   `debug` from Cobalt, no access to host classes.
 - Stopping Lua code (the watchdog, Ctrl+C, SIGKILL) sets Cobalt's interrupt flag. Its handler throws `Stop`, an
   `Error` that `pcall` does not catch, so a script cannot swallow it.
-- `LuaBridge` makes native modules tables of functions (`require("internal/fs")`), returned Java objects tables of
-  their methods (the object kept in the metatable), and blocking calls park the process. Results and errors follow
-  CC: an `Outcome.Nothing` is `value, reason`; an argument error reads
-  `bad argument #1 to 'readFile' (string expected, got nil)`.
-- `LuaValues` converts the value model: lists are tables from 1, a table with only the keys `1..n` is a list,
-  other tables are maps with string keys; Lua strings are bytes, read and written as Latin-1.
-- Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`: `print`, `printError`, `io.write`,
-  `os.exit`, `os.getpid`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program). A number it
-  returns is its exit code.
+- The script runs as a coroutine (the core of 20.4). It yields to the host when it waits: `os.pullEvent(filter)`, or
+  a native call that blocks. The guest then keeps the process alive with a handle. It listens to every native event
+  (`HostProcess.listenAll`, without the host's internal `cc:` events) and queues what comes: native events, timers
+  (`"timer", id`), caught signals (`"signal", name`) and finished operations. It resumes the script with each event
+  the script waits for and drops the others, as CraftOS does. When the coroutine ends, the process ends.
+- `LuaBridge` makes native modules tables of functions (`require("internal/fs")`) and returned Java objects tables of
+  their methods (the object kept in a hidden metatable). A blocking call yields its coroutine until the host settles
+  the operation (`cc:settle, id, ok, …`), so the coroutines of `parallel` run on meanwhile. Code on Cobalt's main
+  thread (the runtime's setup) parks instead. Results follow CC: an `Outcome.Nothing` is `value, reason`.
+- A failed native call raises an error object: a table with `kind` (`ScriptError.Kind` by name), `code`, `message`
+  (the native message) and the error's fields. Its `tostring` is CC's message, for example
+  `bad argument #1 to 'readFile' (string expected, got nil)`. An uncaught one prints that message. A `@Cloned`
+  argument with a function in it fails with the code `ERR_DATA_CLONE`. The CraftOS APIs (20.3) hand CC programs
+  plain strings instead, so `pcall` with `err:match` works as in CC.
+- `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
+  whose metatable has a true `__list`. Other tables are maps with string keys. Metamethods never run.
+- Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
+  - Text from native code becomes a UTF-8 Lua string. A Lua string that is valid UTF-8 becomes text, any other
+    string becomes bytes.
+  - Where a native method takes bytes (`ByteBuffer`, `NamedMethod.bytes`), a Lua string is always passed as its
+    bytes, even when it is valid UTF-8 (`hexEncode("é")` is `c3a9`). As text, native code would read it as Latin-1.
+  - CC differs: there a Lua string is Latin-1 text, one character per byte, and the glyphs 128–255 are the
+    terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
+    the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
+- Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`. It has `print`, `printError`,
+  `io.write`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program).
+  - `os`: `exit`, `getpid`, `pullEvent` / `pullEventRaw`, `startTimer` / `cancelTimer`, `sleep`, and `time` /
+    `date` / `clock`. Dates are in UTC (`LuaDates`): a computer has no time zone.
+  - `parallel.waitForAny` / `waitForAll`.
+  - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
+    not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
+  - A number the script returns is its exit code.
 - `:core` only compiles against Cobalt. The mod jars carry its jar as a resource, and `IsolatedLoader` loads it
   together with `lang.lua` (without `LuaProvider`) in a class loader of its own, as GraalJS (see
   [Architecture](architecture.md#layers-of-the-runtime)).
 
 Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
-`lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process).
+`lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
+(`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).

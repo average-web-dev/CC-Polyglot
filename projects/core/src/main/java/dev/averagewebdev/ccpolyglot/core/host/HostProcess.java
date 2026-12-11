@@ -149,6 +149,8 @@ public final class HostProcess implements ProcessRuntime {
     /** Whether the parked call ends early for a signal the process catches (see {@link #park}). */
     private boolean parkedInterruptible;
     private final Set<String> listening = new HashSet<>();
+    /** Listening to every event but the machine's internal ones ({@link #listenAll}). */
+    private boolean listeningAll;
     private int pendingOperations;
     /** The exit code once the process is ending. */
     private @Nullable Integer endCode;
@@ -626,7 +628,7 @@ public final class HostProcess implements ProcessRuntime {
 
     /** Whether this process listens to {@code event} (under the machine's lock). */
     boolean listensTo(String event) {
-        return listening.contains(event);
+        return listening.contains(event) || listeningAll && !event.startsWith(INTERNAL_EVENT_PREFIX);
     }
 
     /** Whether nothing of this process can run now (under the machine's lock): see {@link HostMachine#quiescent}. */
@@ -800,7 +802,6 @@ public final class HostProcess implements ProcessRuntime {
         if (tick) machine.requestTick();
     }
 
-
     @Override
     public void interrupt() {
         var interrupt = machine.withLock(() -> {
@@ -954,6 +955,16 @@ public final class HostProcess implements ProcessRuntime {
             if (on) listening.add(event); else listening.remove(event);
         });
     }
+
+    /**
+     * Listen to every event (a CraftOS event loop, Phase 20), except the machine's internal ones ({@code cc:…}), which
+     * the host handles itself.
+     */
+    public void listenAll(boolean on) {
+        machine.locked(() -> listeningAll = on);
+    }
+
+    private static final String INTERNAL_EVENT_PREFIX = "cc:";
 
     /** Hand an event to the listeners of the other processes (plain values, copied per process). */
     public boolean othersListen(String event) {

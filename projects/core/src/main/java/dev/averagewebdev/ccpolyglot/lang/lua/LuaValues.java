@@ -27,6 +27,9 @@ import org.squiddev.cobalt.LuaTable;
 import org.squiddev.cobalt.LuaValue;
 import org.squiddev.cobalt.ValueFactory;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.IdentityHashMap;
 
@@ -34,10 +37,11 @@ import java.util.IdentityHashMap;
  * Lua values ⇄ {@link ScriptValue} (D2), as CC: Tweaked converts them:
  * <ul>
  *     <li>a list is a sequence table from 1, a map a table with string keys; a Lua table is a list when its keys are
- *     exactly {@code 1..n} ({@code n > 0}), otherwise a map whose number and boolean keys become strings;</li>
+ *     exactly {@code 1..n} ({@code n > 0}) or its metatable has a true {@code __list} (an empty list), otherwise a map
+ *     whose number and boolean keys become strings;</li>
  *     <li>numbers: an integral double within ±2⁵³ is an {@link Int}, any other a {@link Float};</li>
- *     <li>strings are byte strings: text is Latin-1 (other characters become {@code ?}), as in CC; bytes are the
- *     string's bytes, and a Lua string always comes back as {@link Text};</li>
+ *     <li>strings are byte strings: text is UTF-8 and bytes are the string's bytes; a Lua string comes back as
+ *     {@link Text} when it is valid UTF-8, otherwise as {@link Bytes} (design question Q11 of Phase 20);</li>
  *     <li>a handle (a Java object with script methods) is the table its {@code handles} function makes, and that table
  *     converts back to the same handle.</li>
  * </ul>
@@ -79,7 +83,7 @@ final class LuaValues {
             case Bool bool -> ValueFactory.valueOf(bool.value());
             case Int integer -> LuaInteger.valueOf(integer.value());
             case Float number -> ValueFactory.valueOf(number.value());
-            case Text text -> ValueFactory.valueOf(text.value());
+            case Text text -> utf8(text.value());
             case Bytes bytes -> ValueFactory.valueOf(bytes.toByteArray());
             case ListValue list -> {
                 var table = new LuaTable(list.size(), 0);
@@ -114,7 +118,7 @@ final class LuaValues {
             case Constants.TNIL -> Absent.INSTANCE;
             case Constants.TBOOLEAN -> Bool.of(value.toBoolean());
             case Constants.TNUMBER -> number(value);
-            case Constants.TSTRING -> Text.of(value.toString());
+            case Constants.TSTRING -> string((LuaString) value);
             case Constants.TFUNCTION -> Callable.guest(value);
             case Constants.TTABLE -> table((LuaTable) value, walk, depth);
             default -> throw new ScriptException(ScriptError.of(ScriptError.Kind.ARGUMENT_TYPE,
@@ -137,7 +141,7 @@ final class LuaValues {
         walk.path.put(table, true);
         try {
             var length = table.length();
-            if (length > 0 && table.size() == length) {
+            if (length > 0 && table.size() == length || length == 0 && table.size() == 0 && markedList(table)) {
                 var list = ListValue.builder(length);
                 for (var i = 1; i <= length; i++) list.add(toValue(table.rawget(i), walk, depth + 1));
                 return list.build();
@@ -157,6 +161,12 @@ final class LuaValues {
         }
     }
 
+    /** Whether {@code table} says it is a list ({@code setmetatable({}, { __list = true })}), even when empty. */
+    private static boolean markedList(LuaTable table) {
+        var meta = table.getMetatable(null);
+        return meta != null && meta.rawget("__list").toBoolean();
+    }
+
     private static LuaValue[] next(LuaTable table, LuaValue key) throws ScriptException {
         try {
             var next = table.next(key);
@@ -169,7 +179,7 @@ final class LuaValues {
     /** A map key: strings as they are, numbers and booleans as their text; other keys are left out. */
     private static @Nullable String key(LuaValue key) {
         return switch (key.type()) {
-            case Constants.TSTRING -> key.toString();
+            case Constants.TSTRING -> text(key);
             case Constants.TNUMBER -> key.toDouble() == Math.rint(key.toDouble()) ? Long.toString((long) key.toDouble()) : key.toString();
             case Constants.TBOOLEAN -> Boolean.toString(key.toBoolean());
             default -> null;
@@ -202,5 +212,23 @@ final class LuaValues {
     /** UTF-8 text as a Lua string of its bytes (what a CC program reads from a file). */
     static LuaString utf8(String text) {
         return ValueFactory.valueOf(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A Lua string as text if it is valid UTF-8, otherwise as its bytes. */
+    static ScriptValue string(LuaString string) {
+        var bytes = bytes(string);
+        try {
+            return Text.of(StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString());
+        } catch (CharacterCodingException e) {
+            return Bytes.of(bytes);
+        }
+    }
+
+    /** A Lua value as text for a message or a name: a string decoded as UTF-8 (bad bytes replaced), else its tostring. */
+    static String text(LuaValue value) {
+        return value instanceof LuaString string ? new String(bytes(string), StandardCharsets.UTF_8) : value.toString();
     }
 }

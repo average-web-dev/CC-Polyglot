@@ -32,8 +32,10 @@ class StdioLuaTest {
                 print("exists " .. tostring(fs.exists("/hello.lua")) .. " " .. tostring(fs.exists("/nothing")))
                 print(fs.readFile("/data.txt", { encoding = "utf8" }))
                 local ok, err = pcall(fs.readFile)
-                print("error " .. err)
+                print("error " .. tostring(err) .. " " .. err.kind)
                 print("missing " .. select(2, pcall(require, "internal/nothing")))
+                -- A parameter that takes bytes gets the string's bytes, not its UTF-8 text read as Latin-1.
+                print("hex " .. require("internal/codec").hexEncode("\\xC3\\xA9!"))
                 """)
             .addFile("data.txt", "some data")
             .addFile("spin.lua", """
@@ -80,8 +82,9 @@ class StdioLuaTest {
             h.enter("/natives.lua");
             h.waitForText("exists true false");
             h.waitForText("some data");
-            h.waitForText("error /natives.lua:4: bad argument #1 to 'readFile' (string expected, got nil)");
+            h.waitForText("error bad argument #1 to 'readFile' (string expected, got nil) ARGUMENT_TYPE");
             h.waitForText("missing module 'internal/nothing' not found");
+            h.waitForText("hex c3a921");
             waitForPrompt(h);
         }
     }

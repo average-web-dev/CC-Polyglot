@@ -939,10 +939,29 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
 - [x] The runtime contract: start (`argv` → `...` / `arg`), the exit code (a returned number, `os.exit`), interrupt,
   hard end (SIGKILL), default signal actions (through the host). Tests: `StdioLuaTest` (real bash: pipes, shebang,
   errors, Ctrl+C), `GraalJSProcessTest` (watchdog, kill), `LuaValuesTest`.
-  - [ ] Signals a Lua program handles itself, and events: with the CraftOS event loop (20.4).
+  - [x] Signals a Lua program handles itself, and events: the core of 20.4 was pulled forward for the conformance
+    suite (Q13, below).
 - Deviation from "No single `.lua` processes" (design question Q7, recommendation taken): the registry knows `lua`
   (`.lua`, shebang `lua`), so a lone `.lua` file already runs as a process of its own. Until 20.2 it sees only
-  `runtime.lua` (`print`, `printError`, `io.write`, `os.exit`, `os.getpid`, `require`).
+  `runtime.lua` (`print`, `printError`, `io.write`, `require`, `os`, `parallel`).
+- Decided with the conformance suite (2026-12-11, recommendations taken):
+  - **Q11, text:** a Lua string is UTF-8 text when it is valid UTF-8, otherwise bytes (`LuaValues`). Text from
+    native code becomes a UTF-8 string (`LuaValues.utf8`). Where a native method takes bytes, a Lua string is always
+    its bytes (`NamedMethod.bytes`, from the `ByteBuffer` parameters every overload shares; test in `StdioLuaTest`).
+    This differs from CC's Latin-1 view (a deviation from Q9, approved): 20.3 / 20.5 restore it in the CraftOS
+    layer.
+  - **Q12, errors:** a native failure raises an error object (`kind`, `code`, `message`, fields), whose `tostring`
+    is CC's message. The CraftOS layer (20.3) turns it into CC's plain strings where CC returns them.
+  - **Q13, events:** the script runs as a coroutine. `os.pullEvent` / `pullEventRaw` yield to the host. Native
+    events (the guest listens to all, `HostProcess.listenAll`), timers, caught signals (`"signal", name`) and
+    finished operations resume it. A blocking native call yields its coroutine until the host settles it, so a
+    minimal `parallel` (`waitForAny` / `waitForAll`) works. `os.startTimer` / `cancelTimer` / `sleep` are in
+    `runtime.lua`.
+  - **Q14, limits and clock:** `string.rep` and `table.concat` refuse strings over `max_string_length`. Open:
+    concatenation with `..` is not limited (Cobalt has no hook for it); a doubling loop is left to the heap guard.
+    `os.time` / `os.date` / `os.clock` are in UTC (`LuaDates`).
+  - A host fix found by the suite: a caught signal sent from outside a slice now asks for a tick
+    (`HostProcess.signal`), as a continue does. A process that only waits, with no timer, did not see it before.
 
 ### 20.2 — CraftOS environment in the process
 - [ ] A Lua BIOS.
@@ -958,6 +977,8 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
 - [ ] `turtle`, `pocket`, `commands`, `http`.
+- [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
+  `err:match` must work. Needs a test.
 - [ ] Return values in CC style:
   - multiple return values;
   - `nil, msg` instead of thrown errors;
@@ -965,8 +986,10 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
   - tables start at 1.
 
 ### 20.4 — Event loop
-- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler.
-- [ ] Blocking calls yield the coroutine, as in CC.
+- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler. `pullEvent`,
+  `pullEventRaw` and a minimal `parallel` are in `runtime.lua` already (Q13, 20.1); still to do: `queueEvent`,
+  `terminate`, CraftOS's own `parallel`.
+- [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal
 - [ ] `term` as a character grid with a cursor, `blit` and a palette. It is drawn into the TTY with ANSI, and the
@@ -1025,7 +1048,10 @@ CraftOS takes over the whole computer.
 - [ ] CraftOS mode: the CraftOS ROM on `/rom`, the consoles and monitors to CraftOS, Ctrl+C / Ctrl+R / Ctrl+S.
 
 ### 20.9 — Tests
-- [ ] The Phase 19 conformance suite gets the Lua runtime as a second parameter.
+- [x] The Phase 19 conformance suite runs over Lua (`LuaConformance`; programs in the test resources next to it).
+  Not applicable, each with its reason in the suite: `limit.buffer` (no binary buffers: bytes are strings),
+  `watchdog.hard` (Lua code cannot go on after the first step: the interrupt passes `pcall`, and there are no exit
+  hooks).
 - [ ] Gametests with typical CC scripts:
   - turtle, monitor, redstone, `parallel`;
   - `craftos -s` with an exit code.

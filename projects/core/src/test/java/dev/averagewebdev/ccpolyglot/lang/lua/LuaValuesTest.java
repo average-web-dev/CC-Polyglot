@@ -53,10 +53,12 @@ class LuaValuesTest {
     }
 
     @Test
-    void textIsLatin1() throws Exception {
-        assertEquals("caf?", VALUES.toLua(Text.of("caf€")).toString());
-        var bytes = VALUES.toLua(Bytes.of(new byte[]{ 'a', (byte) 0xff }));
-        assertEquals(Text.of("aÿ"), VALUES.toValue(bytes));
+    void textIsUtf8AndOtherBytesAreBytes() throws Exception {
+        var text = (org.squiddev.cobalt.LuaString) VALUES.toLua(Text.of("café ✓ 𝄞"));
+        assertEquals("café ✓ 𝄞".getBytes(java.nio.charset.StandardCharsets.UTF_8).length, text.length());
+        assertEquals(Text.of("café ✓ 𝄞"), VALUES.toValue(text));
+        var bytes = Bytes.of(new byte[]{ 'a', (byte) 0xff });
+        assertEquals(bytes, VALUES.toValue(VALUES.toLua(bytes)));
     }
 
     @Test
