@@ -8,7 +8,6 @@
 import native from 'internal/commands/promises';
 
 export const exec = native.exec;
-export const execAsync = native.execAsync;
 export const getBlockInfo = native.getBlockInfo;
 export const getBlockInfos = native.getBlockInfos;
 export const getBlockPosition = native.getBlockPosition;
