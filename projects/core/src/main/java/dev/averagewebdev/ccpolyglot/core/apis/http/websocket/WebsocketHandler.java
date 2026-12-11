@@ -42,7 +42,7 @@ class WebsocketHandler extends SimpleChannelInboundHandler<Object> {
         if (evt == WebSocketClientProtocolHandler.ClientHandshakeStateEvent.HANDSHAKE_COMPLETE) {
             var headers = handshaker.getResponseHeaders();
             if (headers == null) throw new NullPointerException("Headers cannot be null once handshake is complete");
-            websocket.success(headers, options);
+            websocket.success(ctx.channel(), headers, options);
             handshakeComplete = true;
         } else if (evt == WebSocketClientProtocolHandler.ClientHandshakeStateEvent.HANDSHAKE_TIMEOUT) {
             websocket.failure("Timed out");

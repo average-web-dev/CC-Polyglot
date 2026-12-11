@@ -69,9 +69,18 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     /** The close code reported when the server never answered our close frame. */
     private static final int ABNORMAL_CLOSURE = 1006;
 
-    private @Nullable Future<?> executorFuture;
-    private @Nullable ChannelFuture channelFuture;
-    private @Nullable ScheduledFuture<?> closeFuture;
+    // Volatile: assigned on one thread, then checkClosed(); dispose() may run on another at the same time, and one of
+    // the two must see the other's write, or the connection stays open.
+    private volatile @Nullable Future<?> executorFuture;
+    private volatile @Nullable ChannelFuture channelFuture;
+    private volatile @Nullable ScheduledFuture<?> closeFuture;
+
+    /**
+     * The connected channel, set by {@link #success} on Netty's thread before {@code websocket_success} is queued.
+     * {@link #channelFuture} is only assigned once {@code connect()} returned on the executor thread, which may be
+     * after the handshake completed and the program already sends.
+     */
+    private volatile @Nullable Channel channel;
 
     /** Whether we sent a close frame: no more messages may be sent, but the socket stays open for the answer. */
     private volatile boolean isClosing = false;
@@ -156,8 +165,9 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         }
     }
 
-    void success(HttpHeaders responseHeaders, Options options) {
+    void success(Channel channel, HttpHeaders responseHeaders, Options options) {
         if (isClosed()) return;
+        this.channel = channel;
 
         Map<String, String> headers = new HashMap<>();
         for (var header : responseHeaders) {
@@ -195,6 +205,9 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     protected void dispose() {
         super.dispose();
 
+        var channel = this.channel;
+        this.channel = null;
+        if (channel != null && channel.isOpen()) channel.close();
         executorFuture = closeFuture(executorFuture);
         channelFuture = closeChannel(channelFuture);
         closeFuture = closeFuture(closeFuture);
@@ -217,11 +230,6 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
         return id;
     }
 
-    private @Nullable Channel channel() {
-        var channel = channelFuture;
-        return channel == null ? null : channel.channel();
-    }
-
     @Override
     public void sendText(String message) throws ScriptException {
         sendMessage(new TextWebSocketFrame(message), message.length());
@@ -234,7 +242,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     }
 
     private void sendMessage(WebSocketFrame frame, long size) throws ScriptException {
-        var channel = channel();
+        var channel = this.channel;
         if (channel == null || isClosing) throw new ScriptException(CLOSED_ERROR);
 
         // Grow the number of in-flight requests, aborting if we've hit the limit. This is then decremented when the
@@ -250,7 +258,7 @@ public class Websocket extends Resource<Websocket> implements WebsocketClient {
     @Override
     public void close(int status, String reason) {
         // Closing is idempotent: it must not fail if the socket is already closed or closing.
-        var channel = channel();
+        var channel = this.channel;
         if (channel == null || isClosed() || isClosing) return;
 
         isClosing = true;
