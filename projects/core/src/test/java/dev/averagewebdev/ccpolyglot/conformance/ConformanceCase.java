@@ -197,9 +197,10 @@ public enum ConformanceCase {
     }),
     /**
      * Listen to {@code alarm} and write {@code listening\n}. Each call of the listener writes {@code start <id>\n},
-     * waits for {@code conformance.delay} without blocking the process, then writes {@code end <id>\n}; after
-     * {@code end 2} the program ends with 0. Of two alarms queued at once, the second listener starts while the first
-     * waits (20.L: a listener is a task of its own).
+     * waits for {@code conformance.delay} without blocking the process, then writes {@code end <id>\n}; once both have
+     * ended the program ends with 0. Of two alarms queued at once, the second listener starts while the first waits
+     * (20.L: a listener is a task of its own). The two delays settle in either order (they complete on the common
+     * pool), so the order of the {@code end}s is free.
      */
     EVENT_LISTENER_TASKS("event.listener-tasks", run -> {
         run.start();
@@ -207,7 +208,8 @@ public enum ConformanceCase {
         run.computer().queueEvent(new CoreEvents.Alarm(1));
         run.computer().queueEvent(new CoreEvents.Alarm(2));
         run.assertExit(0, null);
-        assertEquals("listening\nstart 1\nstart 2\nend 1\nend 2\n", run.stdout());
+        assertTrue(Set.of("listening\nstart 1\nstart 2\nend 1\nend 2\n", "listening\nstart 1\nstart 2\nend 2\nend 1\n")
+            .contains(run.stdout()), "stdout: " + run.stdout());
     }),
 
     // ── The process ───────────────────────────────────────────────────────────────────
