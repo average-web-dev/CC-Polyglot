@@ -32,10 +32,12 @@ the web standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `For
 
 Every process (a program run, the shell, a service; pid 0 is the root = bios + OS) is a GraalJS
 context of its own from one shared `Engine`, on its own virtual thread, without host access (`TruffleEngine`). Its
-loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:** a
-queued native event is converted once per listening process, and `system.emit` hands listeners of another process a
-structured clone of the arguments (through Java, `JsValues`; uncloneable values throw `DataCloneError` at the
-emitter); listeners of the emitting process get references.
+loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:**
+what crosses processes is an immutable `ScriptValue`: a queued native event is converted once and shared by every
+listening process (one that cannot be converted is logged and dropped), `system.emit` to listeners of another
+process, kernel messages and modem payloads likewise (made through `JsValues`; uncloneable values throw
+`DataCloneError` at the sender); each process makes its own JS objects from it. Listeners of the emitting process get
+references.
 
 ## Kernel
 
@@ -101,10 +103,13 @@ path has no default. ROM core modules (`process`, `console`, `util`, `readline`,
 ## Jobs
 
 (`internal/tty`, `child_process`): every job is a kernel process. `internal/tty` creates it
-(`kernel.spawn`) and starts it with `kernel.start(pid, { program: '/rom/os/process.js', env, data })`; the child
-(`/rom/os/process.ts` → `internal/tty.runChild`) builds its `Job` from `data` (streams as descriptors: TTY / pipe
-handles, a file path, `ignore`; other streams are bridged through a pipe the parent copies from) and imports the
-program with `import()` (fresh every run). So `process` (stdin/stdout/stderr, argv, cwd, env, exitCode, pid) always
+(`kernel.spawn`) and starts it with `kernel.start(pid, { program, env, stdin, stdout, stderr })` (each stream a TTY
+handle, a pipe handle, `{ file, mode, maxSize? }` or `'ignore'`; other streams are bridged through a pipe the parent
+copies from). The kernel picks the program's runtime (the language registry); the JS runtime runs the launcher
+`/rom/os/process.js` when the ROM has it (else the program itself), whose `internal/tty.runChild` builds the child's
+`Job` from `kernel.stdio()` and imports the program (`kernel.startInfo().program`) with `import()` (fresh every run);
+`main` gets `argv.slice(2)` (a job's argv is `['bash', path, ...args]`). A program no language runs fails with
+`ENOEXEC` (bash: "cannot execute: exec format error", status 126). So `process` (stdin/stdout/stderr, argv, cwd, env, exitCode, pid) always
 means the calling program, and a child's `chdir` does not move its shell. The parent sees its children through the
 machine's statuses (`cc:child` event, `reap`, blocking `waitChild(pipes?)`). Processes talk through kernel messages
 (`send(pid, value)`, `receive`, `tryReceive`, `cc:message`). A job's children in its own session get SIGTERM when it
@@ -297,5 +302,6 @@ they started, and all entries when the kernel closes. A command that started fin
 ## Sandbox
 
 Every process is a GraalJS context without host access (`TruffleEngine`: `SandboxPolicy.TRUSTED` plus
-own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights are checked in Java for the calling
-process, not by hiding modules.
+own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights
+are checked in Java for the calling process, not by hiding modules. Built-ins are not frozen (#84): a program that
+changes them changes only its own context's (`GraalJSProcessTest.a_process_has_its_own_built_ins`).
