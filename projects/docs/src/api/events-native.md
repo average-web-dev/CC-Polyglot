@@ -66,8 +66,8 @@ A monitor changed its size. Gives the monitor.
 
 ## monitor_touch {#monitor_touch}
 
-An advanced monitor was right-clicked. Gives the monitor, the column and row touched (counted from 1), and the pixel
-column and row on its grid of 6 × 9 pixels per cell (counted from 0).
+An advanced monitor was right-clicked. Gives the monitor, the column and row touched, and the pixel column and row on
+its grid of 6 × 9 pixels per cell (all counted from 0; from 1 in Lua).
 
 ## peripheral {#peripheral}
 

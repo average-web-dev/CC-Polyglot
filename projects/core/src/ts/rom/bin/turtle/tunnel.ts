@@ -33,12 +33,12 @@ export function main(argv: string[]): void {
     let length = args.positionals.length;
     let turtle = requireTurtle('tunnel');
     if (turtle === undefined) return;
-    if (torches && findItem(turtle, TORCH) === 0) return fail('tunnel', 'no torches in the inventory');
+    if (torches && findItem(turtle, TORCH) === -1) return fail('tunnel', 'no torches in the inventory');
 
     let done = 0;
     try {
         while (done < length) {
-            if (emptySlot(turtle) === 0) throw new Stop('inventory full');
+            if (emptySlot(turtle) === -1) throw new Stop('inventory full');
             if (!refuelFor(turtle, 1)) throw new Stop('out of fuel');
             move(turtle, 'forward');
             done++;
@@ -56,7 +56,7 @@ export function main(argv: string[]): void {
 
 function placeTorchBehind(turtle: TurtleModule): void {
     let slot = findItem(turtle, TORCH);
-    if (slot === 0) return;
+    if (slot === -1) return;
     let selected = turtle.getSelectedSlot();
     turtle.turnLeft();
     turtle.turnLeft();

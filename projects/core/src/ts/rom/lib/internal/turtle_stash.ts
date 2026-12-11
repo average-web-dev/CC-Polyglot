@@ -50,11 +50,11 @@ function defaultDevice(side: Side): StorageDevice | undefined {
 }
 
 export class Stash {
-    /** The equipped box's device and what it holds (by slot - 1), while a box is equipped and opened. */
+    /** The equipped box's device and what it holds (by slot), while a box is equipped and opened. */
     private box: StorageDevice | undefined;
     private contents: (ItemBasicDetail | null)[] = [];
-    /** Where the pickaxe lies while a box takes its place (swap mode), or 0. */
-    private toolSlot = 0;
+    /** Where the pickaxe lies while a box takes its place (swap mode), or -1. */
+    private toolSlot = -1;
     /** The `nbt` hashes of carried boxes found full: skipped until they were emptied. */
     private readonly full = new Set<string>();
     private readonly maxCounts = new Map<string, number>();
@@ -87,11 +87,11 @@ export class Stash {
         let tool = (['left', 'right'] as const).find((side) => turtle.isMiningTool(side));
 
         if (tool === undefined && boxSide !== undefined) {
-            let slot = 0;
-            for (let s = 1; s <= SLOTS && slot === 0; s++) {
+            let slot = -1;
+            for (let s = 0; s < SLOTS && slot === -1; s++) {
                 if (turtle.getItemCount(s) > 0 && turtle.isMiningTool(s)) slot = s;
             }
-            if (slot !== 0) {
+            if (slot !== -1) {
                 let selected = turtle.getSelectedSlot();
                 turtle.select(slot);
                 equip(turtle, boxSide);
@@ -102,7 +102,7 @@ export class Stash {
         }
 
         let carried = false;
-        for (let slot = 1; slot <= SLOTS && !carried; slot++) {
+        for (let slot = 0; slot < SLOTS && !carried; slot++) {
             carried = turtle.getItemCount(slot) > 0 && isShulkerBox(turtle.getItemDetail(slot)!.name);
         }
         if (boxSide === undefined && !carried) return undefined;
@@ -144,13 +144,13 @@ export class Stash {
                 let item = this.contents[i];
                 if (item === null || this.fuel.get(item.name) !== true) continue;
                 let slot = emptySlot(turtle);
-                if (slot === 0) break;
-                let moved = this.box!.pushItemsToTurtle(i + 1, undefined, slot);
+                if (slot === -1) break;
+                let moved = this.box!.pushItemsToTurtle(i, undefined, slot);
                 this.took(i, moved);
                 turtle.select(slot);
                 turtle.refuel();
                 if (turtle.getItemCount(slot) > 0) {
-                    this.box!.pullItemsFromTurtle(slot, undefined, i + 1);
+                    this.box!.pullItemsFromTurtle(slot, undefined, i);
                     this.reload();
                 }
             }
@@ -171,12 +171,12 @@ export class Stash {
             for (;;) {
                 if (!this.emptyBox(beforeDrop)) return false;
                 // The next carried box with something in it.
-                let slot = 0;
-                for (let s = 1; s <= SLOTS && slot === 0; s++) {
+                let slot = -1;
+                for (let s = 0; s < SLOTS && slot === -1; s++) {
                     let item = turtle.getItemCount(s) > 0 ? turtle.getItemDetail(s) : null;
                     if (item !== null && isShulkerBox(item.name) && item.nbt !== undefined && !tried.has(s)) slot = s;
                 }
-                if (slot === 0) return true;
+                if (slot === -1) return true;
                 tried.add(slot);
                 if (!this.equipFrom(slot)) return false;
             }
@@ -187,14 +187,14 @@ export class Stash {
 
     private freeSlots(): number {
         let free = 0;
-        for (let slot = 1; slot <= SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) free++;
+        for (let slot = 0; slot < SLOTS; slot++) if (this.turtle.getItemCount(slot) === 0) free++;
         return free;
     }
 
     /** The turtle's slots with something to push. */
     private pushable(): number[] {
         let slots: number[] = [];
-        for (let slot = 1; slot <= SLOTS; slot++) {
+        for (let slot = 0; slot < SLOTS; slot++) {
             if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
             if (!this.keep(this.turtle.getItemDetail(slot)!.name)) slots.push(slot);
         }
@@ -225,7 +225,7 @@ export class Stash {
         for (let i = 0; i < this.contents.length; i++) {
             let stack = this.contents[i];
             if (stack === null || stack.name !== item.name || stack.nbt !== item.nbt || stack.count >= max) continue;
-            let moved = this.box!.pullItemsFromTurtle(slot, max - stack.count, i + 1);
+            let moved = this.box!.pullItemsFromTurtle(slot, max - stack.count, i);
             if (moved > 0) {
                 stack.count += moved;
                 return true;
@@ -233,7 +233,7 @@ export class Stash {
         }
         let empty = this.contents.indexOf(null);
         if (empty < 0) return false;
-        let moved = this.box!.pullItemsFromTurtle(slot, undefined, empty + 1);
+        let moved = this.box!.pullItemsFromTurtle(slot, undefined, empty);
         if (moved === 0) return false;
         this.contents[empty] = { name: item.name, count: moved, ...(item.nbt === undefined ? {} : { nbt: item.nbt }) };
         return true;
@@ -248,7 +248,7 @@ export class Stash {
 
     private reload(): void {
         let list = this.box!.list();
-        this.contents = this.contents.map((_, i) => list.get(i + 1) ?? null);
+        this.contents = this.contents.map((_, i) => list.get(i) ?? null);
     }
 
     /** Take every stack of the equipped box out and drop it. */
@@ -257,12 +257,12 @@ export class Stash {
         for (let i = 0; i < this.contents.length; i++) {
             if (this.contents[i] === null) continue;
             let slot = emptySlot(turtle);
-            if (slot === 0) return false;
-            this.took(i, this.box!.pushItemsToTurtle(i + 1, undefined, slot));
+            if (slot === -1) return false;
+            this.took(i, this.box!.pushItemsToTurtle(i, undefined, slot));
             turtle.select(slot);
             beforeDrop?.();
             if (turtle.getItemCount(slot) > 0 && !dropAll(turtle)) {
-                this.box!.pullItemsFromTurtle(slot, undefined, i + 1);
+                this.box!.pullItemsFromTurtle(slot, undefined, i);
                 this.reload();
                 return false;
             }
@@ -293,20 +293,20 @@ export class Stash {
         if (this.box !== undefined) return true;
         if (!this.swap && isShulkerBox(this.equipped()?.name ?? '')) return this.connect();
         let slot = this.choose();
-        if (slot === 0) return false;
+        if (slot === -1) return false;
         if (this.swap) this.toolSlot = slot;
         return this.equipFrom(slot);
     }
 
     /** The carried box to fill next: a partly filled one before an empty one, never one known to be full. */
     private choose(): number {
-        let empty = 0;
-        for (let slot = 1; slot <= SLOTS; slot++) {
+        let empty = -1;
+        for (let slot = 0; slot < SLOTS; slot++) {
             if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
             if (!isShulkerBox(item.name)) continue;
             if (item.nbt === undefined) {
-                if (empty === 0) empty = slot;
+                if (empty === -1) empty = slot;
             } else if (!this.full.has(item.nbt)) {
                 return slot;
             }
@@ -329,7 +329,7 @@ export class Stash {
                 this.box = device;
                 let list = device.list();
                 this.contents = [];
-                for (let i = 0, size = device.size(); i < size; i++) this.contents.push(list.get(i + 1) ?? null);
+                for (let i = 0, size = device.size(); i < size; i++) this.contents.push(list.get(i) ?? null);
                 return true;
             }
             this.wait(1);
@@ -340,7 +340,7 @@ export class Stash {
     /** The equipped box is full: swap it for the next one carried (it is remembered as full). */
     private next(): boolean {
         let slot = this.choose();
-        if (slot === 0) return false;
+        if (slot === -1) return false;
         if (!this.equipFrom(slot)) return false;
         let old = this.turtle.getItemDetail(slot);
         if (old?.nbt !== undefined) this.full.add(old.nbt);
@@ -349,10 +349,10 @@ export class Stash {
 
     /** Swap mode: the pickaxe back on, the box into its slot. */
     private close(): void {
-        if (this.toolSlot === 0) return;
+        if (this.toolSlot === -1) return;
         this.turtle.select(this.toolSlot);
         equip(this.turtle, this.side);
-        this.toolSlot = 0;
+        this.toolSlot = -1;
         this.box = undefined;
     }
 }

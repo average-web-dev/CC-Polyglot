@@ -46,11 +46,12 @@ Node.js does, naming the parameter and describing what was given:
 
 ```
 The "path" argument must be of type string. Received type number (42)
-The value of "slot" is out of range. It must be >= 1 && <= 16. Received 17
+The value of "slot" is out of range. It must be >= 0 && <= 15. Received 16
 ```
 
 Such an error has only its `code`: `ERR_INVALID_ARG_TYPE` for the wrong type, `ERR_INVALID_ARG_VALUE` for a value
-that is not allowed, `ERR_OUT_OF_RANGE` for a number outside its range. A device method's argument error through
+that is not allowed, `ERR_OUT_OF_RANGE` for a number outside its range (with `index: true` when the number is an index
+or position: Lua shows its bounds counted from 1). A device method's argument error through
 `peripheral.call` names the method.
 
 ## Codes {#codes}

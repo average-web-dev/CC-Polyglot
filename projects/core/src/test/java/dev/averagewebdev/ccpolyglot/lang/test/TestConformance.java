@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Bytes;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Float;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.Int;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.KeyedValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.MapValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
@@ -49,6 +50,16 @@ public final class TestConformance implements ConformanceLanguage {
             return 0;
         }, ConformanceCase.VALUE_HANDLE);
         notApplicable(NO_FUNCTIONS, ConformanceCase.VALUE_CALLABLE);
+        // The test language counts from 0, as Java does.
+        program("value.index.test", self -> {
+            if (!Int.of(0).equals(self.call("conformance", "firstIndex"))) return fail(self, "firstIndex is not 0");
+            if (!Int.of(0).equals(self.call("conformance", "indexSeen", Int.of(0)))) return fail(self, "index 0 did not arrive as 0");
+            if (!(self.call("conformance", "indexed") instanceof KeyedValue map) || !new Text("a").equals(map.get(Int.of(0)))) {
+                return fail(self, "indexed() has no entry at 0");
+            }
+            reply(self, new Text("ok"));
+            return 0;
+        }, ConformanceCase.VALUE_INDEX);
 
         program("error.test", self -> {
             var kind = self.args().getFirst();

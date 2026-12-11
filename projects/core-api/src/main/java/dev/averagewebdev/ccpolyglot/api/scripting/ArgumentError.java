@@ -115,6 +115,19 @@ public final class ArgumentError {
     }
 
     /**
+     * An index or position out of its range: a {@link #range} error with the field {@code index}, so that a language
+     * counting from another base than 0 shows the bounds in its own count.
+     *
+     * @param at  Where the index is.
+     * @param min The smallest allowed index, counted from 0.
+     * @param max The largest allowed index, counted from 0.
+     */
+    public static ScriptException indexRange(Position at, int min, int max) {
+        var error = range(at, min, max, false).getError();
+        return new ScriptException(error.withField("index", Bool.TRUE));
+    }
+
+    /**
      * An argument error of a function whose arguments were forwarded to it from a call with others in front (a device
      * method reached through {@code peripheral.call(device, method, ...args)}). Its positions stay those of the
      * function; the fields {@code function} (its name) and {@code offset} (where its arguments start in the call)

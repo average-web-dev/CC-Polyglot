@@ -4,10 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.equipment;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.ArgumentError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.equipment.EquippedItem;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleErrorCodes;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer;
@@ -146,7 +148,7 @@ public final class EquipmentTankExtras {
      *                         no room for the fluid.
      */
     @ScriptFunction(mainThread = true)
-    public int fill(Optional<Integer> slot, Optional<Integer> limit) throws ScriptException {
+    public int fill(@Index Optional<Integer> slot, Optional<Integer> limit) throws ScriptException {
         var tank = item.fluids();
         return withItem(slot, item -> transfer(tank, item, limit(limit)));
     }
@@ -161,7 +163,7 @@ public final class EquipmentTankExtras {
      *                         no room for the fluid.
      */
     @ScriptFunction(mainThread = true)
-    public int drain(Optional<Integer> slot, Optional<Integer> limit) throws ScriptException {
+    public int drain(@Index Optional<Integer> slot, Optional<Integer> limit) throws ScriptException {
         var tank = item.fluids();
         return withItem(slot, item -> transfer(item, tank, limit(limit)));
     }
@@ -284,8 +286,10 @@ public final class EquipmentTankExtras {
      */
     private int withItem(Optional<Integer> slotArg, ItemAction action) throws ScriptException {
         var inventory = carrier.turtle().getInventory();
-        var slot = slotArg.orElse(carrier.turtle().getSelectedSlot() + 1) - 1;
-        if (slot < 0 || slot >= inventory.getContainerSize()) throw new ScriptException("Slot out of range (1 - " + inventory.getContainerSize() + ")");
+        var slot = slotArg.orElse(carrier.turtle().getSelectedSlot());
+        if (slot < 0 || slot >= inventory.getContainerSize()) {
+            throw ArgumentError.indexRange(ArgumentError.Position.of(0, "slot"), 0, inventory.getContainerSize() - 1);
+        }
 
         var stack = inventory.getItem(slot);
         if (stack.isEmpty()) return 0;

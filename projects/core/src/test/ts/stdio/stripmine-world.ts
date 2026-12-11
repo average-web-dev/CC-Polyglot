@@ -58,7 +58,7 @@ export class World {
     facing = { x: 0, z: -1 };
     energy = 2000;
     slots: (Stack | null)[] = new Array(16).fill(null);
-    selected = 1;
+    selected = 0;
     actions = 0;
     crashAt = -1;
     crashBefore = false;
@@ -100,7 +100,7 @@ export class World {
 
     store(name: string, count = 1): void {
         for (let i = 0; i < 16 && count > 0; i++) {
-            let slot = (this.selected - 1 + i) % 16;
+            let slot = (this.selected + i) % 16;
             let stack = this.slots[slot];
             if (stack === null) {
                 let n = Math.min(count, MAX_STACK(name));
@@ -147,11 +147,11 @@ export class World {
             size: () => w.boxSize,
             list: () => {
                 let list = new Map<number, Stack>();
-                box().forEach((stack, i) => { if (stack !== null) list.set(i + 1, { name: stack.name, count: stack.count }); });
+                box().forEach((stack, i) => { if (stack !== null) list.set(i, { name: stack.name, count: stack.count }); });
                 return list;
             },
-            pushItemsToTurtle: (from: number, limit = 64, to?: number) => move(box(), from - 1, w.slots, to === undefined ? undefined : to - 1, limit),
-            pullItemsFromTurtle: (from = w.selected, limit = 64, to?: number) => move(w.slots, from - 1, box(), to === undefined ? undefined : to - 1, limit),
+            pushItemsToTurtle: (from: number, limit = 64, to?: number) => move(box(), from, w.slots, to, limit),
+            pullItemsFromTurtle: (from = w.selected, limit = 64, to?: number) => move(w.slots, from, box(), to, limit),
         };
     }
 
@@ -189,7 +189,7 @@ export class World {
         };
         let place = (dir: 'f' | 'u' | 'd') => w.act(() => {
             let [x, y, z] = w.target(dir);
-            let stack = w.slots[w.selected - 1];
+            let stack = w.slots[w.selected];
             let name = w.get(x, y, z);
             if (stack === null) return false;
             if (solid(name)) return fail('ERR_TURTLE_OBSTRUCTED', 'Cannot place block here');
@@ -200,11 +200,11 @@ export class World {
                 return true;
             }
             w.set(x, y, z, stack.name);
-            if (--stack.count === 0) w.slots[w.selected - 1] = null;
+            if (--stack.count === 0) w.slots[w.selected] = null;
             return true;
         });
         let drop = (dir: 'f' | 'u' | 'd') => w.act(() => {
-            let stack = w.slots[w.selected - 1];
+            let stack = w.slots[w.selected];
             if (stack === null) return 0;
             let [x, y, z] = w.target(dir);
             if (w.get(x, y, z) === 'minecraft:chest') {
@@ -215,7 +215,7 @@ export class World {
             } else {
                 w.dropped.set(stack.name, (w.dropped.get(stack.name) ?? 0) + stack.count);
             }
-            w.slots[w.selected - 1] = null;
+            w.slots[w.selected] = null;
             return stack.count;
         });
         let detail = (stack: Stack | null, detailed: boolean) => {
@@ -225,8 +225,8 @@ export class World {
             return detailed ? { ...basic, tags: tagSet(ITEM_TAGS[stack.name] ?? []) } : basic;
         };
         let equip = (side: 'left' | 'right') => w.act(() => {
-            let stack = w.slots[w.selected - 1];
-            w.slots[w.selected - 1] = w[side];
+            let stack = w.slots[w.selected];
+            w.slots[w.selected] = w[side];
             w[side] = stack;
             w.equips++;
             return true;
@@ -243,12 +243,12 @@ export class World {
             getEnergyCapacity: () => 20000,
             getEnergyPerMovement: () => 1,
             refuel: (count = 64) => w.act(() => {
-                let stack = w.slots[w.selected - 1];
+                let stack = w.slots[w.selected];
                 if (stack === null || FUEL[stack.name] === undefined) return fail('ERR_TURTLE_NOT_FUEL', 'Items not combustible');
                 let n = Math.min(count, stack.count);
                 w.energy += n * FUEL[stack.name];
                 stack.count -= n;
-                if (stack.count === 0) w.slots[w.selected - 1] = null;
+                if (stack.count === 0) w.slots[w.selected] = null;
                 if (stack.name === 'minecraft:lava_bucket' && n > 0) w.store('minecraft:bucket');
                 return true;
             }),
@@ -265,28 +265,28 @@ export class World {
             attack: () => false, attackUp: () => false, attackDown: () => false,
             select: (slot: number) => { w.selected = slot; },
             getSelectedSlot: () => w.selected,
-            getItemCount: (slot = w.selected) => w.slots[slot - 1]?.count ?? 0,
+            getItemCount: (slot = w.selected) => w.slots[slot]?.count ?? 0,
             getItemSpace: (slot = w.selected) => {
-                let stack = w.slots[slot - 1];
+                let stack = w.slots[slot];
                 return stack === null ? 64 : MAX_STACK(stack.name) - stack.count;
             },
-            getItemDetail: (slot = w.selected, detailed = false) => detail(w.slots[slot - 1], detailed),
+            getItemDetail: (slot = w.selected, detailed = false) => detail(w.slots[slot], detailed),
             getEquippedLeft: () => detail(w.left, true),
             getEquippedRight: () => detail(w.right, true),
             isMiningTool: (at: 'left' | 'right' | number) =>
-                (typeof at === 'number' ? w.slots[at - 1] : w[at])?.name === PICKAXE,
+                (typeof at === 'number' ? w.slots[at] : w[at])?.name === PICKAXE,
             equipLeft: () => equip('left'),
             equipRight: () => equip('right'),
             transferTo: (slot: number, count = 64) => w.act(() => {
-                let from = w.slots[w.selected - 1];
+                let from = w.slots[w.selected];
                 if (from === null) return 0;
-                let to = w.slots[slot - 1];
+                let to = w.slots[slot];
                 if (to !== null && to.name !== from.name) return fail('ERR_TURTLE_NO_SPACE', 'No space for items');
                 let n = Math.min(count, from.count, MAX_STACK(from.name) - (to?.count ?? 0));
-                if (to === null) w.slots[slot - 1] = { name: from.name, count: n };
+                if (to === null) w.slots[slot] = { name: from.name, count: n };
                 else to.count += n;
                 from.count -= n;
-                if (from.count === 0) w.slots[w.selected - 1] = null;
+                if (from.count === 0) w.slots[w.selected] = null;
                 return n;
             }),
         };

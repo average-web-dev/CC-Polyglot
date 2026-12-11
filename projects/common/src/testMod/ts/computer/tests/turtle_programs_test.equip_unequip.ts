@@ -14,7 +14,7 @@ function run(name: string, ...args: string[]) {
 let equip = run('equip');
 test.eq(0, equip.status, equip.err);
 test.assert(/^Equipped .+ on the left\n$/.test(equip.out), equip.out);
-test.eq('equip: slot 1 is empty\n', run('equip').err, 'the pickaxe is on the turtle now');
+test.eq('equip: slot 0 is empty\n', run('equip').err, 'the pickaxe is on the turtle now');
 test.eq('equip: back: A turtle has a left and a right side\n', run('equip', '1', 'back').err);
 
 let left = run('unequip', 'left');

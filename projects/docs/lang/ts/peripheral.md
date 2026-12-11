@@ -20,7 +20,7 @@ cell.pushEnergy(machine.id, 1000);
 import peripheral from 'peripheral';
 
 let [box] = peripheral.find('turtle_equipment', (d) => d.types.includes('inventory'));
-for (let slot = 1; slot <= 16; slot++) box?.pullItemsFromTurtle?.(slot);
+for (let slot = 0; slot < 16; slot++) box?.pullItemsFromTurtle?.(slot);
 ```
 
 ```ts

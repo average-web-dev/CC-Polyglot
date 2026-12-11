@@ -100,16 +100,16 @@ function turtle.dropUp(count) end
 function turtle.dropDown(count) end
 
 ---Change the currently selected slot.
----@param slot number
+---@param slot number Counts from 1.
 function turtle.select(slot) end
 
 ---Get the number of items in the given slot.
----@param slot? number
+---@param slot? number Counts from 1.
 ---@return number
 function turtle.getItemCount(slot) end
 
 ---Get the remaining number of items which may be stored in this stack.
----@param slot? number
+---@param slot? number Counts from 1.
 ---@return number
 function turtle.getItemSpace(slot) end
 
@@ -181,19 +181,19 @@ function turtle.isEnergyNeeded() end
 function turtle.refuel(count) end
 
 ---Compare the item in the currently selected slot to the item in another slot.
----@param slot number
+---@param slot number Counts from 1.
 ---@return boolean
 function turtle.compareTo(slot) end
 
 ---Move an item from the selected slot to another one.
----@param slot number
+---@param slot number Counts from 1.
 ---@param count? number
 ---@return number
 ---@return string|nil
 function turtle.transferTo(slot, count) end
 
 ---Get the currently selected slot.
----@return number
+---@return number # Counts from 1.
 function turtle.getSelectedSlot() end
 
 ---Get the maximum amount of energy (Forge Energy) this turtle can hold.
@@ -266,7 +266,7 @@ function turtle.getEquippedRight() end
 function turtle.isMiningTool(side) end
 
 ---Whether the item in an inventory slot is a mining tool, as isMiningTool(side) would say once it is equipped.
----@param slot number
+---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isMiningTool(slot) end
 
@@ -276,7 +276,7 @@ function turtle.isMiningTool(slot) end
 function turtle.isTool(side) end
 
 ---Whether the item in an inventory slot is a tool, as isTool(side) would say once it is equipped.
----@param slot number
+---@param slot number Counts from 1.
 ---@return boolean
 function turtle.isTool(slot) end
 
@@ -296,7 +296,7 @@ function turtle.inspectUp() end
 function turtle.inspectDown() end
 
 ---Get information about the items in the given slot.
----@param slot? number
+---@param slot? number Counts from 1.
 ---@param detailed? boolean
 ---@return ItemDetail|nil
 function turtle.getItemDetail(slot, detailed) end

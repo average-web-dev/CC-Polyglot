@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.conformance;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
@@ -16,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.Text;
 import dev.averagewebdev.ccpolyglot.core.apis.events.CoreEvents;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
 
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -79,6 +81,24 @@ public final class ConformanceAPI implements IComputerAPI {
     }
 
     /** Fail with a Java exception, whose message must not reach the program. */
+    /** Index 0 as the language counts it (0 in JS, 1 in Lua): an {@code @Index} result. */
+    @ScriptFunction
+    public @Index int firstIndex() {
+        return 0;
+    }
+
+    /** What Java sees of an {@code @Index} argument: the language's first index must arrive as 0. */
+    @ScriptFunction
+    public int indexSeen(@Index int index) {
+        return index;
+    }
+
+    /** A map keyed by index: its key 0 is the language's first. */
+    @ScriptFunction
+    public Map<@Index Integer, String> indexed() {
+        return Map.of(0, "a");
+    }
+
     @ScriptFunction
     public void bug() {
         throw new IllegalStateException(SECRET);

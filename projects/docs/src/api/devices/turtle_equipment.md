@@ -24,7 +24,7 @@ equipped, also from a stack (the turtle takes one item, with what it holds); a d
 tag `cc_polyglot:turtle_equipment_excluded` (buckets are excluded).
 
 ### Items: a shulker box
-27 slots, counted from 1, as in the turtle. Items move between the box and the turtle's slots (by default the
+27 slots, counted from 0 (from 1 in Lua), as in the turtle. Items move between the box and the turtle's slots (by default the
 selected one); a shulker box does not take another one.
 
 ### Fluids: the tank

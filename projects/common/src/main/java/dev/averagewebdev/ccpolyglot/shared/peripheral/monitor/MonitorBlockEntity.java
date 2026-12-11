@@ -575,8 +575,8 @@ public class MonitorBlockEntity extends BlockEntity {
         var pixelHeight = originTerminal.getHeight() * Terminal.CELL_HEIGHT;
         var pixelX = Math.clamp((long) Math.floor((pair.x() - inset) / (width - inset * 2) * pixelWidth), 0, pixelWidth - 1);
         var pixelY = Math.clamp((long) Math.floor((pair.y() - inset) / (height - inset * 2) * pixelHeight), 0, pixelHeight - 1);
-        var xCharPos = pixelX / Terminal.CELL_WIDTH + 1;
-        var yCharPos = pixelY / Terminal.CELL_HEIGHT + 1;
+        var xCharPos = pixelX / Terminal.CELL_WIDTH;
+        var yCharPos = pixelY / Terminal.CELL_HEIGHT;
 
         eachComputer(c -> c.queueEvent(new PeripheralEvents.MonitorTouch(c.getAttachmentName(), xCharPos, yCharPos, pixelX, pixelY)));
         serverTerminal.touch(pixelX, pixelY);

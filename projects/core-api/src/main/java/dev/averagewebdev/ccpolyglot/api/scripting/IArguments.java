@@ -32,6 +32,39 @@ public interface IArguments {
     int count();
 
     /**
+     * The number the calling language counts indices and positions from: 0 in JavaScript, 1 in Lua. Natives count
+     * from 0; a parameter or result marked {@link dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index @Index}
+     * is shifted by this. Code that reads the arguments by hand shifts with {@link #getIndex} / {@link #optIndex}.
+     *
+     * @return The base of the calling language.
+     */
+    default int indexBase() {
+        return 0;
+    }
+
+    /**
+     * Get an argument that is an index or position, counted from 0 whatever language called.
+     *
+     * @param index The argument number.
+     * @return The index, from 0.
+     * @throws ScriptException If the value is not an integer.
+     */
+    default int getIndex(int index) throws ScriptException {
+        return getInt(index) - indexBase();
+    }
+
+    /**
+     * Get an optional argument that is an index or position, counted from 0 whatever language called.
+     *
+     * @param index The argument number.
+     * @return The index, from 0, or empty if not given.
+     * @throws ScriptException If the value is not an integer.
+     */
+    default Optional<Integer> optIndex(int index) throws ScriptException {
+        return optInt(index).map(x -> x - indexBase());
+    }
+
+    /**
      * Get the argument at the specific index. The returned value must obey the following conversion rules:
      *
      * <ul>

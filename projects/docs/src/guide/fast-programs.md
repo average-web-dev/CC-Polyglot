@@ -106,9 +106,9 @@ the operation and returns at once, so independent operations overlap:
 import turtle from 'turtle/promises';
 
 // Blocking, one slot after the other (a detailed look runs on the server thread, at least a tick each):
-//   for (let slot = 1; slot <= 16; slot++) details.push(require('turtle').getItemDetail(slot, true));
+//   for (let slot = 0; slot < 16; slot++) details.push(require('turtle').getItemDetail(slot, true));
 // Started together, they can complete within the same tick:
-const details = await Promise.all(Array.from({ length: 16 }, (_, i) => turtle.getItemDetail(i + 1, true)));
+const details = await Promise.all(Array.from({ length: 16 }, (_, i) => turtle.getItemDetail(i, true)));
 ```
 
 How much overlaps depends on the operation: main-thread work of one computer gets a time budget per tick on the server

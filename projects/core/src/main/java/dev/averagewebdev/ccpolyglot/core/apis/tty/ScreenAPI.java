@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.core.apis.tty;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
+import dev.averagewebdev.ccpolyglot.api.scripting.constraint.Index;
 import dev.averagewebdev.ccpolyglot.core.apis.IAPIEnvironment;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.tty.Screen;
@@ -103,7 +104,7 @@ public class ScreenAPI implements IComputerAPI {
      * @throws ScriptException If there is no such console.
      */
     @ScriptFunction
-    public final TtyHandle getConsole(int index) throws ScriptException {
+    public final TtyHandle getConsole(@Index int index) throws ScriptException {
         var consoles = screen().consoles();
         if (index < 0 || index >= consoles.size()) throw new ScriptException("No such console: " + index);
         return handle(consoles.get(index));
@@ -125,7 +126,7 @@ public class ScreenAPI implements IComputerAPI {
      * @return Its index, starting at 0.
      */
     @ScriptFunction
-    public final int getVisible() {
+    public final @Index int getVisible() {
         return screen().visible().index();
     }
 
@@ -136,7 +137,7 @@ public class ScreenAPI implements IComputerAPI {
      * @throws ScriptException If there is no such console.
      */
     @ScriptFunction
-    public final void show(int index) throws ScriptException {
+    public final void show(@Index int index) throws ScriptException {
         if (!screen().show(index)) throw new ScriptException("No such console: " + index);
     }
 

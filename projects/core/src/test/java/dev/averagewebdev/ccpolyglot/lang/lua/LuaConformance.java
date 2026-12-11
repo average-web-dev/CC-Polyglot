@@ -36,6 +36,7 @@ public final class LuaConformance implements ConformanceLanguage {
         ConformanceCase.ERROR_PERMISSION, ConformanceCase.ERROR_NOT_FOUND, ConformanceCase.ERROR_LIMIT,
         ConformanceCase.ERROR_UNSUPPORTED);
     private static final Map<ConformanceCase, String> NOT_APPLICABLE = Map.of(
+        ConformanceCase.VALUE_INDEX, "waits for LuaBridge's index base 1 (20.L step 6), which brings value.index.lua",
         ConformanceCase.LIMIT_BUFFER, "Lua has no binary buffers: bytes are strings (limit.string)",
         ConformanceCase.WATCHDOG_HARD, "Lua code cannot go on after the watchdog's first step: the interrupt passes pcall, "
             + "and Lua has no exit hooks to spin in");
