@@ -1177,11 +1177,8 @@ public class TurtleAPI implements IComputerAPI {
      * @cc.usage Print the current slot, assuming it contains 13 dirt.
      *
      * <pre>{@code
-     * print(textutils.serialise(turtle.getItemDetail()))
-     * -- => {
-     * --  name = "minecraft:dirt",
-     * --  count = 13,
-     * -- }
+     * console.log(turtle.getItemDetail());
+     * // { name: 'minecraft:dirt', count: 13 }
      * }</pre>
      * @cc.see item_details
      */

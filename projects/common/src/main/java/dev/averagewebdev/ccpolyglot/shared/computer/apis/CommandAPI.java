@@ -213,7 +213,7 @@ public class CommandAPI implements IComputerAPI {
      * blocks at once.
      * <p>
      * Blocks are traversed by ascending y level, followed by z and x - the returned
-     * table may be indexed using `x + z*width + y*width*depth + 1`.
+     * list may be indexed using {@code x + z * width + y * width * depth} (counted from the start of the range).
      *
      * @param minX      The start x coordinate of the range to query.
      * @param minY      The start y coordinate of the range to query.
@@ -231,20 +231,19 @@ public class CommandAPI implements IComputerAPI {
      * @cc.usage Print out all blocks in a cube around the computer.
      *
      * <pre>{@code
-     * -- Get a 3x3x3 cube around the computer
-     * local x, y, z = commands.getBlockPosition()
-     * local min_x, min_y, min_z, max_x, max_y, max_z = x - 1, y - 1, z - 1, x + 1, y + 1, z + 1
-     * local blocks = commands.getBlockInfos(min_x, min_y, min_z, max_x, max_y, max_z)
+     * // Get a 3x3x3 cube around the computer
+     * const { x, y, z } = commands.getBlockPosition();
+     * const blocks = commands.getBlockInfos(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
      *
-     * -- Then loop over all blocks and print them out.
-     * local width, height, depth = max_x - min_x + 1, max_y - min_y + 1, max_z - min_z + 1
-     * for x = min_x, max_x do
-     *   for y = min_y, max_y do
-     *     for z = min_z, max_z do
-     *       print(("%d, %d %d => %s"):format(x, y, z, blocks[(x - min_x) + (z - min_z) * width + (y - min_y) * width * depth + 1].name))
-     *     end
-     *   end
-     * end
+     * // Then loop over all blocks and print them out: y, then z, then x.
+     * let i = 0;
+     * for (let dy = -1; dy <= 1; dy++) {
+     *     for (let dz = -1; dz <= 1; dz++) {
+     *         for (let dx = -1; dx <= 1; dx++) {
+     *             console.log(`${x + dx}, ${y + dy}, ${z + dz} => ${blocks[i++].name}`);
+     *         }
+     *     }
+     * }
      * }</pre>
      */
     @ScriptFunction(mainThread = true)
@@ -284,7 +283,7 @@ public class CommandAPI implements IComputerAPI {
     /**
      * Get some basic information about a block.
      * <p>
-     * The returned table contains the the same information as listed in [`block_details`]. If there is a block entity
+     * The returned object contains the same information as listed in [`block_details`]. If there is a block entity
      * for that block, its NBT will also be returned.
      *
      * @param x         The x position of the block to query.
@@ -312,13 +311,13 @@ public class CommandAPI implements IComputerAPI {
      *                 <code>@p</code> or <code>@a</code>.
      * @return A list of information about all matching entities.
      * @cc-r.return EntityDetail[]
-     * @throws ScriptException If the entity selector canont be parsed.
+     * @throws ScriptException If the entity selector cannot be parsed.
      * @cc.since 1.118.0
      * @cc.usage Print the name of all entities within 10 blocks of the command computer.
      * <pre>{@code
-     * for _, entity in ipairs(commands.getEntities("@e[distance=..10]")) do
-     *   print(entity.displayName)
-     * end
+     * for (const entity of commands.getEntities('@e[distance=..10]')) {
+     *     console.log(entity.displayName);
+     * }
      * }</pre>
      * @cc.see entity_details
      */

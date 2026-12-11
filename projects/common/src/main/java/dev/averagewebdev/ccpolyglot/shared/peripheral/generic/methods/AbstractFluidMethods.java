@@ -110,18 +110,15 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
     /**
      * Move a fluid from one fluid container to another connected one.
      * <p>
-     * This allows you to pull fluid in the current fluid container to another container <em>on the same wired
-     * network</em>. Both containers must attached to wired modems which are connected via a cable.
+     * The other container is any device attached to the computer: next to it, or behind a wired modem.
      *
      * @param from      Container to move fluid from.
      * @param computer  The current computer.
-     * @param toName    The name of the peripheral/container to push to. This is the string given to [`peripheral.wrap`],
-     *                  and displayed by the wired modem.
+     * @param toName    The id of the container to push to (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param limit     The maximum amount of fluid to move.
      * @param fluidName The fluid to move. If not given, an arbitrary fluid will be chosen.
      * @return The amount of moved fluid.
-     * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't an fluid container.
-     * @cc.see peripheral.getName Allows you to get the name of a [wrapped][`peripheral.wrap`] peripheral.
+     * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't a fluid container.
      * @cc-r.hide from
      */
     @ScriptFunction(mainThread = true)
@@ -132,18 +129,15 @@ public abstract class AbstractFluidMethods<T> implements GenericPeripheral {
     /**
      * Move a fluid from a connected fluid container into this one.
      * <p>
-     * This allows you to pull fluid in the current fluid container from another container <em>on the same wired
-     * network</em>. Both containers must be attached to wired modems which are connected via a cable.
+     * The other container is any device attached to the computer: next to it, or behind a wired modem.
      *
      * @param to        Container to move fluid to.
      * @param computer  The current computer.
-     * @param fromName  The name of the peripheral/container to push to. This is the string given to [`peripheral.wrap`],
-     *                  and displayed by the wired modem.
+     * @param fromName  The id of the container to pull from (its {@code id}, as {@code peripheral.wrap} takes it).
      * @param limit     The maximum amount of fluid to move.
      * @param fluidName The fluid to move. If not given, an arbitrary fluid will be chosen.
      * @return The amount of moved fluid.
-     * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't an fluid container.
-     * @cc.see peripheral.getName Allows you to get the name of a [wrapped][`peripheral.wrap`] peripheral.
+     * @throws ScriptException If the peripheral to transfer to doesn't exist or isn't a fluid container.
      * @cc-r.hide to
      */
     @ScriptFunction(mainThread = true)

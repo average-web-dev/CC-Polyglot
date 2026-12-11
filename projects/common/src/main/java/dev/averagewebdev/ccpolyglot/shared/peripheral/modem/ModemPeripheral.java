@@ -26,7 +26,8 @@ import java.util.Set;
  * <p>
  * > [!TIP]
  * > Modems provide a fairly basic set of methods, which makes them very flexible but often hard to work with. The
- * > [`rednet`] API is built on top of modems, and provides a more user-friendly interface.
+ * > {@code dgram}, {@code rednet} and {@code gps} modules are built on top of modems, and provide a more
+ * > user-friendly interface.
  * <p>
  * ## Sending and receiving messages
  * Modems operate on a series of channels, a bit like frequencies on a radio. Any modem can send a message on a
@@ -34,8 +35,8 @@ import java.util.Set;
  * messages.
  * <p>
  * Channels are represented as an integer between 0 and 65535 inclusive. These channels don't have any defined meaning,
- * though some APIs or programs will assign a meaning to them. For instance, the [`gps`] module sends all its messages on
- * channel 65534 ([`gps.CHANNEL_GPS`]), while [`rednet`] uses channels equal to the computer's ID.
+ * though some modules or programs will assign a meaning to them. For instance, {@code dgram} (and with it
+ * {@code rednet}, {@code dns} and {@code gps}) sends all its datagrams on channel 65533.
  * <p>
  * - Sending messages is done with the {@link #transmit(int, int, ScriptValue)} message.
  * - Receiving messages is done by listening to the [`modem_message`] event.
@@ -215,8 +216,9 @@ public abstract class ModemPeripheral implements IPeripheral, PacketSender, Pack
      * @cc.usage Wrap a modem and a message on channel 15, requesting a response on channel 43.
      *
      * <pre>{@code
-     * local modem = peripheral.find("modem") or error("No modem attached", 0)
-     * modem.transmit(15, 43, "Hello, world!")
+     * const [modem] = peripheral.find('modem');
+     * if (!modem) throw new Error('No modem attached');
+     * modem.transmit(15, 43, 'Hello, world!');
      * }</pre>
      */
     @ScriptFunction

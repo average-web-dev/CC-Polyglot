@@ -11,8 +11,8 @@ Generated from the declarations of the native module `internal/system`.
 - `getHost(): string`: Describes the environment the computer runs in: the mod and Minecraft version (e.g.
 - `getComputerID(): number`: Returns the ID of the computer.
 - `computerID(): number`: Returns the ID of the computer.
-- `getComputerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
-- `computerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
+- `getComputerLabel(): string | null`: Returns the label of the computer, or null if none is set.
+- `computerLabel(): string | null`: Returns the label of the computer, or null if none is set.
 - `setComputerLabel(label?: string): void`: Set the label of this computer.
 - `getEngine(): EngineInfo`: The JavaScript engine of this computer: the one it runs on, the one chosen for its next boots and the server's default.
 - `setEngine(engine?: 'graaljs' | 'default' | null): void`: Choose the JavaScript engine this computer boots with from its next boot on (reboot).
