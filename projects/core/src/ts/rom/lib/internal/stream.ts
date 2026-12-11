@@ -23,7 +23,8 @@ import events from 'internal/events';
 import loop from 'internal/loop';
 import pty from 'internal/pty';
 import fs from 'fs';
-import { decodeInput, hasSgrMouse } from '/rom/lib/internal/keys';
+import { decodeInput, hasSgrMouse, InputDecoder, SEQUENCE_TIMEOUT_MS } from '/rom/lib/internal/keys';
+import * as timers from '/rom/lib/timers';
 import { ERR_INVALID_ARG_TYPE, ERR_STREAM_WRITE_AFTER_END } from '/rom/lib/internal/errors';
 import { validateFunction } from '/rom/lib/internal/validators';
 
@@ -142,6 +143,8 @@ export class PipeReadStream {
     #subscriptions: Subscription[] = [];
     #local = new LocalListeners();
     #closed = false;
+    /** Per owner: the decoder of its keys, and the timer that ends the wait for the rest of a sequence. */
+    #decoders = new Map<number, { decoder: InputDecoder; timer?: Timeout }>();
 
     constructor(pipe: PipeHandle, options: ReadStreamOptions = {}) {
         this.#pipe = pipe;
@@ -221,6 +224,19 @@ export class PipeReadStream {
     /** Like readSync, but on a TTY keys as the terminal reported them (kitty sequences included), for decoders. */
     readRawSync(): string | undefined {
         return this.#pipe.read();
+    }
+
+    /** @internal Like readRawSync, without waiting: '' when nothing came, `undefined` at end of input. */
+    tryReadRawSync(): string | undefined {
+        return this.#pipe.tryRead();
+    }
+
+    /**
+     * @internal Whether a key's sequence may arrive in pieces, so that a decoder waits for its rest: anything but a
+     * device's TTY, whose keys the terminal writes whole (a virtual TTY or a pipe gets what another program writes).
+     */
+    mayArriveSplit(): boolean {
+        return true;
     }
 
     /** Drop what was written but not read yet. */
@@ -332,8 +348,28 @@ export class PipeReadStream {
      */
     #deliverKeys(owner: number, data: string): void {
         // Asked only when there is a report the answer matters for.
-        let mousePixels = hasSgrMouse(data) && this.isMousePixels();
-        for (let input of decodeInput(data, { mousePixels })) {
+        let pixels = (text: string) => ({ mousePixels: hasSgrMouse(text) && this.isMousePixels() });
+        if (!this.mayArriveSplit()) {
+            this.#dispatchKeys(owner, decodeInput(data, pixels(data)));
+            return;
+        }
+        const state = this.#decoders.get(owner) ?? { decoder: new InputDecoder() };
+        this.#decoders.set(owner, state);
+        if (state.timer !== undefined) timers.clearTimeout(state.timer);
+        state.timer = undefined;
+        let decoder = state.decoder;
+        this.#dispatchKeys(owner, decoder.feed(data, pixels(decoder.pending + data)));
+        if (decoder.timesOut) {
+            state.timer = timers.setTimeout(() => {
+                state.timer = undefined;
+                this.#dispatchKeys(owner, decoder.flush(pixels(decoder.pending)));
+            }, SEQUENCE_TIMEOUT_MS);
+            state.timer.unref();
+        }
+    }
+
+    #dispatchKeys(owner: number, inputs: TtyInput[]): void {
+        for (let input of inputs) {
             for (let sub of this.#subscriptions.slice()) {
                 if (sub.owner !== owner || sub.event !== input.type || !this.#alive(sub)) continue;
                 if (sub.once) this.#unsubscribe(sub);
@@ -382,6 +418,9 @@ export class PipeReadStream {
     /** Remove the stream listeners added by `owner` (job control: what a program left behind). */
     removeListenersOf(owner: number): void {
         for (let sub of this.#subscriptions.slice()) if (sub.owner === owner) this.#unsubscribe(sub);
+        let state = this.#decoders.get(owner);
+        if (state?.timer !== undefined) timers.clearTimeout(state.timer);
+        this.#decoders.delete(owner);
     }
 
     on(event: string, listener: Listener): this {

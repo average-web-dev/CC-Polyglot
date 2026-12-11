@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,9 +30,17 @@ class GraalJSResourceLimitTest {
     private Run run(String bios) {
         return assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
             var rec = new GraalJSMachineBuilder.Recorder();
-            var machine = new GraalJSMachineBuilder().api(rec, rec.methods()).bios(bios).build();
+            var tickRequested = new AtomicBoolean();
+            var machine = new GraalJSMachineBuilder().api(rec, rec.methods()).bios(bios)
+                .scheduleTick(() -> tickRequested.set(true)).build();
             try {
-                return new Run(machine.handleEvent(null, null), List.copyOf(rec.values));
+                // A slice ends after half the watchdog's budget while the script runs on: on a slow machine (CI, the
+                // coverage agent) these scripts need several, as on a computer.
+                var result = machine.handleEvent(null, null);
+                while (!result.isError() && tickRequested.getAndSet(false)) {
+                    result = machine.handleEvent("cc:js-tick", new Object[0]);
+                }
+                return new Run(result, List.copyOf(rec.values));
             } finally {
                 machine.close();
             }
