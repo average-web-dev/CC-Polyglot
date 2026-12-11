@@ -11,55 +11,46 @@ SPDX-License-Identifier: MPL-2.0
 
 # canvas
 
-<!-- seed -->
-Pixel graphics on a display: `import { Canvas } from 'canvas'`. A canvas draws on the display of a screen console, a
-pocket computer or a monitor, 6 × 9 pixels per character cell (`CHAR_WIDTH` × `CHAR_HEIGHT`): a computer screen
-is 306 × 171 pixels, a monitor grows with its size and text scale.
+Pixel graphics on a display: the screen of a computer (each of its consoles), a pocket computer or a monitor, 6 × 9
+pixels per character cell. A computer's screen is 306 × 171 pixels; a monitor grows with its size and text scale. The
+module's [`Canvas`](canvas/Canvas.md) draws.
 
-- Drawing: `setPixel(x, y, color)`, `getPixel`, `line(x1, y1, x2, y2, color, { thickness })`,
-  `rect(x, y, w, h, color, { fill, thickness })`, `circle(cx, cy, r, color, { fill, thickness })`,
-  `floodFill(x, y, color)`, `clear(color?)`. Pixels outside the canvas are skipped.
-- Text in the display's font: `text(x, y, text, color, background?)` at pixel (x, y), returns the x after it.
-- Images: `drawImage(x, y, image, { width?, dither? })` with rows of colours or a flat array and its `width`; `null`
-  is transparent. `dither: true` spreads the error of colours the palette lacks (Floyd–Steinberg).
-  `getPixels(x?, y?, w?, h?)` and `putPixels(x, y, width, indices)` copy palette indices in and out, the fast way to
-  keep and redraw a whole picture.
-- Colours: a palette index (`ColorIndex`, 0–15) or an RGB colour (`'#rrggbb'`, `[r, g, b]`, a `Color`), which takes
-  the nearest palette entry. `setPaletteColor(i, color)`, `resetPalette()`; `adaptPalette(colors, indices?)` gives the
-  palette the colours that represent `colors` best (call it before drawing them). Numbers are always indices: write
-  `Color.from(0xff8000)` for an RGB number. The palette belongs to the canvas's display and goes when it closes.
-- `render()` sends the rectangle around every pixel changed since the last `render()`; the display shows it on the
-  next tick. `'resize'` (a monitor changed size): the canvas is cleared to the new size; draw again.
+### Drawing
+A canvas draws into its own pixels: single pixels, lines, rectangles and circles (filled or outlined, with a
+thickness), flood fills, text in the display's font, and images, which can be dithered for colours the palette lacks
+(Floyd–Steinberg). Pixels outside the canvas are skipped. Rendering then sends the rectangle around every pixel changed
+since the last render, and the display shows it on the next tick. Copying a whole rectangle of pixels out and back in
+is the fast way to keep and redraw a picture.
 
-### Mouse
+### Colours
+A pixel holds one of the 16 palette indices (`term`'s colour indices). A colour is given as an index or as an RGB
+colour (text `#rrggbb`, three numbers, a `Color`), which takes the nearest colour of the palette; a plain number is
+always an index. The palette belongs to the canvas's display: it can be changed entry by entry, reset, or adapted to
+the colours of an image (median cut), and it goes back to the TTY's palette when the canvas closes.
 
-`canvas.on('mouse', (event) => …)` gets clicks, drags, releases and the wheel with `x` / `y` in canvas pixels (the
-stdin `'mouse'` event with `pixels: true`: `action` `'press' | 'release' | 'drag' | 'scroll'`, `button`, `direction`,
-`ctrlKey`, …). The first listener puts the input in raw mode and asks the terminal for mouse reports in pixels
-(`CSI.mouse(true, { pixels: true })`); removing the last one or `close()` switches them off again. The input is
-`process.stdin` (or the `input` option for a canvas on another TTY), so under `monitor right paint` a touch on the
-monitor arrives as a press and a release at the pixel touched.
+### The mouse
+A canvas reports clicks, drags, releases and the wheel on the display as `mouse` events, in canvas pixels. Its first
+listener puts the input in raw mode and asks the terminal for mouse reports in pixels; removing the last one, closing
+the canvas or the program's end switches them off again. The input is the program's standard input, or another TTY's.
+On a monitor a touch arrives as a press and a release at the pixel touched.
 
-`canvas.on('mousemove', (event) => …)` gets the mouse's motion without a button held (`action: 'move'`, `button`
-undefined), at most once a tick and only to another pixel, e.g. to highlight what is under the pointer. The first
-`'mousemove'` listener asks the terminal for every motion as well (`CSI.mouse(true, { pixels: true, move: true })`,
-mode 1003); removing the last one, `close()` or the program's end stops it. `'mouse'` listeners never get moves. A
-monitor has no pointer and sends no moves; on a lectern the crosshair is the pointer.
+`mousemove` reports the mouse moving without a button held, at most once a tick and only to another pixel (to
+highlight what is under the pointer, say). Its first listener asks the terminal for every motion; `mouse` listeners
+never get moves. Only a computer's screen and a pocket computer (in the hand or on a lectern, where the crosshair
+points) have a pointer that moves: a monitor sends no moves.
 
-### Display
-
-A canvas holds the display's framebuffer (`stream.openFramebuffer()`, see `tty`), which the display shows instead of
-the TTY. What programs write to the TTY meanwhile shows once the canvas is closed; while the program is stopped
-(Ctrl+Z) the display shows the TTY. Every console (Alt+1…9, `chvt`) has a framebuffer of its own, so programs on
-different consoles can each draw at the same time. Only the foreground job may take a display (`EPERM`), one program
-at a time (`EBUSY`). A pipe, a file or a virtual TTY has no display: `new Canvas()` throws `ENODEV`.
+### The display
+A canvas holds the display's framebuffer (see [`tty`](./tty.md#drawing-pixels)), which the display shows instead of
+the TTY. What programs write to the TTY meanwhile shows once the canvas closes, and while the program is stopped
+(Ctrl+Z) the display shows the TTY. Every console has a framebuffer of its own, so programs on different consoles draw
+at the same time. Only the foreground job may take a display (`EPERM`), and one program at a time (`EBUSY`). A pipe, a
+file or a virtual TTY has no display (`ENODEV`). A display that changes its size (a monitor) clears the canvas to the
+new size with a `resize` event: draw again.
 
 ## CHAR_WIDTH {#CHAR_WIDTH}
 
-<!-- seed -->
-The width of a character in pixels, of text() and of a character cell.
+The width of a character cell in pixels: 6.
 
 ## CHAR_HEIGHT {#CHAR_HEIGHT}
 
-<!-- seed -->
-The height of a character in pixels.
+The height of a character cell in pixels: 9.
