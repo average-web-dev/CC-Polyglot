@@ -51,6 +51,9 @@ val transpileTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir::cla
 
     // The layout of data/cc_polyglot/ in the jar: rom/ (all of /rom).
     output = layout.buildDirectory.dir("generated/romData")
+    // CraftOS (Phase 20.2): its bios, machine layer and CC's ROM are Lua, copied as they are to /rom/craftos.
+    copyFrom = layout.projectDirectory.dir("src/lua/craftos")
+    copyInto = "rom/craftos"
 
     // tsc (type-check) plus Babel (emit), see the script.
     inputs.files(tsCompiler).withPropertyName("compiler")
@@ -81,12 +84,15 @@ val transpileTestTypeScript by tasks.registering(cc.tweaked.gradle.NpxExecToDir:
 dependencies {
     api(project(":core-api"))
     // GraalJS (Phase 18.2), the computers' engine (the only one since 18.7b). Only compiled against (Phase 18.6): the mod jars
-    // bundle it and TruffleLoader loads it (cc-tweaked.graaljs-bundle), so the published core does not pull GraalJS into
+    // bundle it and IsolatedLoader loads it (cc-tweaked.isolated-libraries), so the published core does not pull GraalJS into
     // addons. The jars one by one: the js-community POM itself would end up on the class path, which Fabric's Knot
     // rejects.
     compileOnly(libs.graal.polyglot)
     testImplementation(libs.graal.polyglot)
     testRuntimeOnly(libs.bundles.graaljs)
+    // Cobalt (Phase 20), Lua for lang.lua: only compiled against, as GraalJS (the mod jars bundle it for IsolatedLoader).
+    compileOnly(libs.cobalt)
+    testImplementation(libs.cobalt)
     implementation(libs.fastutil)
     implementation(libs.guava)
     implementation(libs.jzlib)

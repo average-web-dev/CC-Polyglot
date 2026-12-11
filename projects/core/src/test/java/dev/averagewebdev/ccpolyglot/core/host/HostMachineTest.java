@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.lang.js.JsContexts;
 import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
 import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
+import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.MachineTimers;
 import dev.averagewebdev.ccpolyglot.core.metrics.MetricsObserver;
@@ -154,6 +155,23 @@ class HostMachineTest {
     }
 
     @Test
+    void listening_to_all_events_leaves_out_the_internal_ones() throws Exception {
+        var machine = boot("setTimeout(() => {}, 1e9);", "");
+        assertFalse(machine.handleEvent(null, null).isError());
+        var root = java.util.Objects.requireNonNull(machine.process(0));
+        machine.locked(() -> assertFalse(root.listensTo("alarm")));
+        root.listenAll(true);
+        machine.locked(() -> {
+            assertTrue(root.listensTo("alarm"));
+            assertTrue(root.listensTo("key"));
+            assertFalse(root.listensTo(HostMachine.MESSAGE_EVENT));
+            assertFalse(root.listensTo(HostMachine.CHILD_EVENT));
+        });
+        root.listenAll(false);
+        machine.locked(() -> assertFalse(root.listensTo("alarm")));
+    }
+
+    @Test
     void idle_processes_do_not_wake_each_other() throws Exception {
         var machine = boot("""
             const kernel = require('internal/kernel');
@@ -168,6 +186,33 @@ class HostMachineTest {
         // A busy hand-over between the computer thread and idle processes woke thousands of times here.
         var woken = machine.wakeups() - before;
         assertTrue(woken < 10, "woken " + woken + " times while idle");
+    }
+
+    @Test
+    void a_caught_signal_from_outside_a_slice_asks_for_a_tick() throws Exception {
+        // The child only waits (a handle, no timer): nothing else would ask for the tick its signal listener runs in.
+        var machine = boot("""
+            require('internal/kernel').spawn({ program: '/child.js' });
+            require('internal/loop').handle();
+            """, """
+            process.on('SIGTERM', () => process.exit(5));
+            require('internal/loop').handle();
+            """);
+        assertFalse(machine.handleEvent(null, null).isError());
+        var kernel = machine.kernel();
+        until(() -> {
+            var child = kernel.lookup(1);
+            return child != null && child.catches(Signal.SIGTERM);
+        }, "the child to catch SIGTERM");
+        Thread.sleep(200);
+        var before = ticks.get();
+        assertTrue(kernel.kill(1, Signal.SIGTERM));
+        assertEquals(before + 1, ticks.get(), "the signal asked for a tick");
+        assertFalse(machine.handleEvent(null, null).isError());
+        until(() -> {
+            var child = kernel.lookup(1);
+            return child == null || child.exiting();
+        }, "the child to end");
     }
 
     @Test

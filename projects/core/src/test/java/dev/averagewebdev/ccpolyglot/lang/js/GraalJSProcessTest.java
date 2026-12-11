@@ -711,6 +711,39 @@ class GraalJSProcessTest {
     }
 
     @Test
+    void the_watchdog_interrupts_a_runaway_lua_process() throws Exception {
+        // Lua (Phase 20) runs on the same host: pcall cannot catch the interrupt.
+        mount.addFile("child.lua", "require('probe').record('spinning') while true do pcall(function() while true do end end) end");
+        boot(SPAWN + "run('/child.lua', { stderr: require('test').sink() });");
+        until(() -> rec.values.contains("spinning"), "the child to spin");
+        var watchdog = new Watchdog(kernel, TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.SECONDS.toNanos(5));
+        until(() -> {
+            watchdog.check(System.nanoTime());
+            return rec.values.contains("exit 1");
+        }, "the watchdog to interrupt the child");
+        assertTrue(String.join("", output).contains("Too long without yielding"), "stderr: " + output);
+    }
+
+    @Test
+    void a_lua_process_is_killed_and_reports_its_code() throws Exception {
+        mount.addFile("ok.lua", "require('probe').record('lua ' .. table.concat(arg, ' ')) return 3");
+        mount.addFile("spin.lua", "require('probe').record('spinning') while true do end");
+        boot(SPAWN + """
+            const ok = kernel.spawn({ program: '/ok.lua', argv: ['bash', '/ok.lua', 'a', 'b'] });
+            require('internal/kernel/promises').waitpid(ok).then(s => {
+                probe.record('exit ' + s.code);
+                // Only now: a spinning process holds the computer's permit.
+                probe.record('spin ' + run('/spin.lua', { stderr: require('test').sink() }));
+            });
+            """);
+        until(() -> rec.values.contains("spinning") && rec.values.contains("exit 3"), "the children to run");
+        var spin = rec.values.stream().map(String::valueOf).filter(v -> v.startsWith("spin ")).findFirst().orElseThrow();
+        kernel.kill(Integer.parseInt(spin.substring("spin ".length())), Signal.SIGKILL);
+        until(() -> rec.values.contains("exit 137 SIGKILL"), "the kill; output " + output);
+        assertTrue(rec.values.contains("lua a b"), "recorded " + rec.values);
+    }
+
+    @Test
     void the_watchdog_closes_a_process_that_does_not_stop() throws Exception {
         mount.addFile("stubborn.js", """
             require('probe').record('stubborn');

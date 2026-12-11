@@ -4,3 +4,4 @@
 
 dev.averagewebdev.ccpolyglot.lang.js.JsConformance
 dev.averagewebdev.ccpolyglot.lang.test.TestConformance
+dev.averagewebdev.ccpolyglot.lang.lua.LuaConformance

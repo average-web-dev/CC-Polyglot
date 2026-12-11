@@ -40,7 +40,7 @@ Most tests are written in Java with [JUnit](https://junit.org/junit5/), some pro
 
 ## Conformance suite
 `ConformanceSuite` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/conformance/`) runs one list of cases for
-every `LanguageProvider` installed in the test: JS and the test language `lang.test`. The cases are the constants of
+every `LanguageProvider` installed in the test: JS, Lua and the test language `lang.test`. The cases are the constants of
 `ConformanceCase`, each with its contract in its Javadoc: value round trips per `ScriptValue` kind, errors per kind,
 blocking calls and promises, native events, the process (arguments, exit code, uncaught errors, the caller), signals
 and job control, resource limits, the watchdog, the heap guard and escape attempts.
@@ -55,8 +55,9 @@ A language answers every case through a `ConformanceLanguage`, registered in the
 `META-INF/services`: the files to put on the computer, and for each case a program or `NotApplicable(reason)`. A case
 without an answer, or a provider without a `ConformanceLanguage`, fails; a case that does not apply is skipped in
 JUnit with its reason, and the reasons are listed in JS_MIGRATION. JS programs are TypeScript in
-`projects/core/src/test/ts/conformance/` (`JsConformance`) and run through the ROM's launcher like any program; the
-test language's are Java lambdas (`TestConformance`).
+`projects/core/src/test/ts/conformance/` (`JsConformance`) and run through the ROM's launcher like any program. Lua's
+are in the test resources next to `lang/lua/LuaConformance`: `lib.lua`, what they share, is put in front of each one,
+as Lua has no loader for its own files before CraftOS. The test language's are Java lambdas (`TestConformance`).
 
 A new case: a constant in `ConformanceCase` with its contract, and a program (or a reason) in every language.
 

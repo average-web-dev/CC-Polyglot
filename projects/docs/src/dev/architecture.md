@@ -54,10 +54,18 @@ Inside `core`, the packages are layered so that a language can be added without 
 - `core.computer`: a computer and what runs it, among them the firmware (`Firmware`): it picks what the computer
   boots (the `os` of the computer or the server's `default_os`), shows the boot menu when there are boot entries,
   and starts the root process with the chosen program's language.
-- `lang.<id>`: one language: its runtime, its binding of values and modules, and its type backend. Today that is
-  `lang.js`, found through its `LanguageProvider`.
+- `lang.<id>`: one language: its runtime, its binding of values and modules, and its type backend. Today those are
+  `lang.js` (GraalJS) and `lang.lua` (Cobalt), each found through its `LanguageProvider`.
 
-Only `lang.*` and `core.host.truffle` use GraalVM. `ArchitectureTest` checks these rules on the compiled classes.
+Only `lang.*` and `core.host.truffle` use GraalVM, and only `lang.lua` uses Cobalt.
+
+The library a language is built on is loaded in a class loader of its own (`core.host.IsolatedLoader`), so that it
+neither meets another mod's copy nor, on NeoForge, a GraalVM JDK's own modules. The mod jars carry the libraries'
+jars as resources under `META-INF/cc-polyglot/<id>/` (`graaljs`, `cobalt`; the Gradle plugin
+`cc-tweaked.isolated-libraries`), dev runs name them with `-Dcc-polyglot.<id>.classpath`, and without either (the
+tests) the mod's own class path is used. The loader also defines the language's runtime package (`lang.<id>` without
+its provider), and for GraalJS `core.host.truffle`, from the mod's class files, so they link against that copy; such
+classes may only use public API of the rest of the mod. `ArchitectureTest` checks these rules on the compiled classes.
 [The runtime model](runtime.md) describes how programs run on top of them.
 
 ## Loaders

@@ -35,11 +35,11 @@ public final class JsProvider implements LanguageProvider {
 
     @Override
     public LanguageRuntime create(MachineEnvironment environment) throws MachineException {
-        return TruffleLoader.create(JsProvider.class, RUNTIME, LanguageRuntime.class, environment);
+        return TruffleLoader.GRAALJS.create(JsProvider.class, RUNTIME, LanguageRuntime.class, environment);
     }
 
     @Override
     public void warmUp() {
-        TruffleLoader.warmUpInBackground(JsProvider.class, RUNTIME);
+        TruffleLoader.GRAALJS.warmUpInBackground(JsProvider.class, RUNTIME);
     }
 }

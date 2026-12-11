@@ -27,6 +27,8 @@ slf4j = "2.0.9"
 asm = "9.9.1"
 autoService = "1.1.1"
 checkerFramework = "4.0.0"
+# Cobalt (Phase 20): Lua 5.2 for CraftOS, the version CC: Tweaked uses.
+cobalt = { strictly = "0.9.10" }
 # GraalJS (Phase 18, #83): the newest release, decided by the user; the JIT works on GraalVM 25.1 … this version.
 graaljs = "25.6.5.1"
 commonsCli = "1.11.0"
@@ -86,6 +88,7 @@ asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 autoService = { module = "com.google.auto.service:auto-service", version.ref = "autoService" }
 checkerFramework = { module = "org.checkerframework:checker-qual", version.ref = "checkerFramework" }
+cobalt = { module = "cc.tweaked:cobalt", version.ref = "cobalt" }
 graal-polyglot = { module = "org.graalvm.polyglot:polyglot", version.ref = "graaljs" }
 # The jars of org.graalvm.polyglot:js-community (a POM), listed one by one in the graaljs bundle.
 graal-jsLanguage = { module = "org.graalvm.js:js-language", version.ref = "graaljs" }

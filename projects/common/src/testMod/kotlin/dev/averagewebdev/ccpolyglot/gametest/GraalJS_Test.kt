@@ -31,24 +31,28 @@ class GraalJS_Test {
             TestFunction("graaljs_test.boots", "graaljs_test.boots", "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) },
             TestFunction("graaljs_test.interrupt", "graaljs_test.interrupt", "default", Timeouts.DEFAULT * 6, 0, true) { interrupt(it) },
             TestFunction("graaljs_test.languages", "graaljs_test.languages", "default", Timeouts.DEFAULT, 0, true) { languages(it) },
+            TestFunction("graaljs_test.lua", "graaljs_test.lua", "default", Timeouts.DEFAULT * 6, 0, true) { lua(it) },
         )
     }
 
-    /** The mod loader finds the JS language through `ServiceLoader` (19.1): on Forge, core's services file is in the jar. */
+    /**
+     * The mod loader finds the built-in languages, JavaScript and Lua (Phase 20), through `ServiceLoader` (19.1): on
+     * Forge, core's services file is in the jar.
+     */
     private fun languages(helper: GameTestHelper) {
         val ids = LanguageProviders.installed().map { it.id() }
-        if (ids != listOf("js")) helper.fail("Expected the languages [js], got $ids")
+        if (ids != listOf("js", "lua")) helper.fail("Expected the languages [js, lua], got $ids")
         helper.succeed()
     }
 
-    /** Place a computer with `program` as its `/program.js` and turn it on. */
-    private fun start(helper: GameTestHelper, program: String): ServerComputer {
+    /** Place a computer with `program` as its `/<file>` and turn it on. */
+    private fun start(helper: GameTestHelper, program: String, file: String = "program.js"): ServerComputer {
         val pos = BlockPos(2, 2, 2)
         helper.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
         val computer = (helper.getBlockEntity<ComputerBlockEntity>(pos)).createServerComputer()
         val dir = helper.level.server.getWorldPath(LevelResource(CCPolyglotAPI.MOD_ID)).resolve("computer/${computer.id}")
         Files.createDirectories(dir)
-        Files.writeString(dir.resolve("program.js"), program)
+        Files.writeString(dir.resolve(file), program)
         computer.turnOn()
         return computer
     }
@@ -98,6 +102,26 @@ class GraalJS_Test {
                 helper.waitForText(computer, expected)
             }
         }
+    }
+
+    /** A Lua program (Phase 20) runs from bash: Cobalt from the mod jar, in its own class loader (`IsolatedLoader`). */
+    private fun lua(helper: GameTestHelper) = helper.sequence {
+        lateinit var computer: ServerComputer
+        thenExecute {
+            computer = start(
+                helper,
+                """
+                local fs = require("internal/fs")
+                print("lua " .. _VERSION .. " " .. table.concat({...}, ",") .. " " .. tostring(fs.exists("/program.lua")))
+                return 5
+                """.trimIndent(),
+                "program.lua",
+            )
+        }
+        thenWaitUntil { helper.waitForText(computer, "/ $") }
+        thenExecute { enter(computer, "/program.lua a b; echo status $?") }
+        thenWaitUntil { helper.waitForText(computer, "status 5") }
+        thenExecute { helper.waitForText(computer, "lua Lua 5.2 a,b true") }
     }
 
     /** The terminate button (Ctrl+C) interrupts a program: SIGINT, exit code 130. */

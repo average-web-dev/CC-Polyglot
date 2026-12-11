@@ -39,7 +39,9 @@ import static org.junit.jupiter.api.Assertions.*;
  *     {@code core.apis} use no {@code org.graalvm}, no {@code core.engine} and no {@code lang.*};</li>
  *     <li>{@code core.host.truffle} uses no {@code lang.*};</li>
  *     <li>no {@code lang.<a>} uses a {@code lang.<b>};</li>
- *     <li>only a language ({@code lang.*}) and {@code core.host.truffle} use {@code org.graalvm} (19.4).</li>
+ *     <li>only a language ({@code lang.*}) and {@code core.host.truffle} use {@code org.graalvm} (19.4);</li>
+ *     <li>only Lua ({@code lang.lua}) uses Cobalt ({@code org.squiddev.cobalt}, Phase 20), and Lua uses neither
+ *     GraalVM nor the Truffle host.</li>
  * </ul>
  * Every type a class file names counts (fields, signatures, calls, annotations, local variables), nested classes as
  * their top-level class. Compile-time constants are inlined by javac and so do not count.
@@ -142,6 +144,10 @@ class ArchitectureTest {
             return "only languages and the Truffle host use GraalVM";
         }
         var fromLanguage = language(from);
+        if (in(to, "org.squiddev.cobalt") && !"lua".equals(fromLanguage)) return "only Lua uses Cobalt";
+        if ("lua".equals(fromLanguage) && (in(to, "org.graalvm") || in(to, ROOT + "core.host.truffle"))) {
+            return "Lua uses GraalVM";
+        }
         if (fromLanguage != null && toLanguage != null && !fromLanguage.equals(toLanguage)) {
             return "a language uses another language";
         }
@@ -157,6 +163,7 @@ class ArchitectureTest {
         assertTrue(references.containsKey(Kernel.class.getName()), "core's classes were not scanned");
         assertTrue(references.containsKey(ModRegistry.class.getName()), "common's classes were not scanned");
         assertTrue(references.containsKey(ROOT + "lang.js.JsProvider"), "the JS language was not scanned");
+        assertTrue(references.containsKey(ROOT + "lang.lua.LuaGuest"), "the Lua language was not scanned");
     }
 
     @Test

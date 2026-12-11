@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026 average-web-dev
+//
+// SPDX-License-Identifier: MPL-2.0
+
+package dev.averagewebdev.ccpolyglot.core.computer;
+
+import dev.averagewebdev.ccpolyglot.core.filesystem.MemoryMount;
+import org.junit.jupiter.api.Test;
+
+/**
+ * CraftOS (Phase 20.2): the {@code craftos} program runs CC's bios and ROM over the machine layer
+ * ({@code /rom/craftos/boot.lua}), with its shell or one script.
+ */
+class StdioCraftOSTest {
+    private static MemoryMount files() {
+        return new MemoryMount()
+            .addFile("cc.lua", """
+                print("args " .. table.concat({ ... }, ","))
+                print("serialised " .. textutils.serialise({ 1, 2 }, { compact = true }))
+                print("rom " .. tostring(fs.exists("rom/programs/shell.lua")) .. " " .. tostring(fs.isReadOnly("rom")))
+                print("id " .. os.getComputerID() .. " " .. tostring(shell ~= nil) .. " " .. type(bit32.band))
+                local ok, err = pcall(fs.list, "nothing")
+                print("error " .. type(err) .. " " .. tostring(err))
+                os.queueEvent("mine", 7)
+                local _, n = os.pullEvent("mine")
+                print("event " .. n)
+                local h = fs.open("note.txt", "w")
+                h.writeLine("written")
+                h.close()
+                print("read " .. fs.open("note.txt", "r").readLine())
+                """)
+            .addFile("bad.lua", "error(\"boom\")")
+            .addFile("echo.lua", "print(\"x\" .. (...))");
+    }
+
+    private static void waitForPrompt(TerminalHarness h) {
+        h.waitFor("an empty '/ $' prompt", x -> x.line(x.cursorY()).equals("/ $"));
+    }
+
+    @Test
+    void a_cc_script_runs_in_craftos() {
+        try (var h = TerminalHarness.boot(files(), 80, 30)) {
+            waitForPrompt(h);
+            h.enter("craftos -s cc.lua a 'b c'; echo status $?");
+            h.waitForText("args a,b c");
+            h.waitForText("serialised {1,2,}");
+            h.waitForText("rom true true");
+            h.waitForText("id 0 true function");
+            h.waitForText("error string /nothing: Not a directory");
+            h.waitForText("event 7");
+            h.waitForText("read written");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+            h.enter("craftos -s bad.lua; echo status $?");
+            h.waitForText("bad.lua:1: boom");
+            h.waitForText("status 1");
+            waitForPrompt(h);
+            h.enter("craftos -s nothing.lua; echo status $?");
+            h.waitForText("No such program");
+            h.waitForText("status 1");
+            waitForPrompt(h);
+        }
+    }
+
+    @Test
+    void the_craftos_shell_runs_programs() {
+        try (var h = TerminalHarness.boot(files(), 51, 19)) {
+            waitForPrompt(h);
+            h.enter("craftos; echo status $?");
+            h.waitForText("CraftOS");
+            h.waitFor("the CraftOS prompt", x -> x.line(x.cursorY()).equals(">"));
+            h.enter("echo.lua y");
+            h.waitForText("xy");
+            h.enter("exit");
+            h.waitForText("status 0");
+            waitForPrompt(h);
+        }
+    }
+}

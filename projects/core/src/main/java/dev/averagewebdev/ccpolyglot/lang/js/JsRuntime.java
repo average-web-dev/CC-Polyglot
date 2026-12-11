@@ -69,7 +69,7 @@ public final class JsRuntime implements LanguageRuntime {
         TruffleEngine.engine();
     }
 
-    /** Create the shared engine and run a throwaway context on it (called by {@code TruffleLoader#warmUpInBackground}). */
+    /** Create the shared engine and run a throwaway context on it (called by {@code IsolatedLoader#warmUpInBackground}). */
     public static void warmUp() {
         JsContexts.warmUp();
     }

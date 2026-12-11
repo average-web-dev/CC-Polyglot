@@ -27,15 +27,25 @@ import java.util.Set;
  *                    which replace {@link #name()} and the other aliases there.
  * @param cloned      The positions of the arguments a binding converts as a structured clone
  *                    ({@link dev.averagewebdev.ccpolyglot.api.scripting.Cloned}), counted from 0.
+ * @param bytes       The positions of the arguments that are bytes ({@link java.nio.ByteBuffer}) in every overload,
+ *                    counted from 0: a binding whose strings are bytes (Lua) passes them as binary data there.
  * @param <T>         The type of method, either a {@link ApiMethod} or {@link PeripheralMethod}.
  */
 public record NamedMethod<T>(
     String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages,
-    Set<Integer> cloned
+    Set<Integer> cloned, Set<Integer> bytes
 ) {
     public NamedMethod {
         languages = Map.copyOf(languages);
         cloned = Set.copyOf(cloned);
+        bytes = Set.copyOf(bytes);
+    }
+
+    public NamedMethod(
+        String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages,
+        Set<Integer> cloned
+    ) {
+        this(name, method, nonYielding, genericType, languages, cloned, Set.of());
     }
 
     public NamedMethod(String name, T method, boolean nonYielding, @Nullable PeripheralType genericType, Map<String, List<String>> languages) {

@@ -942,20 +942,84 @@ guest environment beside it.
 Lua methods of addon peripherals belong to #33. That issue is related, but it is a layer of its own.
 
 ### 20.1 — Runtime
-- [ ] Cobalt as a dependency again. It was removed from this fork with the Lua ROM in #76.
-- [ ] A host for the runtime:
-  - watchdog and interrupt;
-  - limits;
-  - a sandbox with no access to host classes.
-- [ ] The runtime contract: start, signals, stop / continue, interrupt, hard end, exit code.
+- [x] Cobalt as a dependency again (`cc.tweaked:cobalt` 0.9.10, Lua 5.2). It was removed from this fork with the Lua
+  ROM in #76. `:core` only compiles against it.
+  - [x] Packaging (Q6a): the mod jars carry it as a resource (`META-INF/cc-polyglot/cobalt/`,
+    `cc-tweaked.isolated-libraries`, which also bundles GraalJS), and `core.host.IsolatedLoader` loads it with
+    `lang.lua` in a class loader of its own. `IsolatedLoader` is `TruffleLoader` made neutral (`TruffleLoader` now
+    only holds the GraalJS instance); addon languages can use it too (#111). Tests `IsolatedLoaderTest`, gametest
+    `graaljs_test.lua`.
+- [x] A host for the runtime: `lang.lua` (`LuaProvider`, `LuaRuntime`, `LuaGuest`, `LuaBridge`, `LuaValues`). Each
+  process is a `LuaGuest` on the shared `HostMachine` / `HostProcess` (Cobalt needs no host of its own).
+  - [x] Watchdog and interrupt: Cobalt's interrupt handler throws `Stop`, an `Error` that `pcall` cannot catch.
+  - [x] Limits: a stack overflow or `OutOfMemoryError` ends the process as exhausted. The host's heap guard and
+    process limit apply.
+  - [x] A sandbox with no access to host classes: base, table, string, coroutine, math, utf8; no `io` / `os` /
+    `debug`. Native modules come through `require("internal/<name>")` (`LuaBridge`).
+- [x] The runtime contract: start (`argv` → `...` / `arg`), the exit code (a returned number, `os.exit`), interrupt,
+  hard end (SIGKILL), default signal actions (through the host). Tests: `StdioLuaTest` (real bash: pipes, shebang,
+  errors, Ctrl+C), `GraalJSProcessTest` (watchdog, kill), `LuaValuesTest`.
+  - [x] Signals a Lua program handles itself, and events: the core of 20.4 was pulled forward for the conformance
+    suite (Q13, below).
+- Deviation from "No single `.lua` processes" (design question Q7, recommendation taken): the registry knows `lua`
+  (`.lua`, shebang `lua`), so a lone `.lua` file already runs as a process of its own. Until 20.2 it sees only
+  `runtime.lua` (`print`, `printError`, `io.write`, `require`, `os`, `parallel`).
+- Decided with the conformance suite (2026-12-11, recommendations taken):
+  - **Q11, text:** a Lua string is UTF-8 text when it is valid UTF-8, otherwise bytes (`LuaValues`). Text from
+    native code becomes a UTF-8 string (`LuaValues.utf8`). Where a native method takes bytes, a Lua string is always
+    its bytes (`NamedMethod.bytes`, from the `ByteBuffer` parameters every overload shares; test in `StdioLuaTest`).
+    This differs from CC's Latin-1 view (a deviation from Q9, approved): 20.3 / 20.5 restore it in the CraftOS
+    layer.
+  - **Q12, errors:** a native failure raises an error object (`kind`, `code`, `message`, fields), whose `tostring`
+    is CC's message. The CraftOS layer (20.3) turns it into CC's plain strings where CC returns them.
+  - **Q13, events:** the script runs as a coroutine. `os.pullEvent` / `pullEventRaw` yield to the host. Native
+    events (the guest listens to all, `HostProcess.listenAll`), timers, caught signals (`"signal", name`) and
+    finished operations resume it. A blocking native call yields its coroutine until the host settles it, so a
+    minimal `parallel` (`waitForAny` / `waitForAll`) works. `os.startTimer` / `cancelTimer` / `sleep` are in
+    `runtime.lua`.
+  - **Q14, limits and clock:** `string.rep` and `table.concat` refuse strings over `max_string_length`. Open:
+    concatenation with `..` is not limited (Cobalt has no hook for it); a doubling loop is left to the heap guard.
+    `os.time` / `os.date` / `os.clock` are in UTC (`LuaDates`).
+  - A host fix found by the suite: a caught signal sent from outside a slice now asks for a tick
+    (`HostProcess.signal`), as a continue does. A process that only waits, with no timer, did not see it before.
 
 ### 20.2 — CraftOS environment in the process
-- [ ] A Lua BIOS.
-- [ ] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
-  `textutils`, `parallel`, `window`, `paintutils`, `colors`, `keys`, `cc.*`, the shell and the programs.
-- [ ] Check the licences and the REUSE data first. Most of these files carry `LicenseRef-CCPL` (Daniel Ratcliffe):
-  check that it allows shipping them here and how they are annotated. `help/**` and parts of
-  `programs/fun/advanced/levels` were bulk-licensed in the old `REUSE.toml`.
+Decided (2026-12-11, recommendations taken):
+- **Q15, sources:** `projects/core/src/lua/craftos/`, copied as it is to `/rom/craftos` by `transpileTypeScript`
+  (`copyFrom` / `copyInto` of `ExecToDir`), so the jar and the dev runs' `rom-dir` have it. `/rom/craftos` holds
+  `bios.lua`, the machine layer and `rom/`, CC's ROM; CraftOS sees only `rom/` (Q5).
+- **Q16, the program:** `/rom/bin/craftos` in TypeScript with `defineCommand` (`craftos`, `craftos -s <script>
+  [args…]`), which starts `bios.lua` as a Lua child in the foreground. It replaces Q8 (a), the hand-written manifest
+  entry: `defineCommand` brings completion and `man`.
+- **Q17, the machine layer:** what CC's `bios.lua` expects from Java (`fs`, a minimal `term`, the `os` natives) is
+  Lua over our natives. It invents no rights: what was native in CC (shutdown, reboot, the label) goes through our
+  natives, so the checks in Java apply to the calling process. Shutdown ends the process until CraftOS is a boot
+  target (20.8). The full APIs are 20.3 and 20.5.
+- **Q7, follow-up:** CraftOS's `require` falls back to a native module when no Lua module has the name (CC's module
+  names are never `internal/…`). A lone `.lua` keeps `runtime.lua` until the CraftOS environment boots; switching it
+  over is a commit of its own with the suite green.
+
+- [x] A Lua BIOS: CC's `bios.lua` runs over the machine layer `/rom/craftos/boot.lua` (Lua, MPL): `fs` with the
+  `rom/` remap and CC's error strings, a minimal `term` (CSI and blit sequences on stdout; relative from the bottom
+  row with `-s`), `os` over `internal/system`, `redstone` and a thin `peripheral`, stdin bytes as `key` / `char` /
+  `terminate` events, the bios as a coroutine. `bios.lua` and `programs/shell.lua` hand `-s` over (marked
+  `CC: Polyglot`). `os.queueEvent` (this process only) is in `runtime.lua` too.
+- [x] The program `craftos` (`/rom/bin/craftos`, man page): the shell in the alternate screen, `-s script args…`,
+  the exit code passed on. Tests `StdioCraftOSTest`.
+- [x] CC's libraries in every Lua guest: `bit32` and `debug`, whole, as CC: Tweaked had them (the old
+  `CobaltLuaMachine` called `CoreLibraries.debugGlobals`; CC's ROM uses `getregistry`, `getlocal`, `getupvalue`,
+  `getmetatable`). Handles keep their Java object on the Java side (`LuaBridge.handles`), not in a metatable
+  `debug.getmetatable` opens. `escape.globals` walks everything `debug` reaches (registry, metatables, upvalues,
+  locals, natives, handles) for userdata and class names; `watchdog.soft` spins under a hook that never returns.
+- [ ] CraftOS's `require` falls back to a native module (Q7 follow-up).
+- [ ] A lone `.lua` runs in CraftOS (Q7; a commit of its own, suite green).
+- [x] The Lua parts of the old ROM, from the tag `lua-rom-last` (`projects/core/src/main/resources/data/computercraft/lua/`):
+  all 220 files, unchanged so far, in `projects/core/src/lua/craftos/`.
+- [x] Licences: CCPL §5 allows shipping them, modified too, as long as they stay CCPL (`LICENSES/LicenseRef-CCPL.txt`).
+  80 files carry `LicenseRef-CCPL` headers and 23 `MPL-2.0` ones; both are kept as they are, and no CCPL file gets an
+  MPL header. The files without a header are in `REUSE.toml`: `help/**`, `programs/fun/advanced/levels/**` and
+  `autorun/.ignoreme` as CCPL (Daniel Ratcliffe), `motd.txt` and the modules' `.ignoreme` as MPL (as upstream).
+  Checked by hand (no `reuse` tool here): every file has a header or an annotation.
 
 ### 20.3 — Translating the APIs onto our native APIs
 - [ ] `fs` with CC handles.
@@ -963,6 +1027,8 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
 - [ ] `redstone` / `rs`.
 - [ ] `peripheral`, also with side names.
 - [ ] `turtle`, `pocket`, `commands`, `http`.
+- [ ] Errors CC programs get from the CraftOS APIs are strings, not the error objects of Q12: `pcall` with
+  `err:match` must work. Needs a test.
 - [ ] Return values in CC style:
   - multiple return values;
   - `nil, msg` instead of thrown errors;
@@ -970,8 +1036,10 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
   - tables start at 1.
 
 ### 20.4 — Event loop
-- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler.
-- [ ] Blocking calls yield the coroutine, as in CC.
+- [ ] `os.pullEvent` / `pullEventRaw` / `queueEvent`, and `parallel` as a coroutine scheduler. `pullEvent`,
+  `pullEventRaw` and a minimal `parallel` are in `runtime.lua` already (Q13, 20.1); still to do: `queueEvent`,
+  `terminate`, CraftOS's own `parallel`.
+- [x] Blocking calls yield the coroutine, as in CC (Q13, 20.1).
 
 ### 20.5 — Terminal
 - [ ] `term` as a character grid with a cursor, `blit` and a palette. It is drawn into the TTY with ANSI, and the
@@ -991,6 +1059,12 @@ Lua methods of addon peripherals belong to #33. That issue is related, but it is
 ### 20.8 — CraftOS as a boot target
 Besides the program `craftos`, a computer can boot straight into CraftOS. Then no JS OS and no JS runtime start;
 CraftOS takes over the whole computer.
+
+How it fits the firmware of 19.6 (checked with the merge of 19.6 into 20.2): `Firmware` starts a `BootTarget`'s
+init as pid 0 in the language `kernel.languages()` resolves for it and makes that the main language, so a target
+`craftos` → `/rom/craftos/boot.lua` starts Lua as the root without the JS runtime. Still to do there: `boot.lua` as a
+root (no parent to pass the exit code to: shutdown / reboot become the computer's, through the natives that already
+check the caller), `term` on console 0's TTY without the alternate screen, and `_CC_DEFAULT_SETTINGS`.
 
 **Where the setting comes from** (the first one that applies wins):
 1. **Per computer.**
@@ -1030,7 +1104,10 @@ CraftOS takes over the whole computer.
 - [ ] CraftOS mode: the CraftOS ROM on `/rom`, the consoles and monitors to CraftOS, Ctrl+C / Ctrl+R / Ctrl+S.
 
 ### 20.9 — Tests
-- [ ] The Phase 19 conformance suite gets the Lua runtime as a second parameter.
+- [x] The Phase 19 conformance suite runs over Lua (`LuaConformance`; programs in the test resources next to it).
+  Not applicable, each with its reason in the suite: `limit.buffer` (no binary buffers: bytes are strings),
+  `watchdog.hard` (Lua code cannot go on after the first step: the interrupt passes `pcall`, and there are no exit
+  hooks).
 - [ ] Gametests with typical CC scripts:
   - turtle, monitor, redstone, `parallel`;
   - `craftos -s` with an exit code.

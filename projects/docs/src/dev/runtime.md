@@ -318,3 +318,76 @@ own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pi
 escape attempts are the conformance suite's `escape.*` cases ([Testing](testing.md#conformance-suite)). Rights
 are checked in Java for the calling process, not by hiding modules. Built-ins are not frozen (#84): a program that
 changes them changes only its own context's (`GraalJSProcessTest.a_process_has_its_own_built_ins`).
+
+## Lua on Cobalt (Phase 20)
+
+Lua is the second built-in language (other languages come from addon mods). It runs on
+[Cobalt](https://github.com/cc-tweaked/Cobalt), a Lua 5.2 VM in plain Java, in `lang.lua`:
+
+- `LuaProvider` (id `lua`, extension `.lua`, shebang name `lua`) makes a `LuaRuntime` per computer. Each process is a
+  `LuaGuest` on the shared host (`HostMachine` / `HostProcess`), like a GraalJS process: its own thread, the CPU
+  permit, the watchdog, signals' default actions, the exit code.
+- A guest is a Cobalt `LuaState` with the base, table, string, coroutine, math and utf8 libraries, and CC's `debug`
+  and `bit32`: no `io` or `os` from Cobalt, no access to host classes. `debug` reaches nothing outside the state:
+  the Java object behind a handle is kept in Java (`LuaBridge.handles`, by table identity), not in a metatable that
+  `debug.getmetatable` could open; the escape cases of the conformance suite look through `debug`.
+- Stopping Lua code (the watchdog, Ctrl+C, SIGKILL) sets Cobalt's interrupt flag. Its handler throws `Stop`, an
+  `Error` that `pcall` does not catch, so a script cannot swallow it.
+- The script runs as a coroutine (the core of 20.4). It yields to the host when it waits: `os.pullEvent(filter)`, or
+  a native call that blocks. The guest then keeps the process alive with a handle. It listens to every native event
+  (`HostProcess.listenAll`, without the host's internal `cc:` events) and queues what comes: native events, timers
+  (`"timer", id`), caught signals (`"signal", name`) and finished operations. It resumes the script with each event
+  the script waits for and drops the others, as CraftOS does. When the coroutine ends, the process ends.
+- `LuaBridge` makes native modules tables of functions (`require("internal/fs")`) and returned Java objects tables of
+  their methods (the object kept on the Java side). A blocking call yields its coroutine until the host settles
+  the operation (`cc:settle, id, ok, …`), so the coroutines of `parallel` run on meanwhile. Code on Cobalt's main
+  thread (the runtime's setup) parks instead. Results follow CC: an `Outcome.Nothing` is `value, reason`.
+- A failed native call raises an error object: a table with `kind` (`ScriptError.Kind` by name), `code`, `message`
+  (the native message) and the error's fields. Its `tostring` is CC's message, for example
+  `bad argument #1 to 'readFile' (string expected, got nil)`. An uncaught one prints that message. A `@Cloned`
+  argument with a function in it fails with the code `ERR_DATA_CLONE`. The CraftOS APIs (20.3) hand CC programs
+  plain strings instead, so `pcall` with `err:match` works as in CC.
+- `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
+  whose metatable has a true `__list`. Other tables are maps with string keys. Metamethods never run.
+- Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
+  - Text from native code becomes a UTF-8 Lua string. A Lua string that is valid UTF-8 becomes text, any other
+    string becomes bytes.
+  - Where a native method takes bytes (`ByteBuffer`, `NamedMethod.bytes`), a Lua string is always passed as its
+    bytes, even when it is valid UTF-8 (`hexEncode("é")` is `c3a9`). As text, native code would read it as Latin-1.
+  - CC differs: there a Lua string is Latin-1 text, one character per byte, and the glyphs 128–255 are the
+    terminal's own. The CraftOS layer restores that view where CC programs see it: `term` and the glyphs in 20.5,
+    the APIs and `string.len`-based code in 20.3. `runtime.lua` does not.
+- Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`. It has `print`, `printError`,
+  `io.write`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program).
+  - `os`: `exit`, `getpid`, `pullEvent` / `pullEventRaw`, `queueEvent` (for this process only), `startTimer` /
+    `cancelTimer`, `sleep`, and `time` /
+    `date` / `clock`. Dates are in UTC (`LuaDates`): a computer has no time zone.
+  - `parallel.waitForAny` / `waitForAll`.
+  - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
+    not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
+  - A number the script returns is its exit code.
+- CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and
+  copied as it is to `/rom/craftos` (`bios.lua`, `rom/`). The program `craftos` (TypeScript, `/rom/bin/craftos`)
+  runs `/rom/craftos/boot.lua` as a Lua child in the foreground: the shell in the alternate screen, or with
+  `-s script args…` one script in the shell's environment, its outcome the exit code. `boot.lua` is the machine
+  layer, what CC's Java side was:
+  - `fs` over `internal/fs`: CC's paths (`rom/…` is `/rom/craftos/rom`, the rest the computer's), CC's error
+    strings, handles over whole-file reads and writes;
+  - a minimal `term` that writes CSI sequences and the blit sequence to stdout (the full one with windows,
+    palette and glyphs is 20.5). With `-s` the script's row is unknown, so it moves relatively from the bottom row;
+  - `os` (id, label, alarms, clock, time) over `internal/system`; `shutdown` / `reboot` end the process until
+    CraftOS is a boot target (20.8); `redstone` and a thin `peripheral` (20.3);
+  - input: stdin in raw mode and flowing; its bytes become `key` / `char` events, Ctrl+T and Ctrl+C `terminate`,
+    a signal too. The bios runs as a coroutine that gets the events it waits for, as on a CC computer.
+
+  It invents no rights: everything CC did natively goes through a native module, so the checks in Java apply to
+  the process. Changes to CC's files are marked `CC: Polyglot` (the `-s` hand-over in `bios.lua` and
+  `programs/shell.lua`).
+- `:core` only compiles against Cobalt. The mod jars carry its jar as a resource, and `IsolatedLoader` loads it
+  together with `lang.lua` (without `LuaProvider`) in a class loader of its own, as GraalJS (see
+  [Architecture](architecture.md#layers-of-the-runtime)).
+
+Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
+`core/computer/StdioCraftOSTest` (a CC script with `craftos -s`, the CraftOS shell),
+`lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process), and the conformance suite
+(`lang/lua/LuaConformance`, see [Testing](testing.md#conformance-suite)).

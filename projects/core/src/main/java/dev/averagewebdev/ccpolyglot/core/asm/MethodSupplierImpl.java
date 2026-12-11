@@ -156,7 +156,10 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             for (var f : found) if (f.method().getReturnType() == MethodResult.class) simple = false;
             var cloned = new TreeSet<Integer>();
             for (var f : found) cloned.addAll(generator.clonedArguments(f.method(), f.generic()));
-            addMethod(methods, first.method(), first.annotation(), first.genericType(), instance, simple, cloned);
+            // Bytes only where every overload takes bytes: elsewhere a string may pick another overload.
+            var bytes = new TreeSet<>(generator.bytesArguments(first.method(), first.generic()));
+            for (var f : found) bytes.retainAll(generator.bytesArguments(f.method(), f.generic()));
+            addMethod(methods, first.method(), first.annotation(), first.genericType(), instance, simple, cloned, bytes);
         }
 
         methods.trimToSize();
@@ -192,7 +195,7 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
 
     private void addMethod(
         List<NamedMethod<T>> methods, Method method, ScriptFunction annotation, @Nullable PeripheralType genericType, T instance, boolean isSimple,
-        Set<Integer> cloned
+        Set<Integer> cloned, Set<Integer> bytes
     ) {
         var names = annotation.value();
         var languages = new HashMap<String, List<String>>();
@@ -206,10 +209,10 @@ final class MethodSupplierImpl<T> implements MethodSupplier<T> {
             }
         }
         if (names.length == 0) {
-            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType, languages, cloned));
+            methods.add(new NamedMethod<>(method.getName(), instance, isSimple, genericType, languages, cloned, bytes));
         } else {
             for (var name : names) {
-                methods.add(new NamedMethod<>(name, instance, isSimple, genericType, languages, cloned));
+                methods.add(new NamedMethod<>(name, instance, isSimple, genericType, languages, cloned, bytes));
             }
         }
     }

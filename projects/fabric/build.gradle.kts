@@ -11,7 +11,7 @@ plugins {
     id("cc-tweaked.fabric")
     id("cc-tweaked.mod")
     id("cc-tweaked.mod-publishing")
-    id("cc-tweaked.graaljs-bundle")
+    id("cc-tweaked.isolated-libraries")
 }
 
 val modVersion: String by extra
@@ -99,7 +99,7 @@ dependencies {
     "modTestWithIris"(libs.iris.fabric)
     "modTestWithIris"(libs.sodium.fabric)
 
-    // GraalJS: isolated in its own class loader by default (cc-tweaked.graaljs-bundle, Phase 18.6). With
+    // GraalJS: isolated in its own class loader by default (cc-tweaked.isolated-libraries, Phase 18.6). With
     // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
     if (!graaljsIsolated) {
         for (lib in libs.bundles.graaljs.get()) "includeRuntimeOnly"("${lib.module}:${lib.version}") { isTransitive = false }

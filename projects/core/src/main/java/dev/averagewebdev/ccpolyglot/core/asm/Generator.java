@@ -199,6 +199,25 @@ final class Generator<T> {
         return cloned;
     }
 
+    /** The positions of the script arguments of {@code method} that are bytes: {@code ByteBuffer} or {@code Optional<ByteBuffer>}. */
+    Set<Integer> bytesArguments(Method method, boolean generic) {
+        var parameters = method.getParameters();
+        var bytes = new HashSet<Integer>();
+        var argument = 0;
+        for (var i = generic ? 1 : 0; i < parameters.length; i++) {
+            var parameter = parameters[i];
+            var type = parameter.getType();
+            if (type == IArguments.class || context.contains(type)) continue;
+            if (type == ByteBuffer.class || type == Optional.class
+                && parameter.getParameterizedType() instanceof ParameterizedType optional
+                && optional.getActualTypeArguments()[0] == ByteBuffer.class) {
+                bytes.add(argument);
+            }
+            argument++;
+        }
+        return bytes;
+    }
+
     Optional<Candidate> getGenericCandidate(GenericMethod method) {
         return genericCandidates.getUnchecked(method);
     }
