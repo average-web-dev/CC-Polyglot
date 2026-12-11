@@ -27,7 +27,7 @@ import { Color } from '/rom/lib/color';
 import { CSI } from '/rom/lib/internal/csi';
 import { toLegacy } from '/rom/lib/internal/keys';
 import { validateInteger, validateOneOf } from '/rom/lib/internal/validators';
-import { LocalListeners, PipeReadStream, later, validateChunk, type Listener, type ReadStreamOptions } from '/rom/lib/internal/stream';
+import { CorkedWrites, LocalListeners, PipeReadStream, later, validateChunk, type Listener, type ReadStreamOptions } from '/rom/lib/internal/stream';
 
 export type { ReadStreamOptions } from '/rom/lib/internal/stream';
 
@@ -100,7 +100,7 @@ function hasBell(chunk: string | ArrayBufferView): boolean {
 
 /**
  * Node's tty.WriteStream: what programs write to a TTY (`stdout` or `stderr`). A BEL in the output emits the bus event
- * `tty_bell` (once per write), which the OS turns into a sound.
+ * `tty_bell` (once per write; corked writes are one), which the OS turns into a sound.
  */
 export class WriteStream implements TtyWriteStream {
     readonly fd: number;
@@ -110,6 +110,7 @@ export class WriteStream implements TtyWriteStream {
     #pipe: PipeHandle;
     #local = new LocalListeners();
     #resize: ResizeListener[] = [];
+    #corked = new CorkedWrites();
 
     constructor(tty: TtyHandle, pipe: PipeHandle, fd: number) {
         this.#tty = tty;
@@ -126,10 +127,28 @@ export class WriteStream implements TtyWriteStream {
     write(chunk: string | Uint8Array, encoding?: string | ((err: Error | null) => void), callback?: (err: Error | null) => void): boolean {
         if (typeof encoding === 'function') { callback = encoding; encoding = undefined; }
         let data = validateChunk(chunk);
-        this.#pipe.write(data);
-        if (hasBell(data)) events.emit('tty_bell', this.#tty.getId());
+        if (this.#corked.hold(data, callback)) return true;
+        this.#send(data);
         later(callback);
         return true;
+    }
+
+    #send(data: string | ArrayBufferView): void {
+        this.#pipe.write(data);
+        if (hasBell(data)) events.emit('tty_bell', this.#tty.getId());
+    }
+
+    /** How many cork() calls are not undone by uncork() yet. */
+    get writableCorked(): number { return this.#corked.count; }
+
+    /**
+     * Keep the following writes until uncork(), then send them as one: a frame drawn in many writes reaches the
+     * terminal at once. Corks nest (as many uncork() calls as cork() calls); there is no flush on its own.
+     */
+    cork(): void { this.#corked.cork(); }
+
+    uncork(): void {
+        if (this.#corked.uncork()) this.#corked.flush((data) => this.#send(data));
     }
 
     cursorTo(x: number, y?: number | (() => void), callback?: () => void): boolean {

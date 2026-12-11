@@ -117,6 +117,16 @@ interface TtyEscapes {
     resetPalette(index?: number): string;
     /** Scroll the contents up by `n` rows (down if negative). */
     scroll(n: number): string;
+    /**
+     * Limit scrolling to rows `top` to `bottom` (from 0, inclusive; DECSTBM): newlines and scroll() then move only
+     * those rows. Without arguments, the whole screen again. Either way the cursor goes to the top left. Leaving the
+     * alternate screen (as a program's end does) also gives the whole screen back.
+     */
+    scrollRegion(top?: number, bottom?: number): string;
+    /** Insert `n` blank rows at the cursor's row, pushing the rows below down within the scroll region (IL). */
+    insertLines(n: number): string;
+    /** Delete `n` rows at the cursor's row, pulling the rows below up within the scroll region (DL). */
+    deleteLines(n: number): string;
     /** Write `text` with one text and one background colour (blit digits) per character, without wrapping. */
     blit(text: string, fg: string, bg: string): string;
     /**

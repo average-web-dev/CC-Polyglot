@@ -75,6 +75,24 @@ export const CSI = {
         n = Math.trunc(n);
         return n > 0 ? `${ESC}[${n}S` : n < 0 ? `${ESC}[${-n}T` : '';
     },
+    /**
+     * Limit scrolling to rows `top` to `bottom` (from 0, inclusive; DECSTBM): newlines and scroll() then move only
+     * those rows. Without arguments, the whole screen again. Either way the cursor goes to the top left.
+     */
+    scrollRegion(top?: number, bottom?: number): string {
+        if (top === undefined || bottom === undefined) return `${ESC}[r`;
+        return `${ESC}[${Math.trunc(top) + 1};${Math.trunc(bottom) + 1}r`;
+    },
+    /** Insert `n` blank rows at the cursor's row, pushing the rows below down within the scroll region (IL). */
+    insertLines(n: number): string {
+        n = Math.trunc(n);
+        return n > 0 ? `${ESC}[${n}L` : '';
+    },
+    /** Delete `n` rows at the cursor's row, pulling the rows below up within the scroll region (DL). */
+    deleteLines(n: number): string {
+        n = Math.trunc(n);
+        return n > 0 ? `${ESC}[${n}M` : '';
+    },
     /** Write `text` with one text and one background colour (blit digits) per character, without wrapping. */
     blit(text: string, fg: string, bg: string): string {
         return `${ESC}Pcc-blit;${fg};${bg};${text}${ESC}\\`;
