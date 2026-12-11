@@ -43,8 +43,8 @@ prompt back; `fg` continues it in front, `bg` in the background. A command with 
 background right away. `jobs` lists them, `kill %1` ends one.
 
 ## Consoles
-An advanced computer's screen has several consoles, each with a shell of its own: <kbd>Alt</kbd>+<kbd>1</kbd> to
-<kbd>Alt</kbd>+<kbd>9</kbd> switch between them (or `chvt 2`). A program that runs long in one console leaves the
+An advanced computer's screen has several consoles (4 unless the server sets another number), each with a shell of
+its own: <kbd>Alt</kbd>+<kbd>1</kbd>, <kbd>Alt</kbd>+<kbd>2</kbd>, … switch between them (or `chvt 2`). A program that runs long in one console leaves the
 others free. A normal computer has one console.
 
 ## Services
