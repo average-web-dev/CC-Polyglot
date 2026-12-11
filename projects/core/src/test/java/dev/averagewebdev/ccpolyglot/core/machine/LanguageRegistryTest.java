@@ -155,10 +155,10 @@ class LanguageRegistryTest {
     }
 
     @Test
-    void installedAreJavaScriptAndTheTestLanguage() {
-        // The mod installs JavaScript; core's tests add the test language (lang.test, test resources).
+    void installedAreJavaScriptLuaAndTheTestLanguage() {
+        // The mod installs JavaScript and Lua; core's tests add the test language (lang.test, test resources).
         var installed = LanguageProviders.installed();
-        assertEquals(List.of("js", TestProvider.ID), installed.stream().map(LanguageProvider::id).toList());
+        assertEquals(List.of("js", "lua", TestProvider.ID), installed.stream().map(LanguageProvider::id).toList());
         var js = installed.get(0);
         assertInstanceOf(JsProvider.class, js);
         assertEquals("js", js.id());

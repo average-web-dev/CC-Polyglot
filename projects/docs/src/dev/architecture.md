@@ -51,10 +51,10 @@ Inside `core`, the packages are layered so that a language can be added without 
 - `core.kernel`: the process model of a computer: the process table, sessions and process groups, the foreground of
   each TTY, signals, the CPU permit. It decides; the language runtime carries it out.
 - `core.apis`: the native modules (`internal/fs`, `internal/http`, …).
-- `lang.<id>`: one language: its runtime, its binding of values and modules, and its type backend. Today that is
-  `lang.js`, found through its `LanguageProvider`.
+- `lang.<id>`: one language: its runtime, its binding of values and modules, and its type backend. Today those are
+  `lang.js` (GraalJS) and `lang.lua` (Cobalt), each found through its `LanguageProvider`.
 
-Only `lang.*` and `core.host.truffle` use GraalVM. `ArchitectureTest` checks these rules on the compiled classes.
+Only `lang.*` and `core.host.truffle` use GraalVM, and only `lang.lua` uses Cobalt. `ArchitectureTest` checks these rules on the compiled classes.
 [The runtime model](runtime.md) describes how programs run on top of them.
 
 ## Loaders

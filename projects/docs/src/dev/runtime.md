@@ -305,3 +305,30 @@ Every process is a GraalJS context without host access (`TruffleEngine`: `Sandbo
 own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights
 are checked in Java for the calling process, not by hiding modules. Built-ins are not frozen (#84): a program that
 changes them changes only its own context's (`GraalJSProcessTest.a_process_has_its_own_built_ins`).
+
+## Lua on Cobalt (Phase 20)
+
+Lua is the second built-in language (other languages come from addon mods). It runs on
+[Cobalt](https://github.com/cc-tweaked/Cobalt), a Lua 5.2 VM in plain Java, in `lang.lua`:
+
+- `LuaProvider` (id `lua`, extension `.lua`, shebang name `lua`) makes a `LuaRuntime` per computer. Each process is a
+  `LuaGuest` on the shared host (`HostMachine` / `HostProcess`), like a GraalJS process: its own thread, the CPU
+  permit, the watchdog, signals' default actions, the exit code.
+- A guest is a Cobalt `LuaState` with the base, table, string, coroutine, math and utf8 libraries: no `io`, `os` or
+  `debug` from Cobalt, no access to host classes.
+- Stopping Lua code (the watchdog, Ctrl+C, SIGKILL) sets Cobalt's interrupt flag. Its handler throws `Stop`, an
+  `Error` that `pcall` does not catch, so a script cannot swallow it.
+- `LuaBridge` makes native modules tables of functions (`require("internal/fs")`), returned Java objects tables of
+  their methods (the object kept in the metatable), and blocking calls park the process. Results and errors follow
+  CC: an `Outcome.Nothing` is `value, reason`; an argument error reads
+  `bad argument #1 to 'readFile' (string expected, got nil)`.
+- `LuaValues` converts the value model: lists are tables from 1, a table with only the keys `1..n` is a list,
+  other tables are maps with string keys; Lua strings are bytes, read and written as Latin-1.
+- Until the CraftOS environment (20.2), a script sees `lang/lua/runtime.lua`: `print`, `printError`, `io.write`,
+  `os.exit`, `os.getpid`, `require`, and its arguments as `...` and `arg` (`arg[0]` is the program). A number it
+  returns is its exit code.
+- `:core` compiles against Cobalt, but the mod jars do not carry it yet: until the packaging is done (JS_MIGRATION
+  20.1), `LuaProvider.create` fails with a `MachineException`.
+
+Tests: `lang/lua/LuaValuesTest`, `core/computer/StdioLuaTest` (Lua programs from the real bash),
+`lang/js/GraalJSProcessTest` (the watchdog and SIGKILL on a Lua process).

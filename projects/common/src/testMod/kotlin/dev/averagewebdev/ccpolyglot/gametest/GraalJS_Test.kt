@@ -34,10 +34,13 @@ class GraalJS_Test {
         )
     }
 
-    /** The mod loader finds the JS language through `ServiceLoader` (19.1): on Forge, core's services file is in the jar. */
+    /**
+     * The mod loader finds the built-in languages, JavaScript and Lua (Phase 20), through `ServiceLoader` (19.1): on
+     * Forge, core's services file is in the jar.
+     */
     private fun languages(helper: GameTestHelper) {
         val ids = LanguageProviders.installed().map { it.id() }
-        if (ids != listOf("js")) helper.fail("Expected the languages [js], got $ids")
+        if (ids != listOf("js", "lua")) helper.fail("Expected the languages [js, lua], got $ids")
         helper.succeed()
     }
 

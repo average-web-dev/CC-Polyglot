@@ -87,6 +87,9 @@ dependencies {
     compileOnly(libs.graal.polyglot)
     testImplementation(libs.graal.polyglot)
     testRuntimeOnly(libs.bundles.graaljs)
+    // Cobalt (Phase 20), Lua for lang.lua: only compiled against, as GraalJS (the mod jars bundle it).
+    compileOnly(libs.cobalt)
+    testImplementation(libs.cobalt)
     implementation(libs.fastutil)
     implementation(libs.guava)
     implementation(libs.jzlib)
