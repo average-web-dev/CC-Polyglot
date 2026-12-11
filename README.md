@@ -26,7 +26,7 @@ CC: Polyglot is still at a very early stage and changing quickly, so **outside c
 Please don't open pull requests for now. Bug reports and feedback are welcome as [issues][issues]. Once things are more
 stable, contributions will be very welcome and suitable issues will be opened for them.
 
-If you want to build the mod yourself, [check out the instructions here](CONTRIBUTING.md#setting-up-a-development-environment).
+If you want to build the mod yourself, [check out the instructions here](projects/docs/src/dev/building.md).
 
 ## Community
 CC: Polyglot has no community channels of its own yet. For questions or feedback about the fork, please use the

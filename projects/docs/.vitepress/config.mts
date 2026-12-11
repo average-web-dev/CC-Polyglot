@@ -80,7 +80,19 @@ export default defineConfig({
                     ],
                 },
             ],
-            '/dev/': [{ text: 'Development', items: [{ text: 'Overview', link: '/dev/' }] }],
+            '/dev/': [
+                {
+                    text: 'Development',
+                    items: [
+                        { text: 'Overview', link: '/dev/' },
+                        { text: 'Building and running', link: '/dev/building' },
+                        { text: 'Testing', link: '/dev/testing' },
+                        { text: 'Architecture', link: '/dev/architecture' },
+                        { text: 'The runtime model', link: '/dev/runtime' },
+                        { text: 'Types and the compiler', link: '/dev/types' },
+                    ],
+                },
+            ],
         },
         search: { provider: 'local' },
         editLink: {

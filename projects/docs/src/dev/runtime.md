@@ -1,0 +1,301 @@
+---
+title: The runtime model
+description: "How programs run inside a computer: processes, the kernel, modules, events, blocking calls and values."
+---
+
+<!--
+SPDX-FileCopyrightText: 2026 average-web-dev
+
+SPDX-License-Identifier: MPL-2.0
+-->
+
+# The runtime model
+
+How a computer runs programs, from the engine up to the ROM. The API of each module is in the reference; this page
+is about what holds them together.
+
+## Globals, like Node
+
+The engine injects only `require`; the bios adds `process`, `console`, the timer functions
+(`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`setImmediate`/`clearImmediate`) and `queueMicrotask`
+(`/rom/lib/internal/globals`, also `require('process')` / `require('console')` / `require('timers')`, same
+objects). The web-standard globals (`TextEncoder`, `TextDecoder`, `atob`, `btoa`, `URL`, `URLSearchParams`,
+`DOMException`, `Event`, `CustomEvent`, `EventTarget`, `AbortController`, `AbortSignal`, `structuredClone`, `fetch`,
+`Request`, `Response`, `Headers`, `WebSocket`, `MessageEvent`, `CloseEvent`, `Audio`, `MediaError`, the ES2026
+`Uint8Array` base64 / hex methods) and `console` are installed **lazily** by the same file: an accessor that
+`require`s `/rom/lib/internal/<module>` on first read and then turns into a plain value. A new one goes into
+`lazyGlobals(…)` there, `GraalJSSandboxTest.BIOS_GLOBALS` (which pins the list) and `types/web.d.ts`. They follow
+the web standards, not Node (no `Buffer`; `fetch` has no streams / `Blob` / `FormData`). There is no
+`print`/`write` (use `console.log` / `process.stdout.write`) and no global `sleep` (`require('system').sleep(ticks)`).
+
+## Processes
+
+Every process (a program run, the shell, a service; pid 0 is the root = bios + OS) is a GraalJS
+context of its own from one shared `Engine`, on its own virtual thread, without host access (`TruffleEngine`). Its
+loop runs tasks (events, timers, I/O completions, signals) and drains microtasks. **Processes share no objects:** a
+queued native event is converted once per listening process, and `system.emit` hands listeners of another process a
+structured clone of the arguments (through Java, `JsValues`; uncloneable values throw `DataCloneError` at the
+emitter); listeners of the emitting process get references.
+
+## Kernel
+
+(`core/kernel`): a Java `Kernel` per computer owns the process table (`KernelProcess`: pid, ppid, pgid,
+sid, argv, cwd, tty, state, service, background, caught signals), the rules for sessions / groups, each TTY's
+session and foreground group, `Signal` (numbers, messages, default actions), `kill` / `killGroup` and Ctrl+C /
+Ctrl+Z (`routeInput`, once the OS called `handleSignals()`). It decides; the language runtime delivers through a
+`ProcessRuntime` per process (`terminate`, `stop`, `resume`, `signal`, `interrupt`, `close`). `CpuPermit` (one
+holder per computer, fair) and the watchdog (soft `interrupt`, hard `close` of only the holder; the root's work
+before the OS's `endBoot()` gets 60 s instead of 7 s) run per process. A runtime reports how a process ended with `Kernel.exited(pid, code, signal)` (recorded on
+`KernelProcess.exitCode()`). The kernel knows no language (`ArchitectureTest`). ROM library code reaches the kernel through
+the native `internal/kernel` (`spawn`, `start`, `exit`, `info`, `list`, `kill`, `killGroup`, `foreground`, …; types
+`kernel.d.ts`).
+
+## Engine choice
+
+GraalJS is the only engine (`MachineEngines`). A computer's stored choice (`computers.json`,
+`ComputerEnvironment.engine()`; `/ccpolyglot engine`, the `engine` program, `system.setEngine`) or the server's
+`default_engine` (overridden by `-Dcc-polyglot.engine`) may still say `rhino`: that logs a warning and boots GraalJS;
+`setEngine('rhino')` throws.
+
+## Rights
+
+Are checked in Java for the **calling process** (`Kernel.caller()`; `IAPIEnvironment.callingProcess()`
+for core APIs), failing with `EPERM`: `internal/kernel`'s setters, `start` / `exit` / `catchSignal` only for the
+caller and its descendants (`Kernel.mayControl`), `setForeground` only from the TTY's session and for a group of it
+(`mayControlTty`), `handleSignals` root only (so the service manager is started by init, or without the OS by a
+test's root code: `internal/services.startManager()`), `internal/peripheral.setDeviceFile` / `removeDeviceFile`
+root only. `FileSystem.mount` / `mountWritable` refuse any location inside `/rom`.
+
+## Module layout (#62)
+
+Every native (Java) module is `internal/<name>` (`@cc.module internal/<name>` +
+`getNames()`: `internal/fs`, `internal/redstone`, `internal/screen`, `internal/http`, `internal/turtle`,
+`internal/pocket`, `internal/commands`, `internal/system`, `internal/peripheral`, `internal/pty`; the engine's
+`internal/async`, `internal/loop`, `internal/events`, `internal/process` from `runtime.js`; `internal/kernel` is
+`KernelAPI`), each with an `internal/<name>/promises` flavour. Programs use the **ROM module**
+`/rom/lib/<name>.ts` (+ `<name>/promises.ts`) that passes the native functions on and owns the public type
+(`types/<name>.d.ts`). `turtle` / `pocket` / `commands` only exist with their hardware (`JsModules.HARDWARE_MODULES`:
+`MODULE_NOT_FOUND` when `internal/<name>` is missing). `http` has no public wrapper (programs use `fetch`). Node
+names mean Node's modules: `events` is Node's `EventEmitter` module (the module *is* the class), `os` is Node's
+`os`, `path` is Node's POSIX `path`. Every module may require the native `internal/*` modules (they come before
+files on `require.paths`); the ROM wrappers stay the public modules. Native module objects have a null prototype.
+The ROM's JS helpers in `/rom/lib/internal` are plain modules (by path, or by bare name when `/rom/lib` is on
+`require.paths`). Running and describing programs pass absolute paths they resolved themselves (`findProgram`,
+`resolveProgram`, `commandAt`), never a bare id.
+
+## ES modules
+
+Native ES modules (`import` / `export`, top-level `await`, `import()`), loaded through a read-only
+polyglot file system over the computer's mounts (`ModuleFileSystem`, `ModulePath`: `/`-separated computer paths,
+`?query` = a fresh instance; no host files, sockets or other URI schemes). Bare specifiers resolve like `require`
+(ROM core modules, `node:`, natives as made-up modules `/@native/<id>.js`, `require.paths`). `.mjs` is ESM, `.cjs`
+CommonJS, a `.js` file is ESM when it has `import` / `export` declarations (`ModuleFormat`). `import` of a CommonJS
+file goes through a made-up module whose default export is `module.exports` (or its `default` with `__esModule`)
+and whose named exports are lexed from the source; `require` of an ES module evaluates it synchronously and returns
+its namespace (or its `"module.exports"` export), throws its evaluation error each time (as Node) and
+`ERR_REQUIRE_ASYNC_MODULE` for a graph with top-level await. A ROM module imported *by name* is read through a
+builtin face (`/@builtin/rom/lib/fs.js`) whose default export is the namespace or `"module.exports"`; an import by
+path has no default. ROM core modules (`process`, `console`, `util`, `readline`, `tty`, `term`, `geometry`,
+`color`, …) resolve before `require.paths` and with a `node:` prefix (`JsModules.ROM_CORE_MODULES`).
+
+## Jobs
+
+(`internal/tty`, `child_process`): every job is a kernel process. `internal/tty` creates it
+(`kernel.spawn`) and starts it with `kernel.start(pid, { program: '/rom/os/process.js', env, data })`; the child
+(`/rom/os/process.ts` → `internal/tty.runChild`) builds its `Job` from `data` (streams as descriptors: TTY / pipe
+handles, a file path, `ignore`; other streams are bridged through a pipe the parent copies from) and imports the
+program with `import()` (fresh every run). So `process` (stdin/stdout/stderr, argv, cwd, env, exitCode, pid) always
+means the calling program, and a child's `chdir` does not move its shell. The parent sees its children through the
+machine's statuses (`cc:child` event, `reap`, blocking `waitChild(pipes?)`). Processes talk through kernel messages
+(`send(pid, value)`, `receive`, `tryReceive`, `cc:message`). A job's children in its own session get SIGTERM when it
+ends and SIGKILL 2 s later if still running (`Kernel.killOverdue`); other orphans are left alone. A broken pipe
+sends its writer SIGPIPE.
+
+## `child_process`
+
+`spawn` / `spawnSync` / `exec` / `execSync` (`stdio`: `'pipe'` = native pipes, `'inherit'`,
+`'ignore'`, an array per stream, or a TTY; `detached`, `env`, `input`) and `run(program, args, { tty?, cwd? })`
+(waits with the caller's streams, returns the exit code). A job's streams are a TTY's, a native pipe's or a file's
+(`internal/stream`; `isTTY` false for pipes and files), plus an optional controlling TTY.
+
+## Signals and the process table
+
+`system.processes()` / `process(pid)` (`ProcessInfo`: pid, ppid, pgid, sid,
+argv, cwd, tty, startTime, state `'running' | 'stopped'`, service) and `system.Signal` (`SIGHUP` 1, `SIGINT` 2,
+`SIGQUIT` 3, `SIGKILL` 9, `SIGUSR1` 10, `SIGUSR2` 12, `SIGTERM` 15, `SIGCONT` 18, `SIGSTOP` 19, `SIGTSTP` 20) for
+`process.kill(pid | -pgid, signal)` / `child.kill(signal)`. Signals have Node's default actions (end with
+128 + number, no `'exit'` listeners after SIGKILL; stop: the process is parked; continue) unless the program
+listens (`process.on('SIGTERM', …)`; not SIGKILL / SIGSTOP). Every TTY has a foreground process group: only it gets
+the TTY's input, Ctrl+C in cooked mode sends it SIGINT, Ctrl+Z SIGTSTP (in raw mode Ctrl+C is the key `\x03`).
+Interactive bash runs each command as a job in a new group in the foreground; non-interactive bash uses
+`spawnSync`. There is deliberately **no** public `pullEvent` / `queueEvent`.
+
+## Services (#68)
+
+Jobs of the service manager, which runs in the root process and answers
+`{ service: { id, op, name } }` messages (async logic); own session, no TTY, stdout/stderr appended to
+`/var/log/<name>.log`; units in `/rom/services` / `/etc/services`; `service` module, `systemctl`. The OS
+(`rom/os/index.ts`) runs a shell on every shown console that no program uses (`console_show` / `tty_released`;
+`chvt`).
+
+## Event bus
+
+`system.on/once/off(event, listener)` (return the module), `system.emit`, `system.listenerCount`
+over `internal/events`; `'processStart'` / `'processEnd'` are friendlier names of `process_start` / `process_end`.
+Native events (`@Event` records → `EventMap`) are queued with `queueEvent(record)` from any thread and reach
+listeners on a later tick. `system.emit(name, ...args)` delivers *script-defined* events synchronously to the
+caller's listeners (Node semantics, returns "had listeners"); native names are rejected (`ERR_RESERVED_EVENT`),
+custom ones are typed by augmenting `CustomEventMap`. `@Event` holders outside core must be registered with
+`Events.register` (e.g. `PeripheralEvents` in `ModRegistry.register`), or scripts could emit them.
+
+## Blocking calls look synchronous
+
+A Java method returns a `MethodResult` with a destination (`TIMER` / `IO` /
+`YIELD`); the calling process parks on its own thread (`HostProcess.park`) until the machine routes the event
+that completes it. A blocked process runs nothing else meanwhile; other processes keep running. Main-thread work:
+`@ScriptFunction(mainThread = true)` or `TaskCallback`; externally-completed work (the turtle command queue) uses
+`TaskCompletion.await(taskId)` and the standard `task_complete` event. A failed blocking call (`task_complete` with
+`ok = false`) throws a normal, catchable `Error`; its `ScriptError`'s code and fields (e.g. fs `code`, `path`) are
+copied onto it (`NativeError`).
+
+## Async (#35)
+
+Blocking stays the default. Every native module `x` also exists as `require('x/promises')` with the
+same functions returning real `Promise`s (`JsBridge`); objects returned through it get promise methods too. `async` / `await`, async
+generators and `for await` are native; `require('async')` keeps `run(function* () {…})` (yield = await).
+Unhandled rejections fail the process, as in Node ≥ 15 (bash prints it like any program error).
+
+## Job lifetime (#46)
+
+A process ends when its loop has no *ref'd* work left — pending blocking or `/promises`
+operations, queued immediates/microtasks, ref'd timers, ref'd keep-alive handles (`internal/loop.handle(onOwnerDead?)`
+/ `handleRef` / `handleClose`; tty holds one per `process.stdin` listener while stdin flows). `onOwnerDead` runs
+once in the dying process when it ends before the handle was closed (not after SIGKILL): `fetch` / `WebSocket` use
+it to abort the request of a program that was ended. Plain pending promises and `system.on` listeners don't count.
+If `main()` returned a thenable, its rejection is the program's error (exit code 1). `process.exit()` ends the
+program at once. Daemons that outlive their program are not supported; use services.
+
+## Timers (#45)
+
+`setTimeout` & co. are ROM TypeScript (`timers`, `timers/promises`) over `internal/loop`. Delays
+are rounded up to whole ticks (≥ 1 tick, so `setTimeout(cb, 0)` waits for the next tick); timers due in the same
+tick run in due-time/creation order (`MachineTimers`). Callbacks run in the creating process; they return a
+Node-like `Timeout` (`ref`/`unref`/`hasRef`/`refresh`/`close`, `Number(t)` = id).
+
+## Return values
+
+One value per call. `void` / `MethodResult.of()` is `undefined`, a `null` return (`@Nullable`,
+typed `T | null`) is `null`, an `Optional` return (`T | undefined`) is its value or `undefined`. Actions in the
+world return `Outcome<T>` (D9, 19.3c): `Outcome.done(v)` / `Outcome.nothing(v, reason)` both render as the value,
+typed `T` ("nothing to do" is `false`, `0` or `null`, never an error); a failure in the world is thrown as
+`ScriptError.state(code, message)` (`ERR_TURTLE_*`, `TurtleErrorCodes`). Turtle commands say which with
+`TurtleCommandResult.success(…)` / `nothing(value, reason)` / `failure(code, message)`; the brain completes the
+task with the outcome, or with the `ScriptError` that `TaskCompletion` throws. Structured data should be Java **records** (converted by reflection in
+`JsValues`, field names = component names).
+
+## Values and errors (19.3a)
+
+Arguments reach Java as plain values: a JS object is an unmodifiable `Map<String,
+Object>`, an array an unmodifiable 0-based `List<Object>` (holes `null`; `IArguments.getList` / `optList`, a `List`
+parameter), binary data a read-only `ByteBuffer`. A `ScriptValue` parameter (`IArguments.getValue`, typed
+`unknown`) gets the immutable value model, used where a value is kept or crosses processes (modem payloads,
+`system.emit`, kernel messages, `kernel.start` data). `ScriptValue.from(Object)` converts Java (records, maps,
+collections, arrays, `Optional`, other objects as `Handle`s) within `ScriptValue.Limits` (depth, count; `LIMIT`)
+and refuses cycles. `ScriptValues.getType` names neutral types (`nothing`, `number`, `list`, `map`, `bytes`, …).
+Errors are a `ScriptError` (kind, code, message, fields) carried by `ScriptException`; the JS binding picks the
+class: `ARGUMENT_TYPE` / `ARGUMENT_VALUE` → `TypeError`, `ARGUMENT_RANGE` / `LIMIT` → `RangeError`, code
+`ERR_DATA_CLONE` → `DataCloneError` (code 25), else `Error`, with `code` and the fields as properties.
+`ScriptValues.badArgument` / `badItem` / `badField` are `ARGUMENT_TYPE`. Method names are canonical (the Java name or
+`@ScriptFunction(value)`); `@ScriptFunction(names = @ScriptName(language = "js", value = {…}))` replaces them in
+one language (`NamedMethod.namesIn`, the tsdoclet uses the `js` names).
+
+## Declared signatures (19.3b/c, #82)
+
+A `@ScriptFunction`'s Java parameters are its signature, so it does not
+take `IArguments` (only `PeripheralAPI.call`, which forwards a device method's arguments, and the dynamic dispatch
+interfaces do); the generator (`core/asm`: `Generator`, `Signature`, `UnionParam`) checks the arguments and
+raises `ArgumentError`s (kind `ARGUMENT_TYPE` / `_VALUE` / `_RANGE` with the fields `argument`, `name`, `path`,
+`expected`, `actual`, `reason`, `min` / `max` / `integer`; parameter names come from `-parameters`, else `#n`).
+- Several Java methods with one script name are overloads, tried most specific first; two that take the same
+  arguments, or overlap without one being narrower, are refused when the class is generated (logged, the name is
+  left out).
+- `Optional<T>` is optional (absent, `undefined` and `null` are empty); `@Skippable Optional<T>` may also be left
+  out in the middle: the next argument then fills the next parameter when its type fits that and not this one.
+- A union is a sealed interface of records: a `@Wraps` record is made from a bare value of its one component's
+  type, any other record (an options record, `@ScriptOptions`) from an object; the argument's type picks the
+  variant (`string | options`). Record components may be unions too (`core.util.ScriptUnion`).
+- Varargs are the rest of the arguments; `ScriptCallback<T>` takes a JS function that native code calls once,
+  later, from any thread (`call(value)` / `close()`; the process stays alive until then).
+- Constraints on parameters and record components: `@Range(min, max)` (a finite number; bare `@Range` replaces `checkFinite`), `@IntegerValued`, `@OneOf(values,
+  ignoreCase)`, `@NonEmpty`, `@MaxLength` (`api.scripting.constraint`, checked by `core.util.Constraints`).
+- The JS binding words argument errors as Node's (`JsArgumentErrors`: `ERR_INVALID_ARG_TYPE`,
+  `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, "Received …" from the JS value); an error without a parameter name
+  (hand-parsed `IArguments`) keeps its text, with the function's name added (`bad argument #1 to 'fn' (…)`). A
+  device method's errors through `peripheral.call` are `ArgumentError.forwarded` (`function`, `offset`): they name
+  the method and describe its own arguments; a promise operation's errors are worded from its call.
+
+## Binary data (#66)
+
+`Uint8Array`, no Node `Buffer`. `byte[]` and `ByteBuffer` become a fresh `Uint8Array`; any
+`ArrayBuffer`, typed array or `DataView` from JS becomes a read-only `ByteBuffer` copy (also inside objects, e.g.
+modem payloads). `IArguments.getBytes` / `optBytes` / `getBytesCoerced` (and `ByteBuffer` parameters) also accept
+a string (Latin-1). Text stays `String`: decode/encode explicitly where bytes are text.
+
+## `fs`
+
+Follows Node.js semantics and signatures (options objects, `withFileTypes`, `recursive`, Node error codes;
+`readFile` without an encoding returns a `Uint8Array`); CC-specific calls (`getDrive`, `getFreeSpace`, …) are
+extensions. `FSAPI` defines every operation once, blocking, under Node's name without `Sync` (`internal/fs.readFile`,
+`internal/fs/promises.readFile`); the ROM's `fs` exports it as `readFileSync` and builds the callback `readFile` on
+the promise form (types: `FsSyncForms` / `FsCallbackForms` in `types/fs.d.ts`).
+
+## Stdio (#34)
+
+Is ROM TypeScript in `/rom/lib`: `process`, `console`, `util`, `readline` (+`/promises`), `tty`,
+`term`. `process` follows Node's API strictly; everything beyond it (cursor, colour indices, palette, blit,
+`readKey` / `readInput`) is on `Term`. `tty` has Node's `ReadStream` / `WriteStream` over native TTYs plus the
+`TTY` class. While a `ReadStream` flows, the TTY pushes what can be read as `pipe_data` events; input typed while
+stdin is paused stays in the TTY. Keys: browser-like `'keydown'` / `'keyup'` (`TtyKeyInput`; compare `code`
+against the `Key` constants); no Node `'keypress'`. In raw mode on a device TTY the stream asks for the kitty
+protocol, while `'data'` / `readSync` still get legacy bytes. `readline.Interface#question` without a callback
+blocks; `readline/promises` returns a promise.
+
+## TTYs (#50)
+
+Are native (`core/tty`): a pair of pipes plus a line discipline (cooked: echo, editing, Ctrl+U/D/C;
+raw: passed through), created virtually (`internal/pty`) or owned by a device (a computer's `Screen` with virtual
+consoles, Alt+1…9; monitors through `monitor.getTty()`). A `TerminalEmulator` renders the output (VT-style, ANSI
+colours 0–15 = the 16 CC colours, OSC 4 palette per console, the blit sequence, the alternate screen, scrollback),
+an `InputEncoder` encodes keys, pastes and the mouse (legacy VT bytes, or the kitty protocol in raw mode; mouse in
+cells or, with mode 1016, in pixels). Keys, characters, pastes and the mouse reach the screen through
+`EventComputerInput` and are **not** queued as events. A TTY that changes size queues `tty_resize(tty)` →
+`'resize'`. There is no native `term`: the ROM's `Term` draws by writing ANSI, and `tty.CSI` (`internal/csi`)
+holds the escape sequences (no raw `'\x1b[…'` in ROM code). The table above lists the classes.
+
+## Devices (#61, #89)
+
+Every peripheral has an id like computers and disks (`monitor_3`) plus a UUID, the same on
+every computer and stored with the device (`DeviceIds`). `PeripheralAPI` keeps **one registry** for devices on the
+sides and devices a peripheral attaches (`IComputerAccess.attachDevice`; wired modems attach their network's). The
+ROM's `peripheral` takes an id, a `/dev` path, a UUID or a side; the OS names devices in `/dev` per type
+(`/dev/monitor0`, `/dev/by-uuid/<uuid>`) and emits `device_attach` / `device_detach`.
+
+## Networking (M5, #70)
+
+`dgram` sockets send datagrams `{ dgram: 1, src, dst, sport, dport, id, ttl, data }` as
+modem messages on one channel (`internal/net` `CHANNEL`) through the computer's side modems; the address is the
+computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answers echo (port 7) and hostname
+queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
+Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–12.
+
+## Turtle command queue
+
+(`TurtleBrain`): one FIFO queue per turtle for all processes (at most 16 commands). Each
+entry carries the pid that queued it; a `Kernel.ProcessWatcher` drops the entries of a process that ended before
+they started, and all entries when the kernel closes. A command that started finishes.
+
+## Sandbox
+
+Every process is a GraalJS context without host access (`TruffleEngine`: `SandboxPolicy.TRUSTED` plus
+own hardening; `JsContexts` adds the `js.*` options); the allowed globals are pinned by `GraalJSSandboxTest`. Rights are checked in Java for the calling
+process, not by hiding modules.

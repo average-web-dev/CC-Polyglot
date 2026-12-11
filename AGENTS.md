@@ -37,7 +37,7 @@ engine choice, `MachineEngines`, waits in `core.computer` for 19.6). `Architectu
 | [doc/history/JS_MIGRATION_HISTORY.md](doc/history/JS_MIGRATION_HISTORY.md) | The full checklists of Phases 1–18 (Rhino era and the move to GraalJS) |
 | [JS_API_REDESIGN.md](JS_API_REDESIGN.md) | JS API surface per module (`fs`, `system`, `os`, `turtle`, …) |
 | [JS_ROM_FEATURES.md](JS_ROM_FEATURES.md) | Feature spec for every ROM library and program |
-| [projects/ARCHITECTURE.md](projects/ARCHITECTURE.md) | Upstream module layout (core / common / forge / fabric) |
+| [projects/docs/src/dev/architecture.md](projects/docs/src/dev/architecture.md) | Project layout (core / common / forge / fabric), runtime layers, loaders |
 | [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md) | Last reviewed upstream CC: Tweaked commit, what was ported / skipped, how to review the next range |
 | `projects/docs/src/guide/performance.md`, `fast-programs.md` | Running GraalJS fast (servers); writing fast programs |
 
