@@ -11,44 +11,38 @@ SPDX-License-Identifier: MPL-2.0
 
 # audio/dfpwm
 
-<!-- seed -->
+The DFPWM codec of the speakers: one bit per sample, 48,000 samples per second, in signed 8-bit samples (-128 to 127).
+Encoders and decoders keep their state between calls, so a long sound can be handled in parts; the result is the same,
+bit for bit, as what the speakers play.
 
 ## SAMPLE_RATE {#SAMPLE_RATE}
 
-<!-- seed -->
-Samples per second: 48000.
+The samples per second: 48,000.
 
 ## Encoder {#Encoder}
 
-<!-- seed -->
-
+An encoder for one stream of samples, keeping its state between calls.
 
 ## Encoder.encode {#Encoder.encode}
 
-<!-- seed -->
-Encode the next samples of the stream; samples that do not fill a byte (8 samples) wait for the next call.
+Encodes the next samples of the stream: 8 samples make a byte, samples left over wait for the next call.
 
 ## Encoder.flush {#Encoder.flush}
 
-<!-- seed -->
-End the stream: left-over samples are padded with silence into a last byte (empty if there are none).
+Ends the stream: the samples left over are padded with silence into a last byte (nothing when there are none).
 
 ## Decoder {#Decoder}
 
-<!-- seed -->
-
+A decoder for one stream of bytes, keeping its state between calls.
 
 ## Decoder.decode {#Decoder.decode}
 
-<!-- seed -->
-Decode the next bytes of the stream: 8 samples per byte.
+Decodes the next bytes of the stream: 8 samples per byte.
 
 ## encode {#encode}
 
-<!-- seed -->
-A whole sound at once; a final group of fewer than 8 samples is padded with silence.
+Encodes a whole sound at once; a last group of fewer than 8 samples is padded with silence.
 
 ## decode {#decode}
 
-<!-- seed -->
-
+Decodes a whole sound at once.
