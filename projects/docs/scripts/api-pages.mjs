@@ -7,13 +7,25 @@
 // A page is a module (`api/<module>.md`, front matter `module`, `group`) or a large class of one
 // (`api/<module>/<Class>.md`, front matter `module`, `class`). Every member is a `##` heading whose anchor is its
 // neutral id: `## readFile {#readFile}`, `## setCursorPos {#Term.setCursorPos}`. The text below it, up to the next
-// `#` or `##` heading, is the member's language-neutral description.
+// `#` or `##` heading, is the member's language-neutral description. A data shape's section (`## FsStats {#FsStats}`)
+// lists its fields, one list item per field that starts with the field's name in code font:
+// "- `size` (number): the size of the file in bytes."
 
 /** Marks text that the seed copied from the language-specific documentation and that still has to be rewritten. */
 export const SEED_MARKER = '<!-- seed -->';
 
 /** The fragment section of a language that belongs to the page's introduction, not to a member. */
 export const INTRO_ID = '_intro';
+
+/**
+ * The data shapes described on a page of the general reference instead of a module page: shape → page under
+ * /reference. They have no section of their own.
+ */
+export const REFERENCE_SHAPES = {
+    ItemBasicDetail: 'item-details', ItemDetail: 'item-details',
+    BlockDetail: 'block-details', BlockInfo: 'block-details',
+    EntityDetail: 'entity-details',
+};
 
 /** A class with at least this many members of its own gets a page of its own. */
 export const CLASS_PAGE_MEMBERS = 12;
@@ -31,7 +43,7 @@ export const GROUPS = {
     screen: 'Terminal and graphics', canvas: 'Terminal and graphics', image: 'Terminal and graphics',
     color: 'Terminal and graphics', geometry: 'Terminal and graphics',
     peripheral: 'Devices', redstone: 'Devices', rs: 'Devices', turtle: 'Devices', pocket: 'Devices',
-    commands: 'Devices', audio: 'Devices', 'audio/dfpwm': 'Devices',
+    commands: 'Devices', snbt: 'Devices', audio: 'Devices', 'audio/dfpwm': 'Devices',
     dgram: 'Network', dns: 'Network', rednet: 'Network', gps: 'Network',
 };
 
@@ -106,6 +118,26 @@ export function memberSections(text) {
     return sections.filter((section) => section.id !== undefined);
 }
 
+/** The fields a shape's section lists: the names in code font that start its list items. */
+export function listedFields(text, section) {
+    const lines = text.split('\n');
+    const fields = [];
+    let fence = null;
+    for (let i = section.line; i < lines.length; i++) {
+        const line = lines[i];
+        if (fence === null && /^#{1,2} /.test(line)) break;
+        const open = /^\s*(`{3,}|~{3,})/.exec(line);
+        if (open !== null) {
+            if (fence === null) fence = open[1];
+            else if (line.trim().startsWith(fence)) fence = null;
+            continue;
+        }
+        const item = fence === null ? /^[-*] `([^`]+)`/.exec(line) : null;
+        if (item !== null) fields.push({ name: item[1], line: i + 1 });
+    }
+    return fields;
+}
+
 /** The class a member belongs to (`Term` for `Term.setCursorPos`), if it is a class member. */
 export function classOf(id) {
     const dot = id.indexOf('.');
@@ -120,7 +152,8 @@ function ownMembers(members, cls) {
 
 /** The page (relative to src/api) a member of a module is described on, and its class if that is a page of its own. */
 export function pageOf(module, id, members) {
-    const cls = classOf(id) ?? (members[id]?.forms[0]?.kind === 'class' ? id : undefined);
+    const kind = members[id]?.forms[0]?.kind;
+    const cls = classOf(id) ?? (kind === 'class' || kind === 'object' ? id : undefined);
     if (cls !== undefined && ownMembers(members, cls) >= CLASS_PAGE_MEMBERS) {
         return { file: `${module.replace(':', '-')}/${cls}.md`, class: cls };
     }

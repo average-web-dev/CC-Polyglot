@@ -1,6 +1,6 @@
 /** The `internal/redstone/promises` module: `internal/redstone` with every function returning a promise instead of blocking. */
 interface RedstoneAPIPromises {
-    /** Returns a table containing the six sides of the computer. */
+    /** Returns a list containing the six sides of the computer. */
     getSides(): Promise<ComputerSide[]>;
     /** Turn the redstone signal of a specific side on or off. */
     setOutput(side: ComputerSide, on: boolean): Promise<void>;

@@ -4,14 +4,23 @@
 
 package dev.averagewebdev.ccpolyglot.lang.test;
 
+import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptError;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptValues;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Absent;
+import dev.averagewebdev.ccpolyglot.api.scripting.value.Handle;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.PipeHandle;
 import dev.averagewebdev.ccpolyglot.core.apis.tty.TtyHandle;
+import dev.averagewebdev.ccpolyglot.core.host.NativeError;
 import dev.averagewebdev.ccpolyglot.core.kernel.Kernel;
 import dev.averagewebdev.ccpolyglot.core.kernel.Message;
 import dev.averagewebdev.ccpolyglot.core.kernel.ProcessRuntime;
 import dev.averagewebdev.ccpolyglot.core.kernel.Signal;
+import dev.averagewebdev.ccpolyglot.core.machine.MachineEnvironment;
 import dev.averagewebdev.ccpolyglot.core.machine.StartRequest;
+import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
+import dev.averagewebdev.ccpolyglot.core.methods.ValueArguments;
 import dev.averagewebdev.ccpolyglot.core.machine.Stdio;
 import dev.averagewebdev.ccpolyglot.core.tty.Pipe;
 import org.jspecify.annotations.Nullable;
@@ -45,6 +54,26 @@ public final class TestProcess implements ProcessRuntime {
         }
     }
 
+    /** A native call failed: its neutral error, as the test language's error (its binding's only error mapping). */
+    public static final class Failure extends RuntimeException {
+        private final ScriptError error;
+
+        Failure(ScriptError error) {
+            super(error.message(), null, false, false);
+            this.error = error;
+        }
+
+        public ScriptError error() {
+            return error;
+        }
+
+        /** How the test language shows an error: its kind and message, never a Java class. */
+        @Override
+        public String toString() {
+            return error.kind() + ": " + error.message();
+        }
+    }
+
     /** Thrown into the program by the watchdog's soft step. */
     public static final class Interrupted extends RuntimeException {
         Interrupted() {
@@ -52,6 +81,7 @@ public final class TestProcess implements ProcessRuntime {
         }
     }
 
+    private final MachineEnvironment environment;
     private final Kernel kernel;
     private final StartRequest request;
     private final TestPrograms.Program program;
@@ -72,8 +102,9 @@ public final class TestProcess implements ProcessRuntime {
     // Confined to the process's thread.
     private boolean holdsPermit;
 
-    TestProcess(Kernel kernel, StartRequest request, TestPrograms.Program program) {
-        this.kernel = kernel;
+    TestProcess(MachineEnvironment environment, StartRequest request, TestPrograms.Program program) {
+        this.environment = environment;
+        kernel = environment.kernel();
         this.request = request;
         this.program = program;
         thread = Thread.ofVirtual().name("cc-test-" + request.pid()).unstarted(this::run);
@@ -99,7 +130,8 @@ public final class TestProcess implements ProcessRuntime {
             error(e.getMessage() + "\n");
             code = 1;
         } catch (Exception e) {
-            error(request.program() + ": " + e + "\n");
+            // The message only: the exception's class is the host's.
+            error(request.program() + ": " + (e.getMessage() == null ? "error" : e.getMessage()) + "\n");
             code = 1;
         } finally {
             release();
@@ -125,6 +157,69 @@ public final class TestProcess implements ProcessRuntime {
     public List<String> args() {
         var argv = request.argv();
         return argv.size() <= 2 ? List.of() : argv.subList(2, argv.size());
+    }
+
+    public String cwd() {
+        return request.cwd();
+    }
+
+    public Map<String, String> environment() {
+        return request.environment();
+    }
+
+    /** Do nothing, but let what the kernel decided reach the program (a busy loop's call). */
+    public void poll() {
+        checkpoint();
+    }
+
+    /**
+     * Call {@code method} of the native module {@code api} (the binding: arguments and the result are neutral values).
+     *
+     * @throws Failure If the call fails.
+     */
+    public ScriptValue call(String api, String method, ScriptValue... args) {
+        IComputerAPI found = null;
+        for (var candidate : environment.apis()) {
+            if (List.of(candidate.getNames()).contains(api)) found = candidate;
+        }
+        if (found == null) throw new Failure(ScriptError.of(ScriptError.Kind.NOT_FOUND, "MODULE_NOT_FOUND", "No module " + api));
+        return call((Object) found, api + "." + method, method, args);
+    }
+
+    /** Call {@code method} of the native object behind {@code handle}. */
+    public ScriptValue call(Handle handle, String method, ScriptValue... args) {
+        return call(handle.target(), method, method, args);
+    }
+
+    private ScriptValue call(Object object, String name, String method, ScriptValue[] args) {
+        checkpoint();
+        var found = new Object[2];
+        environment.apiMethods().forEachMethod(object, (target, methodName, apiMethod, info) -> {
+            if (methodName.equals(method)) {
+                found[0] = target;
+                found[1] = apiMethod;
+            }
+        });
+        if (found[1] == null) throw new Failure(ScriptError.of(ScriptError.Kind.NOT_FOUND, "No method " + name));
+        var types = new String[args.length];
+        for (var i = 0; i < args.length; i++) types[i] = ScriptValues.getType(args[i].toJava());
+        try {
+            var apiMethod = (ApiMethod) found[1];
+            var arguments = new ValueArguments(args, types, null);
+            var result = kernel.callAs(request.pid(), () -> apiMethod.apply(found[0], environment.context(), arguments));
+            if (result.getDestination() != null) {
+                // A blocking call waits for an event, and events reach only the shared host's processes (F5 of 19.5).
+                throw ScriptError.of(ScriptError.Kind.UNSUPPORTED, "Blocking native calls need the shared host").exception();
+            }
+            var values = result.getResult();
+            return values == null || values.length == 0 ? Absent.INSTANCE : ScriptValue.from(values[0]);
+        } catch (Throwable e) {
+            var error = NativeError.of(e, "native method " + name);
+            if (error == null) throw NativeError.sneaky(e);
+            throw new Failure(error);
+        } finally {
+            checkpoint();
+        }
     }
 
     /** Wait for input: what can be read, or {@code null} at its end. */

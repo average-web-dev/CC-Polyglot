@@ -39,6 +39,49 @@ t.stdout.write(new Uint8Array([104, 0xe9, 0x21]));
 t.stdout.write(new Uint8Array([0, 0x41, 0x42, 0]).subarray(1, 3));
 eq(t.readOutput(), 'h\u00e9!AB');
 throws(() => t.stdout.write(42 as unknown as string), 'ERR_INVALID_ARG_TYPE');
+
+// cork / uncork (Node's): corked writes are kept, nested corks need as many uncorks, and the kept writes go out as one
+// native write (text joined, bytes on their own); their callbacks run once they are sent.
+{
+    let native = t.handle.getStdout();
+    let sent: string[] = [];
+    let counting = { write(data: string) { sent.push(typeof data === 'string' ? data : 'bytes'); return native.write(data); } } as unknown as PipeHandle;
+    let corkable = new WriteStream(t.handle, counting, 1);
+    let called: string[] = [];
+    corkable.cork();
+    corkable.cork();
+    eq(corkable.writableCorked, 2);
+    corkable.write('a', () => called.push('a'));
+    corkable.write('b');
+    corkable.write(new Uint8Array([0x63]));
+    corkable.write('d');
+    corkable.uncork();
+    eq(sent.length, 0, 'still corked once');
+    corkable.uncork();
+    eq(corkable.writableCorked, 0);
+    eq(sent.join('|'), 'ab|bytes|d', 'text joined, bytes on their own');
+    eq(t.readOutput(), 'abcd');
+    eq(called.length, 0, 'the callback runs later');
+    await Promise.resolve();
+    eq(called.join(), 'a', 'then the callback');
+    corkable.uncork();
+    eq(corkable.writableCorked, 0, 'an extra uncork does nothing');
+    corkable.write('e');
+    eq(sent.length, 4, 'not corked: written at once');
+    t.readOutput();
+}
+// A pipe's write stream corks the same way, and end() sends what is kept.
+{
+    let { readable, writable } = (require('/rom/lib/internal/stream') as any).createPipe();
+    let chunks: string[] = [];
+    readable.on('data', (chunk: string) => chunks.push(chunk));
+    writable.cork();
+    writable.write('x');
+    writable.write('y');
+    writable.end();
+    await new Promise<void>((resolve) => readable.on('end', resolve));
+    eq(chunks.join('|'), 'xy', 'one write when the pipe ends');
+}
 // 'resize' fires (on a later tick) when the TTY changes its size, and only on the streams of that TTY.
 const other = new TTY(5, 2);
 let otherResized = 0;

@@ -11,80 +11,79 @@ SPDX-License-Identifier: MPL-2.0
 
 # path
 
-<!-- seed -->
-Node's POSIX `path` module: `import path from 'path'`.
-
-- `join(...parts)`, `resolve(...parts)` (against the working directory), `normalize(p)`, `relative(from, to)`.
-- `dirname(p)`, `basename(p, ext?)`, `extname(p)`, `isAbsolute(p)`.
-- `parse(p)` / `format(parts)`: `{ root, dir, base, name, ext }`.
-- `sep` is `/`, `delimiter` is `:`.
+Working with paths as text: joining, resolving, splitting and comparing them, without touching the file system. A
+computer's paths are POSIX paths (`/` between the segments, an absolute path starts with `/`); the module follows
+Node.js's POSIX `path`.
 
 ## sep {#sep}
 
-<!-- seed -->
-The segment separator, `/`.
+The separator between the segments of a path: `/`.
 
 ## delimiter {#delimiter}
 
-<!-- seed -->
-The separator of PATH-like lists, `:`.
+The separator between the paths of a list such as `PATH`: `:`.
 
 ## posix {#posix}
 
-<!-- seed -->
-This module (CC paths are POSIX paths).
+The module itself: its POSIX functions are the only ones a computer needs.
 
 ## normalize {#normalize}
 
-<!-- seed -->
-Resolve `.` and `..` and repeated separators.
+A path in its shortest form: `.` segments removed, `..` segments applied, repeated separators made one. A trailing
+separator is kept; an empty path becomes `.`.
 
 ## isAbsolute {#isAbsolute}
 
-<!-- seed -->
-
+Whether a path is absolute, that is, starts with `/`.
 
 ## join {#join}
 
-<!-- seed -->
-Join the segments with `/` and normalize the result.
+Joins the given segments with `/` and normalizes the result. Empty segments are skipped; nothing left gives `.`.
 
 ## resolve {#resolve}
 
-<!-- seed -->
-An absolute path: the segments from right to left until one is absolute, else against `process.cwd()`.
+An absolute path from the given segments, read from right to left until one is absolute; if none is, the program's
+working directory comes first. The result is normalized and has no trailing separator.
 
 ## relative {#relative}
 
-<!-- seed -->
-The relative path from `from` to `to`.
+The path that leads from one path to another (both resolved first): `..` for each segment to leave, then the
+segments to enter. Empty when they are the same.
 
 ## dirname {#dirname}
 
-<!-- seed -->
-The parent directory.
+The directory part of a path: everything before its last segment (`/` for a segment at the root, `.` for a path
+without a directory).
 
 ## basename {#basename}
 
-<!-- seed -->
-The last segment, without `suffix` if it ends with it.
+The last segment of a path, without a trailing separator. Given a suffix the segment ends with, without that suffix.
 
 ## extname {#extname}
 
-<!-- seed -->
-The extension of the last segment, from its last `.` (`''` if none, or for dot files).
+The extension of a path's last segment: from its last `.` to its end. Empty when there is none, and for a name that
+only starts with a dot (`.profile`).
 
 ## parse {#parse}
 
-<!-- seed -->
-
+Splits a path into its parts: the root (`/` or nothing), the directory, the base (the last segment), its name and
+its extension.
 
 ## format {#format}
 
-<!-- seed -->
-
+Builds a path from the parts `parse` gives: the directory (or the root) and the base (or the name and the
+extension).
 
 ## toNamespacedPath {#toNamespacedPath}
 
-<!-- seed -->
+The path unchanged: namespaced paths exist only on Windows.
 
+## PathParts {#PathParts}
+
+The parts of a path, as `parse` gives them and `format` takes them.
+
+- `root` (string): `/` for an absolute path, empty otherwise.
+- `dir` (string): the directory the last segment is in.
+- `base` (string): the last segment: `name` and `ext` together.
+- `ext` (string): the extension of the last segment, with its dot; empty when there is none.
+- `name` (string): the last segment without its extension.

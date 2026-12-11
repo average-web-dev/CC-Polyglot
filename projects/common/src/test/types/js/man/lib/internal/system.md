@@ -11,8 +11,8 @@ Generated from the declarations of the native module `internal/system`.
 - `getHost(): string`: Describes the environment the computer runs in: the mod and Minecraft version (e.g.
 - `getComputerID(): number`: Returns the ID of the computer.
 - `computerID(): number`: Returns the ID of the computer.
-- `getComputerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
-- `computerLabel(): string | null`: Returns the label of the computer, or nil if none is set.
+- `getComputerLabel(): string | null`: Returns the label of the computer, or null if none is set.
+- `computerLabel(): string | null`: Returns the label of the computer, or null if none is set.
 - `setComputerLabel(label?: string): void`: Set the label of this computer.
 - `clock(): number`: Returns the number of seconds that the computer has been running.
 - `time(locale?: string): number`: Returns the current time depending on the string passed in.

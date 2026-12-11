@@ -277,10 +277,38 @@ public final class Kernel {
         this.caller = caller;
     }
 
-    /** The process whose code is running now ({@link #ROOT} when the machine does not say). */
+    /**
+     * The process whose code is running now: the one a {@link #callAs} on this thread names, else the machine's answer
+     * ({@link #ROOT} when it does not say).
+     */
     public int caller() {
-        return caller.getAsInt();
+        var pid = calling.get();
+        return pid != null ? pid : caller.getAsInt();
     }
+
+    /**
+     * Run {@code action} (a native call) on this thread on behalf of {@code pid}: {@link #caller()} answers {@code pid}
+     * meanwhile. A runtime whose processes do not run on the computer's machine must make every native call of a
+     * process through this, or the call would be checked with the rights the machine assumes for unknown threads.
+     */
+    public <T, E extends Exception> T callAs(int pid, CheckedSupplier<T, E> action) throws E {
+        var previous = calling.get();
+        calling.set(pid);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) calling.remove(); else calling.set(previous);
+        }
+    }
+
+    /** What {@link #callAs} runs. */
+    @FunctionalInterface
+    public interface CheckedSupplier<T, E extends Exception> {
+        T get() throws E;
+    }
+
+    // Per kernel: a call on behalf of a process of one computer says nothing about another.
+    private final ThreadLocal<Integer> calling = new ThreadLocal<>();
 
     /**
      * Whether {@code caller} may change the process {@code pid} (start, attach, end it, set its fields): it is the

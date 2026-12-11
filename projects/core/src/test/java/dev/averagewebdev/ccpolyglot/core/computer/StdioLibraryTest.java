@@ -115,6 +115,12 @@ class StdioLibraryTest {
         run("color.js");
     }
 
+    /** The snbt module: Minecraft's stringified NBT (#87). */
+    @Test
+    void snbt() {
+        run("snbt.js");
+    }
+
     /** The process table, signals, ps and kill (#60). */
     @Test
     void processes() {
@@ -252,16 +258,22 @@ class StdioLibraryTest {
         run("repl.js");
     }
 
-    /** stripmine against a simulated world: pattern, veins, junk, fluids, unloading, resuming after restarts. */
     /** The storage module (#95): atomic values, a restart between write and rename, journals, locks. */
     @Test
     void storage() {
         run("storage.js");
     }
 
+    /** stripmine against a simulated world: pattern, veins, junk, fluids, unloading, resuming after restarts. */
     @Test
     void stripmine() {
-        run("stripmine.js");
+        run("stripmine.js", "stripmine-world.js");
+    }
+
+    /** stripmine with shulker boxes: on a free side, several, swapped with the pickaxe; resuming in a swap. */
+    @Test
+    void stripmine_boxes() {
+        run("stripmine_boxes.js", "stripmine-world.js");
     }
 
     /** The canvas module (#90) and the framebuffer of a TTY (#91). */

@@ -11,31 +11,34 @@ SPDX-License-Identifier: MPL-2.0
 
 # pocket
 
-<!-- seed -->
-A pocket computer's upgrade (only on pocket computers): `import pocket from 'pocket'`. `equipBack()` puts the first
-other upgrade from the player's inventory on and returns `true`, `unequipBack()` takes it off and returns `false` if
-there was none. Both throw an error with code `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer;
-`equipBack()` throws `ERR_POCKET_UPGRADE` when the player carries no upgrade it can use.
+A pocket computer's back upgrade and which way it faces; the module exists only on pocket computers.
 
-`getFacing()` tells which way the pocket computer faces, the way its holder looks: `{ x, y, z }` is the nearest of
-north, south, east and west as a vector (as `turtle.getFacing()`), `yaw` and `pitch` the exact angles in degrees as
-the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is up). It needs a compass or a
-wireless modem on the back and throws an error with code `ERR_NO_COMPASS` otherwise.
-
-With a compass (or recovery compass) on the back, `peripheral.find('compass')[0].getTarget()` gives the direction its
-needle points (see `man peripheral`).
+Equipping and unequipping fail with `ERR_POCKET_NO_PLAYER` when no player holds the pocket computer. Which way it faces
+is the way its holder looks: the nearest of north, south, east and west as a vector (as a turtle has it), and the exact
+yaw and pitch in degrees as the debug screen shows them (yaw 0 is south, 90 west, -90 east, -180 north; pitch -90 is
+up). That needs a compass or a wireless modem on the back (`ERR_NO_COMPASS` otherwise). A compass (or recovery compass)
+on the back is also a [`compass` device](./devices/compass.md), which tells where its needle points.
 
 ## equipBack {#equipBack}
 
-<!-- seed -->
-Search the player's inventory for another upgrade, replacing the existing one with that item if found.
+Puts the first other upgrade from the player's inventory on the back, and the old one into the inventory. Fails with
+`ERR_POCKET_UPGRADE` when the player carries no upgrade the pocket computer can use.
 
 ## unequipBack {#unequipBack}
 
-<!-- seed -->
-Remove the pocket computer's current upgrade.
+Takes the back upgrade off, into the player's inventory. False when there was none.
 
 ## getFacing {#getFacing}
 
-<!-- seed -->
-Which way the pocket computer faces: the way its holder looks.
+Which way the pocket computer faces: the way its holder looks, as a direction and as yaw and pitch.
+
+## PocketFacing {#PocketFacing}
+
+Which way a pocket computer faces: the way its holder (or the reader of the lectern it lies on) looks.
+
+- `x` (number): the direction along west to east: -1, 0 or 1.
+- `y` (number): always 0.
+- `z` (number): the direction along north to south: -1, 0 or 1. Together with `x` one of the four directions, as a
+  turtle's facing (north is `z` = -1).
+- `yaw` (number): the exact horizontal angle in degrees: 0 south, 90 west, -90 east, -180 north.
+- `pitch` (number): the exact vertical angle in degrees: -90 straight up, 90 straight down.

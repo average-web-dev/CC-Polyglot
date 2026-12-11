@@ -82,7 +82,7 @@ public class ComputerBootstrap {
     public static final String TEST_INIT = "/rom/test/init.js";
 
     /** The boot target of the test computers: their init instead of the OS. */
-    static final BootTarget TEST_TARGET = new BootTarget("test", "Test", TEST_INIT);
+    public static final BootTarget TEST_TARGET = new BootTarget("test", "Test", TEST_INIT);
 
     /** Run {@code program} as {@code /test.js} on a computer. */
     public static void run(@Language("js") String program, Consumer<Computer> setup, int maxTimes) {
@@ -254,7 +254,7 @@ public class ComputerBootstrap {
     }
 
     /** The API that mounts a test's ROM additions and {@code init} at {@value #TEST_INIT} when the computer starts. */
-    static IComputerAPI testRom(Computer computer, String init) {
+    public static IComputerAPI testRom(Computer computer, String init) {
         return new TestRomApi(computer, init);
     }
 

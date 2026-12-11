@@ -17,9 +17,9 @@ interface SystemAPI {
     getComputerID(): number;
     /** Returns the ID of the computer. */
     computerID(): number;
-    /** Returns the label of the computer, or nil if none is set. */
+    /** Returns the label of the computer, or null if none is set. */
     getComputerLabel(): string | null;
-    /** Returns the label of the computer, or nil if none is set. */
+    /** Returns the label of the computer, or null if none is set. */
     computerLabel(): string | null;
     /** Set the label of this computer. */
     setComputerLabel(label?: string): void;

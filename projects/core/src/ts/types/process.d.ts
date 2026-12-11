@@ -43,6 +43,16 @@ interface TtyWriteStream extends Writable {
      */
     readonly isTTY: boolean;
     readonly writable: boolean;
+    /**
+     * Keep the following writes until `uncork()`, then send them as one, as Node's `writable.cork()`: a frame drawn in
+     * many writes reaches the terminal at once. Corks nest; the callbacks of kept writes run once they are sent.
+     * Nothing is flushed on its own (Node's pattern is `process.nextTick(() => stream.uncork())`).
+     */
+    cork(): void;
+    /** Undo one `cork()`; the last one sends the kept writes (`end()` sends them too). */
+    uncork(): void;
+    /** How many `cork()` calls are not undone yet. */
+    readonly writableCorked: number;
     /** End the stream (a pipe: its reader sees the end; a TTY stays usable). */
     end?(chunk?: string | Uint8Array | (() => void), encoding?: string | (() => void), callback?: () => void): this;
     /** Width of the terminal. */

@@ -234,6 +234,15 @@ public final class LanguageProvider implements DataProvider {
         add("gui.cc_polyglot.upload.no_response.msg", "Your computer has not used your transferred files. You may need to run the %s program and try again.");
         add("gui.cc_polyglot.pocket_computer_overlay", "Pocket computer open. Press ESC to close.");
 
+        // NeoForge's config screen: its title, and a button and a screen per config file (the file name's runs of other
+        // characters than letters and digits become dots). Without them it falls back to "Server Settings" & co.
+        var configScreen = CCPolyglotAPI.MOD_ID + ".configuration.";
+        add(configScreen + "title", "CC: Polyglot configuration");
+        add(configScreen + "section.cc.polyglot.server.toml", "Server settings");
+        add(configScreen + "section.cc.polyglot.server.toml.title", "CC: Polyglot server settings");
+        add(configScreen + "section.cc.polyglot.client.toml", "Client settings");
+        add(configScreen + "section.cc.polyglot.client.toml.title", "CC: Polyglot client settings");
+
         // Config options
         addConfigEntry(ConfigSpec.computerSpaceLimit, "Computer space limit (bytes)");
         addConfigEntry(ConfigSpec.floppySpaceLimit, "Floppy Disk space limit (bytes)");

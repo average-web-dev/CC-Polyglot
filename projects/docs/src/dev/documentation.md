@@ -54,6 +54,27 @@ Every member is a `##` heading with its id as the anchor: the member's name, `Cl
 (`{#Term.setCursorPos}`). The text describes what happens, in words. Signatures, names of parameters and code belong
 to the languages. Headings below `##` are free.
 
+### Data shapes
+The objects a member takes or returns (`FsStats`, `FsReadFileOptions`, `ProcessInfo`) are members too, of kind
+`shape`, on the page of the module whose type file declares them (else of the first module that uses them). Their
+section says what the object is for and lists every field as a list item that starts with the field's name in code
+font, its type in words and what it holds:
+
+```md
+## PathParts {#PathParts}
+
+The parts of a path, as `parse` returns them and `format` takes them.
+
+- `dir` (string): the directory, without a trailing `/`.
+- `ext` (string): the extension, with its dot; empty when there is none.
+```
+
+A data shape may have methods that only answer a question about it (`isFile()` of `FsStats`): they are listed as
+fields, with their parentheses. Field names stay in code font: they are the keys of the data, the same in every
+language. The language blocks show
+the shape as declared (an interface in TypeScript, a JSDoc `@typedef` in JavaScript). The details of items, blocks and
+entities are described on their reference pages instead (`REFERENCE_SHAPES` in `scripts/api-pages.mjs`).
+
 Besides the modules there are pages for the globals (`globals.md`), the native events (`events-native.md`) and the
 device types (`devices/<type>.md`).
 
@@ -61,7 +82,12 @@ device types (`devices/<type>.md`).
 `scripts/extract-ts.mjs` (`:docs:extractApi`) reads the `@cc-polyglot/types` package with the TypeScript compiler,
 the same types an editor sees. It groups the forms of one operation under one member: `fs.readFileSync`, the
 callback form `fs.readFile` and `fs/promises.readFile` are all `readFile`. The id of a form is its `@docId` JSDoc tag
-if it has one, else its name without `Sync`. JavaScript is printed from the same model: its signatures as JSDoc, its
+if it has one, else its name without `Sync`. It follows the members' parameter and return types, and the properties
+of what it finds, to the object types of the package that are no class and no module value. One with fields only
+(and methods that only answer a question about it) is a data shape; any other (`ChildProcess`, `TtyHandle`,
+`StoredValue`) is described like a class: a section for the type, one per member (`{#ChildProcess.kill}`), and a page
+of its own from 12 members on. A type that a class extends is described by the class (`TtyReadStream` by tty's
+`ReadStream`); the promise flavour of a type (`TtyHandlePromises`) gives the promise forms of its members. JavaScript is printed from the same model: its signatures as JSDoc, its
 examples as the TypeScript examples without their types.
 
 ### The fragments
@@ -91,7 +117,8 @@ the program's definition or its man page (`projects/core/src/ts/rom/man/<program
 `:docs:test` (part of `check` and of `test`, so CI runs it) builds the site and runs:
 
 - `checkApiDocs` (`scripts/check-api.mjs`): every module and member of every language has its section, and no
-  section or fragment describes something no language has; no man page without a program. Seeded sections are
+  section or fragment describes something no language has; a shape's section lists exactly its fields; no man page
+  without a program. Seeded sections are
   counted as a warning.
 - `checkDocs` (`scripts/check-snippets.mjs`): every `ts` / `js` code block of the pages and fragments type-checks
   against the types package. Mark a block that is not meant to compile `no-check` (` ```js no-check `); give one that

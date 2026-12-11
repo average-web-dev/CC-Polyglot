@@ -28,8 +28,9 @@ public record RecordDef(
      * @param name     The name.
      * @param type     Its type.
      * @param nullable Whether it may be {@code null} ({@code @Nullable}).
+     * @param doc      What the record's {@code @param} tag says of it, as one line ({@code null} if nothing).
      * @param origin   The Java component, for diagnostics.
      */
-    public record Component(String name, Type type, boolean nullable, Element origin) {
+    public record Component(String name, Type type, boolean nullable, String doc, Element origin) {
     }
 }

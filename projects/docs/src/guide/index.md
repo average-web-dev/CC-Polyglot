@@ -21,7 +21,8 @@ command and press <kbd>Enter</kbd>:
 ls /rom/os/bin
 ```
 
-lists the programs the computer comes with. A few to start with:
+lists most of the programs the computer comes with (more are in `/rom/bin` and `/rom/games`; `programs` lists them
+all). A few to start with:
 
 | Command | What it does |
 |---|---|

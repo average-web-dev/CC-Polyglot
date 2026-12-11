@@ -20,6 +20,8 @@ CC: Polyglot has several test suites, each for a different layer:
   such as the ROM library tests that `StdioLibraryTest` runs, are TypeScript in `projects/core/src/test/ts/`.
   `TerminalHarness` boots the real firmware, init, OS and bash, types keys and reads the screen. Also part of
   `./gradlew :core:test`.
+- **Every language:** the conformance suite runs one list of cases for every installed language (see
+  [below](#conformance-suite)). Part of `./gradlew :core:test`.
 - **In game:** blocks, turtles and peripherals are tested with [Minecraft's gametest
   framework](https://www.youtube.com/watch?v=vXaWOJTCYNg) (`projects/common/src/testMod`), often with a program from
   `projects/common/src/testMod/ts/computer/tests/` on a computer of the test structure. `./gradlew runGametest` runs
@@ -35,6 +37,28 @@ CC: Polyglot has several test suites, each for a different layer:
 
 Most tests are written in Java with [JUnit](https://junit.org/junit5/), some properties with
 [jqwik](https://jqwik.net/); the gametests are Kotlin.
+
+## Conformance suite
+`ConformanceSuite` (`projects/core/src/test/java/dev/averagewebdev/ccpolyglot/conformance/`) runs one list of cases for
+every `LanguageProvider` installed in the test: JS and the test language `lang.test`. The cases are the constants of
+`ConformanceCase`, each with its contract in its Javadoc: value round trips per `ScriptValue` kind, errors per kind,
+blocking calls and promises, native events, the process (arguments, exit code, uncaught errors, the caller), signals
+and job control, resource limits, the watchdog, the heap guard and escape attempts.
+
+Each case runs on a fresh computer (`CaseRun`). The root does nothing; Java plays the parent through the kernel: it
+starts the program with native pipes as its streams, sends and receives kernel messages, sends signals, takes the
+child's statuses and runs a watchdog with short steps. The outcome is read only from what every language has: the exit
+code and signal, stdout and stderr, and kernel messages. The native test module `conformance` (`ConformanceAPI`)
+raises the errors and blocks.
+
+A language answers every case through a `ConformanceLanguage`, registered in the test resources'
+`META-INF/services`: the files to put on the computer, and for each case a program or `NotApplicable(reason)`. A case
+without an answer, or a provider without a `ConformanceLanguage`, fails; a case that does not apply is skipped in
+JUnit with its reason, and the reasons are listed in JS_MIGRATION. JS programs are TypeScript in
+`projects/core/src/test/ts/conformance/` (`JsConformance`) and run through the ROM's launcher like any program; the
+test language's are Java lambdas (`TestConformance`).
+
+A new case: a constant in `ConformanceCase` with its contract, and a program (or a reason) in every language.
 
 ## Test fixtures
 Some projects have a `testFixtures` source set next to `test` (`projects/core/src/testFixtures`): test code that the

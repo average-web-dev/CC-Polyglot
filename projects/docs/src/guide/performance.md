@@ -68,7 +68,7 @@ the mod has to be rebuilt with a GraalJS at least that new; updates within a rel
 
 ## Check it in the log
 
-The engine logs one line when the first GraalJS computer starts:
+The engine logs one line when it has started, in the background while the world loads:
 
 ```
 GraalJS engine 25.0.4 started in 30 ms (Truffle runtime: Oracle GraalVM) on Java 25.0.4+7-LTS-jvmci-b01 (Oracle GraalVM 25.0.4+7.1), class loader cc-polyglot-graaljs
@@ -88,8 +88,8 @@ To see the compiler at work, add `-Dpolyglot.engine.TraceCompilation=true`: hot 
 ## How the mod carries GraalJS
 
 The GraalJS jars (12 jars, about 67 MiB unpacked) are stored inside the mod jar as plain files under
-`META-INF/cc-polyglot/graaljs/`. When the first GraalJS computer starts, the mod copies them to a new private directory in
-the system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
+`META-INF/cc-polyglot/graaljs/`. While the world loads, the mod copies them to a new private directory in the
+system's temporary directory (about 0.2 s; removed when the server stops) and loads them in a class loader of its
 own (`cc-polyglot-graaljs` in the log line above). This is the same on Fabric and
 NeoForge, and it means:
 

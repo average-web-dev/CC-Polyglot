@@ -1,9 +1,7 @@
 /** The `internal/commands/promises` module: `internal/commands` with every function returning a promise instead of blocking. */
 interface CommandAPIPromises {
-    /** Execute a specific command. */
-    exec(command: string): Promise<CommandResult>;
-    /** Asynchronously execute a command. */
-    execAsync(command: string): Promise<number>;
+    /** Execute a specific command and return what it printed. */
+    exec(command: string): Promise<CommandOutput>;
     /** List all available commands which the computer has permission to execute. */
     list(...path: string[]): Promise<string[]>;
     /** Get the name of the dimension the current command computer is in, such as minecraft:overworld. */

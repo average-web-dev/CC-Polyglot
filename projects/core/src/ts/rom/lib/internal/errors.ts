@@ -227,3 +227,14 @@ export class ERR_ENCODING_NOT_SUPPORTED extends RangeError {
         super(`The "${label}" encoding is not supported`);
     }
 }
+
+/** SNBT text that Minecraft would reject (`snbt.parse`): where it failed, from 0. */
+export class ERR_SNBT_SYNTAX extends SyntaxError {
+    readonly code = 'ERR_SNBT_SYNTAX';
+    readonly position: number;
+
+    constructor(message: string, position: number) {
+        super(`${message} at position ${position}`);
+        this.position = position;
+    }
+}

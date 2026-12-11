@@ -6,6 +6,6 @@ interface WebsocketHandle {
     send(message: string | ArrayBufferView | ArrayBuffer, binary?: boolean): void;
     /** Close this websocket: send a close frame to the server and wait for its answer. */
     close(code?: number, reason?: string): void;
-    /** Get a table containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
+    /** Get an object containing the headers from the handshake response, in a format similar to that required by HTTPAPI.request. */
     getResponseHeaders(): Record<string, string>;
 }

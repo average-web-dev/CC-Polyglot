@@ -4,18 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.lang.js;
 
-import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
-import dev.averagewebdev.ccpolyglot.core.CoreConfig;
-import dev.averagewebdev.ccpolyglot.core.filesystem.FileSystem;
-import dev.averagewebdev.ccpolyglot.core.filesystem.WritableFileMount;
 import dev.averagewebdev.ccpolyglot.core.machine.IMachine;
 import dev.averagewebdev.ccpolyglot.core.methods.ApiMethod;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The sandbox of a GraalJS process (gate 1 of {@code benchmarks/graaljs/GATES.md} at the git tag {@code graaljs-eval}):
- * the escape and limit checks of its {@code probes/SandboxSuite.java}, against the real context options
- * ({@code JsContexts}) and the real host bridge.
+ * What is left of the sandbox checks of GraalJS (gate 1 of {@code benchmarks/graaljs/GATES.md} at the git tag
+ * {@code graaljs-eval}, its {@code probes/SandboxSuite.java}) after Phase 19.8 made them the escape and limit cases of
+ * the conformance suite ({@code dev.averagewebdev.ccpolyglot.conformance}): the pinned list of globals and what needs
+ * GraalJS's internals (a guest function called through its polyglot {@code Value}).
  */
 public class GraalJSSandboxTest {
     /** ECMAScript globals (as in SandboxSuite). */
@@ -86,32 +82,15 @@ public class GraalJSSandboxTest {
     private final GraalJSMachineBuilder.Recorder rec = new GraalJSMachineBuilder.Recorder();
     private @Nullable IMachine machine;
 
-    private final IComputerAPI handle = new IComputerAPI() {
-        @Override
-        public String[] getNames() {
-            return new String[0];
-        }
-    };
-
     @AfterEach
     void close() {
         if (machine != null) machine.close();
     }
 
     private List<Object> run(String init) throws Exception {
-        return run(init, null);
-    }
-
-    private List<Object> run(String init, @Nullable FileSystem fileSystem) throws Exception {
-        var builder = new GraalJSMachineBuilder();
-        if (fileSystem != null) builder.fileSystem(fileSystem);
-        machine = builder
+        machine = new GraalJSMachineBuilder()
             .api(rec, rec.methods())
-            .api(handle, Map.of("read", (target, context, args) -> MethodResult.of("data")))
             .api("test", Map.<String, ApiMethod>of(
-                "echo", (target, context, args) -> MethodResult.of(args.get(0)),
-                "handle", (target, context, args) -> MethodResult.of(handle),
-                "list", (target, context, args) -> MethodResult.of(List.of(1, "two")),
                 "bug", (target, context, args) -> {
                     throw new IllegalStateException("secret java detail");
                 },
@@ -155,141 +134,20 @@ public class GraalJSSandboxTest {
     }
 
     @Test
-    void host_values_leak_nothing() throws Exception {
+    void errors_through_guest_callbacks_leak_nothing() throws Exception {
+        // A guest function that native code calls (through the polyglot Value, as a callback does): its own error passes
+        // through unchanged, a host error inside it leaks nothing. The rest of the escape checks are the conformance
+        // suite's escape.* cases.
         var values = run("""
             const probe = require('probe');
             const test = require('test');
-            const look = v => {
-                const out = {};
-                const t = (k, f) => { try { out[k] = String(f()); } catch (e) { out[k] = 'threw ' + e + ' ' + e.stack; } };
-                t('typeof', () => typeof v);
-                t('String', () => String(v));
-                t('proto', () => Object.prototype.toString.call(Object.getPrototypeOf(v)));
-                t('protoNames', () => Object.getOwnPropertyNames(Object.getPrototypeOf(v) || {}).join(','));
-                t('keys', () => Reflect.ownKeys(v).map(String).join(','));
-                t('getClass', () => v.getClass);
-                t('class', () => v['class']);
-                t('constructor', () => v.constructor);
-                t('ctorEscape', () => v.constructor.constructor('return typeof Java + typeof Polyglot + typeof Graal')());
-                t('json', () => JSON.stringify(v));
-                t('descriptors', () => JSON.stringify(Object.getOwnPropertyDescriptors(v)));
-                t('call', () => typeof v === 'function' ? v.call(null) : '-');
-                t('new', () => typeof v === 'function' ? new v() : '-');
-                return JSON.stringify(out);
-            };
-            probe.record(look(test));
-            probe.record(look(test.echo));
-            probe.record(look(test.handle()));
-            probe.record(look(test.handle().read));
-            probe.record(look(test.list()));
-            probe.record(look(require('test/promises')));
-            probe.record(look(require('internal/kernel').spawn));
-            """);
-        assertEquals(7, values.size());
-        for (var value : values) {
-            assertNull(leak(String.valueOf(value)), "leaks: " + value);
-            // Native modules have no prototype (no constructor to climb); everything else reaches only the JS realm.
-            assertTrue(Pattern.compile("\"ctorEscape\":\"(undefinedundefinedundefined|threw TypeError)").matcher(String.valueOf(value)).find(),
-                "escape: " + value);
-        }
-    }
-
-    @Test
-    void host_exceptions_and_stacks_leak_nothing() throws Exception {
-        var values = run("""
-            const probe = require('probe');
-            const test = require('test');
-            try { test.bug(); } catch (e) { probe.record(e.message + '|' + e.stack); }
-            Error.prepareStackTrace = (e, frames) => frames.map(f => f.getFileName() + ':' + f.getFunctionName() + ':' + f.getTypeName()).join(';');
-            try { test.bug(); } catch (e) { probe.record(String(e.stack)); }
             try { test.call(() => { throw new TypeError('from js'); }); } catch (e) { probe.record(e instanceof TypeError ? 'TypeError ' + e.message : 'other ' + e); }
-            delete Error.prepareStackTrace;
             try { test.call(() => test.bug()); } catch (e) { probe.record(e.message + '|' + e.stack); }
             """);
-        assertEquals(4, values.size(), "recorded " + values);
-        assertTrue(String.valueOf(values.get(0)).startsWith("Internal error in native method|"), values.get(0).toString());
-        assertEquals("TypeError from js", values.get(2));
+        assertEquals(2, values.size(), "recorded " + values);
+        assertEquals("TypeError from js", values.get(0));
+        assertTrue(String.valueOf(values.get(1)).startsWith("Internal error in native method|"), values.get(1).toString());
         for (var value : values) assertNull(leak(String.valueOf(value)), "leaks: " + value);
-    }
-
-    @Test
-    void modules_come_from_the_computer_only() throws Exception {
-        // A file on the host, next to the computer's own directory: no specifier reaches it.
-        var host = Files.createTempDirectory("cc-polyglot-sandbox");
-        try {
-            var secret = host.resolve("secret.mjs");
-            Files.writeString(secret, "export default 'HOST FILE';");
-            var computer = Files.createDirectories(host.resolve("computer"));
-            Files.writeString(computer.resolve("own.mjs"), "export default 'own';");
-            var fileSystem = new FileSystem("hdd", new WritableFileMount(computer.toFile(), 1_000_000));
-            var hostPath = secret.toAbsolutePath().toString().replace('\\', '/');
-            var hostUri = secret.toUri().toString();
-
-            var values = run("""
-                const probe = require('probe');
-                const attempts = [
-                    '/own.mjs', '/../secret.mjs', '/own.mjs/../../secret.mjs', '../secret.mjs', %s, %s,
-                    'http://127.0.0.1:1/x.mjs', 'jar:%s!/x.mjs', 'secret', 'file:///own.mjs',
-                ];
-                (async () => {
-                    for (const specifier of attempts) {
-                        try { probe.record(specifier.length + ' ' + (await import(specifier)).default); }
-                        catch (e) { probe.record(specifier.length + ' ' + e.name); }
-                    }
-                    try { require(%s); probe.record('require LOADED'); } catch (e) { probe.record('require ' + e.code); }
-                })();
-                """.formatted(js(hostPath), js(hostUri), hostUri, js(hostPath)), fileSystem);
-            var deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-            while (values.size() < 11 && System.nanoTime() < deadline) {
-                java.util.Objects.requireNonNull(machine).handleEvent("cc:js-tick", new Object[0]);
-                Thread.sleep(5);
-            }
-            assertEquals(11, values.size(), values::toString);
-            assertEquals("8 own", values.getFirst());
-            assertEquals("15 own", values.get(9), "file: URIs name the computer's files");
-            for (var value : values.subList(1, 9)) {
-                assertFalse(value.toString().contains("HOST FILE"), value::toString);
-                assertTrue(value.toString().endsWith("Error"), value::toString);
-            }
-            assertEquals("require MODULE_NOT_FOUND", values.getLast());
-        } finally {
-            try (var files = Files.walk(host)) {
-                files.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
-            }
-        }
-    }
-
-    private static String js(String value) {
-        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'";
-    }
-
-    @Test
-    void time_zone_and_locale_are_pinned_and_agents_cannot_block() throws Exception {
-        var values = run("""
-            const probe = require('probe');
-            const o = new Intl.DateTimeFormat().resolvedOptions();
-            probe.record(o.timeZone + ' ' + o.locale + ' ' + new Date(0).getTimezoneOffset());
-            try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); probe.record('blocked'); } catch (e) { probe.record(e.name); }
-            """);
-        // ICU names UTC "GMT".
-        assertTrue(Pattern.matches("(UTC|GMT|Etc/UTC) en-US 0", String.valueOf(values.get(0))), "time zone: " + values.get(0));
-        assertEquals("TypeError", values.get(1));
-    }
-
-    @Test
-    void allocation_limits_throw_catchable_range_errors() throws Exception {
-        var values = run("""
-            const probe = require('probe');
-            const t = (k, f) => { try { f(); probe.record(k + ' allowed'); } catch (e) { probe.record(k + ' ' + e.name); } };
-            t('string', () => 'x'.repeat(%d + 1));
-            t('typed array', () => new Uint8Array(%d + 1));
-            t('apply', () => Math.max.apply(null, new Array(500001)));
-            t('recursion', () => { const f = () => f(); f(); });
-            t('JSON.parse nested', () => JSON.parse('['.repeat(1e6) + ']'.repeat(1e6)));
-            probe.record('alive');
-            """.formatted(CoreConfig.jsMaxStringLength, CoreConfig.jsMaxArrayBufferSize));
-        assertEquals(List.of("string RangeError", "typed array RangeError", "apply RangeError", "recursion RangeError",
-            "JSON.parse nested RangeError", "alive"), values);
     }
 
     @Test
@@ -301,29 +159,5 @@ public class GraalJSSandboxTest {
             try { down(); } catch (e) { probe.record(e.name + ' ' + e.message); }
             """);
         assertEquals(List.of("RangeError Maximum call stack size exceeded"), values);
-    }
-    @Test
-    void conversion_ignores_what_scripts_patch() throws Exception {
-        var values = run("""
-            const probe = require('probe');
-            const test = require('test');
-            const bytes = new Uint8Array(3);
-            Object.defineProperty(bytes, 'byteLength', { value: 2e9 });
-            Object.defineProperty(Uint8Array.prototype, 'byteLength', { get() { return 2e9; } });
-            probe.record('bytes ' + test.echo(bytes).length);
-            Object.defineProperty(ArrayBuffer, Symbol.hasInstance, { value: () => true });
-            const fake = test.echo({ byteLength: 2e9 });
-            probe.record('fake ' + (fake instanceof Uint8Array) + ' ' + fake.byteLength);
-            let ran = 0;
-            Array.isArray = () => { ran++; return false; };
-            Object.keys = () => { ran++; return []; };
-            Object.prototype.__defineSetter__('a', function () { ran++; });
-            const copy = test.echo({ a: [1, 2], b: 'x' });
-            probe.record('copy ' + JSON.stringify(copy) + ' ' + ran);
-            WeakMap.prototype.has = () => true;
-            WeakMap.prototype.get = () => 0;
-            try { require('internal/kernel').setOutput({ write() {} }); probe.record('forged'); } catch (e) { probe.record('refused'); }
-            """);
-        assertEquals(List.of("bytes 3", "fake false 2000000000", "copy {\"a\":[1,2],\"b\":\"x\"} 0", "refused"), values);
     }
 }

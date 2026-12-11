@@ -11,141 +11,130 @@ SPDX-License-Identifier: MPL-2.0
 
 # WriteStream
 
-<!-- seed -->
-process.stdout / process.stderr: the terminal as a Node `tty.WriteStream`. Text wraps at the right edge and scrolls;
-`\n \r \t \b` and ANSI escape sequences (SGR colours mapped onto the 16 CC colours, cursor movement and erasing)
-are interpreted. stderr writes in red on colour terminals.
+An output stream of a terminal: what a program writes, shown on the device. Text wraps at the right edge and
+scrolls; control characters and escape sequences (colours, cursor movement, erasing) are interpreted.
 
 ## WriteStream {#WriteStream}
 
-<!-- seed -->
-
+Makes an output stream of a terminal.
 
 ## fd {#WriteStream.fd}
 
-<!-- seed -->
-
+The number of the stream: 1 for the output, 2 for the error output.
 
 ## isTTY {#WriteStream.isTTY}
 
-<!-- seed -->
-False when the stream is a pipe or a file (a child started with stdio 'pipe', a service writing to its log): then
-only write / end and the 'finish' / 'close' / 'error' events work, as for a Node process whose stdout is no TTY.
+Whether the stream is a terminal. When it is a pipe or a file (a program started with pipes, a service writing to its
+log), only writing and ending work, with their events.
 
 ## writable {#WriteStream.writable}
 
-<!-- seed -->
+Whether the stream can still be written to.
 
+## cork {#WriteStream.cork}
+
+Keeps the following writes back until `uncork`, then sends them as one, as Node's `writable.cork()` does: a frame
+drawn in many small writes reaches the terminal at once, and the terminal does the work once. Corks nest, so a stream
+corked twice needs two `uncork` calls. A kept write's callback runs once the write is sent. Nothing is sent on its
+own: a program that corks must uncork, for example in a `finally` block, or in the next tick as Node suggests.
+
+## uncork {#WriteStream.uncork}
+
+Undoes one `cork`. The last one sends the kept writes, consecutive text as one write; `end` sends them too. An
+`uncork` without a `cork` does nothing.
+
+## writableCorked {#WriteStream.writableCorked}
+
+How many `cork` calls are not undone yet: 0 when writes go out at once.
 
 ## end {#WriteStream.end}
 
-<!-- seed -->
-End the stream (a pipe: its reader sees the end; a TTY stays usable).
+Ends the stream, optionally after writing a last piece. The reader of a pipe sees the end; a terminal stays usable.
 
 ## columns {#WriteStream.columns}
 
-<!-- seed -->
-Width of the terminal.
+The width of the terminal, in columns.
 
 ## rows {#WriteStream.rows}
 
-<!-- seed -->
-Height of the terminal.
+The height of the terminal, in rows.
 
 ## cursorTo {#WriteStream.cursorTo}
 
-<!-- seed -->
-
+Moves the cursor to a column, or to a column and a row.
 
 ## moveCursor {#WriteStream.moveCursor}
 
-<!-- seed -->
-
+Moves the cursor by a number of columns and rows.
 
 ## clearLine {#WriteStream.clearLine}
 
-<!-- seed -->
--1: left of the cursor, 1: right of it, 0: the whole line.
+Clears the cursor's line: left of the cursor, right of it, or all of it.
 
 ## clearScreenDown {#WriteStream.clearScreenDown}
 
-<!-- seed -->
-
+Clears the screen from the cursor down.
 
 ## getWindowSize {#WriteStream.getWindowSize}
 
-<!-- seed -->
-
+The size of the terminal: its columns and rows.
 
 ## hasColors {#WriteStream.hasColors}
 
-<!-- seed -->
-Whether the stream shows colours (a colour TTY).
+Whether the terminal shows colours.
 
 ## getColorDepth {#WriteStream.getColorDepth}
 
-<!-- seed -->
-
+How many bits of colour the terminal shows: 4 (16 colours) on a colour terminal, else 1.
 
 ## getPaletteColor {#WriteStream.getPaletteColor}
 
-<!-- seed -->
-CC extension: the color index `index` (0–15) shows on the device (see Term.setPaletteColor), or `undefined` for
-a virtual TTY.
+The colour one of the 16 palette entries shows on the device, as a red, green and blue value; nothing for a virtual
+terminal. An extension of the computer.
 
 ## hasFramebuffer {#WriteStream.hasFramebuffer}
 
-<!-- seed -->
-CC extension (a TTY only): whether the device has a display to draw on directly (openFramebuffer()).
+Whether the device can show pixels (see Drawing pixels on the [tty](../tty.md) page). An extension of the computer.
 
 ## openFramebuffer {#WriteStream.openFramebuffer}
 
-<!-- seed -->
-CC extension (a TTY only): take the device's display for direct drawing (#91); see Framebuffer.
+Takes the device's display for drawing pixels. An extension of the computer.
 
 ## on {#WriteStream.on}
 
-<!-- seed -->
-`'resize'` fires when the TTY changes its size (the native `tty_resize` event: a monitor that grew or changed its
-text scale, a virtual TTY given a new size; the consoles of the screen never change size). Its listeners belong
-to the calling thread, like `system.on` listeners. Other events are accepted but never fired.
+Calls a function for an event of the stream: `resize` when the terminal changes its size (a monitor that grew or
+changed its text scale, a virtual terminal given a new size; the consoles of a computer's screen keep theirs). The
+function belongs to the program that added it.
 
 ## addListener {#WriteStream.addListener}
 
-<!-- seed -->
-
+The same as `on`.
 
 ## once {#WriteStream.once}
 
-<!-- seed -->
-
+Like `on`, but only for the next time.
 
 ## off {#WriteStream.off}
 
-<!-- seed -->
-
+Stops calling a function for an event.
 
 ## removeListener {#WriteStream.removeListener}
 
-<!-- seed -->
-
+The same as `off`.
 
 ## removeAllListeners {#WriteStream.removeAllListeners}
 
-<!-- seed -->
-
+Removes every function of an event, or of every event.
 
 ## emit {#WriteStream.emit}
 
-<!-- seed -->
-
+Emits an event of the stream: calls its functions with the given values.
 
 ## listenerCount {#WriteStream.listenerCount}
 
-<!-- seed -->
-
+How many functions listen for an event.
 
 ## write {#WriteStream.write}
 
-<!-- seed -->
-
+Writes text or bytes. To a pipe it gives false when the pipe is full: the stream then emits `drain` once there is
+room again.

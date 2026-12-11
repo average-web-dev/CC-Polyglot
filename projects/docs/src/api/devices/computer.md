@@ -11,34 +11,29 @@ SPDX-License-Identifier: MPL-2.0
 
 # computer
 
-<!-- seed -->
+Another computer or turtle next to this one (or behind a wired modem), seen as a device: it can be turned
+on, shut down and rebooted, and tells its id and label.
 
 ## turnOn {#turnOn}
 
-<!-- seed -->
-Turn the other computer on.
+Turns the other computer on.
 
 ## shutdown {#shutdown}
 
-<!-- seed -->
-Shutdown the other computer.
+Shuts the other computer down.
 
 ## reboot {#reboot}
 
-<!-- seed -->
-Reboot or turn on the other computer.
+Reboots the other computer, or turns it on.
 
 ## getID {#getID}
 
-<!-- seed -->
-Get the other computer's ID.
+The other computer's id.
 
 ## isOn {#isOn}
 
-<!-- seed -->
-Determine if the other computer is on.
+Whether the other computer is on.
 
 ## getLabel {#getLabel}
 
-<!-- seed -->
-Get the other computer's label.
+The other computer's label, or nothing.

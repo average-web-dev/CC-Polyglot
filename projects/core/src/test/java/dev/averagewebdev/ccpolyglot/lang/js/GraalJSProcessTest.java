@@ -610,6 +610,27 @@ class GraalJSProcessTest {
     }
 
     @Test
+    void a_process_continued_from_outside_a_slice_runs_what_it_held_back() throws Exception {
+        mount.addFile("child.js", """
+            const probe = require('probe');
+            let n = 0;
+            const timer = setInterval(() => { probe.record('tick ' + ++n); if (n === 2) clearInterval(timer); }, 50);
+            """);
+        // Nobody waits for the child: a parent's wait would ask for a slice of its own when the child continues.
+        boot("require('probe').record(require('internal/kernel').spawn({ program: '/child.js' }));");
+        run(1);
+        var pid = ((Number) rec.values.getFirst()).intValue();
+        assertEquals(List.of((long) pid, "tick 1"), rec.values);
+        assertTrue(kernel.kill(pid, Signal.SIGSTOP));
+        run(2);
+        assertEquals(List.of((long) pid, "tick 1"), rec.values, "a stopped process must not run");
+        // Continued by Java, as a runtime off the host would: only the slice it asks for runs the held-back tick.
+        assertTrue(kernel.kill(pid, Signal.SIGCONT));
+        run(0);
+        assertEquals(List.of((long) pid, "tick 1", "tick 2"), rec.values);
+    }
+
+    @Test
     void events_no_other_process_listens_to_are_not_copied() throws Exception {
         mount.addFile("child.js", """
             const events = require('internal/events');
@@ -698,6 +719,49 @@ class GraalJSProcessTest {
             """);
         boot(SPAWN + "run('/stubborn.js', { stderr: 'ignore' });");
         until(() -> rec.values.contains("stubborn"), "the child to spin");
+        var watchdog = new Watchdog(kernel, TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.MILLISECONDS.toNanos(400));
+        until(() -> {
+            watchdog.check(System.nanoTime());
+            return rec.values.stream().anyMatch(v -> String.valueOf(v).startsWith("exit "));
+        }, "the watchdog to close the child");
+        assertTrue(rec.values.contains("exit 137 SIGKILL"), "recorded " + rec.values);
+    }
+
+    @Test
+    void exit_listeners_that_spin_after_the_first_step_meet_the_second() throws Exception {
+        // The program spins in a module it imports (as under the ROM's launcher): its 'exit' listeners run in the
+        // permit hold of the task the first step interrupted, so only the second step ends them. The conformance
+        // case watchdog.hard runs the same through the real launcher.
+        mount.addFile("spin.mjs", """
+            require('probe').record('stubborn');
+            for (;;) {}
+            """);
+        mount.addFile("stubborn.js", """
+            process.on('exit', () => { for (;;) {} });
+            (async () => { await import('/spin.mjs'); })();
+            """);
+        boot(SPAWN + "run('/stubborn.js', { stderr: 'ignore' });");
+        until(() -> rec.values.contains("stubborn"), "the child to spin");
+        var watchdog = new Watchdog(kernel, TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.MILLISECONDS.toNanos(400));
+        until(() -> {
+            watchdog.check(System.nanoTime());
+            return rec.values.stream().anyMatch(v -> String.valueOf(v).startsWith("exit "));
+        }, "the watchdog to close the child");
+        assertTrue(rec.values.contains("exit 137 SIGKILL"), "recorded " + rec.values);
+    }
+
+    @Test
+    void exit_listeners_after_an_interrupted_timer_meet_the_second_step() throws Exception {
+        // The interrupt of the timer must not land in the 'exit' listeners that run right after it.
+        mount.addFile("stubborn.js", """
+            process.on('exit', () => { for (;;) {} });
+            setTimeout(() => { require('probe').record('stubborn'); for (;;) {} }, 50);
+            """);
+        boot(SPAWN + "run('/stubborn.js', { stderr: 'ignore' });");
+        until(() -> {
+            run(1);
+            return rec.values.contains("stubborn");
+        }, "the child to spin");
         var watchdog = new Watchdog(kernel, TimeUnit.MILLISECONDS.toNanos(100), TimeUnit.MILLISECONDS.toNanos(400));
         until(() -> {
             watchdog.check(System.nanoTime());

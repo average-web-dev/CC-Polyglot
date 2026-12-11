@@ -105,6 +105,16 @@ class StdioCoreutilsTest {
                 h.waitFor("the end", x -> x.line(17).equals("row 60") && x.line(18).contains("(END)"));
                 h.type("g");
                 h.waitFor("the start", x -> x.line(0).equals("row 1"));
+                // Line and half-page moves scroll the text rows within a scroll region (#57): every row is right.
+                h.type("jjjdk");
+                h.waitFor("scrolled by rows", x -> x.line(0).equals("row 12"));
+                for (var y = 0; y < 18; y++) assertEquals("row " + (12 + y), h.line(y), "row " + y + "\n" + h.dump());
+                assertTrue(h.line(18).contains("lines 12-29/60"), h.dump());
+                h.type("u");
+                h.waitFor("scrolled back", x -> x.line(0).equals("row 3"));
+                for (var y = 0; y < 18; y++) assertEquals("row " + (3 + y), h.line(y), "row " + y + "\n" + h.dump());
+                h.type("g");
+                h.waitFor("the start again", x -> x.line(0).equals("row 1"));
                 h.type("/row 2.$");
                 h.waitFor("the pattern being typed", x -> x.line(18).equals("/row 2.$"));
                 h.key(KEY_ENTER);

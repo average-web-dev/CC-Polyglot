@@ -11,82 +11,65 @@ SPDX-License-Identifier: MPL-2.0
 
 # URL
 
-<!-- seed -->
-A URL as the URL Standard parses it. Host names are mapped to ASCII with NFKC, lower-casing and Punycode (not the
-full UTS #46 tables).
+A URL as the URL Standard parses it, with its parts readable and changeable. Host names are made ASCII with Unicode
+normalisation (NFKC), lower case and Punycode, without the full tables of UTS #46.
 
 ## URL {#URL}
 
-<!-- seed -->
-A URL as the URL Standard parses it. Host names are mapped to ASCII with NFKC, lower-casing and Punycode (not the
-full UTS #46 tables).
+Parses a URL, optionally relative to a base URL. Fails with a `TypeError` for text that is no URL.
 
 ## href {#URL.href}
 
-<!-- seed -->
-
+The whole URL; setting it parses a new one.
 
 ## origin {#URL.origin}
 
-<!-- seed -->
-
+The scheme, host and port (`https://example.com`).
 
 ## protocol {#URL.protocol}
 
-<!-- seed -->
-
+The scheme with its colon (`https:`).
 
 ## username {#URL.username}
 
-<!-- seed -->
-
+The user name before the host.
 
 ## password {#URL.password}
 
-<!-- seed -->
-
+The password before the host.
 
 ## host {#URL.host}
 
-<!-- seed -->
-
+The host name and port (`example.com:8080`).
 
 ## hostname {#URL.hostname}
 
-<!-- seed -->
-
+The host name without the port.
 
 ## port {#URL.port}
 
-<!-- seed -->
-
+The port as text; empty for the scheme's default port.
 
 ## pathname {#URL.pathname}
 
-<!-- seed -->
-
+The path (`/a/b`).
 
 ## search {#URL.search}
 
-<!-- seed -->
-
+The query with its question mark (`?q=1`), or empty.
 
 ## searchParams {#URL.searchParams}
 
-<!-- seed -->
-
+The query as [URL parameters](./URLSearchParams.md); changing them changes the URL.
 
 ## hash {#URL.hash}
 
-<!-- seed -->
-
+The fragment with its hash sign (`#top`), or empty.
 
 ## toString {#URL.toString}
 
-<!-- seed -->
-
+The whole URL.
 
 ## toJSON {#URL.toJSON}
 
-<!-- seed -->
-
+The whole URL, for JSON.

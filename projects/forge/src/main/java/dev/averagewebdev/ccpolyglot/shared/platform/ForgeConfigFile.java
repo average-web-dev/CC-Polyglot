@@ -46,9 +46,9 @@ public final class ForgeConfigFile extends ConfigFile {
 
         @Override
         public void push(String name) {
-            super.push(name);
-
+            // The group's key is its path, so take it before the group is entered.
             translation(name);
+            super.push(name);
             builder.push(name);
         }
 

@@ -773,7 +773,8 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
   file, mounted at `/rom/test/init.js` (`ComputerBootstrap.mountInit`, `GraalJSMachineBuilder.init(js)`);
   `ComputerBootstrap.run` / `runGraal` boot the computer through the firmware with the boot target `test`
   (`ComputerContext.Builder.bootTarget` / `defaultOs`); the gametest computers run `/startup.js` as their init
-  (`ManagedComputers`), which defines the `test` global (the test bios is gone). `TerminalHarness.bootOs(mount, os)`
+  (`ManagedComputers`), which defines the `test` global (the test bios is gone). The conformance suite's minimal
+  root (`CaseRun`) is the init of the test boot target too. `TerminalHarness.bootOs(mount, os)`
   boots a computer that chose an OS.
 - [x] **Thin standard library**: each `/rom/lib` module that only passes a native API on stays a thin
   wrapper; OS services (service manager, jobs, `/dev` names, `netd`, config) belong to the JS *OS*, not to what
@@ -808,14 +809,47 @@ Done 2026-12-10 (the user took every recommendation of the session's eight quest
 
 ### 19.8 — Conformance suite
 
-- [ ] `ConformanceSuite`, parametrised over every provider the registry knows in the test (JS and `lang.test`): a
-  shared list of case ids (value round trips per `ScriptValue` kind, errors per kind, blocking / async, signals and
-  job control, limits, the watchdog, the heap guard, escape attempts); each language supplies a program per case
-  id; a missing case fails.
-- [ ] `GraalJSSandboxTest`'s `SandboxSuite` becomes the escape part of it.
-- [ ] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
+- [x] `ConformanceSuite` (`core` test sources, package `conformance`), parametrised over every provider the registry
+  knows in the test (JS and `lang.test`): one list of case ids (`ConformanceCase`, the contract of each in its
+  Javadoc) — value round trips per `ScriptValue` kind (`value.absent` … `value.nested`, `value.handle`,
+  `value.callable`), errors per kind (`error.<kind>`, `error.internal`, `error.declared`), blocking / async
+  (`block.native`, `block.native-failure`, `async.native`, `block.receive`, `block.stdin`, `event.native`), the
+  process (`proc.start`, `proc.exit-code`, `proc.uncaught`, `proc.caller`), signals and job control (`sig.*`: default
+  and caught SIGTERM, SIGKILL, SIGINT while busy, SIGSTOP / SIGCONT, SIGPIPE), limits (`limit.string`, `.buffer`,
+  `.recursion`, `.processes`), the watchdog (`watchdog.soft`, `.hard`), the heap guard (`heapguard.kill`), escape
+  attempts (`escape.*`). A language answers each id through a `ConformanceLanguage` (`ServiceLoader`, test resources)
+  with a program or `NotApplicable(reason)`; no answer, or no `ConformanceLanguage` for a provider, fails (both
+  pinned by the suite's own tests). Done 2026-12-11.
+  - Each case runs on a fresh real computer (`CaseRun`): a minimal root, Java plays the parent through the kernel
+    (`spawn` / `start` with native pipes, the root's inbox, `reap`, `kill`, a short-step `Watchdog`, the heap
+    guard's pick through `HeapGuardProbe`), and the outcome is read only from neutral channels (exit code and
+    signal, stdout / stderr, kernel messages); a native test API `conformance` raises the errors and blocks.
+  - JS programs: `src/test/ts/conformance/*.ts` (`ts-fixtures/conformance/`), run through the ROM launcher like any
+    program; JS declares nothing n/a.
+  - `lang.test` (`TestConformance`) got a minimal native-call binding (`TestProcess.call`: declared methods through
+    `IAPIEnvironment.apiMethods()`, no blocking calls). Not applicable there, each with its reason in the suite
+    (skipped in JUnit): `value.callable` (no functions of its own), `block.native`, `block.native-failure`,
+    `async.native`, `event.native` (off the host: no blocking native calls, no native events, F5),
+    `limit.string` / `.buffer` / `.recursion` (no guest values or call stack of its own), `limit.processes` (its
+    binding cannot start processes), `heapguard.kill` (the guard watches the host's process threads only; decided
+    for 19.8), `escape.*` (no sandbox: its programs are Java).
+- [x] `GraalJSSandboxTest`'s escape tests (host values, host files, the clock and locale, allocation limits, patched
+  builtins) moved into the suite (`escape.*`, `limit.*`); the class keeps what is JS-specific (the exact list of
+  globals, host-call recursion, errors through guest callbacks).
+- [x] Not in this phase: a second language. Phase 20 adds Lua (Cobalt) for CraftOS compatibility.
+- Found and fixed through the suite:
+  - A process started or continued from outside a slice (a runtime off the host, Java) got no slice
+    (`HostMachine.start`, `HostProcess.resume` ask for a tick).
+  - The caller of a native call made by a runtime off the host was the host's (pid 0): `Kernel.callAs(pid, action)`
+    names it for the call (thread-local, per kernel; Q11). Every runtime whose processes do not run on the host makes
+    its native calls through it.
+  - After the watchdog's first step the 'exit' listeners got a permit hold, and so a budget, of their own: listeners
+    that went on spinning were interrupted again (exit 1) and never reached the second step. A task that ends the
+    process now keeps the permit through its 'exit' listeners (Q12).
+  - An interrupt still on its way (the watchdog's first step) landed in the code that entered next, such as those
+    'exit' listeners: `HostProcess.enter` waits for it, bounded (#112).
 - Accept: JS and the test runtime pass; the acceptance criterion of Phase 19 holds for the test runtime (it needed
-  only a contract implementation, a binding, a registry entry and the suite; no type backend).
+  only a contract implementation, a binding, a registry entry and the suite; no type backend). (2026-12-11)
 
 ### 19.9 — Types package for editors (user, 2026-12-10)
 
@@ -862,7 +896,10 @@ of #48 (the CLI, the Babel preset and `deploy` stay there).
 - The ROM layout (open since 19.0c made the ROM flat again): where CraftOS's ROM lives (a directory of its own shown
   to the CraftOS process as `/rom`, or a path of its own), which programs are language-independent and shared, and
   how the languages' trees merge (`PATH`, `man`) are Phase 20's to decide.
-- The conformance suite takes Lua as its next parameter.
+- The conformance suite takes Lua as its next parameter: a `ConformanceLanguage` in its test sources answering every
+  case id (`ConformanceCase`).
+- A runtime off the shared host attributes its native calls with `Kernel.callAs(pid, …)` (19.8, Q11); the heap guard
+  does not watch it (it samples the host's process threads only; `heapguard.kill` is n/a for `lang.test`).
 - Native events (`@Event` records queued with `queueEvent`) reach only processes on the shared host: a runtime off it
   (as `lang.test`, 19.5) gets none. A language that needs them subscribes through the kernel (F5 of 19.5).
 

@@ -11,156 +11,133 @@ SPDX-License-Identifier: MPL-2.0
 
 # process
 
-<!-- seed -->
-The running program, as in Node: the global `process` (also `import proc from 'process'`).
+The running program: its arguments, environment, working directory, standard streams and exit code, the signals it
+receives and how it ends. The module follows Node.js's `process`; it is also available as a global value.
 
-- `argv` (`['bash', '/path/program.js', ...args]`), `env`, `cwd()`, `chdir(dir)`, `pid`, `ppid`, `platform`.
-- `exitCode`, `exit(code?)` (ends the program at once, also from a callback or another thread).
-- `stdin`, `stdout`, `stderr`: streams over the program's TTY, a pipe or a file (`isTTY` tells which).
-- `on('exit', (code) => …)` runs when the program ends; `on('SIGINT' | 'SIGTERM' | …, …)` handles a signal.
-- `kill(pid, signal?)`, `nextTick(fn)`, `hrtime()`, `uptime()`, `emitWarning(message, type?, code?)`.
-
-On a TTY, `stdout.columns` / `rows` give the size; `stdin.setRawMode(true)` delivers keys one by one
-(`'keydown'` events). Drawing and colours: the `term` module.
-
-On GraalJS every program is a process of its own: `env` is the program's own copy (a child gets a copy at its
-start), and a top-level `await` keeps the program alive until it settles.
+Every program is a process of its own. Its environment is its own copy (a program it starts gets a copy too), and
+changing its working directory does not move the program that started it.
 
 ## stdin {#stdin}
 
-<!-- seed -->
-The program's stdin, stdout and stderr: its TTY (isTTY true), or pipes and files (a child with stdio 'pipe', a
-service: stdin empty, stdout / stderr appended to its log).
+The program's standard input. On a terminal it is the terminal's keyboard, with its size, raw mode (keys one by one,
+as key events) and the other features of a terminal stream (see `tty`). A program started with pipes reads from a
+pipe; a service reads nothing.
 
 ## stdout {#stdout}
 
-<!-- seed -->
-
+The program's standard output: its terminal, a pipe or a file. On a terminal it also tells the size of the screen
+and reports when it changes.
 
 ## stderr {#stderr}
 
-<!-- seed -->
-
+The program's standard error output, for messages and errors: like `stdout`, its terminal, a pipe or a file (for a
+service, its log).
 
 ## argv {#argv}
 
-<!-- seed -->
-`["bash", "/path/to/program.js", ...args]` for a program (`argv.slice(2)` are its arguments).
+The program's command line: the shell's name, the program's absolute path, then the arguments it was given. The
+arguments alone start at the third entry.
 
 ## argv0 {#argv0}
 
-<!-- seed -->
-
+The first entry of the command line, the name the program was started under (`bash` for a program run from the shell).
 
 ## execArgv {#execArgv}
 
-<!-- seed -->
-
+The options of the runtime itself. Always empty: a computer's runtime takes no options.
 
 ## env {#env}
 
-<!-- seed -->
-Environment variables (`PATH` lists the program directories, not `require.paths`, the module search path).
+The environment variables of the program, as names and text values. `PATH` lists the directories the shell looks for
+programs in; modules are found through a separate search path. Changes affect only this program and the programs it
+starts afterwards.
 
 ## platform {#platform}
 
-<!-- seed -->
-
+The name of the platform the program runs on: always `computercraft`.
 
 ## pid {#pid}
 
-<!-- seed -->
-The id of the running program (0 outside of a program).
+The id of the running program's process (0 for the root process: init and the OS).
 
 ## ppid {#ppid}
 
-<!-- seed -->
-The id of the program that started it (0: the OS).
+The id of the process that started the program (0 when the OS started it).
 
 ## exitCode {#exitCode}
 
-<!-- seed -->
-Exit code of the running program; set by `exit(code)`.
+The code the program will end with when it ends on its own. Unset means 0; `exit` without a code uses it.
 
 ## cwd {#cwd}
 
-<!-- seed -->
-The program's working directory (a child starts in its parent's; chdir() does not move the parent).
+The program's working directory, the base of its relative paths. A program starts in the working directory of the
+program that started it.
 
 ## chdir {#chdir}
 
-<!-- seed -->
-Change the working directory; throws ENOENT / ENOTDIR like Node.
+Changes the program's working directory. Fails with `ENOENT` for a missing path and `ENOTDIR` for a file.
 
 ## exit {#exit}
 
-<!-- seed -->
-End the running program with `code` (default `exitCode`, else 0). It throws a signal that unwinds the program,
-which the shell catches; outside of a program (shell, init) it shuts the computer down.
+Ends the program at once with the given code (or `exitCode`, else 0), from wherever it is called: its main code, a
+callback, a timer. The functions waiting for the program's end (the `exit` event) still run.
 
 ## kill {#kill}
 
-<!-- seed -->
-Send a signal (system.Signal, or its name as in Node) to the program `pid` (see system.processes()), or to every
-program of the process group `-pid`. Without listeners for it a signal has its default action: SIGTERM (the
-default; exit code 143, "Terminated"), SIGINT (130), SIGHUP, SIGQUIT, SIGUSR1/2 end the program wherever it is
-blocked; SIGKILL ends it and its process.on('exit') listeners do not run; SIGSTOP / SIGTSTP stop it until
-SIGCONT. A program listening with process.on('SIGTERM', …) gets the call instead. Signal 0 only checks that `pid`
-runs. Throws ESRCH if there is no such program, EPERM for the root process (pid 0), ERR_UNKNOWN_SIGNAL for others.
+Sends a signal to a process, or to every process of a process group (a negative id). The signal is a number or its
+name (`SIGTERM`, the default, `SIGINT`, `SIGKILL`, …; the numbers are in `system.Signal`).
+
+A program that listens for the signal gets it instead of its default action. Otherwise the signal does what it does in
+Linux: most end the program with code 128 plus the signal's number (`SIGTERM`: 143), `SIGKILL` ends it without
+running its `exit` listeners, `SIGSTOP` and `SIGTSTP` stop it until `SIGCONT`. Signal 0 only checks that the process
+exists. Fails with `ESRCH` when there is no such process, `EPERM` for the root process and `ERR_UNKNOWN_SIGNAL`
+for a signal that does not exist.
 
 ## on {#on}
 
-<!-- seed -->
-Call `listener` with the exit code when the program has ended (its code returned and nothing keeps it alive,
-process.exit(), a failure or Ctrl+C), as in Node. Listeners run synchronously, before the TTY is restored (raw
-mode, mouse, bracketed paste, the alternate screen; that needs no listener); they may set `exitCode` or call
-`exit(code)` to change the code.
+Calls a function when an event of the program happens:
 
-Signal events ('SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'SIGUSR1', 'SIGUSR2', 'SIGTSTP', 'SIGCONT'; Ctrl+C is
-SIGINT, Ctrl+Z SIGTSTP): a listener replaces the signal's default action (see kill()) and runs in the program's
-context, called with the signal's name. SIGKILL and SIGSTOP cannot be listened to (EINVAL).
+- `exit`: the program has ended, because its work ran out, it called `exit`, it failed or it was interrupted. The
+  function gets the exit code, runs synchronously before the terminal is restored, and may still change the code.
+- a signal (`SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGTSTP`, `SIGCONT`; Ctrl+C sends
+  `SIGINT`, Ctrl+Z `SIGTSTP`): the function replaces the signal's default action and gets the signal's name.
+  `SIGKILL` and `SIGSTOP` cannot be listened for (`EINVAL`).
 
 ## addListener {#addListener}
 
-<!-- seed -->
-
+The same as `on`.
 
 ## once {#once}
 
-<!-- seed -->
-
+Like `on`, but the function is called at most once.
 
 ## off {#off}
 
-<!-- seed -->
-
+Stops calling a function that `on` or `once` registered for an event. A signal without functions left gets its
+default action back.
 
 ## removeListener {#removeListener}
 
-<!-- seed -->
-
+The same as `off`.
 
 ## listenerCount {#listenerCount}
 
-<!-- seed -->
-
+How many functions are registered for an event.
 
 ## nextTick {#nextTick}
 
-<!-- seed -->
-Run `callback` as a microtask.
+Calls a function, with the given arguments, as soon as the code running now has finished, before timers and events.
 
 ## hrtime {#hrtime}
 
-<!-- seed -->
-`[seconds, nanoseconds]` (millisecond resolution), optionally relative to an earlier value.
+The current time in seconds and nanoseconds, for measuring how long something takes; given an earlier result, the
+time since then. The resolution is a millisecond. A second form gives the time as one large integer of nanoseconds.
 
 ## uptime {#uptime}
 
-<!-- seed -->
-Seconds since the computer started.
+The time since the computer started, in seconds.
 
 ## emitWarning {#emitWarning}
 
-<!-- seed -->
-Print `"<type>: <message>"` to stderr.
+Prints a warning to the program's standard error output: its type (default `Warning`), an optional code and the
+message.

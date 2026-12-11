@@ -29,15 +29,17 @@ import java.util.Objects;
 /**
  * Control the current pocket computer: add or remove its upgrade, and find out which way it faces.
  * <p>
- * This API is only available on pocket computers. As such, you may use its presence to determine what kind of computer
- * you are using:
+ * This module is only available on pocket computers: loading it elsewhere fails. As such, you may use it to determine
+ * what kind of computer you are using:
  *
  * <pre>{@code
- * if pocket then
- *   print("On a pocket computer")
- * else
- *   print("On something else")
- * end
+ * let onPocket = true;
+ * try {
+ *     require('pocket');
+ * } catch {
+ *     onPocket = false;
+ * }
+ * console.log(onPocket ? 'On a pocket computer' : 'On something else');
  * }</pre>
  * <p>
  * ## Recipes
