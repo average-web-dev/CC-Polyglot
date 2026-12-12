@@ -1,15 +1,20 @@
 package com.example.examplemod;
 
 import com.example.examplemod.data.TurtleUpgradeProvider;
+import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModel;
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
+import net.fabricmc.fabric.api.datagen.v1.provider.FabricCodecDataProvider;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricDynamicRegistryProvider;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
+import net.minecraft.data.PackOutput;
+import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 
 /**
  * Data generators for our Fabric example mod.
@@ -24,14 +29,25 @@ public class FabricExampleModDataGenerator implements DataGeneratorEntrypoint {
     // @start region=turtle_upgrades
     private static void addTurtleUpgrades(FabricDataGenerator.Pack pack, CompletableFuture<HolderLookup.Provider> registries) {
         var fullRegistryPatch = TurtleUpgradeProvider.makeUpgradeRegistry(registries);
-        pack.addProvider((FabricDataOutput output) -> new AutomaticDynamicRegistryProvider(output, fullRegistryPatch));
+        pack.addProvider((FabricPackOutput output) -> new AutomaticDynamicRegistryProvider(output, fullRegistryPatch));
+        pack.addProvider((FabricPackOutput output) -> new FabricCodecDataProvider<>(output, registries, PackOutput.Target.RESOURCE_PACK, TurtleUpgradeModel.SOURCE, TurtleUpgradeModel.CODEC) {
+            @Override
+            public String getName() {
+                return "Turtle upgrade models";
+            }
+
+            @Override
+            protected void configure(BiConsumer<Identifier, TurtleUpgradeModel.Unbaked> out, HolderLookup.Provider provider) {
+                TurtleUpgradeProvider.addUpgradeModels(out);
+            }
+        });
     }
 
     /**
      * A subclass of {@link FabricDynamicRegistryProvider} that writes all new entries.
      */
     private static class AutomaticDynamicRegistryProvider extends FabricDynamicRegistryProvider {
-        AutomaticDynamicRegistryProvider(FabricDataOutput output, CompletableFuture<RegistrySetBuilder.PatchedRegistries> registries) {
+        AutomaticDynamicRegistryProvider(FabricPackOutput output, CompletableFuture<RegistrySetBuilder.PatchedRegistries> registries) {
             super(output, registries.thenApply(RegistrySetBuilder.PatchedRegistries::patches));
         }
 

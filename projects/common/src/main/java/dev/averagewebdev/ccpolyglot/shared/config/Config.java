@@ -4,9 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.config;
 
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 /**
  * CC: Polyglot's global config.
  *
@@ -30,7 +33,6 @@ public final class Config {
     public static int modemRangeDuringStorm = 64;
     public static int modemHighAltitudeRangeDuringStorm = 384;
     public static int maxNotesPerTick = 8;
-    public static MonitorRenderer monitorRenderer = MonitorRenderer.BEST;
     public static int monitorDistance = 65;
     public static long monitorBandwidth = 1_000_000;
 

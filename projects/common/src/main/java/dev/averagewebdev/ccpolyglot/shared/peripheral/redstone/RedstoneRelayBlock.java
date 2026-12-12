@@ -4,7 +4,6 @@
 package dev.averagewebdev.ccpolyglot.shared.peripheral.redstone;
 
 import com.mojang.serialization.MapCodec;
-import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import dev.averagewebdev.ccpolyglot.shared.common.IBundledRedstoneBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,13 +12,14 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.redstone.Orientation;
+import org.jspecify.annotations.Nullable;
 
 
 /**
@@ -80,17 +80,9 @@ public final class RedstoneRelayBlock extends HorizontalDirectionalBlock impleme
         return level.getBlockEntity(pos) instanceof RedstoneRelayBlockEntity relay ? relay.getBundledRedstoneOutput(side) : 0;
     }
 
-    @ForgeOverride
-    public void onNeighborChange(BlockState state, LevelReader world, BlockPos pos, BlockPos neighbour) {
-        // This is only required for MoreRed, which does not fire block updates when bundled redstone changes, see
-        // <a href="https://github.com/cc-tweaked/CC-Tweaked/issues/2316">#2316</a>.
-        if (world.getBlockEntity(pos) instanceof RedstoneRelayBlockEntity relay) relay.neighborChanged(neighbour);
-    }
-
     @Override
-    @Deprecated
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block neighbourBlock, BlockPos neighbourPos, boolean isMoving) {
-        if (world.getBlockEntity(pos) instanceof RedstoneRelayBlockEntity relay) relay.neighborChanged(neighbourPos);
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbourBlock, @Nullable Orientation orientation, boolean isMoving) {
+        if (level.getBlockEntity(pos) instanceof RedstoneRelayBlockEntity relay) relay.neighborChanged();
     }
 
     @Override

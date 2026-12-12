@@ -20,11 +20,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.RegistryFixedCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
@@ -143,32 +145,82 @@ public final class UpgradeManager<T extends UpgradeBase> {
     }
 
     public String getOwner(Holder.Reference<T> upgrade) {
-        var ns = upgrade.key().location().getNamespace();
+        var ns = upgrade.key().identifier().getNamespace();
         return ns.equals("minecraft") ? CCPolyglotAPI.MOD_ID : ns;
 
         // TODO: Would be nice if we could use the registration info here.
     }
 
     /**
+<<<<<<< HEAD
      * The upgrade of one item of a stack: equipping or crafting takes a single item from it, with its components.
      *
      * @param registries The registries.
      * @param stack      The stack, of any size.
      * @return The upgrade with that one item, or {@code null} if the item is no upgrade.
      */
+=======
+     * Determine our "creator mod" from a list of upgrades.
+     * <p>
+     * We attempt to find the first non-vanilla/non-CC upgrade.
+     *
+     * @param first  The first upgrade.
+     * @param second The second upgrade.
+     * @return The owning mod id of this item.
+     */
+    public String getOwner(@Nullable UpgradeData<T> first, @Nullable UpgradeData<T> second) {
+        if (first != null) {
+            var mod = getOwner(first.holder());
+            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
+        }
+
+        if (second != null) {
+            var mod = getOwner(second.holder());
+            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
+        }
+
+        return CCPolyglotAPI.MOD_ID;
+    }
+
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     @Nullable
     public UpgradeData<T> get(HolderLookup.Provider registries, ItemStack stack) {
+        return stack.isEmpty() ? null : get(registries.lookupOrThrow(registry), stack);
+    }
+
+    @Nullable
+    public UpgradeData<T> get(HolderLookup<T> registries, ItemStack stack) {
         if (stack.isEmpty()) return null;
         var item = stack.copyWithCount(1);
 
-        return registries.lookupOrThrow(registry).listElements()
+        return registries.listElements()
             .filter(holder -> {
                 var upgrade = holder.value();
+<<<<<<< HEAD
                 return upgrade.isUpgradeItem(item) && upgrade.isItemSuitable(item);
             })
             // An upgrade whose crafting ingredient names the item wins over one that takes any suitable item.
             .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(item)))
             .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(item)))
+=======
+                var craftingStack = upgrade.getCraftingItem();
+                return craftingStack.is(stack.getItem()) && upgrade.isItemSuitable(stack);
+            })
+            .findAny()
+            .map(x -> UpgradeData.of(x, x.value().getUpgradeData(ItemStackTemplate.fromNonEmptyStack(stack))))
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             .orElse(null);
+    }
+
+    public static Component getName(String baseString, @Nullable UpgradeBase first, @Nullable UpgradeBase second) {
+        if (first != null && second != null) {
+            return Component.translatable(baseString + ".upgraded_twice", second.getAdjective(), first.getAdjective());
+        } else if (first != null) {
+            return Component.translatable(baseString + ".upgraded", first.getAdjective());
+        } else if (second != null) {
+            return Component.translatable(baseString + ".upgraded", second.getAdjective());
+        } else {
+            return Component.translatable(baseString);
+        }
     }
 }

@@ -5,33 +5,33 @@
 package dev.averagewebdev.ccpolyglot.data;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
-import net.minecraft.data.worldgen.BootstrapContext;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleOverlay;
+import net.minecraft.resources.Identifier;
+
+import java.util.function.BiConsumer;
 
 /**
  * Built-in turtle overlays.
  */
 final class TurtleOverlays {
-    public static final ResourceKey<TurtleOverlay> RAINBOW_FLAG = create("rainbow_flag");
-    public static final ResourceKey<TurtleOverlay> TRANS_FLAG = create("trans_flag");
+    public static final Identifier RAINBOW_FLAG = create("rainbow_flag");
+    public static final Identifier TRANS_FLAG = create("trans_flag");
 
-    private static ResourceKey<TurtleOverlay> create(String name) {
-        return ResourceKey.create(TurtleOverlay.REGISTRY, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
+    private static Identifier create(String name) {
+        return Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name);
     }
 
     private TurtleOverlays() {
     }
 
-    public static void register(BootstrapContext<TurtleOverlay> registry) {
-        registry.register(RAINBOW_FLAG, new TurtleOverlay(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_rainbow_overlay"),
+    public static void register(BiConsumer<Identifier, TurtleOverlay.Unbaked> registry) {
+        registry.accept(RAINBOW_FLAG, new TurtleOverlay.Unbaked(
+            Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_rainbow_overlay"),
             true
         ));
 
-        registry.register(TRANS_FLAG, new TurtleOverlay(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_trans_overlay"),
+        registry.accept(TRANS_FLAG, new TurtleOverlay.Unbaked(
+            Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_trans_overlay"),
             true
         ));
     }

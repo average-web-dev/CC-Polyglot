@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.client.platform;
 
 import com.google.auto.service.AutoService;
+<<<<<<< HEAD
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.client.model.FoiledModel;
 import dev.averagewebdev.ccpolyglot.client.render.ModelRenderer;
@@ -22,38 +23,16 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.material.Fluid;
 import org.jspecify.annotations.Nullable;
+=======
+import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
+import net.minecraft.client.resources.model.ModelDebugName;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-@AutoService(dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper.class)
+@AutoService(ClientPlatformHelper.class)
 public class ClientPlatformHelperImpl implements ClientPlatformHelper {
-    private static final RandomSource random = RandomSource.create(0);
-
     @Override
-    public BakedModel getModel(ModelManager manager, ResourceLocation resourceLocation) {
-        var model = manager.getModel(resourceLocation);
-        return model == null ? manager.getMissingModel() : model;
-    }
-
-    @Override
-    public BakedModel getModel(ModelManager manager, ModelResourceLocation modelLocation, @Nullable ResourceLocation resourceLocation) {
-        return resourceLocation == null ? manager.getModel(modelLocation) : getModel(manager, resourceLocation);
-    }
-
-    @Override
-    public BakedModel createdFoiledModel(BakedModel model) {
-        return new FoiledModel(model);
-    }
-
-    @Override
-    public void renderBakedModel(PoseStack transform, MultiBufferSource buffers, BakedModel model, int lightmapCoord, int overlayLight, int @Nullable [] tints) {
-        // Unfortunately we can't call Fabric's emitItemQuads here, as there's no way to obtain a RenderContext via the
-        // API. Instead, we special case our FoiledModel, and just render everything else normally.
-        var buffer = ItemRenderer.getFoilBuffer(buffers, Sheets.translucentCullBlockSheet(), true, model instanceof FoiledModel);
-
-        for (var faceIdx = 0; faceIdx <= ModelHelper.NULL_FACE_ID; faceIdx++) {
-            var face = ModelHelper.faceFromIndex(faceIdx);
-            random.setSeed(42);
-            ModelRenderer.renderQuads(transform, buffer, model.getQuads(null, face, random), lightmapCoord, overlayLight, tints);
-        }
+    public <T> ModelKey<T> createModelKey(ModelDebugName name) {
+        return new FabricModelKey<>(ExtraModelKey.create(name::debugName));
     }
 
     @Override

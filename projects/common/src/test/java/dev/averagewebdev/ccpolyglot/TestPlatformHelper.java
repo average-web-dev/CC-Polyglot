@@ -8,7 +8,6 @@ import com.google.auto.service.AutoService;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.ArgumentType;
 import dev.averagewebdev.ccpolyglot.api.media.IMedia;
-import dev.averagewebdev.ccpolyglot.api.media.MediaProvider;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.impl.AbstractCCPolyglotAPI;
@@ -23,9 +22,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -40,13 +41,15 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.EntityHitResult;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -131,13 +134,13 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     }
 
     @Override
-    public int getBurnTime(ItemStack stack) {
+    public int getBurnTime(MinecraftServer server, ItemStack stack) {
         throw new UnsupportedOperationException("Cannot get burn time inside tests");
     }
 
     @Override
-    public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        return new ItemStack(stack.getItem().getCraftingRemainingItem());
+    public ItemStackTemplate getCraftingRemainingItem(ItemStack stack) {
+        return stack.getItem().getCraftingRemainder();
     }
 
     @Override
@@ -161,7 +164,7 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     }
 
     @Override
-    public boolean interactWithEntity(ServerPlayer player, Entity entity, Vec3 hitPos) {
+    public boolean interactWithEntity(ServerPlayer player, EntityHitResult hit) {
         throw new UnsupportedOperationException("Cannot interact with the world inside tests");
     }
 
@@ -176,12 +179,21 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     }
 
     @Override
+<<<<<<< HEAD
     public ItemContainer wrapContainer(Container container) {
         throw new UnsupportedOperationException("Cannot wrap container");
     }
 
     @Override
     public ItemContainer wrapContainerRotated(Container container, int offset) {
+=======
+    public ClickEvent createOpenFolderAction(Path path) {
+        throw new UnsupportedOperationException("Cannot create open folder ClickEvent");
+    }
+
+    @Override
+    public ContainerTransfer.Slotted wrapContainer(Container container) {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         throw new UnsupportedOperationException("Cannot wrap container");
     }
 
@@ -227,11 +239,6 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     @Override
     public @Nullable EnergyHandle getEnergyStorage(IPeripheral peripheral) {
         throw new UnsupportedOperationException("Cannot interact with the world inside tests");
-    }
-
-    @Override
-    public void registerMediaProvider(MediaProvider provider) {
-        throw new UnsupportedOperationException("Cannot register media providers inside tests");
     }
 
     @Override

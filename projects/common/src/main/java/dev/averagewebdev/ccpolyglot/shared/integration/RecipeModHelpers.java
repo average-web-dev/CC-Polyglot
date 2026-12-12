@@ -15,8 +15,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -45,7 +45,7 @@ public final class RecipeModHelpers {
      * @param id The recipe ID.
      * @return Whether it should be removed.
      */
-    public static boolean shouldRemoveRecipe(ResourceLocation id) {
+    public static boolean shouldRemoveRecipe(Identifier id) {
         if (!id.getNamespace().equals(CCPolyglotAPI.MOD_ID)) return false;
 
         var path = id.getPath();
@@ -78,6 +78,17 @@ public final class RecipeModHelpers {
         for (var turtle : TURTLES) {
             for (var upgrade : upgrades) upgradeItems.add(turtle(turtle.get(), null, upgrade));
         }
+<<<<<<< HEAD
+=======
+
+        for (var pocketSupplier : POCKET_COMPUTERS) {
+            var pocket = pocketSupplier.get();
+            forEachRegistry(registries, IPocketUpgrade.REGISTRY, upgrade ->
+                upgradeItems.add(DataComponentUtil.createStack(pocket, ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), UpgradeData.ofDefault(upgrade)))
+            );
+        }
+
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         return upgradeItems;
     }
 

@@ -35,8 +35,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleTool;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -46,18 +46,25 @@ import org.jspecify.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.function.Function;
 
 public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
+<<<<<<< HEAD
     private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::basic, stack -> ItemDetails.of(stack, true));
     private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>(BlockDetails::basic, BlockDetails::full);
     private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>(EntityDetails::basic, EntityDetails::full);
+=======
+    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::fillBasic);
+    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>((m, r, b) -> BlockDetails.fillBasic(m, b));
+    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>((m, r, b) -> EntityDetails.fillBasic(m, b));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-    protected static final ResourceKey<Registry<UpgradeType<? extends ITurtleUpgrade>>> turtleUpgradeRegistryId = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrade_type"));
-    protected static final ResourceKey<Registry<UpgradeType<? extends IPocketUpgrade>>> pocketUpgradeRegistryId = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_upgrade_type"));
+    protected static final ResourceKey<Registry<UpgradeType<? extends ITurtleUpgrade>>> turtleUpgradeRegistryId = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrade_type"));
+    protected static final ResourceKey<Registry<UpgradeType<? extends IPocketUpgrade>>> pocketUpgradeRegistryId = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_upgrade_type"));
 
     public static @Nullable InputStream getResourceFile(MinecraftServer server, String domain, String subPath) {
         var manager = server.getResourceManager();
-        var resource = manager.getResource(ResourceLocation.fromNamespaceAndPath(domain, subPath)).orElse(null);
+        var resource = manager.getResource(Identifier.fromNamespaceAndPath(domain, subPath)).orElse(null);
         if (resource == null) return null;
         try {
             return resource.open();
@@ -84,7 +91,7 @@ public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
     }
 
     @Override
-    public final void registerGenericSource(GenericSource source) {
+    public final void registerGenericSource(Function<MinecraftServer, GenericSource> source) {
         GenericSources.register(source);
     }
 

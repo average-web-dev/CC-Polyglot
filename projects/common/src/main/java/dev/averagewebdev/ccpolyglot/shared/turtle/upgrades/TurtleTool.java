@@ -39,6 +39,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Shearable;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -48,7 +49,11 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+<<<<<<< HEAD
 import net.minecraft.world.item.ShearsItem;
+=======
+import net.minecraft.world.item.ItemStackTemplate;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -76,7 +81,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     final @Nullable TagKey<Block> breakable;
 
     public TurtleTool(TurtleToolSpec spec) {
-        super(TurtleUpgradeType.TOOL, spec.adjective(), new ItemStack(spec.item()));
+        super(TurtleUpgradeType.TOOL, spec.adjective(), new ItemStackTemplate(spec.item(), 1, DataComponentPatch.EMPTY));
         this.spec = spec;
         this.breakable = spec.breakable().orElse(null);
     }
@@ -113,18 +118,18 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     }
 
     @Override
-    public DataComponentPatch getUpgradeData(ItemStack stack) {
-        return stack.getComponentsPatch();
+    public DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
+        return stack.components();
     }
 
     @Override
-    public ItemStack getUpgradeItem(DataComponentPatch upgradeData) {
+    public ItemStackTemplate getUpgradeItem(DataComponentPatch upgradeData) {
         // Copy upgrade data back to the item.
-        var item = super.getUpgradeItem(upgradeData).copy();
-        item.applyComponents(upgradeData);
-        return item;
+        var item = super.getUpgradeItem(upgradeData);
+        return new ItemStackTemplate(item.item(), 1, upgradeData);
     }
 
+<<<<<<< HEAD
     /**
      * The tool equipped on a side, as it is now.
      *
@@ -134,6 +139,11 @@ public class TurtleTool extends AbstractTurtleUpgrade {
      */
     protected ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
         return getUpgradeItem(turtle.getUpgradeData(side));
+=======
+    private ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
+        var upgradeData = turtle.getUpgradeData(side);
+        return super.getUpgradeItem(upgradeData).apply(upgradeData);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -171,7 +181,11 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         }
 
         // If the tool has changed, no clue what's going on.
+<<<<<<< HEAD
         if (stack.getItem() != oldStack.getItem()) return;
+=======
+        if (!stack.is(spec.item())) return;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         if (!ItemStack.matches(oldStack, stack)) storeToolStack(turtle, side, stack);
     }
@@ -340,8 +354,12 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             var hitEntity = entityHit.getEntity();
 
             // Start claiming entity drops
+<<<<<<< HEAD
             DropConsumer.set(hitEntity, TurtleUtil.dropConsumer(turtle));
             DropConsumer.captureExperience();
+=======
+            DropConsumer.set(hitEntity);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
             if (stack.getItem() instanceof ShearsItem && hitEntity instanceof Shearable shearable) {
                 // Shears shear what they can shear, rather than hurting it.
@@ -387,11 +405,11 @@ public class TurtleTool extends AbstractTurtleUpgrade {
     static boolean attackEntity(ServerPlayer player, Direction direction, Entity entity, float baseDamage) {
         var tool = player.getWeaponItem();
         var source = player.damageSources().playerAttack(player);
-        var bonusDamage = EnchantmentHelper.modifyDamage(player.serverLevel(), tool, entity, source, baseDamage) - baseDamage;
+        var bonusDamage = EnchantmentHelper.modifyDamage(player.level(), tool, entity, source, baseDamage) - baseDamage;
 
         // If this is a projectile, attempt to deflect it instead.
-        if (entity.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile &&
-            projectile.deflect(ProjectileDeflection.AIM_DEFLECT, player, player, true)
+        if (entity.is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectile &&
+            projectile.deflect(ProjectileDeflection.AIM_DEFLECT, player, EntityReference.of(player), true)
         ) {
             return true;
         }
@@ -402,13 +420,13 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
         // Compute the total damage, and deal it out.
         var damage = baseDamage + bonusDamage + tool.getItem().getAttackDamageBonus(entity, baseDamage, source);
-        if (!entity.hurt(source, damage)) return false;
+        if (!entity.hurtServer(player.level(), source, damage)) return false;
 
         // Special case for armor stands: attack twice to guarantee destroy
-        if (entity.isAlive() && entity instanceof ArmorStand) entity.hurt(source, damage);
+        if (entity.isAlive() && entity instanceof ArmorStand) entity.hurtServer(player.level(), source, damage);
 
         // Apply knockback
-        var knockBack = EnchantmentHelper.modifyKnockback(player.serverLevel(), tool, entity, source, (float) player.getAttributeValue(Attributes.ATTACK_KNOCKBACK));
+        var knockBack = EnchantmentHelper.modifyKnockback(player.level(), tool, entity, source, (float) player.getAttributeValue(Attributes.ATTACK_KNOCKBACK));
         if (knockBack > 0) {
             if (entity instanceof LivingEntity target) {
                 target.knockback(knockBack * 0.5, -direction.getStepX(), -direction.getStepZ());
@@ -426,7 +444,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         var didHurt = entity instanceof LivingEntity target && tool.hurtEnemy(target, player);
 
         // Apply remaining enchantments
-        EnchantmentHelper.doPostAttackEffects(player.serverLevel(), entity, source);
+        EnchantmentHelper.doPostAttackEffects(player.level(), entity, source);
 
         // Damage the original item stack.
         if (!tool.isEmpty() && entity instanceof LivingEntity living && didHurt) {
@@ -474,9 +492,13 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             if (!breakable.isSuccess()) return breakable;
 
             // And break it!
+<<<<<<< HEAD
             DropConsumer.set(level, blockPosition, TurtleUtil.dropConsumer(turtle));
             DropConsumer.captureExperience();
             var before = level.getBlockState(blockPosition);
+=======
+            DropConsumer.set(level, blockPosition);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             var broken = !turtlePlayer.isBlockProtected(level, blockPosition) && turtlePlayer.player().gameMode.destroyBlock(blockPosition);
             // A block broken in parts (a cable and its modem) cancels the break on Fabric once it removed one part.
             if (!broken && level.getBlockState(blockPosition) != before) broken = true;

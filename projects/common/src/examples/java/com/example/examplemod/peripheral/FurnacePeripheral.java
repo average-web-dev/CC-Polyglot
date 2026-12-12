@@ -3,7 +3,7 @@ package com.example.examplemod.peripheral;
 import com.example.examplemod.ExampleMod;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.GenericPeripheral;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 
 /**
@@ -17,13 +17,13 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 public class FurnacePeripheral implements GenericPeripheral {
     @Override
     public String id() {
-        return ResourceLocation.fromNamespaceAndPath(ExampleMod.MOD_ID, "furnace").toString();
+        return Identifier.fromNamespaceAndPath(ExampleMod.MOD_ID, "furnace").toString();
     }
 
     @ScriptFunction(mainThread = true)
     public int getBurnTime(AbstractFurnaceBlockEntity furnace) {
         // Don't do it this way! Use an access widener/transformer to access the "litTime" field instead.
-        return furnace.saveWithoutMetadata(furnace.getLevel().registryAccess()).getInt("BurnTime");
+        return furnace.saveWithoutMetadata(furnace.getLevel().registryAccess()).getShortOr("lit_time_remaining", (short) 0);
     }
 }
 // @end region=body

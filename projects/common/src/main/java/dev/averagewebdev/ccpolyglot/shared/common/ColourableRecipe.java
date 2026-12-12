@@ -4,24 +4,26 @@
 
 package dev.averagewebdev.ccpolyglot.shared.common;
 
+import com.mojang.serialization.MapCodec;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.util.ColourTracker;
 import dev.averagewebdev.ccpolyglot.shared.util.ColourUtils;
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public final class ColourableRecipe extends CustomRecipe {
-    public ColourableRecipe(CraftingBookCategory category) {
-        super(category);
+    public static final ColourableRecipe INSTANCE = new ColourableRecipe();
+    public static final MapCodec<ColourableRecipe> CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ColourableRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    public static final RecipeSerializer<ColourableRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
+
+    private ColourableRecipe() {
     }
 
     @Override
@@ -35,7 +37,7 @@ public final class ColourableRecipe extends CustomRecipe {
             if (stack.is(CCPolyglotTags.Items.DYEABLE)) {
                 if (hasColourable) return false;
                 hasColourable = true;
-            } else if (ColourUtils.getStackColour(stack) != null) {
+            } else if (ColourUtils.isDye(stack)) {
                 hasDye = true;
             } else {
                 return false;
@@ -46,7 +48,7 @@ public final class ColourableRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput inv, HolderLookup.Provider registryAccess) {
+    public ItemStack assemble(CraftingInput inv) {
         var colourable = ItemStack.EMPTY;
 
         var tracker = new ColourTracker();
@@ -59,24 +61,18 @@ public final class ColourableRecipe extends CustomRecipe {
             if (stack.is(CCPolyglotTags.Items.DYEABLE)) {
                 colourable = stack;
             } else {
-                var dye = ColourUtils.getStackColour(stack);
+                var dye = ColourUtils.getDyeColour(stack);
                 if (dye != null) tracker.addColour(dye);
             }
         }
 
         return colourable.isEmpty()
             ? ItemStack.EMPTY
-            : DataComponentUtil.createResult(colourable, DataComponents.DYED_COLOR, new DyedItemColor(tracker.getColour(), false));
-
-    }
-
-    @Override
-    public boolean canCraftInDimensions(int x, int y) {
-        return x >= 2 && y >= 2;
+            : DataComponentUtil.setDyeColour(colourable.copyWithCount(1), tracker.getColour());
     }
 
     @Override
     public RecipeSerializer<ColourableRecipe> getSerializer() {
-        return ModRegistry.RecipeSerializers.DYEABLE_ITEM.get();
+        return SERIALIZER;
     }
 }

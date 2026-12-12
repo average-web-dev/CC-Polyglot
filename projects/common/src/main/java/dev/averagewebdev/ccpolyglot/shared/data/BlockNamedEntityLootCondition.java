@@ -4,13 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.data;
 
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 import java.util.Set;
 
@@ -19,6 +18,7 @@ import java.util.Set;
  */
 public final class BlockNamedEntityLootCondition implements LootItemCondition {
     public static final BlockNamedEntityLootCondition INSTANCE = new BlockNamedEntityLootCondition();
+    public static final MapCodec<BlockNamedEntityLootCondition> CODEC = MapCodec.unit(BlockNamedEntityLootCondition.INSTANCE);
     public static final Builder BUILDER = () -> INSTANCE;
 
     private BlockNamedEntityLootCondition() {
@@ -26,17 +26,17 @@ public final class BlockNamedEntityLootCondition implements LootItemCondition {
 
     @Override
     public boolean test(LootContext lootContext) {
-        var tile = lootContext.getParamOrNull(LootContextParams.BLOCK_ENTITY);
+        var tile = lootContext.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         return tile instanceof Nameable nameable && nameable.hasCustomName();
     }
 
     @Override
-    public Set<LootContextParam<?>> getReferencedContextParams() {
+    public Set<ContextKey<?>> getReferencedContextParams() {
         return Set.of(LootContextParams.BLOCK_ENTITY);
     }
 
     @Override
-    public LootItemConditionType getType() {
-        return ModRegistry.LootItemConditionTypes.BLOCK_NAMED.get();
+    public MapCodec<BlockNamedEntityLootCondition> codec() {
+        return CODEC;
     }
 }

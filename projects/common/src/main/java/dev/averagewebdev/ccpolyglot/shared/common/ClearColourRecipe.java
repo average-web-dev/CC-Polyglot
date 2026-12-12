@@ -4,15 +4,14 @@
 
 package dev.averagewebdev.ccpolyglot.shared.common;
 
+import com.mojang.serialization.MapCodec;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -22,8 +21,12 @@ import net.minecraft.world.level.Level;
  * Craft a wet sponge with a {@linkplain CCPolyglotTags.Items#DYEABLE dyable item} to remove its dye.
  */
 public final class ClearColourRecipe extends CustomRecipe {
-    public ClearColourRecipe(CraftingBookCategory category) {
-        super(category);
+    public static final ClearColourRecipe INSTANCE = new ClearColourRecipe();
+    public static final MapCodec<ClearColourRecipe> CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClearColourRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    public static final RecipeSerializer<ClearColourRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
+
+    private ClearColourRecipe() {
     }
 
     @Override
@@ -50,7 +53,7 @@ public final class ClearColourRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput inv, HolderLookup.Provider registryAccess) {
+    public ItemStack assemble(CraftingInput inv) {
         var colourable = ItemStack.EMPTY;
 
         for (var i = 0; i < inv.size(); i++) {
@@ -60,7 +63,9 @@ public final class ClearColourRecipe extends CustomRecipe {
 
         if (colourable.isEmpty()) return ItemStack.EMPTY;
 
-        return DataComponentUtil.createResult(colourable, DataComponents.DYED_COLOR, null);
+        var result = colourable.copyWithCount(1);
+        result.remove(DataComponents.DYED_COLOR);
+        return result;
     }
 
     @Override
@@ -73,12 +78,7 @@ public final class ClearColourRecipe extends CustomRecipe {
     }
 
     @Override
-    public boolean canCraftInDimensions(int x, int y) {
-        return x * y >= 2;
-    }
-
-    @Override
     public RecipeSerializer<ClearColourRecipe> getSerializer() {
-        return ModRegistry.RecipeSerializers.DYEABLE_ITEM_CLEAR.get();
+        return SERIALIZER;
     }
 }

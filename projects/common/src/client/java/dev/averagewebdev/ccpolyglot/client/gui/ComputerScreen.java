@@ -8,7 +8,8 @@ import dev.averagewebdev.ccpolyglot.client.gui.widgets.ComputerSidebar;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -23,10 +24,11 @@ import static dev.averagewebdev.ccpolyglot.client.render.ComputerBorderRenderer.
  */
 public final class ComputerScreen<T extends AbstractComputerMenu> extends AbstractComputerScreen<T> {
     public ComputerScreen(T container, Inventory player, Component title) {
-        super(container, player, title, BORDER);
-
-        imageWidth = TerminalWidget.getWidth(terminalData.getWidth()) + BORDER * 2 + AbstractComputerMenu.SIDEBAR_WIDTH;
-        imageHeight = TerminalWidget.getHeight(terminalData.getHeight()) + BORDER * 2;
+        super(
+            container, player, title, BORDER,
+            TerminalWidget.getWidth(container.getTerminal().getWidth()) + BORDER * 2 + AbstractComputerMenu.SIDEBAR_WIDTH,
+            TerminalWidget.getHeight(container.getTerminal().getHeight()) + BORDER * 2
+        );
     }
 
     @Override
@@ -38,17 +40,19 @@ public final class ComputerScreen<T extends AbstractComputerMenu> extends Abstra
     }
 
     @Override
-    public void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTicks);
         // Draw a border around the terminal
         var terminal = getTerminal();
         var computerTextures = GuiSprites.getComputerTextures(family);
 
         graphics.blitSprite(
-            computerTextures.border(),
+            RenderPipelines.GUI_TEXTURED, computerTextures.border(),
             terminal.getX() - BORDER, terminal.getY() - BORDER, terminal.getWidth() + BORDER * 2, terminal.getHeight() + BORDER * 2
         );
+
         graphics.blitSprite(
-            Nullability.assertNonNull(computerTextures.sidebar()),
+            RenderPipelines.GUI_TEXTURED, Nullability.assertNonNull(computerTextures.sidebar()),
             leftPos, topPos + sidebarYOffset, AbstractComputerMenu.SIDEBAR_WIDTH, ComputerSidebar.HEIGHT
         );
     }

@@ -1,7 +1,7 @@
 {
   "variants": {
     "facing=east": {"model": "cc_polyglot:block/redstone_relay", "y": 90},
-    "facing=north": {"model": "cc_polyglot:block/redstone_relay", "y": 0},
+    "facing=north": {"model": "cc_polyglot:block/redstone_relay"},
     "facing=south": {"model": "cc_polyglot:block/redstone_relay", "y": 180},
     "facing=west": {"model": "cc_polyglot:block/redstone_relay", "y": 270}
   }

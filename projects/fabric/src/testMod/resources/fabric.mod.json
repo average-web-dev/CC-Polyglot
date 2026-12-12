@@ -1,6 +1,6 @@
 {
     "schemaVersion": 1,
-    "id": "cc-datagen",
+    "id": "cctest",
     "version": "1.0.0",
     "entrypoints": {
         "main": [
@@ -11,7 +11,8 @@
         ]
     },
     "mixins": [
-        "cc_polyglot-gametest.mixins.json"
+        "cc_polyglot-gametest.mixins.json",
+        "cc_polyglot-gametest.fabric.mixins.json"
     ],
     "depends": {
         "cc_polyglot": "*"

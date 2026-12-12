@@ -4,154 +4,173 @@
 
 package dev.averagewebdev.ccpolyglot.client.render;
 
+import com.google.errorprone.annotations.concurrent.LazyInit;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.mojang.math.Transformation;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.api.client.StandaloneModel;
+import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.client.ClientRegistry;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleOverlay;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleOverlayManager;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModelManager;
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.CommonColors;
-import net.minecraft.util.FastColor;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBlockEntity> {
-    public static final ResourceLocation COLOUR_TURTLE_MODEL = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_colour");
+public class TurtleBlockEntityRenderer implements BlockEntityRenderer<TurtleBlockEntity, TurtleBlockEntityRenderer.State> {
+    public static final Identifier NORMAL_TURTLE_MODEL = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_normal");
+    public static final Identifier ADVANCED_TURTLE_MODEL = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_advanced");
+    public static final Identifier COLOUR_TURTLE_MODEL = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_colour");
 
-    private final BlockEntityRenderDispatcher renderer;
-    private final Font font;
+    private final ItemModelResolver itemModelResolver;
 
     public TurtleBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
-        renderer = context.getBlockEntityRenderDispatcher();
-        font = context.getFont();
+        itemModelResolver = context.itemModelResolver();
+    }
+
+    public static final class State extends BlockEntityRenderState {
+        private @Nullable String label;
+        private Vec3 offset = Vec3.ZERO;
+        private int colour;
+        private float yaw;
+        private @LazyInit StandaloneModel model;
+        private @Nullable StandaloneModel overlay;
+        private @Nullable StandaloneModel elfOverlay;
+
+        private float leftAngle;
+        private final ItemStackRenderState leftUpgrade = new ItemStackRenderState();
+
+        private float rightAngle;
+        private final ItemStackRenderState rightUpgrade = new ItemStackRenderState();
+
+        private State() {
+        }
     }
 
     @Override
-    public void render(TurtleBlockEntity turtle, float partialTicks, PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight) {
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(TurtleBlockEntity turtle, State state, float partialTicks, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
+        BlockEntityRenderer.super.extractRenderState(turtle, state, partialTicks, camera, crumblingOverlay);
+
+        var modelManager = Minecraft.getInstance().getModelManager();
+
+        var hit = Minecraft.getInstance().hitResult;
+        state.label = hit != null && hit.getType() == HitResult.Type.BLOCK && turtle.getBlockPos().equals(((BlockHitResult) hit).getBlockPos())
+            ? turtle.getLabel() : null;
+        state.colour = turtle.getColour();
+        state.offset = turtle.getRenderOffset(partialTicks);
+        state.yaw = turtle.getRenderYaw(partialTicks);
+
+        var modelLocation = state.colour == -1
+            ? (turtle.getFamily() == ComputerFamily.NORMAL ? NORMAL_TURTLE_MODEL : ADVANCED_TURTLE_MODEL)
+            : COLOUR_TURTLE_MODEL;
+        state.model = ClientRegistry.getModel(modelManager, modelLocation);
+
+        var overlay = TurtleOverlayManager.get(modelManager, turtle.getOverlay());
+        state.overlay = overlay == null ? null : overlay.model();
+        state.elfOverlay = Holiday.getCurrent() == Holiday.CHRISTMAS && (overlay == null || overlay.showElfOverlay())
+            ? ClientRegistry.getModel(modelManager, TurtleOverlay.ELF_MODEL)
+            : null;
+
+        state.leftAngle = turtle.getToolRenderAngle(TurtleSide.LEFT, partialTicks);
+        extractUpgrade(turtle.getAccess(), TurtleSide.LEFT, state.leftUpgrade);
+
+        state.rightAngle = turtle.getToolRenderAngle(TurtleSide.RIGHT, partialTicks);
+        extractUpgrade(turtle.getAccess(), TurtleSide.RIGHT, state.rightUpgrade);
+    }
+
+    private void extractUpgrade(ITurtleAccess turtle, TurtleSide side, ItemStackRenderState state) {
+        state.clear();
+        var upgrade = turtle.getUpgradeWithData(side);
+        if (upgrade == null) return;
+
+        TurtleUpgradeModelManager.get(Minecraft.getInstance().getModelManager(), upgrade.holder())
+            .renderForItem(upgrade, side, state, itemModelResolver, ItemTransform.NO_TRANSFORM, 31);
+    }
+
+    @Override
+    public void submit(State state, PoseStack transform, SubmitNodeCollector collector, CameraRenderState camera) {
         transform.pushPose();
 
         // Translate the turtle first, so the label moves with it.
-        var offset = turtle.getRenderOffset(partialTicks);
-        transform.translate(offset.x, offset.y, offset.z);
+        transform.translate(state.offset);
 
-        // Render the label
-        var label = turtle.getLabel();
-        var hit = renderer.cameraHitResult;
-        if (label != null && hit != null && hit.getType() == HitResult.Type.BLOCK && turtle.getBlockPos().equals(((BlockHitResult) hit).getBlockPos())) {
-            var mc = Minecraft.getInstance();
-            var font = this.font;
-
-            transform.pushPose();
-            transform.translate(0.5, 1.2, 0.5);
-            transform.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
-            transform.scale(0.025f, -0.025f, 0.025f);
-
-            var matrix = transform.last().pose();
-            var opacity = (int) (mc.options.getBackgroundOpacity(0.25f) * 255) << 24;
-            var width = -font.width(label) / 2.0f;
-            font.drawInBatch(label, width, 0, 0x20ffffff, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, opacity, lightmapCoord);
-            font.drawInBatch(label, width, 0, CommonColors.WHITE, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, lightmapCoord);
-
-            transform.popPose();
+        if (state.label != null) {
+            collector.submitNameTag(
+                transform, new Vec3(0.5, 1.2, 0.5), 0, Component.literal(state.label), false, state.lightCoords,
+                camera.pos.distanceToSqr(Vec3.atCenterOf(state.blockPos)), // TODO: Should we read camera from the render state instead?
+                camera
+            );
         }
 
-        // Then apply rotation and flip if needed.
-        transform.translate(0.5f, 0.5f, 0.5f);
-        var yaw = turtle.getRenderYaw(partialTicks);
-        transform.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
-        if (label != null && (label.equals("Dinnerbone") || label.equals("Grumm"))) {
-            transform.scale(1.0f, -1.0f, 1.0f);
+        // Then apply rotation
+        transform.rotateAround(Axis.YP.rotationDegrees(180.0f - state.yaw), 0.5f, 0.5f, 0.5f);
+
+        // And render our models.
+        state.model.submit(
+            transform, collector, state.lightCoords, OverlayTexture.NO_OVERLAY,
+            state.colour == -1 ? -1 : ARGB.opaque(state.colour),
+            // Similarly, translate the break progress so the breaking decal is applied in turtle-space, rather than
+            // world space.
+            state.breakProgress == null ? null : translateBreakProgress(state.breakProgress, state.yaw)
+        );
+
+        if (state.overlay != null) {
+            state.overlay.submit(transform, collector, state.lightCoords, OverlayTexture.NO_OVERLAY);
         }
-        transform.translate(-0.5f, -0.5f, -0.5f);
-
-        // Render the turtle
-        var colour = turtle.getColour();
-        var overlay = turtle.getOverlay();
-
-        if (colour == -1) {
-            // Render the turtle using its item model.
-            var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper();
-            var model = modelManager.getItemModel(turtle.getBlockState().getBlock().asItem());
-            if (model == null) model = modelManager.getModelManager().getMissingModel();
-            renderModel(transform, buffers, lightmapCoord, overlayLight, model, null);
-        } else {
-            // Otherwise render it using the colour item.
-            renderModel(transform, buffers, lightmapCoord, overlayLight, COLOUR_TURTLE_MODEL, new int[]{ FastColor.ARGB32.opaque(colour) });
+        if (state.elfOverlay != null) {
+            state.elfOverlay.submit(transform, collector, state.lightCoords, OverlayTexture.NO_OVERLAY);
         }
 
-        // Render the overlay
-        if (overlay != null) renderModel(transform, buffers, lightmapCoord, overlayLight, overlay.model(), null);
-
-        // And the Christmas overlay.
-        var showChristmas = TurtleOverlay.showElfOverlay(overlay, Holiday.getCurrent() == Holiday.CHRISTMAS);
-        if (showChristmas) renderModel(transform, buffers, lightmapCoord, overlayLight, TurtleOverlay.ELF_MODEL, null);
-
-        // Render the upgrades
-        renderUpgrade(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.LEFT, partialTicks);
-        renderUpgrade(transform, buffers, lightmapCoord, overlayLight, turtle, TurtleSide.RIGHT, partialTicks);
+        submitUpgrade(transform, collector, state.lightCoords, state.leftAngle, state.leftUpgrade);
+        submitUpgrade(transform, collector, state.lightCoords, state.rightAngle, state.rightUpgrade);
 
         transform.popPose();
     }
 
-    private void renderUpgrade(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, TurtleBlockEntity turtle, TurtleSide side, float f) {
-        var upgrade = turtle.getUpgrade(side);
-        if (upgrade == null) return;
+    private static ModelFeatureRenderer.CrumblingOverlay translateBreakProgress(ModelFeatureRenderer.CrumblingOverlay breakProgress, float yaw) {
+        var pose = breakProgress.cameraPose().copy();
+        pose.rotateAround(Axis.YP.rotationDegrees(180.0f - yaw), 0.5f, 0.5f, 0.5f);
+        return new ModelFeatureRenderer.CrumblingOverlay(breakProgress.progress(), pose);
+    }
+
+    private void submitUpgrade(PoseStack transform, SubmitNodeCollector collector, int lightmapCoord, float angle, ItemStackRenderState state) {
+        if (state.isEmpty()) return;
         transform.pushPose();
 
-        var toolAngle = turtle.getToolRenderAngle(side, f);
+        // Swing the tool
         transform.translate(0.0f, 0.5f, 0.5f);
-        transform.mulPose(Axis.XN.rotationDegrees(toolAngle));
+        transform.mulPose(Axis.XN.rotationDegrees(angle));
         transform.translate(0.0f, -0.5f, -0.5f);
 
-        var model = TurtleUpgradeModellers.getModel(upgrade, turtle.getAccess(), side);
-        applyTransformation(transform, model.matrix());
-        renderModel(transform, buffers, lightmapCoord, overlayLight, model.model(), null);
+        // Then reposition for rendering the item
+        transform.translate(0.5f, 0.5f, 0.5f);
+        state.submit(transform, collector, lightmapCoord, OverlayTexture.NO_OVERLAY, 0);
 
         transform.popPose();
-    }
-
-    private void renderModel(PoseStack transform, MultiBufferSource buffers, int lightmapCoord, int overlayLight, ResourceLocation modelLocation, int @Nullable [] tints) {
-        var modelManager = Minecraft.getInstance().getItemRenderer().getItemModelShaper().getModelManager();
-        renderModel(transform, buffers, lightmapCoord, overlayLight, ClientPlatformHelper.get().getModel(modelManager, modelLocation), tints);
-    }
-
-    /**
-     * Render a block model.
-     *
-     * @param transform     The current matrix stack.
-     * @param renderer      The buffer to write to.
-     * @param lightmapCoord The current lightmap coordinate.
-     * @param overlayLight  The overlay light.
-     * @param model         The model to render.
-     * @param tints         Tints for the quads, as an array of RGB values.
-     * @see net.minecraft.client.renderer.block.ModelBlockRenderer#renderModel
-     */
-    private void renderModel(PoseStack transform, MultiBufferSource renderer, int lightmapCoord, int overlayLight, BakedModel model, int @Nullable [] tints) {
-        ClientPlatformHelper.get().renderBakedModel(transform, renderer, model, lightmapCoord, overlayLight, tints);
-    }
-
-    private static void applyTransformation(PoseStack stack, Transformation transformation) {
-        var trans = transformation.getTranslation();
-        stack.translate(trans.x(), trans.y(), trans.z());
-
-        stack.mulPose(transformation.getLeftRotation());
-
-        var scale = transformation.getScale();
-        stack.scale(scale.x(), scale.y(), scale.z());
-
-        stack.mulPose(transformation.getRightRotation());
     }
 }

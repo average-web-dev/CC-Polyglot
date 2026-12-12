@@ -7,7 +7,6 @@ package dev.averagewebdev.ccpolyglot.impl;
 import com.google.auto.service.AutoService;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
-import dev.averagewebdev.ccpolyglot.api.media.MediaProvider;
 import dev.averagewebdev.ccpolyglot.impl.detail.DetailRegistryImpl;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidData;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.ComponentLookup;
@@ -26,7 +25,11 @@ import java.util.Objects;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIForgeService {
+<<<<<<< HEAD
     private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>(FluidData::basic, FluidData::full);
+=======
+    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>((m, r, d) -> FluidData.fillBasic(m, d));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     private @Nullable String version;
 
@@ -47,11 +50,6 @@ public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CC
     @Override
     public DetailRegistry<FluidStack> getFluidStackDetailRegistry() {
         return fluidStackDetails;
-    }
-
-    @Override
-    public void registerMediaProvider(MediaProvider provider) {
-        MediaProviders.register(provider);
     }
 
     /**

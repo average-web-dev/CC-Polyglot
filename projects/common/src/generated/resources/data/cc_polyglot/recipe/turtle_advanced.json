@@ -1,12 +1,8 @@
 {
   "type": "cc_polyglot:transform_shaped",
   "category": "redstone",
-  "function": [{"type": "cc_polyglot:copy_components", "from": {"item": "cc_polyglot:computer_advanced"}}],
-  "key": {
-    "#": {"tag": "c:ingots/gold"},
-    "C": {"item": "cc_polyglot:computer_advanced"},
-    "I": {"tag": "c:chests/wooden"}
-  },
+  "function": [{"type": "cc_polyglot:copy_components", "from": "cc_polyglot:computer_advanced"}],
+  "key": {"#": "#c:ingots/gold", "C": "cc_polyglot:computer_advanced", "I": "#c:chests/wooden"},
   "pattern": ["###", "#C#", "#I#"],
-  "result": {"count": 1, "id": "cc_polyglot:turtle_advanced"}
+  "result": {"id": "cc_polyglot:turtle_advanced"}
 }

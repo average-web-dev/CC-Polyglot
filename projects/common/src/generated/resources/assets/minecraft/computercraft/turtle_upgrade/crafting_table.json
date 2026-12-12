@@ -1,0 +1,5 @@
+{
+  "type": "cc_polyglot:sided",
+  "left": "cc_polyglot:block/turtle_crafting_table_left",
+  "right": "cc_polyglot:block/turtle_crafting_table_right"
+}

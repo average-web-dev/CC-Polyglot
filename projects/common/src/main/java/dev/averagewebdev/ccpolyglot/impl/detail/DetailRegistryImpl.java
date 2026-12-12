@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.impl.detail;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailProvider;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
+import net.minecraft.core.HolderLookup;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -38,6 +39,7 @@ public class DetailRegistryImpl<T, B extends Record, D extends Record> implement
     }
 
     @Override
+<<<<<<< HEAD
     public Detail<B> getBasicDetails(T object) {
         Objects.requireNonNull(object, "object cannot be null");
         return new Detail<>(basic.apply(object));
@@ -50,5 +52,22 @@ public class DetailRegistryImpl<T, B extends Record, D extends Record> implement
         var details = new Detail<>(full.apply(object));
         for (var provider : providers) provider.provideDetails(details, object);
         return details;
+=======
+    public Map<String, Object> getBasicDetails(HolderLookup.Provider registries, T object) {
+        Objects.requireNonNull(object, "object cannot be null");
+
+        Map<String, Object> map = new HashMap<>(4);
+        basic.provideDetails(map, registries, object);
+        return map;
+    }
+
+    @Override
+    public Map<String, Object> getDetails(HolderLookup.Provider registries, T object) {
+        Objects.requireNonNull(object, "object cannot be null");
+
+        Map<String, Object> map = new HashMap<>();
+        for (var provider : providers) provider.provideDetails(map, registries, object);
+        return map;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

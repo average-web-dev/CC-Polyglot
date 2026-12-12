@@ -11,5 +11,9 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(GameTestInfo.class)
 public interface GameTestInfoAccessor {
     @Invoker("getTick")
+<<<<<<< HEAD
     long cc_polyglot$getTick();
+=======
+    int computercraft$getTick();
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

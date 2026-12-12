@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.client.platform;
 
 import com.google.auto.service.AutoService;
+<<<<<<< HEAD
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.client.model.FoiledModel;
 import dev.averagewebdev.ccpolyglot.client.render.ModelRenderer;
@@ -24,39 +25,16 @@ import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jspecify.annotations.Nullable;
+=======
+import net.minecraft.client.resources.model.ModelDebugName;
+import net.neoforged.neoforge.client.model.standalone.StandaloneModelKey;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-import java.util.Arrays;
-
-@AutoService(dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper.class)
+@AutoService(ClientPlatformHelper.class)
 public class ClientPlatformHelperImpl implements ClientPlatformHelper {
-    private static final RandomSource random = RandomSource.create(0);
-    private static final Direction[] directions = Arrays.copyOf(Direction.values(), 7);
-
     @Override
-    public BakedModel getModel(ModelManager manager, ResourceLocation resourceLocation) {
-        return manager.getModel(ModelResourceLocation.standalone(resourceLocation));
-    }
-
-    @Override
-    public BakedModel getModel(ModelManager manager, ModelResourceLocation modelLocation, @Nullable ResourceLocation resourceLocation) {
-        return manager.getModel(modelLocation);
-    }
-
-    @Override
-    public BakedModel createdFoiledModel(BakedModel model) {
-        return new FoiledModel(model);
-    }
-
-    @Override
-    public void renderBakedModel(PoseStack transform, MultiBufferSource buffers, BakedModel model, int lightmapCoord, int overlayLight, int @Nullable [] tints) {
-        for (var renderType : model.getRenderTypes(ItemStack.EMPTY, true)) {
-            var buffer = buffers.getBuffer(renderType);
-            for (var face : directions) {
-                random.setSeed(42);
-                var quads = model.getQuads(null, face, random, ModelData.EMPTY, renderType);
-                ModelRenderer.renderQuads(transform, buffer, quads, lightmapCoord, overlayLight, tints);
-            }
-        }
+    public <T> ModelKey<T> createModelKey(ModelDebugName name) {
+        return new ForgeModelKey<>(new StandaloneModelKey<T>(name));
     }
 
     @Override

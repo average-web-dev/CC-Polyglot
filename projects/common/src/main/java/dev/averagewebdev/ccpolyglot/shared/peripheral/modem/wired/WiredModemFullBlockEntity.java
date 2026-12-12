@@ -22,6 +22,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -95,7 +97,7 @@ public class WiredModemFullBlockEntity extends BlockEntity {
         for (var modem : modems) {
             if (modem != null) modem.removed();
         }
-        if (level == null || !level.isClientSide) node.remove();
+        if (level == null || !level.isClientSide()) node.remove();
     }
 
     @Override
@@ -106,10 +108,9 @@ public class WiredModemFullBlockEntity extends BlockEntity {
         TickScheduler.schedule(tickToken);
     }
 
-    void neighborChanged(BlockPos neighbour) {
-        for (var facing : DirectionUtil.FACINGS) {
-            if (getBlockPos().relative(facing).equals(neighbour)) queueRefreshPeripheral(facing);
-        }
+    void neighborChanged() {
+        invalidSides = DirectionUtil.ALL_SIDES;
+        TickScheduler.schedule(tickToken);
     }
 
     void queueRefreshPeripheral(Direction facing) {
@@ -119,7 +120,7 @@ public class WiredModemFullBlockEntity extends BlockEntity {
 
     public InteractionResult use(Player player) {
         if (player.isCrouching() || !player.mayBuild()) return InteractionResult.PASS;
-        if (getLevel().isClientSide) return InteractionResult.SUCCESS;
+        if (getLevel().isClientSide()) return InteractionResult.SUCCESS;
 
         // On server, we interacted if a peripheral was found
         var oldPeriphNames = getConnectedPeripheralNames();
@@ -150,11 +151,26 @@ public class WiredModemFullBlockEntity extends BlockEntity {
             base.append(ChatHelpers.copy(names.get(i)));
         }
 
-        player.displayClientMessage(Component.translatable(kind, base), false);
+        player.sendSystemMessage(Component.translatable(kind, base));
     }
 
+<<<<<<< HEAD
+=======
+    @Override
+    public void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        for (var i = 0; i < peripherals.length; i++) peripherals[i].read(nbt, Integer.toString(i));
+    }
+
+    @Override
+    public void saveAdditional(ValueOutput nbt) {
+        for (var i = 0; i < peripherals.length; i++) peripherals[i].write(nbt, Integer.toString(i));
+        super.saveAdditional(nbt);
+    }
+
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     void blockTick() {
-        if (getLevel().isClientSide) return;
+        if (getLevel().isClientSide()) return;
 
         if (invalidSides != 0) {
             var oldInvalidSides = invalidSides;
@@ -181,7 +197,7 @@ public class WiredModemFullBlockEntity extends BlockEntity {
     }
 
     private void connectionsChanged() {
-        if (getLevel().isClientSide) return;
+        if (getLevel().isClientSide()) return;
         refreshConnections = false;
 
         var world = getLevel();

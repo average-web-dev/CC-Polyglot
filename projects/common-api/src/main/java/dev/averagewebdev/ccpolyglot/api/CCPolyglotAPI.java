@@ -7,12 +7,19 @@ package dev.averagewebdev.ccpolyglot.api;
 import dev.averagewebdev.ccpolyglot.api.component.ComputerComponent;
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerSystem;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPIFactory;
 import dev.averagewebdev.ccpolyglot.api.media.IMedia;
 import dev.averagewebdev.ccpolyglot.api.media.MediaProvider;
+=======
+import dev.averagewebdev.ccpolyglot.api.lua.GenericSource;
+import dev.averagewebdev.ccpolyglot.api.lua.IComputerSystem;
+import dev.averagewebdev.ccpolyglot.api.lua.ILuaAPI;
+import dev.averagewebdev.ccpolyglot.api.lua.ILuaAPIFactory;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.api.network.PacketNetwork;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredNode;
@@ -27,6 +34,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Function;
 
 /**
  * The static entry point to the CC: Polyglot API.
@@ -111,11 +120,21 @@ public final class CCPolyglotAPI {
     /**
      * Registers a method source for generic peripherals.
      *
+     * @param source A factory to create the method source.
+     * @see GenericSource
+     */
+    public static void registerGenericSource(Function<MinecraftServer, GenericSource> source) {
+        getInstance().registerGenericSource(source);
+    }
+
+    /**
+     * Registers a method source for generic peripherals.
+     *
      * @param source The method source to register.
      * @see GenericSource
      */
     public static void registerGenericSource(GenericSource source) {
-        getInstance().registerGenericSource(source);
+        getInstance().registerGenericSource(s -> source);
     }
 
     /**
@@ -140,19 +159,6 @@ public final class CCPolyglotAPI {
      */
     public static int getBundledRedstoneOutput(Level world, BlockPos pos, Direction side) {
         return getInstance().getBundledRedstoneOutput(world, pos, side);
-    }
-
-    /**
-     * Registers a media provider to provide {@link IMedia} implementations for Items.
-     *
-     * @param provider The media provider to register.
-     * @see MediaProvider
-     * @deprecated Prefer {@code dev.averagewebdev.ccpolyglot.api.media.MediaLookup} (Fabric) or
-     * {@code dev.averagewebdev.ccpolyglot.api.media.MediaCapability} (NeoForge).
-     */
-    @Deprecated
-    public static void registerMediaProvider(MediaProvider provider) {
-        getInstance().registerMediaProvider(provider);
     }
 
     /**

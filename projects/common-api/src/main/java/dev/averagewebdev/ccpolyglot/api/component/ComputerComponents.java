@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.api.component;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
+import dev.averagewebdev.ccpolyglot.api.pocket.PocketComputer;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 
 /**
@@ -20,7 +21,7 @@ public class ComputerComponents {
     /**
      * The {@link IPocketAccess} associated with a pocket computer.
      */
-    public static final ComputerComponent<IPocketAccess> POCKET = ComputerComponent.create(CCPolyglotAPI.MOD_ID, "pocket");
+    public static final ComputerComponent<PocketComputer> POCKET = ComputerComponent.create(CCPolyglotAPI.MOD_ID, "pocket");
 
     /**
      * This component is only present on "command computers", and other computers with admin capabilities.

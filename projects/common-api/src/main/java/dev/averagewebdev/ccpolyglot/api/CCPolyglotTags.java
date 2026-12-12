@@ -6,8 +6,7 @@ package dev.averagewebdev.ccpolyglot.api;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -55,8 +54,7 @@ public class CCPolyglotTags {
         /**
          * Items which can be dyed.
          * <p>
-         * This is similar to {@link ItemTags#DYEABLE}, but allows cleaning the item with a sponge, rather than in a
-         * cauldron.
+         * These items can be dyed with a recipe, and cleaned with a sponge.
          */
         public static final TagKey<Item> DYEABLE = make("dyeable");
 
@@ -79,7 +77,7 @@ public class CCPolyglotTags {
         public static final TagKey<Item> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
 
         private static TagKey<Item> make(String name) {
-            return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
+            return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
         }
     }
 
@@ -135,7 +133,7 @@ public class CCPolyglotTags {
         public static final TagKey<Block> TURTLE_HAND_CANNOT_USE = make("turtle_hand_cannot_use");
 
         private static TagKey<Block> make(String name) {
-            return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
+            return TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
         }
     }
 

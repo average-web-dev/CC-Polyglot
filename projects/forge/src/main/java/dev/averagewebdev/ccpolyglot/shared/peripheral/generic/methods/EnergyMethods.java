@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods;
 
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.peripheral.IComputerAccess;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
@@ -19,12 +20,17 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
+=======
+import dev.averagewebdev.ccpolyglot.api.lua.LuaFunction;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 /**
- * Fluid methods for Forge's {@link IEnergyStorage}.
+ * Fluid methods for Forge's {@link EnergyHandler}.
  */
-public final class EnergyMethods extends AbstractEnergyMethods<IEnergyStorage> {
+public final class EnergyMethods extends AbstractEnergyMethods<EnergyHandler> {
     @Override
+<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     public int getEnergy(IEnergyStorage energy) {
         return energy.getEnergyStored();
@@ -34,6 +40,17 @@ public final class EnergyMethods extends AbstractEnergyMethods<IEnergyStorage> {
     @ScriptFunction(mainThread = true)
     public int getEnergyCapacity(IEnergyStorage energy) {
         return energy.getMaxEnergyStored();
+=======
+    @LuaFunction(mainThread = true)
+    public long getEnergy(EnergyHandler energy) {
+        return energy.getAmountAsLong();
+    }
+
+    @Override
+    @LuaFunction(mainThread = true)
+    public long getEnergyCapacity(EnergyHandler energy) {
+        return energy.getCapacityAsLong();
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override

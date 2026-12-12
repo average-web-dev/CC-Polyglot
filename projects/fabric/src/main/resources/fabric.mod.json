@@ -28,28 +28,32 @@
         "jei_mod_plugin": [
             "dev.averagewebdev.ccpolyglot.client.integration.jei.JEICCPolyglot"
         ],
-        "rei_client": [
-            "dev.averagewebdev.ccpolyglot.client.integration.rei.REICCPolyglot"
-        ],
-        "emi": [
-            "dev.averagewebdev.ccpolyglot.client.integration.emi.EMICCPolyglot"
+        "rei_common": [
+            "dev.averagewebdev.ccpolyglot.shared.integration.rei.REICCPolyglot"
         ],
         "jade": [
             "dev.averagewebdev.ccpolyglot.shared.integration.jade.JadeCCPolyglot"
+        ],
+        "rei_client": [
+            "dev.averagewebdev.ccpolyglot.client.integration.rei.REICCPolyglotClient"
         ]
     },
     "mixins": [
         "cc_polyglot.mixins.json",
         "cc_polyglot.fabric.mixins.json",
         {
+            "config": "cc_polyglot-client.mixins.json",
+            "environment": "client"
+        },
+        {
             "config": "cc_polyglot-client.fabric.mixins.json",
             "environment": "client"
         }
     ],
     "depends": {
-        "fabricloader": ">=0.15.10",
-        "fabric-api": ">=0.116.12",
-        "minecraft": "=1.21.1"
+        "fabricloader": ">=0.19.3",
+        "fabric-api": ">=0.146.1",
+        "minecraft": "~26.1.2"
     },
     "accessWidener": "cc_polyglot.accesswidener"
 }

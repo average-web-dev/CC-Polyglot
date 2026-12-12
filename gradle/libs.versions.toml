@@ -7,21 +7,18 @@
 # Minecraft
 # MC version is specified in gradle.properties, as we need that in settings.gradle.
 # Remember to update corresponding versions in fabric.mod.json/neoforge.mods.toml
-fabric-api = "0.116.12+1.21.1"
-fabric-loader = "0.18.4"
-teamRebornEnergy = "4.1.0"
-neoForge = "21.1.268"
+fabric-api = "0.146.1+26.1.2"
+fabric-loader = "0.19.3"
+teamRebornEnergy = "5.0.0"
+neoForge = "26.1.2.29-beta"
 neoMergeTool = "2.0.0"
 mixin = "0.8.5"
-parchment = "2024.07.28"
-parchmentMc = "1.21"
-yarn = "1.21.1+build.1"
 
 # Core dependencies (these versions are tied to the version Minecraft uses)
-fastutil = "8.5.12"
-guava = "32.1.2-jre"
-netty = "4.1.97.Final"
-slf4j = "2.0.9"
+fastutil = "8.5.18"
+guava = "33.5.0-jre"
+netty = "4.2.7.Final"
+slf4j = "2.0.17"
 
 # Core dependencies (independent of Minecraft)
 asm = "9.9.1"
@@ -40,24 +37,19 @@ kotlin-coroutines = "1.10.2"
 nightConfig = "3.8.4"
 
 # Minecraft mods
-# CC: Tweaked itself, installed next to CC: Polyglot by runGametestWithCCTweaked (#76). The release CC: Polyglot forked from.
-ccTweaked = "1.119.0"
-emi = "1.1.7+1.21"
-fabricPermissions = "0.3.1"
-iris-fabric = "1.8.0-beta.3+1.21-fabric"
-iris-forge = "1.8.0-beta.3+1.21-neoforge"
-jade-fabric = "15.10.6+fabric"
-jade-forge = "15.10.6+neoforge"
-# Fabric: newer JEI builds (and their config library) need Loom 1.17 or later (we use 1.16), so Fabric stays at the
-# last ones built with 1.13. That JEI needs mezz_config without declaring it.
-jei = "19.76.1.484"
-jei-fabric = "19.56.0.441"
-mezzConfig-fabric = "0.5.9"
-modmenu = "11.0.0-rc.4"
-moreRed = "6.0.0.3"
-rei = "16.0.729"
-sodium-fabric = "mc1.21-0.6.0-beta.1-fabric"
-sodium-forge = "mc1.21-0.6.0-beta.1-neoforge"
+# CC: Tweaked itself, installed next to CC: Polyglot by runGametestWithCCTweaked (#76).
+ccTweaked = "1.120.0"
+# TODO(26.1): EMI has no 26.1 build yet; the EMI integration is left out of the 26.1 port.
+fabricPermissions = "0.3.3"
+iris-fabric = "1.9.1+1.21.7-fabric"
+iris-forge = "1.9.1+1.21.7-neoforge"
+jade-fabric = "26.1.11+fabric"
+jade-forge = "26.1.12+neoforge"
+jei = "29.5.0.26"
+modmenu = "16.0.0-rc.1"
+rei = "26.1.818"
+sodium-fabric = "mc1.21.11-0.8.0-fabric"
+sodium-forge = "mc1.21.11-0.8.0-neoforge"
 mixinExtra = "0.3.5"
 create-forge = "6.0.0-6"
 create-fabric = "6.0.7.0+mc1.20.1-build.1716"
@@ -73,7 +65,7 @@ jmh = "1.37"
 checkstyle = "13.4.1"
 errorProne-core = "2.49.0"
 errorProne-plugin = "4.3.0"
-fabric-loom = "1.16.1"
+fabric-loom = "1.17.11"
 githubRelease = "2.5.2"
 gradleVersions = "0.54.0"
 ideaExt = "1.3"
@@ -84,7 +76,7 @@ modDevGradle = "2.0.141"
 nullAway = "0.13.4"
 shadow = "9.4.1"
 spotless = "8.4.0"
-teavm = "0.14.0"
+teavm = "0.15.0"
 vanillaExtract = "0.3.1"
 versionCatalogUpdate = "1.1.0"
 
@@ -129,9 +121,8 @@ slf4j = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 # Minecraft mods
 create-fabric = { module = "com.simibubi.create:create-fabric-1.20.1", version.ref = "create-fabric" }
 create-forge = { module = "com.simibubi.create:create-1.21.1", version.ref = "create-forge" }
-ccTweaked-fabric = { module = "cc.tweaked:cc-tweaked-1.21.1-fabric", version.ref = "ccTweaked" }
-ccTweaked-forge = { module = "cc.tweaked:cc-tweaked-1.21.1-forge", version.ref = "ccTweaked" }
-emi = { module = "dev.emi:emi-xplat-mojmap", version.ref = "emi" }
+ccTweaked-fabric = { module = "cc.tweaked:cc-tweaked-26.1.2-fabric", version.ref = "ccTweaked" }
+ccTweaked-forge = { module = "cc.tweaked:cc-tweaked-26.1.2-forge", version.ref = "ccTweaked" }
 fabric-api = { module = "net.fabricmc.fabric-api:fabric-api", version.ref = "fabric-api" }
 fabric-junit = { module = "net.fabricmc:fabric-loader-junit", version.ref = "fabric-loader" }
 fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-loader" }
@@ -141,14 +132,12 @@ iris-fabric = { module = "maven.modrinth:iris", version.ref = "iris-fabric" }
 iris-forge = { module = "maven.modrinth:iris", version.ref = "iris-forge" }
 jade-fabric = { module = "maven.modrinth:jade", version.ref = "jade-fabric" }
 jade-forge = { module = "maven.modrinth:jade", version.ref = "jade-forge" }
-jei-api = { module = "mezz.jei:jei-1.21.1-common-api", version.ref = "jei" }
-jei-fabric = { module = "mezz.jei:jei-1.21.1-fabric", version.ref = "jei-fabric" }
-jei-forge = { module = "mezz.jei:jei-1.21.1-neoforge", version.ref = "jei" }
-mezzConfig-fabric = { module = "net.mezzdev.config:mezz_config-1.21.1-fabric", version.ref = "mezzConfig-fabric" }
+jei-api = { module = "mezz.jei:jei-26.1.2-common-api", version.ref = "jei" }
+jei-fabric = { module = "mezz.jei:jei-26.1.2-fabric", version.ref = "jei" }
+jei-forge = { module = "mezz.jei:jei-26.1.2-neoforge", version.ref = "jei" }
 mixin = { module = "org.spongepowered:mixin", version.ref = "mixin" }
 mixinExtra = { module = "io.github.llamalad7:mixinextras-common", version.ref = "mixinExtra" }
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
-moreRed = { module = "net.commoble.morered:morered-1.21.1", version.ref = "moreRed" }
 rei-api = { module = "me.shedaniel:RoughlyEnoughItems-api", version.ref = "rei" }
 rei-builtin = { module = "me.shedaniel:RoughlyEnoughItems-default-plugin", version.ref = "rei" }
 rei-fabric = { module = "me.shedaniel:RoughlyEnoughItems-fabric", version.ref = "rei" }
@@ -192,12 +181,10 @@ teavm-core = { module = "org.teavm:teavm-core", version.ref = "teavm" }
 teavm-jso = { module = "org.teavm:teavm-jso", version.ref = "teavm" }
 teavm-jso-apis = { module = "org.teavm:teavm-jso-apis", version.ref = "teavm" }
 teavm-jso-impl = { module = "org.teavm:teavm-jso-impl", version.ref = "teavm" }
-teavm-metaprogramming-api = { module = "org.teavm:teavm-metaprogramming-api", version.ref = "teavm" }
-teavm-metaprogramming-impl = { module = "org.teavm:teavm-metaprogramming-impl", version.ref = "teavm" }
+teavm-extension-apis = { module = "org.teavm:teavm-extension-apis", version.ref = "teavm" }
 teavm-platform = { module = "org.teavm:teavm-platform", version.ref = "teavm" }
 teavm-tooling = { module = "org.teavm:teavm-tooling", version.ref = "teavm" }
 vanillaExtract = { module = "cc.tweaked.vanilla-extract:plugin", version.ref = "vanillaExtract" }
-yarn = { module = "net.fabricmc:yarn", version.ref = "yarn" }
 
 [plugins]
 githubRelease = { id = "com.github.breadmoirai.github-release", version.ref = "githubRelease" }
@@ -214,15 +201,15 @@ kotlin = ["kotlin-stdlib", "kotlin-coroutines"]
 
 # Minecraft
 externalMods-common = ["iris-forge", "jade-forge", "jei-api", "nightConfig-core", "nightConfig-toml"]
-externalMods-forge-compile = ["moreRed", "iris-forge", "jade-forge", "jei-api"]
+externalMods-forge-compile = ["iris-forge", "jade-forge", "jei-api"]
 externalMods-forge-runtime = ["jade-forge", "jei-forge"]
 externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jade-fabric", "jei-api", "rei-api", "rei-builtin"]
-externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "mezzConfig-fabric", "modmenu"]
+externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "modmenu"]
 
 # Testing
 test = ["junit-jupiter-api", "junit-jupiter-params", "hamcrest", "jqwik-api"]
 testRuntime = ["junit-jupiter-engine", "junit-platform-launcher", "jqwik-engine"]
 
 # Build tools
-teavm-api = ["teavm-jso", "teavm-jso-apis", "teavm-platform", "teavm-classlib", "teavm-metaprogramming-api"]
-teavm-tooling = ["teavm-tooling", "teavm-metaprogramming-impl", "teavm-jso-impl"]
+teavm-api = ["teavm-jso", "teavm-jso-apis", "teavm-platform", "teavm-classlib", "teavm-extension-apis"]
+teavm-tooling = ["teavm-tooling", "teavm-jso-impl"]

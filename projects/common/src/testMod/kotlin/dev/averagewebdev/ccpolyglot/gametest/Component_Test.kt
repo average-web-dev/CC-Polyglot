@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.gametest
 
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.assertNoPeripheral
 import dev.averagewebdev.ccpolyglot.gametest.api.assertPeripheral
 import dev.averagewebdev.ccpolyglot.gametest.api.immediate
@@ -11,7 +12,6 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.platform.ComponentAccess
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import java.util.*
 

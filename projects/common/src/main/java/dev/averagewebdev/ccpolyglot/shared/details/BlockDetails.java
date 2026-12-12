@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+<<<<<<< HEAD
 import java.util.Set;
 
 public class BlockDetails {
@@ -63,6 +64,25 @@ public class BlockDetails {
             table.put(property.getName(), getPropertyValue(property, entry.getValue()));
         }
         return table;
+=======
+import java.util.stream.Collectors;
+
+public class BlockDetails {
+    public static void fillBasic(Map<? super String, Object> data, BlockReference block) {
+        var state = block.state();
+
+        data.put("name", DetailHelpers.getId(BuiltInRegistries.BLOCK, state.getBlock()));
+
+        data.put("state", state.getValues().collect(Collectors.toMap(
+            x -> x.property().getName(),
+            x -> getPropertyValue(x.property(), x.value())
+        )));
+    }
+
+    public static void fill(Map<? super String, Object> data, BlockReference block) {
+        data.put("tags", DetailHelpers.getTags(block.state()));
+        DetailHelpers.fillMapColour(data, block.level(), block.pos(), block.state());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })

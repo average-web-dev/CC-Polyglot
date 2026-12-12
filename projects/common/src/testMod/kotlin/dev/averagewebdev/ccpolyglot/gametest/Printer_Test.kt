@@ -8,14 +8,15 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Coerced
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException
 import dev.averagewebdev.ccpolyglot.gametest.api.*
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutData
 import dev.averagewebdev.ccpolyglot.shared.peripheral.printer.PrinterBlock
+import dev.averagewebdev.ccpolyglot.shared.peripheral.printer.PrinterBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.peripheral.printer.PrinterPeripheral
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
-import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
@@ -30,12 +31,12 @@ class Printer_Test {
      */
     @GameTest
     fun Comparator(helper: GameTestHelper) = helper.sequence {
-        val printerPos = BlockPos(2, 2, 2)
-        val dustPos = BlockPos(2, 2, 4)
+        val printerPos = BlockPos(2, 1, 2)
+        val dustPos = BlockPos(2, 1, 4)
 
         // Adding items should provide power
         thenExecute {
-            val printer = helper.getBlockEntity(printerPos, ModRegistry.BlockEntities.PRINTER.get())
+            val printer = helper.getBlockEntity(printerPos, PrinterBlockEntity::class.java)
             printer.setItem(0, ItemStack(Items.BLACK_DYE))
             printer.setItem(1, ItemStack(Items.PAPER))
             printer.setChanged()
@@ -45,7 +46,7 @@ class Printer_Test {
 
         // And removing them should reset power.
         thenExecute {
-            val printer = helper.getBlockEntity(printerPos, ModRegistry.BlockEntities.PRINTER.get())
+            val printer = helper.getBlockEntity(printerPos, PrinterBlockEntity::class.java)
             printer.clearContent()
             printer.setChanged()
         }
@@ -58,10 +59,10 @@ class Printer_Test {
      */
     @GameTest(template = "printer_test.empty")
     fun Contents_updates_state(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
 
         thenExecute {
-            val printer = helper.getBlockEntity(pos, ModRegistry.BlockEntities.PRINTER.get())
+            val printer = helper.getBlockEntity(pos, PrinterBlockEntity::class.java)
 
             printer.setItem(1, ItemStack(Items.PAPER))
             printer.setChanged()
@@ -90,10 +91,10 @@ class Printer_Test {
      */
     @GameTest(template = "printer_test.empty")
     fun Print_page(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
 
         thenExecute {
-            val printer = helper.getBlockEntity(pos, ModRegistry.BlockEntities.PRINTER.get())
+            val printer = helper.getBlockEntity(pos, PrinterBlockEntity::class.java)
             val peripheral = printer.peripheral() as PrinterPeripheral
 
             // Try to print with no pages
@@ -166,10 +167,10 @@ class Printer_Test {
      */
     @GameTest
     fun No_print_when_full(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
 
         thenExecute {
-            val printer = helper.getBlockEntity(pos, ModRegistry.BlockEntities.PRINTER.get())
+            val printer = helper.getBlockEntity(pos, PrinterBlockEntity::class.java)
             val peripheral = printer.peripheral() as PrinterPeripheral
             assertEquals(Outcome.done(true), peripheral.newPage())
             assertPrinterFails(PrinterPeripheral.FULL, "Output tray is full", "Cannot print when full") { peripheral.endPage() }
@@ -182,7 +183,7 @@ class Printer_Test {
     @GameTest
     fun Drops_contents(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            helper.level.destroyBlock(helper.absolutePos(BlockPos(2, 2, 2)), true)
+            helper.level.destroyBlock(helper.absolutePos(BlockPos(2, 1, 2)), true)
             helper.assertExactlyItems(
                 DataComponentUtil.createStack(ModRegistry.Items.PRINTER.get(), DataComponents.CUSTOM_NAME, Component.literal("My Printer")),
                 ItemStack(Items.PAPER),
@@ -198,8 +199,8 @@ class Printer_Test {
     @GameTest
     fun Can_insert_items(helper: GameTestHelper) = helper.sequence {
         thenWaitUntil {
-            helper.assertContainerExactly(BlockPos(1, 2, 2), listOf(ItemStack.EMPTY, ItemStack(Items.PAPER)))
-            helper.assertContainerExactly(BlockPos(3, 2, 2), listOf(ItemStack(Items.BLACK_DYE)))
+            helper.assertContainerExactly(BlockPos(1, 1, 2), listOf(ItemStack.EMPTY, ItemStack(Items.PAPER)))
+            helper.assertContainerExactly(BlockPos(3, 1, 2), listOf(ItemStack(Items.BLACK_DYE)))
         }
     }
 
@@ -208,7 +209,7 @@ class Printer_Test {
      */
     @GameTest
     fun Can_extract_items(helper: GameTestHelper) = helper.sequence {
-        thenWaitUntil { helper.assertContainerEmpty(BlockPos(2, 3, 2)) }
+        thenWaitUntil { helper.assertContainerEmpty(BlockPos(2, 2, 2)) }
     }
 
     /**
@@ -217,7 +218,7 @@ class Printer_Test {
     @GameTest
     fun Data_fixers(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val container = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.PRINTER.get())
+            val container = helper.getBlockEntity(BlockPos(2, 1, 2), PrinterBlockEntity::class.java)
             val contents = container.getItem(1)
             assertEquals(ModRegistry.Items.PRINTED_PAGE.get(), contents.item)
 

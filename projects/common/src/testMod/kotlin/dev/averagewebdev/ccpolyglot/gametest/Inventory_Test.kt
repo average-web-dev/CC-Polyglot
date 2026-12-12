@@ -7,8 +7,12 @@ package dev.averagewebdev.ccpolyglot.gametest
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries
 import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
+=======
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.gametest.api.assertContainerExactly
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
@@ -17,8 +21,11 @@ import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import net.minecraft.core.BlockPos
 import net.minecraft.core.NonNullList
+<<<<<<< HEAD
 import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTest
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
@@ -45,8 +52,8 @@ class Inventory_Test {
             ).await().assertArrayEquals(0, message = "Does not move items")
         }
         thenExecute {
-            helper.assertContainerExactly(BlockPos(1, 2, 2), listOf())
-            helper.assertContainerExactly(BlockPos(3, 2, 2), listOf(ItemStack(Items.SHULKER_BOX)))
+            helper.assertContainerExactly(BlockPos(1, 1, 2), listOf())
+            helper.assertContainerExactly(BlockPos(3, 1, 2), listOf(ItemStack(Items.SHULKER_BOX)))
         }
     }
 
@@ -64,8 +71,8 @@ class Inventory_Test {
             ).await().assertArrayEquals(0, message = "Does not move items")
         }
         thenExecute {
-            helper.assertContainerExactly(BlockPos(1, 2, 2), listOf(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.IRON_INGOT)))
-            helper.assertContainerExactly(BlockPos(3, 2, 2), NonNullList.withSize(27, ItemStack(Items.POLISHED_ANDESITE)))
+            helper.assertContainerExactly(BlockPos(1, 1, 2), listOf(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.IRON_INGOT)))
+            helper.assertContainerExactly(BlockPos(3, 1, 2), NonNullList.withSize(27, ItemStack(Items.POLISHED_ANDESITE)))
         }
     }
 

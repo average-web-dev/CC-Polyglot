@@ -7,14 +7,14 @@ package dev.averagewebdev.ccpolyglot.api.network.wired;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * {@linkplain BlockApiLookup Block API lookup} for {@link WiredElement}s. This should be used to query wired elements
  * from a block.
  */
 public final class WiredElementLookup {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wired_node");
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wired_node");
 
     private static final BlockApiLookup<WiredElement, Direction> lookup = BlockApiLookup.get(ID, WiredElement.class, Direction.class);
 

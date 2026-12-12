@@ -112,8 +112,10 @@ public final class LanguageProvider implements DataProvider {
 
         add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), "Pocket Computer");
         add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get().getDescriptionId() + ".upgraded", "%s Pocket Computer");
+        add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get().getDescriptionId() + ".upgraded_twice", "%s %s Pocket Computer");
         add(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(), "Advanced Pocket Computer");
         add(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get().getDescriptionId() + ".upgraded", "Advanced %s Pocket Computer");
+        add(ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get().getDescriptionId() + ".upgraded_twice", "Advanced %s %s Pocket Computer");
 
         // Tags (for EMI)
         add(CCPolyglotTags.Items.COMPUTER, "Computers");
@@ -347,7 +349,6 @@ public final class LanguageProvider implements DataProvider {
         addConfigEntry(ConfigSpec.monitorWidth, "Max monitor width");
         addConfigEntry(ConfigSpec.monitorHeight, "Max monitor height");
 
-        addConfigEntry(ConfigSpec.monitorRenderer, "Monitor renderer");
         addConfigEntry(ConfigSpec.monitorDistance, "Monitor distance");
         addConfigEntry(ConfigSpec.uploadNagDelay, "Upload nag delay");
         addConfigEntry(ConfigSpec.macosOptionAsAlt, "macOS: Option keys as Alt");
@@ -355,13 +356,13 @@ public final class LanguageProvider implements DataProvider {
 
     private Stream<String> getExpectedKeys(HolderLookup.Provider registries) {
         return Stream.of(
-            BuiltInRegistries.BLOCK.holders()
-                .filter(x -> x.key().location().getNamespace().equals(CCPolyglotAPI.MOD_ID))
+            BuiltInRegistries.BLOCK.listElements()
+                .filter(x -> x.key().identifier().getNamespace().equals(CCPolyglotAPI.MOD_ID))
                 .map(x -> x.value().getDescriptionId())
                 // Exclude blocks that just reuse vanilla translations, such as the lectern.
                 .filter(x -> !x.startsWith("block.minecraft.")),
-            BuiltInRegistries.ITEM.holders()
-                .filter(x -> x.key().location().getNamespace().equals(CCPolyglotAPI.MOD_ID))
+            BuiltInRegistries.ITEM.listElements()
+                .filter(x -> x.key().identifier().getNamespace().equals(CCPolyglotAPI.MOD_ID))
                 .map(x -> x.value().getDescriptionId()),
             registries.lookupOrThrow(ITurtleUpgrade.REGISTRY).listElements().flatMap(x -> getTranslationKeys(x.value().getAdjective())),
             registries.lookupOrThrow(IPocketUpgrade.REGISTRY).listElements().flatMap(x -> getTranslationKeys(x.value().getAdjective())),

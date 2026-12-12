@@ -7,18 +7,25 @@ package dev.averagewebdev.ccpolyglot.data;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.ExternalModTags;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.tags.ItemTagsProvider;
+=======
+import net.minecraft.data.tags.TagAppender;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+<<<<<<< HEAD
 import net.minecraft.tags.TagBuilder;
 import net.minecraft.tags.TagEntry;
 import net.minecraft.tags.TagFile;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -49,14 +56,8 @@ class TagProvider {
     }
 
     public static void blockTags(TagConsumer<Block> tags) {
-        tags.tag(CCPolyglotTags.Blocks.COMPUTER).add(
-            ModRegistry.Blocks.COMPUTER_NORMAL.get(),
-            ModRegistry.Blocks.COMPUTER_ADVANCED.get(),
-            ModRegistry.Blocks.COMPUTER_COMMAND.get()
-        );
-        tags.tag(CCPolyglotTags.Blocks.TURTLE).add(ModRegistry.Blocks.TURTLE_NORMAL.get(), ModRegistry.Blocks.TURTLE_ADVANCED.get());
+        itemAndBlockTags((b, i) -> tags.tag(b));
         tags.tag(CCPolyglotTags.Blocks.WIRED_MODEM).add(ModRegistry.Blocks.CABLE.get(), ModRegistry.Blocks.WIRED_MODEM_FULL.get());
-        tags.tag(CCPolyglotTags.Blocks.MONITOR).add(ModRegistry.Blocks.MONITOR_NORMAL.get(), ModRegistry.Blocks.MONITOR_ADVANCED.get());
 
         tags.tag(CCPolyglotTags.Blocks.PERIPHERAL_HUB_IGNORE).addTag(CCPolyglotTags.Blocks.WIRED_MODEM);
 
@@ -122,12 +123,15 @@ class TagProvider {
         );
     }
 
-    public static void itemTags(ItemTagConsumer tags) {
-        tags.copy(CCPolyglotTags.Blocks.COMPUTER, CCPolyglotTags.Items.COMPUTER);
-        tags.copy(CCPolyglotTags.Blocks.TURTLE, CCPolyglotTags.Items.TURTLE);
+    public static void itemTags(TagConsumer<Item> tags) {
+        itemAndBlockTags((b, i) -> tags.tag(i).map(Block::asItem));
         tags.tag(CCPolyglotTags.Items.WIRED_MODEM).add(ModRegistry.Items.WIRED_MODEM.get(), ModRegistry.Items.WIRED_MODEM_FULL.get());
+<<<<<<< HEAD
         tags.copy(CCPolyglotTags.Blocks.MONITOR, CCPolyglotTags.Items.MONITOR);
         tags.tag(CCPolyglotTags.Items.DISKS).add(ModRegistry.Items.DISK.get());
+=======
+        tags.tag(CCPolyglotTags.Items.DISKS).add(ModRegistry.Items.DISK.get(), ModRegistry.Items.TREASURE_DISK.get());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         tags.tag(CCPolyglotTags.Items.POCKET_COMPUTERS).add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         tags.tag(CCPolyglotTags.Items.DYEABLE)
@@ -139,6 +143,8 @@ class TagProvider {
             ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get(),
             ModRegistry.Items.MONITOR_ADVANCED.get()
         );
+
+        tags.tag(ItemTags.CAULDRON_CAN_REMOVE_DYE).addTag(CCPolyglotTags.Items.TURTLE);
 
         // Allow printed books to be placed in bookshelves.
         tags.tag(ItemTags.BOOKSHELF_BOOKS).add(ModRegistry.Items.PRINTED_BOOK.get());
@@ -166,15 +172,32 @@ class TagProvider {
         tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);
     }
 
+    private static void itemAndBlockTags(BlockItemTagConsumer tags) {
+        tags.tag(CCPolyglotTags.Blocks.COMPUTER, CCPolyglotTags.Items.COMPUTER).add(
+            ModRegistry.Blocks.COMPUTER_NORMAL.get(),
+            ModRegistry.Blocks.COMPUTER_ADVANCED.get(),
+            ModRegistry.Blocks.COMPUTER_COMMAND.get()
+        );
+        tags.tag(CCPolyglotTags.Blocks.TURTLE, CCPolyglotTags.Items.TURTLE).add(
+            ModRegistry.Blocks.TURTLE_NORMAL.get(),
+            ModRegistry.Blocks.TURTLE_ADVANCED.get()
+        );
+        tags.tag(CCPolyglotTags.Blocks.MONITOR, CCPolyglotTags.Items.MONITOR).add(
+            ModRegistry.Blocks.MONITOR_NORMAL.get(),
+            ModRegistry.Blocks.MONITOR_ADVANCED.get()
+        );
+    }
+
     /**
      * A wrapper over {@link TagsProvider}.
      *
      * @param <T> The type of object we're providing tags for.
      */
     public interface TagConsumer<T> {
-        TagAppender<T> tag(TagKey<T> tag);
+        TagAppender<T, T> tag(TagKey<T> tag);
     }
 
+<<<<<<< HEAD
     public record TagAppender<T>(Registry<T> registry, TagBuilder builder) {
         public TagAppender<T> add(T object) {
             builder.addElement(RegistryHelper.getKeyOrThrow(registry, object));
@@ -203,5 +226,9 @@ class TagProvider {
      */
     public interface ItemTagConsumer extends TagConsumer<Item> {
         void copy(TagKey<Block> block, TagKey<Item> item);
+=======
+    private interface BlockItemTagConsumer {
+        TagAppender<Block, ?> tag(TagKey<Block> blockTag, TagKey<Item> itemTag);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

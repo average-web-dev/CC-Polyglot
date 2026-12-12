@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared.util;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -17,8 +16,11 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+<<<<<<< HEAD
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 import static dev.averagewebdev.ccpolyglot.core.util.Nullability.assertNonNull;
 
@@ -26,8 +28,7 @@ public final class DropConsumer {
     private DropConsumer() {
     }
 
-    private static @Nullable Function<ItemStack, ItemStack> dropConsumer;
-    private static @Nullable List<ItemStack> remainingDrops;
+    private static @Nullable List<ItemStack> drops;
     private static @Nullable Level dropWorld;
     private static @Nullable AABB dropBounds;
     private static @Nullable Entity dropEntity;
@@ -36,22 +37,21 @@ public final class DropConsumer {
     private record Experience(Vec3 position, int value) {
     }
 
-    public static void set(Entity entity, Function<ItemStack, ItemStack> consumer) {
-        dropConsumer = consumer;
-        remainingDrops = new ArrayList<>();
+    public static void set(Entity entity) {
+        drops = new ArrayList<>();
         dropEntity = entity;
         dropWorld = entity.level();
         dropBounds = new AABB(entity.blockPosition()).inflate(2, 2, 2);
     }
 
-    public static void set(Level world, BlockPos pos, Function<ItemStack, ItemStack> consumer) {
-        dropConsumer = consumer;
-        remainingDrops = new ArrayList<>(2);
+    public static void set(Level world, BlockPos pos) {
+        drops = new ArrayList<>(2);
         dropEntity = null;
         dropWorld = world;
         dropBounds = new AABB(pos).inflate(2, 2, 2);
     }
 
+<<<<<<< HEAD
     /**
      * Also capture experience orbs spawned while capturing drops, so they can be {@linkplain #useExperience(IntUnaryOperator) used}.
      * What is left is spawned again when capturing ends.
@@ -81,6 +81,13 @@ public final class DropConsumer {
         experience = null;
         dropConsumer = null;
         remainingDrops = null;
+=======
+    public static List<ItemStack> stop() {
+        var remainingStacks = drops;
+        if (remainingStacks == null) throw new IllegalStateException("Not currently capturing");
+
+        drops = null;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         dropEntity = null;
         dropWorld = null;
         dropBounds = null;
@@ -96,14 +103,8 @@ public final class DropConsumer {
         return remainingStacks;
     }
 
-    public static void clearAndDrop(Level world, BlockPos pos, @Nullable Direction direction) {
-        var remainingDrops = clear();
-        for (var remaining : remainingDrops) WorldUtil.dropItemStack(world, pos, direction, remaining);
-    }
-
     private static void handleDrops(ItemStack stack) {
-        var remaining = assertNonNull(dropConsumer).apply(stack);
-        if (!remaining.isEmpty()) assertNonNull(remainingDrops).add(remaining);
+        assertNonNull(drops).add(stack);
     }
 
     public static boolean onEntitySpawn(Entity entity) {

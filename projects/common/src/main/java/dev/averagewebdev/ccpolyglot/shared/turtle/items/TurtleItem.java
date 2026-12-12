@@ -6,24 +6,32 @@ package dev.averagewebdev.ccpolyglot.shared.turtle.items;
 
 import dev.averagewebdev.ccpolyglot.annotations.FabricOverride;
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
-import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
+import dev.averagewebdev.ccpolyglot.impl.UpgradeManager;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponents;
+=======
+import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
+import net.minecraft.core.HolderLookup;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+<<<<<<< HEAD
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -35,6 +43,7 @@ public class TurtleItem extends BlockItem {
 
     @Override
     public Component getName(ItemStack stack) {
+<<<<<<< HEAD
         var baseString = getDescriptionId(stack);
         var left = getUpgradeWithData(stack, TurtleSide.LEFT);
         var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
@@ -47,6 +56,13 @@ public class TurtleItem extends BlockItem {
         } else {
             return Component.translatable(baseString);
         }
+=======
+        return UpgradeManager.getName(getDescriptionId(), getUpgrade(stack, TurtleSide.LEFT), getUpgrade(stack, TurtleSide.RIGHT));
+    }
+
+    private static String getCreatorModId(ItemStack stack) {
+        return TurtleUpgrades.instance().getOwner(getUpgradeWithData(stack, TurtleSide.LEFT), getUpgradeWithData(stack, TurtleSide.RIGHT));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /** The translation key of the energy line in a turtle's tooltip. */
@@ -77,23 +93,8 @@ public class TurtleItem extends BlockItem {
     }
 
     @ForgeOverride
-    public String getCreatorModId(ItemStack stack) {
-        // Determine our "creator mod" from the upgrades. We attempt to find the first non-vanilla/non-CC
-        // upgrade (starting from the left).
-
-        var left = getUpgradeWithData(stack, TurtleSide.LEFT);
-        if (left != null) {
-            var mod = TurtleUpgrades.instance().getOwner(left.holder());
-            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
-        }
-
-        var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
-        if (right != null) {
-            var mod = TurtleUpgrades.instance().getOwner(right.holder());
-            if (!mod.equals(CCPolyglotAPI.MOD_ID)) return mod;
-        }
-
-        return CCPolyglotAPI.MOD_ID;
+    public String getCreatorModId(HolderLookup.Provider registries, ItemStack stack) {
+        return getCreatorModId(stack);
     }
 
     @FabricOverride
@@ -107,21 +108,13 @@ public class TurtleItem extends BlockItem {
     }
 
     public static @Nullable UpgradeData<ITurtleUpgrade> getUpgradeWithData(ItemStack stack, TurtleSide side) {
-        return stack.get(side == TurtleSide.LEFT ? ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get() : ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get());
+        return stack.get(switch (side) {
+            case LEFT -> ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get();
+            case RIGHT -> ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get();
+        });
     }
 
-    public static @Nullable TurtleOverlay getOverlay(ItemStack stack) {
-        var overlay = stack.get(ModRegistry.DataComponents.OVERLAY.get());
-        return overlay == null ? null : overlay.value();
+    public static @Nullable Identifier getOverlay(ItemStack stack) {
+        return stack.get(ModRegistry.DataComponents.OVERLAY.get());
     }
-
-    public static final CauldronInteraction CAULDRON_INTERACTION = (blockState, level, pos, player, hand, stack) -> {
-        if (!stack.has(DataComponents.DYED_COLOR)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        if (!level.isClientSide) {
-            stack.remove(DataComponents.DYED_COLOR);
-            LayeredCauldronBlock.lowerFillLevel(blockState, level, pos);
-        }
-
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
-    };
 }

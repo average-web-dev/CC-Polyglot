@@ -8,7 +8,6 @@ import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.templates.TypeTemplate;
-import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.OptionalDynamic;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
@@ -19,10 +18,11 @@ import net.minecraft.util.datafix.fixes.ItemStackComponentizationFix;
 import net.minecraft.util.datafix.fixes.References;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -191,34 +191,31 @@ public class ComponentizationFixers {
         return newUpgrade;
     }
 
+
     /**
      * Add our custom data components to the datafixer system.
      *
-     * @param type   The existing component type definition.
+     * @param types  The component type definition.
      * @param schema The current schema.
-     * @return The new component type definition.
      * @see UpgradeManager#upgradeDataCodec()
-     * @see ModRegistry.DataComponents#POCKET_UPGRADE
+     * @see ModRegistry.DataComponents#BOTTOM_POCKET_UPGRADE
+     * @see ModRegistry.DataComponents#BACK_POCKET_UPGRADE
      * @see ModRegistry.DataComponents#LEFT_TURTLE_UPGRADE
      * @see ModRegistry.DataComponents#RIGHT_TURTLE_UPGRADE
      */
-    public static TypeTemplate addExtraTypes(TypeTemplate type, Schema schema) {
+    public static void addComponents(Map<String, Supplier<TypeTemplate>> types, Schema schema) {
         // Create a codec for UpgradeData
-        var upgradeData = DSL.optionalFields("components", References.DATA_COMPONENTS.in(schema));
+        Supplier<TypeTemplate> upgradeData = () -> DSL.optionalFields("components", References.DATA_COMPONENTS.in(schema));
 
-        return extraOptionalFields(type,
-            Pair.of("cc_polyglot:pocket_upgrade", upgradeData),
-            Pair.of("cc_polyglot:left_turtle_upgrade", upgradeData),
-            Pair.of("cc_polyglot:right_turtle_upgrade", upgradeData)
-        );
-    }
+        if (schema.getVersionKey() < RenamePocketComputerUpgradeFix.SCHEMA_VERSION) {
+            types.put("cc_polyglot:pocket_upgrade", upgradeData);
+        } else {
+            // Add extra upgrades on later versions. Really this should be done by overriding
+            types.put("cc_polyglot:back_pocket_upgrade", upgradeData);
+            types.put("cc_polyglot:bottom_pocket_upgrade", upgradeData);
+        }
 
-    @SafeVarargs
-    @SuppressWarnings("varargs")
-    private static TypeTemplate extraOptionalFields(TypeTemplate base, Pair<String, TypeTemplate>... fields) {
-        return DSL.and(Stream.concat(
-            Arrays.stream(fields).map(entry -> DSL.optional(DSL.field(entry.getFirst(), entry.getSecond()))),
-            Stream.of(base)
-        ).toList());
+        types.put("cc_polyglot:left_turtle_upgrade", upgradeData);
+        types.put("cc_polyglot:right_turtle_upgrade", upgradeData);
     }
 }

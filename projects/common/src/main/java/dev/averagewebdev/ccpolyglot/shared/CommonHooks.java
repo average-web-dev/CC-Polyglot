@@ -12,9 +12,14 @@ import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorWatcher;
 import dev.averagewebdev.ccpolyglot.shared.util.DropConsumer;
 import dev.averagewebdev.ccpolyglot.shared.util.TickScheduler;
+<<<<<<< HEAD
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+=======
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -25,8 +30,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.TooltipProvider;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LecternBlock;
@@ -34,9 +40,12 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
+<<<<<<< HEAD
 import java.util.List;
+=======
+import java.util.Set;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 
 /**
  * Event listeners for server/common code.
@@ -45,21 +54,7 @@ import java.util.function.Consumer;
  * it's much easier to ensure that each hook is called in all loader source sets.
  */
 public final class CommonHooks {
-    private static @Nullable MinecraftServer server;
-
     private CommonHooks() {
-    }
-
-    /**
-     * Get the currently running server.
-     *
-     * @return The currently running server.
-     * @deprecated The usage of this is <em>strongly</em> discouraged, and the current server should be passed around
-     * directly.
-     */
-    @Deprecated
-    public static @Nullable MinecraftServer getServer() {
-        return server;
     }
 
     public static void onServerTickStart(MinecraftServer server) {
@@ -82,7 +77,6 @@ public final class CommonHooks {
     }
 
     public static void onServerStarted(MinecraftServer server) {
-        CommonHooks.server = server;
         // ItemDetails requires creative tabs to be populated, however by default this is done lazily on the client and
         // not at all on the server! We instead do this once on server startup.
         CreativeModeTabs.tryRebuildTabContents(server.getWorldData().enabledFeatures(), false, server.registryAccess());
@@ -93,7 +87,6 @@ public final class CommonHooks {
     }
 
     private static void resetState() {
-        server = null;
         ServerContext.close();
         NetworkUtils.reset();
     }
@@ -125,8 +118,38 @@ public final class CommonHooks {
         return InteractionResult.PASS;
     }
 
+<<<<<<< HEAD
     public static void onDatapackReload(BiConsumer<String, PreparableReloadListener> addReload) {
         addReload.accept("mounts", ResourceMount.RELOAD_LISTENER);
+=======
+    public static final ResourceKey<LootTable> TREASURE_DISK_LOOT = ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "treasure_disk"));
+
+    private static final Set<ResourceKey<LootTable>> TREASURE_DISK_LOOT_TABLES = Set.of(
+        BuiltInLootTables.SIMPLE_DUNGEON,
+        BuiltInLootTables.ABANDONED_MINESHAFT,
+        BuiltInLootTables.STRONGHOLD_CORRIDOR,
+        BuiltInLootTables.STRONGHOLD_CROSSING,
+        BuiltInLootTables.STRONGHOLD_LIBRARY,
+        BuiltInLootTables.DESERT_PYRAMID,
+        BuiltInLootTables.JUNGLE_TEMPLE,
+        BuiltInLootTables.IGLOO_CHEST,
+        BuiltInLootTables.WOODLAND_MANSION,
+        BuiltInLootTables.VILLAGE_CARTOGRAPHER
+    );
+
+    public static LootPool.@Nullable Builder getExtraLootPool(ResourceKey<LootTable> lootTable) {
+        if (!TREASURE_DISK_LOOT_TABLES.contains(lootTable)) {
+            return null;
+        }
+
+        return LootPool.lootPool()
+            .add(NestedLootTable.lootTableReference(TREASURE_DISK_LOOT))
+            .setRolls(ConstantValue.exactly(1));
+    }
+
+    public static void onDatapackReload(BiConsumer<Identifier, PreparableReloadListener> addReload) {
+        addReload.accept(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "mounts"), ResourceMount.RELOAD_LISTENER);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     public static boolean onEntitySpawn(Entity entity) {
@@ -149,6 +172,7 @@ public final class CommonHooks {
             out.accept(ModRegistry.Items.COMPUTER_COMMAND.get());
         }
     }
+<<<<<<< HEAD
 
     public static void onItemTooltip(ItemStack stack, Item.TooltipContext context, TooltipFlag flags, List<Component> out) {
         var appender = new TooltipAppender(out);
@@ -186,4 +210,6 @@ public final class CommonHooks {
         var provider = stack.get(component);
         if (provider != null) provider.addToTooltip(context, out, flags);
     }
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

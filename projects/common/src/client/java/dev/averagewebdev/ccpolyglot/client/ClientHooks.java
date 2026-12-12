@@ -6,12 +6,9 @@ package dev.averagewebdev.ccpolyglot.client;
 
 import com.mojang.blaze3d.audio.Channel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
+import com.mojang.math.Axis;
 import dev.averagewebdev.ccpolyglot.client.pocket.ClientPocketComputers;
-import dev.averagewebdev.ccpolyglot.client.render.CableHighlightRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.PocketItemRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.PrintoutItemRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
+import dev.averagewebdev.ccpolyglot.client.render.*;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorHighlightRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorRenderState;
 import dev.averagewebdev.ccpolyglot.client.sound.SpeakerManager;
@@ -20,25 +17,26 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutItem;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableBlock;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableModemVariant;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlockEntity;
+=======
+import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableShapes;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.PauseAwareTimer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.ItemFrameRenderState;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
-
-import java.util.function.Consumer;
 
 /**
  * Event listeners for client-only code.
@@ -68,30 +66,36 @@ public final class ClientHooks {
         ClientPocketComputers.reset();
     }
 
-    public static boolean drawHighlight(PoseStack transform, MultiBufferSource bufferSource, Camera camera, BlockHitResult hit) {
-        return CableHighlightRenderer.drawHighlight(transform, bufferSource, camera, hit)
-            || MonitorHighlightRenderer.drawHighlight(transform, bufferSource, camera, hit);
+    public static BlockOutlineRenderer.@Nullable Renderer drawHighlight(Camera camera, BlockHitResult hit) {
+        var cable = CableHighlightRenderer.drawHighlight(camera, hit);
+        if (cable != null) return cable;
+
+        var monitor = MonitorHighlightRenderer.drawHighlight(camera, hit);
+        if (monitor != null) return monitor;
+
+        return null;
     }
 
     public static boolean onRenderHeldItem(
-        PoseStack transform, MultiBufferSource render, int lightTexture, InteractionHand hand,
+        PoseStack transform, SubmitNodeCollector collector, int lightTexture, InteractionHand hand,
         float pitch, float equipProgress, float swingProgress, ItemStack stack
     ) {
         if (stack.getItem() instanceof PocketComputerItem) {
-            PocketItemRenderer.INSTANCE.renderItemFirstPerson(transform, render, lightTexture, hand, pitch, equipProgress, swingProgress, stack);
+            PocketItemRenderer.INSTANCE.renderItemFirstPerson(transform, collector, lightTexture, hand, pitch, equipProgress, swingProgress, stack);
             return true;
         }
         if (stack.getItem() instanceof PrintoutItem) {
-            PrintoutItemRenderer.INSTANCE.renderItemFirstPerson(transform, render, lightTexture, hand, pitch, equipProgress, swingProgress, stack);
+            PrintoutItemRenderer.INSTANCE.renderItemFirstPerson(transform, collector, lightTexture, hand, pitch, equipProgress, swingProgress, stack);
             return true;
         }
 
         return false;
     }
 
-    public static boolean onRenderItemFrame(PoseStack transform, MultiBufferSource render, ItemFrame frame, ItemStack stack, int light) {
-        if (stack.getItem() instanceof PrintoutItem) {
-            PrintoutItemRenderer.onRenderInFrame(transform, render, frame, stack, light);
+    public static boolean onRenderItemFrame(PoseStack transform, SubmitNodeCollector render, ItemFrameRenderState frame, ExtendedItemFrameRenderState state) {
+        if (state.printoutData != null) {
+            transform.mulPose(Axis.ZP.rotationDegrees(frame.rotation * 360.0f / 8.0f));
+            PrintoutItemRenderer.onRenderInFrame(transform, render, frame, state.printoutData, state.isBook);
             return true;
         }
 
@@ -102,6 +106,7 @@ public final class ClientHooks {
         SpeakerManager.onPlayStreaming(engine, channel, stream);
     }
 
+<<<<<<< HEAD
     /**
      * Add additional information about the currently targeted block to the debug screen.
      *
@@ -145,19 +150,22 @@ public final class ClientHooks {
     }
 
     public static @Nullable BlockState getBlockBreakingState(BlockState state, BlockPos pos) {
+=======
+    public static BlockState getBlockBreakingState(BlockState state, BlockPos pos) {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         // Only apply to cables which have both a cable and modem
         if (state.getBlock() != ModRegistry.Blocks.CABLE.get()
             || !state.getValue(CableBlock.CABLE)
             || state.getValue(CableBlock.MODEM) == CableModemVariant.None
         ) {
-            return null;
+            return state;
         }
 
         var hit = Minecraft.getInstance().hitResult;
-        if (hit == null || hit.getType() != HitResult.Type.BLOCK) return null;
+        if (hit == null || hit.getType() != HitResult.Type.BLOCK) return state;
         var hitPos = ((BlockHitResult) hit).getBlockPos();
 
-        if (!hitPos.equals(pos)) return null;
+        if (!hitPos.equals(pos)) return state;
 
         return switch (CableBlock.getCablePart(state, pos, hit)) {
             case MODEM ->

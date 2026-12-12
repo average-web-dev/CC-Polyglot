@@ -5,6 +5,7 @@
 package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import dev.averagewebdev.ccpolyglot.export.Exporter;
+import net.minecraft.core.registries.Registries;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -15,9 +16,10 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+<<<<<<< HEAD
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -29,6 +31,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+=======
+import net.neoforged.neoforge.registries.RegisterEvent;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 @Mod("cctest")
 public class TestMod {
@@ -78,13 +83,19 @@ public class TestMod {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(EventPriority.LOW, (ServerStartedEvent e) -> TestHooks.onServerStarted(e.getServer()));
         bus.addListener((RegisterCommandsEvent e) -> CCTestCommand.register(e.getDispatcher(), e.getBuildContext()));
-        bus.addListener((BlockEvent.BreakEvent e) -> {
+        bus.addListener((BreakBlockEvent e) -> {
             if (TestHooks.onBeforeDestroyBlock(e.getLevel(), e.getPos(), e.getState())) e.setCanceled(true);
         });
 
-        if (FMLEnvironment.dist == Dist.CLIENT) TestMod.onInitializeClient();
+        if (FMLEnvironment.getDist() == Dist.CLIENT) TestMod.onInitializeClient();
 
-        modBus.addListener((RegisterGameTestsEvent event) -> TestHooks.loadTests(event::register));
+        var tests = TestHooks.loadTests();
+        modBus.addListener((RegisterEvent event) -> {
+            for (var test : tests) event.register(Registries.TEST_FUNCTION, test.getId(), test::getFunction);
+        });
+        modBus.addListener((RegisterGameTestsEvent event) -> {
+            for (var test : tests) event.registerTest(test.getId(), test.getInstance());
+        });
     }
 
     private static void onInitializeClient() {

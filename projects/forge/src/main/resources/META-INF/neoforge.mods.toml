@@ -25,7 +25,7 @@ CC: Polyglot is a fork of CC: Tweaked whose in-game computers run JavaScript (Gr
 [[dependencies.cc_polyglot]]
     modId="neoforge"
     type="required"
-    versionRange="[${neoVersion},21.2)"
+    versionRange="[${neoVersion},26.2)"
     ordering="NONE"
     side="BOTH"
 
@@ -33,7 +33,4 @@ CC: Polyglot is a fork of CC: Tweaked whose in-game computers run JavaScript (Gr
 config = "cc_polyglot.mixins.json"
 
 [[mixins]]
-config = "cc_polyglot.forge.mixins.json"
-
-[[mixins]]
-config = "cc_polyglot-client.forge.mixins.json"
+config = "cc_polyglot-client.mixins.json"

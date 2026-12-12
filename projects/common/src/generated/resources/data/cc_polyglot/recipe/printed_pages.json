@@ -1,12 +1,8 @@
 {
   "type": "cc_polyglot:printout",
   "category": "redstone",
-  "ingredients": [{"tag": "c:strings"}],
+  "ingredients": ["#c:strings"],
   "min_printouts": 2,
-  "printout": [
-    {"item": "cc_polyglot:printed_page"},
-    {"item": "cc_polyglot:printed_pages"},
-    {"item": "minecraft:paper"}
-  ],
-  "result": {"count": 1, "id": "cc_polyglot:printed_pages"}
+  "printout": ["cc_polyglot:printed_page", "cc_polyglot:printed_pages", "minecraft:paper"],
+  "result": {"id": "cc_polyglot:printed_pages"}
 }

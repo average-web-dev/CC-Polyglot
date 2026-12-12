@@ -11,15 +11,13 @@ import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElementCapability;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralCapability;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.impl.MediaProviders;
+import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
-import dev.averagewebdev.ccpolyglot.impl.Services;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigSpec;
 import dev.averagewebdev.ccpolyglot.shared.integration.CreateIntegration;
-import dev.averagewebdev.ccpolyglot.shared.integration.MoreRedIntegration;
 import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessages;
 import dev.averagewebdev.ccpolyglot.shared.network.client.ClientNetworkContext;
@@ -32,10 +30,13 @@ import dev.averagewebdev.ccpolyglot.shared.platform.ForgeConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -58,13 +59,13 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ItemCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
-import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
 import net.neoforged.neoforge.registries.RegistryBuilder;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
@@ -72,7 +73,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 @Mod(CCPolyglotAPI.MOD_ID)
-@EventBusSubscriber(modid = CCPolyglotAPI.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = CCPolyglotAPI.MOD_ID)
 public final class CCPolyglot {
     private static @Nullable IEventBus eventBus;
 
@@ -82,8 +83,6 @@ public final class CCPolyglot {
 
         container.registerConfig(ModConfig.Type.SERVER, ((ForgeConfigFile) ConfigSpec.serverSpec).spec());
         container.registerConfig(ModConfig.Type.CLIENT, ((ForgeConfigFile) ConfigSpec.clientSpec).spec());
-
-        if (ModList.get().isLoaded(MoreRedIntegration.MOD_ID)) MoreRedIntegration.setup(eventBus);
     }
 
     private static void withEventBus(IEventBus eventBus, Runnable task) {
@@ -109,20 +108,17 @@ public final class CCPolyglot {
     public static void registerDynamicRegistries(DataPackRegistryEvent.NewRegistry event) {
         event.dataPackRegistry(ITurtleUpgrade.REGISTRY, TurtleUpgrades.instance().upgradeCodec(), TurtleUpgrades.instance().upgradeCodec());
         event.dataPackRegistry(IPocketUpgrade.REGISTRY, PocketUpgrades.instance().upgradeCodec(), PocketUpgrades.instance().upgradeCodec());
-        event.dataPackRegistry(TurtleOverlay.REGISTRY, TurtleOverlay.DIRECT_CODEC, TurtleOverlay.DIRECT_CODEC);
     }
 
     @SubscribeEvent
     public static void init(FMLCommonSetupEvent event) {
-        event.enqueueWork(ModRegistry::registerMainThread);
-
-        CCPolyglotAPI.registerGenericSource(new InventoryMethods());
-        CCPolyglotAPI.registerGenericSource(new FluidMethods());
+        CCPolyglotAPI.registerGenericSource(InventoryMethods::new);
+        CCPolyglotAPI.registerGenericSource(FluidMethods::new);
         CCPolyglotAPI.registerGenericSource(new EnergyMethods());
 
-        ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.ItemHandler.BLOCK);
-        ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.FluidHandler.BLOCK);
-        ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.EnergyStorage.BLOCK);
+        Peripherals.addGenericLookup(InventoryMethods::extractContainer);
+        Peripherals.addGenericLookup(FluidMethods::extractContainer);
+        ForgeCCPolyglotAPI.registerGenericCapability(Capabilities.Energy.BLOCK);
 
 
         if (ModList.get().isLoaded(CreateIntegration.ID)) event.enqueueWork(CreateIntegration::setup);
@@ -141,7 +137,7 @@ public final class CCPolyglot {
     }
 
     private static <T extends NetworkMessage<ClientNetworkContext>> void registerClientbound(PayloadRegistrar registrar, CustomPacketPayload.TypeAndCodec<RegistryFriendlyByteBuf, T> type) {
-        registrar.playToClient(type.type(), type.codec(), (t, context) -> context.enqueueWork(() -> t.handle(ClientHolderHolder.get())));
+        registrar.playToClient(type.type(), type.codec());
     }
 
     /**
@@ -153,10 +149,7 @@ public final class CCPolyglot {
     public static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
         ModRegistry.registerPeripherals(new BlockComponentImpl<>(event, PeripheralCapability.get()));
         ModRegistry.registerWiredElements(new BlockComponentImpl<>(event, WiredElementCapability.get()));
-
-        var media = new ItemComponentImpl<>(event, MediaCapability.get());
-        ModRegistry.registerMedia(media);
-        media.registerFallback((stack, ctx) -> MediaProviders.get(stack));
+        ModRegistry.registerMedia(new ItemComponentImpl<>(event, MediaCapability.get()));
 
         // Register inventories for our block entities.
         var unsidedContainers = List.of(
@@ -165,7 +158,7 @@ public final class CCPolyglot {
             ModRegistry.BlockEntities.DISK_DRIVE
         );
         for (var inv : unsidedContainers) {
-            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, inv.get(), (be, side) -> new InvWrapper(be));
+            event.registerBlockEntity(Capabilities.Item.BLOCK, inv.get(), (be, side) -> VanillaContainerWrapper.of(be));
         }
 
         // Expose turtles' energy buffers as Forge Energy, so they can be charged/discharged from cables/generators.
@@ -183,8 +176,8 @@ public final class CCPolyglot {
         }
 
         event.registerBlockEntity(
-            Capabilities.ItemHandler.BLOCK, ModRegistry.BlockEntities.PRINTER.get(),
-            (be, side) -> side == null ? new InvWrapper(be) : new SidedInvWrapper(be, side)
+            Capabilities.Item.BLOCK, ModRegistry.BlockEntities.PRINTER.get(),
+            (be, side) -> side == null ? VanillaContainerWrapper.of(be) : new WorldlyContainerWrapper(be, side)
         );
 
         event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
@@ -246,25 +239,5 @@ public final class CCPolyglot {
     @SubscribeEvent
     public static void onCreativeTab(BuildCreativeModeTabContentsEvent event) {
         CommonHooks.onBuildCreativeTab(event.getTabKey(), event.getParameters(), event);
-    }
-
-    /**
-     * This holds an instance of {@link ClientNetworkContext}. This is a separate class to ensure that the instance is
-     * lazily created when needed on the client.
-     */
-    private static final class ClientHolderHolder {
-        private static final @Nullable ClientNetworkContext INSTANCE;
-        private static final @Nullable Throwable ERROR;
-
-        static {
-            var helper = Services.tryLoad(ClientNetworkContext.class);
-            INSTANCE = helper.instance();
-            ERROR = helper.error();
-        }
-
-        static ClientNetworkContext get() {
-            var instance = INSTANCE;
-            return instance == null ? Services.raise(ClientNetworkContext.class, ERROR) : instance;
-        }
     }
 }

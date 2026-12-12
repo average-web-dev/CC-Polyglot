@@ -20,9 +20,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
@@ -37,18 +39,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuConstructor;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -274,10 +275,12 @@ public interface PlatformHelper {
      * Get the amount of fuel an item provides, as a furnace asks for it (NeoForge: for {@code RecipeType.SMELTING}).
      * Ask once per item that is burnt: some fuels change between calls.
      *
-     * @param stack The item to burn.
+     * @param server The current server.
+     * @param stack  The item to burn.
      * @return The amount of fuel it provides.
+     * @see MinecraftServer#fuelValues()
      */
-    int getBurnTime(ItemStack stack);
+    int getBurnTime(MinecraftServer server, ItemStack stack);
 
     /**
      * Get the energy storage exposed by a block, for turtles to push/pull Forge Energy.
@@ -343,7 +346,7 @@ public interface PlatformHelper {
      * @param stack The original item.
      * @return The "remainder" item. May be {@link ItemStack#EMPTY}.
      */
-    ItemStack getCraftingRemainingItem(ItemStack stack);
+    @Nullable ItemStackTemplate getCraftingRemainingItem(ItemStack stack);
 
     /**
      * Check whether we should notify neighbours in a particular direction.
@@ -389,19 +392,17 @@ public interface PlatformHelper {
     /**
      * Interact with an entity, for instance feeding cows.
      * <p>
-     * Implementations should follow Minecraft behaviour - we try {@link Entity#interactAt(Player, Vec3, InteractionHand)}
-     * and then {@link Player#interactOn(Entity, InteractionHand)}. Loader-specific hooks should also be called.
+     * Implementations should call {@link Player#interactOn(Entity, InteractionHand, Vec3)} and any loader-specific
+     * hooks.
      *
      * @param player The player which is interacting with the entity.
-     * @param entity The entity we're interacting with.
-     * @param hitPos The position our ray trace hit the entity. This is a position in-world, unlike
-     *               {@link Entity#interactAt(Player, Vec3, InteractionHand)} which is relative to the entity.
+     * @param hit    The entity and position we're interacting with. Note the hit's position is world-relative,
+     *               unlike {@link Entity#interact(Player, InteractionHand, Vec3)} which is relative to the entity.
      * @return Whether any interaction occurred.
-     * @see Entity#interactAt(Player, Vec3, InteractionHand)
-     * @see Player#interactOn(Entity, InteractionHand)
+     * @see Player#interactOn(Entity, InteractionHand, Vec3)
      * @see ServerGamePacketListenerImpl#handleInteract
      */
-    boolean interactWithEntity(ServerPlayer player, Entity entity, Vec3 hitPos);
+    boolean interactWithEntity(ServerPlayer player, EntityHitResult hit);
 
     /**
      * Fill or empty the item in a player's hand (a bucket) from or into a block's fluid storage, as the loader's own
@@ -442,7 +443,7 @@ public interface PlatformHelper {
         /**
          * This result was not handled, and should be handled by the caller.
          *
-         * @param block Whether the block may be used ({@link BlockState#use(Level, Player, InteractionHand, BlockHitResult)}).
+         * @param block Whether the block may be used ({@link BlockState#useItemOn(ItemStack, Level, Player, InteractionHand, BlockHitResult)}).
          * @param item  Whether the item may be used on the block ({@link ItemStack#useOn(UseOnContext)}).
          * @see ServerPlayerGameMode#useItemOn(ServerPlayer, Level, ItemStack, InteractionHand, BlockHitResult)
          */
@@ -489,6 +490,7 @@ public interface PlatformHelper {
     IMedia getMedia(ItemStack stack);
 
     /**
+<<<<<<< HEAD
      * Get the device ids stored with a block entity (a data attachment, see
      * {@link dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds}).
      *
@@ -505,4 +507,12 @@ public interface PlatformHelper {
      * @param ids    The ids by device type, or {@code null} to remove them.
      */
     void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids);
+=======
+     * Construct a {@link ClickEvent} that opens a folder.
+     *
+     * @param path The folder to open.
+     * @return The click event.
+     */
+    ClickEvent createOpenFolderAction(Path path);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

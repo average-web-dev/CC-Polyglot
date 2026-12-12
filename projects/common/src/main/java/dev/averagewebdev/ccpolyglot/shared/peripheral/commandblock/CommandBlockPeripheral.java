@@ -10,6 +10,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.computer.apis.CommandAPI;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.CommandBlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -56,7 +57,7 @@ public class CommandBlockPeripheral implements IPeripheral {
     @ScriptFunction(mainThread = true)
     public final void setCommand(String command) {
         commandBlock.getCommandBlock().setCommand(command);
-        commandBlock.getCommandBlock().onUpdated();
+        commandBlock.getCommandBlock().onUpdated((ServerLevel) commandBlock.getLevel());
     }
 
     /**
@@ -65,9 +66,15 @@ public class CommandBlockPeripheral implements IPeripheral {
      * @return {@code true} once the command succeeded.
      * @throws ScriptException {@code ERR_COMMAND_FAILED} if the command failed.
      */
+<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     public final Outcome<Boolean> runCommand() throws ScriptException {
         commandBlock.getCommandBlock().performCommand(commandBlock.getLevel());
+=======
+    @LuaFunction(mainThread = true)
+    public final Object[] runCommand() {
+        commandBlock.getCommandBlock().performCommand((ServerLevel) commandBlock.getLevel());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var result = commandBlock.getCommandBlock().getSuccessCount();
         if (result <= 0) throw ScriptError.state(COMMAND_FAILED, "Command failed").exception();
         return Outcome.done(true);

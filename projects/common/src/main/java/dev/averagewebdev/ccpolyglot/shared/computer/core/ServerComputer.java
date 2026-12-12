@@ -309,12 +309,12 @@ public class ServerComputer implements ComputerEnvironment {
 
     @Override
     public final double getTimeOfDay() {
-        return (level.getDayTime() + 6000) % 24000 / 1000.0;
+        return (level.getDefaultClockTime() + 6000) % 24000 / 1000.0;
     }
 
     @Override
     public final int getDay() {
-        return (int) ((level.getDayTime() + 6000) / 24000) + 1;
+        return (int) ((level.getDefaultClockTime() + 6000) / 24000) + 1;
     }
 
     @Override
@@ -363,7 +363,7 @@ public class ServerComputer implements ComputerEnvironment {
     @Override
     public final WritableMount createRootMount() {
         var capacity = storageCapacity <= 0 ? ConfigSpec.computerSpaceLimit.get() : storageCapacity;
-        return CCPolyglotAPI.createSaveDirMount(level.getServer(), "computer/" + computer.getID(), capacity);
+        return CCPolyglotAPI.createSaveDirMount(level.getServer(), family.getSaveFolder() + "/" + computer.getID(), capacity);
     }
 
     public static Properties properties(int computerID, ComputerFamily family) {

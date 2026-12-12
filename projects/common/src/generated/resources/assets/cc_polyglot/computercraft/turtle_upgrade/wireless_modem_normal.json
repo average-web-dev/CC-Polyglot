@@ -1,0 +1,27 @@
+{
+  "type": "cc_polyglot:select",
+  "cases": [
+    {
+      "model": {
+        "type": "cc_polyglot:sided",
+        "left": "cc_polyglot:block/turtle_modem_normal_off_left",
+        "right": "cc_polyglot:block/turtle_modem_normal_off_right"
+      },
+      "when": [false]
+    },
+    {
+      "model": {
+        "type": "cc_polyglot:sided",
+        "left": "cc_polyglot:block/turtle_modem_normal_on_left",
+        "right": "cc_polyglot:block/turtle_modem_normal_on_right"
+      },
+      "when": [true]
+    }
+  ],
+  "fallback": {
+    "type": "cc_polyglot:sided",
+    "left": "cc_polyglot:block/turtle_modem_normal_off_left",
+    "right": "cc_polyglot:block/turtle_modem_normal_off_right"
+  },
+  "property": "cc_polyglot:on"
+}

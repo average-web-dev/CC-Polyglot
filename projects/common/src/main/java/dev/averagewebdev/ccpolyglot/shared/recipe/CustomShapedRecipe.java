@@ -4,37 +4,37 @@
 
 package dev.averagewebdev.ccpolyglot.shared.recipe;
 
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 
-import java.util.function.Function;
-
 /**
  * A custom version of {@link ShapedRecipe}, which can be converted to and from a {@link ShapedRecipeSpec}.
+ * <p>
+ * Ideally this wouldn't need to extend {@link ShapedRecipe}, but JEI still special-cases that class rather than relying
+ * on {@link Recipe#display()}.
  */
 public abstract class CustomShapedRecipe extends ShapedRecipe {
-    private final ShapedRecipePattern shapedPattern;
-    private final ItemStack result;
+    private final ShapedRecipePattern pattern;
+    private final ItemStackTemplate result;
 
     public CustomShapedRecipe(ShapedRecipeSpec recipe) {
-        super(recipe.properties().group(), recipe.properties().category(), recipe.pattern(), recipe.result(), recipe.properties().showNotification());
-        this.shapedPattern = recipe.pattern();
+        super(recipe.properties().common(), recipe.properties().book(), recipe.pattern(), recipe.result());
+        this.pattern = recipe.pattern();
         this.result = recipe.result();
     }
 
     public final ShapedRecipeSpec toSpec() {
-        return new ShapedRecipeSpec(RecipeProperties.of(this), shapedPattern, result);
+        return new ShapedRecipeSpec(RecipeProperties.of(this), pattern, result);
     }
 
     @Override
-    public abstract RecipeSerializer<? extends CustomShapedRecipe> getSerializer();
-
-    public static <T extends CustomShapedRecipe> RecipeSerializer<T> serialiser(Function<ShapedRecipeSpec, T> factory) {
-        return new BasicRecipeSerialiser<>(
-            ShapedRecipeSpec.CODEC.xmap(factory, CustomShapedRecipe::toSpec),
-            ShapedRecipeSpec.STREAM_CODEC.map(factory, CustomShapedRecipe::toSpec)
-        );
+    @SuppressWarnings("unchecked")
+    public final RecipeSerializer<ShapedRecipe> getSerializer() {
+        return (RecipeSerializer<ShapedRecipe>) (RecipeSerializer<?>) getSerializer0();
     }
+
+    protected abstract RecipeSerializer<? extends CustomShapedRecipe> getSerializer0();
 }

@@ -22,6 +22,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -78,7 +80,7 @@ public class CableBlockEntity extends BlockEntity {
     public void setRemoved() {
         super.setRemoved();
         modem.removed();
-        if (level == null || !level.isClientSide) node.remove();
+        if (level == null || !level.isClientSide()) node.remove();
     }
 
     @Override
@@ -104,11 +106,9 @@ public class CableBlockEntity extends BlockEntity {
         return getBlockState().getValue(CableBlock.MODEM).getFacing();
     }
 
-    void neighborChanged(BlockPos neighbour) {
+    void neighborChanged() {
         var dir = getModemDirection();
-        if (!getLevel().isClientSide && dir != null && getBlockPos().relative(dir).equals(neighbour) && isPeripheralOn()) {
-            queueRefreshPeripheral();
-        }
+        if (!getLevel().isClientSide() && dir != null && isPeripheralOn()) queueRefreshPeripheral();
     }
 
     void queueRefreshPeripheral() {
@@ -119,7 +119,7 @@ public class CableBlockEntity extends BlockEntity {
     InteractionResult use(Player player) {
         if (!canAttachPeripheral()) return InteractionResult.FAIL;
 
-        if (getLevel().isClientSide) return InteractionResult.SUCCESS;
+        if (getLevel().isClientSide()) return InteractionResult.SUCCESS;
 
         var oldName = peripheral.getConnectedName();
         if (isPeripheralOn()) {
@@ -131,18 +131,42 @@ public class CableBlockEntity extends BlockEntity {
 
         if (!Objects.equals(newName, oldName)) {
             if (oldName != null) {
+<<<<<<< HEAD
                 player.displayClientMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_disconnected",
                     ChatHelpers.copy(oldName)), false);
             }
             if (newName != null) {
                 player.displayClientMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_connected",
                     ChatHelpers.copy(newName)), false);
+=======
+                player.sendSystemMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_disconnected",
+                    ChatHelpers.copy(oldName)));
+            }
+            if (newName != null) {
+                player.sendSystemMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_connected",
+                    ChatHelpers.copy(newName)));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             }
         }
 
         return InteractionResult.CONSUME;
     }
 
+<<<<<<< HEAD
+=======
+    @Override
+    public void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        peripheral.read(nbt, "");
+    }
+
+    @Override
+    public void saveAdditional(ValueOutput nbt) {
+        peripheral.write(nbt, "");
+        super.saveAdditional(nbt);
+    }
+
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     private void updateBlockState() {
         var state = getBlockState();
         var oldVariant = state.getValue(CableBlock.MODEM);
@@ -155,7 +179,7 @@ public class CableBlockEntity extends BlockEntity {
     }
 
     void blockTick() {
-        if (getLevel().isClientSide) return;
+        if (getLevel().isClientSide()) return;
 
         if (refreshPeripheral) {
             refreshPeripheral = false;
@@ -173,7 +197,7 @@ public class CableBlockEntity extends BlockEntity {
     }
 
     void connectionsChanged() {
-        if (getLevel().isClientSide) return;
+        if (getLevel().isClientSide()) return;
         refreshConnections = false;
 
         var state = getBlockState();

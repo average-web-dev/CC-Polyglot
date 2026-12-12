@@ -9,14 +9,14 @@ import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.EncodedAudio;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerPosition;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
  * An instance of a speaker, which is either playing a {@link DfpwmStream} stream or a normal sound.
  */
 public class SpeakerInstance {
-    public static final ResourceLocation DFPWM_STREAM = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "speaker.dfpwm_fake_audio_should_not_be_played");
+    public static final Identifier DFPWM_STREAM = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "speaker.dfpwm_fake_audio_should_not_be_played");
 
     private @Nullable DfpwmStream currentStream;
     private @Nullable SpeakerSound sound;
@@ -48,7 +48,7 @@ public class SpeakerInstance {
                 // Update the attenuation if the volume has changed: SoundEngine.tickNonPaused updates the volume
                 // itself, but leaves the attenuation unchanged. We mirror the logic of SoundEngine.play here.
                 if (volumeChanged) {
-                    channel.linearAttenuation(Math.max(volume, 1) * sound.getSound().getAttenuationDistance());
+                    channel.linearAttenuation(Math.max(volume, 1) * Nullability.assertNonNull(sound.getSound()).getAttenuationDistance());
                 }
             });
         }
@@ -72,7 +72,7 @@ public class SpeakerInstance {
         }
     }
 
-    public void playSound(SpeakerPosition position, ResourceLocation location, float volume, float pitch) {
+    public void playSound(SpeakerPosition position, Identifier location, float volume, float pitch) {
         var soundManager = Minecraft.getInstance().getSoundManager();
         currentStream = null;
 

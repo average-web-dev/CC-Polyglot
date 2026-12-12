@@ -17,16 +17,24 @@ import dev.averagewebdev.ccpolyglot.test.shared.ItemStackMatcher.isStack
 import net.minecraft.commands.arguments.blocks.BlockInput
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.Holder
 import net.minecraft.core.NonNullList
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.gametest.framework.*
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.gametest.framework.GameTestAssertException
+import net.minecraft.gametest.framework.GameTestHelper
+import net.minecraft.gametest.framework.GameTestInfo
+import net.minecraft.gametest.framework.GameTestSequence
+import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.Container
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.clock.WorldClock
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.ItemStackTemplate
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.crafting.RecipeType
@@ -41,7 +49,11 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.hamcrest.Matchers
 import org.hamcrest.StringDescription
+<<<<<<< HEAD
 import kotlin.reflect.KMutableProperty0
+=======
+import kotlin.jvm.optionals.getOrNull
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 /**
  * Globally usable structures.
@@ -55,9 +67,9 @@ object Structures {
 
 /** Pre-set in-game times */
 object Times {
-    const val NOON: Long = 6000
+    const val NOON: Int = 6000
 
-    const val MIDNIGHT: Long = 18000
+    const val MIDNIGHT: Int = 18000
 }
 
 /**
@@ -82,17 +94,25 @@ fun GameTestSequence.thenExecuteFailFast(task: Runnable): GameTestSequence =
         if (failure != null) throw failure
     }
 
+fun GameTestInfo.getComputerLabel(name: String? = null): String = id().path + (if (name == null) "" else ".$name")
+
+fun GameTestSequence.getComputerLabel(name: String? = null): String =
+    (this as GameTestSequenceAccessor).parent.getComputerLabel(name)
+
 /**
  * Wait until a computer has finished running and check it is OK.
  */
 fun GameTestSequence.thenComputerOk(name: String? = null, marker: String = ComputerState.DONE): GameTestSequence {
-    val label = (this as GameTestSequenceAccessor).parent.testName + (if (name == null) "" else ".$name")
+    val label = getComputerLabel(name)
 
     thenWaitUntil {
         val computer = ComputerState.get(label)
-        if (computer == null || !computer.isDone(marker)) throw GameTestAssertException("Computer '$label' has not reached $marker yet.")
+        if (computer == null || !computer.isDone(marker)) abort("Computer '$label' has not reached $marker yet.")
     }
-    thenExecuteFailFast { ComputerState.get(label)!!.check(marker) }
+    thenExecuteFailFast {
+        val error = ComputerState.get(label)!!.check(marker)
+        if (error != null) abort(error)
+    }
     return this
 }
 
@@ -101,7 +121,7 @@ fun GameTestSequence.thenComputerOk(name: String? = null, marker: String = Compu
  */
 fun GameTestSequence.thenStartComputer(name: String? = null, action: suspend ScriptTaskContext.() -> Unit): GameTestSequence {
     val test = (this as GameTestSequenceAccessor).parent
-    val label = test.testName + (if (name == null) "" else ".$name")
+    val label = getComputerLabel(name)
     return thenExecuteFailFast { ManagedComputers.enqueue(test, label, action) }
 }
 
@@ -112,13 +132,18 @@ fun GameTestSequence.thenOnComputer(name: String? = null, action: suspend Script
     val self = (this as GameTestSequenceAccessor)
     val test = self.parent
 
-    val label = test.testName + (if (name == null) "" else ".$name")
+    val label = getComputerLabel(name)
     var monitor: ManagedComputers.Monitor? = null
     thenExecuteFailFast { monitor = ManagedComputers.enqueue(test, label, action) }
     thenWaitUntil {
         if (!monitor!!.isFinished) {
+<<<<<<< HEAD
             val runningFor = (test as GameTestInfoAccessor).`cc_polyglot$getTick`() - self.lastTick
             throw GameTestAssertException("Computer '$label' has not finished yet (running for $runningFor ticks).")
+=======
+            val runningFor = (test as GameTestInfoAccessor).`computercraft$getTick`() - self.lastTick
+            abort("Computer '$label' has not finished yet (running for $runningFor ticks).")
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
     }
     thenExecuteFailFast { monitor!!.check() }
@@ -180,24 +205,28 @@ fun GameTestHelper.immediate(run: () -> Unit) {
     succeed()
 }
 
-/**
- * A custom instance of [GameTestAssertPosException] which allows for longer error messages.
- */
-private class VerboseGameTestAssertPosException(message: String, absolutePos: BlockPos, relativePos: BlockPos, tick: Long) :
-    GameTestAssertPosException(message, absolutePos, relativePos, tick) {
-    override fun getMessageToShowAtBlock(): String = message!!.lineSequence().first()
-}
+// Helper functions for failing tests
 
-/**
- * Fail this test. Unlike [GameTestHelper.fail], this trims the in-game error message to the first line.
- */
-private fun GameTestHelper.failVerbose(message: String, pos: BlockPos): Nothing {
-    throw VerboseGameTestAssertPosException(message, absolutePos(pos), pos, tick)
-}
+/** Raise a [GameTestAssertException]. */
+fun GameTestHelper.abort(message: String): Nothing = throw assertionException(Component.literal(message))
+
+/** Raise a [GameTestAssertException] at a position. */
+fun GameTestHelper.abort(message: String, pos: BlockPos): Nothing =
+    throw assertionException(pos, Component.literal(message))
+
+/** Assert a condition is true, or raise a [GameTestAssertException] if not. */
+fun GameTestHelper.assertTrue(condition: Boolean, message: String) = assertTrue(condition, Component.literal(message))
+
+/** Raise a [GameTestAssertException]. */
+fun GameTestSequence.abort(message: String): Nothing =
+    throw GameTestAssertException(
+        Component.literal(message),
+        ((this as GameTestSequenceAccessor).parent as GameTestInfoAccessor).`computercraft$getTick`(),
+    )
 
 /** Fail with an optional context message. */
-private fun GameTestHelper.fail(message: String?, detail: String, pos: BlockPos): Nothing {
-    failVerbose(if (message.isNullOrEmpty()) detail else "$message: $detail", pos)
+private fun GameTestHelper.abort(message: String?, detail: String, pos: BlockPos): Nothing {
+    abort(if (message.isNullOrEmpty()) detail else "$message: $detail", pos)
 }
 
 /**
@@ -210,7 +239,7 @@ fun GameTestHelper.assertBlockIs(pos: BlockPos, predicate: (BlockState) -> Boole
  */
 fun GameTestHelper.assertBlockIs(pos: BlockPos, predicate: (BlockState) -> Boolean, message: String) {
     val state = getBlockState(pos)
-    if (!predicate(state)) fail(message, state.toString(), pos)
+    if (!predicate(state)) abort(message, state.toString(), pos)
 }
 
 /**
@@ -220,9 +249,9 @@ fun <T : Comparable<T>> GameTestHelper.assertBlockHas(pos: BlockPos, property: P
     val state = getBlockState(pos)
     if (!state.hasProperty(property)) {
         val id = RegistryHelper.getKeyOrThrow(BuiltInRegistries.BLOCK, state.block)
-        fail(message, "block $id does not have property ${property.name}", pos)
+        abort(message, "block $id does not have property ${property.name}", pos)
     } else if (state.getValue(property) != value) {
-        fail(message, "${property.name} is ${state.getValue(property)}, expected $value", pos)
+        abort(message, "${property.name} is ${state.getValue(property)}, expected $value", pos)
     }
 }
 
@@ -230,10 +259,21 @@ fun <T : Comparable<T>> GameTestHelper.assertBlockHas(pos: BlockPos, property: P
  * Get a [Container] at a given position.
  */
 fun GameTestHelper.getContainerAt(pos: BlockPos): Container =
-    when (val container: BlockEntity = getBlockEntity(pos)) {
+    when (val container: BlockEntity? = level.getBlockEntity(absolutePos(pos))) {
         is Container -> container
-        else -> failVerbose("Expected a container at $pos, found ${getName(container.type)}", pos)
+        null -> abort("Expected a container at $pos, found nothing", pos)
+        else -> abort("Expected a container at $pos, found ${getName(container.type)}", pos)
     }
+
+/**
+ * Assert a container is empty. Identical to [GameTestHelper.assertContainerEmpty], but works on any container BE, not
+ * just [BaseContainerBlockEntity].
+ *
+ * @param pos The position of the container.
+ */
+fun GameTestHelper.assertContainerLikeEmpty(pos: BlockPos) {
+    if (!getContainerAt(pos).isEmpty) throw assertionException(pos, "test.error.expected_empty_container")
+}
 
 /**
  * Assert a container contains exactly these items and no more.
@@ -267,7 +307,7 @@ private fun GameTestHelper.assertContainerExactlyImpl(pos: BlockPos, container: 
 
     if (slot >= 0) {
         val invItems = (0 until container.containerSize).map { container.getItem(it) }.dropLastWhile { it.isEmpty }
-        failVerbose(
+        abort(
             """
             Items do not match (first mismatch at slot $slot).
             Expected:  ${formatItems(items)}
@@ -291,15 +331,15 @@ fun GameTestHelper.assertPeripheral(pos: BlockPos, direction: Direction = Direct
     val peripheral = getPeripheralAt(pos, direction)
     val block = getBlockState(pos).block.name.string
     when {
-        peripheral == null -> fail("No peripheral for '$block'", pos)
-        peripheral.type != type -> fail("Peripheral for '$block' is of type ${peripheral.type}, expected $type", pos)
+        peripheral == null -> abort("No peripheral for '$block'", pos)
+        peripheral.type != type -> abort("Peripheral for '$block' is of type ${peripheral.type}, expected $type", pos)
     }
 }
 
 fun GameTestHelper.assertNoPeripheral(pos: BlockPos, direction: Direction = Direction.UP) {
     val peripheral = getPeripheralAt(pos, direction)
     val block = getBlockState(pos).block.name
-    if (peripheral != null) fail("Expected no peripheral for '$block', got a ${peripheral.type}", pos)
+    if (peripheral != null) abort("Expected no peripheral for '$block', got a ${peripheral.type}", pos)
 }
 
 fun GameTestHelper.assertExactlyItems(vararg expected: ItemStack, message: String? = null) {
@@ -308,7 +348,7 @@ fun GameTestHelper.assertExactlyItems(vararg expected: ItemStack, message: Strin
     if (!matcher.matches(actual)) {
         val description = StringDescription()
         matcher.describeMismatch(actual, description)
-        fail(if (message.isNullOrEmpty()) description.toString() else "$message: $description")
+        abort(if (message.isNullOrEmpty()) description.toString() else "$message: $description")
     }
 }
 
@@ -318,24 +358,12 @@ fun GameTestHelper.assertExactlyItems(vararg expected: ItemStack, message: Strin
 fun GameTestHelper.assertItemEntityCountIs(expected: Item, count: Int) {
     val actualCount = getEntities(EntityType.ITEM).sumOf { if (it.item.`is`(expected)) it.item.count else 0 }
     if (actualCount != count) {
-        throw GameTestAssertException("Expected $count ${expected.description.string} items to exist (found $actualCount)")
+        abort("Expected $count ${ItemStack(expected).itemName.string} items to exist (found $actualCount)")
     }
 }
 
-private fun getName(type: BlockEntityType<*>): ResourceLocation =
+private fun getName(type: BlockEntityType<*>): Identifier =
     RegistryHelper.getKeyOrThrow(BuiltInRegistries.BLOCK_ENTITY_TYPE, type)
-
-/**
- * Get a [BlockEntity] of a specific type.
- */
-fun <T : BlockEntity> GameTestHelper.getBlockEntity(pos: BlockPos, type: BlockEntityType<T>): T {
-    val tile: BlockEntity = getBlockEntity(pos)
-    @Suppress("UNCHECKED_CAST")
-    return when {
-        tile.type != type -> failVerbose("Expected ${getName(type)} but got ${getName(tile.type)}", pos)
-        else -> tile as T
-    }
-}
 
 /**
  * Get an [Entity] inside the game structure, requiring there to be a single one.
@@ -343,9 +371,9 @@ fun <T : BlockEntity> GameTestHelper.getBlockEntity(pos: BlockPos, type: BlockEn
 fun <T : Entity> GameTestHelper.getEntity(type: EntityType<T>): T {
     val entities = getEntities(type)
     when (entities.size) {
-        0 -> throw GameTestAssertException("No $type entities")
+        0 -> abort("No $type entities")
         1 -> return entities[0]
-        else -> throw GameTestAssertException("Multiple $type entities (${entities.size} in bounding box)")
+        else -> abort("Multiple $type entities (${entities.size} in bounding box)")
     }
 }
 
@@ -394,7 +422,7 @@ fun GameTestHelper.assertNotCraftable(vararg items: ItemStack) {
 
     val recipe = level.server.recipeManager.getRecipeFor(RecipeType.CRAFTING, input, level)
 
-    if (recipe.isPresent) fail("Expected no recipe to match $items")
+    if (recipe.isPresent) abort("Expected no recipe to match $items")
 }
 
 /**
@@ -405,12 +433,18 @@ fun GameTestHelper.craftItem(vararg items: ItemStack): ItemStack {
     for ((i, item) in items.withIndex()) container[i] = item
     val input = CraftingInput.of(3, 3, container)
 
+<<<<<<< HEAD
     // Other mods (CC: Tweaked in runGametestWithCCTweaked) may have recipes with the same ingredients: prefer ours.
     val recipes = level.server.recipeManager.getRecipesFor(RecipeType.CRAFTING, input, level)
     val recipe = recipes.firstOrNull { it.id().namespace == CCPolyglotAPI.MOD_ID } ?: recipes.firstOrNull()
         ?: throw GameTestAssertException("No recipe matches $items")
 
     return recipe.value.assemble(input, level.registryAccess())
+=======
+    val recipe = level.server.recipeManager.getRecipeFor(RecipeType.CRAFTING, input, level).getOrNull()
+        ?: throw assertionException("No recipe matches $items")
+    return recipe.value.assemble(input)
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }
 
 /**
@@ -425,3 +459,11 @@ inline fun tryMultipleTimes(count: Int, action: () -> Unit) {
         }
     }
 }
+
+/** Check an [ItemStack] matches an [ItemStackTemplate]. */
+fun ItemStack.matches(instance: ItemStackTemplate) =
+    `is`(instance.item) && componentsPatch == instance.components
+
+/** Get the default clock for a level */
+val ServerLevel.defaultClock: Holder<WorldClock>
+    get() = level.dimensionTypeRegistration().value().defaultClock.orElseThrow()

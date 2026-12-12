@@ -9,12 +9,16 @@ import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
-import net.minecraft.Util;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+<<<<<<< HEAD
 import net.minecraft.world.item.crafting.Ingredient;
+=======
+import net.minecraft.world.item.ItemStackTemplate;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 /**
  * Common functionality between {@link ITurtleUpgrade} and {@link IPocketUpgrade}.
@@ -59,9 +63,9 @@ public interface UpgradeBase {
      * that you cache the stack too, in order to prevent constructing it every time the method
      * is called.
      *
-     * @return The item stack to craft with, or {@link ItemStack#EMPTY} if it cannot be crafted.
+     * @return The item stack to craft with.
      */
-    ItemStack getCraftingItem();
+    ItemStackTemplate getCraftingItem();
 
     /**
      * Returns an ingredient representing the item(s) that a computer must be crafted with to create a version which
@@ -94,14 +98,22 @@ public interface UpgradeBase {
      * could be used to extract data from the equipped item, then {@link #getUpgradeItem(CompoundTag)} could be used to
      * reconstruct it.
      * <p>
+<<<<<<< HEAD
      * Upgrades now store the item they were originally equipped with. This function is
      * used to reconstruct the item from older saves, or if the upgrade still uses the legacy
      * {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)}/{@link IPocketAccess#setUpgradeData(DataComponentPatch)} API.
+=======
+     * By overriding this method, you can create a new {@link ItemStackTemplate} which contains enough data to
+     * {@linkplain #getUpgradeData(ItemStackTemplate) re-create the upgrade data} if the item is re-equipped.
+     * <p>
+     * When overriding this, you should override {@link #getUpgradeData(ItemStackTemplate)} and
+     * {@link #isItemSuitable(ItemStack)} at the same time,
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
      *
      * @param upgradeData The current upgrade data. This should <strong>NOT</strong> be mutated.
      * @return The item stack returned when unequipping.
      */
-    default ItemStack getUpgradeItem(DataComponentPatch upgradeData) {
+    default ItemStackTemplate getUpgradeItem(DataComponentPatch upgradeData) {
         return getCraftingItem();
     }
 
@@ -117,7 +129,7 @@ public interface UpgradeBase {
      *              {@link #getCraftingItem()}.
      * @return The upgrade data that should be set on the turtle or pocket computer.
      */
-    default DataComponentPatch getUpgradeData(ItemStack stack) {
+    default DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
         return DataComponentPatch.EMPTY;
     }
 
@@ -136,7 +148,7 @@ public interface UpgradeBase {
      * @return If this stack may be used to equip this upgrade.
      */
     default boolean isItemSuitable(ItemStack stack) {
-        return ItemStack.isSameItemSameComponents(getCraftingItem(), stack);
+        return stack.is(getCraftingItem().item()) && stack.getComponentsPatch().equals(getCraftingItem().components());
     }
 
     /**
@@ -147,7 +159,7 @@ public interface UpgradeBase {
      * @return The  generated adjective.
      * @see #getAdjective()
      */
-    static String getDefaultAdjective(ResourceLocation id) {
+    static String getDefaultAdjective(Identifier id) {
         return Util.makeDescriptionId("upgrade", id) + ".adjective";
     }
 }

@@ -27,12 +27,15 @@ import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+<<<<<<< HEAD
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.PlainTextContents;
+=======
+import net.minecraft.resources.Identifier;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -80,6 +83,7 @@ public class CommandAPI implements IComputerAPI {
     public record CommandOutput(String stdout, String stderr, int affected) {
     }
 
+<<<<<<< HEAD
     /**
      * A block position in the world.
      *
@@ -99,6 +103,15 @@ public class CommandAPI implements IComputerAPI {
         var commandManager = server.getCommands();
         var state = new CommandState();
         receiver.clearOutput();
+=======
+    private Object[] doCommand(String command) {
+        var level = computer.getLevel();
+        if (!level.isCommandBlockEnabled()) {
+            return new Object[]{ false, createOutput("Command blocks disabled by server") };
+        }
+
+        var commandManager = level.getServer().getCommands();
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         try {
             var source = getSource().withCallback((success, x) -> {
                 if (success) state.successes++;
@@ -128,10 +141,17 @@ public class CommandAPI implements IComputerAPI {
         int successes;
     }
 
+<<<<<<< HEAD
     private static Detail<BlockDetail> getBlockInfo(Level world, BlockPos pos) {
         // Get the details of the block
         var block = new BlockReference(world, pos);
         var table = BlockDetails.details(block);
+=======
+    private static Map<?, ?> getBlockInfo(ServerLevel world, BlockPos pos) {
+        // Get the details of the block
+        var block = new BlockReference(world, pos);
+        var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(world.registryAccess(), block);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         var tile = block.blockEntity();
         var nbt = tile == null ? null : NBTUtil.toScript(tile.saveWithFullMetadata(world.registryAccess()));
@@ -195,7 +215,7 @@ public class CommandAPI implements IComputerAPI {
      */
     @ScriptFunction
     public final String getDimension() {
-        return computer.getLevel().dimension().location().toString();
+        return computer.getLevel().dimension().identifier().toString();
     }
 
     /**
@@ -332,24 +352,43 @@ public class CommandAPI implements IComputerAPI {
             var entitySelector = new EntitySelectorParser(reader, true).parse();
             if (reader.canRead()) throw new ScriptException("Invalid entity selector");
 
+<<<<<<< HEAD
             return entitySelector.findEntities(getSource()).stream()
                 .map(EntityDetails::details)
+=======
+            var source = getSource();
+            var registries = source.getLevel().registryAccess();
+            return entitySelector.findEntities(source).stream()
+                .<Map<?, ?>>map(x -> VanillaDetailRegistries.ENTITY.getDetails(registries, x))
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 .toList();
         } catch (CommandSyntaxException e) {
             throw new ScriptException("Invalid entity selector: " + e.getRawMessage().getString());
         }
     }
 
+<<<<<<< HEAD
     private Level getLevel(Optional<String> id) throws ScriptException {
+=======
+    private ServerLevel getLevel(Optional<String> id) throws LuaException {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var currentLevel = computer.getLevel();
 
         if (id.isEmpty()) return currentLevel;
 
+<<<<<<< HEAD
         var dimensionId = ResourceLocation.tryParse(id.get());
         if (dimensionId == null) throw new ScriptException("Invalid dimension name");
 
         Level level = currentLevel.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
         if (level == null) throw new ScriptException("Unknown dimension");
+=======
+        var dimensionId = Identifier.tryParse(id.get());
+        if (dimensionId == null) throw new LuaException("Invalid dimension name");
+
+        var level = currentLevel.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
+        if (level == null) throw new LuaException("Unknown dimension");
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         return level;
     }
@@ -361,7 +400,7 @@ public class CommandAPI implements IComputerAPI {
 
         return new CommandSourceStack(receiver,
             Vec3.atCenterOf(computer.getPosition()), Vec2.ZERO,
-            computer.getLevel(), admin.permissionLevel(),
+            computer.getLevel(), admin.permissions(),
             name, Component.literal(name),
             computer.getLevel().getServer(), null
         );
@@ -406,7 +445,7 @@ public class CommandAPI implements IComputerAPI {
 
         @Override
         public boolean shouldInformAdmins() {
-            return computer.getLevel().getGameRules().getBoolean(GameRules.RULE_COMMANDBLOCKOUTPUT);
+            return computer.getLevel().getGameRules().get(GameRules.COMMAND_BLOCK_OUTPUT);
         }
     }
 }

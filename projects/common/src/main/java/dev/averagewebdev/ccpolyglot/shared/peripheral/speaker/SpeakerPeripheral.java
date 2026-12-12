@@ -29,7 +29,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -84,7 +84,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
 
     private final Object lock = new Object();
     private boolean shouldStop;
-    private @Nullable PendingSound<ResourceLocation> pendingSound = null;
+    private @Nullable PendingSound<Identifier> pendingSound = null;
     private @Nullable DfpwmState dfpwmState;
 
     public void update() {
@@ -112,7 +112,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         // dfpwmState will only ever transition from having a buffer to not having a buffer on the main thread (so this
         // method), so we don't need to bother locking that.
         boolean shouldStop;
-        PendingSound<ResourceLocation> sound;
+        PendingSound<Identifier> sound;
         DfpwmState dfpwmState;
         synchronized (lock) {
             sound = pendingSound;
@@ -263,6 +263,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * speaker.playSound('entity.creeper.primed');
      * }</pre>
      */
+<<<<<<< HEAD
     @ScriptFunction
     public final Outcome<Boolean> playSound(
         IContext context, @MaxLength(MAX_SOUND_LENGTH) String name, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
@@ -273,12 +274,28 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         var identifier = ResourceLocation.tryParse(name);
         if (identifier == null) throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "must be a sound name (a resource location)");
 
+=======
+    @LuaFunction
+    public final boolean playSound(ILuaContext context, String name, Optional<Double> volumeA, Optional<Double> pitchA) throws LuaException {
+        var volume = (float) clampVolume(checkFinite(1, volumeA.orElse(1.0)));
+        var pitch = (float) checkFinite(2, pitchA.orElse(1.0));
+
+        var identifier = Identifier.tryParse(name);
+        if (identifier == null) throw new LuaException("bad argument #1 (malformed sound name)");
+        if (name.length() > MAX_SOUND_LENGTH) throw new LuaException("bad argument #1 (sound name is too long)");
+
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         // Prevent playing music discs.
-        var soundEvent = BuiltInRegistries.SOUND_EVENT.get(identifier);
+        var soundEvent = BuiltInRegistries.SOUND_EVENT.getValue(identifier);
         // TODO: Build a set of sound events at server startup, and cache this.
         var level = getLevel();
+<<<<<<< HEAD
         if (soundEvent != null && level.registryAccess().registryOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
             throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "cannot be a music disc");
+=======
+        if (soundEvent != null && level.registryAccess().lookupOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
+            return false;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         synchronized (lock) {

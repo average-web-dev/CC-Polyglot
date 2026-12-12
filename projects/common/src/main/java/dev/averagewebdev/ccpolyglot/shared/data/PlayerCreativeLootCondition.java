@@ -4,13 +4,12 @@
 
 package dev.averagewebdev.ccpolyglot.shared.data;
 
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 import java.util.Set;
 
@@ -20,23 +19,24 @@ import java.util.Set;
 public final class PlayerCreativeLootCondition implements LootItemCondition {
     public static final PlayerCreativeLootCondition INSTANCE = new PlayerCreativeLootCondition();
     public static final Builder BUILDER = () -> INSTANCE;
+    public static final MapCodec<PlayerCreativeLootCondition> CODEC = MapCodec.unit(INSTANCE);
 
     private PlayerCreativeLootCondition() {
     }
 
     @Override
     public boolean test(LootContext lootContext) {
-        var entity = lootContext.getParamOrNull(LootContextParams.THIS_ENTITY);
+        var entity = lootContext.getOptionalParameter(LootContextParams.THIS_ENTITY);
         return entity instanceof Player player && player.isCreative();
     }
 
     @Override
-    public Set<LootContextParam<?>> getReferencedContextParams() {
+    public Set<ContextKey<?>> getReferencedContextParams() {
         return Set.of(LootContextParams.THIS_ENTITY);
     }
 
     @Override
-    public LootItemConditionType getType() {
-        return ModRegistry.LootItemConditionTypes.PLAYER_CREATIVE.get();
+    public MapCodec<PlayerCreativeLootCondition> codec() {
+        return CODEC;
     }
 }

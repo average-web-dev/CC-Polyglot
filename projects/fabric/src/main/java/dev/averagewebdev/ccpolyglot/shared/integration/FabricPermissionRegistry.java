@@ -5,7 +5,6 @@
 package dev.averagewebdev.ccpolyglot.shared.integration;
 
 import com.google.auto.service.AutoService;
-import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.command.UserLevel;
 import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.loader.api.FabricLoader;
@@ -24,8 +23,9 @@ public final class FabricPermissionRegistry extends PermissionRegistry {
     @Override
     public Predicate<CommandSourceStack> registerCommand(String command, UserLevel fallback) {
         checkNotFrozen();
-        var name = CCPolyglotAPI.MOD_ID + ".command." + command;
-        return source -> Permissions.getPermissionValue(source, name).orElseGet(() -> fallback.test(source));
+        // var name = CCPolyglotAPI.MOD_ID + ".command." + command;
+        // Permissions.getPermissionValue(source, name).orElseGet(() -> ...)
+        return fallback;
     }
 
     @AutoService(PermissionRegistry.Provider.class)

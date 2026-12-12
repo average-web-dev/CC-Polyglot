@@ -5,14 +5,16 @@
 package dev.averagewebdev.ccpolyglot.client;
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import dev.averagewebdev.ccpolyglot.client.render.BlockOutlineRenderer;
 import dev.averagewebdev.ccpolyglot.client.sound.SpeakerSound;
-import net.minecraft.commands.CommandSourceStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+
+import static dev.averagewebdev.ccpolyglot.client.ForgeClientRegistry.ITEM_FRAME_STATE;
 
 /**
  * Forge-specific dispatch for {@link ClientHooks}.
@@ -43,32 +45,32 @@ public final class ForgeClientHooks {
     }
 
     @SubscribeEvent
-    public static void drawHighlight(RenderHighlightEvent.Block event) {
-        if (ClientHooks.drawHighlight(event.getPoseStack(), event.getMultiBufferSource(), event.getCamera(), event.getTarget())) {
-            event.setCanceled(true);
-        }
-    }
+    public static void drawHighlight(ExtractBlockOutlineRenderStateEvent event) {
+        var renderer = ClientHooks.drawHighlight(event.getCamera(), event.getHitResult());
+        if (renderer == null) return;
 
-    @SubscribeEvent
-    public static void onRenderText(CustomizeGuiOverlayEvent.DebugText event) {
-        ClientHooks.addGameDebugInfo(event.getLeft()::add);
-        ClientHooks.addBlockDebugInfo(event.getRight()::add);
+        event.addCustomRenderer((state, buffers, transform, translucentPass, renderState) -> {
+            BlockOutlineRenderer.render(transform, buffers, renderer);
+            return true;
+        });
     }
 
     @SubscribeEvent
     public static void onRenderInHand(RenderHandEvent event) {
         if (ClientHooks.onRenderHeldItem(
-            event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(),
+            event.getPoseStack(), event.getSubmitNodeCollector(), event.getPackedLight(),
             event.getHand(), event.getInterpolatedPitch(), event.getEquipProgress(), event.getSwingProgress(), event.getItemStack()
         )) {
             event.setCanceled(true);
         }
     }
 
+
     @SubscribeEvent
     public static void onRenderInFrame(RenderItemInFrameEvent event) {
-        if (ClientHooks.onRenderItemFrame(
-            event.getPoseStack(), event.getMultiBufferSource(), event.getItemFrameEntity(), event.getItemStack(), event.getPackedLight()
+        var state = event.getItemFrameRenderState().getRenderData(ITEM_FRAME_STATE);
+        if (state != null && ClientHooks.onRenderItemFrame(
+            event.getPoseStack(), event.getSubmitNodeCollector(), event.getItemFrameRenderState(), state
         )) {
             event.setCanceled(true);
         }
@@ -78,10 +80,5 @@ public final class ForgeClientHooks {
     public static void playStreaming(PlayStreamingSourceEvent event) {
         if (!(event.getSound() instanceof SpeakerSound sound) || sound.getStream() == null) return;
         ClientHooks.onPlayStreaming(event.getEngine(), event.getChannel(), sound.getStream());
-    }
-
-    @SubscribeEvent
-    public static void registerClientCommands(RegisterClientCommandsEvent event) {
-        ClientRegistry.registerClientCommands(event.getDispatcher(), CommandSourceStack::sendFailure);
     }
 }

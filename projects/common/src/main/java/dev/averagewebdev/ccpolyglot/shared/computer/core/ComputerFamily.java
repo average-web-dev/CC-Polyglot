@@ -6,6 +6,8 @@ package dev.averagewebdev.ccpolyglot.shared.computer.core;
 
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 
 public enum ComputerFamily {
@@ -29,13 +31,27 @@ public enum ComputerFamily {
         };
     }
 
+    /**
+     * Get the save folder for this computer type.
+     * <p>
+     * Command computers are saved under a different namespace, to prevent people who have obtained a normal computer
+     * with the same ID as a command computer (e.g. via creative mode, or a bug), having access to its files.
+     *
+     * @return The save folder for a
+     */
+    public String getSaveFolder() {
+        return switch (this) {
+            case NORMAL, ADVANCED -> "computer";
+            case COMMAND -> "command_computer";
+        };
+    }
+
     private static boolean checkCommandUsable(Player player) {
-        var server = player.getServer();
-        if (server == null || !server.isCommandBlockEnabled()) {
-            player.displayClientMessage(Component.translatable("advMode.notEnabled"), true);
+        if (!(player.level() instanceof ServerLevel level) || !level.isCommandBlockEnabled()) {
+            player.sendOverlayMessage(Component.translatable("advMode.notEnabled"));
             return false;
         } else if (!canUseCommandBlock(player)) {
-            player.displayClientMessage(Component.translatable("advMode.notAllowed"), true);
+            player.sendOverlayMessage(Component.translatable("advMode.notAllowed"));
             return false;
         }
 
@@ -43,6 +59,6 @@ public enum ComputerFamily {
     }
 
     private static boolean canUseCommandBlock(Player player) {
-        return Config.commandRequireCreative ? player.canUseGameMasterBlocks() : player.hasPermissions(2);
+        return Config.commandRequireCreative ? player.canUseGameMasterBlocks() : player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
     }
 }

@@ -30,14 +30,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.RelativeMovement;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.io.File;
+import java.nio.file.Files;
 import java.util.*;
 
 import static dev.averagewebdev.ccpolyglot.shared.command.CommandUtils.isPlayer;
@@ -53,12 +53,15 @@ import static net.minecraft.commands.Commands.literal;
 public final class CommandCCPolyglot {
     public static final UUID SYSTEM_UUID = new UUID(0, 0);
 
+<<<<<<< HEAD
     /**
      * The client-side command to open the folder. Ideally this would live under the main {@code ccpolyglot}
      * namespace, but unfortunately that overrides commands, rather than merging them.
      */
     public static final String CLIENT_OPEN_FOLDER = "cc_polyglot-computer-folder";
 
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     private CommandCCPolyglot() {
     }
 
@@ -279,7 +282,7 @@ public final class CommandCCPolyglot {
     private static int teleport(CommandSourceStack source, ServerComputer computer) throws CommandSyntaxException {
         var world = computer.getLevel();
         var pos = Vec3.atBottomCenterOf(computer.getPosition());
-        source.getEntityOrException().teleportTo(world, pos.x(), pos.y(), pos.z(), EnumSet.noneOf(RelativeMovement.class), 0, 0);
+        source.getEntityOrException().teleportTo(world, pos.x(), pos.y(), pos.z(), EnumSet.noneOf(Relative.class), 0, 0, true);
 
         return 1;
     }
@@ -407,8 +410,8 @@ public final class CommandCCPolyglot {
             }
         }
 
-        if (isPlayer(source) && UserLevel.isOwner(source)) {
-            var linkPath = linkStorage(source, computerId);
+        if (computer != null && isPlayer(source) && UserLevel.isOwner(source)) {
+            var linkPath = linkStorage(source, computer);
             if (linkPath != null) out.append(" ").append(linkPath);
         }
 
@@ -427,14 +430,19 @@ public final class CommandCCPolyglot {
         }
     }
 
-    private static @Nullable Component linkStorage(CommandSourceStack source, int id) {
-        var file = new File(ServerContext.get(source.getServer()).storageDir().toFile(), "computer/" + id);
-        if (!file.isDirectory()) return null;
+    private static @Nullable Component linkStorage(CommandSourceStack source, ServerComputer computer) {
+        var file = ServerContext.get(source.getServer()).storageDir().resolve(computer.getFamily().getSaveFolder()).resolve(Integer.toString(computer.getID()));
+        if (!Files.isDirectory(file)) return null;
 
-        return clientLink(
+        return link(
             text("\u270E"),
+<<<<<<< HEAD
             "/" + CLIENT_OPEN_FOLDER + " " + id,
             Component.translatable("commands.cc_polyglot.dump.open_path")
+=======
+            PlatformHelper.get().createOpenFolderAction(file),
+            Component.translatable("commands.computercraft.dump.open_path")
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         );
     }
 

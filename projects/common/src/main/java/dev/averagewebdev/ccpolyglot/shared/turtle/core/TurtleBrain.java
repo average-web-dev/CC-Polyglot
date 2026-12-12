@@ -5,6 +5,12 @@
 package dev.averagewebdev.ccpolyglot.shared.turtle.core;
 
 import com.mojang.authlib.GameProfile;
+<<<<<<< HEAD
+=======
+import com.mojang.serialization.Codec;
+import dev.averagewebdev.ccpolyglot.api.lua.ILuaCallback;
+import dev.averagewebdev.ccpolyglot.api.lua.MethodResult;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.scripting.MethodResult;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
@@ -29,23 +35,30 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.container.InventoryDelegate;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.util.BlockEntityHelpers;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import dev.averagewebdev.ccpolyglot.shared.util.Holiday;
-import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.particles.ParticleTypes;
+<<<<<<< HEAD
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+=======
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
@@ -53,13 +66,18 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 
 import static dev.averagewebdev.ccpolyglot.shared.util.WaterloggableHelpers.WATERLOGGED;
@@ -78,6 +96,8 @@ public class TurtleBrain implements TurtleAccessInternal {
     private static final String NBT_FLUID_DRAIN_RATES = "FluidDrainRates";
 
     private static final String NBT_SLOT = "Slot";
+
+    private static final Codec<GameProfile> GAME_PROFILE_CODEC = ExtraCodecs.STORED_GAME_PROFILE.codec();
 
     private static final int ANIM_DURATION = 8;
 
@@ -106,7 +126,7 @@ public class TurtleBrain implements TurtleAccessInternal {
     private final int[] fluidFillRate = newFluidRates(Config.turtleDefaultFluidFillRate);
     private final int[] fluidDrainRate = newFluidRates(Config.turtleDefaultFluidDrainRate);
     private int colourHex = -1;
-    private @Nullable Holder<TurtleOverlay> overlay = null;
+    private @Nullable Identifier overlay = null;
 
     private TurtleAnimation animation = TurtleAnimation.NONE;
     private int animationProgress = 0;
@@ -149,7 +169,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     public void update() {
         var world = getLevel();
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             // Advance movement
             updateCommands();
 
@@ -174,11 +194,11 @@ public class TurtleBrain implements TurtleAccessInternal {
     /**
      * Read common data for saving and client synchronisation.
      *
-     * @param nbt        The tag to read from
-     * @param registries The current registries.
+     * @param nbt The tag to read from
      */
-    private void readCommon(CompoundTag nbt, HolderLookup.Provider registries) {
+    private void readCommon(ValueInput nbt) {
         // Read fields
+<<<<<<< HEAD
         colourHex = nbt.contains(NBT_COLOUR) ? nbt.getInt(NBT_COLOUR) : -1;
         fuelLevel = nbt.contains(NBT_FUEL) ? nbt.getInt(NBT_FUEL) : 0;
         readRates(nbt, NBT_CHARGE_RATES, chargeRate, Config.turtleDefaultChargeRate);
@@ -186,66 +206,54 @@ public class TurtleBrain implements TurtleAccessInternal {
         readRates(nbt, NBT_FLUID_FILL_RATES, fluidFillRate, Config.turtleDefaultFluidFillRate);
         readRates(nbt, NBT_FLUID_DRAIN_RATES, fluidDrainRate, Config.turtleDefaultFluidDrainRate);
         overlay = nbt.contains(NBT_OVERLAY) ? NBTUtil.decodeFrom(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY) : null;
+=======
+        colourHex = nbt.getIntOr(NBT_COLOUR, -1);
+        fuelLevel = nbt.getIntOr(NBT_FUEL, 0);
+        overlay = nbt.read(NBT_OVERLAY, Identifier.CODEC).orElse(null);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         // Read upgrades
-        setUpgradeDirect(TurtleSide.LEFT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE));
-        setUpgradeDirect(TurtleSide.RIGHT, NBTUtil.decodeFrom(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_RIGHT_UPGRADE));
+        setUpgradeDirect(TurtleSide.LEFT, nbt.read(NBT_LEFT_UPGRADE, TurtleUpgrades.instance().upgradeDataCodec()).orElse(null));
+        setUpgradeDirect(TurtleSide.RIGHT, nbt.read(NBT_RIGHT_UPGRADE, TurtleUpgrades.instance().upgradeDataCodec()).orElse(null));
     }
 
-    private void writeCommon(CompoundTag nbt, HolderLookup.Provider registries) {
+    private void writeCommon(ValueOutput nbt) {
         nbt.putInt(NBT_FUEL, fuelLevel);
         nbt.putIntArray(NBT_CHARGE_RATES, chargeRate.clone());
         nbt.putIntArray(NBT_DISCHARGE_RATES, dischargeRate.clone());
         nbt.putIntArray(NBT_FLUID_FILL_RATES, fluidFillRate.clone());
         nbt.putIntArray(NBT_FLUID_DRAIN_RATES, fluidDrainRate.clone());
         if (colourHex != -1) nbt.putInt(NBT_COLOUR, colourHex);
-        if (overlay != null) NBTUtil.encodeTo(TurtleOverlay.CODEC, registries, nbt, NBT_OVERLAY, overlay);
+        nbt.storeNullable(NBT_OVERLAY, Identifier.CODEC, overlay);
 
         // Write upgrades
-        NBTUtil.encodeTo(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_LEFT_UPGRADE, getUpgradeWithData(TurtleSide.LEFT));
-        NBTUtil.encodeTo(TurtleUpgrades.instance().upgradeDataCodec(), registries, nbt, NBT_RIGHT_UPGRADE, getUpgradeWithData(TurtleSide.RIGHT));
+        nbt.storeNullable(NBT_LEFT_UPGRADE, TurtleUpgrades.instance().upgradeDataCodec(), getUpgradeWithData(TurtleSide.LEFT));
+        nbt.storeNullable(NBT_RIGHT_UPGRADE, TurtleUpgrades.instance().upgradeDataCodec(), getUpgradeWithData(TurtleSide.RIGHT));
     }
 
-    public void readFromNBT(CompoundTag nbt, HolderLookup.Provider registries) {
-        readCommon(nbt, registries);
+    public void readFromNBT(ValueInput nbt) {
+        readCommon(nbt);
 
         // Read state
-        selectedSlot = nbt.getInt(NBT_SLOT);
+        selectedSlot = nbt.getIntOr(NBT_SLOT, 0);
 
         // Read owner
-        if (nbt.contains("Owner", Tag.TAG_COMPOUND)) {
-            var owner = nbt.getCompound("Owner");
-            owningPlayer = new GameProfile(
-                new UUID(owner.getLong("UpperId"), owner.getLong("LowerId")),
-                owner.getString("Name")
-            );
-        } else {
-            owningPlayer = null;
-        }
+        owningPlayer = nbt.read("Owner", GAME_PROFILE_CODEC).orElse(null);
     }
 
-    public void writeToNBT(CompoundTag nbt, HolderLookup.Provider registries) {
-        writeCommon(nbt, registries);
+    public void writeToNBT(ValueOutput nbt) {
+        writeCommon(nbt);
 
         // Write state
         nbt.putInt(NBT_SLOT, selectedSlot);
-
-        // Write owner
-        if (owningPlayer != null) {
-            var owner = new CompoundTag();
-            nbt.put("Owner", owner);
-
-            owner.putLong("UpperId", owningPlayer.getId().getMostSignificantBits());
-            owner.putLong("LowerId", owningPlayer.getId().getLeastSignificantBits());
-            owner.putString("Name", owningPlayer.getName());
-        }
+        nbt.storeNullable("Owner", GAME_PROFILE_CODEC, owningPlayer);
     }
 
-    public void readDescription(CompoundTag nbt, HolderLookup.Provider registries) {
-        readCommon(nbt, registries);
+    public void readDescription(ValueInput nbt) {
+        readCommon(nbt);
 
         // Animation
-        var anim = TurtleAnimation.values()[nbt.getInt("Animation")];
+        var anim = TurtleAnimation.values()[nbt.getIntOr("Animation", 0)];
         if (anim != animation &&
             anim != TurtleAnimation.WAIT &&
             anim != TurtleAnimation.SHORT_WAIT &&
@@ -256,8 +264,8 @@ public class TurtleBrain implements TurtleAccessInternal {
         }
     }
 
-    public void writeDescription(CompoundTag nbt, HolderLookup.Provider registries) {
-        writeCommon(nbt, registries);
+    public void writeDescription(ValueOutput nbt) {
+        writeCommon(nbt);
         nbt.putInt("Animation", animation.ordinal());
     }
 
@@ -278,7 +286,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     @Override
     public boolean teleportTo(Level world, BlockPos pos) {
-        if (world.isClientSide || getLevel().isClientSide) {
+        if (world.isClientSide() || getLevel().isClientSide()) {
             throw new UnsupportedOperationException("Cannot teleport on the client");
         }
 
@@ -388,7 +396,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     @Override
     public void setSelectedSlot(int slot) {
-        if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot set the slot on the client");
+        if (getLevel().isClientSide()) throw new UnsupportedOperationException("Cannot set the slot on the client");
 
         if (slot >= 0 && slot < owner.getContainerSize()) {
             selectedSlot = slot;
@@ -423,8 +431,13 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
+<<<<<<< HEAD
     public boolean consumeEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot consume fuel on the client");
+=======
+    public boolean consumeFuel(int fuel) {
+        if (getLevel().isClientSide()) throw new UnsupportedOperationException("Cannot consume fuel on the client");
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         var consumption = Math.max(fuel, 0);
         if (getEnergyLevel() >= consumption) {
@@ -435,17 +448,28 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     @Override
+<<<<<<< HEAD
     public void addEnergy(int fuel) {
         if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot add fuel on the client");
+=======
+    public void addFuel(int fuel) {
+        if (getLevel().isClientSide()) throw new UnsupportedOperationException("Cannot add fuel on the client");
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         var addition = Math.max(fuel, 0);
         setEnergyLevel(getEnergyLevel() + addition);
     }
 
     @Override
+<<<<<<< HEAD
     public int getChargeRate(ComputerSide side) {
         return chargeRate[side.ordinal()];
     }
+=======
+    public MethodResult executeCommand(TurtleCommand command) {
+        if (getLevel().isClientSide()) throw new UnsupportedOperationException("Cannot run commands on the client");
+        if (commandQueue.size() > 16) return MethodResult.of(false, "Too many ongoing turtle commands");
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     @Override
     public void setChargeRate(ComputerSide side, int rate) {
@@ -585,7 +609,7 @@ public class TurtleBrain implements TurtleAccessInternal {
 
     @Override
     public void playAnimation(TurtleAnimation animation) {
-        if (getLevel().isClientSide) throw new UnsupportedOperationException("Cannot play animations on the client");
+        if (getLevel().isClientSide()) throw new UnsupportedOperationException("Cannot play animations on the client");
 
         this.animation = animation;
         animationHoldsQueue = true;
@@ -599,6 +623,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         BlockEntityHelpers.updateBlock(owner);
     }
 
+<<<<<<< HEAD
     /**
      * Play an animation which only shows what the turtle does: unlike {@link #playAnimation}, the next command does not
      * wait for it to end. A dig takes its own time (see {@link TimedDig}), so its swing does not add to it.
@@ -611,10 +636,13 @@ public class TurtleBrain implements TurtleAccessInternal {
     }
 
     public @Nullable Holder<TurtleOverlay> getOverlay() {
+=======
+    public @Nullable Identifier getOverlay() {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         return overlay;
     }
 
-    public void setOverlay(@Nullable Holder<TurtleOverlay> overlay) {
+    public void setOverlay(@Nullable Identifier overlay) {
         if (!Objects.equals(this.overlay, overlay)) {
             this.overlay = overlay;
             BlockEntityHelpers.updateBlock(owner);
@@ -690,6 +718,7 @@ public class TurtleBrain implements TurtleAccessInternal {
             holder = null;
         }
 
+<<<<<<< HEAD
         // Create peripheral and update the computer. We *always* create a peripheral, even if the computer is not
         // active, so that getPeripheral doesn't return null.
         if (owner.getLevel() != null && !owner.getLevel().isClientSide) {
@@ -697,6 +726,11 @@ public class TurtleBrain implements TurtleAccessInternal {
 
             var computer = owner.getServerComputer();
             if (computer != null) computer.setPeripheral(toDirection(side), peripheral);
+=======
+        // Create peripherals
+        if (owner.getLevel() != null && !owner.getLevel().isClientSide()) {
+            updatePeripherals(owner.createServerComputer());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         return true;
@@ -983,11 +1017,12 @@ public class TurtleBrain implements TurtleAccessInternal {
             }
 
             // Advance valentines day easter egg
-            if (world.isClientSide && animation == TurtleAnimation.MOVE_FORWARD && animationProgress == 4) {
+            if (world.isClientSide() && animation == TurtleAnimation.MOVE_FORWARD && animationProgress == 4) {
                 // Spawn love pfx if valentines day
                 var currentHoliday = Holiday.getCurrent();
                 if (currentHoliday == Holiday.VALENTINES) {
                     var position = getVisualPosition(1.0f);
+<<<<<<< HEAD
                     var x = position.x + world.random.nextGaussian() * 0.1;
                     var y = position.y + 0.5 + world.random.nextGaussian() * 0.1;
                     var z = position.z + world.random.nextGaussian() * 0.1;
@@ -997,6 +1032,19 @@ public class TurtleBrain implements TurtleAccessInternal {
                         world.random.nextGaussian() * 0.02,
                         world.random.nextGaussian() * 0.02
                     );
+=======
+                    if (position != null) {
+                        var x = position.x + world.getRandom().nextGaussian() * 0.1;
+                        var y = position.y + 0.5 + world.getRandom().nextGaussian() * 0.1;
+                        var z = position.z + world.getRandom().nextGaussian() * 0.1;
+                        world.addParticle(
+                            ParticleTypes.HEART, x, y, z,
+                            world.getRandom().nextGaussian() * 0.02,
+                            world.getRandom().nextGaussian() * 0.02,
+                            world.getRandom().nextGaussian() * 0.02
+                        );
+                    }
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 }
             }
 
@@ -1035,6 +1083,7 @@ public class TurtleBrain implements TurtleAccessInternal {
         }
 
         @Override
+<<<<<<< HEAD
         protected void requireValid() {
             if (upgrades.get(side) != this) throw new IllegalStateException("Upgrade is no longer present");
             requirePresent();
@@ -1044,6 +1093,40 @@ public class TurtleBrain implements TurtleAccessInternal {
         protected void setChanged() {
             BlockEntityHelpers.updateBlock(owner);
         }
+=======
+        public MethodResult resume(Object[] response) {
+            if (response.length < 3 || !(response[1] instanceof Number id) || !(response[2] instanceof Boolean)) {
+                return pull;
+            }
+
+            if (id.intValue() != command) return pull;
+
+            return MethodResult.of(Arrays.copyOfRange(response, 2, response.length));
+        }
+    }
+
+    private static final class UpgradeInstance {
+        private Holder.@Nullable Reference<ITurtleUpgrade> upgrade;
+        private DataComponentPatch data = DataComponentPatch.EMPTY;
+        private @Nullable IPeripheral peripheral;
+
+        private @Nullable UpgradeData<ITurtleUpgrade> cachedUpgradeData;
+
+        private void setUpgrade(@Nullable UpgradeData<ITurtleUpgrade> upgrade) {
+            if (upgrade == null) {
+                this.upgrade = null;
+                data = DataComponentPatch.EMPTY;
+                cachedUpgradeData = null;
+            } else {
+                this.upgrade = upgrade.holder();
+                this.data = upgrade.data();
+                this.cachedUpgradeData = upgrade;
+            }
+        }
+
+        private @Nullable UpgradeData<ITurtleUpgrade> getUpgrade() {
+            if (upgrade == null) return null;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         @Override
         protected void remove() {

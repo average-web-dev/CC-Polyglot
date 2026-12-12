@@ -6,9 +6,13 @@ package dev.averagewebdev.ccpolyglot.api.turtle;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
+<<<<<<< HEAD
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
+=======
+import net.minecraft.world.item.ItemStackTemplate;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 
 /**
@@ -19,10 +23,14 @@ import org.jspecify.annotations.Nullable;
 public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
     private final TurtleUpgradeType type;
     private final Component adjective;
+<<<<<<< HEAD
     private final @Nullable ItemStack stack;
     private final Ingredient ingredient;
+=======
+    private final ItemStackTemplate stack;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-    protected AbstractTurtleUpgrade(TurtleUpgradeType type, Component adjective, ItemStack stack) {
+    protected AbstractTurtleUpgrade(TurtleUpgradeType type, Component adjective, ItemStackTemplate stack) {
         this.type = type;
         this.adjective = adjective;
         this.stack = stack;
@@ -36,7 +44,7 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
         this.ingredient = ingredient;
     }
 
-    protected AbstractTurtleUpgrade(TurtleUpgradeType type, String adjective, ItemStack stack) {
+    protected AbstractTurtleUpgrade(TurtleUpgradeType type, String adjective, ItemStackTemplate stack) {
         this(type, Component.translatable(adjective), stack);
     }
 
@@ -51,6 +59,7 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
     }
 
     @Override
+<<<<<<< HEAD
     public final ItemStack getCraftingItem() {
         if (stack != null) return stack;
 
@@ -89,5 +98,9 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
         public boolean isItemSuitable(ItemStack stack) {
             return true;
         }
+=======
+    public final ItemStackTemplate getCraftingItem() {
+        return stack;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

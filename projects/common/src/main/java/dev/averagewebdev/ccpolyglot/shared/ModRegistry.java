@@ -18,8 +18,8 @@ import dev.averagewebdev.ccpolyglot.api.scripting.Events;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
-import dev.averagewebdev.ccpolyglot.core.util.Colour;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
+import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.command.UserLevel;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.ComputerArgumentType;
 import dev.averagewebdev.ccpolyglot.shared.command.arguments.RepeatArgumentType;
@@ -73,18 +73,21 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistrationHelper;
 import dev.averagewebdev.ccpolyglot.shared.platform.RegistryEntry;
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketComputerInternal;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketSpeaker;
 import dev.averagewebdev.ccpolyglot.shared.pocket.recipes.PocketComputerUpgradeRecipe;
-import dev.averagewebdev.ccpolyglot.shared.recipe.*;
+import dev.averagewebdev.ccpolyglot.shared.recipe.ImpostorShapedRecipe;
+import dev.averagewebdev.ccpolyglot.shared.recipe.ImpostorShapelessRecipe;
+import dev.averagewebdev.ccpolyglot.shared.recipe.TransformShapedRecipe;
+import dev.averagewebdev.ccpolyglot.shared.recipe.TransformShapelessRecipe;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.CopyComponents;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlock;
 import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceRefuelHandler;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
@@ -117,44 +120,60 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+<<<<<<< HEAD
 import net.minecraft.world.entity.EntityType;
+=======
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.DyedItemColor;
-import net.minecraft.world.item.crafting.CustomRecipe;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.component.TooltipProvider;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+<<<<<<< HEAD
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.BlockGetter;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+<<<<<<< HEAD
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import org.jspecify.annotations.Nullable;
 
+<<<<<<< HEAD
 import java.util.Comparator;
+=======
+import java.util.List;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import java.util.Objects;
-import java.util.function.BiFunction;
-import java.util.function.Predicate;
-import java.util.function.UnaryOperator;
+import java.util.Set;
+import java.util.function.*;
 
 /**
+<<<<<<< HEAD
  * Registers CC: Polyglot's registry entries and additional objects, such as {@link CauldronInteraction}s and
  * {@link DetailProvider}s.
+=======
+ * Registers CCPolyglot's registry entries and additional objects, such as {@link DetailProvider}s.
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
  * <p>
  * The functions in this class should be called from a loader-specific class.
  */
@@ -164,6 +183,13 @@ public final class ModRegistry {
 
     public static final class Blocks {
         static final RegistrationHelper<Block> REGISTRY = PlatformHelper.get().createRegistrationHelper(Registries.BLOCK);
+
+        private static <T extends Block> RegistryEntry<T> register(String name, Function<BlockBehaviour.Properties, T> build, BlockBehaviour.Properties properties) {
+            return REGISTRY.register(name, () -> {
+                properties.setId(ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name)));
+                return build.apply(properties);
+            });
+        }
 
         private static BlockBehaviour.Properties properties() {
             return BlockBehaviour.Properties.of().strength(2);
@@ -183,18 +209,19 @@ public final class ModRegistry {
             return BlockBehaviour.Properties.of().strength(1.5f);
         }
 
-        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_NORMAL = REGISTRY.register("computer_normal",
-            () -> new ComputerBlock<>(redstoneConductor().mapColor(MapColor.STONE), BlockEntities.COMPUTER_NORMAL));
-        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_ADVANCED = REGISTRY.register("computer_advanced",
-            () -> new ComputerBlock<>(redstoneConductor().mapColor(MapColor.GOLD), BlockEntities.COMPUTER_ADVANCED));
-        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_COMMAND = REGISTRY.register("computer_command",
-            () -> new CommandComputerBlock<>(redstoneConductor().strength(-1, 6000000.0F), BlockEntities.COMPUTER_COMMAND));
+        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_NORMAL = register("computer_normal",
+            p -> new ComputerBlock<>(p, BlockEntities.COMPUTER_NORMAL), redstoneConductor().mapColor(MapColor.STONE));
+        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_ADVANCED = register("computer_advanced",
+            p -> new ComputerBlock<>(p, BlockEntities.COMPUTER_ADVANCED), redstoneConductor().mapColor(MapColor.GOLD));
+        public static final RegistryEntry<ComputerBlock<ComputerBlockEntity>> COMPUTER_COMMAND = register("computer_command",
+            p -> new CommandComputerBlock<>(p, BlockEntities.COMPUTER_COMMAND), redstoneConductor().strength(-1, 6000000.0F));
 
-        public static final RegistryEntry<TurtleBlock> TURTLE_NORMAL = REGISTRY.register("turtle_normal",
-            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.STONE), BlockEntities.TURTLE_NORMAL));
-        public static final RegistryEntry<TurtleBlock> TURTLE_ADVANCED = REGISTRY.register("turtle_advanced",
-            () -> new TurtleBlock(turtleProperties().mapColor(MapColor.GOLD).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE), BlockEntities.TURTLE_ADVANCED));
+        public static final RegistryEntry<TurtleBlock> TURTLE_NORMAL = register("turtle_normal",
+            p -> new TurtleBlock(p, BlockEntities.TURTLE_NORMAL), turtleProperties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<TurtleBlock> TURTLE_ADVANCED = register("turtle_advanced",
+            p -> new TurtleBlock(p, BlockEntities.TURTLE_ADVANCED), turtleProperties().mapColor(MapColor.GOLD).explosionResistance(TurtleBlock.IMMUNE_EXPLOSION_RESISTANCE));
 
+<<<<<<< HEAD
         public static final RegistryEntry<SpeakerBlock> SPEAKER = REGISTRY.register("speaker", () -> new SpeakerBlock(properties().mapColor(MapColor.STONE)));
 
         public static final RegistryEntry<TankBlock> TANK = REGISTRY.register("tank", () -> new TankBlock(BlockBehaviour.Properties.of()
@@ -211,34 +238,54 @@ public final class ModRegistry {
         }
         public static final RegistryEntry<DiskDriveBlock> DISK_DRIVE = REGISTRY.register("disk_drive", () -> new DiskDriveBlock(properties().mapColor(MapColor.STONE)));
         public static final RegistryEntry<PrinterBlock> PRINTER = REGISTRY.register("printer", () -> new PrinterBlock(properties().mapColor(MapColor.STONE)));
+=======
+        public static final RegistryEntry<SpeakerBlock> SPEAKER = register("speaker", SpeakerBlock::new, properties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<DiskDriveBlock> DISK_DRIVE = register("disk_drive", DiskDriveBlock::new, properties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<PrinterBlock> PRINTER = register("printer", PrinterBlock::new, properties().mapColor(MapColor.STONE));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-        public static final RegistryEntry<MonitorBlock> MONITOR_NORMAL = REGISTRY.register("monitor_normal",
-            () -> new MonitorBlock(properties().mapColor(MapColor.STONE), BlockEntities.MONITOR_NORMAL));
-        public static final RegistryEntry<MonitorBlock> MONITOR_ADVANCED = REGISTRY.register("monitor_advanced",
-            () -> new MonitorBlock(properties().mapColor(MapColor.GOLD), BlockEntities.MONITOR_ADVANCED));
+        public static final RegistryEntry<MonitorBlock> MONITOR_NORMAL = register("monitor_normal",
+            p -> new MonitorBlock(p, BlockEntities.MONITOR_NORMAL), properties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<MonitorBlock> MONITOR_ADVANCED = register("monitor_advanced",
+            p -> new MonitorBlock(p, BlockEntities.MONITOR_ADVANCED), properties().mapColor(MapColor.GOLD));
 
-        public static final RegistryEntry<WirelessModemBlock> WIRELESS_MODEM_NORMAL = REGISTRY.register("wireless_modem_normal",
-            () -> new WirelessModemBlock(properties().mapColor(MapColor.STONE), BlockEntities.WIRELESS_MODEM_NORMAL));
-        public static final RegistryEntry<WirelessModemBlock> WIRELESS_MODEM_ADVANCED = REGISTRY.register("wireless_modem_advanced",
-            () -> new WirelessModemBlock(properties().mapColor(MapColor.GOLD), BlockEntities.WIRELESS_MODEM_ADVANCED));
+        public static final RegistryEntry<WirelessModemBlock> WIRELESS_MODEM_NORMAL = register("wireless_modem_normal",
+            p -> new WirelessModemBlock(p, BlockEntities.WIRELESS_MODEM_NORMAL), properties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<WirelessModemBlock> WIRELESS_MODEM_ADVANCED = register("wireless_modem_advanced",
+            p -> new WirelessModemBlock(p, BlockEntities.WIRELESS_MODEM_ADVANCED), properties().mapColor(MapColor.GOLD));
 
-        public static final RegistryEntry<WiredModemFullBlock> WIRED_MODEM_FULL = REGISTRY.register("wired_modem_full",
-            () -> new WiredModemFullBlock(modemProperties().mapColor(MapColor.STONE)));
-        public static final RegistryEntry<CableBlock> CABLE = REGISTRY.register("cable", () -> new CableBlock(modemProperties().mapColor(MapColor.STONE)));
+        public static final RegistryEntry<WiredModemFullBlock> WIRED_MODEM_FULL = register("wired_modem_full",
+            WiredModemFullBlock::new, modemProperties().mapColor(MapColor.STONE));
+        public static final RegistryEntry<CableBlock> CABLE = register("cable", CableBlock::new, modemProperties().mapColor(MapColor.STONE));
 
-        public static final RegistryEntry<CustomLecternBlock> LECTERN = REGISTRY.register("lectern", () -> new CustomLecternBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).instrument(NoteBlockInstrument.BASS).strength(2.5F).sound(SoundType.WOOD).ignitedByLava()
-        ));
+        public static final RegistryEntry<CustomLecternBlock> LECTERN = register("lectern", CustomLecternBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.LECTERN)
+                .overrideDescription(net.minecraft.world.level.block.Blocks.LECTERN.getDescriptionId())
+        );
 
-        public static final RegistryEntry<RedstoneRelayBlock> REDSTONE_RELAY = REGISTRY.register("redstone_relay",
-            () -> new RedstoneRelayBlock(redstoneConductor().mapColor(MapColor.STONE)));
+        public static final RegistryEntry<RedstoneRelayBlock> REDSTONE_RELAY = register("redstone_relay", RedstoneRelayBlock::new,
+            redstoneConductor().mapColor(MapColor.STONE));
     }
 
     public static class BlockEntities {
         static final RegistrationHelper<BlockEntityType<?>> REGISTRY = PlatformHelper.get().createRegistrationHelper(Registries.BLOCK_ENTITY_TYPE);
 
+        private static final class AdminBlockEntityType<T extends BlockEntity> extends BlockEntityType<T> {
+            AdminBlockEntityType(BlockEntitySupplier<? extends T> factory, Set<Block> validBlocks) {
+                super(factory, validBlocks);
+            }
+
+            @Override
+            public boolean onlyOpCanSetNbt() {
+                return true;
+            }
+        }
+
         private static <T extends BlockEntity> RegistryEntry<BlockEntityType<T>> ofBlock(RegistryEntry<? extends Block> block, BlockEntityType.BlockEntitySupplier<T> factory) {
-            return REGISTRY.register(block.id().getPath(), () -> BlockEntityType.Builder.of(factory, block.get()).build(null));
+            return REGISTRY.register(block.id().getPath(), () -> block.get() instanceof GameMasterBlock
+                ? new AdminBlockEntityType<>(factory, Set.of(block.get()))
+                : new BlockEntityType<>(factory, Set.of(block.get()))
+            );
         }
 
         public static final RegistryEntry<BlockEntityType<MonitorBlockEntity>> MONITOR_NORMAL =
@@ -288,46 +335,68 @@ public final class ModRegistry {
             return new Item.Properties();
         }
 
-        private static <B extends Block, I extends Item> RegistryEntry<I> ofBlock(RegistryEntry<B> parent, BiFunction<B, Item.Properties, I> supplier) {
-            return REGISTRY.register(parent.id().getPath(), () -> supplier.apply(parent.get(), properties()));
+        private static Item.Properties dyeableProperties() {
+            return properties().component(
+                net.minecraft.core.component.DataComponents.TOOLTIP_DISPLAY,
+                TooltipDisplay.DEFAULT.withHidden(net.minecraft.core.component.DataComponents.DYED_COLOR, true)
+            );
         }
 
-        public static final RegistryEntry<BlockItem> COMPUTER_NORMAL = ofBlock(Blocks.COMPUTER_NORMAL, BlockItem::new);
-        public static final RegistryEntry<BlockItem> COMPUTER_ADVANCED = ofBlock(Blocks.COMPUTER_ADVANCED, BlockItem::new);
-        public static final RegistryEntry<GameMasterBlockItem> COMPUTER_COMMAND = ofBlock(Blocks.COMPUTER_COMMAND, GameMasterBlockItem::new);
+        private static <T extends Item> RegistryEntry<T> register(String name, Function<Item.Properties, T> build, Supplier<Item.Properties> properties) {
+            return REGISTRY.register(name, () -> build.apply(properties.get().setId(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name)))));
+        }
 
-        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NORMAL = REGISTRY.register("pocket_computer_normal",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.NORMAL));
-        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_ADVANCED = REGISTRY.register("pocket_computer_advanced",
-            () -> new PocketComputerItem(properties().stacksTo(1), ComputerFamily.ADVANCED));
+        private static <T extends Item> RegistryEntry<T> register(String name, Function<Item.Properties, T> build, Item.Properties properties) {
+            return register(name, build, () -> properties);
+        }
 
-        public static final RegistryEntry<TurtleItem> TURTLE_NORMAL = ofBlock(Blocks.TURTLE_NORMAL, TurtleItem::new);
-        public static final RegistryEntry<TurtleItem> TURTLE_ADVANCED = ofBlock(Blocks.TURTLE_ADVANCED, TurtleItem::new);
+        private static <B extends Block, I extends Item> RegistryEntry<I> ofBlock(RegistryEntry<B> parent, BiFunction<B, Item.Properties, I> supplier, Item.Properties properties) {
+            return register(parent.id().getPath(), p -> supplier.apply(parent.get(), p), properties.useBlockDescriptionPrefix());
+        }
+
+        public static final RegistryEntry<BlockItem> COMPUTER_NORMAL = ofBlock(Blocks.COMPUTER_NORMAL, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> COMPUTER_ADVANCED = ofBlock(Blocks.COMPUTER_ADVANCED, BlockItem::new, properties());
+        public static final RegistryEntry<GameMasterBlockItem> COMPUTER_COMMAND = ofBlock(Blocks.COMPUTER_COMMAND, GameMasterBlockItem::new, properties());
+
+        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_NORMAL = register("pocket_computer_normal",
+            p -> new PocketComputerItem(p, ComputerFamily.NORMAL), dyeableProperties().stacksTo(1));
+        public static final RegistryEntry<PocketComputerItem> POCKET_COMPUTER_ADVANCED = register("pocket_computer_advanced",
+            p -> new PocketComputerItem(p, ComputerFamily.ADVANCED), dyeableProperties().stacksTo(1));
+
+        public static final RegistryEntry<TurtleItem> TURTLE_NORMAL = ofBlock(Blocks.TURTLE_NORMAL, TurtleItem::new, dyeableProperties());
+        public static final RegistryEntry<TurtleItem> TURTLE_ADVANCED = ofBlock(Blocks.TURTLE_ADVANCED, TurtleItem::new, dyeableProperties());
 
         public static final RegistryEntry<DiskItem> DISK =
+<<<<<<< HEAD
             REGISTRY.register("disk", () -> new DiskItem(properties().stacksTo(1)));
+=======
+            register("disk", DiskItem::new, dyeableProperties().stacksTo(1));
+        public static final RegistryEntry<DiskItem> TREASURE_DISK =
+            register("treasure_disk", DiskItem::new, dyeableProperties().stacksTo(1));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         private static Item.Properties printoutProperties() {
             return properties().stacksTo(1).component(DataComponents.PRINTOUT.get(), PrintoutData.EMPTY);
         }
 
-        public static final RegistryEntry<PrintoutItem> PRINTED_PAGE = REGISTRY.register("printed_page",
-            () -> new PrintoutItem(printoutProperties()));
-        public static final RegistryEntry<PrintoutItem> PRINTED_PAGES = REGISTRY.register("printed_pages",
-            () -> new PrintoutItem(printoutProperties()));
-        public static final RegistryEntry<PrintoutItem> PRINTED_BOOK = REGISTRY.register("printed_book",
-            () -> new PrintoutItem(printoutProperties()));
+        public static final RegistryEntry<PrintoutItem> PRINTED_PAGE = register("printed_page",
+            PrintoutItem::new, Items::printoutProperties);
+        public static final RegistryEntry<PrintoutItem> PRINTED_PAGES = register("printed_pages",
+            PrintoutItem::new, Items::printoutProperties);
+        public static final RegistryEntry<PrintoutItem> PRINTED_BOOK = register("printed_book",
+            PrintoutItem::new, Items::printoutProperties);
 
-        public static final RegistryEntry<BlockItem> SPEAKER = ofBlock(Blocks.SPEAKER, BlockItem::new);
-        public static final RegistryEntry<BlockItem> DISK_DRIVE = ofBlock(Blocks.DISK_DRIVE, BlockItem::new);
-        public static final RegistryEntry<BlockItem> PRINTER = ofBlock(Blocks.PRINTER, BlockItem::new);
-        public static final RegistryEntry<BlockItem> MONITOR_NORMAL = ofBlock(Blocks.MONITOR_NORMAL, BlockItem::new);
-        public static final RegistryEntry<BlockItem> MONITOR_ADVANCED = ofBlock(Blocks.MONITOR_ADVANCED, BlockItem::new);
-        public static final RegistryEntry<BlockItem> WIRELESS_MODEM_NORMAL = ofBlock(Blocks.WIRELESS_MODEM_NORMAL, BlockItem::new);
-        public static final RegistryEntry<BlockItem> WIRELESS_MODEM_ADVANCED = ofBlock(Blocks.WIRELESS_MODEM_ADVANCED, BlockItem::new);
-        public static final RegistryEntry<BlockItem> WIRED_MODEM_FULL = ofBlock(Blocks.WIRED_MODEM_FULL, BlockItem::new);
-        public static final RegistryEntry<BlockItem> REDSTONE_RELAY = ofBlock(Blocks.REDSTONE_RELAY, BlockItem::new);
+        public static final RegistryEntry<BlockItem> SPEAKER = ofBlock(Blocks.SPEAKER, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> DISK_DRIVE = ofBlock(Blocks.DISK_DRIVE, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> PRINTER = ofBlock(Blocks.PRINTER, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> MONITOR_NORMAL = ofBlock(Blocks.MONITOR_NORMAL, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> MONITOR_ADVANCED = ofBlock(Blocks.MONITOR_ADVANCED, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> WIRELESS_MODEM_NORMAL = ofBlock(Blocks.WIRELESS_MODEM_NORMAL, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> WIRELESS_MODEM_ADVANCED = ofBlock(Blocks.WIRELESS_MODEM_ADVANCED, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> WIRED_MODEM_FULL = ofBlock(Blocks.WIRED_MODEM_FULL, BlockItem::new, properties());
+        public static final RegistryEntry<BlockItem> REDSTONE_RELAY = ofBlock(Blocks.REDSTONE_RELAY, BlockItem::new, properties());
 
+<<<<<<< HEAD
         public static final RegistryEntry<CableBlockItem.Cable> CABLE = REGISTRY.register("cable",
             () -> new CableBlockItem.Cable(Blocks.CABLE.get(), properties()));
         public static final RegistryEntry<CableBlockItem.WiredModem> WIRED_MODEM = REGISTRY.register("wired_modem",
@@ -336,6 +405,12 @@ public final class ModRegistry {
         public static final RegistryEntry<TankItem> TANK = ofBlock(Blocks.TANK, (block, properties) -> new TankItem(block, properties.stacksTo(1)));
         public static final RegistryEntry<MultiTankItem> MULTI_TANK = REGISTRY.register("multi_tank", () -> new MultiTankItem(properties().stacksTo(1)));
         public static final RegistryEntry<Item> MECHANICAL_HAND = REGISTRY.register("mechanical_hand", () -> new Item(properties()));
+=======
+        public static final RegistryEntry<CableBlockItem.Cable> CABLE = register("cable",
+            p -> new CableBlockItem.Cable(Blocks.CABLE.get(), p), properties().useBlockDescriptionPrefix());
+        public static final RegistryEntry<CableBlockItem.WiredModem> WIRED_MODEM = register("wired_modem",
+            p -> new CableBlockItem.WiredModem(Blocks.CABLE.get(), p), properties().useBlockDescriptionPrefix());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     public static final class DataComponents {
@@ -348,8 +423,8 @@ public final class ModRegistry {
         /**
          * The id of a computer.
          */
-        public static final RegistryEntry<DataComponentType<NonNegativeId>> COMPUTER_ID = register("computer_id", b -> b
-            .persistent(NonNegativeId.CODEC).networkSynchronized(NonNegativeId.STREAM_CODEC)
+        public static final RegistryEntry<DataComponentType<NonNegativeId.Computer>> COMPUTER_ID = register("computer_id", b -> b
+            .persistent(NonNegativeId.Computer.CODEC).networkSynchronized(NonNegativeId.Computer.STREAM_CODEC)
         );
 
         /**
@@ -372,7 +447,7 @@ public final class ModRegistry {
          * @see TurtleItem
          */
         public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> LEFT_TURTLE_UPGRADE = register("left_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
+            .persistent(TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(TurtleUpgrades.instance().upgradeDataStreamCodec())
         );
 
         /**
@@ -381,7 +456,7 @@ public final class ModRegistry {
          * @see TurtleItem
          */
         public static final RegistryEntry<DataComponentType<UpgradeData<ITurtleUpgrade>>> RIGHT_TURTLE_UPGRADE = register("right_turtle_upgrade", b -> b
-            .persistent(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades.instance().upgradeDataStreamCodec())
+            .persistent(TurtleUpgrades.instance().upgradeDataCodec()).networkSynchronized(TurtleUpgrades.instance().upgradeDataStreamCodec())
         );
 
         /**
@@ -394,8 +469,8 @@ public final class ModRegistry {
         /**
          * The overlay on a turtle.
          */
-        public static final RegistryEntry<DataComponentType<Holder<TurtleOverlay>>> OVERLAY = register("overlay", b -> b
-            .persistent(TurtleOverlay.CODEC).networkSynchronized(TurtleOverlay.STREAM_CODEC)
+        public static final RegistryEntry<DataComponentType<Identifier>> OVERLAY = register("overlay", b -> b
+            .persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC).cacheEncoding()
         );
 
         /**
@@ -403,7 +478,16 @@ public final class ModRegistry {
          *
          * @see PocketComputerItem
          */
-        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> POCKET_UPGRADE = register("pocket_upgrade", b -> b
+        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> BACK_POCKET_UPGRADE = register("back_pocket_upgrade", b -> b
+            .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
+        );
+
+        /**
+         * The back upgrade of a pocket computer.
+         *
+         * @see PocketComputerItem
+         */
+        public static final RegistryEntry<DataComponentType<UpgradeData<IPocketUpgrade>>> BOTTOM_POCKET_UPGRADE = register("bottom_pocket_upgrade", b -> b
             .persistent(PocketUpgrades.instance().upgradeDataCodec()).networkSynchronized(PocketUpgrades.instance().upgradeDataStreamCodec())
         );
 
@@ -430,8 +514,8 @@ public final class ModRegistry {
         /**
          * The id of a disk.
          */
-        public static final RegistryEntry<DataComponentType<NonNegativeId>> DISK_ID = register("disk_id", b -> b
-            .persistent(NonNegativeId.CODEC).networkSynchronized(NonNegativeId.STREAM_CODEC)
+        public static final RegistryEntry<DataComponentType<NonNegativeId.Disk>> DISK_ID = register("disk_id", b -> b
+            .persistent(NonNegativeId.Disk.CODEC).networkSynchronized(NonNegativeId.Disk.STREAM_CODEC)
         );
 
         /**
@@ -453,6 +537,7 @@ public final class ModRegistry {
             .persistent(PrintoutData.CODEC).networkSynchronized(PrintoutData.STREAM_CODEC)
         );
 
+<<<<<<< HEAD
         /**
          * The fluid in a tank.
          *
@@ -471,6 +556,13 @@ public final class ModRegistry {
          */
         public static final RegistryEntry<DataComponentType<MultiTankContents>> MULTI_TANK_CONTENTS = register("multi_tank_contents", b -> b
             .persistent(MultiTankContents.CODEC).networkSynchronized(MultiTankContents.STREAM_CODEC)
+=======
+        public static final List<RegistryEntry<? extends DataComponentType<? extends TooltipProvider>>> TOOLTIP_COMPONENTS = List.of(
+            DataComponents.COMPUTER_ID,
+            DataComponents.DISK_ID,
+            DataComponents.TREASURE_DISK,
+            DataComponents.PRINTOUT
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         );
     }
 
@@ -555,29 +647,23 @@ public final class ModRegistry {
     }
 
     public static class LootItemConditionTypes {
-        static final RegistrationHelper<LootItemConditionType> REGISTRY = PlatformHelper.get().createRegistrationHelper(Registries.LOOT_CONDITION_TYPE);
+        static final RegistrationHelper<MapCodec<? extends LootItemCondition>> REGISTRY = PlatformHelper.get().createRegistrationHelper(Registries.LOOT_CONDITION_TYPE);
 
-        public static final RegistryEntry<LootItemConditionType> BLOCK_NAMED = REGISTRY.register("block_named",
-            () -> new LootItemConditionType(MapCodec.unit(BlockNamedEntityLootCondition.INSTANCE)));
-
-        public static final RegistryEntry<LootItemConditionType> PLAYER_CREATIVE = REGISTRY.register("player_creative",
-            () -> new LootItemConditionType(MapCodec.unit(PlayerCreativeLootCondition.INSTANCE)));
-
-        public static final RegistryEntry<LootItemConditionType> HAS_ID = REGISTRY.register("has_id",
-            () -> new LootItemConditionType(MapCodec.unit(HasComputerIdLootCondition.INSTANCE)));
+        public static final RegistryEntry<MapCodec<BlockNamedEntityLootCondition>> BLOCK_NAMED = REGISTRY.register("block_named", () -> BlockNamedEntityLootCondition.CODEC);
+        public static final RegistryEntry<MapCodec<PlayerCreativeLootCondition>> PLAYER_CREATIVE = REGISTRY.register("player_creative", () -> PlayerCreativeLootCondition.CODEC);
+        public static final RegistryEntry<MapCodec<? extends LootItemCondition>> HAS_ID = REGISTRY.register("has_id", () -> HasComputerIdLootCondition.CODEC);
     }
 
     public static class RecipeSerializers {
         static final RegistrationHelper<RecipeSerializer<?>> REGISTRY = PlatformHelper.get().createRegistrationHelper(Registries.RECIPE_SERIALIZER);
 
-        private static <T extends CustomRecipe> RegistryEntry<SimpleCraftingRecipeSerializer<T>> simple(String name, SimpleCraftingRecipeSerializer.Factory<T> factory) {
-            return REGISTRY.register(name, () -> new SimpleCraftingRecipeSerializer<>(factory));
-        }
+        public static final RegistryEntry<RecipeSerializer<ImpostorShapedRecipe>> IMPOSTOR_SHAPED = REGISTRY.register("impostor_shaped", () -> ImpostorShapedRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<ImpostorShapelessRecipe>> IMPOSTOR_SHAPELESS = REGISTRY.register("impostor_shapeless", () -> ImpostorShapelessRecipe.SERIALIZER);
 
-        private static <T extends Recipe<?>> RegistryEntry<RecipeSerializer<T>> register(String name, MapCodec<T> codec, StreamCodec<RegistryFriendlyByteBuf, T> streamCodec) {
-            return REGISTRY.register(name, () -> new BasicRecipeSerialiser<>(codec, streamCodec));
-        }
+        public static final RegistryEntry<RecipeSerializer<TransformShapedRecipe>> TRANSFORM_SHAPED = REGISTRY.register("transform_shaped", () -> TransformShapedRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<TransformShapelessRecipe>> TRANSFORM_SHAPELESS = REGISTRY.register("transform_shapeless", () -> TransformShapelessRecipe.SERIALIZER);
 
+<<<<<<< HEAD
         public static final RegistryEntry<RecipeSerializer<ImpostorShapedRecipe>> IMPOSTOR_SHAPED = REGISTRY.register("impostor_shaped", () -> CustomShapedRecipe.serialiser(ImpostorShapedRecipe::new));
         public static final RegistryEntry<RecipeSerializer<ImpostorShapelessRecipe>> IMPOSTOR_SHAPELESS = REGISTRY.register("impostor_shapeless", () -> CustomShapelessRecipe.serialiser(ImpostorShapelessRecipe::new));
 
@@ -592,6 +678,14 @@ public final class ModRegistry {
         public static final RegistryEntry<SimpleCraftingRecipeSerializer<PocketComputerUpgradeRecipe>> POCKET_COMPUTER_UPGRADE = simple("pocket_computer_upgrade", PocketComputerUpgradeRecipe::new);
         public static final RegistryEntry<RecipeSerializer<PrintoutRecipe>> PRINTOUT = register("printout", PrintoutRecipe.CODEC, PrintoutRecipe.STREAM_CODEC);
         public static final RegistryEntry<SimpleCraftingRecipeSerializer<DiskRecipe>> DISK = simple("disk", DiskRecipe::new);
+=======
+        public static final RegistryEntry<RecipeSerializer<ColourableRecipe>> DYEABLE_ITEM = REGISTRY.register("colour", () -> ColourableRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<ClearColourRecipe>> DYEABLE_ITEM_CLEAR = REGISTRY.register("clear_colour", () -> ClearColourRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<TurtleUpgradeRecipe>> TURTLE_UPGRADE = REGISTRY.register("turtle_upgrade", () -> TurtleUpgradeRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<PocketComputerUpgradeRecipe>> POCKET_COMPUTER_UPGRADE = REGISTRY.register("pocket_computer_upgrade", () -> PocketComputerUpgradeRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<PrintoutRecipe>> PRINTOUT = REGISTRY.register("printout", () -> PrintoutRecipe.SERIALIZER);
+        public static final RegistryEntry<RecipeSerializer<DiskRecipe>> DISK = REGISTRY.register("disk", () -> DiskRecipe.SERIALIZER);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     public static class RecipeFunctions {
@@ -657,8 +751,8 @@ public final class ModRegistry {
                 out.accept(Items.PRINTED_BOOK.get());
 
                 out.accept(Items.DISK_DRIVE.get());
-                for (var colour = 0; colour < 16; colour++) {
-                    out.accept(DataComponentUtil.createStack(Items.DISK.get(), net.minecraft.core.component.DataComponents.DYED_COLOR, new DyedItemColor(Colour.VALUES[colour].getHex(), false)));
+                for (var colour : DyeColor.values()) {
+                    out.accept(DataComponentUtil.createDyedStack(Items.DISK.get(), colour.getTextureDiffuseColor()));
                 }
             })
             .build());
@@ -702,7 +796,7 @@ public final class ModRegistry {
 
         CCPolyglotAPI.registerAPIFactory(computer -> {
             var pocket = computer.getComponent(ComputerComponents.POCKET);
-            return pocket == null ? null : new PocketAPI(pocket);
+            return pocket == null ? null : new PocketAPI((PocketComputerInternal) pocket);
         });
 
         CCPolyglotAPI.registerAPIFactory(computer -> {
@@ -710,14 +804,6 @@ public final class ModRegistry {
             return admin == null ? null : new CommandAPI(computer, admin);
         });
 
-    }
-
-    /**
-     * Register any objects which must be done on the main thread.
-     */
-    public static void registerMainThread() {
-        CauldronInteraction.WATER.map().put(Items.TURTLE_NORMAL.get(), TurtleItem.CAULDRON_INTERACTION);
-        CauldronInteraction.WATER.map().put(Items.TURTLE_ADVANCED.get(), TurtleItem.CAULDRON_INTERACTION);
     }
 
     /**
@@ -792,8 +878,18 @@ public final class ModRegistry {
     private static void addPocket(CreativeModeTab.Output out, PocketComputerItem pocket, HolderLookup.Provider registries) {
         out.accept(new ItemStack(pocket));
         registries.lookupOrThrow(IPocketUpgrade.REGISTRY).listElements()
+<<<<<<< HEAD
             .sorted(Comparator.comparing(x -> x.key().location()))
             .map(x -> DataComponentUtil.createStack(pocket, DataComponents.POCKET_UPGRADE.get(), UpgradeData.ofDefault(x)))
             .forEach(out::accept);
+=======
+            .filter(ModRegistry::isOurUpgrade)
+            .map(x -> DataComponentUtil.createStack(pocket, DataComponents.BACK_POCKET_UPGRADE.get(), UpgradeData.ofDefault(x))).forEach(out::accept);
+    }
+
+    private static boolean isOurUpgrade(Holder.Reference<? extends UpgradeBase> upgrade) {
+        var namespace = upgrade.key().identifier().getNamespace();
+        return namespace.equals("minecraft") || namespace.equals(CCPolyglotAPI.MOD_ID);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

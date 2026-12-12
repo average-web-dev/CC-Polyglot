@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["cc_polyglot:wired_modem_full"],
+  "result": {"id": "cc_polyglot:wired_modem"}
+}

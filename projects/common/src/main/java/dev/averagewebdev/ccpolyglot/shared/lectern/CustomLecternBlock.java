@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jspecify.annotations.Nullable;
 
@@ -59,8 +60,8 @@ public class CustomLecternBlock extends LecternBlock {
      */
     public static InteractionResult tryPlaceItem(Player player, Level level, BlockPos pos, BlockState blockState, ItemStack item) {
         if (item.getItem() instanceof PrintoutItem || item.getItem() instanceof PocketComputerItem) {
-            if (!level.isClientSide) replaceLectern(player, level, pos, blockState, item);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            if (!level.isClientSide()) replaceLectern(player, level, pos, blockState, item);
+            return InteractionResult.SUCCESS;
         }
 
         return InteractionResult.PASS;
@@ -101,17 +102,14 @@ public class CustomLecternBlock extends LecternBlock {
     }
 
     @Override
-    @Deprecated
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         return new ItemStack(Items.LECTERN);
     }
 
     @Override
-    @Deprecated
-    public final void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbourBlock, BlockPos neighbourPos, boolean isMoving) {
-        if (!level.isClientSide() && pos.relative(Direction.DOWN).equals(neighbourPos)
-            && level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern && lectern.getItem().getItem() instanceof PocketComputerItem
-        ) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable Orientation orientation, boolean movedByPiston) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern &&
+            lectern.getItem().getItem() instanceof PocketComputerItem) {
             lectern.markRefreshPeripheral();
         }
     }
@@ -127,18 +125,7 @@ public class CustomLecternBlock extends LecternBlock {
         super.tick(state, level, pos, random);
     }
 
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (state.is(newState.getBlock())) return;
-
-        if (level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern) {
-            dropItem(level, pos, state, lectern.getItem().copy());
-        }
-
-        super.onRemove(state, level, pos, newState, isMoving);
-    }
-
-    private static void dropItem(Level level, BlockPos pos, BlockState state, ItemStack stack) {
+    static void dropItem(Level level, BlockPos pos, BlockState state, ItemStack stack) {
         if (stack.isEmpty()) return;
 
         var direction = state.getValue(FACING);
@@ -156,24 +143,19 @@ public class CustomLecternBlock extends LecternBlock {
     }
 
     @Override
-    public String getDescriptionId() {
-        return Blocks.LECTERN.getDescriptionId();
-    }
-
-    @Override
     public CustomLecternBlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new CustomLecternBlockEntity(pos, state);
     }
 
     @Override
     @Deprecated
-    public int getAnalogOutputSignal(BlockState blockState, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState blockState, Level level, BlockPos pos, Direction direction) {
         return level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern ? lectern.getRedstoneSignal() : 0;
     }
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof CustomLecternBlockEntity lectern) {
             if (player.isSecondaryUseActive()) {
                 // When shift+clicked with an empty hand, drop the item and replace with the normal lectern.
                 clearLectern(level, pos, state);
@@ -185,12 +167,12 @@ public class CustomLecternBlock extends LecternBlock {
             player.awardStat(Stats.INTERACT_WITH_LECTERN);
         }
 
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : BlockEntityHelpers.createTickerHelper(type, ModRegistry.BlockEntities.LECTERN.get(), serverTicker);
+        return level.isClientSide() ? null : BlockEntityHelpers.createTickerHelper(type, ModRegistry.BlockEntities.LECTERN.get(), serverTicker);
     }
 
     private static final BlockEntityTicker<CustomLecternBlockEntity> serverTicker = (level, pos, state, lectern) -> lectern.tick();

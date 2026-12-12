@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.platform;
 import com.google.auto.service.AutoService;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.media.IMedia;
 import dev.averagewebdev.ccpolyglot.api.media.MediaLookup;
@@ -23,10 +24,15 @@ import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.mixin.ArgumentTypeInfosAccessor;
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
+=======
+import dev.averagewebdev.ccpolyglot.shared.CCPolyglot;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil;
 import net.fabricmc.fabric.api.transfer.v1.item.base.SingleStackStorage;
@@ -38,18 +44,20 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.EnergyStorage;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.lookup.v1.block.BlockApiCache;
 import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
-import net.fabricmc.fabric.api.registry.FuelRegistry;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
+<<<<<<< HEAD
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
+=======
+import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.loader.api.FabricLoader;
@@ -59,10 +67,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -76,15 +86,14 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuConstructor;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -106,7 +115,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     @SuppressWarnings("unchecked")
     private static <T> Registry<T> getRegistry(ResourceKey<Registry<T>> id) {
-        var registry = (Registry<T>) BuiltInRegistries.REGISTRY.get(id.location());
+        var registry = (Registry<T>) BuiltInRegistries.REGISTRY.getValue(id.identifier());
         if (registry == null) throw new IllegalArgumentException("Unknown registry " + id);
         return registry;
     }
@@ -124,7 +133,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     @Override
     public <C extends AbstractContainerMenu, T extends ContainerData> MenuType<C> createMenuType(StreamCodec<RegistryFriendlyByteBuf, T> codec, ContainerData.Factory<C, T> factory) {
-        return new ExtendedScreenHandlerType<>(factory::create, codec);
+        return new ExtendedMenuType<>(factory::create, codec);
     }
 
     @Override
@@ -148,8 +157,13 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
+<<<<<<< HEAD
     public ItemContainer wrapContainer(Container container) {
         return new FabricItemContainer(InventoryStorage.of(container, null));
+=======
+    public ContainerTransfer.Slotted wrapContainer(Container container) {
+        return FabricContainerTransfer.of(ContainerStorage.of(container, null));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -163,6 +177,7 @@ public class PlatformHelperImpl implements PlatformHelper {
         if (storage != null) return new FabricItemContainer(storage);
 
         var entity = InventoryUtil.getEntityContainer(level, pos, side);
+<<<<<<< HEAD
         return entity == null ? null : new FabricItemContainer(InventoryStorage.of(entity, side));
     }
 
@@ -292,21 +307,24 @@ public class PlatformHelperImpl implements PlatformHelper {
             // We only update the reference after a final commit.
             reference.set(stack);
         }
+=======
+        return entity == null ? null : FabricContainerTransfer.of(ContainerStorage.of(entity, side));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
     public RecipeIngredients getRecipeIngredients() {
         return new RecipeIngredients(
-            Ingredient.of(ConventionalItemTags.REDSTONE_DUSTS),
-            Ingredient.of(ConventionalItemTags.STRINGS),
-            Ingredient.of(ConventionalItemTags.LEATHERS),
-            Ingredient.of(ConventionalItemTags.GLASS_PANES),
-            Ingredient.of(ConventionalItemTags.GOLD_INGOTS),
-            Ingredient.of(ConventionalItemTags.STORAGE_BLOCKS_GOLD),
-            Ingredient.of(ConventionalItemTags.IRON_INGOTS),
-            Ingredient.of(ConventionalItemTags.DYES),
-            Ingredient.of(ConventionalItemTags.ENDER_PEARLS),
-            Ingredient.of(ConventionalItemTags.WOODEN_CHESTS)
+            ConventionalItemTags.REDSTONE_DUSTS,
+            ConventionalItemTags.STRINGS,
+            ConventionalItemTags.LEATHERS,
+            ConventionalItemTags.GLASS_PANES,
+            ConventionalItemTags.GOLD_INGOTS,
+            ConventionalItemTags.STORAGE_BLOCKS_GOLD,
+            ConventionalItemTags.IRON_INGOTS,
+            ConventionalItemTags.DYES,
+            ConventionalItemTags.ENDER_PEARLS,
+            ConventionalItemTags.WOODEN_CHESTS
         );
     }
 
@@ -333,9 +351,8 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-    public int getBurnTime(ItemStack stack) {
-        var fuel = FuelRegistry.INSTANCE.get(stack.getItem());
-        return fuel == null ? 0 : fuel;
+    public int getBurnTime(MinecraftServer server, ItemStack stack) {
+        return server.fuelValues().burnDuration(stack);
     }
 
     @Override
@@ -416,12 +433,12 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     @Override
     public CreativeModeTab.Builder newCreativeModeTab() {
-        return FabricItemGroup.builder();
+        return FabricCreativeModeTab.builder();
     }
 
     @Override
-    public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        return stack.getRecipeRemainder();
+    public @Nullable ItemStackTemplate getCraftingRemainingItem(ItemStack stack) {
+        return stack.getCraftingRemainder();
     }
 
     @Override
@@ -451,10 +468,10 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-    public boolean interactWithEntity(ServerPlayer player, Entity entity, Vec3 hitPos) {
-        return UseEntityCallback.EVENT.invoker().interact(player, entity.level(), InteractionHand.MAIN_HAND, entity, new EntityHitResult(entity, hitPos)).consumesAction() ||
-            entity.interactAt(player, hitPos.subtract(entity.position()), InteractionHand.MAIN_HAND).consumesAction() ||
-            player.interactOn(entity, InteractionHand.MAIN_HAND).consumesAction();
+    public boolean interactWithEntity(ServerPlayer player, EntityHitResult hit) {
+        var entity = hit.getEntity();
+        return UseEntityCallback.EVENT.invoker().interact(player, entity.level(), InteractionHand.MAIN_HAND, entity, hit).consumesAction()
+            || player.interactOn(entity, InteractionHand.MAIN_HAND, hit.getLocation().subtract(entity.position())).consumesAction();
     }
 
     @Override
@@ -471,6 +488,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
+<<<<<<< HEAD
     public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
         return entity.getAttached(DeviceIdAttachment.DEVICE_IDS);
     }
@@ -478,6 +496,12 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids) {
         entity.setAttached(DeviceIdAttachment.DEVICE_IDS, ids);
+=======
+    public ClickEvent createOpenFolderAction(Path path) {
+        return new ClickEvent.RunCommand(
+            "/" + CCPolyglot.CLIENT_OPEN_FOLDER + " " + StringArgumentType.escapeIfRequired(path.toAbsolutePath().toString())
+        );
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private static final class RegistrationHelperImpl<T> implements RegistrationHelper<T> {
@@ -490,7 +514,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
         @Override
         public <U extends T> RegistryEntry<U> register(String name, Supplier<U> create) {
-            var entry = new RegistryEntryImpl<>(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name), create);
+            var entry = new RegistryEntryImpl<>(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name), create);
             entries.add(entry);
             return entry;
         }
@@ -502,11 +526,11 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     private static final class RegistryEntryImpl<T> implements RegistryEntry<T> {
-        private final ResourceLocation id;
+        private final Identifier id;
         private final Supplier<T> supplier;
         private @Nullable T instance;
 
-        RegistryEntryImpl(ResourceLocation id, Supplier<T> supplier) {
+        RegistryEntryImpl(Identifier id, Supplier<T> supplier) {
             this.id = id;
             this.supplier = supplier;
         }
@@ -516,7 +540,7 @@ public class PlatformHelperImpl implements PlatformHelper {
         }
 
         @Override
-        public ResourceLocation id() {
+        public Identifier id() {
             return id;
         }
 
@@ -529,7 +553,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     private record WrappedMenuProvider<T extends ContainerData>(
         Component title, MenuConstructor menu, T data
-    ) implements ExtendedScreenHandlerFactory<T> {
+    ) implements ExtendedMenuProvider<T> {
         @Nullable
         @Override
         public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
@@ -586,7 +610,7 @@ public class PlatformHelperImpl implements PlatformHelper {
             if (result != null) return result;
 
             var cache = caches[direction.ordinal()];
-            return Peripherals.getGenericPeripheral(cache.getWorld(), cache.getPos(), direction.getOpposite(), cache.getBlockEntity());
+            return Peripherals.getGenericPeripheral(cache.getLevel(), cache.getPos(), direction.getOpposite(), cache.getBlockEntity());
         }
     }
 }

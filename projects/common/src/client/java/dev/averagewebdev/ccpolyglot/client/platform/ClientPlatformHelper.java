@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.client.platform;
 
+<<<<<<< HEAD
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -11,23 +12,27 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.material.Fluid;
+=======
+import dev.averagewebdev.ccpolyglot.impl.Services;
+import net.minecraft.client.resources.model.ModelDebugName;
+import org.jetbrains.annotations.Contract;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.jspecify.annotations.Nullable;
 
-public interface ClientPlatformHelper extends dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper {
+public interface ClientPlatformHelper {
     static ClientPlatformHelper get() {
-        return (ClientPlatformHelper) dev.averagewebdev.ccpolyglot.impl.client.ClientPlatformHelper.get();
+        var instance = Instance.INSTANCE;
+        return instance == null ? Services.raise(ClientPlatformHelper.class, Instance.ERROR) : instance;
     }
 
     /**
-     * Render a {@link BakedModel}, using any loader-specific hooks.
+     * Create a new unique {@link ModelKey}.
      *
-     * @param transform     The current matrix transformation to apply.
-     * @param buffers       The current pool of render buffers.
-     * @param model         The model to draw.
-     * @param lightmapCoord The current packed lightmap coordinate.
-     * @param overlayLight  The current overlay light.
-     * @param tints         Block colour tints to apply to the model.
+     * @param name The debug name for this model key.
+     * @param <T>  The type of baked model.
+     * @return The newly created model key.
      */
+<<<<<<< HEAD
     void renderBakedModel(PoseStack transform, MultiBufferSource buffers, BakedModel model, int lightmapCoord, int overlayLight, int @Nullable [] tints);
 
     /**
@@ -48,5 +53,22 @@ public interface ClientPlatformHelper extends dev.averagewebdev.ccpolyglot.impl.
      * @param tint   The tint, as ARGB.
      */
     record FluidLook(TextureAtlasSprite sprite, int tint) {
+=======
+    @Contract("_ -> new")
+    <T> ModelKey<T> createModelKey(ModelDebugName name);
+
+    final class Instance {
+        static final @Nullable ClientPlatformHelper INSTANCE;
+        static final @Nullable Throwable ERROR;
+
+        static {
+            var helper = Services.tryLoad(ClientPlatformHelper.class);
+            INSTANCE = helper.instance();
+            ERROR = helper.error();
+        }
+
+        private Instance() {
+        }
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

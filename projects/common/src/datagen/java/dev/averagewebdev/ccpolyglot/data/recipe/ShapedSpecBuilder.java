@@ -6,11 +6,12 @@ package dev.averagewebdev.ccpolyglot.data.recipe;
 
 import dev.averagewebdev.ccpolyglot.shared.recipe.RecipeProperties;
 import dev.averagewebdev.ccpolyglot.shared.recipe.ShapedRecipeSpec;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import net.minecraft.world.level.ItemLike;
@@ -27,16 +28,8 @@ public final class ShapedSpecBuilder extends AbstractRecipeBuilder<ShapedSpecBui
     private final List<String> rows = new ArrayList<>();
     private final Map<Character, Ingredient> key = new LinkedHashMap<>();
 
-    private ShapedSpecBuilder(RecipeCategory category, ItemStack result) {
-        super(category, result);
-    }
-
-    public static ShapedSpecBuilder shaped(RecipeCategory category, ItemStack result) {
-        return new ShapedSpecBuilder(category, result);
-    }
-
-    public static ShapedSpecBuilder shaped(RecipeCategory category, ItemLike result) {
-        return new ShapedSpecBuilder(category, new ItemStack(result));
+    public ShapedSpecBuilder(HolderGetter<Item> items, RecipeCategory category, ItemStackTemplate result) {
+        super(items, category, result);
     }
 
     public ShapedSpecBuilder define(char key, Ingredient ingredient) {
@@ -48,7 +41,7 @@ public final class ShapedSpecBuilder extends AbstractRecipeBuilder<ShapedSpecBui
     }
 
     public ShapedSpecBuilder define(char key, TagKey<Item> tag) {
-        return this.define(key, Ingredient.of(tag));
+        return this.define(key, Ingredient.of(items.getOrThrow(tag)));
     }
 
     public ShapedSpecBuilder define(char key, ItemLike item) {

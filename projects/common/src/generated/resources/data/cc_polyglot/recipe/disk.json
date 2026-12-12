@@ -1,1 +1,6 @@
-{"type": "cc_polyglot:disk", "category": "misc"}
+{
+  "type": "cc_polyglot:disk",
+  "category": "redstone",
+  "group": "cc_polyglot:disk",
+  "ingredients": ["#c:dusts/redstone", "minecraft:paper"]
+}

@@ -4,12 +4,10 @@
 
 package dev.averagewebdev.ccpolyglot.impl.client;
 
-import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModeller;
-import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
-import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
-import dev.averagewebdev.ccpolyglot.impl.Services;
+import com.mojang.serialization.MapCodec;
+import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModel;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Backing interface for CC's client-side API.
@@ -17,25 +15,10 @@ import org.jspecify.annotations.Nullable;
  * Do <strong>NOT</strong> directly reference this class. It exists for internal use by the API.
  */
 @ApiStatus.Internal
-public interface FabricCCPolyglotAPIClientService {
+public interface FabricCCPolyglotAPIClientService extends CCPolyglotAPIClientService {
     static FabricCCPolyglotAPIClientService get() {
-        var instance = Instance.INSTANCE;
-        return instance == null ? Services.raise(FabricCCPolyglotAPIClientService.class, Instance.ERROR) : instance;
+        return (FabricCCPolyglotAPIClientService) CCPolyglotAPIClientService.get();
     }
 
-    <T extends ITurtleUpgrade> void registerTurtleUpgradeModeller(UpgradeType<T> type, TurtleUpgradeModeller<T> modeller);
-
-    final class Instance {
-        static final @Nullable FabricCCPolyglotAPIClientService INSTANCE;
-        static final @Nullable Throwable ERROR;
-
-        static {
-            var helper = Services.tryLoad(FabricCCPolyglotAPIClientService.class);
-            INSTANCE = helper.instance();
-            ERROR = helper.error();
-        }
-
-        private Instance() {
-        }
-    }
+    void registerTurtleUpgradeModeller(Identifier id, MapCodec<? extends TurtleUpgradeModel.Unbaked> codec);
 }

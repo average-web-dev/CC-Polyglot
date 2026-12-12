@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
 import dev.averagewebdev.ccpolyglot.shared.lectern.PocketComputerLecternMenu;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,6 +35,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     }
 
     @Override
+<<<<<<< HEAD
     protected void tickInput() {
         // The crosshair is the pointer: its position is sent as a move once a tick while the program asked for every
         // motion (mode 1003); UserComputerInput drops a move to the same pixel.
@@ -47,34 +49,48 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
         var position = getMousePosition();
         if (position != null) {
             computerInput.mouseClick(button + 1, position.x(), position.y());
+=======
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        var position = getMousePosition();
+        if (position != null) {
+            computerInput.mouseClick(event.button() + 1, position.x() + 1, position.y() + 1);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         var position = getMousePosition();
         if (position != null) {
+<<<<<<< HEAD
             computerInput.mouseDrag(button + 1, position.x(), position.y());
+=======
+            computerInput.mouseDrag(event.button() + 1, position.x() + 1, position.y() + 1);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             return true;
         }
 
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         var position = getMousePosition();
         if (position != null) {
+<<<<<<< HEAD
             computerInput.mouseUp(button + 1, position.x(), position.y());
+=======
+            computerInput.mouseUp(event.button() + 1, position.x() + 1, position.y() + 1);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             return true;
         }
         // Released away from the terminal: still end the press there, or the next motion would drag.
         computerInput.mouseUp(button + 1);
 
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override

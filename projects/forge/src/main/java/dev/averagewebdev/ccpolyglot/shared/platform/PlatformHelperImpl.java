@@ -32,10 +32,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -51,14 +53,18 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.context.UseOnContext;
+<<<<<<< HEAD
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -67,14 +73,19 @@ import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.EventHooks;
+<<<<<<< HEAD
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -136,6 +147,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
+<<<<<<< HEAD
     public ItemContainer wrapContainer(Container container) {
         return new ForgeItemContainer(new InvWrapper(container));
     }
@@ -143,10 +155,15 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public ItemContainer wrapContainerRotated(Container container, int offset) {
         return ForgeItemContainer.rotated(new InvWrapper(container), offset);
+=======
+    public ContainerTransfer.Slotted wrapContainer(Container container) {
+        return new ForgeContainerTransfer(VanillaContainerWrapper.of(container));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Nullable
     @Override
+<<<<<<< HEAD
     public ItemContainer getContainer(ServerLevel level, BlockPos pos, Direction side) {
         var inventory = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
         if (inventory != null) return new ForgeItemContainer(inventory);
@@ -212,21 +229,29 @@ public class PlatformHelperImpl implements PlatformHelper {
         public boolean isItemValid(int slot, ItemStack stack) {
             return handler.isItemValid(slot, stack);
         }
+=======
+    public ContainerTransfer getContainer(ServerLevel level, BlockPos pos, Direction side) {
+        var inventory = level.getCapability(Capabilities.Item.BLOCK, pos, side);
+        if (inventory != null) return new ForgeContainerTransfer(inventory);
+
+        var entity = InventoryUtil.getEntityContainer(level, pos, side);
+        return entity == null ? null : new ForgeContainerTransfer(VanillaContainerWrapper.of(entity));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
     public RecipeIngredients getRecipeIngredients() {
         return new RecipeIngredients(
-            Ingredient.of(Tags.Items.DUSTS_REDSTONE),
-            Ingredient.of(Tags.Items.STRINGS),
-            Ingredient.of(Tags.Items.LEATHERS),
-            Ingredient.of(Tags.Items.GLASS_PANES),
-            Ingredient.of(Tags.Items.INGOTS_GOLD),
-            Ingredient.of(Tags.Items.STORAGE_BLOCKS_GOLD),
-            Ingredient.of(Tags.Items.INGOTS_IRON),
-            Ingredient.of(Tags.Items.DYES),
-            Ingredient.of(Tags.Items.ENDER_PEARLS),
-            Ingredient.of(Tags.Items.CHESTS_WOODEN)
+            Tags.Items.DUSTS_REDSTONE,
+            Tags.Items.STRINGS,
+            Tags.Items.LEATHERS,
+            Tags.Items.GLASS_PANES,
+            Tags.Items.INGOTS_GOLD,
+            Tags.Items.STORAGE_BLOCKS_GOLD,
+            Tags.Items.INGOTS_IRON,
+            Tags.Items.DYES,
+            Tags.Items.ENDER_PEARLS,
+            Tags.Items.CHESTS_WOODEN
         );
     }
 
@@ -253,6 +278,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
+<<<<<<< HEAD
     public int getBurnTime(ItemStack stack) {
         return stack.getBurnTime(RecipeType.SMELTING);
     }
@@ -330,6 +356,10 @@ public class PlatformHelperImpl implements PlatformHelper {
         public boolean canExtract() {
             return storage.canExtract();
         }
+=======
+    public int getBurnTime(MinecraftServer server, ItemStack stack) {
+        return stack.getBurnTime(null, server.fuelValues());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -338,8 +368,8 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-    public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        return stack.getCraftingRemainingItem();
+    public @Nullable ItemStackTemplate getCraftingRemainingItem(ItemStack stack) {
+        return stack.getCraftingRemainder();
     }
 
     @Override
@@ -368,15 +398,12 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-    public boolean interactWithEntity(ServerPlayer player, Entity entity, Vec3 hitPos) {
-        // Our behaviour is slightly different here - we call onInteractEntityAt before the interact methods, while
-        // Forge does the call afterwards (on the server, not on the client).
+    public boolean interactWithEntity(ServerPlayer player, EntityHitResult hit) {
+        var entity = hit.getEntity();
+        var hitPos = hit.getLocation().subtract(entity.position());
         var interactAt = CommonHooks.onInteractEntityAt(player, entity, hitPos, InteractionHand.MAIN_HAND);
-        if (interactAt == null) {
-            interactAt = entity.interactAt(player, hitPos.subtract(entity.position()), InteractionHand.MAIN_HAND);
-        }
-
-        return interactAt.consumesAction() || player.interactOn(entity, InteractionHand.MAIN_HAND).consumesAction();
+        if (interactAt == null) interactAt = player.interactOn(entity, InteractionHand.MAIN_HAND, hitPos);
+        return interactAt.consumesAction();
     }
 
     @Override
@@ -400,6 +427,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
+<<<<<<< HEAD
     public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
         return entity.getExistingData(DeviceIdAttachment.DEVICE_IDS).orElse(null);
     }
@@ -411,6 +439,10 @@ public class PlatformHelperImpl implements PlatformHelper {
         } else {
             entity.setData(DeviceIdAttachment.DEVICE_IDS, ids);
         }
+=======
+    public ClickEvent createOpenFolderAction(Path path) {
+        return new ClickEvent.OpenFile(path.toAbsolutePath().toString());
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private record RegistrationHelperImpl<R>(DeferredRegister<R> registry) implements RegistrationHelper<R> {
@@ -427,7 +459,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     private record RegistryEntryImpl<R, T extends R>(DeferredHolder<R, T> object) implements RegistryEntry<T> {
         @Override
-        public ResourceLocation id() {
+        public Identifier id() {
             return object().getId();
         }
 

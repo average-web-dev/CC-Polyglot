@@ -76,8 +76,13 @@ public final class ServerContext {
         context = ComputerContext.builder(new Environment(server))
             .computerThreads(ConfigSpec.computerThreads.get())
             .mainThreadScheduler(mainThread)
+<<<<<<< HEAD
             .machineFactory(factory)
             .genericMethods(GenericSources.getAllMethods())
+=======
+            .luaFactory(luaMachine)
+            .genericMethods(GenericSources.getAllMethods(server))
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             .build();
         idAssigner = new IDAssigner(storageDir, () -> server.overworld().getDataStorage());
         deviceIds = new DeviceIds(idAssigner);
@@ -247,8 +252,13 @@ public final class ServerContext {
 
         @Override
         public String getHostString() {
+<<<<<<< HEAD
             var version = SharedConstants.getCurrentVersion().getName();
             return String.format("CC: Polyglot %s (Minecraft %s)", CCPolyglotAPI.getInstalledVersion(), version);
+=======
+            var version = SharedConstants.getCurrentVersion().name();
+            return String.format("CCPolyglot %s (Minecraft %s)", CCPolyglotAPI.getInstalledVersion(), version);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         @Override

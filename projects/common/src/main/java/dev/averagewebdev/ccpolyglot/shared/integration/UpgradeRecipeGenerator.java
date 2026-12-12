@@ -11,19 +11,20 @@ import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.core.HolderLookup;
+<<<<<<< HEAD
 import net.minecraft.core.NonNullList;
+=======
+import net.minecraft.world.item.Item;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.Function;
 
 import static dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers.*;
 
@@ -35,14 +36,14 @@ import static dev.averagewebdev.ccpolyglot.shared.integration.RecipeModHelpers.*
  * @see RecipeModHelpers
  */
 public class UpgradeRecipeGenerator<T> {
-    private final Function<ShapedRecipe, T> wrap;
+    private final RecipeFactory<T> recipeFactory;
     private final HolderLookup.Provider registries;
 
     private @Nullable List<UpgradeData<ITurtleUpgrade>> turtleUpgrades;
     private @Nullable List<UpgradeData<IPocketUpgrade>> pocketUpgrades;
 
-    public UpgradeRecipeGenerator(Function<ShapedRecipe, T> wrap, HolderLookup.Provider registries) {
-        this.wrap = wrap;
+    public UpgradeRecipeGenerator(RecipeFactory<T> recipeFactory, HolderLookup.Provider registries) {
+        this.recipeFactory = recipeFactory;
         this.registries = registries;
     }
 
@@ -51,9 +52,29 @@ public class UpgradeRecipeGenerator<T> {
         return upgrades != null ? upgrades : (turtleUpgrades = RecipeModHelpers.turtleUpgrades(registries));
     }
 
+<<<<<<< HEAD
     private List<UpgradeData<IPocketUpgrade>> pocketUpgrades() {
         var upgrades = pocketUpgrades;
         return upgrades != null ? upgrades : (pocketUpgrades = RecipeModHelpers.pocketUpgrades(registries));
+=======
+        forEachRegistry(registries, ITurtleUpgrade.REGISTRY, holder -> {
+            var upgrade = holder.value();
+            var stack = upgrade.getCraftingItem();
+
+            var info = new UpgradeInfo(stack, upgrade, holder, null);
+            upgradeItemLookup.computeIfAbsent(stack.item().value(), k -> new ArrayList<>(1)).add(info);
+            turtleUpgrades.add(info);
+        });
+
+        forEachRegistry(registries, IPocketUpgrade.REGISTRY, holder -> {
+            var upgrade = holder.value();
+            var stack = upgrade.getCraftingItem();
+
+            var info = new UpgradeInfo(stack, upgrade, null, holder);
+            upgradeItemLookup.computeIfAbsent(stack.item().value(), k -> new ArrayList<>(1)).add(info);
+            pocketUpgrades.add(info);
+        });
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -64,8 +85,20 @@ public class UpgradeRecipeGenerator<T> {
      * @return Whether the item is an upgrade.
      */
     public boolean isUpgrade(ItemStack stack) {
+<<<<<<< HEAD
         if (stack.isEmpty() || stack.getItem() instanceof TurtleItem || stack.getItem() instanceof PocketComputerItem) {
             return false;
+=======
+        if (stack.isEmpty()) return false;
+
+        setupCache();
+        var upgrades = upgradeItemLookup.get(stack.getItem());
+        if (upgrades == null) return false;
+
+        for (var upgrade : upgrades) {
+            var craftingStack = upgrade.stack;
+            if (craftingStack.is(stack.getItem()) && upgrade.upgrade.isItemSuitable(stack)) return true;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         return TurtleUpgrades.instance().get(registries, stack) != null || PocketUpgrades.instance().get(registries, stack) != null;
@@ -85,6 +118,7 @@ public class UpgradeRecipeGenerator<T> {
             if (left != null && right != null) return List.of();
 
             List<T> recipes = new ArrayList<>();
+<<<<<<< HEAD
             var ingredient = Ingredient.of(stack);
             for (var upgrade : turtleUpgrades()) {
                 var item = Ingredient.of(upgrade.getUpgradeItem());
@@ -92,10 +126,25 @@ public class UpgradeRecipeGenerator<T> {
                 // The turtle is facing towards us, so upgrades on the left are actually crafted on the right.
                 if (left == null) recipes.add(turtle(ingredient, item, turtleWith(stack, upgrade, right)));
                 if (right == null) recipes.add(turtle(item, ingredient, turtleWith(stack, left, upgrade)));
+=======
+            var ingredient = ItemStackTemplate.fromNonEmptyStack(stack);
+            for (var upgrade : turtleUpgrades) {
+                if (upgrade.turtle == null) throw new NullPointerException();
+
+                // The turtle is facing towards us, so upgrades on the left are actually crafted on the right.
+                if (left == null) {
+                    recipes.add(turtle(ingredient, upgrade.stack, turtleWith(stack, UpgradeData.ofDefault(upgrade.turtle), right)));
+                }
+
+                if (right == null) {
+                    recipes.add(turtle(upgrade.stack, ingredient, turtleWith(stack, left, UpgradeData.ofDefault(upgrade.turtle))));
+                }
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             }
 
             return Collections.unmodifiableList(recipes);
         } else if (stack.getItem() instanceof PocketComputerItem) {
+<<<<<<< HEAD
             // Suggest possible upgrades which can be applied to this pocket computer
             if (PocketComputerItem.getUpgrade(stack) != null) return List.of();
 
@@ -125,12 +174,55 @@ public class UpgradeRecipeGenerator<T> {
                 var item = Ingredient.of(pocketUpgrade.getUpgradeItem());
                 for (var pocket : POCKET_COMPUTERS) {
                     recipes.add(pocket(item, Ingredient.of(pocket.get()), pocketWith(new ItemStack(pocket.get()), pocketUpgrade)));
+=======
+            // Suggest possible upgrades which can be applied to this turtle
+            var back = PocketComputerItem.getUpgradeWithData(stack, PocketSide.BACK);
+            var bottom = PocketComputerItem.getUpgradeWithData(stack, PocketSide.BOTTOM);
+            if (back != null && bottom != null) return List.of();
+
+            List<T> recipes = new ArrayList<>();
+            var ingredient = ItemStackTemplate.fromNonEmptyStack(stack);
+            for (var upgrade : pocketUpgrades) {
+                if (upgrade.pocket == null) throw new NullPointerException();
+
+                if (back == null) {
+                    recipes.add(pocket(upgrade.stack, ingredient, pocketWith(stack, UpgradeData.ofDefault(upgrade.pocket), bottom)));
+                }
+
+                if (bottom == null) {
+                    recipes.add(pocket(ingredient, upgrade.stack, pocketWith(stack, back, UpgradeData.ofDefault(upgrade.pocket))));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 }
             }
 
             return Collections.unmodifiableList(recipes);
         } else {
+<<<<<<< HEAD
             return List.of();
+=======
+            // If this item is usable as an upgrade, find all possible recipes.
+            var upgrades = upgradeItemLookup.get(stack.getItem());
+            if (upgrades == null) return List.of();
+
+            List<T> recipes = null;
+            var multiple = false;
+            for (var upgrade : upgrades) {
+                var craftingStack = upgrade.stack;
+                if (!craftingStack.is(stack.getItem()) || !upgrade.upgrade.isItemSuitable(stack)) continue;
+
+                if (recipes == null) {
+                    recipes = upgrade.getRecipes();
+                } else {
+                    if (!multiple) {
+                        multiple = true;
+                        recipes = new ArrayList<>(recipes);
+                    }
+                    recipes.addAll(upgrade.getRecipes());
+                }
+            }
+
+            return recipes == null ? List.of() : Collections.unmodifiableList(recipes);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
     }
 
@@ -151,17 +243,17 @@ public class UpgradeRecipeGenerator<T> {
             // The turtle is facing towards us, so upgrades on the left are actually crafted on the right.
             if (left != null) {
                 recipes.add(turtle(
-                    Ingredient.of(turtleWith(stack, null, right)),
-                    Ingredient.of(left.getUpgradeItem()),
-                    stack
+                    turtleWith(stack, null, right),
+                    left.getUpgradeItem(),
+                    ItemStackTemplate.fromNonEmptyStack(stack)
                 ));
             }
 
             if (right != null) {
                 recipes.add(turtle(
-                    Ingredient.of(right.getUpgradeItem()),
-                    Ingredient.of(turtleWith(stack, left, null)),
-                    stack
+                    right.getUpgradeItem(),
+                    turtleWith(stack, left, null),
+                    ItemStackTemplate.fromNonEmptyStack(stack)
                 ));
             }
 
@@ -169,9 +261,22 @@ public class UpgradeRecipeGenerator<T> {
         } else if (stack.getItem() instanceof PocketComputerItem) {
             List<T> recipes = new ArrayList<>(0);
 
-            var back = PocketComputerItem.getUpgradeWithData(stack);
+            var back = PocketComputerItem.getUpgradeWithData(stack, PocketSide.BACK);
+            var bottom = PocketComputerItem.getUpgradeWithData(stack, PocketSide.BOTTOM);
             if (back != null) {
-                recipes.add(pocket(Ingredient.of(back.getUpgradeItem()), Ingredient.of(pocketWith(stack, null)), stack));
+                recipes.add(pocket(
+                    back.getUpgradeItem(),
+                    pocketWith(stack, null, bottom),
+                    ItemStackTemplate.fromNonEmptyStack(stack)
+                ));
+            }
+
+            if (bottom != null) {
+                recipes.add(pocket(
+                    pocketWith(stack, back, null),
+                    bottom.getUpgradeItem(),
+                    ItemStackTemplate.fromNonEmptyStack(stack)
+                ));
             }
 
             return Collections.unmodifiableList(recipes);
@@ -180,32 +285,80 @@ public class UpgradeRecipeGenerator<T> {
         }
     }
 
-    private static ItemStack turtleWith(ItemStack stack, @Nullable UpgradeData<ITurtleUpgrade> left, @Nullable UpgradeData<ITurtleUpgrade> right) {
+    private static ItemStackTemplate turtleWith(ItemStack stack, @Nullable UpgradeData<ITurtleUpgrade> left, @Nullable UpgradeData<ITurtleUpgrade> right) {
         var newStack = stack.copyWithCount(1);
         newStack.set(ModRegistry.DataComponents.LEFT_TURTLE_UPGRADE.get(), left);
         newStack.set(ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), right);
-        return newStack;
+        return ItemStackTemplate.fromNonEmptyStack(newStack);
     }
 
-    private static ItemStack pocketWith(ItemStack stack, @Nullable UpgradeData<IPocketUpgrade> back) {
+    private static ItemStackTemplate pocketWith(ItemStack stack, @Nullable UpgradeData<IPocketUpgrade> back, @Nullable UpgradeData<IPocketUpgrade> bottom) {
         var newStack = stack.copyWithCount(1);
-        newStack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), back);
-        return newStack;
+        newStack.set(ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), back);
+        newStack.set(ModRegistry.DataComponents.BOTTOM_POCKET_UPGRADE.get(), bottom);
+        return ItemStackTemplate.fromNonEmptyStack(newStack);
     }
 
-    private T pocket(Ingredient upgrade, Ingredient pocketComputer, ItemStack result) {
-        return wrap.apply(new ShapedRecipe(
-            "", CraftingBookCategory.MISC,
-            new ShapedRecipePattern(1, 2, NonNullList.of(Ingredient.EMPTY, upgrade, pocketComputer), Optional.empty()),
-            result
-        ));
+    private T pocket(ItemStackTemplate top, ItemStackTemplate bottom, ItemStackTemplate result) {
+        return recipeFactory.create(1, 2, List.of(top, bottom), result);
     }
 
-    private T turtle(Ingredient left, Ingredient right, ItemStack result) {
-        return wrap.apply(new ShapedRecipe(
-            "", CraftingBookCategory.MISC,
-            new ShapedRecipePattern(2, 1, NonNullList.of(Ingredient.EMPTY, left, right), Optional.empty()),
-            result
-        ));
+    private T turtle(ItemStackTemplate left, ItemStackTemplate right, ItemStackTemplate result) {
+        return recipeFactory.create(2, 1, List.of(left, right), result);
     }
+<<<<<<< HEAD
+=======
+
+    private class UpgradeInfo {
+        final ItemStackTemplate stack;
+        final Holder.@Nullable Reference<ITurtleUpgrade> turtle;
+        final Holder.@Nullable Reference<IPocketUpgrade> pocket;
+        final UpgradeBase upgrade;
+        private @Nullable List<T> recipes;
+
+        UpgradeInfo(ItemStackTemplate stack, UpgradeBase upgrade, Holder.@Nullable Reference<ITurtleUpgrade> turtle, Holder.@Nullable Reference<IPocketUpgrade> pocket) {
+            this.stack = stack;
+            this.turtle = turtle;
+            this.pocket = pocket;
+            this.upgrade = upgrade;
+        }
+
+        List<T> getRecipes() {
+            var recipes = this.recipes;
+            return recipes != null ? recipes : (this.recipes = computeRecipes());
+        }
+
+        private List<T> computeRecipes() {
+            List<T> recipes = new ArrayList<>(4);
+
+            if (turtle != null) {
+                for (var turtleSupplier : TURTLES) {
+                    var turtleItem = turtleSupplier.get();
+                    recipes.add(turtle(
+                        stack, // Right upgrade, recipe on left
+                        new ItemStackTemplate(turtleItem),
+                        DataComponentUtil.createTemplate(turtleItem, ModRegistry.DataComponents.RIGHT_TURTLE_UPGRADE.get(), UpgradeData.ofDefault(turtle))
+                    ));
+                }
+            }
+
+            if (pocket != null) {
+                for (var pocketSupplier : POCKET_COMPUTERS) {
+                    var pocketItem = pocketSupplier.get();
+                    recipes.add(pocket(
+                        stack,
+                        new ItemStackTemplate(pocketItem),
+                        DataComponentUtil.createTemplate(pocketItem, ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), UpgradeData.ofDefault(pocket))
+                    ));
+                }
+            }
+
+            return List.copyOf(recipes);
+        }
+    }
+
+    public interface RecipeFactory<T> {
+        T create(int width, int height, List<ItemStackTemplate> ingredients, ItemStackTemplate result);
+    }
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

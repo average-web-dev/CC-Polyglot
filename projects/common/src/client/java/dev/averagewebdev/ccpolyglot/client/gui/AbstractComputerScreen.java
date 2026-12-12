@@ -10,7 +10,6 @@ import dev.averagewebdev.ccpolyglot.client.gui.widgets.TerminalWidget;
 import dev.averagewebdev.ccpolyglot.client.network.ClientNetworking;
 import dev.averagewebdev.ccpolyglot.core.input.UserComputerInput;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
-import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import dev.averagewebdev.ccpolyglot.shared.computer.upload.FileUpload;
@@ -18,12 +17,13 @@ import dev.averagewebdev.ccpolyglot.shared.computer.upload.UploadResult;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.network.server.UploadFileMessage;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -67,8 +67,8 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     private final int uploadMaxSize;
     private final ItemStack displayStack;
 
-    public AbstractComputerScreen(T container, Inventory player, Component title, int sidebarYOffset) {
-        super(container, player, title);
+    public AbstractComputerScreen(T container, Inventory player, Component title, int sidebarYOffset, int width, int height) {
+        super(container, player, title, width, height);
         terminalData = container.getTerminal();
         family = container.getFamily();
         displayStack = container.getDisplayStack();
@@ -100,23 +100,24 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
         getTerminal().update();
 
         if (uploadNagDeadline != Long.MAX_VALUE && Util.getNanos() >= uploadNagDeadline) {
-            new ItemToast(minecraft(), displayStack, NO_RESPONSE_TITLE, NO_RESPONSE_MSG, ItemToast.TRANSFER_NO_RESPONSE_TOKEN)
-                .showOrReplace(minecraft().getToasts());
+            new ItemToast(minecraft, displayStack, NO_RESPONSE_TITLE, NO_RESPONSE_MSG, ItemToast.TRANSFER_NO_RESPONSE_TOKEN)
+                .showOrReplace(minecraft.getToastManager());
             uploadNagDeadline = Long.MAX_VALUE;
         }
     }
 
     @Override
-    public boolean keyPressed(int key, int scancode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         // Forward the tab key to the terminal, rather than moving between controls.
-        if (key == GLFW.GLFW_KEY_TAB && getFocused() != null && getFocused() == terminal) {
-            return getFocused().keyPressed(key, scancode, modifiers);
+        if (event.key() == GLFW.GLFW_KEY_TAB && getFocused() != null && getFocused() == terminal) {
+            return getFocused().keyPressed(event);
         }
 
-        return super.keyPressed(key, scancode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
+<<<<<<< HEAD
     public void mouseMoved(double x, double y) {
         super.mouseMoved(x, y);
         getTerminal().mouseMoved(x, y);
@@ -130,19 +131,30 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
         var child = getChildAt(x, y);
         if (child.isPresent() && child.get().mouseReleased(x, y, button)) return true;
         if (child.isEmpty() || child.get() != terminal) getTerminal().mouseReleased(x, y, button);
+=======
+    public boolean mouseReleased(MouseButtonEvent event) {
+        // Reimplement ContainerEventHandler.mouseReleased, as it's not called in vanilla (it is in Forge, but that
+        // shouldn't matter).
+        setDragging(false);
+        var child = getChildAt(event.x(), event.y());
+        if (child.isPresent() && child.get().mouseReleased(event)) return true;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
-        return super.mouseReleased(x, y, button);
+        return super.mouseReleased(event);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        super.render(graphics, mouseX, mouseY, partialTicks);
-        renderTooltip(graphics, mouseX, mouseY);
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Reimplement ContainerEventHandler.mouseScrolled, as AbstractContainerScreen overrides it.
+        var child = getChildAt(mouseX, mouseY);
+        if (child.isPresent() && child.get().mouseScrolled(mouseX, mouseY, scrollX, scrollY)) return true;
+
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
-    public boolean mouseClicked(double x, double y, int button) {
-        var changed = super.mouseClicked(x, y, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        var changed = super.mouseClicked(event, doubleClick);
         // Clicking the terminate/shutdown button steals focus, which means then pressing "enter" will click the button
         // again. Restore the focus to the terminal in these cases.
         if (getFocused() instanceof DynamicImageButton) setFocused(terminal);
@@ -150,9 +162,9 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     }
 
     @Override
-    public boolean mouseDragged(double x, double y, int button, double deltaX, double deltaY) {
-        return (getFocused() != null && getFocused().mouseDragged(x, y, button, deltaX, deltaY))
-            || super.mouseDragged(x, y, button, deltaX, deltaY);
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        return (getFocused() != null && getFocused().mouseDragged(event, deltaX, deltaY))
+            || super.mouseDragged(event, deltaX, deltaY);
     }
 
     @Override
@@ -162,7 +174,7 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         // Skip rendering labels.
     }
 
@@ -233,13 +245,8 @@ public abstract class AbstractComputerScreen<T extends AbstractComputerMenu> ext
     }
 
     private void alert(Component title, Component message) {
-        OptionScreen.show(minecraft(), title, message,
-            List.of(OptionScreen.newButton(OK, b -> minecraft().setScreen(this))),
-            () -> minecraft().setScreen(this)
+        OptionScreen.show(minecraft, this, title, message,
+            List.of(OptionScreen.newButton(OK, b -> minecraft.setScreen(this)))
         );
-    }
-
-    private Minecraft minecraft() {
-        return Nullability.assertNonNull(minecraft);
     }
 }

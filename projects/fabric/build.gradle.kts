@@ -5,7 +5,6 @@
 import cc.tweaked.gradle.*
 import java.time.Duration
 import net.fabricmc.loom.configuration.ide.RunConfigSettings
-import java.util.*
 
 plugins {
     id("cc-tweaked.fabric")
@@ -24,25 +23,9 @@ cct {
 }
 
 fun addRemappedConfiguration(name: String) {
-    // There was a regression in Loom 1.1 which means that targetConfigurationName doesn't do anything, and remap
-    // configurations just get added to the main source set (https://github.com/FabricMC/fabric-loom/issues/843).
-    // To get around that, we create our own source set and register a remap configuration with that. This does
-    // introduce a bit of noise, but it's not the end of the world.
-    val ourSourceSet = sourceSets.register(name) {
-        // Try to make this source set as much of a non-entity as possible.
-        listOf(allSource, java, resources, kotlin).forEach { it.setSrcDirs(emptyList<File>()) }
-    }
-    val capitalName = name.replaceFirstChar { it.titlecase(Locale.ROOT) }
-    loom.addRemapConfiguration("mod$capitalName") {
-        onCompileClasspath = false
-        onRuntimeClasspath = true
-        sourceSet = ourSourceSet
-        targetConfigurationName = name
-    }
     configurations.create(name) {
         isCanBeConsumed = false
         isCanBeResolved = true
-        extendsFrom(configurations["${name}RuntimeClasspath"])
     }
 }
 
@@ -79,25 +62,37 @@ configurations {
     }
     compileClasspath { extendsFrom(localImplementation.get()) }
     runtimeClasspath { extendsFrom(localImplementation.get()) }
+
+    configureEach {
+        resolutionStrategy.dependencySubstitution {
+            all {
+                val requested = requested
+                // Architectury only publishes a "dev" jar. For might want to fix that in our maven, but for now fixup
+                // Gradle resolution.
+                if (requested is ModuleComponentSelector && requested.group == "dev.architectury" && requested.module == "architectury") {
+                    artifactSelection { selectArtifact("jar", null, "dev") }
+                }
+            }
+        }
+    }
 }
 
 dependencies {
     "ccTweaked"(libs.ccTweaked.fabric)
 
-    clientCompileOnly(variantOf(libs.emi) { classifier("api") })
-    modCompileOnly(libs.bundles.externalMods.fabric.compile) {
+    compileOnly(libs.bundles.externalMods.fabric.compile) {
         exclude("net.fabricmc", "fabric-loader")
         exclude("net.fabricmc.fabric-api")
     }
 
-    modClientRuntimeOnly(libs.bundles.externalMods.fabric.runtime) {
+    clientRuntimeOnly(libs.bundles.externalMods.fabric.runtime) {
         exclude("net.fabricmc", "fabric-loader")
         exclude("net.fabricmc.fabric-api")
     }
 
-    "modTestWithSodium"(libs.sodium.fabric)
-    "modTestWithIris"(libs.iris.fabric)
-    "modTestWithIris"(libs.sodium.fabric)
+    "testWithSodium"(libs.sodium.fabric)
+    "testWithIris"(libs.iris.fabric)
+    "testWithIris"(libs.sodium.fabric)
 
     // GraalJS: isolated in its own class loader by default (cc-tweaked.isolated-libraries, Phase 18.6). With
     // -PgraaljsIsolated=false every jar is bundled one by one and Fabric puts them on the class path (as in 18.2).
@@ -111,12 +106,12 @@ dependencies {
 
     "includeImplementation"(libs.nightConfig.core)
     "includeImplementation"(libs.nightConfig.toml)
-    // ScriptUtil reads jspecify's @Nullable at run time (options records); Minecraft 1.21.1 does not ship it.
+    // ScriptUtil reads jspecify's @Nullable at run time (options records); Minecraft does not ship it.
     "includeRuntimeOnly"(libs.jspecify)
 
     // Tech Reborn's "Energy" API — Fabric's de-facto Forge Energy equivalent. Bundled (jar-in-jar) so turtles
     // can be charged/discharged without the player installing it separately.
-    modImplementation(libs.teamRebornEnergy) {
+    implementation(libs.teamRebornEnergy) {
         exclude("net.fabricmc", "fabric-loader")
         exclude("net.fabricmc.fabric-api")
     }
@@ -164,10 +159,10 @@ loom {
 
     runs {
         configureEach {
-            ideConfigGenerated(true)
+            generateRunConfig = true
             ideConfigFolder = "Fabric"
 
-            property("fabric-tag-conventions-v2.missingTagTranslationWarning", "VERBOSE")
+            systemProperties.put("fabric-tag-conventions-v2.missingTagTranslationWarning", "VERBOSE")
         }
 
         // The ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
@@ -176,97 +171,97 @@ loom {
         val romDir = project(":core").layout.buildDirectory.dir("generated/romData").getAbsolutePath()
 
         named("client") {
-            configName = "Client"
-            property("cc-polyglot.rom-dir", romDir)
+            displayName = "Client"
+            systemProperties.put("cc-polyglot.rom-dir", romDir)
         }
 
         named("server") {
-            configName = "Server"
-            runDir("run/server")
-            property("cc-polyglot.rom-dir", romDir)
+            displayName = "Server"
+            runDirectory = layout.projectDirectory.dir("run/server")
+            systemProperties.put("cc-polyglot.rom-dir", romDir)
         }
 
         fun RunConfigSettings.configureForData(sourceSet: SourceSet) {
             client()
-            runDir("run/run${name.capitalise()}")
-            property("fabric-api.datagen")
-            property(
+            runDirectory = layout.buildDirectory.dir("run${name.capitalise()}")
+            systemProperties.put("fabric-api.datagen", "true")
+            systemProperties.put(
                 "fabric-api.datagen.output-dir",
                 layout.buildDirectory.dir(sourceSet.getTaskName("generateResources", null)).getAbsolutePath(),
             )
-            property("fabric-api.datagen.strict-validation")
+            systemProperties.put("fabric-api.datagen.strict-validation", "true")
         }
 
         register("data") {
-            configName = "Datagen"
+            displayName = "Datagen"
             configureForData(sourceSets.main.get())
-            source(sourceSets.datagen.get())
+            sourceSet = sourceSets.datagen.name
         }
 
         fun RunConfigSettings.configureForGameTest() {
-            source(sourceSets.testMod.get())
+            sourceSet = sourceSets.testMod.name
 
             val testSources = project(":common").file("src/testMod/resources/data/cctest").absolutePath
-            property("cctest.sources", testSources)
+            systemProperties.put("cctest.sources", testSources)
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
-            property(
+            systemProperties.put(
                 "cctest.computer-sources",
                 project(":common").layout.buildDirectory.dir("generated/testModJs/computer").getAbsolutePath(),
             )
 
             // Load cctest last, so it can override resources. This bypasses Fabric's shuffling of mods
-            property("fabric.debug.loadLate", "cctest")
+            systemProperties.put("fabric.debug.loadLate", "cctest")
 
-            vmArg("-ea")
+            jvmArguments.add("-ea")
         }
 
         val testClient by registering {
-            configName = "Test Client"
+            displayName = "Test Client"
             client()
             configureForGameTest()
 
-            runDir("run/testClient")
-            property("cctest.tags", "client,common")
+            runDirectory = layout.projectDirectory.dir("run/testClient")
+            systemProperties.put("cctest.tags", "client,common")
         }
 
         register("gametest") {
-            configName = "Game Test"
+            displayName = "Game Test"
             server()
             configureForGameTest()
 
-            property("fabric-api.gametest")
-            property(
+            systemProperties.put("fabric-api.gametest", "true")
+            systemProperties.put(
                 "fabric-api.gametest.report-file",
                 layout.buildDirectory.dir("test-results/runGametest.xml").getAbsolutePath(),
             )
-            runDir("run/gametest")
+            runDirectory = layout.projectDirectory.dir("run/gametest")
         }
 
         // The gametests again, with CC: Tweaked installed next to CC: Polyglot (see runGametestWithCCTweaked).
         register("gametestWithCCTweaked") {
-            configName = "Game Test with CC: Tweaked"
+            displayName = "Game Test with CC: Tweaked"
             server()
             configureForGameTest()
 
-            property("fabric-api.gametest")
-            property(
+            systemProperties.put("fabric-api.gametest", "true")
+            systemProperties.put(
                 "fabric-api.gametest.report-file",
                 layout.buildDirectory.dir("test-results/runGametestWithCCTweaked.xml").getAbsolutePath(),
             )
-            property("cctest.with-cc-tweaked", "true")
-            runDir("run/gametestWithCCTweaked")
+            systemProperties.put("cctest.with-cc-tweaked", "true")
+            runDirectory = layout.projectDirectory.dir("run/gametestWithCCTweaked")
         }
 
         register("exampleClient") {
             client()
-            configName = "Example Mod Client"
-            source(sourceSets.examples.get())
+            displayName = "Example Mod Client"
+            sourceSet = sourceSets.examples.name
         }
 
         register("exampleData") {
-            configName = "Example Mod Datagen"
+            displayName = "Example Mod Datagen"
             configureForData(sourceSets.examples.get())
-            source(sourceSets.examples.get())
+            sourceSet = sourceSets.examples.name
         }
     }
 }
@@ -365,7 +360,7 @@ tasks.register("checkClient") {
 }
 
 modPublishing {
-    output = tasks.remapJar
+    output = tasks.jar
 }
 
 modrinth {

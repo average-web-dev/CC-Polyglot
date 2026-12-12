@@ -7,9 +7,16 @@ package dev.averagewebdev.ccpolyglot.api.upgrades;
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
+<<<<<<< HEAD
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Unmodifiable;
+=======
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.world.item.ItemStackTemplate;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,6 +24,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> The type of upgrade, either {@link ITurtleUpgrade} or {@link IPocketUpgrade}.
  */
+<<<<<<< HEAD
 public final class UpgradeData<T extends UpgradeBase> {
     private final Holder.Reference<T> upgrade;
     private final DataComponentPatch data;
@@ -54,6 +62,11 @@ public final class UpgradeData<T extends UpgradeBase> {
         this(upgrade, data, null);
     }
 
+=======
+public record UpgradeData<T extends UpgradeBase>(
+    Holder.Reference<T> holder, DataComponentPatch data
+) implements DataComponentGetter {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     /**
      * A utility method to construct a new {@link UpgradeData} instance.
      *
@@ -120,6 +133,7 @@ public final class UpgradeData<T extends UpgradeBase> {
 
     /**
      * Get the {@linkplain UpgradeBase#getUpgradeItem(DataComponentPatch) upgrade item} for this upgrade.
+<<<<<<< HEAD
      * <p>
      * This returns a defensive copy of the item, to prevent accidental mutation of the stack.
      *
@@ -149,5 +163,24 @@ public final class UpgradeData<T extends UpgradeBase> {
     @Override
     public String toString() {
         return "UpgradeData[upgrade=" + upgrade.key().location() + ", data=" + data + ", stack=" + (stack == null ? "null" : stack.getItem().toString() + stack.getComponentsPatch()) + "]";
+=======
+     *
+     * @return This upgrade's item.
+     */
+    public ItemStackTemplate getUpgradeItem() {
+        return upgrade().getUpgradeItem(data());
+    }
+
+    /**
+     * Get a component from the upgrade's {@link #data()} .
+     *
+     * @param component The component get.
+     * @param <U>       The type of the component's value.
+     * @return The component, or {@code null} if not present.
+     */
+    @Override
+    public <U> @Nullable U get(DataComponentType<? extends U> component) {
+        return data().get(DataComponentMap.EMPTY, component);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

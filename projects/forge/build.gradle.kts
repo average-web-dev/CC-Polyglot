@@ -65,10 +65,12 @@ neoForge {
 
     runs {
         configureEach {
-            ideName = "Forge - ${name.capitalise()}"
+            ideName = "${name.capitalise()} (Forge)"
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "debug")
             loadedMods.add(cc_polyglot)
+
+            ideFolderName = "Forge"
         }
 
         // The ROM straight from :core:transpileTypeScript's output, read on every boot: a rebuilt ROM
@@ -91,7 +93,7 @@ neoForge {
         }
 
         fun RunModel.configureForData(mod: String, sourceSet: SourceSet) {
-            data()
+            clientData()
             gameDirectory = file("run/run${name.capitalise()}")
             programArguments.addAll(
                 "--mod", mod, "--all",
@@ -106,12 +108,13 @@ neoForge {
         register("data") {
             configureForData("cc_polyglot", sourceSets.main.get())
             loadedMods = listOf(ccPolyglotDatagen.get())
+            sourceSet = sourceSets.datagen
         }
 
         fun RunModel.configureForGameTest() {
             systemProperty(
                 "cctest.sources",
-                project.project(":common").file("src/testMod/resources/data/cctest").absolutePath,
+                project.project(":common").file("src/testMod/resources").absolutePath,
             )
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
             systemProperty(
@@ -121,6 +124,7 @@ neoForge {
 
             programArgument("--mixin.config=cc_polyglot-gametest.mixins.json")
             loadedMods.add(testMod)
+            sourceSet = sourceSets.testMod
 
             jvmArgument("-ea")
         }
@@ -167,6 +171,7 @@ neoForge {
         register("exampleData") {
             configureForData("examplemod", sourceSets.examples.get())
             loadedMods.add(exampleMod.get())
+            sourceSet = sourceSets.examples
         }
     }
 }
@@ -174,19 +179,6 @@ neoForge {
 configurations {
     // Force a more recent version of ASM, so we're compatible with Java 25.
     configureEach { resolutionStrategy.force(libs.asm) }
-
-    additionalRuntimeClasspath { extendsFrom(jarJar.get()) }
-
-    val testAdditionalRuntimeClasspath by registering {
-        isCanBeResolved = true
-        isCanBeConsumed = false
-        // Prevent ending up with multiple versions of libraries on the classpath.
-        shouldResolveConsistentlyWith(additionalRuntimeClasspath.get())
-    }
-
-    for (testConfig in listOf("testClientAdditionalRuntimeClasspath", "gametestAdditionalRuntimeClasspath", "gametestWithCCTweakedAdditionalRuntimeClasspath")) {
-        named(testConfig) { extendsFrom(testAdditionalRuntimeClasspath.get()) }
-    }
 
     register("testWithIris") {
         isCanBeConsumed = false
@@ -213,7 +205,6 @@ dependencies {
     compileOnly(libs.jetbrainsAnnotations)
     annotationProcessorEverywhere(libs.autoService)
 
-    clientCompileOnly(variantOf(libs.emi) { classifier("api") })
     compileOnly(libs.bundles.externalMods.forge.compile)
     clientRuntimeOnly(libs.bundles.externalMods.forge.runtime)
     compileOnly(libs.create.forge) { isTransitive = false }
@@ -234,25 +225,20 @@ dependencies {
             jarJar("${lib.module}:${lib.version}") { isTransitive = false }
         }
     }
-    // We don't jar-in-jar our additional netty dependencies (see the tasks.jarJar configuration), but still want them
-    // on the legacy classpath.
-    additionalRuntimeClasspath(libs.netty.http) { isTransitive = false }
-    additionalRuntimeClasspath(libs.netty.socks) { isTransitive = false }
-    additionalRuntimeClasspath(libs.netty.proxy) { isTransitive = false }
+    // Minecraft 26.1 ships netty 4.2 with codec-http; socks and proxy come with us (as upstream does).
+    jarJar(libs.netty.socks)
+    jarJar(libs.netty.proxy)
 
     testFixturesApi(libs.bundles.test)
     testFixturesApi(libs.bundles.kotlin)
 
+    testAnnotationProcessor(libs.autoService)
     testImplementation(testFixtures(project(":core")))
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.bundles.testRuntime)
 
     testModImplementation(testFixtures(project(":core")))
     testModImplementation(testFixtures(project(":forge")))
-
-    // Ensure our test fixture dependencies are on the classpath
-    "testAdditionalRuntimeClasspath"(libs.bundles.kotlin)
-    "testAdditionalRuntimeClasspath"(libs.bundles.test)
 
     testFixturesImplementation(testFixtures(project(":core")))
 

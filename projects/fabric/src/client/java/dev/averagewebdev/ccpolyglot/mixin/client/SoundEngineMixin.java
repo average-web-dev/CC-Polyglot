@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import static dev.averagewebdev.ccpolyglot.core.util.Nullability.assertNonNull;
 
@@ -26,11 +27,11 @@ class SoundEngineMixin {
 
     @Inject(method = "play", at = @At(value = "HEAD"))
     @SuppressWarnings("unused")
-    private void playSound(SoundInstance sound, CallbackInfo ci) {
+    private void playSound(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> ci) {
         self = (SoundEngine) (Object) this;
     }
 
-    @Inject(at = @At("TAIL"), method = "method_19755")
+    @Inject(at = @At("TAIL"), method = "lambda$play$4")
     @SuppressWarnings("unused")
     private static void onStream(AudioStream stream, Channel channel, CallbackInfo ci) {
         SpeakerManager.onPlayStreaming(assertNonNull(self), channel, stream);

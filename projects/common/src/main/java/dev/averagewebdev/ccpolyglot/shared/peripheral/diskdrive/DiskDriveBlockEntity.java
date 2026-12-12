@@ -19,9 +19,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.PeripheralEvents;
 import dev.averagewebdev.ccpolyglot.shared.util.WorldUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -29,6 +27,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -119,17 +119,17 @@ public final class DiskDriveBlockEntity extends AbstractContainerBlockEntity imp
     }
 
     @Override
-    public void loadAdditional(CompoundTag nbt, HolderLookup.Provider registries) {
-        super.loadAdditional(nbt, registries);
-        setDiskStack(nbt.contains(NBT_ITEM) ? ItemStack.parseOptional(registries, nbt.getCompound(NBT_ITEM)) : ItemStack.EMPTY);
+    public void loadAdditional(ValueInput nbt) {
+        super.loadAdditional(nbt);
+        setDiskStack(nbt.read(NBT_ITEM, ItemStack.CODEC).orElse(ItemStack.EMPTY));
     }
 
     @Override
-    public void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    public void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
 
         var stack = getDiskStack();
-        if (!stack.isEmpty()) tag.put(NBT_ITEM, stack.save(registries));
+        if (!stack.isEmpty()) tag.store(NBT_ITEM, ItemStack.CODEC, stack);
     }
 
     void serverTick() {
@@ -167,7 +167,7 @@ public final class DiskDriveBlockEntity extends AbstractContainerBlockEntity imp
 
     @Override
     public void setChanged() {
-        if (level != null && !level.isClientSide) updateMedia();
+        if (level != null && !level.isClientSide()) updateMedia();
         super.setChanged();
     }
 
@@ -414,7 +414,7 @@ public final class DiskDriveBlockEntity extends AbstractContainerBlockEntity imp
     }
 
     private void ejectContents() {
-        if (getLevel().isClientSide) return;
+        if (getLevel().isClientSide()) return;
 
         var stack = getDiskStack();
         if (stack.isEmpty()) return;

@@ -4,7 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.client.platform;
 
-import com.google.auto.service.AutoService;
 import dev.averagewebdev.ccpolyglot.client.ClientTableFormatter;
 import dev.averagewebdev.ccpolyglot.client.gui.AbstractComputerScreen;
 import dev.averagewebdev.ccpolyglot.client.gui.OptionScreen;
@@ -22,11 +21,13 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerPosition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LevelEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -34,7 +35,6 @@ import java.util.UUID;
 /**
  * The client-side implementation of {@link ClientNetworkContext}.
  */
-@AutoService(ClientNetworkContext.class)
 public final class ClientNetworkContextImpl implements ClientNetworkContext {
     @Override
     public void handleChatTable(TableBuilder table) {
@@ -62,10 +62,14 @@ public final class ClientNetworkContextImpl implements ClientNetworkContext {
 
     @Override
     public void handlePlayRecord(BlockPos pos, @Nullable Holder<JukeboxSong> song) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+
         if (song == null) {
-            Minecraft.getInstance().levelRenderer.stopJukeboxSongAndNotifyNearby(pos);
+            level.levelEvent(LevelEvent.SOUND_STOP_JUKEBOX_SONG, pos, 0);
         } else {
-            Minecraft.getInstance().levelRenderer.playJukeboxSong(song, pos);
+            var id = level.registryAccess().lookupOrThrow(Registries.JUKEBOX_SONG).getIdOrThrow(song.value());
+            level.levelEvent(LevelEvent.SOUND_PLAY_JUKEBOX_SONG, pos, id);
         }
     }
 
@@ -90,7 +94,7 @@ public final class ClientNetworkContextImpl implements ClientNetworkContext {
     }
 
     @Override
-    public void handleSpeakerPlay(UUID source, SpeakerPosition.Message position, ResourceLocation sound, float volume, float pitch) {
+    public void handleSpeakerPlay(UUID source, SpeakerPosition.Message position, Identifier sound, float volume, float pitch) {
         SpeakerManager.getSound(source).playSound(reifyPosition(position), sound, volume, pitch);
     }
 
@@ -112,7 +116,7 @@ public final class ClientNetworkContextImpl implements ClientNetworkContext {
     private static SpeakerPosition reifyPosition(SpeakerPosition.Message pos) {
         var minecraft = Minecraft.getInstance();
         Level level = minecraft.level;
-        if (level != null && !level.dimension().location().equals(pos.level())) level = null;
+        if (level != null && !level.dimension().identifier().equals(pos.level())) level = null;
 
         return new SpeakerPosition(
             level, pos.position(),

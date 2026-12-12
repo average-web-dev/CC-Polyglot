@@ -1,0 +1,11 @@
+{
+  "type": "cc_polyglot:impostor_shaped",
+  "category": "redstone",
+  "group": "cc_polyglot:pocket_normal",
+  "key": {"#": "cc_polyglot:wireless_modem_normal", "P": "cc_polyglot:pocket_computer_normal"},
+  "pattern": ["#", "P"],
+  "result": {
+    "components": {"cc_polyglot:back_pocket_upgrade": {"id": "cc_polyglot:wireless_modem_normal"}},
+    "id": "cc_polyglot:pocket_computer_normal"
+  }
+}

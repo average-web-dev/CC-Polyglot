@@ -8,71 +8,92 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.integration.UpgradeRecipeGenerator;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
-import mezz.jei.api.constants.RecipeTypes;
-import mezz.jei.api.recipe.IFocus;
-import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.recipe.advanced.IRecipeManagerPlugin;
-import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 
 import java.util.List;
+import java.util.Optional;
 
-class RecipeResolver implements IRecipeManagerPlugin {
-    private final UpgradeRecipeGenerator<RecipeHolder<CraftingRecipe>> resolver;
+class RecipeResolver implements ISimpleRecipeManagerPlugin<RecipeHolder<CraftingRecipe>> {
+    private static final SlotDisplay CRAFTING_STATION = new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE);
 
     /**
      * We need to generate unique ids for each recipe, as JEI will attempt to deduplicate them otherwise.
      */
     private int nextId = 0;
 
+    private final UpgradeRecipeGenerator<RecipeHolder<CraftingRecipe>> resolver;
+
     RecipeResolver(HolderLookup.Provider registries) {
-        resolver = new UpgradeRecipeGenerator<>(
-            x -> new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "upgrade_" + nextId++), x),
-            registries
-        );
+        resolver = new UpgradeRecipeGenerator<>((width, height, inputs, result) -> {
+            var id = ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "upgrade_" + nextId++));
+            var pattern = new ShapedRecipePattern(
+                width, height,
+                inputs.stream().map(x -> Optional.of(Ingredient.of(x.item().value()))).toList(),
+                Optional.empty()
+            );
+            var display = new ShapedCraftingRecipeDisplay(
+                width, height,
+                inputs.stream().<SlotDisplay>map(SlotDisplay.ItemStackSlotDisplay::new).toList(),
+                new SlotDisplay.ItemStackSlotDisplay(result),
+                CRAFTING_STATION
+            );
+            return new RecipeHolder<>(id, new CraftingWrapper(pattern, result, display));
+        }, registries);
     }
 
     @Override
-    public <V> List<RecipeType<?>> getRecipeTypes(IFocus<V> focus) {
-        var value = focus.getTypedValue().getIngredient();
-        if (!(value instanceof ItemStack stack)) return List.of();
-
-        return switch (focus.getRole()) {
-            case INPUT ->
-                stack.getItem() instanceof TurtleItem || stack.getItem() instanceof PocketComputerItem || resolver.isUpgrade(stack)
-                    ? List.of(RecipeTypes.CRAFTING)
-                    : List.of();
-            case OUTPUT -> stack.getItem() instanceof TurtleItem || stack.getItem() instanceof PocketComputerItem
-                ? List.of(RecipeTypes.CRAFTING)
-                : List.of();
-            default -> List.of();
-        };
+    public boolean isHandledInput(ITypedIngredient<?> input) {
+        return input.getIngredient() instanceof ItemStack stack
+            && (stack.getItem() instanceof TurtleItem || stack.getItem() instanceof PocketComputerItem || resolver.isUpgrade(stack));
     }
 
     @Override
-    public <T, V> List<T> getRecipes(IRecipeCategory<T> recipeCategory, IFocus<V> focus) {
-        if (!(focus.getTypedValue().getIngredient() instanceof ItemStack stack) || recipeCategory.getRecipeType() != RecipeTypes.CRAFTING) {
-            return List.of();
-        }
-
-        return switch (focus.getRole()) {
-            case INPUT -> cast(RecipeTypes.CRAFTING, resolver.findRecipesWithInput(stack));
-            case OUTPUT -> cast(RecipeTypes.CRAFTING, resolver.findRecipesWithOutput(stack));
-            default -> List.of();
-        };
+    public boolean isHandledOutput(ITypedIngredient<?> output) {
+        return output.getIngredient() instanceof ItemStack stack
+            && (stack.getItem() instanceof TurtleItem || stack.getItem() instanceof PocketComputerItem);
     }
 
     @Override
-    public <T> List<T> getRecipes(IRecipeCategory<T> recipeCategory) {
+    public List<RecipeHolder<CraftingRecipe>> getRecipesForInput(ITypedIngredient<?> input) {
+        return input.getIngredient() instanceof ItemStack stack ? resolver.findRecipesWithInput(stack) : List.of();
+    }
+
+    @Override
+    public List<RecipeHolder<CraftingRecipe>> getRecipesForOutput(ITypedIngredient<?> output) {
+        return output.getIngredient() instanceof ItemStack stack ? resolver.findRecipesWithOutput(stack) : List.of();
+    }
+
+    @Override
+    public List<RecipeHolder<CraftingRecipe>> getAllRecipes() {
         return List.of();
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes", "UnusedVariable" })
-    private static <T, U> List<T> cast(RecipeType<U> ignoredType, List<U> from) {
-        return (List) from;
+    private static final class CraftingWrapper extends ShapedRecipe {
+        private static final CommonInfo COMMON_INFO = new CommonInfo(false);
+        private static final CraftingBookInfo BOOK_INFO = new CraftingBookInfo(CraftingBookCategory.MISC, "");
+
+        private final ShapedCraftingRecipeDisplay display;
+
+        CraftingWrapper(ShapedRecipePattern pattern, ItemStackTemplate result, ShapedCraftingRecipeDisplay display) {
+            super(COMMON_INFO, BOOK_INFO, pattern, result);
+            this.display = display;
+        }
+
+        @Override
+        public List<RecipeDisplay> display() {
+            return List.of(display);
+        }
     }
 }

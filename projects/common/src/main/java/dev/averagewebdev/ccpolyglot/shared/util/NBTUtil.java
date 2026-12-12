@@ -6,9 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.util;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.io.BaseEncoding;
-import com.mojang.serialization.Codec;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -30,6 +28,7 @@ public final class NBTUtil {
     private NBTUtil() {
     }
 
+<<<<<<< HEAD
     public static <T> @Nullable T decodeFrom(Codec<T> codec, HolderLookup.Provider registries, CompoundTag tag, String key) {
         var childTag = tag.get(key);
         return childTag == null ? null : codec.parse(registries.createSerializationContext(NbtOps.INSTANCE), childTag)
@@ -45,18 +44,27 @@ public final class NBTUtil {
     }
 
     public static @Nullable Object toScript(@Nullable Tag tag) {
+=======
+    public static @Nullable Object toLua(@Nullable Tag tag) {
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         if (tag == null) return null;
 
         return switch (tag.getId()) {
-            case Tag.TAG_BYTE, Tag.TAG_SHORT, Tag.TAG_INT, Tag.TAG_LONG -> ((NumericTag) tag).getAsLong();
-            case Tag.TAG_FLOAT, Tag.TAG_DOUBLE -> ((NumericTag) tag).getAsDouble();
-            case Tag.TAG_STRING -> tag.getAsString();
+            case Tag.TAG_BYTE, Tag.TAG_SHORT, Tag.TAG_INT, Tag.TAG_LONG -> ((NumericTag) tag).longValue();
+            case Tag.TAG_FLOAT, Tag.TAG_DOUBLE -> ((NumericTag) tag).doubleValue();
+            case Tag.TAG_STRING -> ((StringTag) tag).value();
             case Tag.TAG_COMPOUND -> {
                 var compound = (CompoundTag) tag;
                 Map<String, Object> map = new HashMap<>(compound.size());
+<<<<<<< HEAD
                 for (var key : compound.getAllKeys()) {
                     var value = toScript(compound.get(key));
                     if (value != null) map.put(key, value);
+=======
+                for (var entry : compound.entrySet()) {
+                    var value = toLua(entry.getValue());
+                    if (value != null) map.put(entry.getKey(), value);
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 }
                 yield map;
             }
@@ -110,7 +118,7 @@ public final class NBTUtil {
 
     private static void writeTag(DataOutput output, Tag tag) throws IOException {
         if (tag instanceof CompoundTag compound) {
-            var keys = compound.getAllKeys().toArray(new String[0]);
+            var keys = compound.keySet().toArray(new String[0]);
             Arrays.sort(keys);
             for (var key : keys) writeNamedTag(output, key, Nullability.assertNonNull(compound.get(key)));
 

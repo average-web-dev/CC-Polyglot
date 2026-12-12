@@ -6,9 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.recipe;
 
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +31,8 @@ public class TransformShapelessRecipe extends CustomShapelessRecipe {
         TransformShapelessRecipe::new
     );
 
+    public static final RecipeSerializer<TransformShapelessRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
+
     private final List<RecipeFunction> functions;
 
     public TransformShapelessRecipe(ShapelessRecipeSpec spec, List<RecipeFunction> functions) {
@@ -41,14 +41,14 @@ public class TransformShapelessRecipe extends CustomShapelessRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput inventory, HolderLookup.Provider registryAccess) {
-        var result = super.assemble(inventory, registryAccess);
+    public ItemStack assemble(CraftingInput inventory) {
+        var result = super.assemble(inventory);
         for (var function : functions) result = function.apply(inventory, result);
         return result;
     }
 
     @Override
     public RecipeSerializer<TransformShapelessRecipe> getSerializer() {
-        return ModRegistry.RecipeSerializers.TRANSFORM_SHAPELESS.get();
+        return SERIALIZER;
     }
 }

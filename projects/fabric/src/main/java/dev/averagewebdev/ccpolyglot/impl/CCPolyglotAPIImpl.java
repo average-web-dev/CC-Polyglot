@@ -7,8 +7,6 @@ package dev.averagewebdev.ccpolyglot.impl;
 import com.google.auto.service.AutoService;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
-import dev.averagewebdev.ccpolyglot.api.media.MediaLookup;
-import dev.averagewebdev.ccpolyglot.api.media.MediaProvider;
 import dev.averagewebdev.ccpolyglot.impl.detail.DetailRegistryImpl;
 import dev.averagewebdev.ccpolyglot.shared.details.FluidDetails;
 import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
@@ -19,14 +17,18 @@ import org.jspecify.annotations.Nullable;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIFabricService {
+<<<<<<< HEAD
     private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>(FluidDetails::basic, FluidDetails::full);
+=======
+    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>((m, r, d) -> FluidDetails.fillBasic(m, d));
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     static {
         // This We create the registries here (rather than in the mod initialiser) to guarantee that they're available
         // when people come to register upgrade types.
         // This is a little nasty (side effects in static constructors and all that!), but seems to be the easiest way.
-        FabricRegistryBuilder.createSimple(turtleUpgradeRegistryId).buildAndRegister();
-        FabricRegistryBuilder.createSimple(pocketUpgradeRegistryId).buildAndRegister();
+        FabricRegistryBuilder.create(turtleUpgradeRegistryId).buildAndRegister();
+        FabricRegistryBuilder.create(pocketUpgradeRegistryId).buildAndRegister();
     }
 
     private @Nullable String version;
@@ -42,10 +44,5 @@ public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CC
     @Override
     public DetailRegistry<StorageView<FluidVariant>> getFluidDetailRegistry() {
         return fluidDetails;
-    }
-
-    @Override
-    public void registerMediaProvider(MediaProvider provider) {
-        MediaLookup.get().registerFallback((stack, ctx) -> provider.getMedia(stack));
     }
 }

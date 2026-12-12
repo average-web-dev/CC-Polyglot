@@ -5,23 +5,23 @@
 package dev.averagewebdev.ccpolyglot.data;
 
 import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.client.datagen.v1.provider.FabricModelProvider;
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricCodecDataProvider;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricDynamicRegistryProvider;
-import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagProvider;
+import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagsProvider;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
+import net.minecraft.client.data.models.BlockModelGenerators;
+import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagsProvider;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.tags.TagKey;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -32,15 +32,15 @@ import java.util.function.Consumer;
 public class FabricDataProviders implements DataGeneratorEntrypoint {
     @Override
     public void onInitializeDataGenerator(FabricDataGenerator generator) {
-        var pack = new PlatformGeneratorsImpl(generator.createPack(), generator.getRegistries());
+        var pack = new GeneratorSinkImpl(generator.createPack(), generator.getRegistries());
         DataProviders.add(pack);
     }
 
-    private record PlatformGeneratorsImpl(
+    private record GeneratorSinkImpl(
         FabricDataGenerator.Pack generator, CompletableFuture<HolderLookup.Provider> registries
     ) implements DataProviders.GeneratorSink {
         private <T extends DataProvider> T addWithFabricOutput(FabricDataGenerator.Pack.Factory<T> factory) {
-            return generator.addProvider((FabricDataOutput p) -> new PrettyDataProvider<>(factory.create(p))).provider();
+            return generator.addProvider((FabricPackOutput p) -> new PrettyDataProvider<>(factory.create(p))).provider();
         }
 
         private <T extends DataProvider> T addWithRegistries(FabricDataGenerator.Pack.RegistryDependentFactory<T> factory) {
@@ -53,53 +53,36 @@ public class FabricDataProviders implements DataGeneratorEntrypoint {
         }
 
         @Override
-        public <T> void addFromCodec(String name, PackType type, String directory, Codec<T> codec, Consumer<BiConsumer<ResourceLocation, T>> output) {
-            addWithRegistries((out, registries) -> {
-                var ourType = switch (type) {
-                    case SERVER_DATA -> PackOutput.Target.DATA_PACK;
-                    case CLIENT_RESOURCES -> PackOutput.Target.RESOURCE_PACK;
-                };
-                return new FabricCodecDataProvider<T>(out, registries, ourType, directory, codec) {
-                    @Override
-                    public String getName() {
-                        return name;
-                    }
-
-                    @Override
-                    protected void configure(BiConsumer<ResourceLocation, T> provider, HolderLookup.Provider registries) {
-                        output.accept(provider);
-                    }
-                };
-            });
-        }
-
-        @Override
-        public TagsProvider<Block> blockTags(Consumer<TagProvider.TagConsumer<Block>> tags) {
-            return addWithRegistries((out, registries) -> new FabricTagProvider.BlockTagProvider(out, registries) {
+        public <T> void addFromCodec(String name, PackOutput.Target target, String directory, Codec<T> codec, Consumer<BiConsumer<Identifier, T>> output) {
+            addWithRegistries((out, registries) -> new FabricCodecDataProvider<T>(out, registries, target, directory, codec) {
                 @Override
-                protected void addTags(HolderLookup.Provider registries) {
-                    tags.accept(x -> new TagProvider.TagAppender<>(BuiltInRegistries.BLOCK, getOrCreateRawBuilder(x)));
+                public String getName() {
+                    return name;
+                }
+
+                @Override
+                protected void configure(BiConsumer<Identifier, T> provider, HolderLookup.Provider registries) {
+                    output.accept(provider);
                 }
             });
         }
 
         @Override
-        public TagsProvider<Item> itemTags(Consumer<TagProvider.ItemTagConsumer> tags, TagsProvider<Block> blocks) {
-            return addWithRegistries((out, registries) -> new FabricTagProvider.ItemTagProvider(out, registries, (FabricTagProvider.BlockTagProvider) blocks) {
+        public TagsProvider<Block> blockTags(Consumer<TagProvider.TagConsumer<Block>> tags) {
+            return addWithRegistries((out, registries) -> new FabricTagsProvider.BlockTagsProvider(out, registries) {
                 @Override
                 protected void addTags(HolderLookup.Provider registries) {
-                    var self = this;
-                    tags.accept(new TagProvider.ItemTagConsumer() {
-                        @Override
-                        public TagProvider.TagAppender<Item> tag(TagKey<Item> tag) {
-                            return new TagProvider.TagAppender<>(BuiltInRegistries.ITEM, getOrCreateRawBuilder(tag));
-                        }
+                    tags.accept(this::valueLookupBuilder);
+                }
+            });
+        }
 
-                        @Override
-                        public void copy(TagKey<Block> block, TagKey<Item> item) {
-                            self.copy(block, item);
-                        }
-                    });
+        @Override
+        public TagsProvider<Item> itemTags(Consumer<TagProvider.TagConsumer<Item>> tags) {
+            return addWithRegistries((out, registries) -> new FabricTagsProvider.ItemTagsProvider(out, registries) {
+                @Override
+                protected void addTags(HolderLookup.Provider registries) {
+                    tags.accept(this::valueLookupBuilder);
                 }
             });
         }
@@ -121,6 +104,21 @@ public class FabricDataProviders implements DataGeneratorEntrypoint {
 
                 private static <T> void register(Entries entries, Holder.Reference<T> reference) {
                     entries.add(reference.key(), reference.value());
+                }
+            });
+        }
+
+        @Override
+        public void addModels(Consumer<BlockModelGenerators> blocks, Consumer<ItemModelGenerators> items) {
+            addWithFabricOutput(output -> new FabricModelProvider(output) {
+                @Override
+                public void generateBlockStateModels(BlockModelGenerators generators) {
+                    blocks.accept(generators);
+                }
+
+                @Override
+                public void generateItemModels(ItemModelGenerators generators) {
+                    items.accept(generators);
                 }
             });
         }

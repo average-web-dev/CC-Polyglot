@@ -10,11 +10,11 @@ import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.UpgradeSpeakerPeripheral;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 public class PocketSpeaker extends AbstractPocketUpgrade {
-    public PocketSpeaker(ItemStack item) {
+    public PocketSpeaker(ItemStackTemplate item) {
         super(UpgradeSpeakerPeripheral.ADJECTIVE, item);
     }
 

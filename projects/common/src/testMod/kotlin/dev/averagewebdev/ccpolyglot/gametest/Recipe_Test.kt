@@ -5,8 +5,12 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import com.mojang.authlib.GameProfile
+<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
+=======
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.craftItem
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
@@ -18,9 +22,12 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.ConversionRecipe
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
+<<<<<<< HEAD
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestAssertException
+=======
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
@@ -48,7 +55,9 @@ class Recipe_Test {
 
             val profile = GameProfile(UUID.fromString("f3c8d69b-0776-4512-8434-d1b2165909eb"), "dan200")
 
-            val tag = DataComponentPatch.builder().set(DataComponents.PROFILE, ResolvableProfile(profile)).build()
+            val tag =
+                DataComponentPatch.builder().set(DataComponents.PROFILE, ResolvableProfile.createResolved(profile))
+                    .build()
             assertEquals(tag, result.componentsPatch, "Expected NBT tags to be the same")
         }
     }

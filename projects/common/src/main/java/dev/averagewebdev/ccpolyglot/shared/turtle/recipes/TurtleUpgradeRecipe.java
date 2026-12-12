@@ -4,42 +4,43 @@
 
 package dev.averagewebdev.ccpolyglot.shared.turtle.recipes;
 
+import com.mojang.serialization.MapCodec;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
+import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
 public final class TurtleUpgradeRecipe extends CustomRecipe {
-    public TurtleUpgradeRecipe(CraftingBookCategory category) {
-        super(category);
-    }
+    public static final MapCodec<TurtleUpgradeRecipe> CODEC = RegistryHelper.retrieveRegistryCodec(ITurtleUpgrade.REGISTRY)
+        .xmap(TurtleUpgradeRecipe::new, _ -> null);
+    public static final StreamCodec<RegistryFriendlyByteBuf, TurtleUpgradeRecipe> STREAM_CODEC = RegistryHelper.retrieveRegistryStreamCodec(ITurtleUpgrade.REGISTRY)
+        .map(TurtleUpgradeRecipe::new, _ -> null);
+    public static final RecipeSerializer<TurtleUpgradeRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
 
-    @Override
-    public boolean canCraftInDimensions(int x, int y) {
-        return x >= 3 && y >= 1;
-    }
+    private final HolderLookup<ITurtleUpgrade> upgradeRegistry;
 
-    @Override
-    public ItemStack getResultItem(HolderLookup.Provider registryAccess) {
-        return new ItemStack(ModRegistry.Items.TURTLE_NORMAL.get());
+    public TurtleUpgradeRecipe(HolderLookup<ITurtleUpgrade> upgradeRegistry) {
+        this.upgradeRegistry = upgradeRegistry;
     }
 
     @Override
     public boolean matches(CraftingInput inventory, Level world) {
-        return !assemble(inventory, world.registryAccess()).isEmpty();
+        return !assemble(inventory).isEmpty();
     }
 
     @Override
-    public ItemStack assemble(CraftingInput inventory, HolderLookup.Provider registryAccess) {
+    public ItemStack assemble(CraftingInput inventory) {
         // Scan the grid for a row containing a turtle and 1 or 2 items
         var leftItem = ItemStack.EMPTY;
         var turtle = ItemStack.EMPTY;
@@ -115,10 +116,15 @@ public final class TurtleUpgradeRecipe extends CustomRecipe {
         var items = new ItemStack[]{ rightItem, leftItem };
         for (var i = 0; i < 2; i++) {
             if (!items[i].isEmpty()) {
+<<<<<<< HEAD
                 var itemUpgrade = TurtleUpgrades.instance().get(registryAccess, items[i]);
                 if (itemUpgrade == null || upgrades[i] != null) {
                     return ItemStack.EMPTY;
                 }
+=======
+                var itemUpgrade = TurtleUpgrades.instance().get(upgradeRegistry, items[i]);
+                if (itemUpgrade == null || upgrades[i] != null) return ItemStack.EMPTY;
+>>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 upgrades[i] = itemUpgrade;
             }
         }
@@ -130,7 +136,7 @@ public final class TurtleUpgradeRecipe extends CustomRecipe {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
-        return ModRegistry.RecipeSerializers.TURTLE_UPGRADE.get();
+    public RecipeSerializer<? extends TurtleUpgradeRecipe> getSerializer() {
+        return SERIALIZER;
     }
 }

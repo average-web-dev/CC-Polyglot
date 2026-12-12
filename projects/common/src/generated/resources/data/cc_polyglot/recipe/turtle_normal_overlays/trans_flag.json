@@ -5,20 +5,19 @@
     {
       "type": "cc_polyglot:copy_components",
       "exclude": ["cc_polyglot:overlay"],
-      "from": {"item": "cc_polyglot:turtle_normal"}
+      "from": "cc_polyglot:turtle_normal"
     }
   ],
   "group": "cc_polyglot:turtle_normal_overlay",
   "ingredients": [
-    {"tag": "c:dyes/light_blue"},
-    {"tag": "c:dyes/pink"},
-    {"tag": "c:dyes/white"},
-    {"item": "minecraft:stick"},
-    {"item": "cc_polyglot:turtle_normal"}
+    "#c:dyes/light_blue",
+    "#c:dyes/pink",
+    "#c:dyes/white",
+    "minecraft:stick",
+    "cc_polyglot:turtle_normal"
   ],
   "result": {
     "components": {"cc_polyglot:overlay": "cc_polyglot:trans_flag"},
-    "count": 1,
     "id": "cc_polyglot:turtle_normal"
   }
 }
