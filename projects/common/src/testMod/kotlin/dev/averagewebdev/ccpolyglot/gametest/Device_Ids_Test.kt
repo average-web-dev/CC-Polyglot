@@ -9,17 +9,19 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData
 import dev.averagewebdev.ccpolyglot.core.computer.ComputerSide
-import dev.averagewebdev.ccpolyglot.gametest.api.getBlockEntity
-import dev.averagewebdev.ccpolyglot.gametest.api.sequence
+import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
+import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
 import net.minecraft.core.BlockPos
-import net.minecraft.gametest.framework.GameTest
+import net.minecraft.core.component.DataComponentMap
 import net.minecraft.gametest.framework.GameTestHelper
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceKey
+import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.Blocks
@@ -48,7 +50,7 @@ class Device_Ids_Test {
     fun Ids_stay_with_the_block(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             for ((block, type) in listOf(ModRegistry.Blocks.SPEAKER.get() to "speaker", Blocks.CHEST to "inventory")) {
-                val pos = BlockPos(2, 2, 1)
+                val pos = BlockPos(2, 1, 1)
                 helper.setBlock(pos, block)
                 val id = helper.ids().blockId(helper.blockEntity(pos), type)
                 assertTrue(id.startsWith(type + "_"), "$id is a $type")
@@ -75,16 +77,16 @@ class Device_Ids_Test {
     fun Monitor_ids_follow_merge_and_split(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             fun monitorAt(x: Int) =
-                helper.getBlockEntity(BlockPos(x, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+                helper.getBlockEntity(BlockPos(x, 1, 2), MonitorBlockEntity::class.java)
 
             fun idOf(x: Int) = helper.ids().blockId(DeviceIds.holderOf(monitorAt(x))!!, "monitor")
 
             fun placeMonitor(x: Int) {
-                val pos = BlockPos(x, 2, 2)
+                val pos = BlockPos(x, 1, 2)
                 helper.setBlock(pos, ModRegistry.Blocks.MONITOR_ADVANCED.get())
                 ModRegistry.Blocks.MONITOR_ADVANCED.get().setPlacedBy(
                     helper.level, helper.absolutePos(pos), helper.getBlockState(pos),
-                    EntityType.COW.create(helper.level), ItemStack.EMPTY,
+                    EntityType.COW.create(helper.level, EntitySpawnReason.COMMAND), ItemStack.EMPTY,
                 )
             }
 
@@ -95,7 +97,7 @@ class Device_Ids_Test {
             assertNull(PlatformHelper.get().getDeviceIds(monitorAt(1)), "The other blocks have none")
 
             // Split: the part with the origin keeps the id.
-            helper.setBlock(BlockPos(2, 2, 2), Blocks.AIR)
+            helper.setBlock(BlockPos(2, 1, 2), Blocks.AIR)
             assertEquals(id, idOf(3), "The origin's part keeps the id")
             val other = idOf(1)
             assertNotEquals(id, other, "The other part gets a new id")
@@ -107,7 +109,7 @@ class Device_Ids_Test {
             for (x in 1..2) assertNull(PlatformHelper.get().getDeviceIds(monitorAt(x)), "Only the origin holds an id")
 
             // Remove the origin: the remaining monitor takes the id over.
-            helper.setBlock(BlockPos(3, 2, 2), Blocks.AIR)
+            helper.setBlock(BlockPos(3, 1, 2), Blocks.AIR)
             assertEquals(2, monitorAt(1).width, "The rest is one monitor")
             assertEquals(id, idOf(1), "The rest keeps the id")
         }
@@ -120,18 +122,18 @@ class Device_Ids_Test {
     @GameTest(template = "monitor_test.creates_terminal")
     fun Upgrade_ids_stay_with_the_turtle(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val pos = BlockPos(2, 2, 0)
+            val pos = BlockPos(2, 1, 0)
             helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
-            val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
-            val speaker = helper.level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-                .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "speaker")).orElseThrow()
+            val turtle = helper.getBlockEntity(pos, TurtleBlockEntity::class.java)
+            val speaker = helper.level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY)
+                .getOrThrow(ResourceKey.create(ITurtleUpgrade.REGISTRY, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "speaker")))
             turtle.access.setUpgrade(TurtleSide.LEFT, UpgradeData.ofDefault(speaker))
 
             val computer = turtle.createServerComputer()
             val id = computer.deviceId(ComputerSide.LEFT, computer.getPeripheral(ComputerSide.LEFT)!!)
             assertTrue(id.startsWith("speaker_"), "$id is a speaker")
             assertEquals(id, upgradeId(turtle), "The id is in the upgrade data")
-            val uuid = turtle.access.getUpgradeData(TurtleSide.LEFT).get(ModRegistry.DataComponents.DEVICE_ID.get())!!.get().uuid
+            val uuid = turtle.access.getUpgradeData(TurtleSide.LEFT).get(DataComponentMap.EMPTY, ModRegistry.DataComponents.DEVICE_ID.get())!!.uuid
             assertEquals(uuid, computer.deviceUuid(id), "and its UUID, which the computer reports")
 
             // Break the turtle and place its item again.
@@ -139,7 +141,7 @@ class Device_Ids_Test {
             item.applyComponents(turtle.collectComponents())
             helper.setBlock(pos, Blocks.AIR)
             helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
-            val placed = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get())
+            val placed = helper.getBlockEntity(pos, TurtleBlockEntity::class.java)
             placed.applyComponentsFromItemStack(item)
 
             assertEquals(id, upgradeId(placed), "The item carried the id")
@@ -156,5 +158,5 @@ class Device_Ids_Test {
     }
 
     private fun upgradeId(turtle: TurtleBlockEntity): String? =
-        turtle.access.getUpgradeData(TurtleSide.LEFT).get(ModRegistry.DataComponents.DEVICE_ID.get())?.orElse(null)?.id
+        turtle.access.getUpgradeData(TurtleSide.LEFT).get(DataComponentMap.EMPTY, ModRegistry.DataComponents.DEVICE_ID.get())?.id
 }

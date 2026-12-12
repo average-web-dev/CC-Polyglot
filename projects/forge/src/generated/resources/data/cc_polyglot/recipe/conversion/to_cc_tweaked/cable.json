@@ -4,6 +4,6 @@
   "category": "misc",
   "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
   "group": "cc_polyglot:conversion",
-  "ingredients": [{"item": "cc_polyglot:cable"}],
+  "ingredients": ["cc_polyglot:cable"],
   "result": {"count": 1, "id": "computercraft:cable"}
 }

@@ -22,7 +22,9 @@ public final class TurtleOwnerFix extends AbstractUUIDFix {
 
     @Override
     protected TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped("BlockEntityUUIDFix", getInputSchema().getType(typeReference), typed -> {
+        // DFU compares rewrite functions by name: CC: Tweaked's owner fix of its own turtles is also a
+        // "BlockEntityUUIDFix", which would stand in for ours when both mods are installed.
+        return this.fixTypeEverywhereTyped("CC: Polyglot turtle owner fix", getInputSchema().getType(typeReference), typed -> {
             typed = updateNamedChoice(typed, "cc_polyglot:turtle_normal", TurtleOwnerFix::updateTurtle);
             return updateNamedChoice(typed, "cc_polyglot:turtle_advanced", TurtleOwnerFix::updateTurtle);
         });

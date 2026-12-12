@@ -4,6 +4,6 @@
   "category": "misc",
   "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
   "group": "cc_polyglot:conversion",
-  "ingredients": [{"item": "cc_polyglot:wireless_modem_normal"}],
+  "ingredients": ["cc_polyglot:wireless_modem_normal"],
   "result": {"count": 1, "id": "computercraft:wireless_modem_normal"}
 }

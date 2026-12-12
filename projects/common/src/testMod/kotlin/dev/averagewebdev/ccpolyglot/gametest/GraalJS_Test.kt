@@ -6,16 +6,14 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.core.machine.LanguageProviders
-import dev.averagewebdev.ccpolyglot.gametest.api.TestTags
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.computer.blocks.ComputerBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer
 import net.minecraft.core.BlockPos
-import net.minecraft.gametest.framework.GameTestGenerator
 import net.minecraft.gametest.framework.GameTestHelper
-import net.minecraft.gametest.framework.TestFunction
 import net.minecraft.world.level.storage.LevelResource
 import java.nio.file.Files
 
@@ -24,22 +22,13 @@ import java.nio.file.Files
  * command is a process with a context of its own (Phase 18.5).
  */
 class GraalJS_Test {
-    @GameTestGenerator
-    fun Boots(): List<TestFunction> {
-        if (!TestTags.isEnabled(TestTags.COMMON)) return listOf()
-        return listOf(
-            TestFunction("graaljs_test.boots", "graaljs_test.boots", "default", Timeouts.DEFAULT * 6, 0, true) { boots(it) },
-            TestFunction("graaljs_test.interrupt", "graaljs_test.interrupt", "default", Timeouts.DEFAULT * 6, 0, true) { interrupt(it) },
-            TestFunction("graaljs_test.languages", "graaljs_test.languages", "default", Timeouts.DEFAULT, 0, true) { languages(it) },
-            TestFunction("graaljs_test.lua", "graaljs_test.lua", "default", Timeouts.DEFAULT * 6, 0, true) { lua(it) },
-        )
-    }
-
+    // Each test is a batch of its own, as on 1.21.1 (TestFunction's batch name): their computers boot the whole OS.
     /**
      * The mod loader finds the built-in languages, JavaScript and Lua (Phase 20), through `ServiceLoader` (19.1): on
      * Forge, core's services file is in the jar.
      */
-    private fun languages(helper: GameTestHelper) {
+    @GameTest(template = "default", timeoutTicks = Timeouts.DEFAULT, batch = "graaljs_test.languages")
+    fun Languages(helper: GameTestHelper) {
         val ids = LanguageProviders.installed().map { it.id() }
         if (ids != listOf("js", "lua")) helper.fail("Expected the languages [js, lua], got $ids")
         helper.succeed()
@@ -47,9 +36,9 @@ class GraalJS_Test {
 
     /** Place a computer with `program` as its `/<file>` and turn it on. */
     private fun start(helper: GameTestHelper, program: String, file: String = "program.js"): ServerComputer {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
         helper.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
-        val computer = (helper.getBlockEntity<ComputerBlockEntity>(pos)).createServerComputer()
+        val computer = helper.getBlockEntity(pos, ComputerBlockEntity::class.java).createServerComputer()
         val dir = helper.level.server.getWorldPath(LevelResource(CCPolyglotAPI.MOD_ID)).resolve("computer/${computer.id}")
         Files.createDirectories(dir)
         Files.writeString(dir.resolve(file), program)
@@ -70,7 +59,8 @@ class GraalJS_Test {
         if (!screen.contains(text)) fail("Expected '$text' on the screen:\n$screen")
     }
 
-    private fun boots(helper: GameTestHelper) = helper.sequence {
+    @GameTest(template = "default", timeoutTicks = Timeouts.DEFAULT * 6, batch = "graaljs_test.boots")
+    fun Boots(helper: GameTestHelper) = helper.sequence {
         lateinit var computer: ServerComputer
         thenExecute {
             computer = start(
@@ -108,7 +98,8 @@ class GraalJS_Test {
      * A Lua program (Phase 20) runs from bash: Cobalt from the mod jar, in its own class loader (`IsolatedLoader`).
      * A CC program runs in CraftOS (`craftos -s`): CC's ROM from `/rom/craftos`, a native module through its `require`.
      */
-    private fun lua(helper: GameTestHelper) = helper.sequence {
+    @GameTest(template = "default", timeoutTicks = Timeouts.DEFAULT * 6, batch = "graaljs_test.lua")
+    fun Lua(helper: GameTestHelper) = helper.sequence {
         lateinit var computer: ServerComputer
         thenExecute {
             computer = start(
@@ -141,7 +132,8 @@ class GraalJS_Test {
     }
 
     /** The terminate button (Ctrl+C) interrupts a program: SIGINT, exit code 130. */
-    private fun interrupt(helper: GameTestHelper) = helper.sequence {
+    @GameTest(template = "default", timeoutTicks = Timeouts.DEFAULT * 6, batch = "graaljs_test.interrupt")
+    fun Interrupt(helper: GameTestHelper) = helper.sequence {
         lateinit var computer: ServerComputer
         thenExecute { computer = start(helper, "console.log('running'); setInterval(() => {}, 1000);") }
         thenWaitUntil { helper.waitForText(computer, "/ $") }

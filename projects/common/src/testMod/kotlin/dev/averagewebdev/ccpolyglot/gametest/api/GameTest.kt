@@ -41,7 +41,20 @@ annotation class GameTest(
      * The tag associated with this test, denoting when it should run.
      */
     val tag: String = TestTags.COMMON,
+
+    /**
+     * The batch of this test. Tests of one batch run together, apart from the other tests: give a test that changes a
+     * global config option a batch of its own. [BeforeBatch] methods of a batch run before its tests.
+     */
+    val batch: String = "",
 )
+
+/**
+ * A method `fun name(level: ServerLevel)` run before the tests of [batch] (as the test environment's setup).
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class BeforeBatch(val batch: String)
 
 /**
  * A function that generates

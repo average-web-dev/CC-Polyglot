@@ -11,7 +11,6 @@ import dev.averagewebdev.ccpolyglot.api.component.ComputerComponents;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
 import dev.averagewebdev.ccpolyglot.api.peripheral.IPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.WorkMonitor;
-import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleAccess;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.core.computer.Computer;
@@ -32,6 +31,8 @@ import dev.averagewebdev.ccpolyglot.shared.network.NetworkMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.client.ClientNetworkContext;
 import dev.averagewebdev.ccpolyglot.shared.network.client.ComputerTerminalClientMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketComputerInternal;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -337,8 +338,12 @@ public class ServerComputer implements ComputerEnvironment {
                 return ids.upgradeId(turtle.getUpgradeData(turtleSide), peripheral, data -> turtle.setUpgradeData(turtleSide, data));
             }
         }
-        if (components.get(ComputerComponents.POCKET) instanceof IPocketAccess pocket && side == ComputerSide.BACK) {
-            return ids.upgradeId(pocket.getUpgradeData(), peripheral, pocket::setUpgradeData);
+        if (components.get(ComputerComponents.POCKET) instanceof PocketComputerInternal pocket) {
+            var pocketSide = side == ComputerSide.BACK ? PocketSide.BACK : side == ComputerSide.BOTTOM ? PocketSide.BOTTOM : null;
+            if (pocketSide != null) {
+                var access = pocket.getAccess(pocketSide);
+                return ids.upgradeId(access.getUpgradeData(), peripheral, access::setUpgradeData);
+            }
         }
 
         // A device whose target is this computer's own block is part of the computer, not a block of its own.

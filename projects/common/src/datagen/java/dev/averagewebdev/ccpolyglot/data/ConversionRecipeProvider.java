@@ -62,10 +62,9 @@ final class ConversionRecipeProvider implements DataProvider {
         json.addProperty("category", "misc");
         json.addProperty("group", CCPolyglotAPI.MOD_ID + ":conversion");
 
-        var ingredient = new JsonObject();
-        ingredient.addProperty("item", from.toString());
+        // An ingredient is the item's id (since 1.21.2), no longer an object.
         var ingredients = new JsonArray();
-        ingredients.add(ingredient);
+        ingredients.add(from.toString());
         json.add("ingredients", ingredients);
 
         var result = new JsonObject();

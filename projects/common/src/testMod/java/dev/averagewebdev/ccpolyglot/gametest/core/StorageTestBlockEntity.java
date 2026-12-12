@@ -5,15 +5,14 @@
 package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import org.jspecify.annotations.Nullable;
 
@@ -47,20 +46,19 @@ public final class StorageTestBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        var id = ResourceLocation.tryParse(tag.getString("Fluid"));
-        fluid = id == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.get(id);
-        fluidAmount = fluid == Fluids.EMPTY ? 0 : tag.getLong("Amount");
-        energy = tag.getLong("Energy");
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        fluid = input.read("Fluid", BuiltInRegistries.FLUID.byNameCodec()).orElse(Fluids.EMPTY);
+        fluidAmount = fluid == Fluids.EMPTY ? 0 : input.getLongOr("Amount", 0);
+        energy = input.getLongOr("Energy", 0);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putString("Fluid", BuiltInRegistries.FLUID.getKey(fluid).toString());
-        tag.putLong("Amount", fluidAmount);
-        tag.putLong("Energy", energy);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.store("Fluid", BuiltInRegistries.FLUID.byNameCodec(), fluid);
+        output.putLong("Amount", fluidAmount);
+        output.putLong("Energy", energy);
     }
 
     /**

@@ -4,6 +4,6 @@
   "category": "misc",
   "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
   "group": "cc_polyglot:conversion",
-  "ingredients": [{"item": "computercraft:monitor_normal"}],
+  "ingredients": ["computercraft:monitor_normal"],
   "result": {"count": 1, "id": "cc_polyglot:monitor_normal"}
 }

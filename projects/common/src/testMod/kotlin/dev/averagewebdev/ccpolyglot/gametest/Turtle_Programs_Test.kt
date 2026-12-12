@@ -6,10 +6,10 @@ package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
-import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.Container
 import net.minecraft.world.item.ItemStack
@@ -26,7 +26,7 @@ class Turtle_Programs_Test {
     private val turtle = ModRegistry.Blocks.TURTLE_NORMAL.get()
 
     /** A structure position as the test world's. */
-    private fun at(x: Int, y: Int, z: Int) = BlockPos(x, y + 1, z)
+    private fun at(x: Int, y: Int, z: Int) = BlockPos(x, y, z)
 
     @GameTest(timeoutTicks = LONG)
     fun Go_and_turn(helper: GameTestHelper) = helper.sequence {
@@ -132,11 +132,11 @@ class Turtle_Programs_Test {
         thenComputerOk()
         thenExecute {
             helper.assertContainerExactly(at(4, 5, 0), listOf(ItemStack(Items.COBBLESTONE, 27)))
-            val access = helper.getBlockEntity(at(4, 5, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            val access = helper.getBlockEntity(at(4, 5, 1), TurtleBlockEntity::class.java).access
             val box = access.getUpgradeHandle(TurtleSide.RIGHT)?.item
             assertEquals(Items.WHITE_SHULKER_BOX, box?.item, "The box is equipped")
             val contents = box?.get(DataComponents.CONTAINER)
-            assertEquals(0, contents?.nonEmptyItems()?.count() ?: 0, "The box is empty")
+            assertEquals(0, contents?.nonEmptyItemCopyStream()?.count()?.toInt() ?: 0, "The box is empty")
         }
     }
 
@@ -168,7 +168,7 @@ class Turtle_Programs_Test {
     fun Equip_unequip(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val access = helper.getBlockEntity(at(2, 1, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            val access = helper.getBlockEntity(at(2, 1, 2), TurtleBlockEntity::class.java).access
             assertEquals(null, access.getUpgrade(TurtleSide.LEFT), "No upgrade on the left")
             assertEquals(null, access.getUpgrade(TurtleSide.RIGHT), "No upgrade on the right")
             val inventory = helper.getContainerAt(at(2, 1, 2))

@@ -180,6 +180,68 @@ public final class ForgeItemContainer implements ItemContainer {
         }
     }
 
+    /**
+     * The handler of an item that holds items, refusing items which may not go into another item (shulker boxes), as
+     * NeoForge's handler of a shulker box item did up to 1.21.1 and vanilla does ({@code canFitInsideContainerItems}).
+     * The transfer API's {@code ItemAccessItemHandler} takes any item.
+     */
+    private static final class HeldItemsHandler implements ResourceHandler<ItemResource> {
+        private final ResourceHandler<ItemResource> handler;
+
+        HeldItemsHandler(ResourceHandler<ItemResource> handler) {
+            this.handler = handler;
+        }
+
+        private static boolean fits(ItemResource resource) {
+            return resource.getItem().canFitInsideContainerItems();
+        }
+
+        @Override
+        public int size() {
+            return handler.size();
+        }
+
+        @Override
+        public ItemResource getResource(int index) {
+            return handler.getResource(index);
+        }
+
+        @Override
+        public long getAmountAsLong(int index) {
+            return handler.getAmountAsLong(index);
+        }
+
+        @Override
+        public long getCapacityAsLong(int index, ItemResource resource) {
+            return handler.getCapacityAsLong(index, resource);
+        }
+
+        @Override
+        public boolean isValid(int index, ItemResource resource) {
+            return fits(resource) && handler.isValid(index, resource);
+        }
+
+        @Override
+        public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            return fits(resource) ? handler.insert(index, resource, amount, transaction) : 0;
+        }
+
+        @Override
+        public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            return handler.extract(index, resource, amount, transaction);
+        }
+    }
+
+    /**
+     * The container of an item that holds items.
+     *
+     * @param handler The item's handler.
+     * @return The container.
+     */
+    static ItemContainer heldBy(ResourceHandler<ItemResource> handler) {
+        return new ForgeItemContainer(new HeldItemsHandler(handler));
+    }
+
     static ItemContainer rotated(ResourceHandler<ItemResource> handler, int offset) {
         return new ForgeItemContainer(new RotatedHandler(handler, offset));
     }

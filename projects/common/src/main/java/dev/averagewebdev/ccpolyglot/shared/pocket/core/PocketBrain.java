@@ -189,6 +189,11 @@ public final class PocketBrain implements PocketComputerInternal {
     }
 
     @Override
+    public IPocketAccess getAccess(PocketSide side) {
+        return getUpgradeAccess(side);
+    }
+
+    @Override
     public @Nullable UpgradeData<IPocketUpgrade> getUpgrade(PocketSide side) {
         return getUpgradeAccess(side).getUpgrade();
     }

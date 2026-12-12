@@ -8,6 +8,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.mixin.gametest.ArmorStandAccessor;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
+import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerFamily;
 import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -98,6 +99,8 @@ class CCTestCommand {
     public static void importFiles(MinecraftServer server) {
         try {
             Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, 0));
+            // Command computers keep their files apart, in a folder of their own (devices_test.exec).
+            Copier.replicate(getSourceComputerPath(), server.getWorldPath(LOCATION).resolve(ComputerFamily.COMMAND.getSaveFolder()).resolve("0"));
             // The network tests use computers 2 to 12 (0 and 1 are the ordinary test computers).
             for (var id = 2; id <= LAST_NETWORK_COMPUTER; id++) {
                 Copier.replicate(getSourceComputerPath(), getWorldComputerPath(server, id));

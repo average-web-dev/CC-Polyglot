@@ -25,8 +25,8 @@ test.eq(1, bad.status, 'a failing command exits with 1');
 test.assert(bad.err.startsWith('Unknown or incomplete command'), 'the command\'s error is on stderr: ' + bad.err);
 
 // exec: messages on stdout, a failure throws with the output attached.
-let query = commands.exec('time query daytime');
-test.assert(/^The time is \d+\n$/.test(query.stdout), 'stdout: ' + query.stdout);
+let query = commands.exec('time query gametime');
+test.assert(/^The game time is \d+ tick\(s\)\n$/.test(query.stdout), 'stdout: ' + query.stdout);
 test.eq('', query.stderr);
 test.eq(1, query.affected);
 
@@ -47,8 +47,8 @@ test.assert(error.message.startsWith('Command failed: nosuchcommand: Unknown'), 
 test.eq(1, error.status);
 test.eq(0, error.affected);
 
-let promised = await commandsPromises.exec('time query daytime');
-test.assert(promised.stdout.startsWith('The time is'), 'promises: ' + promised.stdout);
+let promised = await commandsPromises.exec('time query gametime');
+test.assert(promised.stdout.startsWith('The game time is'), 'promises: ' + promised.stdout);
 let rejected = await commandsPromises.exec('nosuchcommand').then(() => undefined, (e: CommandError) => e);
 test.eq('ERR_COMMAND_FAILED', rejected?.code);
 
@@ -70,9 +70,9 @@ function spawned(command: string): Promise<{ events: string[]; out: string; err:
         });
     });
 }
-let good = await spawned('time query daytime');
+let good = await spawned('time query gametime');
 test.eq('stdout end,stderr end,exit 0,close 0', good.events.join());
-test.assert(good.out.startsWith('The time is'), 'spawn stdout: ' + good.out);
+test.assert(good.out.startsWith('The game time is'), 'spawn stdout: ' + good.out);
 test.eq(0, good.child.exitCode);
 test.eq(1, good.child.affected);
 let failed = await spawned('nosuchcommand');

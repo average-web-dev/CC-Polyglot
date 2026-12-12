@@ -201,7 +201,7 @@ loom {
         fun RunConfigSettings.configureForGameTest() {
             sourceSet = sourceSets.testMod.name
 
-            val testSources = project(":common").file("src/testMod/resources/data/cctest").absolutePath
+            val testSources = project(":common").file("src/testMod/resources").absolutePath
             systemProperties.put("cctest.sources", testSources)
             // The test computers' programs, compiled from TypeScript (see :common:transpileTestModTypeScript).
             systemProperties.put(

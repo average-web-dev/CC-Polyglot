@@ -4,6 +4,6 @@
   "category": "misc",
   "fabric:load_conditions": [{"condition": "fabric:all_mods_loaded", "values": ["computercraft"]}],
   "group": "cc_polyglot:conversion",
-  "ingredients": [{"item": "cc_polyglot:printer"}],
+  "ingredients": ["cc_polyglot:printer"],
   "result": {"count": 1, "id": "computercraft:printer"}
 }

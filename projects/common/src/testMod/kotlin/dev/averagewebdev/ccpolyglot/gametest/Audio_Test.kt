@@ -5,10 +5,9 @@
 package dev.averagewebdev.ccpolyglot.gametest
 
 import dev.averagewebdev.ccpolyglot.gametest.api.*
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry
+import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.peripheral.speaker.SpeakerPeripheral
 import net.minecraft.core.BlockPos
-import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 import org.junit.jupiter.api.Assertions.assertFalse
 
@@ -25,7 +24,7 @@ class Audio_Test {
         thenIdle(40)
         thenExecute {
             for (x in listOf(1, 3)) {
-                val speaker = helper.getBlockEntity(BlockPos(x, 2, 2), ModRegistry.BlockEntities.SPEAKER.get())
+                val speaker = helper.getBlockEntity(BlockPos(x, 1, 2), SpeakerBlockEntity::class.java)
                 assertFalse((speaker.peripheral() as SpeakerPeripheral).madeSound(), "The speaker at x=$x is silent")
             }
         }

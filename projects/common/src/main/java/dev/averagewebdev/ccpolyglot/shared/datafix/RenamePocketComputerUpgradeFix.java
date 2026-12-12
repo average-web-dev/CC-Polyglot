@@ -9,6 +9,7 @@ import com.mojang.datafixers.DataFixUtils;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
+import com.mojang.serialization.Dynamic;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import net.minecraft.util.datafix.fixes.DataComponentRemainderFix;
 import net.minecraft.util.datafix.fixes.FoodToConsumableFix;
@@ -44,11 +45,17 @@ public final class RenamePocketComputerUpgradeFix extends DataFix {
      */
     @Override
     protected TypeRewriteRule makeRule() {
-        return writeFixAndRead(
-            "Pocket upgrade rename",
-            getInputSchema().getType(References.DATA_COMPONENTS),
-            getOutputSchema().getType(References.DATA_COMPONENTS),
-            dynamic -> dynamic.renameField("cc_polyglot:pocket_upgrade", "cc_polyglot:back_pocket_upgrade")
+        var input = getInputSchema().getType(References.DATA_COMPONENTS);
+        var output = getOutputSchema().getType(References.DATA_COMPONENTS);
+        Function<Dynamic<?>, Dynamic<?>> rename = dynamic -> dynamic.renameField("cc_polyglot:pocket_upgrade", "cc_polyglot:back_pocket_upgrade");
+
+        // CC: Tweaked renames its own pocket upgrade at the same version, also changing the components' type. A fix
+        // only applies to its input type, so whichever of the two runs second (the mixins' order varies) finds the
+        // components already of the output type: rename there too (our old component is still in the remainder).
+        // DFU compares rewrite functions by name, so the names are our own.
+        return TypeRewriteRule.seq(
+            writeFixAndRead("CC: Polyglot pocket upgrade rename", input, output, rename),
+            writeFixAndRead("CC: Polyglot pocket upgrade rename (after another fix)", output, output, rename)
         );
     }
 }

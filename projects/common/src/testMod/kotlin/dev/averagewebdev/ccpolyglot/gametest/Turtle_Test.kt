@@ -838,7 +838,7 @@ class Turtle_Test {
         thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
             helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, TOOL_FRONT)
-            helper.assertContainerEmpty(TOOL_TURTLE)
+            helper.assertContainerLikeEmpty(TOOL_TURTLE)
         }
     }
 
@@ -1748,7 +1748,7 @@ class Turtle_Test {
         }
         thenExecute {
             helper.assertBlockPresent(Blocks.AIR, TOOL_FRONT)
-            helper.assertContainerEmpty(TOOL_TURTLE)
+            helper.assertContainerLikeEmpty(TOOL_TURTLE)
         }
     }
 

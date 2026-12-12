@@ -20,10 +20,10 @@ class Pocket_Programs_Test {
      * `equip` puts the speaker on the pocket computer, `unequip` gives it back. The program is
      * `ts/computer/tests/pocket_programs_test.equip_unequip.ts`; it is a client test as it needs a player.
      */
-    @ClientGameTest(template = Structures.DEFAULT, timeoutTicks = LONG)
+    @GameTest(template = Structures.DEFAULT, timeoutTicks = LONG, tag = TestTags.CLIENT)
     fun Equip_unequip(context: GameTestHelper) = context.sequence {
         thenExecute {
-            context.positionAt(BlockPos(2, 2, 2))
+            context.positionAt(BlockPos(2, 1, 2))
             val player = context.level.randomPlayer!!
             player.inventory.clearContent()
 
@@ -31,7 +31,7 @@ class Pocket_Programs_Test {
             pocket.set(DataComponents.CUSTOM_NAME, Component.literal("pocket_programs_test.equip_unequip"))
             pocket.set(ModRegistry.DataComponents.ON.get(), true)
             // Computer 0 holds the test programs (not 1, the Kotlin-driven one), so that the JS test program runs.
-            pocket.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId(0))
+            pocket.set(ModRegistry.DataComponents.COMPUTER_ID.get(), NonNegativeId.Computer(0))
             player.inventory.setItem(0, pocket)
             player.inventory.setItem(1, ItemStack(ModRegistry.Items.SPEAKER.get()))
         }

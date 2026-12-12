@@ -54,6 +54,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -166,7 +167,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     public @Nullable ItemContainer getContainer(ItemReference item) {
         var access = itemAccess(item);
         var handler = access == null ? null : access.getCapability(Capabilities.Item.ITEM);
-        return handler == null ? null : new ForgeItemContainer(handler);
+        return handler == null ? null : ForgeItemContainer.heldBy(handler);
     }
 
     @Override
@@ -260,7 +261,8 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     @Override
     public int getBurnTime(MinecraftServer server, ItemStack stack) {
-        return stack.getBurnTime(null, server.fuelValues());
+        // Ask as a smelting furnace does: some fuels only burn there (#99).
+        return stack.getBurnTime(RecipeType.SMELTING, server.fuelValues());
     }
 
     @Override

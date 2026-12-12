@@ -44,7 +44,7 @@ test.eq(false, turtle.isTool(4), 'an empty slot');
 // getItemDetail without `true` has all but the components and the tooltip; with it, the tooltip as with F3 + H.
 let pickaxe = turtle.getItemDetail(2)!;
 test.eq('Diamond Pickaxe', pickaxe.displayName);
-test.assert(pickaxe.attributes?.some((a) => a.attribute === 'minecraft:generic.attack_damage') === true, 'attributes');
+test.assert(pickaxe.attributes?.some((a) => a.attribute === 'minecraft:attack_damage') === true, 'attributes');
 test.assert(pickaxe.componentCount > 0, 'componentCount');
 test.eq(undefined, pickaxe.tooltip, 'no tooltip without detailed');
 let tooltip = turtle.getItemDetail(2, true)?.tooltip ?? [];

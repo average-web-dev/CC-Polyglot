@@ -5,6 +5,8 @@
 package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -47,10 +50,19 @@ public class EnergyDrillItem extends Item {
     };
 
     public EnergyDrillItem(Properties properties) {
-        super(properties.stacksTo(1).component(DataComponents.TOOL, new Tool(List.of(
-            Tool.Rule.deniesDrops(BlockTags.INCORRECT_FOR_DIAMOND_TOOL),
-            Tool.Rule.minesAndDrops(BlockTags.MINEABLE_WITH_PICKAXE, 8.0f)
-        ), 1.0f, 0)));
+        super(properties.stacksTo(1).component(DataComponents.TOOL, tool()));
+    }
+
+    /**
+     * Tags bound later, as vanilla's tools do ({@code ToolMaterial.applyToolProperties}): only while items are
+     * registered, as the lookup needs a registry that is not frozen.
+     */
+    private static Tool tool() {
+        HolderGetter<Block> blocks = BuiltInRegistries.acquireBootstrapRegistrationLookup(BuiltInRegistries.BLOCK);
+        return new Tool(List.of(
+            Tool.Rule.deniesDrops(blocks.getOrThrow(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)),
+            Tool.Rule.minesAndDrops(blocks.getOrThrow(BlockTags.MINEABLE_WITH_PICKAXE), 8.0f)
+        ), 1.0f, 0, true);
     }
 
     private static boolean isCharged(ItemStack stack) {
@@ -69,7 +81,7 @@ public class EnergyDrillItem extends Item {
 
     @Override
     public boolean mineBlock(ItemStack stack, Level level, BlockState state, BlockPos pos, LivingEntity miner) {
-        if (!level.isClientSide && state.getDestroySpeed(level, pos) != 0 && isCharged(stack)) {
+        if (!level.isClientSide() && state.getDestroySpeed(level, pos) != 0 && isCharged(stack)) {
             energy.set(stack, energy.get(stack) - ENERGY_PER_BLOCK);
         }
         return true;

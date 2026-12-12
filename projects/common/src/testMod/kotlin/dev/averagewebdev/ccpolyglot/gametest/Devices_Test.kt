@@ -7,7 +7,6 @@ package dev.averagewebdev.ccpolyglot.gametest
 import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import net.minecraft.core.BlockPos
-import net.minecraft.gametest.framework.GameTest
 import net.minecraft.gametest.framework.GameTestHelper
 
 /**
@@ -19,7 +18,7 @@ class Devices_Test {
     @GameTest(timeoutTicks = LONG)
     fun Eject_umount(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
-        thenWaitUntil { helper.assertItemEntityPresent(ModRegistry.Items.DISK.get(), BlockPos(2, 2, 1), 1.0) }
+        thenWaitUntil { helper.assertItemEntityPresent(ModRegistry.Items.DISK.get(), BlockPos(2, 1, 1), 1.0) }
     }
 
     /** `commands` and `exec` on a command computer. */

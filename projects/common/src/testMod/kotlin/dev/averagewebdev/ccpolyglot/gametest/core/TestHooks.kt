@@ -150,7 +150,11 @@ object TestHooks {
     private val defaultEnvironment: Holder<TestEnvironmentDefinition<*>> =
         Holder.direct(TestEnvironmentDefinition.AllOf())
 
+    /** One holder per batch: tests are batched by their environment's holder. */
     private val batchEnvironments = mutableMapOf<String, Holder<TestEnvironmentDefinition<*>>>()
+
+    private fun batchEnvironment(batch: String): Holder<TestEnvironmentDefinition<*>> =
+        batchEnvironments.getOrPut(batch) { Holder.direct(BatchTestEnvironment()) }
 
     /**
      * Gather a list of all game tests.
@@ -163,6 +167,14 @@ object TestHooks {
             throw IllegalStateException("cctest.with-cc-tweaked is set, but CC: Tweaked (computercraft) is not loaded")
         }
         val classes = if (withCCTweaked) testClasses + Coexistence_Test::class.java else testClasses
+        batchEnvironments.clear()
+        for (testClass in classes) {
+            for (method in testClass.declaredMethods) {
+                val before = method.getAnnotation(BeforeBatch::class.java) ?: continue
+                (batchEnvironment(before.batch).value() as BatchTestEnvironment).setups.add { level -> safeInvoke(method, level) }
+            }
+        }
+
         val tests = mutableListOf<TestInstance>()
         for (testClass in classes) {
             for (method in testClass.declaredMethods) {
@@ -181,10 +193,9 @@ object TestHooks {
 
             // Tests within a batch run concurrently, and a batch is made of the tests sharing an environment: a test
             // with a batch of its own (one which changes a global config option) gets an environment of its own.
-            // TODO(26.1): needs GameTest.batch (api/GameTest.kt), the 1.21.1 annotation's batch.
             val environment: Holder<TestEnvironmentDefinition<*>> = when {
                 testInfo.tag != TestTags.COMMON -> Holder.direct(ClientTestEnvironment())
-                testInfo.batch.isNotEmpty() -> batchEnvironments.getOrPut(testInfo.batch) { Holder.direct(BatchTestEnvironment()) }
+                testInfo.batch.isNotEmpty() -> batchEnvironment(testInfo.batch)
                 else -> defaultEnvironment
             }
 
@@ -279,11 +290,13 @@ private object ComputerThreadReflection {
 }
 
 /**
- * An environment which does nothing, but puts the tests using it into a batch of their own (environments are compared
- * by identity).
+ * An environment which runs the batch's [BeforeBatch] methods and puts the tests using it into a batch of their own
+ * (environments are compared by identity).
  */
 class BatchTestEnvironment : TestEnvironmentDefinition<Unit> {
-    override fun setup(level: ServerLevel) {}
+    val setups = mutableListOf<(ServerLevel) -> Unit>()
+
+    override fun setup(level: ServerLevel) = setups.forEach { it(level) }
 
     override fun teardown(level: ServerLevel, saveData: Unit) {}
 
