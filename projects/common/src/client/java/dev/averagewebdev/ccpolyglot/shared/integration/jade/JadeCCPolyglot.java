@@ -25,7 +25,7 @@ import snownee.jade.api.WailaPlugin;
 public final class JadeCCPolyglot implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
-        registration.registerBlockDataProvider(DiskDriveProvider.INSTANCE, DiskDriveBlockEntity.class);
+        registration.registerBlockDataProvider(DiskDriveDataProvider.INSTANCE, DiskDriveBlockEntity.class);
     }
 
     @Override

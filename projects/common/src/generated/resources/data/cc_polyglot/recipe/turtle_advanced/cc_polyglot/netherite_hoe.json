@@ -2,16 +2,10 @@
   "type": "cc_polyglot:impostor_shaped",
   "category": "redstone",
   "group": "cc_polyglot:turtle_advanced",
-  "key": {"#": {"item": "minecraft:netherite_hoe"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
+  "key": {"#": "minecraft:netherite_hoe", "T": "cc_polyglot:turtle_advanced"},
   "pattern": ["#T"],
   "result": {
-    "components": {
-      "cc_polyglot:right_turtle_upgrade": {
-        "id": "cc_polyglot:netherite_hoe",
-        "item": {"count": 1, "id": "minecraft:netherite_hoe"}
-      }
-    },
-    "count": 1,
+    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "cc_polyglot:netherite_hoe"}},
     "id": "cc_polyglot:turtle_advanced"
   }
 }

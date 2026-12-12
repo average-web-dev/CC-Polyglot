@@ -15,6 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Unmodifiable;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
+
 /**
  * An upgrade (i.e. a {@link ITurtleUpgrade}) and its current upgrade data.
  *
@@ -90,8 +92,9 @@ public final class UpgradeData<T extends UpgradeBase> implements DataComponentGe
      * @return The default upgrade data.
      */
     public static <T extends UpgradeBase> UpgradeData<T> ofDefault(Holder.Reference<T> holder) {
+        // No stack yet: it is made from the data when first asked for, as item components may not be bound yet (datagen).
         var upgrade = holder.value();
-        return of(holder, upgrade.getCraftingItem().create(), upgrade.getUpgradeData(upgrade.getCraftingItem()));
+        return of(holder, upgrade.getUpgradeData(upgrade.getCraftingItem()));
     }
 
     /**
@@ -130,6 +133,16 @@ public final class UpgradeData<T extends UpgradeBase> implements DataComponentGe
      */
     public ItemStack getUpgradeItem() {
         return getStack().copy();
+    }
+
+    /**
+     * The item this upgrade data was made with ({@link #of(Holder.Reference, ItemStack, DataComponentPatch)}), if
+     * any: not one {@linkplain #getUpgradeItem() made from the data}.
+     *
+     * @return A copy of the stored item, or empty.
+     */
+    public Optional<ItemStack> storedItem() {
+        return Optional.ofNullable(stack).map(ItemStack::copy);
     }
 
     private ItemStack getStack() {

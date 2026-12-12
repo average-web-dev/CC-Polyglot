@@ -1,11 +1,7 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
-  "key": {
-    "B": {"item": "minecraft:bucket"},
-    "C": {"item": "minecraft:copper_ingot"},
-    "G": {"item": "minecraft:glass"}
-  },
+  "key": {"B": "minecraft:bucket", "C": "minecraft:copper_ingot", "G": "minecraft:glass"},
   "pattern": ["CGC", "GBG", "CGC"],
-  "result": {"count": 1, "id": "cc_polyglot:tank"}
+  "result": {"id": "cc_polyglot:tank"}
 }

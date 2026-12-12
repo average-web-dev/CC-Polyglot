@@ -2,11 +2,7 @@
   "type": "cc_polyglot:transform_shapeless",
   "category": "redstone",
   "function": [
-    {
-      "type": "cc_polyglot:copy_components",
-      "exclude": ["cc_polyglot:overlay"],
-      "from": "cc_polyglot:turtle_normal"
-    }
+    {"type": "cc_polyglot:copy_components", "exclude": ["cc_polyglot:overlay"], "from": "cc_polyglot:turtle_normal"}
   ],
   "group": "cc_polyglot:turtle_normal_overlay",
   "ingredients": [
@@ -19,8 +15,5 @@
     "minecraft:stick",
     "cc_polyglot:turtle_normal"
   ],
-  "result": {
-    "components": {"cc_polyglot:overlay": "cc_polyglot:rainbow_flag"},
-    "id": "cc_polyglot:turtle_normal"
-  }
+  "result": {"components": {"cc_polyglot:overlay": "cc_polyglot:rainbow_flag"}, "id": "cc_polyglot:turtle_normal"}
 }

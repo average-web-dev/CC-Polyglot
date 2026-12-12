@@ -35,6 +35,10 @@ public final class ItemModelProvider {
     public static void addItemModels(ItemModelGenerators generators) {
         registerDisk(generators, ModRegistry.Items.DISK.get(), Colour.WHITE.getARGB());
         generators.generateFlatItem(ModRegistry.Items.MECHANICAL_HAND.get(), ModelTemplates.FLAT_ITEM);
+        // The multi-tank's model is hand-written (models/item/multi_tank.json).
+        generators.itemModelOutput.accept(ModRegistry.Items.MULTI_TANK.get(), ItemModelUtils.plainModel(
+            Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "item/multi_tank")
+        ));
 
         registerPocketComputer(generators, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get());
         registerPocketComputer(generators, ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());

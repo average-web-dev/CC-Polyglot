@@ -89,7 +89,8 @@ public final class UpgradeManager<T extends UpgradeBase> {
         var holderCodec = RegistryFixedCodec.create(registry).xmap(x -> (Holder.Reference<T>) x, x -> x);
         Codec<UpgradeData<T>> fullCodec = RecordCodecBuilder.create(i -> i.group(
             holderCodec.fieldOf("id").forGetter(UpgradeData::holder),
-            ItemStack.CODEC.optionalFieldOf("item").forGetter(x -> Optional.of(x.getUpgradeItem())),
+            // Only an item kept with the upgrade; otherwise the data make it (and need no bound item components).
+            ItemStack.CODEC.optionalFieldOf("item").forGetter(UpgradeData::storedItem),
             DataComponentPatch.CODEC.optionalFieldOf("components", DataComponentPatch.EMPTY).forGetter(UpgradeData::data)
         ).apply(i, (u, s, c) -> s.isPresent() ? UpgradeData.of(u, s.get(), c) : UpgradeData.of(u, c)));
         dataCodec = fixing(Codec.withAlternative(fullCodec, holderCodec, UpgradeData::ofDefault), legacy);

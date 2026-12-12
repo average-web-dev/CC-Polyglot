@@ -135,6 +135,10 @@ public class BlockModelProvider {
             createSimpleBlock(ModRegistry.Blocks.LECTERN.get(), plainVariant(getModelLocation(Blocks.LECTERN)))
                 .with(ROTATION_HORIZONTAL_FACING)
         );
+        // The tank's block model is hand-written (models/block/tank.json); its item shows the same model.
+        var tankModel = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/tank");
+        generators.blockStateOutput.accept(createSimpleBlock(ModRegistry.Blocks.TANK.get(), plainVariant(tankModel)));
+        generators.itemModelOutput.accept(ModRegistry.Items.TANK.get(), ItemModelUtils.plainModel(tankModel));
     }
 
     private static void registerDiskDrive(BlockModelGenerators generators) {

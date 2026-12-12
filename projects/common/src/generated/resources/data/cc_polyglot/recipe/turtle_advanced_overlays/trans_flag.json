@@ -16,8 +16,5 @@
     "minecraft:stick",
     "cc_polyglot:turtle_advanced"
   ],
-  "result": {
-    "components": {"cc_polyglot:overlay": "cc_polyglot:trans_flag"},
-    "id": "cc_polyglot:turtle_advanced"
-  }
+  "result": {"components": {"cc_polyglot:overlay": "cc_polyglot:trans_flag"}, "id": "cc_polyglot:turtle_advanced"}
 }

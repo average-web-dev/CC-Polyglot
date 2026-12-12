@@ -10,7 +10,7 @@
 fabric-api = "0.146.1+26.1.2"
 fabric-loader = "0.19.3"
 teamRebornEnergy = "5.0.0"
-neoForge = "26.1.2.29-beta"
+neoForge = "26.1.2.130"
 neoMergeTool = "2.0.0"
 mixin = "0.8.5"
 
@@ -204,7 +204,7 @@ externalMods-common = ["iris-forge", "jade-forge", "jei-api", "nightConfig-core"
 externalMods-forge-compile = ["iris-forge", "jade-forge", "jei-api"]
 externalMods-forge-runtime = ["jade-forge", "jei-forge"]
 externalMods-fabric-compile = ["fabricPermissions", "iris-fabric", "jade-fabric", "jei-api", "rei-api", "rei-builtin"]
-externalMods-fabric-runtime = ["jade-fabric", "jei-fabric", "modmenu"]
+externalMods-fabric-runtime = ["jade-fabric", "jei-fabric"]
 
 # Testing
 test = ["junit-jupiter-api", "junit-jupiter-params", "hamcrest", "jqwik-api"]
