@@ -12,7 +12,7 @@
 ---@field energy_storage AbstractEnergyMethods
 ---@field fluid_storage AbstractFluidMethods
 ---@field inventory AbstractInventoryMethods
----@field modem ModemPeripheral
+---@field modem WiredModemPeripheral
 ---@field monitor MonitorPeripheral
 ---@field printer PrinterPeripheral
 ---@field redstone_relay RedstoneRelayPeripheral

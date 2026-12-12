@@ -28,7 +28,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -49,11 +49,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-<<<<<<< HEAD
-import net.minecraft.world.item.ShearsItem;
-=======
 import net.minecraft.world.item.ItemStackTemplate;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -75,7 +72,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
     private static final TurtleCommandResult UNBREAKABLE = TurtleCommandResult.failure(TurtleErrorCodes.UNBREAKABLE, "Cannot break unbreakable block");
     private static final TurtleCommandResult INEFFECTIVE = TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot break block with this tool");
-    private static final TagKey<Item> MINING_TOOLS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools/mining_tool"));
+    private static final TagKey<Item> MINING_TOOLS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "tools/mining_tool"));
 
     final TurtleToolSpec spec;
     final @Nullable TagKey<Block> breakable;
@@ -129,7 +126,6 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         return new ItemStackTemplate(item.item(), 1, upgradeData);
     }
 
-<<<<<<< HEAD
     /**
      * The tool equipped on a side, as it is now.
      *
@@ -138,12 +134,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
      * @return A copy of the tool.
      */
     protected ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
-        return getUpgradeItem(turtle.getUpgradeData(side));
-=======
-    private ItemStack getToolStack(ITurtleAccess turtle, TurtleSide side) {
-        var upgradeData = turtle.getUpgradeData(side);
-        return super.getUpgradeItem(upgradeData).apply(upgradeData);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        return getUpgradeItem(turtle.getUpgradeData(side)).create();
     }
 
     /**
@@ -181,11 +172,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
         }
 
         // If the tool has changed, no clue what's going on.
-<<<<<<< HEAD
         if (stack.getItem() != oldStack.getItem()) return;
-=======
-        if (!stack.is(spec.item())) return;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         if (!ItemStack.matches(oldStack, stack)) storeToolStack(turtle, side, stack);
     }
@@ -278,7 +265,7 @@ public class TurtleTool extends AbstractTurtleUpgrade {
 
     private void onBroken(ITurtleAccess turtle, TurtleSide side, ItemStack tool) {
         var level = turtle.getLevel();
-        level.playSound(null, turtle.getPosition(), SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 0.8f, 0.8f + level.random.nextFloat() * 0.4f);
+        level.playSound(null, turtle.getPosition(), SoundEvents.ITEM_BREAK.value(), SoundSource.BLOCKS, 0.8f, 0.8f + level.getRandom().nextFloat() * 0.4f);
 
         var computer = turtle instanceof TurtleBrain brain ? brain.getOwner().getServerComputer() : null;
         if (computer != null) {
@@ -354,16 +341,12 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             var hitEntity = entityHit.getEntity();
 
             // Start claiming entity drops
-<<<<<<< HEAD
-            DropConsumer.set(hitEntity, TurtleUtil.dropConsumer(turtle));
-            DropConsumer.captureExperience();
-=======
             DropConsumer.set(hitEntity);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            DropConsumer.captureExperience();
 
             if (stack.getItem() instanceof ShearsItem && hitEntity instanceof Shearable shearable) {
                 // Shears shear what they can shear, rather than hurting it.
-                attacked = shearable.readyForShearing() && PlatformHelper.get().interactWithEntity(player, hitEntity, entityHit.getLocation());
+                attacked = shearable.readyForShearing() && PlatformHelper.get().interactWithEntity(player, entityHit);
             } else {
                 // Attack the entity
                 var result = PlatformHelper.get().canAttackEntity(player, hitEntity);
@@ -492,13 +475,9 @@ public class TurtleTool extends AbstractTurtleUpgrade {
             if (!breakable.isSuccess()) return breakable;
 
             // And break it!
-<<<<<<< HEAD
-            DropConsumer.set(level, blockPosition, TurtleUtil.dropConsumer(turtle));
+            DropConsumer.set(level, blockPosition);
             DropConsumer.captureExperience();
             var before = level.getBlockState(blockPosition);
-=======
-            DropConsumer.set(level, blockPosition);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             var broken = !turtlePlayer.isBlockProtected(level, blockPosition) && turtlePlayer.player().gameMode.destroyBlock(blockPosition);
             // A block broken in parts (a cable and its modem) cancels the break on Fabric once it removed one part.
             if (!broken && level.getBlockState(blockPosition) != before) broken = true;

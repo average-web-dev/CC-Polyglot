@@ -13,8 +13,6 @@ import dev.averagewebdev.ccpolyglot.shared.platform.ComponentAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -88,21 +86,7 @@ public final class WiredModemLocalPeripheral {
     }
 
     public Map<String, IPeripheral> toMap() {
-<<<<<<< HEAD
         return peripheral == null || name == null ? Map.of() : Map.of(name, peripheral);
-=======
-        return peripheral == null ? Map.of() : Map.of(type + "_" + id, peripheral);
-    }
-
-    public void write(ValueOutput tag, String suffix) {
-        if (id >= 0) tag.putInt(NBT_PERIPHERAL_ID + suffix, id);
-        if (type != null) tag.putString(NBT_PERIPHERAL_TYPE + suffix, type);
-    }
-
-    public void read(ValueInput tag, String suffix) {
-        id = tag.getIntOr(NBT_PERIPHERAL_ID + suffix, -1);
-        type = tag.getString(NBT_PERIPHERAL_TYPE + suffix).orElse(null);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Nullable

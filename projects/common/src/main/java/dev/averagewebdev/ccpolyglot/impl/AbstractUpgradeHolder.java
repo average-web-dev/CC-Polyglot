@@ -93,7 +93,7 @@ public abstract class AbstractUpgradeHolder<U extends UpgradeBase> {
      * {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)} to support upgrades that do not preserve their item.
      */
     public final void recomputeItem() {
-        setItem(upgrade.value().getUpgradeItem(data));
+        setItem(upgrade.value().getUpgradeItem(data).create());
     }
 
     public final UpgradeHandle<U> getHandle() {

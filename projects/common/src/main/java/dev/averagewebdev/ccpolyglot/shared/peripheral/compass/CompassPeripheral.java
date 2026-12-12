@@ -112,9 +112,9 @@ public abstract class CompassPeripheral implements IPeripheral {
             return updated.target().map(pos -> new Target(pos, false)).orElse(null);
         }
 
-        return level.dimensionType().natural()
-            ? new Target(GlobalPos.of(level.dimension(), level.getSharedSpawnPos()), true)
-            : null;
+        // As vanilla's compass: the world spawn, while it is in this dimension.
+        var spawn = level.getRespawnData().globalPos();
+        return spawn.dimension() == level.dimension() ? new Target(spawn, true) : null;
     }
 
     /**

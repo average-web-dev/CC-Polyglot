@@ -15,11 +15,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-<<<<<<< HEAD
-import net.minecraft.world.level.block.LecternBlock;
-=======
 import net.minecraft.world.item.ItemStack;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.phys.Vec3;
 
 /**

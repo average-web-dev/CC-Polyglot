@@ -4,11 +4,14 @@
 
 package dev.averagewebdev.ccpolyglot.shared.util;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Files;
@@ -21,7 +24,7 @@ import java.util.function.Supplier;
 
 /**
  * Hands out ids: computer and disk ids, and the numbers of device ids ({@code peripheral.<type>}). One counter per
- * kind, kept in the world's saved data ({@code data/cc_polyglot_ids.dat}).
+ * kind, kept in the world's saved data ({@code data/cc_polyglot/ids.dat}).
  * <p>
  * An id whose numbered folder already exists ({@code <storage>/<kind>/<id>}) is skipped, so a computer or disk id is
  * never reused, even when the counters were lost or are older than the folders (a crash before the world was saved).
@@ -29,24 +32,22 @@ import java.util.function.Supplier;
 public final class IDAssigner {
     public static final String COMPUTER = "computer";
 
-    static final String DATA_NAME = "cc_polyglot_ids";
-
     private final Path storageDir;
-    private final Supplier<DimensionDataStorage> storage;
+    private final Supplier<SavedDataStorage> storage;
     private @Nullable Counters counters;
 
     /**
      * @param storageDir The folder of the numbered save folders ({@code <world>/cc_polyglot}).
      * @param storage    The saved data to keep the counters in, looked up on the first id.
      */
-    public IDAssigner(Path storageDir, Supplier<DimensionDataStorage> storage) {
+    public IDAssigner(Path storageDir, Supplier<SavedDataStorage> storage) {
         this.storageDir = storageDir;
         this.storage = storage;
     }
 
     public synchronized int getNextId(String kind) {
         var counters = this.counters;
-        if (counters == null) counters = this.counters = storage.get().computeIfAbsent(Counters.FACTORY, DATA_NAME);
+        if (counters == null) counters = this.counters = storage.get().computeIfAbsent(Counters.TYPE);
         return counters.next(kind, id -> folderExists(kind, id));
     }
 
@@ -60,11 +61,17 @@ public final class IDAssigner {
 
     /** The counters: the next id of each kind. */
     static final class Counters extends SavedData {
-        // Vanilla's DimensionDataStorage (Fabric) requires a fix type. Random sequences have no fixes that could touch
-        // our data.
-        static final SavedData.Factory<Counters> FACTORY = new SavedData.Factory<>(Counters::new, Counters::load, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
+        private static final Codec<Counters> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("Next", Map.of()).forGetter(Counters::snapshot)
+        ).apply(i, Counters::new));
 
-        private static final String NBT_NEXT = "Next";
+        // TODO(26.1): saved data are now addressed by id (data/<namespace>/<path>.dat); the 1.21.1 file
+        //  data/cc_polyglot_ids.dat is not read any more. Computer and disk ids are still never reused (their folders
+        //  are skipped), the numbers of device ids may start again.
+        // Vanilla's saved data storage requires a fix type. Random sequences have no fixes that could touch our data.
+        static final SavedDataType<Counters> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "ids"), Counters::new, CODEC, DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES
+        );
 
         private final Map<String, Integer> next = new HashMap<>();
 
@@ -76,19 +83,15 @@ public final class IDAssigner {
             return id;
         }
 
-        static Counters load(CompoundTag tag, HolderLookup.Provider registries) {
-            var counters = new Counters();
-            var next = tag.getCompound(NBT_NEXT);
-            for (var kind : next.getAllKeys()) counters.next.put(kind, next.getInt(kind));
-            return counters;
+        Counters() {
         }
 
-        @Override
-        public synchronized CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-            var next = new CompoundTag();
-            for (var entry : this.next.entrySet()) next.putInt(entry.getKey(), entry.getValue());
-            tag.put(NBT_NEXT, next);
-            return tag;
+        private Counters(Map<String, Integer> next) {
+            this.next.putAll(next);
+        }
+
+        private synchronized Map<String, Integer> snapshot() {
+            return new HashMap<>(next);
         }
     }
 }

@@ -20,6 +20,7 @@ import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemBasicDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails.ItemDetail;
 import dev.averagewebdev.ccpolyglot.shared.details.ItemDetails;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -36,6 +37,15 @@ import java.util.Optional;
  * @cc.since 1.94.0
  */
 public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
+    private final HolderLookup.Provider registries;
+
+    /**
+     * @param registries The server's registries, which the item details need.
+     */
+    protected AbstractInventoryMethods(HolderLookup.Provider registries) {
+        this.registries = registries;
+    }
+
     @Override
     public final PeripheralType getType() {
         return PeripheralType.ofAdditional("inventory");
@@ -116,7 +126,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         var i = 0;
         for (var slots = container.contents(); slots.hasNext(); i++) {
             var stack = slots.next();
-            if (!stack.isEmpty()) result.put(i, ItemDetails.basicDetails(stack));
+            if (!stack.isEmpty()) result.put(i, ItemDetails.basicDetails(registries, stack));
         }
 
         return result;
@@ -152,7 +162,7 @@ public abstract class AbstractInventoryMethods<T> implements GenericPeripheral {
         checkSlot(slot, container, 0, "slot");
 
         var stack = container.getItem(slot);
-        return stack.isEmpty() ? null : ItemDetails.details(stack);
+        return stack.isEmpty() ? null : ItemDetails.details(registries, stack);
     }
 
     /**

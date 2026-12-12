@@ -18,17 +18,11 @@ import static dev.averagewebdev.ccpolyglot.shared.ModRegistry.Items;
 
 class PocketUpgradeProvider {
     public static void addUpgrades(BootstrapContext<IPocketUpgrade> upgrades) {
-<<<<<<< HEAD
-        upgrades.register(id("speaker"), new PocketSpeaker(new ItemStack(Items.SPEAKER.get())));
-        upgrades.register(id("wireless_modem_normal"), new PocketModem(new ItemStack(Items.WIRELESS_MODEM_NORMAL.get()), false));
-        upgrades.register(id("wireless_modem_advanced"), new PocketModem(new ItemStack(Items.WIRELESS_MODEM_ADVANCED.get()), true));
-        upgrades.register(id("compass"), new PocketCompass(new ItemStack(net.minecraft.world.item.Items.COMPASS)));
-        upgrades.register(id("recovery_compass"), new PocketCompass(new ItemStack(net.minecraft.world.item.Items.RECOVERY_COMPASS)));
-=======
         upgrades.register(id("speaker"), new PocketSpeaker(new ItemStackTemplate(Items.SPEAKER.get())));
         upgrades.register(id("wireless_modem_normal"), new PocketModem(new ItemStackTemplate(Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(id("wireless_modem_advanced"), new PocketModem(new ItemStackTemplate(Items.WIRELESS_MODEM_ADVANCED.get()), true));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        upgrades.register(id("compass"), new PocketCompass(new ItemStackTemplate(net.minecraft.world.item.Items.COMPASS)));
+        upgrades.register(id("recovery_compass"), new PocketCompass(new ItemStackTemplate(net.minecraft.world.item.Items.RECOVERY_COMPASS)));
     }
 
     private static ResourceKey<IPocketUpgrade> id(String id) {

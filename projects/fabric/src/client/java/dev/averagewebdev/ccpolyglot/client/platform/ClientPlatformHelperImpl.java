@@ -5,28 +5,12 @@
 package dev.averagewebdev.ccpolyglot.client.platform;
 
 import com.google.auto.service.AutoService;
-<<<<<<< HEAD
-import com.mojang.blaze3d.vertex.PoseStack;
-import dev.averagewebdev.ccpolyglot.client.model.FoiledModel;
-import dev.averagewebdev.ccpolyglot.client.render.ModelRenderer;
-import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
-import net.fabricmc.fabric.api.renderer.v1.model.ModelHelper;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelManager;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.BlockAndTintGetter;
-import net.minecraft.world.level.material.Fluid;
-import org.jspecify.annotations.Nullable;
-=======
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.resources.model.ModelDebugName;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.material.Fluid;
 
 @AutoService(ClientPlatformHelper.class)
 public class ClientPlatformHelperImpl implements ClientPlatformHelper {
@@ -36,11 +20,11 @@ public class ClientPlatformHelperImpl implements ClientPlatformHelper {
     }
 
     @Override
-    public @Nullable FluidLook getFluidLook(Fluid fluid, BlockAndTintGetter level, BlockPos pos) {
-        var handler = FluidRenderHandlerRegistry.INSTANCE.get(fluid);
-        if (handler == null) return null;
+    public FluidLook getFluidLook(Fluid fluid, BlockAndTintGetter level, BlockPos pos) {
+        // Fabric's fluid models are vanilla's since 26.1 (FluidRenderingRegistry feeds the FluidStateModelSet).
         var state = fluid.defaultFluidState();
-        // Fabric's colours have no alpha.
-        return new FluidLook(handler.getFluidSprites(level, pos, state)[0], 0xFF000000 | handler.getFluidColor(level, pos, state));
+        var model = Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(state);
+        var tint = model.tintSource();
+        return new FluidLook(model.stillMaterial().sprite(), tint == null ? -1 : 0xFF000000 | tint.colorInWorld(state.createLegacyBlock(), level, pos));
     }
 }

@@ -67,7 +67,7 @@ public abstract class SpeakerPeripheral implements IPeripheral {
     public static final int SAMPLE_RATE = 48000;
 
     /**
-     * The maximum length of a {@link ResourceLocation} played by {@link #playSound(IContext, String, Optional, Optional)}.
+     * The maximum length of an {@link Identifier} played by {@link #playSound(IContext, String, Optional, Optional)}.
      */
     private static final int MAX_SOUND_LENGTH = 512;
 
@@ -263,7 +263,6 @@ public abstract class SpeakerPeripheral implements IPeripheral {
      * speaker.playSound('entity.creeper.primed');
      * }</pre>
      */
-<<<<<<< HEAD
     @ScriptFunction
     public final Outcome<Boolean> playSound(
         IContext context, @MaxLength(MAX_SOUND_LENGTH) String name, @Range Optional<Double> volumeA, @Range Optional<Double> pitchA
@@ -271,31 +270,15 @@ public abstract class SpeakerPeripheral implements IPeripheral {
         var volume = (float) clampVolume(volumeA.orElse(1.0));
         var pitch = (float) (double) pitchA.orElse(1.0);
 
-        var identifier = ResourceLocation.tryParse(name);
+        var identifier = Identifier.tryParse(name);
         if (identifier == null) throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "must be a sound name (a resource location)");
 
-=======
-    @LuaFunction
-    public final boolean playSound(ILuaContext context, String name, Optional<Double> volumeA, Optional<Double> pitchA) throws LuaException {
-        var volume = (float) clampVolume(checkFinite(1, volumeA.orElse(1.0)));
-        var pitch = (float) checkFinite(2, pitchA.orElse(1.0));
-
-        var identifier = Identifier.tryParse(name);
-        if (identifier == null) throw new LuaException("bad argument #1 (malformed sound name)");
-        if (name.length() > MAX_SOUND_LENGTH) throw new LuaException("bad argument #1 (sound name is too long)");
-
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         // Prevent playing music discs.
         var soundEvent = BuiltInRegistries.SOUND_EVENT.getValue(identifier);
         // TODO: Build a set of sound events at server startup, and cache this.
         var level = getLevel();
-<<<<<<< HEAD
-        if (soundEvent != null && level.registryAccess().registryOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
-            throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "cannot be a music disc");
-=======
         if (soundEvent != null && level.registryAccess().lookupOrThrow(Registries.JUKEBOX_SONG).stream().anyMatch(x -> x.soundEvent().value() == soundEvent)) {
-            return false;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            throw ArgumentError.value(ArgumentError.Position.of(0, "name"), "cannot be a music disc");
         }
 
         synchronized (lock) {

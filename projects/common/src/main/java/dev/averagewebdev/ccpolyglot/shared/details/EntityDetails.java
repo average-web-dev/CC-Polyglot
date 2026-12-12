@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.details;
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.OpenFields;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,8 +41,8 @@ public class EntityDetails {
 
     /** The full details of an entity, through the registry (other mods' fields included). */
     @SuppressWarnings("unchecked")
-    public static Detail<EntityDetail> details(Entity entity) {
-        return (Detail<EntityDetail>) VanillaDetailRegistries.ENTITY.getDetails(entity);
+    public static Detail<EntityDetail> details(HolderLookup.Provider registries, Entity entity) {
+        return (Detail<EntityDetail>) VanillaDetailRegistries.ENTITY.getDetails(registries, entity);
     }
 
     public static EntityDetail basic(Entity entity) {

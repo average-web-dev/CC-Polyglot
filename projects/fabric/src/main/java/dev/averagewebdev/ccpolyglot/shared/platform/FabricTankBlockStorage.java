@@ -42,7 +42,7 @@ public final class FabricTankBlockStorage extends SnapshotParticipant<TankConten
     @Override
     public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maxAmount);
-        if (!resource.getComponents().isEmpty()) return 0;
+        if (!resource.getComponentsPatch().isEmpty()) return 0;
 
         var amount = (int) Math.min(Integer.MAX_VALUE, maxAmount / DROPLETS_PER_MB);
         var inserted = TankContents.insert(tank, resource.getFluid(), amount, true);
@@ -56,7 +56,7 @@ public final class FabricTankBlockStorage extends SnapshotParticipant<TankConten
     @Override
     public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
         StoragePreconditions.notBlankNotNegative(resource, maxAmount);
-        if (!resource.getComponents().isEmpty()) return 0;
+        if (!resource.getComponentsPatch().isEmpty()) return 0;
 
         var amount = (int) Math.min(Integer.MAX_VALUE, maxAmount / DROPLETS_PER_MB);
         var extracted = TankContents.extract(tank, resource.getFluid(), amount, true).amount();

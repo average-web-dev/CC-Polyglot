@@ -6,7 +6,7 @@ package dev.averagewebdev.ccpolyglot.shared.platform;
 
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import dev.averagewebdev.ccpolyglot.test.shared.platform.ItemContainerContract;
-import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedStorage;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
@@ -28,22 +28,22 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 public class FabricItemContainerTest implements ItemContainerContract {
     @Override
     public ItemContainer wrap(Container container) {
-        return new FabricItemContainer(InventoryStorage.of(container, null));
+        return new FabricItemContainer(ContainerStorage.of(container, null));
     }
 
     @Override
     public ItemContainer wrapSlot(Container container, int slot) {
-        return new FabricItemContainer(InventoryStorage.of(container, null).getSlot(slot));
+        return new FabricItemContainer(ContainerStorage.of(container, null).getSlot(slot));
     }
 
     @Override
     public ItemContainer wrapRotated(Container container, int offset) {
-        return FabricItemContainer.rotated(InventoryStorage.of(container, null), offset);
+        return FabricItemContainer.rotated(ContainerStorage.of(container, null), offset);
     }
 
     /** A storage without slots (as a bundle's): its views are treated as slots. */
     private static ItemContainer wrapUnslotted(Container container) {
-        List<SingleSlotStorage<ItemVariant>> slots = InventoryStorage.of(container, null).getSlots();
+        List<SingleSlotStorage<ItemVariant>> slots = ContainerStorage.of(container, null).getSlots();
         return new FabricItemContainer(new CombinedStorage<>(slots));
     }
 

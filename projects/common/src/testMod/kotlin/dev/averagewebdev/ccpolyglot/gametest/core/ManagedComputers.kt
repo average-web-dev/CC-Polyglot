@@ -110,18 +110,13 @@ object ManagedComputers : IMachine.Factory {
             val computer =
                 ServerContext.get(test.level.server).registry().computers.firstOrNull { it.label == label }
 
-            val tick = (test as GameTestInfoAccessor).`computercraft$getTick`()
+            val tick = (test as GameTestInfoAccessor).`cc_polyglot$getTick`()
             if (computer == null) {
                 throw GameTestAssertException(Component.literal(message), tick)
             } else {
                 val pos = computer.position
-<<<<<<< HEAD
-                val relativePos = pos.subtract(test.structureBlockPos!!)
-                throw GameTestAssertPosException(message, pos, relativePos, (test as GameTestInfoAccessor).`cc_polyglot$getTick`())
-=======
                 val relativePos = pos.subtract(test.testOrigin)
                 throw GameTestAssertPosException(Component.literal(message), pos, relativePos, tick)
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             }
         }
     }

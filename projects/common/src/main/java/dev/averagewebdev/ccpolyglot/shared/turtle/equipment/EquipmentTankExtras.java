@@ -17,6 +17,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer;
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.BucketItem;
@@ -187,7 +188,7 @@ public final class EquipmentTankExtras {
         var energyPerBucket = 0L;
         for (var held : tank.tanks()) {
             if (held.isEmpty()) continue;
-            energyPerBucket = energyPerBucket(held.fluid());
+            energyPerBucket = energyPerBucket(((ServerLevel) carrier.turtle().getLevel()).getServer(), held.fluid());
             if (energyPerBucket > 0) {
                 contents = held;
                 break;
@@ -206,10 +207,10 @@ public final class EquipmentTankExtras {
         return (int) burnt.amount();
     }
 
-    private static long energyPerBucket(Fluid fluid) {
+    private static long energyPerBucket(MinecraftServer server, Fluid fluid) {
         var bucket = new ItemStack(fluid.getBucket());
         if (bucket.isEmpty()) return 0;
-        return (long) PlatformHelper.get().getBurnTime(bucket) * Config.turtleFuelToEnergyFactor;
+        return (long) PlatformHelper.get().getBurnTime(server, bucket) * Config.turtleFuelToEnergyFactor;
     }
 
     private int pump(Direction direction, Optional<Integer> limit) throws ScriptException {

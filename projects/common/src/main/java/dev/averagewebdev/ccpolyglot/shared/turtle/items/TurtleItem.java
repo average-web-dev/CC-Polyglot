@@ -10,31 +10,20 @@ import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.TurtleUpgrades;
-import dev.averagewebdev.ccpolyglot.impl.UpgradeManager;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.cauldron.CauldronInteraction;
-import net.minecraft.core.component.DataComponents;
-=======
-import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlock;
 import net.minecraft.core.HolderLookup;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-<<<<<<< HEAD
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.block.LayeredCauldronBlock;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 public class TurtleItem extends BlockItem {
     public TurtleItem(TurtleBlock block, Properties settings) {
@@ -43,8 +32,7 @@ public class TurtleItem extends BlockItem {
 
     @Override
     public Component getName(ItemStack stack) {
-<<<<<<< HEAD
-        var baseString = getDescriptionId(stack);
+        var baseString = getDescriptionId();
         var left = getUpgradeWithData(stack, TurtleSide.LEFT);
         var right = getUpgradeWithData(stack, TurtleSide.RIGHT);
         if (left != null && right != null) {
@@ -56,26 +44,23 @@ public class TurtleItem extends BlockItem {
         } else {
             return Component.translatable(baseString);
         }
-=======
-        return UpgradeManager.getName(getDescriptionId(), getUpgrade(stack, TurtleSide.LEFT), getUpgrade(stack, TurtleSide.RIGHT));
     }
 
     private static String getCreatorModId(ItemStack stack) {
         return TurtleUpgrades.instance().getOwner(getUpgradeWithData(stack, TurtleSide.LEFT), getUpgradeWithData(stack, TurtleSide.RIGHT));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /** The translation key of the energy line in a turtle's tooltip. */
     public static final String ENERGY_TOOLTIP = "item.cc_polyglot.turtle.energy";
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, context, tooltip, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
         var energy = stack.get(ModRegistry.DataComponents.FUEL.get());
         if (energy != null) {
             // An item from before a lower capacity holds more; the turtle is capped to its capacity once placed.
             var capacity = getEnergyCapacity();
-            tooltip.add(Component.translatable(ENERGY_TOOLTIP, Math.min(energy, capacity), capacity).withStyle(ChatFormatting.GRAY));
+            tooltip.accept(Component.translatable(ENERGY_TOOLTIP, Math.min(energy, capacity), capacity).withStyle(ChatFormatting.GRAY));
         }
     }
 

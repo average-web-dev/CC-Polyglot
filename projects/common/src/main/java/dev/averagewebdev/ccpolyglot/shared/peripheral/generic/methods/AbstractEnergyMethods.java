@@ -44,13 +44,8 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      * @return The energy stored in this block, in FE.
      * @cc-r.hide energy
      */
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
-    public abstract int getEnergy(T energy) throws ScriptException;
-=======
-    @LuaFunction(mainThread = true)
-    public abstract long getEnergy(T energy);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    public abstract long getEnergy(T energy) throws ScriptException;
 
     /**
      * Get the maximum amount of energy this block can store.
@@ -59,9 +54,8 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
      * @return The energy capacity of this block.
      * @cc-r.hide energy
      */
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
-    public abstract int getEnergyCapacity(T energy) throws ScriptException;
+    public abstract long getEnergyCapacity(T energy) throws ScriptException;
 
     /**
      * Get what this storage allows: whether energy may go in and out at all, and how much one transfer would move
@@ -131,8 +125,4 @@ public abstract class AbstractEnergyMethods<T> implements GenericPeripheral {
         if (actualLimit <= 0) throw new ScriptException("Limit must be > 0");
         return actualLimit;
     }
-=======
-    @LuaFunction(mainThread = true)
-    public abstract long getEnergyCapacity(T energy);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

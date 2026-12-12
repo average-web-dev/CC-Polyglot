@@ -1,7 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
-<<<<<<< HEAD
   "key": {
     "#": {"tag": "c:ingots/gold"},
     "C": {"item": "minecraft:compass"},
@@ -9,9 +8,4 @@
   },
   "pattern": ["#C#", "#E#", "###"],
   "result": {"count": 1, "id": "cc_polyglot:wireless_modem_advanced"}
-=======
-  "key": {"#": "#c:ingots/gold", "E": "minecraft:ender_eye"},
-  "pattern": ["###", "#E#", "###"],
-  "result": {"id": "cc_polyglot:wireless_modem_advanced"}
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

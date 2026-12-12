@@ -68,13 +68,8 @@ public final class ChatHelpers {
 
     public static MutableComponent copy(String text) {
         return Component.literal(text).withStyle(s -> s
-<<<<<<< HEAD
-            .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, text))
-            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("gui.cc_polyglot.tooltip.copy")))
-=======
             .withClickEvent(new ClickEvent.CopyToClipboard(text))
-            .withHoverEvent(new HoverEvent.ShowText(Component.translatable("gui.computercraft.tooltip.copy")))
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            .withHoverEvent(new HoverEvent.ShowText(Component.translatable("gui.cc_polyglot.tooltip.copy")))
         );
     }
 

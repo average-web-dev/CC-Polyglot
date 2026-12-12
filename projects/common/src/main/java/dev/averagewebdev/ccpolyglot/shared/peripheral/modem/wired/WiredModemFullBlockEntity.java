@@ -22,8 +22,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -154,21 +152,6 @@ public class WiredModemFullBlockEntity extends BlockEntity {
         player.sendSystemMessage(Component.translatable(kind, base));
     }
 
-<<<<<<< HEAD
-=======
-    @Override
-    public void loadAdditional(ValueInput nbt) {
-        super.loadAdditional(nbt);
-        for (var i = 0; i < peripherals.length; i++) peripherals[i].read(nbt, Integer.toString(i));
-    }
-
-    @Override
-    public void saveAdditional(ValueOutput nbt) {
-        for (var i = 0; i < peripherals.length; i++) peripherals[i].write(nbt, Integer.toString(i));
-        super.saveAdditional(nbt);
-    }
-
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     void blockTick() {
         if (getLevel().isClientSide()) return;
 

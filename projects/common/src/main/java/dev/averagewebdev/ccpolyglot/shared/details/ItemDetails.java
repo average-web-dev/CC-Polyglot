@@ -4,15 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.shared.details;
 
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.detail.Detail;
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries;
 import dev.averagewebdev.ccpolyglot.api.scripting.OpenFields;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
-import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.util.NBTUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -40,7 +36,6 @@ import java.util.stream.StreamSupport;
  * {@code getItemDetail} runs it on the computer thread, on a copy of the slot.
  */
 public class ItemDetails {
-<<<<<<< HEAD
     /**
      * The basic information about an item, as inventory {@code list()} returns it.
      *
@@ -72,7 +67,7 @@ public class ItemDetails {
      * @param lore              The lines of the item's lore.
      * @param enchantments      The item's enchantments (stored ones of a book too), as its tooltip shows them.
      * @param potionEffects     The effects of a potion, tipped arrow and similar.
-     * @param unbreakable       Whether the item is unbreakable (when its tooltip shows it).
+     * @param unbreakable       Whether the item is unbreakable.
      * @param attributes        The item's attribute modifiers, hidden ones too.
      * @param componentCount    How many components the item has, its defaults included.
      * @param mapColor          The map colour of the item's block, if it places one.
@@ -153,29 +148,21 @@ public class ItemDetails {
 
     /** The basic details of an item, through the registry. */
     @SuppressWarnings("unchecked")
-    public static Detail<ItemBasicDetail> basicDetails(ItemStack stack) {
-        return (Detail<ItemBasicDetail>) VanillaDetailRegistries.ITEM_STACK.getBasicDetails(stack);
+    public static Detail<ItemBasicDetail> basicDetails(HolderLookup.Provider registries, ItemStack stack) {
+        return (Detail<ItemBasicDetail>) VanillaDetailRegistries.ITEM_STACK.getBasicDetails(registries, stack);
     }
 
     /** The full details of an item, through the registry (other mods' fields included): on the server thread. */
     @SuppressWarnings("unchecked")
-    public static Detail<ItemDetail> details(ItemStack stack) {
-        return (Detail<ItemDetail>) VanillaDetailRegistries.ITEM_STACK.getDetails(stack);
+    public static Detail<ItemDetail> details(HolderLookup.Provider registries, ItemStack stack) {
+        return (Detail<ItemDetail>) VanillaDetailRegistries.ITEM_STACK.getDetails(registries, stack);
     }
 
-    public static ItemBasicDetail basic(ItemStack stack) {
+    public static ItemBasicDetail basic(HolderLookup.Provider registries, ItemStack stack) {
         return new ItemBasicDetail(
             DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()), stack.getCount(),
-            getComponentHash(stack.getComponentsPatch())
+            getComponentHash(registries, stack.getComponentsPatch())
         );
-=======
-    public static void fillBasic(Map<? super String, Object> data, HolderLookup.Provider registries, ItemStack stack) {
-        data.put("name", DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()));
-        data.put("count", stack.getCount());
-
-        var hash = getComponentHash(registries, stack.getComponentsPatch());
-        if (hash != null) data.put("nbt", hash);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private static @Nullable String getComponentHash(HolderLookup.Provider registries, DataComponentPatch components) {
@@ -186,63 +173,41 @@ public class ItemDetails {
         return NBTUtil.getNBTHash(nbt);
     }
 
-<<<<<<< HEAD
     /**
      * The full details of an item.
      *
-     * @param stack    The item.
-     * @param detailed Whether to add the components and the tooltip. Without them this reads only the stack and fixed
-     *                 game data, so it may run on the computer thread, on a copy of a slot.
+     * @param registries The current registries.
+     * @param stack      The item.
+     * @param detailed   Whether to add the components and the tooltip. Without them this reads only the stack and fixed
+     *                   game data, so it may run on the computer thread, on a copy of a slot.
      * @return The details.
      */
-    public static ItemDetail of(ItemStack stack, boolean detailed) {
+    public static ItemDetail of(HolderLookup.Provider registries, ItemStack stack, boolean detailed) {
         var damageable = stack.isDamageableItem();
         var energy = PlatformHelper.get().getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1)));
-=======
-    public static void fill(Map<? super String, Object> data, ItemStack stack) {
-        data.put("displayName", stack.getHoverName().getString());
-        data.put("maxCount", stack.getMaxStackSize());
-
-        if (stack.isDamageableItem()) {
-            data.put("damage", stack.getDamageValue());
-            data.put("maxDamage", stack.getMaxDamage());
-        }
-
-        if (stack.getItem().isBarVisible(stack)) {
-            data.put("durability", stack.getItem().getBarWidth(stack) / 13.0);
-        }
-
-        data.put("tags", DetailHelpers.getTags(stack));
-        data.put("itemGroups", getItemGroups(stack));
-
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var lore = stack.get(DataComponents.LORE);
         var enchants = getAllEnchants(stack);
         var effects = getAllEffects(stack);
         var unbreakable = stack.get(DataComponents.UNBREAKABLE);
-<<<<<<< HEAD
         var attributes = getAttributes(stack);
         var mapColour = DetailHelpers.getMapColour(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Block.byItem(stack.getItem()).defaultBlockState());
-        var components = detailed ? ItemComponentDetails.read(stack) : ItemComponentDetails.Components.NONE;
-=======
-        if (unbreakable != null) data.put("unbreakable", true);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        var components = detailed ? ItemComponentDetails.read(registries, stack) : ItemComponentDetails.Components.NONE;
 
         return new ItemDetail(
             DetailHelpers.getId(BuiltInRegistries.ITEM, stack.getItem()), stack.getCount(),
-            getComponentHash(stack.getComponentsPatch()),
+            getComponentHash(registries, stack.getComponentsPatch()),
             stack.getHoverName().getString(), stack.getMaxStackSize(),
             damageable ? stack.getDamageValue() : null, damageable ? stack.getMaxDamage() : null,
             stack.getItem().isBarVisible(stack) ? stack.getItem().getBarWidth(stack) / 13.0 : null,
             energy == null ? null : new ItemEnergy(energy.getEnergyStored(), energy.getMaxEnergyStored()),
-            DetailHelpers.getTags(stack.getTags()), getItemGroups(stack),
+            DetailHelpers.getTags(stack), getItemGroups(stack),
             lore == null || lore.lines().isEmpty() ? null : lore.lines().stream().map(Component::getString).toList(),
             enchants.isEmpty() ? null : enchants, effects.isEmpty() ? null : effects,
-            unbreakable != null && unbreakable.showInTooltip() ? Boolean.TRUE : null,
+            unbreakable != null ? Boolean.TRUE : null,
             attributes.isEmpty() ? null : attributes,
             stack.getComponents().size(), mapColour, mapColour,
             components.components(), components.omitted(), components.removed(),
-            detailed ? ItemTooltipDetails.read(stack) : null
+            detailed ? ItemTooltipDetails.read(registries, stack) : null
         );
     }
 

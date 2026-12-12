@@ -128,11 +128,7 @@ class CCTestCommand {
      * @return The directory holding the compiled test programs.
      */
     private static Path getSourceComputerPath() {
-<<<<<<< HEAD
         return TestHooks.getComputerSourceDir();
-=======
-        return TestHooks.getSourceDir().resolve("data/cctest/computer");
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private static int error(CommandSourceStack source, String message) {

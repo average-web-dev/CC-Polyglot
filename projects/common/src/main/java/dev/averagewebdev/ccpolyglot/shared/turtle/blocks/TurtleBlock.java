@@ -148,9 +148,9 @@ public class TurtleBlock extends AbstractComputerBlock<TurtleBlockEntity> implem
         // A bucket fills or empties the equipped tanks; when nothing moves the turtle's GUI opens as usual.
         if (level.getBlockEntity(pos) instanceof TurtleBlockEntity turtle && TankBlock.isFluidContainer(currentItem)
             && TurtleTanks.hasTank((TurtleAccessInternal) turtle.getAccess())) {
-            if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (PlatformHelper.get().interactWithTurtleTanks(player, hand, (TurtleAccessInternal) turtle.getAccess())) {
-                return ItemInteractionResult.CONSUME;
+                return InteractionResult.CONSUME;
             }
         }
 

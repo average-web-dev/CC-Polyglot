@@ -91,16 +91,10 @@ public final class PocketItemRenderer extends ItemMapLikeRenderer {
         renderLight(transform, collector, lightColour, width, height);
 
         if (terminal == null) {
-<<<<<<< HEAD
-            FixedWidthFontRenderer.drawEmptyTerminal(quadEmitter, 0, 0, width, height);
-        } else if (!TerminalPixels.draw(transform, bufferSource, quadEmitter, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN)) {
-            FixedWidthFontRenderer.drawTerminal(quadEmitter, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN);
-=======
             FixedWidthFontRenderer.drawEmptyTerminal(transform, collector, 0, 0, width, height);
-        } else {
+        } else if (!TerminalPixels.submit(transform, collector, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN)) {
             collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT, (pose, buffer) ->
                 FixedWidthFontRenderer.drawTerminal(pose.pose(), buffer, MARGIN, MARGIN, terminal, MARGIN, MARGIN, MARGIN, MARGIN));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         transform.popPose();

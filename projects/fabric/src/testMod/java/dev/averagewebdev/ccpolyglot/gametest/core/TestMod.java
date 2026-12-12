@@ -17,22 +17,7 @@ import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
-<<<<<<< HEAD
-import net.fabricmc.fabric.api.registry.FuelRegistry;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.gametest.framework.GameTestRegistry;
-import net.minecraft.resources.ResourceLocation;
-import team.reborn.energy.api.EnergyStorage;
-import team.reborn.energy.api.base.SimpleEnergyItem;
-
-public class TestMod implements ModInitializer, ClientModInitializer {
-    private static final long BATTERY_CAPACITY = 10_000;
-=======
+import net.fabricmc.fabric.api.registry.FuelValueEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.WritableRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -40,38 +25,36 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryLoadTask;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.jspecify.annotations.Nullable;
+import team.reborn.energy.api.EnergyStorage;
+import team.reborn.energy.api.base.SimpleEnergyItem;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 
 public class TestMod implements ModInitializer, ClientModInitializer {
+    private static final long BATTERY_CAPACITY = 10_000;
     private static @Nullable List<TestInstance> tests = null;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     @Override
     public void onInitialize() {
         TestHooks.init();
 
-<<<<<<< HEAD
-        var fuelCrystal = Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"),
-            new FuelCrystalItem(new Item.Properties())
-        );
-        FuelRegistry.INSTANCE.add(fuelCrystal, FuelCrystalItem.BURN_TIME);
+        var fuelCrystal = registerItem("fuel_crystal", FuelCrystalItem::new, new Item.Properties());
+        FuelValueEvents.BUILD.register((builder, context) -> builder.add(fuelCrystal, FuelCrystalItem.BURN_TIME));
 
-        var battery = Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "battery"),
-            new Item(new Item.Properties().stacksTo(1))
-        );
+        var battery = registerItem("battery", Item::new, new Item.Properties().stacksTo(1));
         // A battery that stacks, as some mods' energy items do.
-        var energyCell = Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell"), new Item(new Item.Properties())
-        );
-        var energyDrill = Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath("cctest", "energy_drill"),
-            new EnergyDrillItem(new Item.Properties())
-        );
+        var energyCell = registerItem("energy_cell", Item::new, new Item.Properties());
+        var energyDrill = registerItem("energy_drill", EnergyDrillItem::new, new Item.Properties());
         EnergyDrillItem.energy = new EnergyDrillItem.Energy() {
             @Override
             public int get(ItemStack stack) {
@@ -88,25 +71,23 @@ public class TestMod implements ModInitializer, ClientModInitializer {
             battery, energyCell, energyDrill
         );
 
-        var storageTestId = ResourceLocation.fromNamespaceAndPath("cctest", "storage_test");
-        var storageTest = Registry.register(BuiltInRegistries.BLOCK, storageTestId, new StorageTestBlock(BlockBehaviour.Properties.of()));
+        var storageTestKey = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(TestHooks.MOD_ID, "storage_test"));
+        var storageTest = Registry.register(BuiltInRegistries.BLOCK, storageTestKey, new StorageTestBlock(BlockBehaviour.Properties.of().setId(storageTestKey)));
         var storageTestType = Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE, storageTestId,
-            BlockEntityType.Builder.of(StorageTestBlockEntity::new, storageTest).build(null)
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, storageTestKey.identifier(),
+            new BlockEntityType<>(StorageTestBlockEntity::new, Set.<Block>of(storageTest))
         );
         StorageTestBlockEntity.setType(storageTestType);
         StorageTestStorages.register(storageTestType);
 
-        var phase = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "test_mod");
-=======
         var phase = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "test_mod");
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, phase);
         ServerLifecycleEvents.SERVER_STARTED.register(phase, TestHooks::onServerStarted);
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> CCTestCommand.register(dispatcher, buildContext));
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !TestHooks.onBeforeDestroyBlock(level, pos, state));
 
         Registry.register(BuiltInRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE, Identifier.fromNamespaceAndPath(TestHooks.MOD_ID, "client"), ClientTestEnvironment.CODEC);
+        Registry.register(BuiltInRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE, Identifier.fromNamespaceAndPath(TestHooks.MOD_ID, "batch"), BatchTestEnvironment.CODEC);
 
         var tests = TestMod.tests = TestHooks.loadTests();
         for (var test : tests) Registry.register(BuiltInRegistries.TEST_FUNCTION, test.getId(), test.getFunction());
@@ -117,6 +98,11 @@ public class TestMod implements ModInitializer, ClientModInitializer {
         ServerTickEvents.START_SERVER_TICK.register(ClientTestHooks::onServerTick);
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> ClientTestHooks.onOpenScreen(screen));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> Exporter.register(dispatcher));
+    }
+
+    private static <T extends Item> T registerItem(String name, Function<Item.Properties, T> factory, Item.Properties properties) {
+        var key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(TestHooks.MOD_ID, name));
+        return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(properties.setId(key)));
     }
 
     public static void registerDynamicEntries(List<RegistryLoadTask<?>> registries) {

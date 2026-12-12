@@ -356,45 +356,37 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .unlockedBy("has_computer", has(COMPUTER))
             .save(output);
 
-<<<<<<< HEAD
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.TANK.get())
+        shaped(RecipeCategory.TOOLS, ModRegistry.Items.TANK.get())
             .pattern("CGC")
             .pattern("GBG")
             .pattern("CGC")
             .define('C', Items.COPPER_INGOT)
             .define('G', Items.GLASS)
             .define('B', Items.BUCKET)
-            .unlockedBy("has_bucket", inventoryChange(Items.BUCKET))
-            .save(add);
+            .unlockedBy("has_bucket", has(Items.BUCKET))
+            .save(output);
 
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.MULTI_TANK.get())
+        shaped(RecipeCategory.TOOLS, ModRegistry.Items.MULTI_TANK.get())
             .pattern("GCG")
             .pattern("CTC")
             .pattern("GCG")
             .define('G', Items.GLASS)
             .define('C', Items.COPPER_INGOT)
             .define('T', ModRegistry.Items.TANK.get())
-            .unlockedBy("has_tank", inventoryChange(ModRegistry.Items.TANK.get()))
-            .save(add);
+            .unlockedBy("has_tank", has(ModRegistry.Items.TANK.get()))
+            .save(output);
 
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.TOOLS, ModRegistry.Items.MECHANICAL_HAND.get())
+        shaped(RecipeCategory.TOOLS, ModRegistry.Items.MECHANICAL_HAND.get())
             .pattern("III")
             .pattern("IPI")
             .pattern(" L ")
             .define('I', Items.IRON_INGOT)
             .define('P', Items.PISTON)
             .define('L', Items.LEVER)
-            .unlockedBy("has_computer", inventoryChange(COMPUTER))
-            .save(add);
+            .unlockedBy("has_computer", has(COMPUTER))
+            .save(output);
 
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.SPEAKER.get())
-=======
         shaped(RecipeCategory.REDSTONE, ModRegistry.Items.SPEAKER.get())
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             .pattern("###")
             .pattern("#N#")
             .pattern("#R#")
@@ -417,15 +409,9 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
         oneToOneConversionRecipe(ModRegistry.Items.WIRED_MODEM.get(), ModRegistry.Items.WIRED_MODEM_FULL.get(), null);
         oneToOneConversionRecipe(ModRegistry.Items.WIRED_MODEM_FULL.get(), ModRegistry.Items.WIRED_MODEM.get(), null);
 
-<<<<<<< HEAD
         // A wireless modem has a compass needle inside: equipped, it tells turtles and pocket computers their facing (#93).
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_NORMAL.get())
-            .pattern("#C#")
-=======
         shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_NORMAL.get())
-            .pattern("###")
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            .pattern("#C#")
             .pattern("#E#")
             .pattern("###")
             .define('#', Items.STONE)
@@ -434,14 +420,8 @@ final class RecipeProvider extends net.minecraft.data.recipes.RecipeProvider {
             .unlockedBy("has_computer", has(COMPUTER))
             .save(output);
 
-<<<<<<< HEAD
-        ShapedRecipeBuilder
-            .shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get())
-            .pattern("#C#")
-=======
         shaped(RecipeCategory.REDSTONE, ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get())
-            .pattern("###")
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            .pattern("#C#")
             .pattern("#E#")
             .pattern("###")
             .define('#', ingredients.goldIngot())

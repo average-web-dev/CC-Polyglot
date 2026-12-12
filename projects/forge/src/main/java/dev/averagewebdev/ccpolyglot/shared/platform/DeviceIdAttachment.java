@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.platform;
 
+import com.mojang.serialization.MapCodec;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import net.neoforged.bus.api.IEventBus;
@@ -21,7 +22,7 @@ public final class DeviceIdAttachment {
     private static final DeferredRegister<AttachmentType<?>> REGISTRY = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, CCPolyglotAPI.MOD_ID);
 
     static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<String, DeviceIds.Stored>>> DEVICE_IDS = REGISTRY.register(
-        "device_ids", () -> AttachmentType.<Map<String, DeviceIds.Stored>>builder(() -> Map.of()).serialize(DeviceIds.CODEC).build()
+        "device_ids", () -> AttachmentType.<Map<String, DeviceIds.Stored>>builder(() -> Map.of()).serialize(MapCodec.assumeMapUnsafe(DeviceIds.CODEC)).build()
     );
 
     private DeviceIdAttachment() {

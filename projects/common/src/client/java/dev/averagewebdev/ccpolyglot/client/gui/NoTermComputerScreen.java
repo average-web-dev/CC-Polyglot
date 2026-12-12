@@ -110,13 +110,8 @@ public class NoTermComputerScreen<T extends AbstractComputerMenu> extends Screen
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
 
-<<<<<<< HEAD
-        var font = minecraft().font;
-        var lines = font.split(Component.translatable("gui.cc_polyglot.pocket_computer_overlay"), (int) (width * 0.8));
-=======
         var font = minecraft.font;
-        var lines = font.split(Component.translatable("gui.computercraft.pocket_computer_overlay"), (int) (width * 0.8));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        var lines = font.split(Component.translatable("gui.cc_polyglot.pocket_computer_overlay"), (int) (width * 0.8));
         var y = 10;
         for (var line : lines) {
             graphics.text(font, line, (width / 2) - (font.width(line) / 2), y, 0xFFFFFFFF, true);

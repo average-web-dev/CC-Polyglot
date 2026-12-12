@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.details;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,7 +31,7 @@ class ItemComponentDetailsTest {
 
     private static Map<String, Object> details(ItemStack stack) {
         var data = new HashMap<String, Object>();
-        var read = ItemComponentDetails.read(stack);
+        var read = ItemComponentDetails.read(VanillaRegistries.createLookup(), stack);
         if (read.components() != null) data.put("components", read.components());
         if (read.omitted() != null) data.put("componentsOmitted", read.omitted());
         if (read.removed() != null) data.put("componentsRemoved", read.removed());

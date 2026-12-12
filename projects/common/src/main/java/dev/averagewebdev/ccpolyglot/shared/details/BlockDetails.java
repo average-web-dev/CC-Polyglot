@@ -13,8 +13,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
-<<<<<<< HEAD
 import java.util.Set;
 
 public class BlockDetails {
@@ -40,7 +38,7 @@ public class BlockDetails {
     /** The full details of a block, through the registry (other mods' fields included). */
     @SuppressWarnings("unchecked")
     public static Detail<BlockDetail> details(BlockReference block) {
-        return (Detail<BlockDetail>) VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block);
+        return (Detail<BlockDetail>) VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(block.level().registryAccess(), block);
     }
 
     public static BlockDetail basic(BlockReference block) {
@@ -49,7 +47,7 @@ public class BlockDetails {
 
     public static BlockDetail full(BlockReference block) {
         var mapColour = DetailHelpers.getMapColour(block.level(), block.pos(), block.state());
-        return new BlockDetail(name(block), state(block), DetailHelpers.getTags(block.state().getTags()), mapColour, mapColour);
+        return new BlockDetail(name(block), state(block), DetailHelpers.getTags(block.state()), mapColour, mapColour);
     }
 
     private static String name(BlockReference block) {
@@ -57,32 +55,9 @@ public class BlockDetails {
     }
 
     private static ScriptObject<String, Object> state(BlockReference block) {
-        var state = block.state();
         var table = new ScriptObject<String, Object>();
-        for (Map.Entry<Property<?>, ? extends Comparable<?>> entry : state.getValues().entrySet()) {
-            var property = entry.getKey();
-            table.put(property.getName(), getPropertyValue(property, entry.getValue()));
-        }
+        block.state().getValues().forEach(x -> table.put(x.property().getName(), getPropertyValue(x.property(), x.value())));
         return table;
-=======
-import java.util.stream.Collectors;
-
-public class BlockDetails {
-    public static void fillBasic(Map<? super String, Object> data, BlockReference block) {
-        var state = block.state();
-
-        data.put("name", DetailHelpers.getId(BuiltInRegistries.BLOCK, state.getBlock()));
-
-        data.put("state", state.getValues().collect(Collectors.toMap(
-            x -> x.property().getName(),
-            x -> getPropertyValue(x.property(), x.value())
-        )));
-    }
-
-    public static void fill(Map<? super String, Object> data, BlockReference block) {
-        data.put("tags", DetailHelpers.getTags(block.state()));
-        DetailHelpers.fillMapColour(data, block.level(), block.pos(), block.state());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })

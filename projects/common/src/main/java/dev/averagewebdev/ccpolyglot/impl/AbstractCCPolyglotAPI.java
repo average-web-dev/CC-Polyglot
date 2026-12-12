@@ -49,15 +49,9 @@ import java.io.InputStream;
 import java.util.function.Function;
 
 public abstract class AbstractCCPolyglotAPI implements CCPolyglotAPIService {
-<<<<<<< HEAD
-    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::basic, stack -> ItemDetails.of(stack, true));
-    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>(BlockDetails::basic, BlockDetails::full);
-    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>(EntityDetails::basic, EntityDetails::full);
-=======
-    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::fillBasic);
-    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>((m, r, b) -> BlockDetails.fillBasic(m, b));
-    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>((m, r, b) -> EntityDetails.fillBasic(m, b));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    private final DetailRegistry<ItemStack> itemStackDetails = new DetailRegistryImpl<>(ItemDetails::basic, (r, stack) -> ItemDetails.of(r, stack, true));
+    private final DetailRegistry<BlockReference> blockDetails = new DetailRegistryImpl<>((r, b) -> BlockDetails.basic(b), (r, b) -> BlockDetails.full(b));
+    private final DetailRegistry<Entity> entityDetails = new DetailRegistryImpl<>((r, e) -> EntityDetails.basic(e), (r, e) -> EntityDetails.full(e));
 
     protected static final ResourceKey<Registry<UpgradeType<? extends ITurtleUpgrade>>> turtleUpgradeRegistryId = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrade_type"));
     protected static final ResourceKey<Registry<UpgradeType<? extends IPocketUpgrade>>> pocketUpgradeRegistryId = ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "pocket_upgrade_type"));

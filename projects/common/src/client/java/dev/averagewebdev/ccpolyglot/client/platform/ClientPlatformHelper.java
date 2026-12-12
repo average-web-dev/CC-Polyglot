@@ -4,19 +4,13 @@
 
 package dev.averagewebdev.ccpolyglot.client.platform;
 
-<<<<<<< HEAD
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockAndTintGetter;
-import net.minecraft.world.level.material.Fluid;
-=======
 import dev.averagewebdev.ccpolyglot.impl.Services;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.ModelDebugName;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.material.Fluid;
 import org.jetbrains.annotations.Contract;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.jspecify.annotations.Nullable;
 
 public interface ClientPlatformHelper {
@@ -32,8 +26,8 @@ public interface ClientPlatformHelper {
      * @param <T>  The type of baked model.
      * @return The newly created model key.
      */
-<<<<<<< HEAD
-    void renderBakedModel(PoseStack transform, MultiBufferSource buffers, BakedModel model, int lightmapCoord, int overlayLight, int @Nullable [] tints);
+    @Contract("_ -> new")
+    <T> ModelKey<T> createModelKey(ModelDebugName name);
 
     /**
      * How a fluid looks in the world: its still texture and its tint there.
@@ -53,9 +47,7 @@ public interface ClientPlatformHelper {
      * @param tint   The tint, as ARGB.
      */
     record FluidLook(TextureAtlasSprite sprite, int tint) {
-=======
-    @Contract("_ -> new")
-    <T> ModelKey<T> createModelKey(ModelDebugName name);
+    }
 
     final class Instance {
         static final @Nullable ClientPlatformHelper INSTANCE;
@@ -69,6 +61,5 @@ public interface ClientPlatformHelper {
 
         private Instance() {
         }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

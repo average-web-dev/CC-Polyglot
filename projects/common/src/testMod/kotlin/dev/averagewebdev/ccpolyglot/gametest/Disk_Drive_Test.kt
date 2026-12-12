@@ -121,7 +121,7 @@ class Disk_Drive_Test {
     fun Moves_mount(helper: GameTestHelper) = helper.sequence {
         thenOnComputer { } // Wait for the computer to start up
         thenExecute {
-            helper.setContainerItem(BlockPos(1, 2, 2), 0, ItemStack(ModRegistry.Items.DISK.get()))
+            helper.setContainerItem(BlockPos(1, 1, 2), 0, ItemStack(ModRegistry.Items.DISK.get()))
         }
         thenOnComputer {
             assertEquals("mnt/disk", callPeripheral("right", "getMountPath")?.get(0))
@@ -139,7 +139,7 @@ class Disk_Drive_Test {
         }
         thenIdle(2)
         thenExecute {
-            helper.setContainerItem(BlockPos(1, 2, 2), 0, ItemStack(ModRegistry.Items.DISK.get()))
+            helper.setContainerItem(BlockPos(1, 1, 2), 0, ItemStack(ModRegistry.Items.DISK.get()))
         }
         thenIdle(2)
         thenOnComputer {
@@ -172,13 +172,8 @@ class Disk_Drive_Test {
 
         // Adding items should provide power
         thenExecute {
-<<<<<<< HEAD
-            val drive = helper.getBlockEntity(drivePos, ModRegistry.BlockEntities.DISK_DRIVE.get())
-            drive.setItem(0, ItemStack(ModRegistry.Items.DISK.get()))
-=======
             val drive = helper.getBlockEntity(drivePos, DiskDriveBlockEntity::class.java)
-            drive.setItem(0, ItemStack(ModRegistry.Items.TREASURE_DISK.get()))
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            drive.setItem(0, ItemStack(ModRegistry.Items.DISK.get()))
             drive.setChanged()
         }
         thenIdle(2)
@@ -266,20 +261,7 @@ class Disk_Drive_Test {
                     },
                 ),
             )
-<<<<<<< HEAD
-            helper.assertContainerEmpty(BlockPos(3, 2, 2))
-=======
-
-            helper.assertContainerExactly(
-                BlockPos(3, 1, 2),
-                listOf(
-                    ItemStack(ModRegistry.Items.TREASURE_DISK.get()).also {
-                        it.set(ModRegistry.DataComponents.TREASURE_DISK.get(), TreasureDisk("Demo disk", "demo"))
-                        DataComponentUtil.setDyeColour(it, 123456)
-                    },
-                ),
-            )
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            helper.assertContainerEmpty(BlockPos(3, 1, 2))
         }
     }
 }

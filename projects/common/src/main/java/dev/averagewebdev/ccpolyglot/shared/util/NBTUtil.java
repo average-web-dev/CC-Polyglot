@@ -28,25 +28,7 @@ public final class NBTUtil {
     private NBTUtil() {
     }
 
-<<<<<<< HEAD
-    public static <T> @Nullable T decodeFrom(Codec<T> codec, HolderLookup.Provider registries, CompoundTag tag, String key) {
-        var childTag = tag.get(key);
-        return childTag == null ? null : codec.parse(registries.createSerializationContext(NbtOps.INSTANCE), childTag)
-            .resultOrPartial(e -> LOG.warn("Failed to parse NBT: {}", e))
-            .orElse(null);
-    }
-
-    public static <T> void encodeTo(Codec<T> codec, HolderLookup.Provider registries, CompoundTag destination, String key, @Nullable T value) {
-        if (value == null) return;
-        codec.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), value)
-            .resultOrPartial(e -> LOG.warn("Failed to save NBT: {}", e))
-            .ifPresent(x -> destination.put(key, x));
-    }
-
     public static @Nullable Object toScript(@Nullable Tag tag) {
-=======
-    public static @Nullable Object toLua(@Nullable Tag tag) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         if (tag == null) return null;
 
         return switch (tag.getId()) {
@@ -56,15 +38,9 @@ public final class NBTUtil {
             case Tag.TAG_COMPOUND -> {
                 var compound = (CompoundTag) tag;
                 Map<String, Object> map = new HashMap<>(compound.size());
-<<<<<<< HEAD
-                for (var key : compound.getAllKeys()) {
-                    var value = toScript(compound.get(key));
-                    if (value != null) map.put(key, value);
-=======
                 for (var entry : compound.entrySet()) {
-                    var value = toLua(entry.getValue());
+                    var value = toScript(entry.getValue());
                     if (value != null) map.put(entry.getKey(), value);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 }
                 yield map;
             }

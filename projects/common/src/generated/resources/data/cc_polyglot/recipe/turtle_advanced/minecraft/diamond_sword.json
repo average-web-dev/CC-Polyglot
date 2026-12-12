@@ -2,10 +2,9 @@
   "type": "cc_polyglot:impostor_shaped",
   "category": "redstone",
   "group": "cc_polyglot:turtle_advanced",
-  "key": {"#": "minecraft:diamond_sword", "T": "cc_polyglot:turtle_advanced"},
+  "key": {"#": {"item": "minecraft:diamond_sword"}, "T": {"item": "cc_polyglot:turtle_advanced"}},
   "pattern": ["#T"],
   "result": {
-<<<<<<< HEAD
     "components": {
       "cc_polyglot:right_turtle_upgrade": {
         "id": "minecraft:diamond_sword",
@@ -13,9 +12,6 @@
       }
     },
     "count": 1,
-=======
-    "components": {"cc_polyglot:right_turtle_upgrade": {"id": "minecraft:diamond_sword"}},
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     "id": "cc_polyglot:turtle_advanced"
   }
 }

@@ -4,12 +4,8 @@
 
 package dev.averagewebdev.ccpolyglot.shared.config;
 
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolDurability;
-import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorRenderer;
 
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 /**
  * CC: Polyglot's global config.
  *

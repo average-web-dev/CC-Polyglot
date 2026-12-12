@@ -53,15 +53,6 @@ import static net.minecraft.commands.Commands.literal;
 public final class CommandCCPolyglot {
     public static final UUID SYSTEM_UUID = new UUID(0, 0);
 
-<<<<<<< HEAD
-    /**
-     * The client-side command to open the folder. Ideally this would live under the main {@code ccpolyglot}
-     * namespace, but unfortunately that overrides commands, rather than merging them.
-     */
-    public static final String CLIENT_OPEN_FOLDER = "cc_polyglot-computer-folder";
-
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     private CommandCCPolyglot() {
     }
 
@@ -436,13 +427,8 @@ public final class CommandCCPolyglot {
 
         return link(
             text("\u270E"),
-<<<<<<< HEAD
-            "/" + CLIENT_OPEN_FOLDER + " " + id,
-            Component.translatable("commands.cc_polyglot.dump.open_path")
-=======
             PlatformHelper.get().createOpenFolderAction(file),
-            Component.translatable("commands.computercraft.dump.open_path")
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            Component.translatable("commands.cc_polyglot.dump.open_path")
         );
     }
 

@@ -47,34 +47,20 @@ public interface DetailRegistry<T> {
      * <p>
      * This method <em>MAY</em> be thread safe: consult the instance's documentation for details.
      *
-<<<<<<< HEAD
-     * @param object The object to get details for.
-     * @return The basic details. This is a {@link Map} too: read its fields with {@link Map#get}.
-     */
-    Detail<?> getBasicDetails(T object);
-=======
      * @param registries The current registries.
      * @param object     The object to get details for.
-     * @return The basic details.
+     * @return The basic details. This is a {@link Map} too: read its fields with {@link Map#get}.
      */
-    Map<String, Object> getBasicDetails(HolderLookup.Provider registries, T object);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    Detail<?> getBasicDetails(HolderLookup.Provider registries, T object);
 
     /**
      * Compute all details about an object, using {@link #getBasicDetails(HolderLookup.Provider, Object)} and any registered providers.
      * <p>
      * This method is <em>NOT</em> thread safe. It should only be called from the computer thread.
      *
-<<<<<<< HEAD
-     * @param object The object to get details for.
-     * @return The computed details. This is a {@link Map} too: read its fields with {@link Map#get}.
-     */
-    Detail<?> getDetails(T object);
-=======
      * @param registries The current registries.
      * @param object     The object to get details for.
-     * @return The computed details.
+     * @return The computed details. This is a {@link Map} too: read its fields with {@link Map#get}.
      */
-    Map<String, Object> getDetails(HolderLookup.Provider registries, T object);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    Detail<?> getDetails(HolderLookup.Provider registries, T object);
 }

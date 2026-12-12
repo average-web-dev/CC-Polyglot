@@ -9,7 +9,6 @@ import dev.averagewebdev.ccpolyglot.api.turtle.*;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeType;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleUtil;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.ActiveCommand;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain;
@@ -26,15 +25,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.ProjectileItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.block.BrushableBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.phys.EntityHitResult;
 import org.jspecify.annotations.Nullable;
-
-import java.util.function.Function;
 
 /**
  * The mechanical hand: a tool upgrade that acts with the item in the turtle's selected slot, as a player's hand does.
@@ -65,7 +63,7 @@ public class TurtleHand extends AbstractTurtleUpgrade {
         public static final Options DEFAULT = new Options(false, null, false);
     }
 
-    public TurtleHand(ItemStack stack) {
+    public TurtleHand(ItemStackTemplate stack) {
         super(TurtleUpgradeType.TOOL, ADJECTIVE, stack);
     }
 
@@ -93,7 +91,8 @@ public class TurtleHand extends AbstractTurtleUpgrade {
     }
 
     /**
-     * Whether the hand refuses an item it would have to aim with: a bow, a crossbow, a trident, anything thrown or shot,
+     * Whether the hand refuses an item it would have to aim with: a bow, a crossbow, a trident, a spear, anything thrown
+     * or shot,
      * and the items of {@link CCPolyglotTags.Items#TURTLE_HAND_CANNOT_USE}.
      *
      * @param stack The item.
@@ -101,7 +100,8 @@ public class TurtleHand extends AbstractTurtleUpgrade {
      */
     public static boolean needsAiming(ItemStack stack) {
         var animation = stack.getUseAnimation();
-        return animation == UseAnim.BOW || animation == UseAnim.CROSSBOW || animation == UseAnim.SPEAR
+        return animation == ItemUseAnimation.BOW || animation == ItemUseAnimation.CROSSBOW || animation == ItemUseAnimation.TRIDENT
+            || animation == ItemUseAnimation.SPEAR
             || stack.getItem() instanceof ProjectileWeaponItem || stack.getItem() instanceof ProjectileItem
             || stack.is(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE);
     }
@@ -132,7 +132,7 @@ public class TurtleHand extends AbstractTurtleUpgrade {
     private static void endTick(ITurtleAccess turtle, TurtlePlayer turtlePlayer, boolean keepUsing) {
         var player = turtlePlayer.player();
         // Turtles are not ticked as players, so an item's cooldown would never end.
-        player.getCooldowns().removeCooldown(player.getMainHandItem().getItem());
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(player.getMainHandItem()));
         player.setShiftKeyDown(false);
         turtlePlayer.unloadInventory(turtle, keepUsing);
     }
@@ -145,9 +145,9 @@ public class TurtleHand extends AbstractTurtleUpgrade {
         var hit = WorldUtil.clip(level, player.position(), player.getViewVector(1.0f), 1.5, null);
         if (hit instanceof EntityHitResult entityHit) {
             var entity = entityHit.getEntity();
-            DropConsumer.set(entity, collect(player));
-            var used = PlatformHelper.get().interactWithEntity(player, entity, entityHit.getLocation());
-            TurtleUtil.stopConsuming(turtle);
+            DropConsumer.set(entity);
+            var used = PlatformHelper.get().interactWithEntity(player, entityHit);
+            stopCollecting(turtle, player);
             if (used) return TurtleCommandResult.success();
         }
 
@@ -161,9 +161,9 @@ public class TurtleHand extends AbstractTurtleUpgrade {
             if (denied) player.setShiftKeyDown(true);
 
             var blockHit = TurtlePlaceCommand.getHitResult(target, direction.getOpposite());
-            DropConsumer.set(level, target, collect(player));
+            DropConsumer.set(level, target);
             var result = player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND, blockHit);
-            TurtleUtil.stopConsuming(turtle);
+            stopCollecting(turtle, player);
             player.setShiftKeyDown(sneak);
             if (result.consumesAction()) return TurtleCommandResult.success();
         }
@@ -172,10 +172,11 @@ public class TurtleHand extends AbstractTurtleUpgrade {
 
         // A turtle has no hunger, and eating would only waste the item.
         var animation = stack.getUseAnimation();
-        if (animation == UseAnim.EAT || animation == UseAnim.DRINK) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot eat or drink");
+        if (animation == ItemUseAnimation.EAT || animation == ItemUseAnimation.DRINK) return TurtleCommandResult.failure(TurtleErrorCodes.TOOL, "Cannot eat or drink");
 
         var result = player.gameMode.useItem(player, level, stack, InteractionHand.MAIN_HAND);
-        return result.consumesAction() || result == InteractionResult.CONSUME_PARTIAL
+        // An item held in use (a shield, a brush) is a success too: InteractionResult.CONSUME.
+        return result.consumesAction()
             ? TurtleCommandResult.success() : TurtleCommandResult.nothing("Cannot use this item here");
     }
 
@@ -277,12 +278,12 @@ public class TurtleHand extends AbstractTurtleUpgrade {
         turtlePlayer.loadInventory(turtle);
         var modifiers = turtlePlayer.holdModifiers();
         try {
-            DropConsumer.set(entity, collect(player));
+            DropConsumer.set(entity);
             var result = PlatformHelper.get().canAttackEntity(player, entity);
             var attacked = result.consumesAction() || (result == InteractionResult.PASS && entity.isAttackable()
                 && !entity.skipAttackInteraction(player)
                 && TurtleTool.attackEntity(player, direction, entity, (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE)));
-            TurtleUtil.stopConsuming(turtle);
+            stopCollecting(turtle, player);
             return attacked ? TurtleCommandResult.success() : NOTHING_TO_ATTACK;
         } finally {
             modifiers.run();
@@ -336,11 +337,11 @@ public class TurtleHand extends AbstractTurtleUpgrade {
             if (turtlePlayer.isBlockProtected(level, position)) return TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
 
             // The block drops what it would for a player holding this item: nothing when the item does not harvest it.
-            DropConsumer.set(level, position, collect(player));
+            DropConsumer.set(level, position);
             var before = level.getBlockState(position);
             // A block broken in parts (a cable and its modem) cancels the break on Fabric once it removed one part.
             var broken = player.gameMode.destroyBlock(position) || level.getBlockState(position) != before;
-            TurtleUtil.stopConsuming(turtle);
+            stopCollecting(turtle, player);
             return broken ? TurtleCommandResult.success() : TurtleCommandResult.failure(TurtleErrorCodes.PROTECTED, "Cannot break protected block");
         } finally {
             turtlePlayer.unloadInventory(turtle);
@@ -348,11 +349,16 @@ public class TurtleHand extends AbstractTurtleUpgrade {
     }
 
     /**
-     * Collect drops into the fake player's inventory, which holds the turtle's while the hand acts; unloading it puts
-     * them into the turtle (or drops what does not fit).
+     * Stop collecting drops and put them into the fake player's inventory, which holds the turtle's while the hand
+     * acts; unloading it puts them into the turtle. What does not fit is dropped behind the turtle.
      */
-    private static Function<ItemStack, ItemStack> collect(ServerPlayer player) {
-        return stack -> InventoryUtil.storeItemsFromOffset(player.getInventory(), stack, 0);
+    private static void stopCollecting(ITurtleAccess turtle, ServerPlayer player) {
+        for (var stack : DropConsumer.stop()) {
+            var remainder = InventoryUtil.storeItemsFromOffset(player.getInventory(), stack, 0);
+            if (!remainder.isEmpty()) {
+                WorldUtil.dropItemStack(turtle.getLevel(), turtle.getPosition(), turtle.getDirection().getOpposite(), remainder);
+            }
+        }
     }
 
     @Override

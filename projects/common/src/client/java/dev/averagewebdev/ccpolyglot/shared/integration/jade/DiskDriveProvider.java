@@ -9,7 +9,7 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.diskdrive.DiskDriveBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -23,7 +23,7 @@ import snownee.jade.api.config.IPluginConfig;
 enum DiskDriveProvider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
     INSTANCE;
 
-    static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "disk_drive");
+    static final Identifier UID = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "disk_drive");
     private static final String DISK_ID = "gui.cc_polyglot.tooltip.disk_id";
     private static final String TAG_ID = "cc_polyglot:disk_id";
 
@@ -38,11 +38,11 @@ enum DiskDriveProvider implements IBlockComponentProvider, IServerDataProvider<B
     @Override
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
         var data = accessor.getServerData();
-        if (data.contains(TAG_ID)) tooltip.add(Component.translatable(DISK_ID, data.getInt(TAG_ID)));
+        data.getInt(TAG_ID).ifPresent(id -> tooltip.add(Component.translatable(DISK_ID, id)));
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return UID;
     }
 }

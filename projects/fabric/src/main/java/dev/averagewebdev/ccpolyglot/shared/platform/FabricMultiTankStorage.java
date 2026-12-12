@@ -47,7 +47,7 @@ public final class FabricMultiTankStorage implements Storage<FluidVariant> {
 
     @Override
     public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        if (resource.isBlank() || !resource.getComponents().isEmpty() || context.getAmount() <= 0) return 0;
+        if (resource.isBlank() || !resource.getComponentsPatch().isEmpty() || context.getAmount() <= 0) return 0;
         if (!context.getItemVariant().isOf(ModRegistry.Items.MULTI_TANK.get())) return 0;
 
         var contents = contents();
@@ -59,7 +59,7 @@ public final class FabricMultiTankStorage implements Storage<FluidVariant> {
 
     @Override
     public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-        if (resource.isBlank() || !resource.getComponents().isEmpty() || context.getAmount() <= 0) return 0;
+        if (resource.isBlank() || !resource.getComponentsPatch().isEmpty() || context.getAmount() <= 0) return 0;
 
         var contents = contents();
         var fluid = resource.getFluid();

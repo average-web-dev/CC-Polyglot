@@ -16,10 +16,11 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
@@ -38,11 +39,11 @@ import java.util.Optional;
 public final class GenericTurtleTool extends TurtleTool {
     public static final String ADJECTIVE = "upgrade.cc_polyglot.tool.adjective";
 
-    private static final TagKey<Item> TOOLS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "tools"));
+    private static final TagKey<Item> TOOLS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "tools"));
 
     public GenericTurtleTool(Ingredient ingredient) {
         super(new TurtleToolSpec(
-            Component.translatable(ADJECTIVE), Items.AIR, TurtleToolSpec.DEFAULT_DAMAGE_MULTIPLIER, true, Optional.empty(), Optional.empty()
+            Component.translatable(ADJECTIVE), Items.AIR.builtInRegistryHolder(), TurtleToolSpec.DEFAULT_DAMAGE_MULTIPLIER, true, Optional.empty(), Optional.empty()
         ), ingredient);
     }
 
@@ -78,7 +79,7 @@ public final class GenericTurtleTool extends TurtleTool {
     }
 
     @Override
-    public DataComponentPatch getUpgradeData(ItemStack stack) {
+    public DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
         return DataComponentPatch.EMPTY;
     }
 

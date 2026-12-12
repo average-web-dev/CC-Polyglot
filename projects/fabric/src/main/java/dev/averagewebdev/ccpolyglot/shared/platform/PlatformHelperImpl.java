@@ -24,11 +24,8 @@ import dev.averagewebdev.ccpolyglot.shared.equipment.EquipmentPeripheral;
 import dev.averagewebdev.ccpolyglot.api.peripheral.PeripheralLookup;
 import dev.averagewebdev.ccpolyglot.impl.Peripherals;
 import dev.averagewebdev.ccpolyglot.mixin.ArgumentTypeInfosAccessor;
-<<<<<<< HEAD
-import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
-=======
 import dev.averagewebdev.ccpolyglot.shared.CCPolyglot;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import dev.averagewebdev.ccpolyglot.shared.config.ConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.network.container.ContainerData;
 import dev.averagewebdev.ccpolyglot.shared.util.InventoryUtil;
@@ -49,15 +46,11 @@ import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
-<<<<<<< HEAD
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
-import net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage;
-=======
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.loader.api.FabricLoader;
@@ -157,18 +150,13 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-<<<<<<< HEAD
     public ItemContainer wrapContainer(Container container) {
-        return new FabricItemContainer(InventoryStorage.of(container, null));
-=======
-    public ContainerTransfer.Slotted wrapContainer(Container container) {
-        return FabricContainerTransfer.of(ContainerStorage.of(container, null));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        return new FabricItemContainer(ContainerStorage.of(container, null));
     }
 
     @Override
     public ItemContainer wrapContainerRotated(Container container, int offset) {
-        return FabricItemContainer.rotated(InventoryStorage.of(container, null), offset);
+        return FabricItemContainer.rotated(ContainerStorage.of(container, null), offset);
     }
 
     @Override
@@ -177,8 +165,7 @@ public class PlatformHelperImpl implements PlatformHelper {
         if (storage != null) return new FabricItemContainer(storage);
 
         var entity = InventoryUtil.getEntityContainer(level, pos, side);
-<<<<<<< HEAD
-        return entity == null ? null : new FabricItemContainer(InventoryStorage.of(entity, side));
+        return entity == null ? null : new FabricItemContainer(ContainerStorage.of(entity, side));
     }
 
     @Override
@@ -307,9 +294,6 @@ public class PlatformHelperImpl implements PlatformHelper {
             // We only update the reference after a final commit.
             reference.set(stack);
         }
-=======
-        return entity == null ? null : FabricContainerTransfer.of(ContainerStorage.of(entity, side));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -371,7 +355,7 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
         if (peripheral instanceof EquipmentPeripheral equipment) return equipment.items();
-        return new InventoryMethods().getContainer(peripheral);
+        return InventoryMethods.container(peripheral);
     }
 
     @Override
@@ -488,7 +472,6 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-<<<<<<< HEAD
     public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
         return entity.getAttached(DeviceIdAttachment.DEVICE_IDS);
     }
@@ -496,12 +479,13 @@ public class PlatformHelperImpl implements PlatformHelper {
     @Override
     public void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids) {
         entity.setAttached(DeviceIdAttachment.DEVICE_IDS, ids);
-=======
+    }
+
+    @Override
     public ClickEvent createOpenFolderAction(Path path) {
         return new ClickEvent.RunCommand(
             "/" + CCPolyglot.CLIENT_OPEN_FOLDER + " " + StringArgumentType.escapeIfRequired(path.toAbsolutePath().toString())
         );
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private static final class RegistrationHelperImpl<T> implements RegistrationHelper<T> {

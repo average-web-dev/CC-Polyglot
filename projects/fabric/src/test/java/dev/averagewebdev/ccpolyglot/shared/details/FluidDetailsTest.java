@@ -11,8 +11,6 @@ import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;
 import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @WithMinecraft
@@ -37,16 +35,13 @@ public class FluidDetailsTest {
 
     @Test
     public void testAmountInMillibuckets() {
-        var data = new HashMap<String, Object>();
-        FluidDetails.fillBasic(data, tank(FluidConstants.BUCKET));
-        assertEquals("minecraft:water", data.get("name"));
-        assertEquals(1000L, data.get("amount"), "A bucket is 1000 mB, as on NeoForge");
+        var detail = FluidDetails.basic(tank(FluidConstants.BUCKET));
+        assertEquals("minecraft:water", detail.name());
+        assertEquals(1000L, detail.amount(), "A bucket is 1000 mB, as on NeoForge");
     }
 
     @Test
     public void testPartialMillibucketRoundsDown() {
-        var data = new HashMap<String, Object>();
-        FluidDetails.fillBasic(data, tank(FluidConstants.BOTTLE));
-        assertEquals(333L, data.get("amount"));
+        assertEquals(333L, FluidDetails.basic(tank(FluidConstants.BOTTLE)).amount());
     }
 }

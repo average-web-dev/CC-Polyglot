@@ -15,13 +15,8 @@ import net.minecraft.world.item.ItemStackTemplate;
 
 
 public class TurtleCraftingTable extends AbstractTurtleUpgrade {
-<<<<<<< HEAD
-    public TurtleCraftingTable(ItemStack stack) {
-        super(TurtleUpgradeType.PERIPHERAL, "upgrade.cc_polyglot.crafting_table.adjective", stack);
-=======
     public TurtleCraftingTable(ItemStackTemplate stack) {
-        super(TurtleUpgradeType.PERIPHERAL, "upgrade.minecraft.crafting_table.adjective", stack);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        super(TurtleUpgradeType.PERIPHERAL, "upgrade.cc_polyglot.crafting_table.adjective", stack);
     }
 
     @Override

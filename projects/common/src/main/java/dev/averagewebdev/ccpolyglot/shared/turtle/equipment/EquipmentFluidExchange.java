@@ -14,7 +14,7 @@ import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -169,7 +169,7 @@ public final class EquipmentFluidExchange {
 
     private static @Nullable Fluid fluid(Optional<String> name) throws ScriptException {
         if (name.isEmpty()) return null;
-        var id = ResourceLocation.tryParse(name.get());
+        var id = Identifier.tryParse(name.get());
         var fluid = id == null ? null : BuiltInRegistries.FLUID.getOptional(id).orElse(null);
         if (fluid == null || fluid == Fluids.EMPTY) throw new ScriptException("Unknown fluid " + name.get());
         return fluid;

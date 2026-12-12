@@ -4,10 +4,11 @@
 
 package dev.averagewebdev.ccpolyglot.shared.recipe;
 
-import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
-import net.minecraft.core.HolderLookup;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -24,6 +25,10 @@ import java.util.Set;
  * item, keeping only the name and colour.
  */
 public final class ConversionRecipe extends CustomShapelessRecipe {
+    public static final MapCodec<ConversionRecipe> CODEC = ShapelessRecipeSpec.CODEC.xmap(ConversionRecipe::new, CustomShapelessRecipe::toSpec);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ConversionRecipe> STREAM_CODEC = ShapelessRecipeSpec.STREAM_CODEC.map(ConversionRecipe::new, CustomShapelessRecipe::toSpec);
+    public static final RecipeSerializer<ConversionRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
+
     /** The components the result keeps. */
     private static final Set<DataComponentType<?>> KEPT = Set.of(DataComponents.CUSTOM_NAME, DataComponents.DYED_COLOR);
 
@@ -38,22 +43,22 @@ public final class ConversionRecipe extends CustomShapelessRecipe {
     @Override
     public boolean matches(CraftingInput input, Level level) {
         var item = single(input);
-        return item != null && getIngredients().getFirst().test(item) && isConvertible(item);
+        return item != null && toSpec().ingredients().getFirst().test(item) && isConvertible(item);
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingInput input) {
         var item = single(input);
         if (item == null) return ItemStack.EMPTY;
 
-        var result = getResultItem(registries).copy();
+        var result = toSpec().result().create();
         for (var type : KEPT) copy(item, result, type);
         return result;
     }
 
     @Override
     public RecipeSerializer<ConversionRecipe> getSerializer() {
-        return ModRegistry.RecipeSerializers.CONVERSION.get();
+        return SERIALIZER;
     }
 
     private static @Nullable ItemStack single(CraftingInput input) {

@@ -16,11 +16,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-<<<<<<< HEAD
-import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 import static dev.averagewebdev.ccpolyglot.core.util.Nullability.assertNonNull;
 
@@ -51,13 +47,12 @@ public final class DropConsumer {
         dropBounds = new AABB(pos).inflate(2, 2, 2);
     }
 
-<<<<<<< HEAD
     /**
      * Also capture experience orbs spawned while capturing drops, so they can be {@linkplain #useExperience(IntUnaryOperator) used}.
      * What is left is spawned again when capturing ends.
      */
     public static void captureExperience() {
-        if (remainingDrops == null) throw new IllegalStateException("Not currently capturing");
+        if (drops == null) throw new IllegalStateException("Not currently capturing");
         experience = new ArrayList<>();
     }
 
@@ -72,22 +67,14 @@ public final class DropConsumer {
         captured.replaceAll(orb -> new Experience(orb.position(), use.applyAsInt(orb.value())));
     }
 
-    public static List<ItemStack> clear() {
-        var remainingStacks = remainingDrops;
+    public static List<ItemStack> stop() {
+        var remainingStacks = drops;
         if (remainingStacks == null) throw new IllegalStateException("Not currently capturing");
 
         var capturedExperience = experience;
         var world = dropWorld;
         experience = null;
-        dropConsumer = null;
-        remainingDrops = null;
-=======
-    public static List<ItemStack> stop() {
-        var remainingStacks = drops;
-        if (remainingStacks == null) throw new IllegalStateException("Not currently capturing");
-
         drops = null;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         dropEntity = null;
         dropWorld = null;
         dropBounds = null;

@@ -179,21 +179,17 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     }
 
     @Override
-<<<<<<< HEAD
+    public ClickEvent createOpenFolderAction(Path path) {
+        throw new UnsupportedOperationException("Cannot create open folder ClickEvent");
+    }
+
+    @Override
     public ItemContainer wrapContainer(Container container) {
         throw new UnsupportedOperationException("Cannot wrap container");
     }
 
     @Override
     public ItemContainer wrapContainerRotated(Container container, int offset) {
-=======
-    public ClickEvent createOpenFolderAction(Path path) {
-        throw new UnsupportedOperationException("Cannot create open folder ClickEvent");
-    }
-
-    @Override
-    public ContainerTransfer.Slotted wrapContainer(Container container) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         throw new UnsupportedOperationException("Cannot wrap container");
     }
 

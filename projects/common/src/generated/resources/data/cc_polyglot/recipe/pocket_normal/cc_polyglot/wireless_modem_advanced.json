@@ -2,10 +2,12 @@
   "type": "cc_polyglot:impostor_shaped",
   "category": "redstone",
   "group": "cc_polyglot:pocket_normal",
-  "key": {"#": "cc_polyglot:wireless_modem_advanced", "P": "cc_polyglot:pocket_computer_normal"},
+  "key": {
+    "#": {"item": "cc_polyglot:wireless_modem_advanced"},
+    "P": {"item": "cc_polyglot:pocket_computer_normal"}
+  },
   "pattern": ["#", "P"],
   "result": {
-<<<<<<< HEAD:projects/common/src/generated/resources/data/cc_polyglot/recipe/pocket_normal/cc_polyglot/wireless_modem_advanced.json
     "components": {
       "cc_polyglot:pocket_upgrade": {
         "id": "cc_polyglot:wireless_modem_advanced",
@@ -13,9 +15,6 @@
       }
     },
     "count": 1,
-=======
-    "components": {"cc_polyglot:back_pocket_upgrade": {"id": "cc_polyglot:wireless_modem_advanced"}},
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names):projects/common/src/generated/resources/data/cc_polyglot/recipe/pocket_normal/computercraft/wireless_modem_advanced.json
     "id": "cc_polyglot:pocket_computer_normal"
   }
 }

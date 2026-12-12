@@ -15,6 +15,7 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * A compass on a side of a turtle: the {@link CompassPeripheral}, and the turtle knows which way it faces.
  */
 public class TurtleCompass extends AbstractTurtleUpgrade {
-    public TurtleCompass(ItemStack stack) {
+    public TurtleCompass(ItemStackTemplate stack) {
         super(TurtleUpgradeType.PERIPHERAL, "upgrade.cc_polyglot.compass.adjective", stack);
     }
 
@@ -38,15 +39,13 @@ public class TurtleCompass extends AbstractTurtleUpgrade {
     }
 
     @Override
-    public DataComponentPatch getUpgradeData(ItemStack stack) {
-        return stack.getComponentsPatch();
+    public DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
+        return stack.components();
     }
 
     @Override
-    public ItemStack getUpgradeItem(DataComponentPatch upgradeData) {
-        var item = getCraftingItem().copy();
-        item.applyComponents(upgradeData);
-        return item;
+    public ItemStackTemplate getUpgradeItem(DataComponentPatch upgradeData) {
+        return ItemStackTemplate.fromNonEmptyStack(getCraftingItem().apply(upgradeData));
     }
 
     @Override
@@ -75,7 +74,7 @@ public class TurtleCompass extends AbstractTurtleUpgrade {
 
         @Override
         protected ItemStack compass() {
-            return getUpgradeItem(turtle.getUpgradeData(side));
+            return getUpgradeItem(turtle.getUpgradeData(side)).create();
         }
 
         @Override

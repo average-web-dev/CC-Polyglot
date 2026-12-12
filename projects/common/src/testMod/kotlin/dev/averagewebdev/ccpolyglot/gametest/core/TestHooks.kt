@@ -4,6 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.gametest.core
 
+import com.mojang.serialization.MapCodec
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI
 import dev.averagewebdev.ccpolyglot.core.ComputerContext
 import dev.averagewebdev.ccpolyglot.core.computer.computerthread.ComputerThread
@@ -149,24 +150,21 @@ object TestHooks {
     private val defaultEnvironment: Holder<TestEnvironmentDefinition<*>> =
         Holder.direct(TestEnvironmentDefinition.AllOf())
 
+    private val batchEnvironments = mutableMapOf<String, Holder<TestEnvironmentDefinition<*>>>()
+
     /**
      * Gather a list of all game tests.
      */
     @JvmStatic
-<<<<<<< HEAD
-    fun loadTests(fallbackRegister: Consumer<Method>) {
+    fun loadTests(): List<TestInstance> {
         // Set by the runGametestWithCCTweaked tasks: fail rather than pass without CC: Tweaked.
         val withCCTweaked = System.getProperty("cctest.with-cc-tweaked").toBoolean()
         if (withCCTweaked && !Coexistence_Test.isCCTweakedInstalled()) {
             throw IllegalStateException("cctest.with-cc-tweaked is set, but CC: Tweaked (computercraft) is not loaded")
         }
         val classes = if (withCCTweaked) testClasses + Coexistence_Test::class.java else testClasses
-        for (testClass in classes) {
-=======
-    fun loadTests(): List<TestInstance> {
         val tests = mutableListOf<TestInstance>()
-        for (testClass in testClasses) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        for (testClass in classes) {
             for (method in testClass.declaredMethods) {
                 registerTest(testClass, method, tests)
             }
@@ -181,9 +179,13 @@ object TestHooks {
         method.getAnnotation(GameTest::class.java)?.let { testInfo ->
             if (!TestTags.isEnabled(testInfo.tag)) return
 
-            val environment: Holder<TestEnvironmentDefinition<*>> = when (testInfo.tag) {
-                TestTags.COMMON -> defaultEnvironment
-                else -> Holder.direct(ClientTestEnvironment())
+            // Tests within a batch run concurrently, and a batch is made of the tests sharing an environment: a test
+            // with a batch of its own (one which changes a global config option) gets an environment of its own.
+            // TODO(26.1): needs GameTest.batch (api/GameTest.kt), the 1.21.1 annotation's batch.
+            val environment: Holder<TestEnvironmentDefinition<*>> = when {
+                testInfo.tag != TestTags.COMMON -> Holder.direct(ClientTestEnvironment())
+                testInfo.batch.isNotEmpty() -> batchEnvironments.getOrPut(testInfo.batch) { Holder.direct(BatchTestEnvironment()) }
+                else -> defaultEnvironment
             }
 
             out.add(
@@ -273,6 +275,23 @@ private object ComputerThreadReflection {
         val computerContext = computerContext.invokeExact(context) as ComputerContext
         val computerThread = computerContext.computerScheduler() as ComputerThread
         return isFullyIdle.invokeExact(computerThread) as Boolean
+    }
+}
+
+/**
+ * An environment which does nothing, but puts the tests using it into a batch of their own (environments are compared
+ * by identity).
+ */
+class BatchTestEnvironment : TestEnvironmentDefinition<Unit> {
+    override fun setup(level: ServerLevel) {}
+
+    override fun teardown(level: ServerLevel, saveData: Unit) {}
+
+    override fun codec(): MapCodec<BatchTestEnvironment> = CODEC
+
+    companion object {
+        @JvmField
+        val CODEC: MapCodec<BatchTestEnvironment> = MapCodec.unit { BatchTestEnvironment() }
     }
 }
 

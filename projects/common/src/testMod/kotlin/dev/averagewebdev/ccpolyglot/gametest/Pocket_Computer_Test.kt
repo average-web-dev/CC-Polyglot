@@ -19,11 +19,13 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ComputerState
 import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerContext
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer
 import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlock
+import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral
 import dev.averagewebdev.ccpolyglot.shared.pocket.apis.PocketAPI
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketHolder
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketServerComputer
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem
 import dev.averagewebdev.ccpolyglot.shared.util.DataComponentUtil
 import dev.averagewebdev.ccpolyglot.shared.util.NonNegativeId
@@ -36,19 +38,14 @@ import net.minecraft.core.component.DataComponents
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.gametest.framework.GameTestSequence
 import net.minecraft.network.chat.Component
-<<<<<<< HEAD
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.LecternBlock
-=======
-import net.minecraft.resources.Identifier
-import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import org.hamcrest.MatcherAssert.assertThat
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -64,13 +61,13 @@ class Pocket_Computer_Test {
     fun Turns_on_in_inventory(context: GameTestHelper) = context.sequence {
         val player = PlatformHelper.get().createFakePlayer(context.level, GAME_PROFILE)
         val upgrade = UpgradeData.ofDefault(
-            context.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)
-                .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wireless_modem_normal")).orElseThrow(),
+            context.level.registryAccess().lookupOrThrow(IPocketUpgrade.REGISTRY)
+                .get(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "wireless_modem_normal")).orElseThrow(),
         )
 
         thenExecute {
             val stack = ItemStack(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get())
-            stack.set(ModRegistry.DataComponents.POCKET_UPGRADE.get(), upgrade)
+            stack.set(ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), upgrade)
             stack.set(ModRegistry.DataComponents.ON.get(), true)
             player.setItemInHand(InteractionHand.MAIN_HAND, stack)
         }
@@ -81,7 +78,7 @@ class Pocket_Computer_Test {
             val instance = checkNotNull(stack.get(ModRegistry.DataComponents.COMPUTER.get())) { "Pocket computer should have an instance" }
 
             val computer = instance.get(ServerContext.get(context.level.server).registry()) as PocketServerComputer
-            val actual = checkNotNull(computer.brain.upgrade) { "Upgrade should be set" }
+            val actual = checkNotNull(computer.brain.getUpgrade(PocketSide.BACK)) { "Upgrade should be set" }
             assertEquals(upgrade.holder(), actual.holder(), "Upgrade should be set")
             // The modem stores its device id in the upgrade's data, which needs a valid holder.
             context.assertFalse(actual.data().isEmpty, "The modem stored its device id")
@@ -180,7 +177,7 @@ class Pocket_Computer_Test {
      */
     @GameTest(template = Structures.DEFAULT)
     fun Facing_on_lectern(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
         thenExecute {
             helper.setBlock(pos, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.SOUTH))
             CustomLecternBlock.tryPlaceItem(
@@ -190,7 +187,7 @@ class Pocket_Computer_Test {
         }
         thenIdle(2)
         thenExecute {
-            val lectern = helper.getBlockEntity(pos, ModRegistry.BlockEntities.LECTERN.get())
+            val lectern = helper.getBlockEntity(pos, CustomLecternBlockEntity::class.java)
             val brain = (lectern.item.item as PocketComputerItem).getBrain(PocketHolder.LecternHolder(lectern), lectern.item)!!
             val pocket = PocketAPI(brain)
 
@@ -198,14 +195,16 @@ class Pocket_Computer_Test {
             assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.error.code(), "Error code")
 
             val compass = UpgradeData.ofDefault(
-                helper.level.registryAccess().registryOrThrow(IPocketUpgrade.REGISTRY)
-                    .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "compass")).orElseThrow(),
+                helper.level.registryAccess().lookupOrThrow(IPocketUpgrade.REGISTRY)
+                    .get(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "compass")).orElseThrow(),
             )
-            brain.setUpgrade(compass)
+            brain.setUpgrade(PocketSide.BACK, compass)
             // The lectern faces south, so its reader looks north.
             assertEquals(PocketAPI.PocketFacing(0.0, 0.0, -1.0, -180.0, 0.0), pocket.facing)
 
-            val target = checkNotNull((compass.upgrade().createPeripheral(brain) as CompassPeripheral).compassTarget) {
+            // TODO(26.1): pockets have a back and a bottom upgrade now; the brain is no IPocketAccess, so the compass's
+            //  peripheral is taken from the back of the computer.
+            val target = checkNotNull((brain.computer().getPeripheral(ComputerSide.BACK) as CompassPeripheral).compassTarget) {
                 "A compass points at the world spawn"
             }
             assertEquals(0.0, target.y, "A compass points horizontally")
@@ -240,11 +239,6 @@ class Pocket_Computer_Test {
         }
     }
 
-<<<<<<< HEAD
-    companion object {
-        /** A fake player's profile, the turtle's ([dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer]). */
-        private val GAME_PROFILE = GameProfile(UUID.fromString("008bb3b8-9763-4afe-bfd8-6b3d906bf160"), "[CC-Polyglot]")
-=======
     /**
      * Test that turtles can be crafted with upgrades.
      */
@@ -325,6 +319,10 @@ class Pocket_Computer_Test {
             ItemStack.EMPTY, pocket(), ItemStack.EMPTY,
             ItemStack.EMPTY, ItemStack.EMPTY, ItemStack(Items.DIRT),
         )
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    }
+
+    companion object {
+        /** A fake player's profile, the turtle's ([dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer]). */
+        private val GAME_PROFILE = GameProfile(UUID.fromString("008bb3b8-9763-4afe-bfd8-6b3d906bf160"), "[CC-Polyglot]")
     }
 }

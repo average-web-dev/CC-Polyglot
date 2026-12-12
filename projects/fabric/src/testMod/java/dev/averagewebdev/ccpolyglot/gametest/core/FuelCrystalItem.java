@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 
 /**
  * A fuel that stays in the furnace's fuel slot, like Blood Magic's Lava Crystal (#99). Its burn time is registered
@@ -19,7 +20,7 @@ public class FuelCrystalItem extends Item {
     }
 
     @Override
-    public ItemStack getRecipeRemainder(ItemStack stack) {
-        return stack.copyWithCount(1);
+    public ItemStackTemplate getCraftingRemainder(ItemStack stack) {
+        return ItemStackTemplate.fromNonEmptyStack(stack.copyWithCount(1));
     }
 }

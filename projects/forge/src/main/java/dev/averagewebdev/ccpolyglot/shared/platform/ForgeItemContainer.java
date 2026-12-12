@@ -4,23 +4,27 @@
 
 package dev.averagewebdev.ccpolyglot.shared.platform;
 
-import com.google.common.primitives.Ints;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.transfer.RangedResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.Iterator;
 import java.util.Objects;
 
 public final class ForgeItemContainer implements ItemContainer {
-    private final IItemHandler handler;
+    private final ResourceHandler<ItemResource> handler;
 
-    public ForgeItemContainer(IItemHandler handler) {
+    public ForgeItemContainer(ResourceHandler<ItemResource> handler) {
         this.handler = handler;
     }
 
     @Override
     public int size() {
-        return handler.getSlots();
+        return handler.size();
     }
 
     @Override
@@ -28,11 +32,11 @@ public final class ForgeItemContainer implements ItemContainer {
         class ContentsIterator implements Iterator<ItemStack> {
             private int slot;
             private final int size;
-            private final IItemHandler handler;
+            private final ResourceHandler<ItemResource> handler;
 
-            ContentsIterator(IItemHandler handler) {
+            ContentsIterator(ResourceHandler<ItemResource> handler) {
                 this.handler = handler;
-                this.size = handler.getSlots();
+                this.size = handler.size();
             }
 
             @Override
@@ -42,7 +46,7 @@ public final class ForgeItemContainer implements ItemContainer {
 
             @Override
             public ItemStack next() {
-                return handler.getStackInSlot(this.slot++);
+                return stackIn(handler, this.slot++);
             }
         }
 
@@ -51,25 +55,34 @@ public final class ForgeItemContainer implements ItemContainer {
 
     @Override
     public ItemStack getItem(int slot) {
-        return handler.getStackInSlot(slot);
+        return stackIn(handler, slot);
+    }
+
+    private static ItemStack stackIn(ResourceHandler<ItemResource> handler, int slot) {
+        var resource = handler.getResource(slot);
+        return resource.isEmpty() ? ItemStack.EMPTY : resource.toStack(handler.getAmountAsInt(slot));
     }
 
     @Override
     public int getCapacity(int slot) {
-        return handler.getSlotLimit(slot);
+        // The capacity is 0 for an empty (or invalid) resource, so an empty slot asks for dirt, as upstream does.
+        var item = handler.getResource(slot);
+        return handler.getCapacityAsInt(slot, item.isEmpty() ? ItemResource.of(Items.DIRT) : item);
     }
 
     @Override
     public ItemContainer singleSlot(int slot) {
         Objects.checkIndex(slot, size());
-        return handler instanceof SingleSlotWrapper ? this : new ForgeItemContainer(new SingleSlotWrapper(handler, slot));
+        return handler instanceof RangedResourceHandler<ItemResource> && size() == 1
+            ? this
+            : new ForgeItemContainer(RangedResourceHandler.ofSingleIndex(handler, slot));
     }
 
     @Override
     public int moveTo(ItemContainer destination, int maxAmount) {
         var hasItems = false;
         var destHandler = ((ForgeItemContainer) destination).handler;
-        for (int fromSlot = 0, fromSize = handler.getSlots(); fromSlot < fromSize; fromSlot++) {
+        for (int fromSlot = 0, fromSize = handler.size(); fromSlot < fromSize; fromSlot++) {
             var result = move(handler, fromSlot, destHandler, maxAmount);
             if (result >= 0) return result;
 
@@ -84,115 +97,90 @@ public final class ForgeItemContainer implements ItemContainer {
         return move(handler, fromSlot, ((ForgeItemContainer) destination).handler, maxAmount);
     }
 
-    public static int move(IItemHandler from, int fromSlot, IItemHandler to, int maxAmount) {
-        var stack = from.extractItem(fromSlot, maxAmount, true);
-        if (stack.isEmpty()) return NO_ITEMS;
+    public static int move(ResourceHandler<ItemResource> from, int fromSlot, ResourceHandler<ItemResource> to, int maxAmount) {
+        var resource = from.getResource(fromSlot);
+        if (resource.isEmpty() || maxAmount <= 0) return NO_ITEMS;
 
-        // Pick the first item in the inventory to be the one we transfer, skipping those that match.
-        if (stack.getMaxStackSize() < maxAmount) maxAmount = stack.getMaxStackSize();
+        // Never move more than a stack at once.
+        if (resource.getMaxStackSize() < maxAmount) maxAmount = resource.getMaxStackSize();
 
-        long moved = 0;
-        for (int toSlot = 0, toSize = to.getSlots(); toSlot < toSize; toSlot++) {
-            var oldCount = stack.getCount();
-            stack = to.insertItem(toSlot, stack, false);
+        try (var transaction = Transaction.openRoot()) {
+            // How much could be extracted at all.
+            int available;
+            try (var simulation = Transaction.open(transaction)) {
+                available = from.extract(fromSlot, resource, maxAmount, simulation);
+            }
+            if (available <= 0) return NO_ITEMS;
 
-            var transferred = oldCount - stack.getCount();
-            if (transferred == 0) continue;
+            // Insert into the destination's slots in order, then take what went in out of the source.
+            var inserted = to.insert(resource, available, transaction);
+            if (inserted <= 0) return NO_SPACE;
 
-            var extracted = from.extractItem(fromSlot, transferred, false);
+            // We failed to extract as much as we inserted: roll everything back. This should never happen.
+            if (from.extract(fromSlot, resource, inserted, transaction) < inserted) return NO_SPACE;
 
-            moved += transferred;
-
-            // We failed to extract as much as we should have. This should never happen, but goodness knows.
-            if (extracted.getCount() < transferred) break;
-
-            // Abort if we've extracted all our items, abort.
-            if (moved >= maxAmount) break;
-            if (stack.isEmpty()) break;
-        }
-
-        return moved == 0 ? NO_SPACE : Ints.saturatedCast(moved);
-    }
-
-    private abstract static class MappedSlotWrapper implements IItemHandler {
-        final IItemHandler handler;
-
-        private MappedSlotWrapper(IItemHandler handler) {
-            this.handler = handler;
-        }
-
-        abstract int mapSlot(int slot);
-
-        @Override
-        public final ItemStack getStackInSlot(int slot) {
-            return handler.getStackInSlot(mapSlot(slot));
-        }
-
-        @Override
-        public final int getSlotLimit(int slot) {
-            return handler.getSlotLimit(mapSlot(slot));
-        }
-
-        @Override
-        public final ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return handler.insertItem(mapSlot(slot), stack, simulate);
-        }
-
-        @Override
-        public final ItemStack extractItem(int slot, int limit, boolean simulate) {
-            return handler.extractItem(mapSlot(slot), limit, simulate);
-        }
-
-        @Override
-        public final boolean isItemValid(int slot, ItemStack stack) {
-            return handler.isItemValid(mapSlot(slot), stack);
+            transaction.commit();
+            return inserted;
         }
     }
 
-    private static final class SingleSlotWrapper extends MappedSlotWrapper {
-        private final int actualSlot;
-
-        private SingleSlotWrapper(IItemHandler handler, int slot) {
-            super(handler);
-            this.actualSlot = slot;
-        }
-
-        @Override
-        public int getSlots() {
-            return 1;
-        }
-
-        @Override
-        int mapSlot(int slot) {
-            Objects.checkIndex(slot, 1);
-            return actualSlot;
-        }
-    }
-
-    private static final class RotatedWrapper extends MappedSlotWrapper {
+    /**
+     * A handler whose slots are another's, in another order.
+     */
+    private static final class RotatedHandler implements ResourceHandler<ItemResource> {
+        private final ResourceHandler<ItemResource> handler;
         private final int offset;
 
-        RotatedWrapper(IItemHandler handler, int offset) {
-            super(handler);
+        RotatedHandler(ResourceHandler<ItemResource> handler, int offset) {
+            this.handler = handler;
             this.offset = offset;
         }
 
-        @Override
-        public int getSlots() {
-            return handler.getSlots();
-        }
-
-        @Override
-        protected int mapSlot(int slot) {
-            var size = getSlots();
+        private int mapSlot(int slot) {
+            var size = size();
             Objects.checkIndex(slot, size);
 
             var actualSlot = slot + offset;
             return actualSlot >= size ? actualSlot - size : actualSlot;
         }
+
+        @Override
+        public int size() {
+            return handler.size();
+        }
+
+        @Override
+        public ItemResource getResource(int index) {
+            return handler.getResource(mapSlot(index));
+        }
+
+        @Override
+        public long getAmountAsLong(int index) {
+            return handler.getAmountAsLong(mapSlot(index));
+        }
+
+        @Override
+        public long getCapacityAsLong(int index, ItemResource resource) {
+            return handler.getCapacityAsLong(mapSlot(index), resource);
+        }
+
+        @Override
+        public boolean isValid(int index, ItemResource resource) {
+            return handler.isValid(mapSlot(index), resource);
+        }
+
+        @Override
+        public int insert(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            return handler.insert(mapSlot(index), resource, amount, transaction);
+        }
+
+        @Override
+        public int extract(int index, ItemResource resource, int amount, TransactionContext transaction) {
+            return handler.extract(mapSlot(index), resource, amount, transaction);
+        }
     }
 
-    static ItemContainer rotated(IItemHandler handler, int offset) {
-        return new ForgeItemContainer(new RotatedWrapper(handler, offset));
+    static ItemContainer rotated(ResourceHandler<ItemResource> handler, int offset) {
+        return new ForgeItemContainer(new RotatedHandler(handler, offset));
     }
 }

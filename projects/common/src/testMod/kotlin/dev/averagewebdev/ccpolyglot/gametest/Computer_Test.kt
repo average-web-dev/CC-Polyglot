@@ -17,11 +17,6 @@ import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-<<<<<<< HEAD
-import net.minecraft.gametest.framework.GameTest
-import net.minecraft.gametest.framework.GameTestAssertException
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -189,7 +184,7 @@ class Computer_Test {
      */
     @GameTest(template = "default", timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Log_command(context: GameTestHelper) = context.sequence {
-        val pos = BlockPos(2, 2, 2)
+        val pos = BlockPos(2, 1, 2)
         lateinit var computer: ServerComputer
         fun command(text: String) {
             val server = context.level.server
@@ -199,14 +194,14 @@ class Computer_Test {
 
         thenExecute {
             context.setBlock(pos, ModRegistry.Blocks.COMPUTER_ADVANCED.get())
-            computer = (context.getBlockEntity(pos) as AbstractComputerBlockEntity).createServerComputer()
+            computer = context.getBlockEntity(pos, AbstractComputerBlockEntity::class.java).createServerComputer()
             Files.deleteIfExists(computer.logFile())
             command("ccpolyglot log on @c[instance=${computer.instanceUUID}]")
             assertTrue(computer.isLogging, "the computer logs")
             computer.turnOn()
         }
         thenWaitUntil {
-            if (!log().contains("[kernel] pid 1 started (parent 0): bash")) throw GameTestAssertException("The shell has not started yet")
+            if (!log().contains("[kernel] pid 1 started (parent 0): bash")) abort("The shell has not started yet")
         }
         thenExecute {
             val log = log()

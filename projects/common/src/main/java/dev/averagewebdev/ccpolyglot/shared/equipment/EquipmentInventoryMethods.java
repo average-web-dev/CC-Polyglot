@@ -9,12 +9,22 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractInventoryMethods;
 import dev.averagewebdev.ccpolyglot.shared.platform.ItemContainer;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.server.MinecraftServer;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The {@code inventory} methods of an equipped item ({@link EquippedItem}), on any carrier.
  */
 public final class EquipmentInventoryMethods extends AbstractInventoryMethods<EquippedItem> {
+    public EquipmentInventoryMethods(MinecraftServer server) {
+        this(server.registryAccess());
+    }
+
+    public EquipmentInventoryMethods(HolderLookup.Provider registries) {
+        super(registries);
+    }
+
     @Override
     protected ItemContainer getContainer(EquippedItem inventory) throws ScriptException {
         return inventory.items();

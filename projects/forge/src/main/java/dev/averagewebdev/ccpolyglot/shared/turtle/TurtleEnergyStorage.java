@@ -8,17 +8,20 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.core.Direction;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.transfer.TransferPreconditions;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Exposes a turtle's energy buffer as a Forge Energy {@link IEnergyStorage} on one face. Both directions are gated
+ * Exposes a turtle's energy buffer as NeoForge's {@link EnergyHandler} on one face. Both directions are gated
  * by the turtle-relative per-side rates the script configures ({@code turtle.setChargeRate}/{@code setDischargeRate};
  * {@code 0} disables that direction). Charging is passive (a machine pushes in); discharging additionally happens
  * actively each tick (see {@code TurtleBrain.pushEnergy}, since FE machines push rather than pull), but a discharge
  * rate also permits pulling (e.g. another turtle's {@code absorbEnergy}).
  */
-public class TurtleEnergyStorage implements IEnergyStorage {
+public class TurtleEnergyStorage extends SnapshotJournal<Integer> implements EnergyHandler {
     private final TurtleAccessInternal turtle;
     private final @Nullable Direction side;
 
@@ -47,38 +50,45 @@ public class TurtleEnergyStorage implements IEnergyStorage {
     }
 
     @Override
-    public int receiveEnergy(int toReceive, boolean simulate) {
-        var accepted = Math.min(Math.min(toReceive, chargeRate()), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
+    public int insert(int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonNegative(amount);
+        var accepted = Math.min(Math.min(amount, chargeRate()), turtle.getEnergyCapacity() - turtle.getEnergyLevel());
         if (accepted <= 0) return 0;
-        if (!simulate) turtle.addEnergy(accepted);
+        updateSnapshots(transaction);
+        turtle.addEnergy(accepted);
         return accepted;
     }
 
     @Override
-    public int extractEnergy(int toExtract, boolean simulate) {
-        var extracted = Math.min(Math.min(toExtract, dischargeRate()), turtle.getEnergyLevel());
+    public int extract(int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonNegative(amount);
+        var extracted = Math.min(Math.min(amount, dischargeRate()), turtle.getEnergyLevel());
         if (extracted <= 0) return 0;
-        if (!simulate) turtle.consumeEnergy(extracted);
+        updateSnapshots(transaction);
+        turtle.consumeEnergy(extracted);
         return extracted;
     }
 
     @Override
-    public int getEnergyStored() {
+    public long getAmountAsLong() {
         return turtle.getEnergyLevel();
     }
 
     @Override
-    public int getMaxEnergyStored() {
+    public long getCapacityAsLong() {
         return turtle.getEnergyCapacity();
     }
 
+    // NeoForge's EnergyHandler no longer asks whether a face takes or gives energy at all: a face whose rate is 0
+    // simply moves none.
+
     @Override
-    public boolean canExtract() {
-        return dischargeRate() > 0;
+    protected Integer createSnapshot() {
+        return turtle.getEnergyLevel();
     }
 
     @Override
-    public boolean canReceive() {
-        return chargeRate() > 0;
+    protected void revertToSnapshot(Integer snapshot) {
+        turtle.setEnergyLevel(snapshot);
     }
 }

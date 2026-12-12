@@ -17,11 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIFabricService {
-<<<<<<< HEAD
-    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>(FluidDetails::basic, FluidDetails::full);
-=======
-    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>((m, r, d) -> FluidDetails.fillBasic(m, d));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    private final DetailRegistry<StorageView<FluidVariant>> fluidDetails = new DetailRegistryImpl<>((registries, fluid) -> FluidDetails.basic(fluid), (registries, fluid) -> FluidDetails.full(fluid));
 
     static {
         // This We create the registries here (rather than in the mod initialiser) to guarantee that they're available

@@ -7,7 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.util;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,9 +22,9 @@ public class IDAssignerTest {
     @TempDir
     Path dir;
 
-    private DimensionDataStorage storage() throws IOException {
+    private SavedDataStorage storage() throws IOException {
         var data = Files.createDirectories(dir.resolve("data"));
-        return new DimensionDataStorage(data.toFile(), DataFixers.getDataFixer(), RegistryAccess.EMPTY);
+        return new SavedDataStorage(data, DataFixers.getDataFixer(), RegistryAccess.EMPTY);
     }
 
     @Test
@@ -45,7 +45,7 @@ public class IDAssignerTest {
         var ids = new IDAssigner(dir.resolve("cc_polyglot"), () -> storage);
         ids.getNextId(IDAssigner.COMPUTER);
         ids.getNextId("peripheral.speaker");
-        storage.save();
+        storage.saveAndJoin();
 
         var reloaded = storage();
         var again = new IDAssigner(dir.resolve("cc_polyglot"), () -> reloaded);

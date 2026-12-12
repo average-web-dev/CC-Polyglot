@@ -12,7 +12,7 @@ import net.minecraft.core.HolderLookup;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /**
  * Concrete implementation of {@link DetailRegistry}: our own fields come from a record, other mods' providers add
@@ -24,10 +24,10 @@ import java.util.function.Function;
  */
 public class DetailRegistryImpl<T, B extends Record, D extends Record> implements DetailRegistry<T> {
     private final Collection<DetailProvider<? super T>> providers = new ArrayList<>();
-    private final Function<T, B> basic;
-    private final Function<T, D> full;
+    private final BiFunction<HolderLookup.Provider, T, B> basic;
+    private final BiFunction<HolderLookup.Provider, T, D> full;
 
-    public DetailRegistryImpl(Function<T, B> basic, Function<T, D> full) {
+    public DetailRegistryImpl(BiFunction<HolderLookup.Provider, T, B> basic, BiFunction<HolderLookup.Provider, T, D> full) {
         this.basic = basic;
         this.full = full;
     }
@@ -39,35 +39,17 @@ public class DetailRegistryImpl<T, B extends Record, D extends Record> implement
     }
 
     @Override
-<<<<<<< HEAD
-    public Detail<B> getBasicDetails(T object) {
+    public Detail<B> getBasicDetails(HolderLookup.Provider registries, T object) {
         Objects.requireNonNull(object, "object cannot be null");
-        return new Detail<>(basic.apply(object));
+        return new Detail<>(basic.apply(registries, object));
     }
 
     @Override
-    public Detail<D> getDetails(T object) {
+    public Detail<D> getDetails(HolderLookup.Provider registries, T object) {
         Objects.requireNonNull(object, "object cannot be null");
 
-        var details = new Detail<>(full.apply(object));
-        for (var provider : providers) provider.provideDetails(details, object);
+        var details = new Detail<>(full.apply(registries, object));
+        for (var provider : providers) provider.provideDetails(details, registries, object);
         return details;
-=======
-    public Map<String, Object> getBasicDetails(HolderLookup.Provider registries, T object) {
-        Objects.requireNonNull(object, "object cannot be null");
-
-        Map<String, Object> map = new HashMap<>(4);
-        basic.provideDetails(map, registries, object);
-        return map;
-    }
-
-    @Override
-    public Map<String, Object> getDetails(HolderLookup.Provider registries, T object) {
-        Objects.requireNonNull(object, "object cannot be null");
-
-        Map<String, Object> map = new HashMap<>();
-        for (var provider : providers) provider.provideDetails(map, registries, object);
-        return map;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

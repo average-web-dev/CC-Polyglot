@@ -35,7 +35,6 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     }
 
     @Override
-<<<<<<< HEAD
     protected void tickInput() {
         // The crosshair is the pointer: its position is sent as a move once a tick while the program asked for every
         // motion (mode 1003); UserComputerInput drops a move to the same pixel.
@@ -45,16 +44,10 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        var position = getMousePosition();
-        if (position != null) {
-            computerInput.mouseClick(button + 1, position.x(), position.y());
-=======
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         var position = getMousePosition();
         if (position != null) {
-            computerInput.mouseClick(event.button() + 1, position.x() + 1, position.y() + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            computerInput.mouseClick(event.button() + 1, position.x(), position.y());
             return true;
         }
 
@@ -65,11 +58,7 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         var position = getMousePosition();
         if (position != null) {
-<<<<<<< HEAD
-            computerInput.mouseDrag(button + 1, position.x(), position.y());
-=======
-            computerInput.mouseDrag(event.button() + 1, position.x() + 1, position.y() + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            computerInput.mouseDrag(event.button() + 1, position.x(), position.y());
             return true;
         }
 
@@ -80,15 +69,11 @@ public final class PocketComputerLecternScreen extends NoTermComputerScreen<Pock
     public boolean mouseReleased(MouseButtonEvent event) {
         var position = getMousePosition();
         if (position != null) {
-<<<<<<< HEAD
-            computerInput.mouseUp(button + 1, position.x(), position.y());
-=======
-            computerInput.mouseUp(event.button() + 1, position.x() + 1, position.y() + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            computerInput.mouseUp(event.button() + 1, position.x(), position.y());
             return true;
         }
         // Released away from the terminal: still end the press there, or the next motion would drag.
-        computerInput.mouseUp(button + 1);
+        computerInput.mouseUp(event.button() + 1);
 
         return super.mouseReleased(event);
     }

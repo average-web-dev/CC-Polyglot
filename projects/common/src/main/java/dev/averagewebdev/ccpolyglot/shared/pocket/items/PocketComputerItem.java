@@ -205,15 +205,14 @@ public class PocketComputerItem extends Item {
                 new TerminalSize(ConfigSpec.pocketTermWidth.get(), ConfigSpec.pocketTermHeight.get())
             ))
         );
-        brain.setUpgrades(getUpgradeWithData(stack, PocketSide.BACK), getUpgradeWithData(stack, PocketSide.BOTTOM));
         var computer = brain.computer();
 
         stack.set(ModRegistry.DataComponents.COMPUTER.get(), new ServerComputerReference(registry.getSessionID(), computer.register()));
 
-        // Create the peripheral and turn the computer on only *after* the instance id is on the stack: only then is the
-        // holder valid, so the upgrade can read its data.
+        // Create the peripherals and turn the computer on only *after* the instance id is on the stack: only then is
+        // the holder valid, so the upgrades can read their data.
         assert holder.isValid(computer);
-        brain.invalidatePeripheral();
+        brain.setUpgrades(getUpgradeWithData(stack, PocketSide.BACK), getUpgradeWithData(stack, PocketSide.BOTTOM));
         if (isMarkedOn(stack)) computer.turnOn();
 
         updateItem(stack, brain);
@@ -253,7 +252,6 @@ public class PocketComputerItem extends Item {
         var computer = getServerComputer(server, stack);
         if (computer == null) return;
 
-<<<<<<< HEAD
         // Crafting copies every component, the computer reference included. If the family changed (normal to
         // advanced), drop the old computer at once so that a new one with the right family is created.
         if (computer.getFamily() != family) {
@@ -265,12 +263,7 @@ public class PocketComputerItem extends Item {
         // Normally we treat the computer instance as the source of truth, and copy the computer's state back to the
         // item. However, if we've just crafted the computer with an upgrade, we should sync the other way, and update
         // the computer.
-        var brain = computer.getBrain();
-        brain.setUpgrade(getUpgradeWithData(stack));
-        brain.setColour(DyedItemColor.getOrDefault(stack, -1));
-=======
         computer.getBrain().setUpgrades(getUpgradeWithData(stack, PocketSide.BACK), getUpgradeWithData(stack, PocketSide.BOTTOM));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     public ComputerFamily getFamily() {

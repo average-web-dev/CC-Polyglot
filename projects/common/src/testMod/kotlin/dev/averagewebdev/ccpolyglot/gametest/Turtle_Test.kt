@@ -34,17 +34,13 @@ import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.modem.wired.CableModemVariant
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorEdgeState
-<<<<<<< HEAD
-import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
 import dev.averagewebdev.ccpolyglot.shared.platform.FluidContainer
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay
-import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
-import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
-=======
+import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper
+import dev.averagewebdev.ccpolyglot.shared.tank.TankBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.turtle.apis.TurtleAPI
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity
+import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleBrain
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleCraftCommand
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtlePlayer
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TimedDig
@@ -60,26 +56,19 @@ import dev.averagewebdev.ccpolyglot.test.core.computer.ScriptTaskContext
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
 import dev.averagewebdev.ccpolyglot.test.shared.ItemStackMatcher.isStack
 import net.minecraft.core.BlockPos
-<<<<<<< HEAD
 import net.minecraft.core.Direction
 import net.minecraft.core.GlobalPos
+import net.minecraft.core.HolderLookup
 import net.minecraft.core.component.DataComponentPatch
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
-=======
-import net.minecraft.core.HolderLookup
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.core.registries.Registries
 import net.minecraft.gametest.framework.GameTestHelper
-<<<<<<< HEAD
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.InteractionHand
-=======
 import net.minecraft.resources.Identifier
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.EntityType
-import net.minecraft.world.entity.animal.Cow
-import net.minecraft.world.entity.animal.Sheep
+import net.minecraft.world.entity.animal.cow.Cow
+import net.minecraft.world.entity.animal.sheep.Sheep
 import net.minecraft.world.entity.item.PrimedTnt
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.Item
@@ -88,7 +77,6 @@ import net.minecraft.world.item.TooltipFlag
 import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.ItemContainerContents
-import net.minecraft.world.item.crafting.CraftingBookCategory
 import net.minecraft.world.item.crafting.CraftingInput
 import net.minecraft.world.item.component.LodestoneTracker
 import net.minecraft.world.item.enchantment.Enchantments
@@ -98,15 +86,11 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.ComparatorBlock
 import net.minecraft.world.level.block.ComposterBlock
 import net.minecraft.world.level.block.FenceBlock
-<<<<<<< HEAD
 import net.minecraft.world.level.block.LeavesBlock
 import net.minecraft.world.level.block.StandingSignBlock
-import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity
-import net.minecraft.world.level.block.state.properties.AttachFace
-=======
 import net.minecraft.world.level.block.entity.SignBlockEntity
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.level.block.state.properties.AttachFace
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.Fluids
 import net.minecraft.world.phys.BlockHitResult
@@ -177,7 +161,7 @@ class Turtle_Test {
         }
         thenExecute {
             // Looking north-east (yaw -135°): the standing sign turns towards the turtle, rotation step 2 of 16.
-            helper.assertBlockHas(BlockPos(2, 2, 1), StandingSignBlock.ROTATION, 2)
+            helper.assertBlockHas(BlockPos(2, 1, 1), StandingSignBlock.ROTATION, 2)
         }
     }
 
@@ -194,7 +178,7 @@ class Turtle_Test {
             assertEquals(CompassPeripheral.ERR_NO_COMPASS, error.error.code(), "Error code")
         }
         thenExecute {
-            helper.turtleAt(BlockPos(2, 2, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))
+            helper.turtleAt(BlockPos(2, 1, 2)).setUpgrade(TurtleSide.LEFT, helper.turtleUpgrade("wireless_modem_normal"))
         }
         thenOnComputer {
             assertEquals(TurtleAPI.DirectionVector(0.0, 0.0, -1.0), turtle.getFacing(), "Faces north")
@@ -211,8 +195,8 @@ class Turtle_Test {
      */
     @GameTest
     fun Compass_target(helper: GameTestHelper) = helper.sequence {
-        val turtlePos = BlockPos(2, 2, 2)
-        val lodestonePos = BlockPos(2, 4, 0)
+        val turtlePos = BlockPos(2, 1, 2)
+        val lodestonePos = BlockPos(2, 3, 0)
         thenExecute {
             helper.setBlock(lodestonePos, Blocks.LODESTONE)
             helper.turtleAt(turtlePos).setUpgrade(TurtleSide.RIGHT, helper.turtleUpgrade("compass"))
@@ -403,17 +387,12 @@ class Turtle_Test {
      */
     @GameTest
     fun Hoe_dirt(helper: GameTestHelper) = helper.sequence {
-<<<<<<< HEAD
         thenOnComputer {
             assertFails("ERR_TURTLE_TOOL", "Cannot break block with this tool") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
-        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 2, 1)) }
+        thenExecute { helper.assertBlockPresent(Blocks.DIRT, BlockPos(1, 1, 1)) }
         thenOnComputer { turtle.use(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
-        thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 2, 1)) }
-=======
-        thenOnComputer { turtle.dig(Optional.empty()).await().assertArrayEquals(true, message = "Dug with hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 1, 1)) }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -423,13 +402,8 @@ class Turtle_Test {
      */
     @GameTest
     fun Hoe_dirt_below(helper: GameTestHelper) = helper.sequence {
-<<<<<<< HEAD
         thenOnComputer { turtle.useDown(Optional.empty(), Optional.empty()).awaitValue().assertResult(true, message = "Used the hoe") }
-        thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 1, 1)) }
-=======
-        thenOnComputer { turtle.digDown(Optional.empty()).await().assertArrayEquals(true, message = "Dug with hoe") }
         thenExecute { helper.assertBlockPresent(Blocks.FARMLAND, BlockPos(1, 0, 1)) }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -563,15 +537,15 @@ class Turtle_Test {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 3))
+            helper.assertContainerExactly(BlockPos(2, 1, 2), listOf(ItemStack(Items.COBBLESTONE)))
 
             val upgrade = helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!
             val item = ItemStack(Items.DIAMOND_PICKAXE)
             item.damageValue = 1
             helper.assertUpgradeItem(item, upgrade)
 
-            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(upgrade.upgradeItem)
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(helper.level.registryAccess(), upgrade.upgradeItem)
             assertEquals(1, details["damage"], "Damage in the item details")
             assertEquals(Items.DIAMOND_PICKAXE.defaultInstance.maxDamage, details["maxDamage"], "Max damage in the item details")
         }
@@ -587,7 +561,7 @@ class Turtle_Test {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.NEVER) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 3))
             helper.assertUpgradeItem(ItemStack(Items.DIAMOND_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
         }
     }
@@ -602,7 +576,7 @@ class Turtle_Test {
         thenExecute { helper.overrideConfig(Config::turtleToolDurability, TurtleToolDurability.ALWAYS) }
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 3))
             helper.assertUpgradeItem(ItemStack(Items.STONE_PICKAXE), helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
         }
     }
@@ -628,8 +602,8 @@ class Turtle_Test {
             assertFails("ERR_TURTLE_TOOL", "No tool to dig with") { turtle.dig(Optional.empty(), Optional.empty()).awaitValue() }
         }
         thenExecute {
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 3))
-            helper.assertContainerExactly(BlockPos(2, 2, 2), listOf(ItemStack(Items.COBBLESTONE)))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 3))
+            helper.assertContainerExactly(BlockPos(2, 1, 2), listOf(ItemStack(Items.COBBLESTONE)))
             assertEquals(null, helper.getToolTurtle().getUpgrade(TurtleSide.LEFT), "Upgrade broke")
         }
     }
@@ -903,15 +877,15 @@ class Turtle_Test {
         lateinit var cow: Cow
         var startZ = 0.0
         thenExecute {
+            helper.setBlock(BlockPos(2, 1, 4), Blocks.AIR)
             helper.setBlock(BlockPos(2, 2, 4), Blocks.AIR)
-            helper.setBlock(BlockPos(2, 3, 4), Blocks.AIR)
             // Not without AI: such a mob does not move at all.
             cow = helper.spawn(EntityType.COW, TOOL_FRONT)
             startZ = cow.z
         }
         thenOnComputer { turtle.attack(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute { assertTrue(cow.isOnFire, "Cow is on fire") }
-        thenWaitUntil { if (cow.z < startZ + 1) helper.fail("Cow was not knocked back (z ${cow.z - startZ})") }
+        thenWaitUntil { if (cow.z < startZ + 1) helper.abort("Cow was not knocked back (z ${cow.z - startZ})") }
     }
 
     /**
@@ -921,10 +895,10 @@ class Turtle_Test {
     fun Equip_enchanted(helper: GameTestHelper) = helper.sequence {
         thenOnComputer { turtle.equipLeft().awaitValue().assertResult(true) }
         thenExecute {
-            val enchantments = helper.level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+            val enchantments = helper.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
             val item = ItemStack(Items.GOLDEN_SWORD)
-            item.enchant(enchantments.getHolderOrThrow(Enchantments.SHARPNESS), 3)
-            item.enchant(enchantments.getHolderOrThrow(Enchantments.LOOTING), 2)
+            item.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 3)
+            item.enchant(enchantments.getOrThrow(Enchantments.LOOTING), 2)
             helper.assertUpgradeItem(item, helper.getToolTurtle().getUpgradeWithData(TurtleSide.LEFT)!!)
         }
     }
@@ -961,8 +935,8 @@ class Turtle_Test {
     }
 
     private fun GameTestHelper.assertUpgradeItem(expected: ItemStack, upgrade: UpgradeData<ITurtleUpgrade>) {
-        if (!expected.matches(upgrade.upgradeItem)) {
-            fail("Invalid upgrade item\n Expected => ${expected.componentsPatch}\n    Actual => ${upgrade.upgradeItem.components}")
+        if (!ItemStack.matches(expected, upgrade.upgradeItem)) {
+            fail("Invalid upgrade item\n Expected => ${expected.componentsPatch}\n    Actual => ${upgrade.upgradeItem.componentsPatch}")
         }
 
         if (!ItemStack(expected.item).matches(upgrade.upgrade().craftingItem)) {
@@ -1141,8 +1115,8 @@ class Turtle_Test {
      */
     @GameTest
     fun Refuel_reusable(helper: GameTestHelper) = helper.sequence {
-        val turtlePos = BlockPos(2, 2, 2)
-        val crystal = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "fuel_crystal"))
+        val turtlePos = BlockPos(2, 1, 2)
+        val crystal = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("cctest", "fuel_crystal"))
 
         thenOnComputer {
             assertEquals(0, turtle.energy)
@@ -1212,13 +1186,8 @@ class Turtle_Test {
      */
     @GameTest
     fun Move_replace(helper: GameTestHelper) = helper.sequence {
-<<<<<<< HEAD
         thenOnComputer { turtle.forward().awaitValue().assertResult(true, message = "Turtle moved forward") }
-        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 3)) }
-=======
-        thenOnComputer { turtle.forward().await().assertArrayEquals(true, message = "Turtle moved forward") }
         thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 3)) }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -1350,7 +1319,7 @@ class Turtle_Test {
         thenWaitUntil {
             val expected = listOf("peripheral_detach", "peripheral")
 
-            if (events != expected) helper.fail("Expected $expected, but received $events")
+            if (events != expected) helper.abort("Expected $expected, but received $events")
         }
     }
 
@@ -1363,8 +1332,8 @@ class Turtle_Test {
     fun Move_task_complete(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 2))
-            helper.assertBlockPresent(Blocks.DIRT, BlockPos(2, 2, 3))
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 2))
+            helper.assertBlockPresent(Blocks.DIRT, BlockPos(2, 1, 3))
         }
     }
 
@@ -1379,8 +1348,8 @@ class Turtle_Test {
     fun Move_promises(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 2))
-            helper.assertBlockPresent(Blocks.DIRT, BlockPos(2, 2, 3))
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 2))
+            helper.assertBlockPresent(Blocks.DIRT, BlockPos(2, 1, 3))
         }
     }
 
@@ -1392,9 +1361,9 @@ class Turtle_Test {
     fun Move_dispatches_events(helper: GameTestHelper) = helper.sequence {
         // The turtle has made its first move, and is now waiting for its animation to finish.
         thenComputerOk(marker = "moving")
-        thenExecute { helper.setBlock(BlockPos(1, 2, 2), Blocks.REDSTONE_BLOCK) }
+        thenExecute { helper.setBlock(BlockPos(1, 1, 2), Blocks.REDSTONE_BLOCK) }
         thenComputerOk()
-        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 3)) }
+        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 3)) }
     }
 
     /**
@@ -1408,7 +1377,7 @@ class Turtle_Test {
     fun Storage_push_pull(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val turtle = helper.turtleAt(BlockPos(2, 1, 2))
             assertThat("Pushed into slot 5", turtle.inventory.getItem(4), isStack(Items.DIRT, 10))
             assertThat("Pushed into slot 6", turtle.inventory.getItem(5), isStack(Items.DIRT, 22))
 
@@ -1427,7 +1396,7 @@ class Turtle_Test {
     fun Multi_tank(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val item = helper.turtleAt(BlockPos(2, 2, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
+            val item = helper.turtleAt(BlockPos(2, 1, 2)).getUpgradeHandle(TurtleSide.LEFT)!!.item
             assertEquals(listOf(TankContents.of(Fluids.LAVA, 900)), MultiTankContents.get(item).fluids())
         }
     }
@@ -1475,13 +1444,13 @@ class Turtle_Test {
     fun Tank_pump_pour(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val turtle = helper.turtleAt(BlockPos(2, 1, 2))
             val contents = turtle.getUpgradeHandle(TurtleSide.LEFT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
             assertEquals(Fluids.WATER, contents?.fluid(), "The tank holds water")
             assertEquals(1000, contents?.amount(), "The tank holds a bucket")
 
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 1))
-            helper.assertBlockPresent(Blocks.CAULDRON, BlockPos(2, 3, 2))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 1))
+            helper.assertBlockPresent(Blocks.CAULDRON, BlockPos(2, 2, 2))
             assertTrue(turtle.energyLevel > 0, "The lava was burnt")
         }
     }
@@ -1502,7 +1471,7 @@ class Turtle_Test {
         }
         thenOnComputer { turtle.place(Optional.empty()).awaitValue().assertResult(true) }
         thenExecute {
-            assertEquals(water, helper.getBlockEntity(TOOL_FRONT, ModRegistry.BlockEntities.TANK.get()).contents, "The placed tank keeps its water")
+            assertEquals(water, helper.getBlockEntity(TOOL_FRONT, TankBlockEntity::class.java).contents, "The placed tank keeps its water")
             val fluids = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(TOOL_FRONT), Direction.UP)
             assertEquals(listOf(FluidContainer.Amount(Fluids.WATER, 3000)), fluids?.tanks(), "The placed tank is a fluid storage")
             assertTrue(helper.getToolTurtle().inventory.getItem(0).isEmpty, "The tank left the inventory")
@@ -1523,28 +1492,28 @@ class Turtle_Test {
      */
     @GameTest(template = Structures.DEFAULT)
     fun Tank_bucket_and_comparator(helper: GameTestHelper) = helper.sequence {
-        val tankPos = BlockPos(2, 2, 2)
-        val comparatorPos = BlockPos(2, 2, 3)
+        val tankPos = BlockPos(2, 1, 2)
+        val comparatorPos = BlockPos(2, 1, 3)
         val player by lazy { helper.makeMockPlayer(GameType.SURVIVAL) }
         fun useBucket(bucket: ItemStack) {
             player.setItemInHand(InteractionHand.MAIN_HAND, bucket)
             val pos = helper.absolutePos(tankPos)
             helper.getBlockState(tankPos).useItemOn(bucket, helper.level, player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false))
         }
-        fun comparatorOutput() = helper.getBlockEntity<ComparatorBlockEntity>(comparatorPos).outputSignal
+        fun comparatorOutput() = helper.getBlockEntity(comparatorPos, ComparatorBlockEntity::class.java).outputSignal
 
         thenExecute {
             helper.setBlock(tankPos, ModRegistry.Blocks.TANK.get())
             helper.setBlock(comparatorPos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.NORTH))
             useBucket(ItemStack(Items.WATER_BUCKET))
             assertEquals(Items.BUCKET, player.mainHandItem.item, "The bucket was emptied")
-            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(tankPos, ModRegistry.BlockEntities.TANK.get()).contents, "The tank holds a bucket")
+            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(tankPos, TankBlockEntity::class.java).contents, "The tank holds a bucket")
         }
         thenWaitUntil { helper.assertValueEqual(comparatorOutput(), 2, "comparator signal of a tank holding a bucket") }
         thenExecute {
             useBucket(ItemStack(Items.BUCKET))
             assertEquals(Items.WATER_BUCKET, player.mainHandItem.item, "The bucket was filled")
-            assertTrue(helper.getBlockEntity(tankPos, ModRegistry.BlockEntities.TANK.get()).contents.isEmpty, "The tank is empty")
+            assertTrue(helper.getBlockEntity(tankPos, TankBlockEntity::class.java).contents.isEmpty, "The tank is empty")
         }
         thenWaitUntil { helper.assertValueEqual(comparatorOutput(), 0, "comparator signal of an empty tank") }
     }
@@ -1558,8 +1527,8 @@ class Turtle_Test {
     fun Tank_fluid_storage(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            assertEquals(TankContents.of(Fluids.WATER, 2000), helper.getBlockEntity(BlockPos(1, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
-            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(BlockPos(3, 2, 2), ModRegistry.BlockEntities.TANK.get()).contents)
+            assertEquals(TankContents.of(Fluids.WATER, 2000), helper.getBlockEntity(BlockPos(1, 1, 2), TankBlockEntity::class.java).contents)
+            assertEquals(TankContents.of(Fluids.WATER, 1000), helper.getBlockEntity(BlockPos(3, 1, 2), TankBlockEntity::class.java).contents)
         }
     }
 
@@ -1572,14 +1541,14 @@ class Turtle_Test {
      */
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Tank_fluid_exchange(helper: GameTestHelper) = helper.sequence {
-        val turtlePos = BlockPos(2, 2, 2)
+        val turtlePos = BlockPos(2, 1, 2)
         fun turtle() = helper.turtleAt(turtlePos) as TurtleAccessInternal
         fun side(dir: Direction) = PlatformHelper.get().getFluidContainer(helper.level, helper.absolutePos(turtlePos), dir)!!
         fun water(side: TurtleSide) = TankContents.get(turtle().getUpgradeHandle(side)!!.item).amount()
 
         thenComputerOk()
         thenExecute {
-            assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TANK.get()).contents, "The tank in front after absorbing and transferring")
+            assertEquals(TankContents.of(Fluids.WATER, 2300), helper.getBlockEntity(BlockPos(2, 1, 1), TankBlockEntity::class.java).contents, "The tank in front after absorbing and transferring")
             assertEquals(700, water(TurtleSide.LEFT))
 
             assertEquals(250L, side(Direction.UP).extract(Fluids.WATER, 1000, false).amount(), "Drained at the left tank's top rate")
@@ -1633,7 +1602,7 @@ class Turtle_Test {
     fun Battery_refuel(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val turtle = helper.turtleAt(BlockPos(2, 1, 2))
             assertEquals(1700, turtle.energyLevel, "The energy after charging the battery twice")
         }
     }
@@ -1646,7 +1615,7 @@ class Turtle_Test {
     fun Equipment_moves_into_itself(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val turtle = helper.turtleAt(BlockPos(2, 2, 2))
+            val turtle = helper.turtleAt(BlockPos(2, 1, 2))
             val box = turtle.inventory.getItem(5).get(DataComponents.CONTAINER)
             assertEquals(32, box?.nonEmptyItems()?.sumOf { it.count } ?: 0, "The unequipped box still holds the dirt")
             val tank = turtle.getUpgradeHandle(TurtleSide.RIGHT)!!.item.get(ModRegistry.DataComponents.TANK_CONTENTS.get())
@@ -1662,8 +1631,8 @@ class Turtle_Test {
     fun Move_items(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            val box = helper.turtleAt(BlockPos(2, 2, 2)).inventory.getItem(4).get(DataComponents.CONTAINER)
-            val contents = box?.stream()?.toList()?.take(3)?.map { "${BuiltInRegistries.ITEM.getKey(it.item)} ${it.count}" }
+            val box = helper.turtleAt(BlockPos(2, 1, 2)).inventory.getItem(4).get(DataComponents.CONTAINER)
+            val contents = box?.allItemsCopyStream()?.toList()?.take(3)?.map { "${BuiltInRegistries.ITEM.getKey(it.item)} ${it.count}" }
             assertEquals(listOf("minecraft:dirt 64", "minecraft:dirt 16", "minecraft:cobblestone 5"), contents, "The box's contents")
         }
     }
@@ -1827,7 +1796,7 @@ class Turtle_Test {
      */
     @GameTest
     fun Hand_sneak_places(helper: GameTestHelper) = helper.sequence {
-        thenExecute { helper.setBlock(BlockPos(2, 2, 4), Blocks.CHEST) }
+        thenExecute { helper.setBlock(BlockPos(2, 1, 4), Blocks.CHEST) }
         thenOnComputer {
             turtle.use(Optional.empty(), Optional.of(TurtleAPI.UseOptions(true, null))).awaitValue().assertResult(true)
         }
@@ -1848,9 +1817,9 @@ class Turtle_Test {
             val box = ItemStack(Items.WHITE_SHULKER_BOX)
             box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(listOf(ItemStack(Items.DIRT, 12))))
 
-            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val recipe = TurtleUpgradeRecipe(helper.level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY))
             val input = CraftingInput.of(2, 1, listOf(box, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            val turtle = recipe.assemble(input, helper.level.registryAccess())
+            val turtle = recipe.assemble(input)
             assertFalse(turtle.isEmpty, "A turtle with a shulker box")
 
             val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
@@ -1869,7 +1838,7 @@ class Turtle_Test {
     fun Equip_from_stack(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            assertEquals(500, helper.turtleAt(BlockPos(2, 2, 2)).energyLevel, "The energy after charging the cell")
+            assertEquals(500, helper.turtleAt(BlockPos(2, 1, 2)).energyLevel, "The energy after charging the cell")
         }
     }
 
@@ -1879,10 +1848,10 @@ class Turtle_Test {
     @GameTest(template = Structures.DEFAULT)
     fun Equipment_crafted_from_stack(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val cell = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_cell"))
-            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val cell = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("cctest", "energy_cell"))
+            val recipe = TurtleUpgradeRecipe(helper.level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY))
             val input = CraftingInput.of(2, 1, listOf(ItemStack(cell, 2), ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            val turtle = recipe.assemble(input, helper.level.registryAccess())
+            val turtle = recipe.assemble(input)
             assertFalse(turtle.isEmpty, "A turtle with an energy cell")
 
             val upgrade = TurtleItem.getUpgradeWithData(turtle, TurtleSide.RIGHT)
@@ -1906,7 +1875,7 @@ class Turtle_Test {
     fun Terminate_command(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         // Moved forward once (the second move was dropped), then back once.
-        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 0)) }
+        thenExecute { helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 0)) }
     }
 
     /**
@@ -1917,8 +1886,8 @@ class Turtle_Test {
     fun Kill_drops_queued_move(helper: GameTestHelper) = helper.sequence {
         thenComputerOk()
         thenExecute {
-            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 2, 1))
-            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 2))
+            helper.assertBlockPresent(ModRegistry.Blocks.TURTLE_NORMAL.get(), BlockPos(2, 1, 1))
+            helper.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 2))
         }
     }
 
@@ -1995,9 +1964,9 @@ class Turtle_Test {
     fun Energy_default_rates(helper: GameTestHelper) = helper.immediate {
         helper.overrideConfig(Config::turtleDefaultChargeRate, 0)
         helper.overrideConfig(Config::turtleDefaultDischargeRate, 300)
-        val pos = BlockPos(1, 1, 1)
+        val pos = BlockPos(1, 0, 1)
         helper.setBlock(pos, ModRegistry.Blocks.TURTLE_NORMAL.get())
-        val turtle = helper.getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+        val turtle = helper.getBlockEntity(pos, TurtleBlockEntity::class.java).access as TurtleAccessInternal
         for (side in ComputerSide.entries) {
             assertEquals(0, turtle.getChargeRate(side), "Charge rate on $side")
             assertEquals(300, turtle.getDischargeRate(side), "Discharge rate on $side")
@@ -2082,7 +2051,7 @@ class Turtle_Test {
         }
         thenExecute {
             // What an addon upgrade charges through consumeEnergy is paid; only moving is free.
-            val turtle = helper.getBlockEntity(BlockPos(2, 3, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+            val turtle = helper.getBlockEntity(BlockPos(2, 2, 1), TurtleBlockEntity::class.java).access
             assertTrue(turtle.consumeEnergy(200), "consumeEnergy takes energy")
             assertEquals(750, turtle.energyLevel)
             assertFalse(turtle.consumeEnergy(1000), "Not more than the turtle holds")
@@ -2104,9 +2073,9 @@ class Turtle_Test {
     fun Generic_tool_upgrade(helper: GameTestHelper) = helper.sequence {
         thenExecute {
             fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade>? {
-                val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+                val recipe = TurtleUpgradeRecipe(helper.level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY))
                 val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-                return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)
+                return TurtleItem.getUpgradeWithData(recipe.assemble(input), TurtleSide.RIGHT)
             }
 
             val drill = upgradeOf(ItemStack(energyDrill()))
@@ -2172,9 +2141,9 @@ class Turtle_Test {
     @GameTest
     fun Tool_holding_energy_is_a_device(helper: GameTestHelper) = helper.sequence {
         fun upgradeOf(stack: ItemStack): UpgradeData<ITurtleUpgrade> {
-            val recipe = TurtleUpgradeRecipe(CraftingBookCategory.MISC)
+            val recipe = TurtleUpgradeRecipe(helper.level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY))
             val input = CraftingInput.of(2, 1, listOf(stack, ItemStack(ModRegistry.Items.TURTLE_NORMAL.get())))
-            return TurtleItem.getUpgradeWithData(recipe.assemble(input, helper.level.registryAccess()), TurtleSide.RIGHT)!!
+            return TurtleItem.getUpgradeWithData(recipe.assemble(input), TurtleSide.RIGHT)!!
         }
 
         fun device(side: TurtleSide) = helper.getToolTurtle().getPeripheral(side)
@@ -2432,13 +2401,8 @@ class Turtle_Test {
      */
     @GameTest
     fun Breaks_exploding_block(context: GameTestHelper) = context.sequence {
-<<<<<<< HEAD
         thenOnComputer { turtle.dig(Optional.empty(), Optional.empty()) }
-        thenWaitUntil { context.assertBlockPresent(Blocks.AIR, BlockPos(2, 2, 2)) }
-=======
-        thenOnComputer { turtle.dig(Optional.empty()) }
         thenWaitUntil { context.assertBlockPresent(Blocks.AIR, BlockPos(2, 1, 2)) }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         thenExecute {
             context.assertItemEntityCountIs(ModRegistry.Items.TURTLE_NORMAL.get(), 1)
             context.assertItemEntityCountIs(Items.BONE_BLOCK, 65)
@@ -2564,11 +2528,11 @@ class Turtle_Test {
 
 private val ScriptTaskContext.turtle get() = getApi<TurtleAPI>()
 
-private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+private fun GameTestHelper.turtleAt(pos: BlockPos) = getBlockEntity(pos, TurtleBlockEntity::class.java).access
 
 private fun GameTestHelper.turtleUpgrade(id: String): UpgradeData<ITurtleUpgrade> = UpgradeData.ofDefault(
-    level.registryAccess().registryOrThrow(ITurtleUpgrade.REGISTRY)
-        .getHolder(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, id)).orElseThrow(),
+    level.registryAccess().lookupOrThrow(ITurtleUpgrade.REGISTRY)
+        .get(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, id)).orElseThrow(),
 )
 
 /** Call the main-thread `turtle.setChargeRate` function. */
@@ -2588,7 +2552,7 @@ private suspend fun ScriptTaskContext.isMiningTool(side: TurtleSide): Boolean =
 private suspend fun ScriptTaskContext.isMiningTool(slot: Int): Boolean =
     context.executeMainThreadTask { turtle.isMiningTool(slot) }.awaitValue() as Boolean
 
-private fun energyDrill(): Item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cctest", "energy_drill"))
+private fun energyDrill(): Item = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("cctest", "energy_drill"))
 
 /** The energy of the drill on the left of the [tool turtle][getToolTurtle]. */
 private fun GameTestHelper.drillEnergy(): Int =
@@ -2603,21 +2567,21 @@ private suspend fun ScriptTaskContext.absorbEnergy(side: ComputerSide, amount: I
 
 /** The turtle under test in the energy tests. */
 /** The turtle of the tool tests, at the centre of the structure, and the block in front of it. */
-private val TOOL_TURTLE = BlockPos(2, 2, 2)
-private val TOOL_FRONT = BlockPos(2, 2, 3)
+private val TOOL_TURTLE = BlockPos(2, 1, 2)
+private val TOOL_FRONT = BlockPos(2, 1, 3)
 
 private fun GameTestHelper.getToolTurtle() =
-    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access
+    getBlockEntity(BlockPos(2, 1, 2), TurtleBlockEntity::class.java).access
 
 /** The digs of [Turtle_Test.Dig_unbreaking]. */
 private const val UNBREAKING_DIGS = 5
 
 private fun GameTestHelper.getTestTurtle(): TurtleAccessInternal =
-    getBlockEntity(BlockPos(2, 2, 1), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+    getBlockEntity(BlockPos(2, 1, 1), TurtleBlockEntity::class.java).access as TurtleAccessInternal
 
 /** The (switched off) turtle in front of the [test turtle][getTestTurtle], acting as its neighbouring energy storage. */
 private fun GameTestHelper.getNeighbourTurtle(): TurtleAccessInternal =
-    getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.TURTLE_NORMAL.get()).access as TurtleAccessInternal
+    getBlockEntity(BlockPos(2, 1, 2), TurtleBlockEntity::class.java).access as TurtleAccessInternal
 
 /** Energy (in FE) gained from burning an item, see [dev.averagewebdev.ccpolyglot.shared.turtle.FurnaceRefuelHandler]. */
 private val COAL_ENERGY get() = 1600 * Config.turtleFuelToEnergyFactor

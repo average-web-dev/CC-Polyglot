@@ -89,16 +89,12 @@ public final class FixedWidthFontRenderer {
         quad(matrix, buffer, x, y, x + width, y + height, z, colour, BACKGROUND_START, BACKGROUND_START, BACKGROUND_END, BACKGROUND_END, light);
     }
 
-<<<<<<< HEAD
     /** Draw the whole bound texture (white, untinted) as one quad. */
-    public static void drawTexture(QuadEmitter emitter, float x, float y, float width, float height, int light) {
-        quad(emitter, x, y, x + width, y + height, 0, 0xFFFFFFFF, 0, 0, 1, 1, light);
+    public static void drawTexture(Matrix4f matrix, VertexConsumer buffer, float x, float y, float width, float height, int light) {
+        quad(matrix, buffer, x, y, x + width, y + height, 0, 0xFFFFFFFF, 0, 0, 1, 1, light);
     }
 
-    private static void drawQuad(QuadEmitter emitter, float x, float y, float width, float height, Palette palette, char colourIndex, int light) {
-=======
     private static void drawQuad(Matrix4f matrix, VertexConsumer buffer, float x, float y, float width, float height, Palette palette, char colourIndex, int light) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var colour = palette.getRenderColours(getColour(colourIndex, Colour.BLACK));
         drawQuad(matrix, buffer, x, y, 0, width, height, colour, light);
     }

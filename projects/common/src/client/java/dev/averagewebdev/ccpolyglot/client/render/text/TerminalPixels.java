@@ -10,17 +10,16 @@ import dev.averagewebdev.ccpolyglot.client.FrameInfo;
 import dev.averagewebdev.ccpolyglot.core.terminal.Palette;
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
-
-import static dev.averagewebdev.ccpolyglot.client.render.RenderTypes.FULL_BRIGHT_LIGHTMAP;
 
 /**
  * Draws a terminal that shows pixels instead of text (#91, a program holds its framebuffer): the pixels become a
@@ -42,9 +41,20 @@ public final class TerminalPixels {
     private TerminalPixels() {
     }
 
+    /**
+     * A terminal's pixels, ready to draw.
+     *
+     * @param texture      The texture holding the pixels, one texel per pixel.
+     * @param width        The width in pixels.
+     * @param height       The height in pixels.
+     * @param marginColour The colour of the margins (palette colour 0, the usual background of a canvas), ARGB.
+     */
+    public record Prepared(Identifier texture, int width, int height, int marginColour) {
+    }
+
     private static final class Entry {
         final int id;
-        final ResourceLocation location;
+        final Identifier location;
         final RenderType renderType;
         @Nullable DynamicTexture texture;
         int width = -1, height = -1;
@@ -53,58 +63,83 @@ public final class TerminalPixels {
 
         Entry(int id) {
             this.id = id;
-            location = ResourceLocation.fromNamespaceAndPath("cc_polyglot", "dynamic/terminal_pixels_" + id);
-            renderType = RenderType.text(location);
+            location = Identifier.fromNamespaceAndPath("cc_polyglot", "dynamic/terminal_pixels_" + id);
+            renderType = RenderTypes.text(location);
         }
     }
 
     /**
-     * Draw a terminal's pixels, if it shows pixels.
+     * Upload a terminal's pixels, if it shows pixels.
      *
-     * @param transform  The transformation into terminal space (one unit per pixel).
-     * @param buffers    The buffers to draw with.
-     * @param background An emitter of {@code RenderTypes.TERMINAL} from {@code buffers} for the margins; it must not be
-     *                   used after this call, which takes another buffer.
-     * @param x          The left edge of the pixels.
-     * @param y          The top edge of the pixels.
-     * @param terminal   The terminal.
-     * @return Whether the terminal showed pixels and was drawn; otherwise draw its text.
+     * @param terminal The terminal.
+     * @return Its pixels' texture, size and margin colour, or {@code null} if it shows text.
      */
-    public static boolean draw(
-        PoseStack transform, MultiBufferSource buffers, FixedWidthFontRenderer.QuadEmitter background,
-        float x, float y, Terminal terminal,
-        float topMargin, float bottomMargin, float leftMargin, float rightMargin
-    ) {
+    public static @Nullable Prepared prepare(Terminal terminal) {
+        var entry = prepareEntry(terminal);
+        return entry == null ? null : new Prepared(entry.entry().location, entry.width(), entry.height(), entry.marginColour());
+    }
+
+    private record PreparedEntry(Entry entry, int width, int height, int marginColour) {
+    }
+
+    private static @Nullable PreparedEntry prepareEntry(Terminal terminal) {
         RenderSystem.assertOnRenderThread();
-        Entry entry;
-        int width, height;
-        int marginColour;
+        PreparedEntry prepared;
         synchronized (terminal) {
             var pixels = terminal.getPixels();
-            if (pixels == null) return false;
-            width = terminal.pixelWidth();
-            height = terminal.pixelHeight();
-            entry = upload(terminal, pixels, width, height);
-            marginColour = terminal.getPalette().getRenderColours(0);
+            if (pixels == null) return null;
+            var width = terminal.pixelWidth();
+            var height = terminal.pixelHeight();
+            prepared = new PreparedEntry(upload(terminal, pixels, width, height), width, height, terminal.getPalette().getRenderColours(0));
         }
-
-        // The margins in colour 0 (black unless changed), the usual background of a canvas.
-        if (topMargin > 0) {
-            FixedWidthFontRenderer.drawQuad(background, x - leftMargin, y - topMargin, 0, width + leftMargin + rightMargin, topMargin, marginColour, FULL_BRIGHT_LIGHTMAP);
-        }
-        if (bottomMargin > 0) {
-            FixedWidthFontRenderer.drawQuad(background, x - leftMargin, y + height, 0, width + leftMargin + rightMargin, bottomMargin, marginColour, FULL_BRIGHT_LIGHTMAP);
-        }
-        if (leftMargin > 0) FixedWidthFontRenderer.drawQuad(background, x - leftMargin, y, 0, leftMargin, height, marginColour, FULL_BRIGHT_LIGHTMAP);
-        if (rightMargin > 0) FixedWidthFontRenderer.drawQuad(background, x + width, y, 0, rightMargin, height, marginColour, FULL_BRIGHT_LIGHTMAP);
-
-        var emitter = FixedWidthFontRenderer.toVertexConsumer(transform, buffers.getBuffer(entry.renderType));
-        FixedWidthFontRenderer.drawTexture(emitter, x, y, width, height, FULL_BRIGHT_LIGHTMAP);
 
         if (++drawsSinceSweep >= SWEEP_INTERVAL) {
             drawsSinceSweep = 0;
             sweep();
         }
+        return prepared;
+    }
+
+    /**
+     * Submit a terminal's pixels, if it shows pixels.
+     *
+     * @param transform The transformation into terminal space (one unit per pixel).
+     * @param collector The collector to submit to.
+     * @param x         The left edge of the pixels.
+     * @param y         The top edge of the pixels.
+     * @param terminal  The terminal.
+     * @return Whether the terminal showed pixels and was submitted; otherwise draw its text.
+     */
+    public static boolean submit(
+        PoseStack transform, SubmitNodeCollector collector,
+        float x, float y, Terminal terminal,
+        float topMargin, float bottomMargin, float leftMargin, float rightMargin
+    ) {
+        var prepared = prepareEntry(terminal);
+        if (prepared == null) return false;
+
+        var width = prepared.width();
+        var height = prepared.height();
+        var marginColour = prepared.marginColour();
+        var light = LightCoordsUtil.FULL_BRIGHT;
+
+        // The margins in colour 0 (black unless changed), the usual background of a canvas.
+        if (topMargin > 0 || bottomMargin > 0 || leftMargin > 0 || rightMargin > 0) {
+            collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT, (pose, buffer) -> {
+                var matrix = pose.pose();
+                if (topMargin > 0) {
+                    FixedWidthFontRenderer.drawQuad(matrix, buffer, x - leftMargin, y - topMargin, 0, width + leftMargin + rightMargin, topMargin, marginColour, light);
+                }
+                if (bottomMargin > 0) {
+                    FixedWidthFontRenderer.drawQuad(matrix, buffer, x - leftMargin, y + height, 0, width + leftMargin + rightMargin, bottomMargin, marginColour, light);
+                }
+                if (leftMargin > 0) FixedWidthFontRenderer.drawQuad(matrix, buffer, x - leftMargin, y, 0, leftMargin, height, marginColour, light);
+                if (rightMargin > 0) FixedWidthFontRenderer.drawQuad(matrix, buffer, x + width, y, 0, rightMargin, height, marginColour, light);
+            });
+        }
+
+        collector.submitCustomGeometry(transform, prepared.entry().renderType, (pose, buffer) ->
+            FixedWidthFontRenderer.drawTexture(pose.pose(), buffer, x, y, width, height, light));
         return true;
     }
 
@@ -125,21 +160,22 @@ public final class TerminalPixels {
         var texture = entry.texture;
         if (texture == null || entry.width != width || entry.height != height) {
             if (texture != null) textureManager.release(entry.location);
-            texture = entry.texture = new DynamicTexture(width, height, false);
-            textureManager.register(entry.location, texture);
+            var location = entry.location;
+            texture = entry.texture = new DynamicTexture(location::toString, width, height, false);
+            textureManager.register(location, texture);
             entry.width = width;
             entry.height = height;
         }
 
         var palette = terminal.getPalette();
         var colours = new int[Palette.PALETTE_SIZE];
-        for (var i = 0; i < colours.length; i++) colours[i] = FastColor.ABGR32.fromArgb32(palette.getRenderColours(i));
+        for (var i = 0; i < colours.length; i++) colours[i] = palette.getRenderColours(i) | 0xFF000000;
 
         var image = texture.getPixels();
         if (image == null) return entry;
         for (var row = 0; row < height; row++) {
             var offset = row * width;
-            for (var column = 0; column < width; column++) image.setPixelRGBA(column, row, colours[pixels[offset + column] & 0xF]);
+            for (var column = 0; column < width; column++) image.setPixel(column, row, colours[pixels[offset + column] & 0xF]);
         }
         texture.upload();
         entry.version = version;

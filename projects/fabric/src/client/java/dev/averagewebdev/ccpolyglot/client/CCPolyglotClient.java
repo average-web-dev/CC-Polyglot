@@ -76,29 +76,10 @@ public class CCPolyglotClient {
             }, state)
         );
 
-<<<<<<< HEAD
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.COMPUTER_NORMAL.get(), RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.COMPUTER_COMMAND.get(), RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.COMPUTER_ADVANCED.get(), RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.MONITOR_NORMAL.get(), RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.MONITOR_ADVANCED.get(), RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModRegistry.Blocks.TANK.get(), RenderType.cutout());
-
-        ClientTickEvents.START_CLIENT_TICK.register(client -> ClientHooks.onTick());
-        // This isn't 100% consistent with Forge, but not worth a mixin.
-        WorldRenderEvents.START.register(context -> ClientHooks.onRenderTick());
-        WorldRenderEvents.BLOCK_OUTLINE.register((context, hitResult) -> {
-            var hit = Minecraft.getInstance().hitResult;
-            if (hit instanceof BlockHitResult blockHit && blockHit.getBlockPos().equals(hitResult.blockPos())) {
-                return !ClientHooks.drawHighlight(Nullability.assertNonNull(context.matrixStack()), assertNonNull(context.consumers()), context.camera(), blockHit);
-            } else {
-                return true;
-=======
         ClientRegistry.registerPictureInPictureRenderers(new ClientRegistry.RegisterPictureInPictureRenderer() {
             @Override
             public <T extends PictureInPictureRenderState> void register(Class<T> ty, Function<MultiBufferSource.BufferSource, PictureInPictureRenderer<T>> f) {
                 PictureInPictureRendererRegistry.register(c -> f.apply(c.bufferSource()));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             }
         });
 

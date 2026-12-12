@@ -30,11 +30,7 @@ public class TurtleInspectCommand implements TurtleCommand {
         var block = new BlockReference(world, newPosition);
         if (block.state().isAir()) return TurtleCommandResult.nothing(null, "No block to inspect");
 
-<<<<<<< HEAD
         var table = BlockDetails.details(block);
-=======
-        var table = VanillaDetailRegistries.BLOCK_IN_WORLD.getDetails(turtle.getLevel().registryAccess(), block);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
         return TurtleCommandResult.success(new Object[]{ table });
 

@@ -63,7 +63,7 @@ public final class ItemUpgradeModel implements TurtleUpgradeModel {
         renderer.appendModelIdentityElement(this);
 
         var childState = new TrackingItemStackRenderState();
-        resolver.updateForTopItem(childState, upgrade.getUpgradeItem().create(), ItemDisplayContext.NONE, null, null, seed);
+        resolver.updateForTopItem(childState, upgrade.getUpgradeItem(), ItemDisplayContext.NONE, null, null, seed);
         if (!childState.isEmpty()) {
             renderer.appendModelIdentityElement(childState.getModelIdentity());
             renderer.appendModelIdentityElement(transform);

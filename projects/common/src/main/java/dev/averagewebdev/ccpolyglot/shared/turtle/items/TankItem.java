@@ -9,10 +9,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.material.Fluid;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * A fluid tank: equipped on a turtle it is a {@code turtle_equipment} device with a {@code fluid_storage}, placed it
@@ -25,9 +26,9 @@ public class TankItem extends BlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         var contents = TankContents.get(stack);
-        tooltip.add((contents.isEmpty()
+        tooltip.accept((contents.isEmpty()
             ? Component.translatable(getDescriptionId() + ".empty", TankContents.CAPACITY)
             : Component.translatable(getDescriptionId() + ".contents", fluidName(contents.fluid()), contents.amount(), TankContents.CAPACITY)
         ).withStyle(ChatFormatting.GRAY));

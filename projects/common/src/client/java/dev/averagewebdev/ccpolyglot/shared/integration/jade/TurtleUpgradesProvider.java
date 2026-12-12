@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleSide;
 import dev.averagewebdev.ccpolyglot.shared.turtle.blocks.TurtleBlockEntity;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -18,7 +18,7 @@ import snownee.jade.api.config.IPluginConfig;
 enum TurtleUpgradesProvider implements IBlockComponentProvider {
     INSTANCE;
 
-    static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrades");
+    static final Identifier UID = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "turtle_upgrades");
     static final String LEFT = "gui.cc_polyglot.jade.upgrade.left";
     static final String RIGHT = "gui.cc_polyglot.jade.upgrade.right";
 
@@ -35,7 +35,7 @@ enum TurtleUpgradesProvider implements IBlockComponentProvider {
     }
 
     @Override
-    public ResourceLocation getUid() {
+    public Identifier getUid() {
         return UID;
     }
 }

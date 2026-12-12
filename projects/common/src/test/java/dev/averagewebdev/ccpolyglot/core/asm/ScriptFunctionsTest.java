@@ -17,6 +17,7 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -51,7 +52,12 @@ class ScriptFunctionsTest {
         for (var klass : classes) {
             if (GenericSource.class.isAssignableFrom(klass)) {
                 if (Modifier.isAbstract(klass.getModifiers())) continue;
-                var source = (GenericSource) klass.getDeclaredConstructor().newInstance();
+                // Only the methods are looked at: the registries a source takes may be null (not the server, which
+                // a constructor reads them from).
+                var constructor = Arrays.stream(klass.getDeclaredConstructors())
+                    .filter(c -> Arrays.stream(c.getParameterTypes()).noneMatch(t -> t.getSimpleName().equals("MinecraftServer")))
+                    .findFirst().orElseThrow();
+                var source = (GenericSource) constructor.newInstance(new Object[constructor.getParameterCount()]);
                 generic++;
                 var api = API.missingGeneric(source);
                 var peripheral = PERIPHERAL.missingGeneric(source);

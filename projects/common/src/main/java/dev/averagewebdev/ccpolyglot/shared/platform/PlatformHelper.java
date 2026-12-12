@@ -490,7 +490,6 @@ public interface PlatformHelper {
     IMedia getMedia(ItemStack stack);
 
     /**
-<<<<<<< HEAD
      * Get the device ids stored with a block entity (a data attachment, see
      * {@link dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds}).
      *
@@ -507,12 +506,12 @@ public interface PlatformHelper {
      * @param ids    The ids by device type, or {@code null} to remove them.
      */
     void setDeviceIds(BlockEntity entity, @Nullable Map<String, DeviceIds.Stored> ids);
-=======
+
+    /**
      * Construct a {@link ClickEvent} that opens a folder.
      *
      * @param path The folder to open.
      * @return The click event.
      */
     ClickEvent createOpenFolderAction(Path path);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }

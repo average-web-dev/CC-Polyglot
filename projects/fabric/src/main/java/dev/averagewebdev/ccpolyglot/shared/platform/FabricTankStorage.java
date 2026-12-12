@@ -52,7 +52,7 @@ public final class FabricTankStorage extends SingleVariantItemStorage<FluidVaria
 
     @Override
     protected boolean canInsert(FluidVariant resource) {
-        return TankContents.accepts(resource.getFluid()) && resource.getComponents().isEmpty();
+        return TankContents.accepts(resource.getFluid()) && resource.getComponentsPatch().isEmpty();
     }
 
     @Override

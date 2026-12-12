@@ -113,10 +113,10 @@ class LootTableProvider {
      */
     private static void tankDrop(BiConsumer<ResourceKey<LootTable>, LootTable.Builder> add) {
         var tank = ModRegistry.Blocks.TANK.get();
-        add.accept(tank.getLootTable(), LootTable.lootTable().withPool(LootPool.lootPool()
+        add.accept(tank.getLootTable().orElseThrow(), LootTable.lootTable().withPool(LootPool.lootPool()
             .setRolls(ConstantValue.exactly(1))
             .add(LootItem.lootTableItem(tank).apply(
-                CopyComponentsFunction.copyComponents(CopyComponentsFunction.Source.BLOCK_ENTITY).include(ModRegistry.DataComponents.TANK_CONTENTS.get())
+                CopyComponentsFunction.copyComponentsFromBlockEntity(LootContextParams.BLOCK_ENTITY).include(ModRegistry.DataComponents.TANK_CONTENTS.get())
             ))
         ));
     }

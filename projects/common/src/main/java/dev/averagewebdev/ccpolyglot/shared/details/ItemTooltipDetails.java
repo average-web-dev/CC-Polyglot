@@ -4,7 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.shared.details;
 
-import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,10 +27,10 @@ public final class ItemTooltipDetails {
     }
 
     /** The tooltip of an item, one string per line, or {@code null} if it cannot be built. */
-    public static @Nullable List<String> read(ItemStack stack) {
-        @SuppressWarnings("deprecation")
-        var server = CommonHooks.getServer();
-        var context = server == null ? Item.TooltipContext.EMPTY : Item.TooltipContext.of(server.overworld());
+    public static @Nullable List<String> read(HolderLookup.Provider registries, ItemStack stack) {
+        // TODO(26.1): the server is no longer reachable from here, so the context has the registries but no level: a
+        //  filled map's tooltip lacks the lines read from its map data.
+        var context = Item.TooltipContext.of(registries);
         try {
             var lines = stack.getTooltipLines(context, null, TooltipFlag.ADVANCED);
             return lines.stream().map(Component::getString).toList();

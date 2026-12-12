@@ -27,10 +27,10 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,27 +53,19 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
     }
 
     @Override
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     @SuppressWarnings("unchecked")
-    public Map<@Index Integer, Detail<FluidBasicDetail>> tanks(IFluidHandler fluids) {
+    public Map<@Index Integer, Detail<FluidBasicDetail>> tanks(StorageWrapper wrapper) {
+        var fluids = wrapper.storage();
         Map<Integer, Detail<FluidBasicDetail>> result = new LinkedHashMap<>();
-        var size = fluids.getTanks();
+        var size = fluids.size();
         for (var i = 0; i < size; i++) {
-            var stack = fluids.getFluidInTank(i);
-            if (!stack.isEmpty()) result.put(i, (Detail<FluidBasicDetail>) ForgeDetailRegistries.FLUID_STACK.getBasicDetails(stack));
-=======
-    @LuaFunction(mainThread = true)
-    public Map<Integer, Map<String, ?>> tanks(FluidMethods.StorageWrapper wrapper) {
-        var storage = wrapper.storage();
-        Map<Integer, Map<String, ?>> result = new HashMap<>();
-        var size = storage.size();
-        for (var i = 0; i < size; i++) {
-            var stack = storage.getResource(i).toStack(storage.getAmountAsInt(i));
+            var resource = fluids.getResource(i);
+            if (resource.isEmpty()) continue;
+            var stack = resource.toStack(fluids.getAmountAsInt(i));
             if (!stack.isEmpty()) {
-                result.put(i + 1, ForgeDetailRegistries.FLUID_STACK.getBasicDetails(server.registryAccess(), stack));
+                result.put(i, (Detail<FluidBasicDetail>) ForgeDetailRegistries.FLUID_STACK.getBasicDetails(server.registryAccess(), stack));
             }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         return result;
@@ -81,14 +73,15 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
 
     @Override
     @ScriptFunction(mainThread = true)
-    public List<TankInfo> getTanks(IFluidHandler fluids) {
-        var size = fluids.getTanks();
+    public List<TankInfo> getTanks(StorageWrapper wrapper) {
+        var fluids = wrapper.storage();
+        var size = fluids.size();
         var result = new ArrayList<TankInfo>(size);
         for (var i = 0; i < size; i++) {
-            var stack = fluids.getFluidInTank(i);
+            var resource = fluids.getResource(i);
             result.add(new TankInfo(
-                stack.isEmpty() ? null : BuiltInRegistries.FLUID.getKey(stack.getFluid()).toString(),
-                stack.getAmount(), fluids.getTankCapacity(i)
+                resource.isEmpty() ? null : BuiltInRegistries.FLUID.getKey(resource.getFluid()).toString(),
+                resource.isEmpty() ? 0 : fluids.getAmountAsLong(i), fluids.getCapacityAsLong(i, resource)
             ));
         }
         return result;
@@ -96,30 +89,39 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
 
     @Override
     @ScriptFunction(mainThread = true)
-    public long getCapacity(IFluidHandler fluids) {
+    public long getCapacity(StorageWrapper wrapper) {
+        var fluids = wrapper.storage();
         long capacity = 0;
-        for (var i = 0; i < fluids.getTanks(); i++) capacity += fluids.getTankCapacity(i);
+        for (var i = 0; i < fluids.size(); i++) capacity += fluids.getCapacityAsLong(i, fluids.getResource(i));
         return capacity;
     }
 
     @Override
     @ScriptFunction(mainThread = true)
-    public FluidLimits getFluidLimits(IFluidHandler fluids, Optional<String> fluidName) throws ScriptException {
+    public FluidLimits getFluidLimits(StorageWrapper wrapper, Optional<String> fluidName) throws ScriptException {
+        var fluids = wrapper.storage();
         Fluid fluid = fluidName.isPresent() ? getRegistryEntry(fluidName.get(), "fluid", BuiltInRegistries.FLUID) : null;
         if (fluid == null) {
-            for (var i = 0; i < fluids.getTanks() && fluid == null; i++) {
-                var stack = fluids.getFluidInTank(i);
-                if (!stack.isEmpty()) fluid = stack.getFluid();
+            for (var i = 0; i < fluids.size() && fluid == null; i++) {
+                var resource = fluids.getResource(i);
+                if (!resource.isEmpty()) fluid = resource.getFluid();
             }
         }
         if (fluid == null) return new FluidLimits(null, true, true, 0, 0);
 
-        var maxInsert = fluids.fill(new FluidStack(fluid, Integer.MAX_VALUE), IFluidHandler.FluidAction.SIMULATE);
+        long maxInsert;
+        try (var transaction = Transaction.openRoot()) {
+            maxInsert = fluids.insert(FluidResource.of(fluid), Integer.MAX_VALUE, transaction);
+        }
+
         long maxExtract = 0;
-        for (var i = 0; i < fluids.getTanks(); i++) {
-            var stack = fluids.getFluidInTank(i);
-            if (stack.getFluid() != fluid) continue;
-            maxExtract = fluids.drain(stack.copyWithAmount(Integer.MAX_VALUE), IFluidHandler.FluidAction.SIMULATE).getAmount();
+        for (var i = 0; i < fluids.size(); i++) {
+            // The fluid in the tank, which may have components a fluid of the name lacks.
+            var resource = fluids.getResource(i);
+            if (resource.isEmpty() || !resource.is(fluid)) continue;
+            try (var transaction = Transaction.openRoot()) {
+                maxExtract = fluids.extract(resource, Integer.MAX_VALUE, transaction);
+            }
             break;
         }
         // NeoForge's fluid handlers do not say whether they accept fluids at all.
@@ -129,7 +131,7 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
     @Override
     @ScriptFunction(mainThread = true)
     public int pushFluid(
-        FluidMethods.StorageWrapper from, IComputerAccess computer,
+        StorageWrapper from, IComputerAccess computer,
         String toName, Optional<Integer> limit, Optional<String> fluidName
     ) throws ScriptException {
         var fluid = fluidName.isPresent()
@@ -152,7 +154,7 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
     @Override
     @ScriptFunction(mainThread = true)
     public int pullFluid(
-        FluidMethods.StorageWrapper to, IComputerAccess computer,
+        StorageWrapper to, IComputerAccess computer,
         String fromName, Optional<Integer> limit, Optional<String> fluidName
     ) throws ScriptException {
         var fluid = fluidName.isPresent()
@@ -178,12 +180,8 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
     }
 
     @Nullable
-<<<<<<< HEAD
-    public static IFluidHandler extractHandler(IPeripheral peripheral) {
+    public static ResourceHandler<FluidResource> extractHandler(IPeripheral peripheral) {
         if (peripheral instanceof EquipmentPeripheral equipment) return EquippedHandlers.fluids(equipment);
-=======
-    private static ResourceHandler<FluidResource> extractHandler(IPeripheral peripheral) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var object = peripheral.getTarget();
         var direction = peripheral instanceof dev.averagewebdev.ccpolyglot.shared.peripheral.generic.GenericPeripheral sided ? sided.side() : null;
 
@@ -204,9 +202,9 @@ public final class FluidMethods extends AbstractFluidMethods<FluidMethods.Storag
      * Move fluid from one handler to another.
      *
      * @param from  The handler to move from.
-     * @param fluid The fluid to extract.
-     * @param limit The maximum amount of fluid to move.
      * @param to    The handler to move to.
+     * @param fluid The fluid to move, or {@code null} for any.
+     * @param limit The maximum amount of fluid to move.
      * @return The amount of fluid moved.
      */
     private static int moveFluid(ResourceHandler<FluidResource> from, ResourceHandler<FluidResource> to, @Nullable Fluid fluid, int limit) {

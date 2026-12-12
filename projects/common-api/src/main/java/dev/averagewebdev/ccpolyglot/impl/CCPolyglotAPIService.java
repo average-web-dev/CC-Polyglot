@@ -10,14 +10,8 @@ import dev.averagewebdev.ccpolyglot.api.detail.BlockReference;
 import dev.averagewebdev.ccpolyglot.api.detail.DetailRegistry;
 import dev.averagewebdev.ccpolyglot.api.filesystem.Mount;
 import dev.averagewebdev.ccpolyglot.api.filesystem.WritableMount;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.api.scripting.GenericSource;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPIFactory;
-import dev.averagewebdev.ccpolyglot.api.media.MediaProvider;
-=======
-import dev.averagewebdev.ccpolyglot.api.lua.GenericSource;
-import dev.averagewebdev.ccpolyglot.api.lua.ILuaAPIFactory;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.api.media.PrintoutContents;
 import dev.averagewebdev.ccpolyglot.api.network.PacketNetwork;
 import dev.averagewebdev.ccpolyglot.api.network.wired.WiredElement;

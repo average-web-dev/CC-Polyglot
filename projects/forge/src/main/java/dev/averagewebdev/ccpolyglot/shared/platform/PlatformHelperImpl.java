@@ -55,11 +55,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.context.UseOnContext;
-<<<<<<< HEAD
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeType;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -73,13 +68,11 @@ import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.EventHooks;
-<<<<<<< HEAD
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.wrapper.InvWrapper;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
+import net.neoforged.neoforge.transfer.item.ItemStackResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
@@ -147,96 +140,84 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-<<<<<<< HEAD
     public ItemContainer wrapContainer(Container container) {
-        return new ForgeItemContainer(new InvWrapper(container));
+        return new ForgeItemContainer(VanillaContainerWrapper.of(container));
     }
 
     @Override
     public ItemContainer wrapContainerRotated(Container container, int offset) {
-        return ForgeItemContainer.rotated(new InvWrapper(container), offset);
-=======
-    public ContainerTransfer.Slotted wrapContainer(Container container) {
-        return new ForgeContainerTransfer(VanillaContainerWrapper.of(container));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        return ForgeItemContainer.rotated(VanillaContainerWrapper.of(container), offset);
     }
 
     @Nullable
     @Override
-<<<<<<< HEAD
     public ItemContainer getContainer(ServerLevel level, BlockPos pos, Direction side) {
-        var inventory = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+        var inventory = level.getCapability(Capabilities.Item.BLOCK, pos, side);
         if (inventory != null) return new ForgeItemContainer(inventory);
 
         var entity = InventoryUtil.getEntityContainer(level, pos, side);
-        return entity == null ? null : new ForgeItemContainer(new InvWrapper(entity));
+        return entity == null ? null : new ForgeItemContainer(VanillaContainerWrapper.of(entity));
     }
 
+    // An item's changes are written back by its ItemAccess (itemAccess) when the transaction commits. NeoForge's old
+    // item container handler extracted up to the stack size rather than the count in the slot; the transfer API's
+    // extracts no more than the slot holds.
     @Override
     public @Nullable ItemContainer getContainer(ItemReference item) {
-        var handler = item.get().getCapability(Capabilities.ItemHandler.ITEM);
-        return handler == null ? null : new ForgeItemContainer(new ExtractCountLimit(handler, () -> item.set(item.get())));
+        var access = itemAccess(item);
+        var handler = access == null ? null : access.getCapability(Capabilities.Item.ITEM);
+        return handler == null ? null : new ForgeItemContainer(handler);
     }
 
     @Override
     public @Nullable FluidContainer getFluidContainer(ItemReference item) {
-        var handler = item.get().getCapability(Capabilities.FluidHandler.ITEM);
-        return handler == null ? null : new ForgeFluidContainer(handler, () -> item.set(handler.getContainer()));
+        var access = itemAccess(item);
+        var handler = access == null ? null : access.getCapability(Capabilities.Fluid.ITEM);
+        return handler == null ? null : new ForgeFluidContainer(handler);
     }
 
     @Override
     public @Nullable FluidContainer getFluidContainer(ServerLevel level, BlockPos pos, Direction side) {
-        var handler = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
-        return handler == null ? null : new ForgeFluidContainer(handler, () -> {
-        });
+        var handler = level.getCapability(Capabilities.Fluid.BLOCK, pos, side);
+        return handler == null ? null : new ForgeFluidContainer(handler);
     }
 
     /**
-     * NeoForge's item container handler (a shulker box) extracts up to the item's maximum stack size, not the count in
-     * the slot, so moving "everything" out of a slot of 27 would hand out 64. This extracts what the slot holds.
+     * Access to a referenced item for its item capabilities, which stores what a transaction made of the item on its
+     * final commit.
+     *
+     * @param item The item.
+     * @return The item's access, or {@code null} if there is no item.
      */
-    private record ExtractCountLimit(IItemHandler handler, Runnable onChange) implements IItemHandler {
-        @Override
-        public int getSlots() {
-            return handler.getSlots();
+    public static @Nullable ItemAccess itemAccess(ItemReference item) {
+        return item.get().isEmpty() ? null : ItemAccess.forHandlerIndex(new ItemReferenceHandler(item), 0);
+    }
+
+    private static final class ItemReferenceHandler extends ItemStackResourceHandler {
+        private final ItemReference reference;
+        private ItemStack stack;
+
+        private ItemReferenceHandler(ItemReference reference) {
+            this.reference = reference;
+            this.stack = reference.get();
         }
 
         @Override
-        public ItemStack getStackInSlot(int slot) {
-            return handler.getStackInSlot(slot);
+        protected ItemStack getStack() {
+            return stack;
         }
 
         @Override
-        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            var rest = handler.insertItem(slot, stack, simulate);
-            if (!simulate && rest.getCount() != stack.getCount()) onChange.run();
-            return rest;
+        protected void setStack(ItemStack stack) {
+            this.stack = stack;
         }
 
         @Override
-        public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            var extracted = handler.extractItem(slot, Math.min(amount, handler.getStackInSlot(slot).getCount()), simulate);
-            if (!simulate && !extracted.isEmpty()) onChange.run();
-            return extracted;
+        protected void onRootCommit(ItemStack originalState) {
+            // The current stack may be temporarily set to invalid values (e.g. the empty stack when swapping the item).
+            // We only update the reference after a final commit.
+            reference.set(stack);
         }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return handler.getSlotLimit(slot);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return handler.isItemValid(slot, stack);
-        }
-=======
-    public ContainerTransfer getContainer(ServerLevel level, BlockPos pos, Direction side) {
-        var inventory = level.getCapability(Capabilities.Item.BLOCK, pos, side);
-        if (inventory != null) return new ForgeContainerTransfer(inventory);
-
-        var entity = InventoryUtil.getEntityContainer(level, pos, side);
-        return entity == null ? null : new ForgeContainerTransfer(VanillaContainerWrapper.of(entity));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -278,88 +259,85 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-<<<<<<< HEAD
-    public int getBurnTime(ItemStack stack) {
-        return stack.getBurnTime(RecipeType.SMELTING);
+    public int getBurnTime(MinecraftServer server, ItemStack stack) {
+        return stack.getBurnTime(null, server.fuelValues());
     }
 
     @Override
     public @Nullable EnergyHandle getEnergyStorage(Level level, BlockPos pos, Direction side) {
-        var storage = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
-        return storage == null ? null : new ForgeEnergyHandle(storage, () -> {
-        });
+        var storage = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+        return storage == null ? null : new ForgeEnergyHandle(storage);
     }
 
     @Override
     public @Nullable EnergyHandle getEnergyStorage(ItemReference item) {
-        var storage = item.get().getCapability(Capabilities.EnergyStorage.ITEM);
-        return storage == null ? null : new ForgeEnergyHandle(storage, () -> item.set(item.get()));
+        var access = itemAccess(item);
+        var storage = access == null ? null : access.getCapability(Capabilities.Energy.ITEM);
+        return storage == null ? null : new ForgeEnergyHandle(storage);
     }
 
     @Override
     public @Nullable ItemContainer getContainer(IPeripheral peripheral) {
         if (peripheral instanceof EquipmentPeripheral equipment) return equipment.items();
-        return new InventoryMethods().getContainer(peripheral);
+        return InventoryMethods.container(peripheral);
     }
 
     @Override
     public @Nullable FluidContainer getFluidContainer(IPeripheral peripheral) {
         if (peripheral instanceof EquipmentPeripheral equipment) return equipment.fluids();
         var handler = FluidMethods.extractHandler(peripheral);
-        return handler == null ? null : new ForgeFluidContainer(handler, () -> {
-        });
+        return handler == null ? null : new ForgeFluidContainer(handler);
     }
 
     @Override
     public @Nullable EnergyHandle getEnergyStorage(IPeripheral peripheral) {
         if (peripheral instanceof EquipmentPeripheral equipment) return equipment.energy();
         var storage = EnergyMethods.extractHandler(peripheral);
-        return storage == null ? null : new ForgeEnergyHandle(storage, () -> {
-        });
+        return storage == null ? null : new ForgeEnergyHandle(storage);
     }
 
     /**
-     * An {@link IEnergyStorage} as an {@link EnergyHandle}, calling {@code onChange} after energy moved (to store an
-     * item that NeoForge changed in place).
+     * An {@link EnergyHandler} as an {@link EnergyHandle}.
      */
-    private record ForgeEnergyHandle(IEnergyStorage storage, Runnable onChange) implements EnergyHandle {
+    private record ForgeEnergyHandle(EnergyHandler storage) implements EnergyHandle {
         @Override
         public int receiveEnergy(int amount, boolean simulate) {
-            var received = storage.receiveEnergy(amount, simulate);
-            if (!simulate && received > 0) onChange.run();
-            return received;
+            try (var transaction = Transaction.openRoot()) {
+                var received = storage.insert(amount, transaction);
+                if (!simulate) transaction.commit();
+                return received;
+            }
         }
 
         @Override
         public int extractEnergy(int amount, boolean simulate) {
-            var extracted = storage.extractEnergy(amount, simulate);
-            if (!simulate && extracted > 0) onChange.run();
-            return extracted;
+            try (var transaction = Transaction.openRoot()) {
+                var extracted = storage.extract(amount, transaction);
+                if (!simulate) transaction.commit();
+                return extracted;
+            }
         }
 
         @Override
         public long getEnergyStored() {
-            return storage.getEnergyStored();
+            return storage.getAmountAsLong();
         }
 
         @Override
         public long getMaxEnergyStored() {
-            return storage.getMaxEnergyStored();
+            return storage.getCapacityAsLong();
         }
 
+        // TODO(26.1): NeoForge's EnergyHandler no longer says whether it accepts or gives energy at all.
         @Override
         public boolean canReceive() {
-            return storage.canReceive();
+            return true;
         }
 
         @Override
         public boolean canExtract() {
-            return storage.canExtract();
+            return true;
         }
-=======
-    public int getBurnTime(MinecraftServer server, ItemStack stack) {
-        return stack.getBurnTime(null, server.fuelValues());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -394,7 +372,7 @@ public class PlatformHelperImpl implements PlatformHelper {
 
     @Override
     public boolean interactWithTurtleTanks(Player player, InteractionHand hand, TurtleAccessInternal turtle) {
-        return FluidUtil.interactWithFluidHandler(player, hand, new TurtleFluidHandler(turtle, null, true));
+        return FluidUtil.interactWithFluidHandler(player, hand, null, new TurtleFluidHandler(turtle, null, true));
     }
 
     @Override
@@ -427,7 +405,6 @@ public class PlatformHelperImpl implements PlatformHelper {
     }
 
     @Override
-<<<<<<< HEAD
     public @Nullable Map<String, DeviceIds.Stored> getDeviceIds(BlockEntity entity) {
         return entity.getExistingData(DeviceIdAttachment.DEVICE_IDS).orElse(null);
     }
@@ -439,10 +416,11 @@ public class PlatformHelperImpl implements PlatformHelper {
         } else {
             entity.setData(DeviceIdAttachment.DEVICE_IDS, ids);
         }
-=======
+    }
+
+    @Override
     public ClickEvent createOpenFolderAction(Path path) {
         return new ClickEvent.OpenFile(path.toAbsolutePath().toString());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private record RegistrationHelperImpl<R>(DeferredRegister<R> registry) implements RegistrationHelper<R> {

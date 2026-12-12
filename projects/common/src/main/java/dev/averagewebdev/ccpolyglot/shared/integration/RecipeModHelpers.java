@@ -15,13 +15,14 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.items.TurtleItem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
@@ -58,7 +59,7 @@ public final class RecipeModHelpers {
      * @param id The recipe ID.
      * @return Whether it is a turtle upgrade recipe.
      */
-    public static boolean isTurtleUpgradeRecipe(ResourceLocation id) {
+    public static boolean isTurtleUpgradeRecipe(Identifier id) {
         if (!id.getNamespace().equals(CCPolyglotAPI.MOD_ID)) return false;
 
         var path = id.getPath();
@@ -78,17 +79,6 @@ public final class RecipeModHelpers {
         for (var turtle : TURTLES) {
             for (var upgrade : upgrades) upgradeItems.add(turtle(turtle.get(), null, upgrade));
         }
-<<<<<<< HEAD
-=======
-
-        for (var pocketSupplier : POCKET_COMPUTERS) {
-            var pocket = pocketSupplier.get();
-            forEachRegistry(registries, IPocketUpgrade.REGISTRY, upgrade ->
-                upgradeItems.add(DataComponentUtil.createStack(pocket, ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), UpgradeData.ofDefault(upgrade)))
-            );
-        }
-
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         return upgradeItems;
     }
 
@@ -115,7 +105,7 @@ public final class RecipeModHelpers {
     private static <T extends UpgradeBase> List<UpgradeData<T>> defaultUpgrades(HolderLookup.Provider registries, ResourceKey<Registry<T>> registry) {
         List<Holder.Reference<T>> holders = new ArrayList<>();
         forEachRegistry(registries, registry, holders::add);
-        holders.sort(Comparator.comparing(x -> x.key().location()));
+        holders.sort(Comparator.comparing(x -> x.key().identifier()));
         return holders.stream().map(UpgradeData::ofDefault).toList();
     }
 
@@ -129,11 +119,11 @@ public final class RecipeModHelpers {
      */
     public static <T extends UpgradeBase> List<UpgradeData<T>> withEachItem(UpgradeData<T> upgrade) {
         var holder = upgrade.holder();
-        var items = holder.value().getCraftingIngredient().getItems();
-        if (items.length == 0) return List.of(upgrade);
-        return Arrays.stream(items)
-            .map(x -> x.copyWithCount(1))
-            .map(x -> UpgradeData.of(holder, x, holder.value().getUpgradeData(x)))
+        var items = holder.value().getCraftingIngredient().items().toList();
+        if (items.isEmpty()) return List.of(upgrade);
+        return items.stream()
+            .map(x -> new ItemStackTemplate(x, 1, DataComponentPatch.EMPTY))
+            .map(x -> UpgradeData.of(holder, x.create(), holder.value().getUpgradeData(x)))
             .toList();
     }
 

@@ -34,11 +34,8 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-<<<<<<< HEAD
 import java.util.ArrayList;
-=======
 import java.util.Objects;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import java.util.function.Consumer;
 
 public class MonitorBlockEntity extends BlockEntity {

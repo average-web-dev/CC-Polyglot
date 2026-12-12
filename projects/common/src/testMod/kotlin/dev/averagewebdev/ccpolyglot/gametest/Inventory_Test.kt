@@ -7,25 +7,19 @@ package dev.averagewebdev.ccpolyglot.gametest
 import dev.averagewebdev.ccpolyglot.api.detail.VanillaDetailRegistries
 import dev.averagewebdev.ccpolyglot.api.scripting.ObjectArguments
 import dev.averagewebdev.ccpolyglot.core.apis.PeripheralAPI
-<<<<<<< HEAD
+import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
 import dev.averagewebdev.ccpolyglot.gametest.api.Structures
 import dev.averagewebdev.ccpolyglot.gametest.api.Timeouts
-=======
-import dev.averagewebdev.ccpolyglot.gametest.api.GameTest
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.gametest.api.assertContainerExactly
 import dev.averagewebdev.ccpolyglot.gametest.api.sequence
 import dev.averagewebdev.ccpolyglot.gametest.api.thenComputerOk
 import dev.averagewebdev.ccpolyglot.gametest.api.thenOnComputer
 import dev.averagewebdev.ccpolyglot.test.core.assertArrayEquals
 import dev.averagewebdev.ccpolyglot.test.core.computer.getApi
+import net.minecraft.advancements.criterion.ItemPredicate
 import net.minecraft.core.BlockPos
 import net.minecraft.core.NonNullList
-<<<<<<< HEAD
 import net.minecraft.core.component.DataComponents
-import net.minecraft.gametest.framework.GameTest
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
@@ -117,9 +111,9 @@ class Inventory_Test {
             stack.set(DataComponents.DAMAGE, 5)
             stack.set(DataComponents.CUSTOM_NAME, Component.literal("Edge"))
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(CompoundTag().also { it.putString("secret", "x") }))
-            stack.set(DataComponents.LOCK, LockCode("key"))
+            stack.set(DataComponents.LOCK, LockCode(ItemPredicate.Builder.item().build()))
 
-            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(stack)
+            val details = VanillaDetailRegistries.ITEM_STACK.getDetails(helper.level.registryAccess(), stack)
             val components = details["components"] as Map<*, *>
             assertEquals(5, components["minecraft:damage"], "The damage")
             assertTrue(components.containsKey("minecraft:custom_name"), "The name")

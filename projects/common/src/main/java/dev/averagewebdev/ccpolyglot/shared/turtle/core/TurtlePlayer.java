@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -214,7 +214,7 @@ public final class TurtlePlayer {
      * @return An action that removes them again.
      */
     public Runnable holdModifiers() {
-        record Added(AttributeInstance instance, ResourceLocation id) {
+        record Added(AttributeInstance instance, Identifier id) {
         }
         var added = new ArrayList<Added>();
         player.getMainHandItem().forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {

@@ -8,11 +8,7 @@ import dev.averagewebdev.ccpolyglot.gametest.api.*
 import dev.averagewebdev.ccpolyglot.gametest.core.TestHooks
 import dev.averagewebdev.ccpolyglot.gametest.core.TestInstance
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.computer.terminal.TerminalState
-import dev.averagewebdev.ccpolyglot.shared.config.Config
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlock
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlockEntity
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorEdgeState
@@ -116,7 +112,7 @@ class Monitor_Test {
     @GameTest(template = "monitor_test.creates_terminal")
     fun Tty_renders_output(helper: GameTestHelper) = helper.sequence {
         thenExecute {
-            val monitor = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            val monitor = helper.getBlockEntity(BlockPos(2, 1, 2), MonitorBlockEntity::class.java)
             monitor.peripheral()
             val server = monitor.cachedServerMonitor!!
             val terminal = server.terminal!!
@@ -130,7 +126,7 @@ class Monitor_Test {
         // The monitor shows what its TTY rendered on its next tick.
         thenIdle(2)
         thenExecute {
-            val monitor = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            val monitor = helper.getBlockEntity(BlockPos(2, 1, 2), MonitorBlockEntity::class.java)
             val terminal = monitor.cachedServerMonitor!!.terminal!!
             assertEquals("hi", terminal.getLine(0).toString().substring(0, 2))
             assertEquals('e', terminal.getTextColourLine(0).toString()[0], "red text")
@@ -144,11 +140,11 @@ class Monitor_Test {
     @GameTest(template = "monitor_test.creates_terminal")
     fun Framebuffer_shows_pixels(helper: GameTestHelper) = helper.sequence {
         var framebuffer: dev.averagewebdev.ccpolyglot.core.tty.Framebuffer? = null
-        fun server() = helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+        fun server() = helper.getBlockEntity(BlockPos(2, 1, 2), MonitorBlockEntity::class.java)
             .cachedServerMonitor!!
 
         thenExecute {
-            helper.getBlockEntity(BlockPos(2, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get()).peripheral()
+            helper.getBlockEntity(BlockPos(2, 1, 2), MonitorBlockEntity::class.java).peripheral()
             framebuffer = server().tty.openFramebuffer()
             assertNotNull(framebuffer, "the display is free")
             assertNull(server().tty.openFramebuffer(), "one holder at a time")
@@ -180,8 +176,8 @@ class Monitor_Test {
      */
     @GameTest(template = "monitor_test.creates_terminal")
     fun Touch_reports_pixels(helper: GameTestHelper) = helper.sequence {
-        val pos = BlockPos(2, 2, 2)
-        fun monitor() = helper.getBlockEntity(pos, ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+        val pos = BlockPos(2, 1, 2)
+        fun monitor() = helper.getBlockEntity(pos, MonitorBlockEntity::class.java)
         fun touch() {
             // The middle of the middle block of the 3 × 1 monitor: the middle of its display.
             val absolute = helper.absolutePos(pos)
@@ -216,11 +212,11 @@ class Monitor_Test {
     @GameTest(template = "monitor_test.creates_terminal")
     fun Keeps_tty_when_growing_past_its_origin(helper: GameTestHelper) = helper.sequence {
         fun monitorAt(x: Int) =
-            helper.getBlockEntity(BlockPos(x, 2, 2), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            helper.getBlockEntity(BlockPos(x, 1, 2), MonitorBlockEntity::class.java)
 
         thenExecute {
             // Remove the origin: the other two blocks form a monitor of their own, with a new origin.
-            helper.setBlock(BlockPos(3, 2, 2), Blocks.AIR.defaultBlockState())
+            helper.setBlock(BlockPos(3, 1, 2), Blocks.AIR.defaultBlockState())
             monitorAt(2).peripheral()
             val server = monitorAt(1).cachedServerMonitor!!
             val tty = server.tty
@@ -228,13 +224,13 @@ class Monitor_Test {
             tty.stdout().write("hi")
 
             // Put it back: the monitor grows past its origin and takes the old terminal along.
-            val pos = BlockPos(3, 2, 2)
+            val pos = BlockPos(3, 1, 2)
             helper.setBlock(pos, ModRegistry.Blocks.MONITOR_ADVANCED.get())
             ModRegistry.Blocks.MONITOR_ADVANCED.get().setPlacedBy(
                 helper.level,
                 helper.absolutePos(pos),
                 helper.getBlockState(pos),
-                EntityType.COW.create(helper.level),
+                helper.makeMockPlayer(GameType.SURVIVAL),
                 ItemStack.EMPTY,
             )
 
@@ -297,7 +293,7 @@ class Monitor_Test {
         // Let the new monitor show its (empty) TTY first, which would otherwise replace what we write here.
         thenIdle(2)
         thenExecute {
-            val monitor = helper.getBlockEntity(BlockPos(2, 2, 3), ModRegistry.BlockEntities.MONITOR_ADVANCED.get())
+            val monitor = helper.getBlockEntity(BlockPos(2, 1, 3), MonitorBlockEntity::class.java)
             val terminal = monitor.cachedServerMonitor!!.terminal!!
             terminal.write("Hello, world!")
             terminal.setCursorPos(1, 2)

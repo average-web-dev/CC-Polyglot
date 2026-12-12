@@ -22,8 +22,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -131,42 +129,18 @@ public class CableBlockEntity extends BlockEntity {
 
         if (!Objects.equals(newName, oldName)) {
             if (oldName != null) {
-<<<<<<< HEAD
-                player.displayClientMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_disconnected",
-                    ChatHelpers.copy(oldName)), false);
-            }
-            if (newName != null) {
-                player.displayClientMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_connected",
-                    ChatHelpers.copy(newName)), false);
-=======
-                player.sendSystemMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_disconnected",
+                player.sendSystemMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_disconnected",
                     ChatHelpers.copy(oldName)));
             }
             if (newName != null) {
-                player.sendSystemMessage(Component.translatable("chat.computercraft.wired_modem.peripheral_connected",
+                player.sendSystemMessage(Component.translatable("chat.cc_polyglot.wired_modem.peripheral_connected",
                     ChatHelpers.copy(newName)));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             }
         }
 
         return InteractionResult.CONSUME;
     }
 
-<<<<<<< HEAD
-=======
-    @Override
-    public void loadAdditional(ValueInput nbt) {
-        super.loadAdditional(nbt);
-        peripheral.read(nbt, "");
-    }
-
-    @Override
-    public void saveAdditional(ValueOutput nbt) {
-        peripheral.write(nbt, "");
-        super.saveAdditional(nbt);
-    }
-
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     private void updateBlockState() {
         var state = getBlockState();
         var oldVariant = state.getValue(CableBlock.MODEM);

@@ -145,7 +145,7 @@ public class CCPolyglotTags {
         public static final TagKey<DataComponentType<?>> HIDDEN = make("hidden_item_components");
 
         private static TagKey<DataComponentType<?>> make(String name) {
-            return TagKey.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
+            return TagKey.create(Registries.DATA_COMPONENT_TYPE, Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name));
         }
     }
 }

@@ -25,11 +25,7 @@ import java.util.Objects;
 
 @AutoService(CCPolyglotAPIService.class)
 public final class CCPolyglotAPIImpl extends AbstractCCPolyglotAPI implements CCPolyglotAPIForgeService {
-<<<<<<< HEAD
-    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>(FluidData::basic, FluidData::full);
-=======
-    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>((m, r, d) -> FluidData.fillBasic(m, d));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    private final DetailRegistry<FluidStack> fluidStackDetails = new DetailRegistryImpl<>((registries, stack) -> FluidData.basic(stack), (registries, stack) -> FluidData.full(stack));
 
     private @Nullable String version;
 

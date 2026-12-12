@@ -5,73 +5,107 @@
 package dev.averagewebdev.ccpolyglot.shared.platform;
 
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.MultiTankContents;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.TransferPreconditions;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 /**
- * Our multi-tank as NeoForge's item fluid handler, over its {@link MultiTankContents}: a tank per fluid and one for a
- * new fluid ({@link MultiTankContents#tankCapacity}). It only takes plain fluids (without data components).
+ * Our multi-tank as NeoForge's item fluid handler, through its {@link ItemAccess}, over its
+ * {@link MultiTankContents}: a tank per fluid and one for a new fluid ({@link MultiTankContents#tankCapacity}). It only
+ * takes plain fluids (without data components), and only changes as a single item.
  */
-public final class ForgeMultiTankFluidHandler implements IFluidHandlerItem {
-    private final ItemStack container;
+public final class ForgeMultiTankFluidHandler implements ResourceHandler<FluidResource> {
+    private final ItemAccess access;
+    private final Item validItem;
 
-    public ForgeMultiTankFluidHandler(ItemStack container) {
-        this.container = container;
+    public ForgeMultiTankFluidHandler(ItemAccess access) {
+        this.access = access;
+        this.validItem = access.getResource().getItem();
+    }
+
+    private ItemStack stack() {
+        var resource = access.getResource();
+        return resource.is(validItem) ? resource.toStack() : ItemStack.EMPTY;
+    }
+
+    private MultiTankContents contents() {
+        var stack = stack();
+        return stack.isEmpty() ? MultiTankContents.EMPTY : MultiTankContents.get(stack);
     }
 
     private boolean canChange() {
-        return container.getCount() == 1;
+        return access.getAmount() == 1 && access.getResource().is(validItem);
     }
 
     @Override
-    public ItemStack getContainer() {
-        return container;
+    public int size() {
+        return contents().tankCount();
     }
 
     @Override
-    public int getTanks() {
-        return MultiTankContents.get(container).tankCount();
+    public FluidResource getResource(int index) {
+        var fluids = contents().fluids();
+        return index < 0 || index >= fluids.size() ? FluidResource.EMPTY : FluidResource.of(fluids.get(index).fluid());
     }
 
     @Override
-    public FluidStack getFluidInTank(int tank) {
-        var fluids = MultiTankContents.get(container).fluids();
-        if (tank < 0 || tank >= fluids.size()) return FluidStack.EMPTY;
-        var fluid = fluids.get(tank);
-        return new FluidStack(fluid.fluid(), fluid.amount());
+    public long getAmountAsLong(int index) {
+        var fluids = contents().fluids();
+        return index < 0 || index >= fluids.size() ? 0 : fluids.get(index).amount();
     }
 
     @Override
-    public int getTankCapacity(int tank) {
-        return MultiTankContents.get(container).tankCapacity(tank);
+    public long getCapacityAsLong(int index, FluidResource resource) {
+        if (!resource.isEmpty() && !isValid(index, resource)) return 0;
+        return contents().tankCapacity(index);
     }
 
     @Override
-    public boolean isFluidValid(int tank, FluidStack stack) {
-        return stack.getComponentsPatch().isEmpty() && MultiTankContents.get(container).insertable(stack.getFluid(), 1) > 0;
+    public boolean isValid(int index, FluidResource resource) {
+        return resource.isComponentsPatchEmpty() && contents().insertable(resource.getFluid(), 1) > 0;
     }
 
     @Override
-    public int fill(FluidStack resource, FluidAction action) {
-        if (!canChange() || resource.isEmpty() || !resource.getComponentsPatch().isEmpty()) return 0;
-        return MultiTankContents.insert(container, resource.getFluid(), resource.getAmount(), action.simulate());
+    public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+        // Each fluid has its one tank; a new fluid goes into the tank after them.
+        var fluids = contents().fluids();
+        if (index < fluids.size() ? fluids.get(index).fluid() != resource.getFluid() : contents().amountOf(resource.getFluid()) > 0) {
+            return 0;
+        }
+        return insert(resource, amount, transaction);
     }
 
     @Override
-    public FluidStack drain(FluidStack resource, FluidAction action) {
-        if (!canChange() || resource.isEmpty() || !resource.getComponentsPatch().isEmpty()) return FluidStack.EMPTY;
-        return toStack(MultiTankContents.extract(container, resource.getFluid(), resource.getAmount(), action.simulate()));
+    public int insert(FluidResource resource, int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+        if (!canChange() || !resource.isComponentsPatchEmpty()) return 0;
+
+        var stack = stack();
+        var inserted = MultiTankContents.insert(stack, resource.getFluid(), amount, false);
+        return inserted > 0 && access.exchange(ItemResource.of(stack), 1, transaction) == 1 ? inserted : 0;
     }
 
     @Override
-    public FluidStack drain(int maxDrain, FluidAction action) {
-        if (!canChange()) return FluidStack.EMPTY;
-        return toStack(MultiTankContents.extract(container, Fluids.EMPTY, maxDrain, action.simulate()));
+    public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+        var fluids = contents().fluids();
+        if (index < 0 || index >= fluids.size() || fluids.get(index).fluid() != resource.getFluid()) return 0;
+        return extract(resource, amount, transaction);
     }
 
-    private static FluidStack toStack(FluidContainer.Amount amount) {
-        return amount.isEmpty() ? FluidStack.EMPTY : new FluidStack(amount.fluid(), (int) amount.amount());
+    @Override
+    public int extract(FluidResource resource, int amount, TransactionContext transaction) {
+        TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+        if (!canChange() || !resource.isComponentsPatchEmpty()) return 0;
+
+        var stack = stack();
+        var extracted = (int) MultiTankContents.extract(stack, resource.getFluid(), amount, false).amount();
+        return extracted > 0 && access.exchange(ItemResource.of(stack), 1, transaction) == 1 ? extracted : 0;
     }
 }

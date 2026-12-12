@@ -152,14 +152,6 @@ public final class UpgradeManager<T extends UpgradeBase> {
     }
 
     /**
-<<<<<<< HEAD
-     * The upgrade of one item of a stack: equipping or crafting takes a single item from it, with its components.
-     *
-     * @param registries The registries.
-     * @param stack      The stack, of any size.
-     * @return The upgrade with that one item, or {@code null} if the item is no upgrade.
-     */
-=======
      * Determine our "creator mod" from a list of upgrades.
      * <p>
      * We attempt to find the first non-vanilla/non-CC upgrade.
@@ -182,7 +174,13 @@ public final class UpgradeManager<T extends UpgradeBase> {
         return CCPolyglotAPI.MOD_ID;
     }
 
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    /**
+     * The upgrade of one item of a stack: equipping or crafting takes a single item from it, with its components.
+     *
+     * @param registries The registries.
+     * @param stack      The stack, of any size.
+     * @return The upgrade with that one item, or {@code null} if the item is no upgrade.
+     */
     @Nullable
     public UpgradeData<T> get(HolderLookup.Provider registries, ItemStack stack) {
         return stack.isEmpty() ? null : get(registries.lookupOrThrow(registry), stack);
@@ -196,19 +194,11 @@ public final class UpgradeManager<T extends UpgradeBase> {
         return registries.listElements()
             .filter(holder -> {
                 var upgrade = holder.value();
-<<<<<<< HEAD
                 return upgrade.isUpgradeItem(item) && upgrade.isItemSuitable(item);
             })
             // An upgrade whose crafting ingredient names the item wins over one that takes any suitable item.
             .min(Comparator.comparing(holder -> !holder.value().getCraftingIngredient().test(item)))
-            .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(item)))
-=======
-                var craftingStack = upgrade.getCraftingItem();
-                return craftingStack.is(stack.getItem()) && upgrade.isItemSuitable(stack);
-            })
-            .findAny()
-            .map(x -> UpgradeData.of(x, x.value().getUpgradeData(ItemStackTemplate.fromNonEmptyStack(stack))))
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            .map(x -> UpgradeData.of(x, item, x.value().getUpgradeData(ItemStackTemplate.fromNonEmptyStack(item))))
             .orElse(null);
     }
 

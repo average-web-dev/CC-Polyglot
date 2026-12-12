@@ -8,9 +8,9 @@ import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.items.TankContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
@@ -63,7 +65,7 @@ public class TankBlockEntity extends BlockEntity implements TankContents.Holder 
      */
     public void contentsChanged() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -82,24 +84,19 @@ public class TankBlockEntity extends BlockEntity implements TankContents.Holder 
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        contents = tag.contains(NBT_CONTENTS)
-            ? TankContents.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_CONTENTS)).result().orElse(TankContents.EMPTY)
-            : TankContents.EMPTY;
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        contents = input.read(NBT_CONTENTS, TankContents.CODEC).orElse(TankContents.EMPTY);
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (!contents.isEmpty()) {
-            TankContents.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), contents)
-                .result().ifPresent(x -> tag.put(NBT_CONTENTS, x));
-        }
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (!contents.isEmpty()) output.store(NBT_CONTENTS, TankContents.CODEC, contents);
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
+    protected void applyImplicitComponents(DataComponentGetter input) {
         super.applyImplicitComponents(input);
         contents = input.getOrDefault(ModRegistry.DataComponents.TANK_CONTENTS.get(), TankContents.EMPTY);
     }
@@ -112,9 +109,9 @@ public class TankBlockEntity extends BlockEntity implements TankContents.Holder 
 
     @Override
     @SuppressWarnings("deprecation")
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove(NBT_CONTENTS);
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard(NBT_CONTENTS);
     }
 
     @Override

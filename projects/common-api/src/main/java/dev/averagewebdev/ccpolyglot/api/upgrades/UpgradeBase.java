@@ -14,11 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
-<<<<<<< HEAD
-import net.minecraft.world.item.crafting.Ingredient;
-=======
 import net.minecraft.world.item.ItemStackTemplate;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+import net.minecraft.world.item.crafting.Ingredient;
 
 /**
  * Common functionality between {@link ITurtleUpgrade} and {@link IPocketUpgrade}.
@@ -76,7 +73,7 @@ public interface UpgradeBase {
      * @return The ingredient for this upgrade.
      */
     default Ingredient getCraftingIngredient() {
-        return Ingredient.of(getCraftingItem());
+        return Ingredient.of(getCraftingItem().item().value());
     }
 
     /**
@@ -94,21 +91,13 @@ public interface UpgradeBase {
     /**
      * Returns the item stack representing a currently equipped turtle upgrade.
      * <p>
-     * Historically, upgrades did not store the item they were equipped with. Instead, {@link #getUpgradeData(ItemStack)}
-     * could be used to extract data from the equipped item, then {@link #getUpgradeItem(CompoundTag)} could be used to
+     * Historically, upgrades did not store the item they were equipped with. Instead, {@link #getUpgradeData(ItemStackTemplate)}
+     * could be used to extract data from the equipped item, then {@link #getUpgradeItem(DataComponentPatch)} could be used to
      * reconstruct it.
      * <p>
-<<<<<<< HEAD
      * Upgrades now store the item they were originally equipped with. This function is
      * used to reconstruct the item from older saves, or if the upgrade still uses the legacy
      * {@link ITurtleAccess#setUpgradeData(TurtleSide, DataComponentPatch)}/{@link IPocketAccess#setUpgradeData(DataComponentPatch)} API.
-=======
-     * By overriding this method, you can create a new {@link ItemStackTemplate} which contains enough data to
-     * {@linkplain #getUpgradeData(ItemStackTemplate) re-create the upgrade data} if the item is re-equipped.
-     * <p>
-     * When overriding this, you should override {@link #getUpgradeData(ItemStackTemplate)} and
-     * {@link #isItemSuitable(ItemStack)} at the same time,
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
      *
      * @param upgradeData The current upgrade data. This should <strong>NOT</strong> be mutated.
      * @return The item stack returned when unequipping.

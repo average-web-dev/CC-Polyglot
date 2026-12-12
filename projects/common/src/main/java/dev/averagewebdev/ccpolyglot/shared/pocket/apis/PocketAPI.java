@@ -4,12 +4,6 @@
 
 package dev.averagewebdev.ccpolyglot.shared.pocket.apis;
 
-<<<<<<< HEAD
-import dev.averagewebdev.ccpolyglot.api.pocket.IPocketAccess;
-=======
-import dev.averagewebdev.ccpolyglot.api.lua.ILuaAPI;
-import dev.averagewebdev.ccpolyglot.api.lua.LuaFunction;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.api.pocket.IPocketUpgrade;
 import dev.averagewebdev.ccpolyglot.api.scripting.IComputerAPI;
 import dev.averagewebdev.ccpolyglot.api.scripting.Outcome;
@@ -18,20 +12,16 @@ import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptFunction;
 import dev.averagewebdev.ccpolyglot.api.upgrades.UpgradeData;
 import dev.averagewebdev.ccpolyglot.impl.PocketUpgrades;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.peripheral.compass.CompassPeripheral;
 import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketBrain;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketComputerInternal;
+import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketCompass;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketModem;
 import net.minecraft.core.Direction;
-import net.minecraft.core.NonNullList;
 import net.minecraft.util.Mth;
-=======
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketComputerInternal;
-import dev.averagewebdev.ccpolyglot.shared.pocket.core.PocketSide;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -62,18 +52,13 @@ import java.util.Objects;
  *
  * @cc.module internal/pocket
  */
-<<<<<<< HEAD
 public class PocketAPI implements IComputerAPI {
     /** The pocket computer is not held by a player. */
     public static final String NO_PLAYER = "ERR_POCKET_NO_PLAYER";
     /** The player carries no upgrade the pocket computer can equip. */
     public static final String UPGRADE = "ERR_POCKET_UPGRADE";
 
-    private final IPocketAccess pocket;
-=======
-public class PocketAPI implements ILuaAPI {
     private final PocketComputerInternal pocket;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     public PocketAPI(PocketComputerInternal pocket) {
         this.pocket = pocket;
@@ -85,7 +70,7 @@ public class PocketAPI implements ILuaAPI {
     }
 
     /**
-     * Search the player's inventory for another upgrade, replacing the existing back upgrade with that item if found.
+     * Search the player's inventory for another upgrade, replacing the existing one with that item if found.
      * <p>
      * This inventory search starts from the player's currently selected slot, allowing you to prioritise upgrades.
      *
@@ -93,14 +78,8 @@ public class PocketAPI implements ILuaAPI {
      * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer,
      *                         {@code ERR_POCKET_UPGRADE} if the player carries no upgrade it can equip.
      */
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     public final Outcome<Boolean> equipBack() throws ScriptException {
-        var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) throw noPlayer();
-=======
-    @LuaFunction(mainThread = true)
-    public final Object[] equipBack() {
         return equip(PocketSide.BACK);
     }
 
@@ -109,21 +88,19 @@ public class PocketAPI implements ILuaAPI {
      * <p>
      * This inventory search starts from the player's currently selected slot, allowing you to prioritise upgrades.
      *
-     * @return The result of equipping.
-     * @cc.treturn boolean If an item was equipped.
-     * @cc.treturn string|nil The reason an item was not equipped.
-     * @since 1.116.0
+     * @return {@code true} once the upgrade is equipped.
+     * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer,
+     *                         {@code ERR_POCKET_UPGRADE} if the player carries no upgrade it can equip.
      */
-    @LuaFunction(mainThread = true)
-    public final Object[] equipBottom() {
+    // TODO(26.1): not a script function yet: a new script API (types, docs, Lua parity) is decided on master.
+    public final Outcome<Boolean> equipBottom() throws ScriptException {
         return equip(PocketSide.BOTTOM);
     }
 
-    private Object[] equip(PocketSide side) {
+    private Outcome<Boolean> equip(PocketSide side) throws ScriptException {
         var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) return new Object[]{ false, "Cannot find player" };
+        if (!(entity instanceof Player player)) throw noPlayer();
 
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var inventory = player.getInventory();
         var previousUpgrade = pocket.getUpgrade(side);
 
@@ -134,15 +111,11 @@ public class PocketAPI implements ILuaAPI {
             newUpgrade = findUpgrade(inventory, (i + inventory.getSelectedSlot()) % Inventory.INVENTORY_SIZE, previousUpgrade);
             if (newUpgrade != null) break;
         }
-<<<<<<< HEAD
-        if (newUpgrade == null) throw ScriptError.state(UPGRADE, "Cannot find a valid upgrade").exception();
-=======
         if (newUpgrade == null) newUpgrade = findUpgrade(inventory, Inventory.SLOT_OFFHAND, previousUpgrade);
-        if (newUpgrade == null) return new Object[]{ false, "Cannot find a valid upgrade" };
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        if (newUpgrade == null) throw ScriptError.state(UPGRADE, "Cannot find a valid upgrade").exception();
 
         // Remove the current upgrade
-        if (previousUpgrade != null) storeItem(player, previousUpgrade.getUpgradeItem().create());
+        if (previousUpgrade != null) storeItem(player, previousUpgrade.getUpgradeItem());
 
         // Set the new upgrade
         pocket.setUpgrade(side, newUpgrade);
@@ -151,49 +124,37 @@ public class PocketAPI implements ILuaAPI {
     }
 
     /**
-     * Remove the pocket computer's back upgrade.
+     * Remove the pocket computer's current upgrade.
      *
      * @return Whether an upgrade was unequipped: {@code false} if there was none.
      * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer.
      */
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     public final Outcome<Boolean> unequipBack() throws ScriptException {
-        var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) throw noPlayer();
-        var previousUpgrade = pocket.getUpgrade();
-
-        if (previousUpgrade == null) return Outcome.nothing(false, "Nothing to unequip");
-=======
-    @LuaFunction(mainThread = true)
-    public final Object[] unequipBack() {
         return unequip(PocketSide.BACK);
     }
 
     /**
      * Remove the pocket computer's bottom upgrade.
      *
-     * @return The result of unequipping.
-     * @cc.treturn boolean If the upgrade was unequipped.
-     * @cc.treturn string|nil The reason an upgrade was not unequipped.
-     * @since 1.116.0
+     * @return Whether an upgrade was unequipped: {@code false} if there was none.
+     * @throws ScriptException {@code ERR_POCKET_NO_PLAYER} if no player holds the pocket computer.
      */
-    @LuaFunction(mainThread = true)
-    public final Object[] unequipBottom() {
+    // TODO(26.1): not a script function yet: a new script API (types, docs, Lua parity) is decided on master.
+    public final Outcome<Boolean> unequipBottom() throws ScriptException {
         return unequip(PocketSide.BOTTOM);
     }
 
-    private Object[] unequip(PocketSide side) {
+    private Outcome<Boolean> unequip(PocketSide side) throws ScriptException {
         var entity = pocket.getEntity();
-        if (!(entity instanceof Player player)) return new Object[]{ false, "Cannot find player" };
+        if (!(entity instanceof Player player)) throw noPlayer();
 
         var previousUpgrade = pocket.getUpgrade(side);
-        if (previousUpgrade == null) return new Object[]{ false, "Nothing to unequip" };
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        if (previousUpgrade == null) return Outcome.nothing(false, "Nothing to unequip");
 
         pocket.setUpgrade(side, null);
 
-        storeItem(player, previousUpgrade.getUpgradeItem().create());
+        storeItem(player, previousUpgrade.getUpgradeItem());
 
         return Outcome.done(true);
     }
@@ -212,7 +173,7 @@ public class PocketAPI implements ILuaAPI {
      */
     @ScriptFunction(mainThread = true)
     public final PocketFacing getFacing() throws ScriptException {
-        var upgrade = pocket.getUpgrade();
+        var upgrade = pocket.getUpgrade(PocketSide.BACK);
         if (upgrade == null || !(upgrade.upgrade() instanceof PocketCompass || upgrade.upgrade() instanceof PocketModem)) {
             throw CompassPeripheral.noCompass("pocket computer");
         }

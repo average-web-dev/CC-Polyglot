@@ -19,21 +19,19 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-<<<<<<< HEAD
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-=======
-import net.neoforged.neoforge.registries.RegisterEvent;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+
+import java.util.Set;
 
 @Mod("cctest")
 public class TestMod {
@@ -41,10 +39,10 @@ public class TestMod {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("cctest");
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "cctest");
 
-    private static final DeferredBlock<StorageTestBlock> STORAGE_TEST = BLOCKS.registerBlock("storage_test", StorageTestBlock::new, BlockBehaviour.Properties.of());
+    private static final DeferredBlock<StorageTestBlock> STORAGE_TEST = BLOCKS.registerBlock("storage_test", StorageTestBlock::new);
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageTestBlockEntity>> STORAGE_TEST_ENTITY = BLOCK_ENTITIES.register(
         "storage_test", () -> {
-            var type = BlockEntityType.Builder.of(StorageTestBlockEntity::new, STORAGE_TEST.get()).build(null);
+            var type = new BlockEntityType<>(StorageTestBlockEntity::new, Set.<Block>of(STORAGE_TEST.get()));
             StorageTestBlockEntity.setType(type);
             return type;
         }
@@ -54,9 +52,9 @@ public class TestMod {
         ITEMS.registerItem("fuel_crystal", FuelCrystalItem::new);
     }
 
-    private static final DeferredItem<Item> BATTERY = ITEMS.registerSimpleItem("battery", new Item.Properties().stacksTo(1));
+    private static final DeferredItem<Item> BATTERY = ITEMS.registerItem("battery", p -> new Item(p.stacksTo(1)));
     /** A battery that stacks, as some mods' energy items do. */
-    private static final DeferredItem<Item> ENERGY_CELL = ITEMS.registerSimpleItem("energy_cell", new Item.Properties());
+    private static final DeferredItem<Item> ENERGY_CELL = ITEMS.registerSimpleItem("energy_cell");
     private static final DeferredItem<EnergyDrillItem> ENERGY_DRILL = ITEMS.registerItem("energy_drill", EnergyDrillItem::new);
 
     public TestMod(IEventBus modBus) {
@@ -64,12 +62,12 @@ public class TestMod {
         EnergyDrillItem.energy = new EnergyDrillItem.Energy() {
             @Override
             public int get(ItemStack stack) {
-                return new BatteryEnergy(stack).getEnergyStored();
+                return BatteryEnergy.get(stack);
             }
 
             @Override
             public void set(ItemStack stack, int energy) {
-                new BatteryEnergy(stack).setEnergy(energy);
+                BatteryEnergy.set(stack, energy);
             }
         };
         ITEMS.register(modBus);
@@ -77,7 +75,7 @@ public class TestMod {
         BLOCK_ENTITIES.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
             StorageTestCapabilities.register(e, STORAGE_TEST_ENTITY.get());
-            e.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> new BatteryEnergy(stack), BATTERY.get(), ENERGY_CELL.get(), ENERGY_DRILL.get());
+            e.registerItem(Capabilities.Energy.ITEM, (stack, access) -> new BatteryEnergy(access), BATTERY.get(), ENERGY_CELL.get(), ENERGY_DRILL.get());
         });
 
         var bus = NeoForge.EVENT_BUS;

@@ -10,13 +10,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentPatch;
-<<<<<<< HEAD
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Unmodifiable;
-=======
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.world.item.ItemStackTemplate;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,8 +20,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param <T> The type of upgrade, either {@link ITurtleUpgrade} or {@link IPocketUpgrade}.
  */
-<<<<<<< HEAD
-public final class UpgradeData<T extends UpgradeBase> {
+public final class UpgradeData<T extends UpgradeBase> implements DataComponentGetter {
     private final Holder.Reference<T> upgrade;
     private final DataComponentPatch data;
     private final @Nullable ItemStack stack;
@@ -40,13 +35,13 @@ public final class UpgradeData<T extends UpgradeBase> {
         if (stack != null) {
             if (stack.getCount() != 1) {
                 throw new IllegalArgumentException(
-                    "Error constructing UpgradeData for " + upgrade.key().location() + ": Item " + stack + " must be of size 1."
+                    "Error constructing UpgradeData for " + upgrade.key().identifier() + ": Item " + stack + " must be of size 1."
                 );
             }
 
             if (!upgrade.value().isUpgradeItem(stack)) {
                 throw new IllegalArgumentException(
-                    "Error constructing UpgradeData for " + upgrade.key().location() + ": Item " + stack + " is not suitable for this upgrade."
+                    "Error constructing UpgradeData for " + upgrade.key().identifier() + ": Item " + stack + " is not suitable for this upgrade."
                 );
             }
         }
@@ -62,11 +57,6 @@ public final class UpgradeData<T extends UpgradeBase> {
         this(upgrade, data, null);
     }
 
-=======
-public record UpgradeData<T extends UpgradeBase>(
-    Holder.Reference<T> holder, DataComponentPatch data
-) implements DataComponentGetter {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     /**
      * A utility method to construct a new {@link UpgradeData} instance.
      *
@@ -101,7 +91,7 @@ public record UpgradeData<T extends UpgradeBase>(
      */
     public static <T extends UpgradeBase> UpgradeData<T> ofDefault(Holder.Reference<T> holder) {
         var upgrade = holder.value();
-        return of(holder, upgrade.getCraftingItem(), upgrade.getUpgradeData(upgrade.getCraftingItem()));
+        return of(holder, upgrade.getCraftingItem().create(), upgrade.getUpgradeData(upgrade.getCraftingItem()));
     }
 
     /**
@@ -133,7 +123,6 @@ public record UpgradeData<T extends UpgradeBase>(
 
     /**
      * Get the {@linkplain UpgradeBase#getUpgradeItem(DataComponentPatch) upgrade item} for this upgrade.
-<<<<<<< HEAD
      * <p>
      * This returns a defensive copy of the item, to prevent accidental mutation of the stack.
      *
@@ -144,7 +133,19 @@ public record UpgradeData<T extends UpgradeBase>(
     }
 
     private ItemStack getStack() {
-        return stack == null ? upgrade().getUpgradeItem(data) : stack;
+        return stack == null ? upgrade().getUpgradeItem(data).create() : stack;
+    }
+
+    /**
+     * Get a component from the upgrade's {@link #data()} .
+     *
+     * @param component The component get.
+     * @param <U>       The type of the component's value.
+     * @return The component, or {@code null} if not present.
+     */
+    @Override
+    public <U> @Nullable U get(DataComponentType<? extends U> component) {
+        return data().get(DataComponentMap.EMPTY, component);
     }
 
     @Override
@@ -162,25 +163,6 @@ public record UpgradeData<T extends UpgradeBase>(
 
     @Override
     public String toString() {
-        return "UpgradeData[upgrade=" + upgrade.key().location() + ", data=" + data + ", stack=" + (stack == null ? "null" : stack.getItem().toString() + stack.getComponentsPatch()) + "]";
-=======
-     *
-     * @return This upgrade's item.
-     */
-    public ItemStackTemplate getUpgradeItem() {
-        return upgrade().getUpgradeItem(data());
-    }
-
-    /**
-     * Get a component from the upgrade's {@link #data()} .
-     *
-     * @param component The component get.
-     * @param <U>       The type of the component's value.
-     * @return The component, or {@code null} if not present.
-     */
-    @Override
-    public <U> @Nullable U get(DataComponentType<? extends U> component) {
-        return data().get(DataComponentMap.EMPTY, component);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        return "UpgradeData[upgrade=" + upgrade.key().identifier() + ", data=" + data + ", stack=" + (stack == null ? "null" : stack.getItem().toString() + stack.getComponentsPatch()) + "]";
     }
 }

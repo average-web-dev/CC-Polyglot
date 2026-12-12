@@ -10,13 +10,8 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerActions;
 import dev.averagewebdev.ccpolyglot.client.gui.ClientComputerInput;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.client.gui.ComposedChars;
 import dev.averagewebdev.ccpolyglot.client.gui.LayoutKeys;
-import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
-=======
-import dev.averagewebdev.ccpolyglot.client.gui.KeyConverter;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
 import dev.averagewebdev.ccpolyglot.core.input.UserComputerInput;
@@ -89,44 +84,27 @@ public class TerminalWidget extends AbstractWidget {
     }
 
     @Override
-<<<<<<< HEAD
-    public boolean charTyped(char ch, int modifiers) {
-        var typed = composedChars.typed(ch, modifiers);
-        computerInput.codepointTyped(typed.codepoint(), typed.text());
-=======
     public boolean charTyped(CharacterEvent event) {
-        computerInput.codepointTyped(event.codepoint());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        var typed = composedChars.typed(event.codepoint(), heldModifiers());
+        computerInput.codepointTyped(typed.codepoint(), typed.text());
         return true;
     }
 
     @Override
-<<<<<<< HEAD
-    public boolean keyPressed(int key, int scancode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        var key = event.key();
+        var modifiers = event.modifiers();
         if (key == GLFW.GLFW_KEY_ESCAPE) return false;
-        composedChars.pressed(key, scancode);
+        composedChars.pressed(key, event.scancode());
         // Paste as terminals do (Ctrl+Shift+V, Shift+Insert): a plain Ctrl+V is a key for the program.
         if (isPasteShortcut(key, modifiers)) {
-=======
-    public boolean keyPressed(KeyEvent event) {
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) return false;
-        if (event.isPaste()) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             paste();
             return true;
         }
 
-<<<<<<< HEAD
-        var sent = layoutKeys.press(key, scancode, modifiers);
+        var sent = layoutKeys.press(key, event.scancode(), modifiers);
         if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
             switch (sent) {
-=======
-        if ((event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
-            switch (KeyConverter.physicalToActual(event.key(), event.scancode())) {
-                case GLFW.GLFW_KEY_T -> {
-                    if (terminateTimer < 0) terminateTimer = 0;
-                }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 case GLFW.GLFW_KEY_S -> {
                     if (shutdownTimer < 0) shutdownTimer = 0;
                 }
@@ -136,13 +114,8 @@ public class TerminalWidget extends AbstractWidget {
             }
         }
 
-<<<<<<< HEAD
         if (key >= 0 && rebootTimer < KEY_SUPPRESS_DELAY && shutdownTimer < KEY_SUPPRESS_DELAY) {
             computerInput.keyDown(sent);
-=======
-        if (event.key() >= 0 && terminateTimer < KEY_SUPPRESS_DELAY && rebootTimer < KEY_SUPPRESS_DELAY && shutdownTimer < KEY_SUPPRESS_DELAY) {
-            computerInput.keyDown(event.key());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
 
         return true;
@@ -154,25 +127,27 @@ public class TerminalWidget extends AbstractWidget {
             || (key == GLFW.GLFW_KEY_INSERT && mods == GLFW.GLFW_MOD_SHIFT);
     }
 
+    /** The modifiers held now: a character event does not carry them. */
+    private static int heldModifiers() {
+        var minecraft = Minecraft.getInstance();
+        var modifiers = 0;
+        if (minecraft.hasShiftDown()) modifiers |= GLFW.GLFW_MOD_SHIFT;
+        if (minecraft.hasControlDown()) modifiers |= GLFW.GLFW_MOD_CONTROL;
+        if (minecraft.hasAltDown()) modifiers |= GLFW.GLFW_MOD_ALT;
+        return modifiers;
+    }
+
     private void paste() {
         computerInput.paste(Minecraft.getInstance().keyboardHandler.getClipboard());
     }
 
     @Override
-<<<<<<< HEAD
-    public boolean keyReleased(int key, int scancode, int modifiers) {
-        composedChars.released(key);
-        var sent = layoutKeys.release(key);
+    public boolean keyReleased(KeyEvent event) {
+        composedChars.released(event.key());
+        var sent = layoutKeys.release(event.key());
         computerInput.keyUp(sent);
 
         switch (sent) {
-=======
-    public boolean keyReleased(KeyEvent event) {
-        computerInput.keyUp(event.key());
-
-        switch (KeyConverter.physicalToActual(event.key(), event.scancode())) {
-            case GLFW.GLFW_KEY_T -> terminateTimer = -1;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             case GLFW.GLFW_KEY_R -> rebootTimer = -1;
             case GLFW.GLFW_KEY_S -> shutdownTimer = -1;
             case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL ->
@@ -186,62 +161,38 @@ public class TerminalWidget extends AbstractWidget {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (!inTermRegion(event.x(), event.y())) return false;
 
-<<<<<<< HEAD
         // The middle button pastes, as in a terminal; if a program asked for the mouse, only together with Shift.
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && (!terminal.getMouseReporting() || Screen.hasShiftDown())) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && (!terminal.getMouseReporting() || event.hasShiftDown())) {
             middlePasted = true;
             paste();
             return true;
         }
 
-        computerInput.mouseClick(button + 1, pixelX(mouseX), pixelY(mouseY));
-=======
-        var charX = (int) ((event.x() - innerX) / FONT_WIDTH);
-        var charY = (int) ((event.y() - innerY) / FONT_HEIGHT);
-        computerInput.mouseClick(event.button() + 1, charX + 1, charY + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        computerInput.mouseClick(event.button() + 1, pixelX(event.x()), pixelY(event.y()));
 
         return true;
     }
 
     @Override
-<<<<<<< HEAD
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && middlePasted) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && middlePasted) {
             middlePasted = false;
             return true;
         }
         // A release outside the terminal still ends the press (clamped to its edge), or the next motion would drag.
         if (!active || !visible) return false;
 
-        computerInput.mouseUp(button + 1, pixelX(mouseX), pixelY(mouseY));
-=======
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (!inTermRegion(event.x(), event.y())) return false;
-
-        var charX = (int) ((event.x() - innerX) / FONT_WIDTH);
-        var charY = (int) ((event.y() - innerY) / FONT_HEIGHT);
-        computerInput.mouseUp(event.button() + 1, charX + 1, charY + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        computerInput.mouseUp(event.button() + 1, pixelX(event.x()), pixelY(event.y()));
 
         return true;
     }
 
     @Override
-<<<<<<< HEAD
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double v2, double v3) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && middlePasted) return true;
-        if (!inTermRegion(mouseX, mouseY)) return false;
-
-        computerInput.mouseDrag(button + 1, pixelX(mouseX), pixelY(mouseY));
-=======
     public boolean mouseDragged(MouseButtonEvent event, double v2, double v3) {
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && middlePasted) return true;
         if (!inTermRegion(event.x(), event.y())) return false;
 
-        var charX = (int) ((event.x() - innerX) / FONT_WIDTH);
-        var charY = (int) ((event.y() - innerY) / FONT_HEIGHT);
-        computerInput.mouseDrag(event.button() + 1, charX + 1, charY + 1);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        computerInput.mouseDrag(event.button() + 1, pixelX(event.x()), pixelY(event.y()));
         return true;
     }
 
@@ -276,7 +227,7 @@ public class TerminalWidget extends AbstractWidget {
 
     /** Whether a mouse button is held, so the mouse drags rather than moves. */
     public static boolean anyButtonDown() {
-        var window = Minecraft.getInstance().getWindow().getWindow();
+        var window = Minecraft.getInstance().getWindow().handle();
         for (var button = GLFW.GLFW_MOUSE_BUTTON_1; button <= GLFW.GLFW_MOUSE_BUTTON_3; button++) {
             if (GLFW.glfwGetMouseButton(window, button) == GLFW.GLFW_PRESS) return true;
         }
@@ -317,26 +268,30 @@ public class TerminalWidget extends AbstractWidget {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         if (!visible) return;
 
-<<<<<<< HEAD
-        var emitter = FixedWidthFontRenderer.toVertexConsumer(graphics.pose(), graphics.bufferSource().getBuffer(RenderTypes.TERMINAL));
-
-        if (TerminalPixels.draw(
-            graphics.pose(), graphics.bufferSource(), emitter,
-            (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN
-        )) {
-            return;
-        }
-        FixedWidthFontRenderer.drawTerminal(
-            emitter,
-            (float) innerX, (float) innerY, terminal, (float) MARGIN, (float) MARGIN, (float) MARGIN, (float) MARGIN
-=======
         var scissor = graphics.scissorStack.peek();
         var terminalPose = new Matrix3x2f(graphics.pose());
         var terminalTextures = TextureSetup.singleTextureWithLightmap(
             graphics.minecraft.getTextureManager().getTexture(FixedWidthFontRenderer.FONT).getTextureView(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         );
+
+        // A framebuffer's pixels (#91) are a texture of their own, drawn instead of the text.
+        var pixels = TerminalPixels.prepare(terminal);
+        if (pixels != null) {
+            var bounds = maybeIntersect(scissor, new ScreenRectangle(getX(), getY(), getWidth(), getHeight()).transformMaxBounds(graphics.pose()));
+            graphics.guiRenderState.addGuiElement(new TerminalMarginRenderState(
+                innerX, innerY, pixels.width(), pixels.height(), pixels.marginColour(), terminalPose, terminalTextures, bounds, scissor
+            ));
+            graphics.guiRenderState.addGuiElement(new TerminalPixelsRenderState(
+                innerX, innerY, pixels.width(), pixels.height(), terminalPose,
+                TextureSetup.singleTextureWithLightmap(
+                    graphics.minecraft.getTextureManager().getTexture(pixels.texture()).getTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
+                ),
+                bounds, scissor
+            ));
+            return;
+        }
 
         graphics.guiRenderState.addGuiElement(new TerminalBackgroundRenderState(
             innerX, innerY, terminal, terminalPose, terminalTextures,
@@ -380,6 +335,43 @@ public class TerminalWidget extends AbstractWidget {
         @Override
         public void buildVertices(VertexConsumer buffer) {
             FixedWidthFontRenderer.drawTerminalBackground(new Matrix4f().mul(pose), buffer, x, y, terminal, MARGIN, MARGIN, MARGIN, MARGIN);
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.TEXT;
+        }
+    }
+
+    /** The margins around a framebuffer's pixels, in its colour 0 (the usual background of a canvas). */
+    private record TerminalMarginRenderState(
+        int x, int y, int width, int height, int colour, Matrix3x2f pose, TextureSetup textureSetup,
+        @Nullable ScreenRectangle bounds, @Nullable ScreenRectangle scissorArea
+    ) implements GuiElementRenderState {
+        @Override
+        public void buildVertices(VertexConsumer buffer) {
+            var transform = new Matrix4f().mul(pose);
+            var light = LightCoordsUtil.FULL_BRIGHT;
+            FixedWidthFontRenderer.drawQuad(transform, buffer, x - MARGIN, y - MARGIN, 0, width + MARGIN * 2, MARGIN, colour, light);
+            FixedWidthFontRenderer.drawQuad(transform, buffer, x - MARGIN, y + height, 0, width + MARGIN * 2, MARGIN, colour, light);
+            FixedWidthFontRenderer.drawQuad(transform, buffer, x - MARGIN, y, 0, MARGIN, height, colour, light);
+            FixedWidthFontRenderer.drawQuad(transform, buffer, x + width, y, 0, MARGIN, height, colour, light);
+        }
+
+        @Override
+        public RenderPipeline pipeline() {
+            return RenderPipelines.TEXT;
+        }
+    }
+
+    /** A framebuffer's pixels: their whole texture as one quad. */
+    private record TerminalPixelsRenderState(
+        int x, int y, int width, int height, Matrix3x2f pose, TextureSetup textureSetup,
+        @Nullable ScreenRectangle bounds, @Nullable ScreenRectangle scissorArea
+    ) implements GuiElementRenderState {
+        @Override
+        public void buildVertices(VertexConsumer buffer) {
+            FixedWidthFontRenderer.drawTexture(new Matrix4f().mul(pose), buffer, x, y, width, height, LightCoordsUtil.FULL_BRIGHT);
         }
 
         @Override

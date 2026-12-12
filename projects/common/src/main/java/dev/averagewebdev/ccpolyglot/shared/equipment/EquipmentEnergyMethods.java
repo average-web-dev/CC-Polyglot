@@ -19,14 +19,14 @@ import java.util.Optional;
 public final class EquipmentEnergyMethods extends AbstractEnergyMethods<EquippedItem> {
     @Override
     @ScriptFunction(mainThread = true)
-    public int getEnergy(EquippedItem energy) throws ScriptException {
-        return (int) Math.min(Integer.MAX_VALUE, energy.energy().getEnergyStored());
+    public long getEnergy(EquippedItem energy) throws ScriptException {
+        return energy.energy().getEnergyStored();
     }
 
     @Override
     @ScriptFunction(mainThread = true)
-    public int getEnergyCapacity(EquippedItem energy) throws ScriptException {
-        return (int) Math.min(Integer.MAX_VALUE, energy.energy().getMaxEnergyStored());
+    public long getEnergyCapacity(EquippedItem energy) throws ScriptException {
+        return energy.energy().getMaxEnergyStored();
     }
 
     @Override

@@ -11,32 +11,19 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.averagewebdev.ccpolyglot.client.FrameInfo;
 import dev.averagewebdev.ccpolyglot.client.integration.ShaderMod;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.client.render.BoundedBlockEntityRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.text.DirectFixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.text.TerminalPixels;
-import dev.averagewebdev.ccpolyglot.client.render.vbo.DirectBuffers;
-import dev.averagewebdev.ccpolyglot.client.render.vbo.DirectVertexBuffer;
-=======
-import dev.averagewebdev.ccpolyglot.client.render.text.DirectFixedWidthFontRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.core.terminal.Terminal;
 import dev.averagewebdev.ccpolyglot.core.util.Nullability;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.ClientMonitor;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.monitor.MonitorBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.util.DirectionUtil;
-<<<<<<< HEAD
-import net.minecraft.client.renderer.MultiBufferSource;
-=======
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -59,11 +46,7 @@ import java.util.OptionalInt;
 import static dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer.FONT_HEIGHT;
 import static dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRenderer.FONT_WIDTH;
 
-<<<<<<< HEAD
-public class MonitorBlockEntityRenderer implements BoundedBlockEntityRenderer<MonitorBlockEntity> {
-=======
-public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBlockEntity, MonitorBlockEntityRenderer.State> {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+public class MonitorBlockEntityRenderer implements BoundedBlockEntityRenderer<MonitorBlockEntity, MonitorBlockEntityRenderer.State> {
     /**
      * {@link MonitorBlockEntity#RENDER_MARGIN}, but a tiny bit of additional padding to ensure that there is no space between
      * the monitor frame and contents.
@@ -82,7 +65,7 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
 
     @Override
     public void extractRenderState(MonitorBlockEntity monitor, State state, float f, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
-        BlockEntityRenderer.super.extractRenderState(monitor, state, f, camera, crumblingOverlay);
+        BoundedBlockEntityRenderer.super.extractRenderState(monitor, state, f, camera, crumblingOverlay);
 
         state.direction = monitor.getDirection();
         state.front = monitor.getFront();
@@ -126,28 +109,19 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
             transform.pushPose();
             transform.scale((float) xScale, (float) -yScale, 1.0f);
 
-<<<<<<< HEAD
-            var matrix = transform.last().pose();
             var xMargin = (float) (MARGIN / xScale);
             var yMargin = (float) (MARGIN / yScale);
 
             // A framebuffer's pixels (#91) are a texture, drawn the same way with every renderer.
-            var background = FixedWidthFontRenderer.toVertexConsumer(transform, bufferSource.getBuffer(RenderTypes.TERMINAL));
-            if (!TerminalPixels.draw(transform, bufferSource, background, 0, 0, terminal, yMargin, yMargin, xMargin, xMargin)) {
-                renderTerminal(matrix, originTerminal, renderState, terminal, xMargin, yMargin);
+            if (!TerminalPixels.submit(transform, collector, 0, 0, terminal, yMargin, yMargin, xMargin, xMargin)) {
+                collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT, (pose, buffer) -> {
+                    FixedWidthFontRenderer.drawTerminalBackground(pose.pose(), buffer, 0, 0, terminal, yMargin, yMargin, xMargin, xMargin);
+                });
+                collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT_OFFSET, (pose, buffer) -> {
+                    FixedWidthFontRenderer.drawTerminalForeground(pose.pose(), buffer, 0, 0, terminal);
+                    FixedWidthFontRenderer.drawCursor(pose.pose(), buffer, 0, 0, terminal);
+                });
             }
-=======
-            var xMargin = (float) (MARGIN / xScale);
-            var yMargin = (float) (MARGIN / yScale);
-
-            collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT, (pose, buffer) -> {
-                FixedWidthFontRenderer.drawTerminalBackground(pose.pose(), buffer, 0, 0, terminal, yMargin, yMargin, xMargin, xMargin);
-            });
-            collector.submitCustomGeometry(transform, FixedWidthFontRenderer.TERMINAL_TEXT_OFFSET, (pose, buffer) -> {
-                FixedWidthFontRenderer.drawTerminalForeground(pose.pose(), buffer, 0, 0, terminal);
-                FixedWidthFontRenderer.drawCursor(pose.pose(), buffer, 0, 0, terminal);
-            });
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
             transform.popPose();
         } else {
@@ -302,7 +276,7 @@ public class MonitorBlockEntityRenderer implements BlockEntityRenderer<MonitorBl
 
     @Override
     public boolean shouldRender(MonitorBlockEntity monitor, Vec3 camera) {
-        return BlockEntityRenderer.super.shouldRender(monitor, camera) && monitor.getXIndex() == 0 && monitor.getYIndex() == 0;
+        return BoundedBlockEntityRenderer.super.shouldRender(monitor, camera) && monitor.getXIndex() == 0 && monitor.getYIndex() == 0;
     }
 
     private static ByteBuffer getBuffer(int capacity) {

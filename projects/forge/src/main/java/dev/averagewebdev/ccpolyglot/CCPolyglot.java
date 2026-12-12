@@ -30,13 +30,9 @@ import dev.averagewebdev.ccpolyglot.shared.platform.ForgeConfigFile;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeMultiTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.platform.ForgeTankFluidHandler;
 import dev.averagewebdev.ccpolyglot.shared.recipe.function.RecipeFunction;
-<<<<<<< HEAD
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleEnergyStorage;
 import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleFluidHandler;
-import dev.averagewebdev.ccpolyglot.shared.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.shared.turtle.core.TurtleAccessInternal;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -165,12 +161,12 @@ public final class CCPolyglot {
         // Charge/discharge per face is gated by the script-configured per-side rates (see TurtleEnergyStorage).
         for (var turtle : List.of(ModRegistry.BlockEntities.TURTLE_NORMAL, ModRegistry.BlockEntities.TURTLE_ADVANCED)) {
             event.registerBlockEntity(
-                Capabilities.EnergyStorage.BLOCK, turtle.get(),
+                Capabilities.Energy.BLOCK, turtle.get(),
                 (be, side) -> new TurtleEnergyStorage((TurtleAccessInternal) be.getAccess(), side)
             );
             // The equipped tanks, gated per tank by the rates set through their turtle_equipment devices.
             event.registerBlockEntity(
-                Capabilities.FluidHandler.BLOCK, turtle.get(),
+                Capabilities.Fluid.BLOCK, turtle.get(),
                 (be, side) -> new TurtleFluidHandler((TurtleAccessInternal) be.getAccess(), side, false)
             );
         }
@@ -180,9 +176,9 @@ public final class CCPolyglot {
             (be, side) -> side == null ? VanillaContainerWrapper.of(be) : new WorldlyContainerWrapper(be, side)
         );
 
-        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeTankFluidHandler.Item(stack), ModRegistry.Items.TANK.get());
-        event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new ForgeMultiTankFluidHandler(stack), ModRegistry.Items.MULTI_TANK.get());
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModRegistry.BlockEntities.TANK.get(), (tank, side) -> new ForgeTankFluidHandler(tank));
+        event.registerItem(Capabilities.Fluid.ITEM, (stack, access) -> new ForgeTankFluidHandler.Item(access), ModRegistry.Items.TANK.get());
+        event.registerItem(Capabilities.Fluid.ITEM, (stack, access) -> new ForgeMultiTankFluidHandler(access), ModRegistry.Items.MULTI_TANK.get());
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ModRegistry.BlockEntities.TANK.get(), (tank, side) -> tank.fluidStorage(ForgeTankFluidHandler.Block::new));
     }
 
     private record BlockComponentImpl<T, C extends @Nullable Object>(

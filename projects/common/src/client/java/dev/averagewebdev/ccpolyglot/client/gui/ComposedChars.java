@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.shared.config.Config;
 import dev.averagewebdev.ccpolyglot.shared.config.MacOptionAsAlt;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
-import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -57,7 +57,7 @@ public final class ComposedChars {
     }
 
     public ComposedChars() {
-        this(GLFW::glfwGetKeyName, Minecraft.ON_OSX, () -> Config.macosOptionAsAlt);
+        this(GLFW::glfwGetKeyName, Util.getPlatform() == Util.OS.OSX, () -> Config.macosOptionAsAlt);
     }
 
     /**

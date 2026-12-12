@@ -14,7 +14,7 @@ import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ public class DeviceIdsTest {
     @BeforeEach
     public void setup() throws IOException {
         var data = Files.createDirectories(dir.resolve("data"));
-        var storage = new DimensionDataStorage(data.toFile(), DataFixers.getDataFixer(), RegistryAccess.EMPTY);
+        var storage = new SavedDataStorage(data, DataFixers.getDataFixer(), RegistryAccess.EMPTY);
         ids = new DeviceIds(new IDAssigner(dir.resolve("cc_polyglot"), () -> storage));
     }
 

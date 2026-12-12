@@ -8,7 +8,7 @@ import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.computer.core.DeviceIds;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Map;
 
@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public final class DeviceIdAttachment {
     static final AttachmentType<Map<String, DeviceIds.Stored>> DEVICE_IDS = AttachmentRegistry.createPersistent(
-        ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "device_ids"), DeviceIds.CODEC
+        Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "device_ids"), DeviceIds.CODEC
     );
 
     private DeviceIdAttachment() {

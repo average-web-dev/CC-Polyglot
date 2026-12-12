@@ -34,7 +34,7 @@ public final class ItemModelProvider {
 
     public static void addItemModels(ItemModelGenerators generators) {
         registerDisk(generators, ModRegistry.Items.DISK.get(), Colour.WHITE.getARGB());
-        registerDisk(generators, ModRegistry.Items.TREASURE_DISK.get(), Colour.BLACK.getARGB());
+        generators.generateFlatItem(ModRegistry.Items.MECHANICAL_HAND.get(), ModelTemplates.FLAT_ITEM);
 
         registerPocketComputer(generators, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get());
         registerPocketComputer(generators, ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());

@@ -20,14 +20,7 @@ import dev.averagewebdev.ccpolyglot.shared.lectern.CustomLecternBlockEntity;
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutData;
 import dev.averagewebdev.ccpolyglot.shared.media.items.PrintoutItem;
 import dev.averagewebdev.ccpolyglot.shared.pocket.items.PocketComputerItem;
-<<<<<<< HEAD
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-=======
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.LecternRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -56,11 +49,7 @@ import static dev.averagewebdev.ccpolyglot.client.render.text.FixedWidthFontRend
  * <p>
  * This largely follows {@link LecternRenderer}, but with support for multiple types of item.
  */
-<<<<<<< HEAD
-public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomLecternBlockEntity> {
-=======
-public class CustomLecternRenderer implements BlockEntityRenderer<CustomLecternBlockEntity, CustomLecternRenderer.State> {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+public class CustomLecternRenderer implements BoundedBlockEntityRenderer<CustomLecternBlockEntity, CustomLecternRenderer.State> {
     private static final int POCKET_TERMINAL_RENDER_DISTANCE = 32;
 
     private final SpriteGetter sprites;
@@ -101,7 +90,7 @@ public class CustomLecternRenderer implements BlockEntityRenderer<CustomLecternB
 
     @Override
     public void extractRenderState(CustomLecternBlockEntity lectern, State state, float f, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay overlay) {
-        BlockEntityRenderer.super.extractRenderState(lectern, state, f, camera, overlay);
+        BoundedBlockEntityRenderer.super.extractRenderState(lectern, state, f, camera, overlay);
         state.blockState = lectern.getBlockState();
 
         var item = lectern.getItem();
@@ -145,17 +134,9 @@ public class CustomLecternRenderer implements BlockEntityRenderer<CustomLecternB
 
             applyPocketComputerTerminalTransform(poseStack);
 
-<<<<<<< HEAD
-            // Either render the terminal or a black screen, depending on how close we are.
-            var terminal = computer == null ? null : computer.getTerminal();
-            var quadEmitter = FixedWidthFontRenderer.toVertexConsumer(poseStack, buffer.getBuffer(RenderTypes.TERMINAL));
-            if (terminal != null && Vec3.atCenterOf(lectern.getBlockPos()).closerThan(berDispatcher.camera.getPosition(), POCKET_TERMINAL_RENDER_DISTANCE)) {
-                renderPocketTerminal(poseStack, buffer, quadEmitter, terminal);
-=======
             // Either render the terminal or a black screen.
             if (state.pocketTerminal != null) {
                 renderPocketTerminal(poseStack, collector, state.pocketTerminal);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
             } else {
                 FixedWidthFontRenderer.drawEmptyTerminal(poseStack, collector, 0, 0, LecternPocketModel.TERM_WIDTH, LecternPocketModel.TERM_HEIGHT);
             }
@@ -202,16 +183,9 @@ public class CustomLecternRenderer implements BlockEntityRenderer<CustomLecternB
         return new Vector2f(marginX, marginY);
     }
 
-<<<<<<< HEAD
-    private static void renderPocketTerminal(
-        PoseStack poseStack, MultiBufferSource buffer, FixedWidthFontRenderer.QuadEmitter quadEmitter, Terminal terminal
-    ) {
-        var margin = applyScaledPocketComputerTerminalTransform(poseStack, terminal);
-        if (TerminalPixels.draw(poseStack, buffer, quadEmitter, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x())) return;
-        FixedWidthFontRenderer.drawTerminal(quadEmitter, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x());
-=======
     private static void renderPocketTerminal(PoseStack poseStack, SubmitNodeCollector collector, Terminal terminal) {
         var margin = applyScaledPocketComputerTerminalTransform(poseStack, terminal);
+        if (TerminalPixels.submit(poseStack, collector, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x())) return;
         collector.submitCustomGeometry(poseStack, FixedWidthFontRenderer.TERMINAL_TEXT, (pose, buffer) ->
             FixedWidthFontRenderer.drawTerminal(pose.pose(), buffer, 0, 0, terminal, margin.y(), margin.y(), margin.x(), margin.x()));
     }
@@ -256,6 +230,5 @@ public class CustomLecternRenderer implements BlockEntityRenderer<CustomLecternB
             this.pocketLight = light;
             this.pocketTerminal = terminal;
         }
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

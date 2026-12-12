@@ -23,6 +23,8 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gametest.framework.GameTestAssertException
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.gametest.framework.GameTestInfo
+import net.minecraft.gametest.framework.GameTestListener
+import net.minecraft.gametest.framework.GameTestRunner
 import net.minecraft.gametest.framework.GameTestSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
@@ -37,6 +39,8 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.ItemStackTemplate
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.item.crafting.CraftingRecipe
+import net.minecraft.world.item.crafting.RecipeHolder
 import net.minecraft.world.item.crafting.RecipeType
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.block.Blocks
@@ -49,11 +53,7 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import org.hamcrest.Matchers
 import org.hamcrest.StringDescription
-<<<<<<< HEAD
 import kotlin.reflect.KMutableProperty0
-=======
-import kotlin.jvm.optionals.getOrNull
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 /**
  * Globally usable structures.
@@ -137,13 +137,8 @@ fun GameTestSequence.thenOnComputer(name: String? = null, action: suspend Script
     thenExecuteFailFast { monitor = ManagedComputers.enqueue(test, label, action) }
     thenWaitUntil {
         if (!monitor!!.isFinished) {
-<<<<<<< HEAD
             val runningFor = (test as GameTestInfoAccessor).`cc_polyglot$getTick`() - self.lastTick
-            throw GameTestAssertException("Computer '$label' has not finished yet (running for $runningFor ticks).")
-=======
-            val runningFor = (test as GameTestInfoAccessor).`computercraft$getTick`() - self.lastTick
             abort("Computer '$label' has not finished yet (running for $runningFor ticks).")
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         }
     }
     thenExecuteFailFast { monitor!!.check() }
@@ -156,14 +151,14 @@ fun GameTestSequence.thenOnComputer(name: String? = null, action: suspend Script
 fun GameTestHelper.sequence(run: GameTestSequence.() -> Unit) {
     // A test computer whose chunk is loaded again after its test finished boots again: it must not rerun the program.
     val info = (this as GameTestHelperAccessor).testInfo
-    ComputerState.setFinished(info.testName, false)
+    ComputerState.setFinished(info.getComputerLabel(), false)
     info.addListener(
         object : GameTestListener {
             override fun testStructureLoaded(info: GameTestInfo) {}
 
-            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.testName, true)
+            override fun testPassed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.getComputerLabel(), true)
 
-            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.testName, true)
+            override fun testFailed(info: GameTestInfo, runner: GameTestRunner) = ComputerState.setFinished(info.getComputerLabel(), true)
 
             override fun testAddedForRerun(oldInfo: GameTestInfo, newInfo: GameTestInfo, runner: GameTestRunner) {}
         },
@@ -178,8 +173,10 @@ fun GameTestHelper.sequence(run: GameTestSequence.() -> Unit) {
  * Set a config option (such as a field of [dev.averagewebdev.ccpolyglot.shared.config.Config]) for the duration of this test,
  * restoring its original value once the test passes or fails.
  *
- * Config options are global, so tests which change them should run in their own [GameTest.batch]: tests within a
- * batch run concurrently, while batches run one after another.
+ * Config options are global, so tests which change them should run in their own batch: tests within a batch run
+ * concurrently, while batches run one after another.
+ *
+ * TODO(26.1): batches are now formed from the test environment; [GameTest] has no batch any more.
  */
 fun <T> GameTestHelper.overrideConfig(option: KMutableProperty0<T>, value: T) {
     val original = option.get()
@@ -221,7 +218,7 @@ fun GameTestHelper.assertTrue(condition: Boolean, message: String) = assertTrue(
 fun GameTestSequence.abort(message: String): Nothing =
     throw GameTestAssertException(
         Component.literal(message),
-        ((this as GameTestSequenceAccessor).parent as GameTestInfoAccessor).`computercraft$getTick`(),
+        ((this as GameTestSequenceAccessor).parent as GameTestInfoAccessor).`cc_polyglot$getTick`(),
     )
 
 /** Fail with an optional context message. */
@@ -433,18 +430,16 @@ fun GameTestHelper.craftItem(vararg items: ItemStack): ItemStack {
     for ((i, item) in items.withIndex()) container[i] = item
     val input = CraftingInput.of(3, 3, container)
 
-<<<<<<< HEAD
     // Other mods (CC: Tweaked in runGametestWithCCTweaked) may have recipes with the same ingredients: prefer ours.
-    val recipes = level.server.recipeManager.getRecipesFor(RecipeType.CRAFTING, input, level)
-    val recipe = recipes.firstOrNull { it.id().namespace == CCPolyglotAPI.MOD_ID } ?: recipes.firstOrNull()
-        ?: throw GameTestAssertException("No recipe matches $items")
-
-    return recipe.value.assemble(input, level.registryAccess())
-=======
-    val recipe = level.server.recipeManager.getRecipeFor(RecipeType.CRAFTING, input, level).getOrNull()
+    @Suppress("UNCHECKED_CAST")
+    val recipes = level.server.recipeManager.recipes
+        .filter { it.value.type == RecipeType.CRAFTING }
+        .map { it as RecipeHolder<CraftingRecipe> }
+        .filter { it.value.matches(input, level) }
+    val recipe = recipes.firstOrNull { it.id().identifier().namespace == CCPolyglotAPI.MOD_ID } ?: recipes.firstOrNull()
         ?: throw assertionException("No recipe matches $items")
+
     return recipe.value.assemble(input)
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 }
 
 /**

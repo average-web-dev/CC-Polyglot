@@ -22,23 +22,15 @@ import net.minecraft.client.renderer.texture.atlas.SpriteSources;
 import net.minecraft.client.renderer.texture.atlas.sources.SingleFile;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistrySetBuilder;
-<<<<<<< HEAD
 import net.minecraft.core.registries.Registries;
-=======
 import net.minecraft.data.AtlasIds;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.registries.RegistryPatchGenerator;
 import net.minecraft.data.tags.TagsProvider;
-<<<<<<< HEAD
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.tags.TagFile;
-=======
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagFile;
 import net.minecraft.util.Util;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
@@ -70,22 +62,15 @@ public final class DataProviders {
         var fullRegistries = fullRegistryPatch.thenApply(RegistrySetBuilder.PatchedRegistries::full);
 
         generator.registries(fullRegistryPatch);
-<<<<<<< HEAD
-        generator.add(out -> new RecipeProvider(out, fullRegistries));
-        generator.add(ConversionRecipeProvider::new);
-
-        var blockTags = generator.blockTags(TagProvider::blockTags);
-        generator.itemTags(TagProvider::itemTags, blockTags);
-        generator.addFromCodec(
-            "Item component tags", PackType.SERVER_DATA, Registries.tagsDirPath(Registries.DATA_COMPONENT_TYPE), TagFile.CODEC,
-            TagProvider::itemComponentTags
-        );
-=======
         generator.add(out -> new RecipeProvider.Runner(out, fullRegistries));
+        generator.add(ConversionRecipeProvider::new);
 
         generator.blockTags(TagProvider::blockTags);
         generator.itemTags(TagProvider::itemTags);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        generator.addFromCodec(
+            "Item component tags", PackOutput.Target.DATA_PACK, Registries.tagsDirPath(Registries.DATA_COMPONENT_TYPE), TagFile.CODEC,
+            TagProvider::itemComponentTags
+        );
 
         generator.add(out -> new net.minecraft.data.loot.LootTableProvider(out, Set.of(), LootTableProvider.getTables(), fullRegistries));
 

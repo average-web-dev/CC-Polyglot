@@ -9,8 +9,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * A tank for several fluids at once, only as an item: equipped on a turtle (or a pocket computer) it is a device with a
@@ -23,18 +24,18 @@ public class MultiTankItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         var contents = MultiTankContents.get(stack);
         if (contents.isEmpty()) {
-            tooltip.add(Component.translatable(getDescriptionId() + ".empty", MultiTankContents.CAPACITY, MultiTankContents.MAX_FLUIDS)
+            tooltip.accept(Component.translatable(getDescriptionId() + ".empty", MultiTankContents.CAPACITY, MultiTankContents.MAX_FLUIDS)
                 .withStyle(ChatFormatting.GRAY));
             return;
         }
         for (var fluid : contents.fluids()) {
-            tooltip.add(Component.translatable(getDescriptionId() + ".fluid", TankItem.fluidName(fluid.fluid()), fluid.amount())
+            tooltip.accept(Component.translatable(getDescriptionId() + ".fluid", TankItem.fluidName(fluid.fluid()), fluid.amount())
                 .withStyle(ChatFormatting.GRAY));
         }
-        tooltip.add(Component.translatable(getDescriptionId() + ".total", contents.total(), MultiTankContents.CAPACITY)
+        tooltip.accept(Component.translatable(getDescriptionId() + ".total", contents.total(), MultiTankContents.CAPACITY)
             .withStyle(ChatFormatting.GRAY));
     }
 }

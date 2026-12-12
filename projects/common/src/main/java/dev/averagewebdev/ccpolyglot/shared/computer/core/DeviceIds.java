@@ -163,8 +163,7 @@ public final class DeviceIds {
      * @return The device's id.
      */
     public synchronized String upgradeId(DataComponentPatch data, IPeripheral device, Consumer<DataComponentPatch> update) {
-        var stored = data.get(ModRegistry.DataComponents.DEVICE_ID.get());
-        var existing = stored == null ? null : stored.orElse(null);
+        var existing = data.get(DataComponentMap.EMPTY, ModRegistry.DataComponents.DEVICE_ID.get());
         if (existing != null && namesType(existing.id(), device)) return remember(existing);
 
         var created = Stored.create(newId(device.getType()));
@@ -209,7 +208,7 @@ public final class DeviceIds {
     }
 
     public static String blockKey(Level level, BlockPos pos) {
-        return level.dimension().location() + "|" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
+        return level.dimension().identifier() + "|" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
     public static String computerKey(int computerId, String side) {

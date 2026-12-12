@@ -48,14 +48,9 @@ public final class PocketBrain implements PocketComputerInternal {
         this.computer = new PocketServerComputer(this, holder, properties);
         this.holder = holder;
         this.position = holder.pos();
-<<<<<<< HEAD
-        this.upgrade = upgrade;
-        this.colour = colour;
-=======
 
         upgrades.put(PocketSide.BACK, new UpgradeAccess(ModRegistry.DataComponents.BACK_POCKET_UPGRADE.get(), ComputerSide.BACK));
         upgrades.put(PocketSide.BOTTOM, new UpgradeAccess(ModRegistry.DataComponents.BOTTOM_POCKET_UPGRADE.get(), ComputerSide.BOTTOM));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -103,7 +98,6 @@ public final class PocketBrain implements PocketComputerInternal {
         return position;
     }
 
-<<<<<<< HEAD
     /**
      * The yaw and pitch of the pocket computer's holder, in degrees. Must be called on the server thread.
      *
@@ -111,7 +105,8 @@ public final class PocketBrain implements PocketComputerInternal {
      */
     public Vec2 getRotation() {
         return new Vec2(holder.yaw(), holder.pitch());
-=======
+    }
+
     private void requireMainThread() {
         if (!computer.getLevel().getServer().isSameThread()) {
             throw new IllegalStateException("Must be called from the main thread");
@@ -123,7 +118,6 @@ public final class PocketBrain implements PocketComputerInternal {
         var stack = holder.getStack(computer);
         if (stack.isEmpty()) throw new IllegalStateException("Pocket computer is not active");
         return stack;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     @Override
@@ -204,18 +198,9 @@ public final class PocketBrain implements PocketComputerInternal {
         getUpgradeAccess(side).setUpgrade(upgrade);
     }
 
-<<<<<<< HEAD
-    @Override
-    public void setUpgradeData(DataComponentPatch data) {
-        var upgrade = this.upgrade;
-        if (upgrade == null || upgrade.data().equals(data)) return;
-        this.upgrade = UpgradeData.of(upgrade.holder(), data);
-        dirty = true;
-=======
     public void setUpgrades(@Nullable UpgradeData<IPocketUpgrade> back, @Nullable UpgradeData<IPocketUpgrade> bottom) {
         getUpgradeAccess(PocketSide.BACK).setUpgradeDirect(back);
         getUpgradeAccess(PocketSide.BOTTOM).setUpgradeDirect(bottom);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     private final class UpgradeAccess implements IPocketAccess {
@@ -284,7 +269,8 @@ public final class PocketBrain implements PocketComputerInternal {
             var upgrade = this.upgrade;
             if (upgrade == null || upgrade.data().equals(data)) return;
 
-            this.upgrade = UpgradeData.of(upgrade.holder(), data);
+            upgrade = UpgradeData.of(upgrade.holder(), data);
+            this.upgrade = upgrade;
             stack.set(component, upgrade);
             holder.setChanged();
         }

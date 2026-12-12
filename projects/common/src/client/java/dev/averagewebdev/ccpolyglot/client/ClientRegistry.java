@@ -18,22 +18,13 @@ import dev.averagewebdev.ccpolyglot.client.model.LecternPrintoutModel;
 import dev.averagewebdev.ccpolyglot.client.platform.ClientPlatformHelper;
 import dev.averagewebdev.ccpolyglot.client.platform.ModelKey;
 import dev.averagewebdev.ccpolyglot.client.render.CustomLecternRenderer;
-<<<<<<< HEAD
-import dev.averagewebdev.ccpolyglot.client.render.RenderTypes;
 import dev.averagewebdev.ccpolyglot.client.render.TankBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
 import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleModemModeller;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModeller;
-import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModellers;
-import dev.averagewebdev.ccpolyglot.core.util.Colour;
-=======
-import dev.averagewebdev.ccpolyglot.client.render.TurtleBlockEntityRenderer;
-import dev.averagewebdev.ccpolyglot.client.render.monitor.MonitorBlockEntityRenderer;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModel;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleOverlay;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleOverlayManager;
 import dev.averagewebdev.ccpolyglot.client.turtle.TurtleUpgradeModelManager;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.computer.inventory.AbstractComputerMenu;
 import net.minecraft.client.color.item.ItemTintSource;
@@ -122,28 +113,11 @@ public final class ClientRegistry {
         <M extends AbstractContainerMenu, U extends Screen & MenuAccess<M>> void register(MenuType<? extends M> type, MenuScreens.ScreenConstructor<M, U> factory);
     }
 
-<<<<<<< HEAD
-    public static void registerTurtleModellers(RegisterTurtleUpgradeModeller register) {
-        register.register(ModRegistry.TurtleUpgradeTypes.SPEAKER.get(), TurtleUpgradeModeller.sided(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_speaker_left"),
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_speaker_right")
-        ));
-        register.register(ModRegistry.TurtleUpgradeTypes.WORKBENCH.get(), TurtleUpgradeModeller.sided(
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_crafting_table_left"),
-            ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, "block/turtle_crafting_table_right")
-        ));
-        register.register(ModRegistry.TurtleUpgradeTypes.WIRELESS_MODEM.get(), new TurtleModemModeller());
-        register.register(ModRegistry.TurtleUpgradeTypes.TOOL.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.GENERIC_TOOL.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.COMPASS.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.HAND.get(), TurtleUpgradeModeller.flatItem());
-        register.register(ModRegistry.TurtleUpgradeTypes.EQUIPMENT.get(), new TurtleEquipmentModeller());
-=======
     public static void registerTurtleModels(RegisterTurtleUpgradeModel register) {
         register.register(BasicUpgradeModel.ID, BasicUpgradeModel.CODEC);
         register.register(ItemUpgradeModel.ID, ItemUpgradeModel.CODEC);
         register.register(SelectUpgradeModel.ID, SelectUpgradeModel.CODEC);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        register.register(TurtleEquipmentModel.ID, TurtleEquipmentModel.CODEC);
     }
 
     private static final Identifier[] EXTRA_MODELS = {
@@ -154,70 +128,6 @@ public final class ClientRegistry {
         MissingCuboidModel.LOCATION,
     };
 
-<<<<<<< HEAD
-    public static void registerExtraModels(Consumer<ResourceLocation> register, Collection<ResourceLocation> extraModels) {
-        for (var model : EXTRA_MODELS) register.accept(model);
-        extraModels.forEach(register);
-        TurtleUpgradeModellers.getDependencies().forEach(register);
-    }
-
-    public static void registerItemColours(BiConsumer<ItemColor, ItemLike> register) {
-        register.accept(
-            (stack, layer) -> layer == 1 ? DyedItemColor.getOrDefault(stack, Colour.WHITE.getARGB()) : -1,
-            ModRegistry.Items.DISK.get()
-        );
-
-        register.accept(ClientRegistry::getPocketColour, ModRegistry.Items.POCKET_COMPUTER_NORMAL.get());
-        register.accept(ClientRegistry::getPocketColour, ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
-
-        register.accept(ClientRegistry::getTurtleColour, ModRegistry.Blocks.TURTLE_NORMAL.get());
-        register.accept(ClientRegistry::getTurtleColour, ModRegistry.Blocks.TURTLE_ADVANCED.get());
-    }
-
-    private static int getPocketColour(ItemStack stack, int layer) {
-        return switch (layer) {
-            default -> -1;
-            case 1 -> DyedItemColor.getOrDefault(stack, -1); // Frame colour
-            case 2 -> { // Light colour
-                var computer = ClientPocketComputers.get(stack);
-                yield computer == null || computer.getLightState() == -1 ? Colour.BLACK.getARGB() : FastColor.ARGB32.opaque(computer.getLightState());
-            }
-        };
-    }
-
-    private static int getTurtleColour(ItemStack stack, int layer) {
-        return layer == 0 ? DyedItemColor.getOrDefault(stack, -1) : -1;
-    }
-
-    public static void registerShaders(ResourceProvider resources, BiConsumer<ShaderInstance, Consumer<ShaderInstance>> load) throws IOException {
-        RenderTypes.registerShaders(resources, (name, create, onLoaded) -> {
-            ShaderInstance shader;
-            try {
-                shader = create.get();
-            } catch (Exception e) {
-                LOG.error("Failed to load {}", name, e);
-                onLoaded.accept(null);
-                return;
-            }
-
-            load.accept(shader, onLoaded);
-        });
-    }
-
-    private record UnclampedPropertyFunction(
-        ClampedItemPropertyFunction function
-    ) implements ClampedItemPropertyFunction {
-        @Override
-        public float unclampedCall(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int layer) {
-            return function.unclampedCall(stack, level, entity, layer);
-        }
-
-        @Deprecated
-        @Override
-        public float call(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int layer) {
-            return function.unclampedCall(stack, level, entity, layer);
-        }
-=======
     /**
      * Additional models to load.
      *
@@ -230,7 +140,6 @@ public final class ClientRegistry {
         Map<Identifier, TurtleOverlay.Unbaked> turtleOverlays,
         Map<Identifier, TurtleUpgradeModel.Unbaked> turtleUpgrades
     ) {
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**

@@ -22,13 +22,8 @@ import java.util.OptionalInt;
 public final class FurnaceRefuelHandler implements TurtleRefuelHandler {
     @Override
     public OptionalInt refuel(ITurtleAccess turtle, ItemStack currentStack, int slot, int limit) {
-<<<<<<< HEAD
-        if (limit == 0) return getFuelPerItem(currentStack) > 0 ? OptionalInt.of(0) : OptionalInt.empty();
-=======
-        var fuelPerItem = getFuelPerItem(((ServerLevel) turtle.getLevel()).getServer(), currentStack);
-        if (fuelPerItem <= 0) return OptionalInt.empty();
-        if (limit == 0) return OptionalInt.of(0);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        var server = ((ServerLevel) turtle.getLevel()).getServer();
+        if (limit == 0) return getFuelPerItem(server, currentStack) > 0 ? OptionalInt.of(0) : OptionalInt.empty();
 
         var inventory = turtle.getInventory();
         var space = (long) turtle.getEnergyCapacity() - turtle.getEnergyLevel();
@@ -37,29 +32,21 @@ public final class FurnaceRefuelHandler implements TurtleRefuelHandler {
             var stack = inventory.getItem(slot);
             if (stack.isEmpty()) break;
 
-<<<<<<< HEAD
-            var fuel = getFuelPerItem(stack);
+            var fuel = getFuelPerItem(server, stack);
             if (fuel <= 0) {
                 if (burnt == 0) return OptionalInt.empty();
                 break;
             }
             // Stop once the turtle is full, without burning another item.
             if (energy >= space) break;
-=======
-        var stack = turtle.getInventory().removeItem(slot, limit);
-        var fuelToGive = fuelPerItem * stack.getCount();
-        // Store the replacement item in the inventory
-        var replacementStack = PlatformHelper.get().getCraftingRemainingItem(stack);
-        if (replacementStack != null) TurtleUtil.storeItemOrDrop(turtle, replacementStack.create());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
             var item = stack.split(1);
             var remainder = PlatformHelper.get().getCraftingRemainingItem(item);
-            if (!remainder.isEmpty()) {
+            if (remainder != null) {
                 if (inventory.getItem(slot).isEmpty()) {
-                    inventory.setItem(slot, remainder);
+                    inventory.setItem(slot, remainder.create());
                 } else {
-                    TurtleUtil.storeItemOrDrop(turtle, remainder);
+                    TurtleUtil.storeItemOrDrop(turtle, remainder.create());
                 }
             }
             energy += fuel;
@@ -69,13 +56,8 @@ public final class FurnaceRefuelHandler implements TurtleRefuelHandler {
         return OptionalInt.of((int) Math.min(Integer.MAX_VALUE, energy));
     }
 
-<<<<<<< HEAD
-    private static int getFuelPerItem(ItemStack stack) {
-        // FE = burnTime * factor (coal with the default factor: 1600 * 5 = 8,000 FE).
-        return PlatformHelper.get().getBurnTime(stack) * Config.turtleFuelToEnergyFactor;
-=======
     private static int getFuelPerItem(MinecraftServer server, ItemStack stack) {
-        return (PlatformHelper.get().getBurnTime(server, stack) * 5) / 100;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        // FE = burnTime * factor (coal with the default factor: 1600 * 5 = 8,000 FE).
+        return PlatformHelper.get().getBurnTime(server, stack) * Config.turtleFuelToEnergyFactor;
     }
 }

@@ -7,25 +7,16 @@ package dev.averagewebdev.ccpolyglot.data;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.integration.ExternalModTags;
-<<<<<<< HEAD
-import dev.averagewebdev.ccpolyglot.shared.util.RegistryHelper;
-import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.data.tags.ItemTagsProvider;
-=======
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.tags.TagAppender;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
-<<<<<<< HEAD
-import net.minecraft.tags.TagBuilder;
 import net.minecraft.tags.TagEntry;
 import net.minecraft.tags.TagFile;
-=======
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -47,7 +38,7 @@ class TagProvider {
      * Tags of item component types, written as plain tag files as both loaders' tag providers only cover blocks and
      * items here.
      */
-    public static void itemComponentTags(BiConsumer<ResourceLocation, TagFile> out) {
+    public static void itemComponentTags(BiConsumer<Identifier, TagFile> out) {
         // Secrets and the data of what an item places: never shown in an item's components.
         out.accept(CCPolyglotTags.ItemComponents.HIDDEN.location(), new TagFile(Stream.of(
             DataComponents.LOCK, DataComponents.CONTAINER_LOOT, DataComponents.CUSTOM_DATA, DataComponents.DEBUG_STICK_STATE,
@@ -126,12 +117,7 @@ class TagProvider {
     public static void itemTags(TagConsumer<Item> tags) {
         itemAndBlockTags((b, i) -> tags.tag(i).map(Block::asItem));
         tags.tag(CCPolyglotTags.Items.WIRED_MODEM).add(ModRegistry.Items.WIRED_MODEM.get(), ModRegistry.Items.WIRED_MODEM_FULL.get());
-<<<<<<< HEAD
-        tags.copy(CCPolyglotTags.Blocks.MONITOR, CCPolyglotTags.Items.MONITOR);
         tags.tag(CCPolyglotTags.Items.DISKS).add(ModRegistry.Items.DISK.get());
-=======
-        tags.tag(CCPolyglotTags.Items.DISKS).add(ModRegistry.Items.DISK.get(), ModRegistry.Items.TREASURE_DISK.get());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         tags.tag(CCPolyglotTags.Items.POCKET_COMPUTERS).add(ModRegistry.Items.POCKET_COMPUTER_NORMAL.get(), ModRegistry.Items.POCKET_COMPUTER_ADVANCED.get());
 
         tags.tag(CCPolyglotTags.Items.DYEABLE)
@@ -156,20 +142,24 @@ class TagProvider {
         // A bucket is a fluid container, but a turtle places and fills buckets with turtle.place().
         tags.tag(CCPolyglotTags.Items.TURTLE_EQUIPMENT_EXCLUDED)
             .add(Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET, Items.POWDER_SNOW_BUCKET)
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "buckets"));
+            .addOptionalTag(commonItemTag("buckets"));
 
         // Items in c:tools a turtle cannot wield (it neither aims nor blocks): ranged weapons, fishing rods and shields.
         tags.tag(CCPolyglotTags.Items.TURTLE_TOOL_EXCLUDED)
             .add(Items.BOW, Items.CROSSBOW, Items.TRIDENT, Items.FISHING_ROD, Items.SHIELD)
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/ranged_weapon"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/bow"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/crossbow"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/spear"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/fishing_rod"))
-            .addOptionalTag(ResourceLocation.fromNamespaceAndPath("c", "tools/shield"));
+            .addOptionalTag(commonItemTag("tools/ranged_weapon"))
+            .addOptionalTag(commonItemTag("tools/bow"))
+            .addOptionalTag(commonItemTag("tools/crossbow"))
+            .addOptionalTag(commonItemTag("tools/spear"))
+            .addOptionalTag(commonItemTag("tools/fishing_rod"))
+            .addOptionalTag(commonItemTag("tools/shield"));
 
         // Aimed or thrown items the mechanical hand refuses besides bows, crossbows, tridents and projectiles.
         tags.tag(CCPolyglotTags.Items.TURTLE_HAND_CANNOT_USE).add(Items.ENDER_PEARL, Items.FISHING_ROD);
+    }
+
+    private static TagKey<Item> commonItemTag(String path) {
+        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", path));
     }
 
     private static void itemAndBlockTags(BlockItemTagConsumer tags) {
@@ -197,38 +187,7 @@ class TagProvider {
         TagAppender<T, T> tag(TagKey<T> tag);
     }
 
-<<<<<<< HEAD
-    public record TagAppender<T>(Registry<T> registry, TagBuilder builder) {
-        public TagAppender<T> add(T object) {
-            builder.addElement(RegistryHelper.getKeyOrThrow(registry, object));
-            return this;
-        }
-
-        @SafeVarargs
-        public final TagAppender<T> add(T... objects) {
-            for (var object : objects) add(object);
-            return this;
-        }
-
-        public TagAppender<T> addTag(TagKey<T> tag) {
-            builder.addTag(tag.location());
-            return this;
-        }
-
-        public TagAppender<T> addOptionalTag(ResourceLocation tag) {
-            builder.addOptionalTag(tag);
-            return this;
-        }
-    }
-
-    /**
-     * A wrapper over {@link ItemTagsProvider}.
-     */
-    public interface ItemTagConsumer extends TagConsumer<Item> {
-        void copy(TagKey<Block> block, TagKey<Item> item);
-=======
     private interface BlockItemTagConsumer {
         TagAppender<Block, ?> tag(TagKey<Block> blockTag, TagKey<Item> itemTag);
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

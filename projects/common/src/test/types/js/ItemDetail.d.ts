@@ -28,7 +28,7 @@ interface ItemDetail {
     enchantments?: ItemEnchantment[];
     /** The effects of a potion, tipped arrow and similar. */
     potionEffects?: ItemPotionEffect[];
-    /** Whether the item is unbreakable (when its tooltip shows it). */
+    /** Whether the item is unbreakable. */
     unbreakable?: boolean;
     /** The item's attribute modifiers, hidden ones too. */
     attributes?: ItemAttribute[];

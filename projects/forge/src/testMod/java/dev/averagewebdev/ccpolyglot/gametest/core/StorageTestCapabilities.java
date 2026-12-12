@@ -8,9 +8,14 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.TransferPreconditions;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+
+import java.util.Objects;
 
 /**
  * NeoForge's fluid and energy capabilities of a {@link StorageTestBlockEntity}.
@@ -20,78 +25,126 @@ final class StorageTestCapabilities {
     }
 
     static void register(RegisterCapabilitiesEvent event, BlockEntityType<StorageTestBlockEntity> type) {
-        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, type, (block, side) -> new Fluid(block));
-        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type, (block, side) -> new Energy(block));
+        // One handler per block entity, as the snapshots are kept per handler.
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, type, (block, side) -> (Fluid) block.storages.computeIfAbsent("fluid", k -> new Fluid(block)));
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, type, (block, side) -> (Energy) block.storages.computeIfAbsent("energy", k -> new Energy(block)));
     }
 
-    private record Fluid(StorageTestBlockEntity block) implements IFluidHandler {
+    private record FluidState(net.minecraft.world.level.material.Fluid fluid, long amount) {
+    }
+
+    private static final class Fluid extends SnapshotJournal<FluidState> implements ResourceHandler<FluidResource> {
+        private final StorageTestBlockEntity block;
+
+        Fluid(StorageTestBlockEntity block) {
+            this.block = block;
+        }
+
         @Override
-        public int getTanks() {
+        public int size() {
             return 1;
         }
 
         @Override
-        public FluidStack getFluidInTank(int tank) {
-            return block.fluid == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(block.fluid, (int) block.fluidAmount);
+        public FluidResource getResource(int index) {
+            Objects.checkIndex(index, 1);
+            return block.fluid == Fluids.EMPTY ? FluidResource.EMPTY : FluidResource.of(block.fluid);
         }
 
         @Override
-        public int getTankCapacity(int tank) {
-            return (int) StorageTestBlockEntity.FLUID_CAPACITY;
+        public long getAmountAsLong(int index) {
+            Objects.checkIndex(index, 1);
+            return block.fluidAmount;
         }
 
         @Override
-        public boolean isFluidValid(int tank, FluidStack stack) {
+        public long getCapacityAsLong(int index, FluidResource resource) {
+            Objects.checkIndex(index, 1);
+            return StorageTestBlockEntity.FLUID_CAPACITY;
+        }
+
+        @Override
+        public boolean isValid(int index, FluidResource resource) {
+            Objects.checkIndex(index, 1);
             return true;
         }
 
         @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            return (int) block.insertFluid(resource.getFluid(), resource.getAmount(), action.simulate());
+        public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            Objects.checkIndex(index, 1);
+            TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            var accepted = block.insertFluid(resource.getFluid(), amount, true);
+            if (accepted <= 0) return 0;
+            updateSnapshots(transaction);
+            return (int) block.insertFluid(resource.getFluid(), accepted, false);
         }
 
         @Override
-        public FluidStack drain(FluidStack resource, FluidAction action) {
-            return resource.getFluid() == block.fluid ? drain(resource.getAmount(), action) : FluidStack.EMPTY;
+        public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            Objects.checkIndex(index, 1);
+            TransferPreconditions.checkNonEmptyNonNegative(resource, amount);
+            if (resource.getFluid() != block.fluid) return 0;
+            var extracted = block.extractFluid(amount, true);
+            if (extracted <= 0) return 0;
+            updateSnapshots(transaction);
+            return (int) block.extractFluid(extracted, false);
         }
 
         @Override
-        public FluidStack drain(int maxDrain, FluidAction action) {
-            var fluid = block.fluid;
-            var drained = block.extractFluid(maxDrain, action.simulate());
-            return drained <= 0 ? FluidStack.EMPTY : new FluidStack(fluid, (int) drained);
+        protected FluidState createSnapshot() {
+            return new FluidState(block.fluid, block.fluidAmount);
+        }
+
+        @Override
+        protected void revertToSnapshot(FluidState snapshot) {
+            block.fluid = snapshot.fluid();
+            block.fluidAmount = snapshot.amount();
         }
     }
 
-    private record Energy(StorageTestBlockEntity block) implements IEnergyStorage {
-        @Override
-        public int receiveEnergy(int toReceive, boolean simulate) {
-            return (int) block.moveEnergy(toReceive, simulate);
+    private static final class Energy extends SnapshotJournal<Long> implements EnergyHandler {
+        private final StorageTestBlockEntity block;
+
+        Energy(StorageTestBlockEntity block) {
+            this.block = block;
         }
 
         @Override
-        public int extractEnergy(int toExtract, boolean simulate) {
-            return (int) block.moveEnergy(-(long) toExtract, simulate);
+        public long getAmountAsLong() {
+            return block.energy;
         }
 
         @Override
-        public int getEnergyStored() {
-            return (int) block.energy;
+        public long getCapacityAsLong() {
+            return StorageTestBlockEntity.ENERGY_CAPACITY;
         }
 
         @Override
-        public int getMaxEnergyStored() {
-            return (int) StorageTestBlockEntity.ENERGY_CAPACITY;
+        public int insert(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            var accepted = block.moveEnergy(amount, true);
+            if (accepted <= 0) return 0;
+            updateSnapshots(transaction);
+            return (int) block.moveEnergy(accepted, false);
         }
 
         @Override
-        public boolean canExtract() {
-            return true;
+        public int extract(int amount, TransactionContext transaction) {
+            TransferPreconditions.checkNonNegative(amount);
+            var extracted = block.moveEnergy(-(long) amount, true);
+            if (extracted <= 0) return 0;
+            updateSnapshots(transaction);
+            return (int) block.moveEnergy(-extracted, false);
         }
 
         @Override
-        public boolean canReceive() {
-            return true;
+        protected Long createSnapshot() {
+            return block.energy;
+        }
+
+        @Override
+        protected void revertToSnapshot(Long snapshot) {
+            block.energy = snapshot;
         }
     }
 }

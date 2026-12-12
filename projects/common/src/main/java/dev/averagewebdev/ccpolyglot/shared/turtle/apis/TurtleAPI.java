@@ -1055,12 +1055,8 @@ public class TurtleAPI implements IComputerAPI {
      * <p>
      * This returns [information about the currently equipped item][`item_details`].
      *
-<<<<<<< HEAD
      * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
      * @see #equipLeft()
-=======
-     * @return Information about the currently equipped item, or {@code nil} if no upgrade is equipped.
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
      * @cc.since 1.116.0
      * @cc.see item_details
      * @see #equipLeft()
@@ -1068,11 +1064,7 @@ public class TurtleAPI implements IComputerAPI {
     @ScriptFunction(mainThread = true)
     public final @Nullable Detail<ItemDetail> getEquippedLeft() {
         var upgrade = turtle.getUpgradeWithData(TurtleSide.LEFT);
-<<<<<<< HEAD
-        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
-=======
-        return upgrade == null ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(turtle.getLevel().registryAccess(), upgrade.getUpgradeItem().create());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+        return upgrade == null ? null : ItemDetails.details(turtle.getLevel().registryAccess(), upgrade.getUpgradeItem());
     }
 
     /**
@@ -1080,12 +1072,8 @@ public class TurtleAPI implements IComputerAPI {
      * <p>
      * This returns [information about the currently equipped item][`item_details`].
      *
-<<<<<<< HEAD
      * @return Information about the currently equipped item, or {@code null} if no upgrade is equipped.
      * @see #equipRight()
-=======
-     * @return Information about the currently equipped item, or {@code nil} if no upgrade is equipped.
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
      * @cc.since 1.116.0
      * @cc.see item_details
      * @see #equipRight()
@@ -1093,8 +1081,7 @@ public class TurtleAPI implements IComputerAPI {
     @ScriptFunction(mainThread = true)
     public final @Nullable Detail<ItemDetail> getEquippedRight() {
         var upgrade = turtle.getUpgradeWithData(TurtleSide.RIGHT);
-<<<<<<< HEAD
-        return upgrade == null ? null : ItemDetails.details(upgrade.getUpgradeItem());
+        return upgrade == null ? null : ItemDetails.details(turtle.getLevel().registryAccess(), upgrade.getUpgradeItem());
     }
 
     /**
@@ -1149,9 +1136,6 @@ public class TurtleAPI implements IComputerAPI {
         if (stack.isEmpty()) return false;
         var upgrade = TurtleUpgrades.instance().get(turtle.getLevel().registryAccess(), stack);
         return upgrade != null && upgrade.upgrade() instanceof TurtleTool;
-=======
-        return upgrade == null ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(turtle.getLevel().registryAccess(), upgrade.getUpgradeItem().create());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 
     /**
@@ -1238,21 +1222,13 @@ public class TurtleAPI implements IComputerAPI {
         if (detailed.orElse(false)) {
             return context.executeMainThreadTask(() -> {
                 var stack = turtle.getInventory().getItem(actualSlot);
-<<<<<<< HEAD
-                return stack.isEmpty() ? null : ItemDetails.details(stack);
-=======
-                return new Object[]{ stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getDetails(turtle.getLevel().registryAccess(), stack) };
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+                return stack.isEmpty() ? null : ItemDetails.details(turtle.getLevel().registryAccess(), stack);
             });
         } else {
             // A copy of the slot: our own fields are safe to read here, other mods' providers are not.
             var stack = turtle.getItemSnapshot(actualSlot);
-<<<<<<< HEAD
             if (stack.isEmpty()) return MethodResult.of((Object) null);
-            return MethodResult.of(new Detail<>(ItemDetails.of(stack, false)));
-=======
-            return MethodResult.of(stack.isEmpty() ? null : VanillaDetailRegistries.ITEM_STACK.getBasicDetails(turtle.getLevel().registryAccess(), stack));
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+            return MethodResult.of(new Detail<>(ItemDetails.of(turtle.getLevel().registryAccess(), stack, false)));
         }
     }
 }

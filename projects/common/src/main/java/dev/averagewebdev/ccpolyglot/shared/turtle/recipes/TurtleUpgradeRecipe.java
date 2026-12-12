@@ -116,15 +116,8 @@ public final class TurtleUpgradeRecipe extends CustomRecipe {
         var items = new ItemStack[]{ rightItem, leftItem };
         for (var i = 0; i < 2; i++) {
             if (!items[i].isEmpty()) {
-<<<<<<< HEAD
-                var itemUpgrade = TurtleUpgrades.instance().get(registryAccess, items[i]);
-                if (itemUpgrade == null || upgrades[i] != null) {
-                    return ItemStack.EMPTY;
-                }
-=======
                 var itemUpgrade = TurtleUpgrades.instance().get(upgradeRegistry, items[i]);
                 if (itemUpgrade == null || upgrades[i] != null) return ItemStack.EMPTY;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
                 upgrades[i] = itemUpgrade;
             }
         }

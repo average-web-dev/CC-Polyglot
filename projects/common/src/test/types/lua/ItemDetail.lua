@@ -16,7 +16,7 @@
 ---@field lore? string[] The lines of the item's lore.
 ---@field enchantments? ItemEnchantment[] The item's enchantments (stored ones of a book too), as its tooltip shows them.
 ---@field potionEffects? ItemPotionEffect[] The effects of a potion, tipped arrow and similar.
----@field unbreakable? boolean Whether the item is unbreakable (when its tooltip shows it).
+---@field unbreakable? boolean Whether the item is unbreakable.
 ---@field attributes? ItemAttribute[] The item's attribute modifiers, hidden ones too.
 ---@field componentCount number How many components the item has, its defaults included.
 ---@field mapColor? number The map colour of the item's block, if it places one.

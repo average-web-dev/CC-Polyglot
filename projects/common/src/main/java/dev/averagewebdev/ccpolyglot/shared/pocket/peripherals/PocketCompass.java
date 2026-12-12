@@ -14,6 +14,7 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +24,7 @@ import org.jspecify.annotations.Nullable;
  * computer knows which way its holder faces.
  */
 public class PocketCompass extends AbstractPocketUpgrade {
-    public PocketCompass(ItemStack stack) {
+    public PocketCompass(ItemStackTemplate stack) {
         super(stack.is(Items.RECOVERY_COMPASS) ? "upgrade.cc_polyglot.recovery_compass.adjective" : "upgrade.cc_polyglot.compass.adjective", stack);
     }
 
@@ -39,15 +40,13 @@ public class PocketCompass extends AbstractPocketUpgrade {
     }
 
     @Override
-    public DataComponentPatch getUpgradeData(ItemStack stack) {
-        return stack.getComponentsPatch();
+    public DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
+        return stack.components();
     }
 
     @Override
-    public ItemStack getUpgradeItem(DataComponentPatch upgradeData) {
-        var item = getCraftingItem().copy();
-        item.applyComponents(upgradeData);
-        return item;
+    public ItemStackTemplate getUpgradeItem(DataComponentPatch upgradeData) {
+        return ItemStackTemplate.fromNonEmptyStack(getCraftingItem().apply(upgradeData));
     }
 
     @Override
@@ -74,7 +73,7 @@ public class PocketCompass extends AbstractPocketUpgrade {
 
         @Override
         protected ItemStack compass() {
-            return getUpgradeItem(pocket.getUpgradeData());
+            return getUpgradeItem(pocket.getUpgradeData()).create();
         }
 
         @Override

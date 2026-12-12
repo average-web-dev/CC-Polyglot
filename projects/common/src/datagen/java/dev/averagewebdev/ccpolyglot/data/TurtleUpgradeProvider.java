@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.client.turtle.SelectUpgradeModel;
 import dev.averagewebdev.ccpolyglot.api.client.turtle.TurtleUpgradeModel;
 import dev.averagewebdev.ccpolyglot.api.turtle.ITurtleUpgrade;
 import dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder;
+import dev.averagewebdev.ccpolyglot.client.turtle.TurtleEquipmentModel;
 import dev.averagewebdev.ccpolyglot.shared.ModRegistry;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.GenericTurtleTool;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleCompass;
@@ -22,11 +23,8 @@ import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleModem;
 import dev.averagewebdev.ccpolyglot.shared.turtle.upgrades.TurtleSpeaker;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.worldgen.BootstrapContext;
-<<<<<<< HEAD
 import net.minecraft.network.chat.Component;
-=======
 import net.minecraft.resources.Identifier;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
@@ -41,35 +39,18 @@ import java.util.function.BiConsumer;
 import static dev.averagewebdev.ccpolyglot.api.turtle.TurtleToolBuilder.tool;
 
 class TurtleUpgradeProvider {
-<<<<<<< HEAD
-    public static void addUpgrades(BootstrapContext<ITurtleUpgrade> upgrades) {
-        upgrades.register(id("speaker"), new TurtleSpeaker(new ItemStack(ModRegistry.Items.SPEAKER.get())));
-        upgrades.register(vanilla("crafting_table"), new TurtleCraftingTable(new ItemStack(Items.CRAFTING_TABLE)));
-        upgrades.register(id("wireless_modem_normal"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
-        upgrades.register(id("wireless_modem_advanced"), new TurtleModem(new ItemStack(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
-        upgrades.register(id("compass"), new TurtleCompass(new ItemStack(Items.COMPASS)));
-        upgrades.register(id("mechanical_hand"), new TurtleHand(new ItemStack(ModRegistry.Items.MECHANICAL_HAND.get())));
-        // Any item with an item, fluid or energy capability; the ingredient is what recipe viewers show.
-        var equipment = new ArrayList<ItemLike>();
-        equipment.add(ModRegistry.Items.TANK.get());
-        equipment.add(ModRegistry.Items.MULTI_TANK.get());
-        equipment.addAll(TurtleEquipment.SHULKER_BOXES);
-        upgrades.register(id("equipment"), new TurtleEquipment(Ingredient.of(equipment.toArray(ItemLike[]::new))));
-        // Any other tool (with the minecraft:tool component or in c:tools); the ingredient is what recipe viewers show.
-        upgrades.register(id("tool"), new GenericTurtleTool(Ingredient.of(Items.MACE)));
-
-        for (var tier : TIERS) {
-            tieredTool(tier, "axe").damageMultiplier(6.0f).register(upgrades);
-            tieredTool(tier, "pickaxe").register(upgrades);
-            tieredTool(tier, "hoe").breakable(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
-            tieredTool(tier, "shovel").breakable(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
-            tieredTool(tier, "sword").breakable(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
-        }
-        tool(id("shears"), Items.SHEARS).adjective(adjective("shears")).allowEnchantments()
-            .breakable(CCPolyglotTags.Blocks.TURTLE_SHEARS_BREAKABLE).register(upgrades);
-    }
+    private static final ResourceKey<ITurtleUpgrade> SPEAKER = id("speaker");
+    private static final ResourceKey<ITurtleUpgrade> CRAFTING_TABLE = vanilla("crafting_table");
+    private static final ResourceKey<ITurtleUpgrade> WIRELESS_MODEM_NORMAL = id("wireless_modem_normal");
+    private static final ResourceKey<ITurtleUpgrade> WIRELESS_MODEM_ADVANCED = id("wireless_modem_advanced");
+    private static final ResourceKey<ITurtleUpgrade> COMPASS = id("compass");
+    private static final ResourceKey<ITurtleUpgrade> MECHANICAL_HAND = id("mechanical_hand");
+    private static final ResourceKey<ITurtleUpgrade> EQUIPMENT = id("equipment");
+    private static final ResourceKey<ITurtleUpgrade> TOOL = id("tool");
+    private static final ResourceKey<ITurtleUpgrade> SHEARS = id("shears");
 
     private static final List<String> TIERS = List.of("wooden", "stone", "iron", "golden", "diamond", "netherite");
+    private static final List<String> TOOL_KINDS = List.of("axe", "pickaxe", "hoe", "shovel", "sword");
 
     /**
      * A tool of every tier. The diamond tools keep their {@code minecraft:} ids, and every tool of a kind shares the
@@ -77,23 +58,16 @@ class TurtleUpgradeProvider {
      */
     private static TurtleToolBuilder tieredTool(String tier, String kind) {
         var name = tier + "_" + kind;
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(name));
-        return tool(tier.equals("diamond") ? vanilla(name) : id(name), item)
+        var item = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(name));
+        return tool(tieredToolId(tier, kind), item)
             .adjective(adjective("diamond_" + kind))
             .allowEnchantments();
     }
-=======
-    private static final ResourceKey<ITurtleUpgrade> SPEAKER = id("speaker");
-    private static final ResourceKey<ITurtleUpgrade> CRAFTING_TABLE = vanilla("crafting_table");
-    private static final ResourceKey<ITurtleUpgrade> WIRELESS_MODEM_NORMAL = id("wireless_modem_normal");
-    private static final ResourceKey<ITurtleUpgrade> WIRELESS_MODEM_ADVANCED = id("wireless_modem_advanced");
 
-    private static final ResourceKey<ITurtleUpgrade> DIAMOND_AXE = vanilla("diamond_axe");
-    private static final ResourceKey<ITurtleUpgrade> DIAMOND_PICKAXE = vanilla("diamond_pickaxe");
-    private static final ResourceKey<ITurtleUpgrade> DIAMOND_HOE = vanilla("diamond_hoe");
-    private static final ResourceKey<ITurtleUpgrade> DIAMOND_SHOVEL = vanilla("diamond_shovel");
-    private static final ResourceKey<ITurtleUpgrade> DIAMOND_SWORD = vanilla("diamond_sword");
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
+    private static ResourceKey<ITurtleUpgrade> tieredToolId(String tier, String kind) {
+        var name = tier + "_" + kind;
+        return tier.equals("diamond") ? vanilla(name) : id(name);
+    }
 
     private static ResourceKey<ITurtleUpgrade> id(String id) {
         return ITurtleUpgrade.createKey(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, id));
@@ -114,12 +88,26 @@ class TurtleUpgradeProvider {
         upgrades.register(CRAFTING_TABLE, new TurtleCraftingTable(new ItemStackTemplate(Items.CRAFTING_TABLE)));
         upgrades.register(WIRELESS_MODEM_NORMAL, new TurtleModem(new ItemStackTemplate(ModRegistry.Items.WIRELESS_MODEM_NORMAL.get()), false));
         upgrades.register(WIRELESS_MODEM_ADVANCED, new TurtleModem(new ItemStackTemplate(ModRegistry.Items.WIRELESS_MODEM_ADVANCED.get()), true));
+        upgrades.register(COMPASS, new TurtleCompass(new ItemStackTemplate(Items.COMPASS)));
+        upgrades.register(MECHANICAL_HAND, new TurtleHand(new ItemStackTemplate(ModRegistry.Items.MECHANICAL_HAND.get())));
+        // Any item with an item, fluid or energy capability; the ingredient is what recipe viewers show.
+        var equipment = new ArrayList<ItemLike>();
+        equipment.add(ModRegistry.Items.TANK.get());
+        equipment.add(ModRegistry.Items.MULTI_TANK.get());
+        equipment.addAll(TurtleEquipment.SHULKER_BOXES);
+        upgrades.register(EQUIPMENT, new TurtleEquipment(Ingredient.of(equipment.toArray(ItemLike[]::new))));
+        // Any other tool (with the minecraft:tool component or in c:tools); the ingredient is what recipe viewers show.
+        upgrades.register(TOOL, new GenericTurtleTool(Ingredient.of(Items.MACE)));
 
-        tool(DIAMOND_AXE, Items.DIAMOND_AXE).damageMultiplier(6.0f).register(upgrades);
-        tool(DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE).register(upgrades);
-        tool(DIAMOND_HOE, Items.DIAMOND_HOE).breakable(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
-        tool(DIAMOND_SHOVEL, Items.DIAMOND_SHOVEL).breakable(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
-        tool(DIAMOND_SWORD, Items.DIAMOND_SWORD).breakable(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
+        for (var tier : TIERS) {
+            tieredTool(tier, "axe").damageMultiplier(6.0f).register(upgrades);
+            tieredTool(tier, "pickaxe").register(upgrades);
+            tieredTool(tier, "hoe").breakable(CCPolyglotTags.Blocks.TURTLE_HOE_BREAKABLE).register(upgrades);
+            tieredTool(tier, "shovel").breakable(CCPolyglotTags.Blocks.TURTLE_SHOVEL_BREAKABLE).register(upgrades);
+            tieredTool(tier, "sword").breakable(CCPolyglotTags.Blocks.TURTLE_SWORD_BREAKABLE).damageMultiplier(9.0f).register(upgrades);
+        }
+        tool(SHEARS, Items.SHEARS).adjective(adjective("shears")).allowEnchantments()
+            .breakable(CCPolyglotTags.Blocks.TURTLE_SHEARS_BREAKABLE).register(upgrades);
     }
 
     public static void addModels(BiConsumer<Identifier, TurtleUpgradeModel.Unbaked> out) {
@@ -135,11 +123,14 @@ class TurtleUpgradeProvider {
         out.accept(WIRELESS_MODEM_NORMAL.identifier(), createModemModel("normal"));
         out.accept(WIRELESS_MODEM_ADVANCED.identifier(), createModemModel("advanced"));
 
-        out.accept(DIAMOND_AXE.identifier(), ItemUpgradeModel.unbaked());
-        out.accept(DIAMOND_PICKAXE.identifier(), ItemUpgradeModel.unbaked());
-        out.accept(DIAMOND_HOE.identifier(), ItemUpgradeModel.unbaked());
-        out.accept(DIAMOND_SHOVEL.identifier(), ItemUpgradeModel.unbaked());
-        out.accept(DIAMOND_SWORD.identifier(), ItemUpgradeModel.unbaked());
+        for (var tier : TIERS) {
+            for (var kind : TOOL_KINDS) out.accept(tieredToolId(tier, kind).identifier(), ItemUpgradeModel.unbaked());
+        }
+        out.accept(SHEARS.identifier(), ItemUpgradeModel.unbaked());
+        out.accept(TOOL.identifier(), ItemUpgradeModel.unbaked());
+        out.accept(COMPASS.identifier(), ItemUpgradeModel.unbaked());
+        out.accept(MECHANICAL_HAND.identifier(), ItemUpgradeModel.unbaked());
+        out.accept(EQUIPMENT.identifier(), TurtleEquipmentModel.unbaked());
     }
 
     private static TurtleUpgradeModel.Unbaked createModemModel(String type) {

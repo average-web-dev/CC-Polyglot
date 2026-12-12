@@ -6,13 +6,10 @@ package dev.averagewebdev.ccpolyglot.api.turtle;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.network.chat.Component;
-<<<<<<< HEAD
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jspecify.annotations.Nullable;
-=======
-import net.minecraft.world.item.ItemStackTemplate;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
 
 /**
@@ -23,18 +20,14 @@ import net.minecraft.world.item.ItemStackTemplate;
 public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
     private final TurtleUpgradeType type;
     private final Component adjective;
-<<<<<<< HEAD
-    private final @Nullable ItemStack stack;
+    private final @Nullable ItemStackTemplate stack;
     private final Ingredient ingredient;
-=======
-    private final ItemStackTemplate stack;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
 
     protected AbstractTurtleUpgrade(TurtleUpgradeType type, Component adjective, ItemStackTemplate stack) {
         this.type = type;
         this.adjective = adjective;
         this.stack = stack;
-        this.ingredient = Ingredient.of(stack);
+        this.ingredient = Ingredient.of(stack.item().value());
     }
 
     protected AbstractTurtleUpgrade(TurtleUpgradeType type, Component adjective, Ingredient ingredient) {
@@ -59,12 +52,10 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
     }
 
     @Override
-<<<<<<< HEAD
-    public final ItemStack getCraftingItem() {
+    public final ItemStackTemplate getCraftingItem() {
         if (stack != null) return stack;
 
-        var items = ingredient.getItems();
-        return items.length == 0 ? ItemStack.EMPTY : items[0];
+        return new ItemStackTemplate(ingredient.items().findFirst().orElseThrow().value());
     }
 
     @Override
@@ -90,7 +81,7 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
         }
 
         @Override
-        public final DataComponentPatch getUpgradeData(ItemStack stack) {
+        public final DataComponentPatch getUpgradeData(ItemStackTemplate stack) {
             return super.getUpgradeData(stack);
         }
 
@@ -98,9 +89,5 @@ public abstract class AbstractTurtleUpgrade implements ITurtleUpgrade {
         public boolean isItemSuitable(ItemStack stack) {
             return true;
         }
-=======
-    public final ItemStackTemplate getCraftingItem() {
-        return stack;
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
     }
 }

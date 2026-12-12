@@ -12,7 +12,7 @@ import dev.averagewebdev.ccpolyglot.shared.recipe.ConversionRecipe;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,15 +48,15 @@ final class ConversionRecipeProvider implements DataProvider {
     public CompletableFuture<?> run(CachedOutput output) {
         List<CompletableFuture<?>> files = new ArrayList<>();
         for (var item : ITEMS) {
-            var theirs = ResourceLocation.fromNamespaceAndPath(CC_TWEAKED, item);
-            var ours = ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, item);
+            var theirs = Identifier.fromNamespaceAndPath(CC_TWEAKED, item);
+            var ours = Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, item);
             files.add(save(output, "conversion/from_cc_tweaked/" + item, theirs, ours));
             files.add(save(output, "conversion/to_cc_tweaked/" + item, ours, theirs));
         }
         return CompletableFuture.allOf(files.toArray(CompletableFuture[]::new));
     }
 
-    private CompletableFuture<?> save(CachedOutput output, String name, ResourceLocation from, ResourceLocation to) {
+    private CompletableFuture<?> save(CachedOutput output, String name, Identifier from, Identifier to) {
         var json = new JsonObject();
         json.addProperty("type", ModRegistry.RecipeSerializers.CONVERSION.id().toString());
         json.addProperty("category", "misc");
@@ -85,7 +85,7 @@ final class ConversionRecipeProvider implements DataProvider {
         fabric.add("values", mods);
         json.add("fabric:load_conditions", single(fabric));
 
-        return DataProvider.saveStable(output, json, recipes.json(ResourceLocation.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name)));
+        return DataProvider.saveStable(output, json, recipes.json(Identifier.fromNamespaceAndPath(CCPolyglotAPI.MOD_ID, name)));
     }
 
     private static JsonArray single(JsonObject object) {

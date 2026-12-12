@@ -4,7 +4,7 @@
 
 package dev.averagewebdev.ccpolyglot.test.shared.peripheral.generic.methods;
 
-import dev.averagewebdev.ccpolyglot.api.lua.LuaException;
+import dev.averagewebdev.ccpolyglot.api.scripting.ScriptException;
 import dev.averagewebdev.ccpolyglot.shared.peripheral.generic.methods.AbstractInventoryMethods;
 import dev.averagewebdev.ccpolyglot.test.shared.WithMinecraft;
 import net.minecraft.world.Container;
@@ -39,16 +39,16 @@ public interface InventoryMethodsContract<T> {
     T wrap(Container container);
 
     @Test
-    default void testGetItemLimit() throws LuaException {
+    default void testGetItemLimit() throws ScriptException {
         var container = new SimpleContainer(3);
         container.setItem(0, new ItemStack(Items.DIRT, 1));
         container.setItem(1, new ItemStack(Items.WATER_BUCKET, 1));
 
-        assertEquals(64, create().getItemLimit(wrap(container), 1), "Dirt stacks to 64");
-        assertEquals(1, create().getItemLimit(wrap(container), 2), "Buckets stack to 1");
-        assertEquals(64, create().getItemLimit(wrap(container), 3), "Empty slots stack to 64 by default");
+        // Slots count from 0 (@Index).
+        assertEquals(64, create().getItemLimit(wrap(container), 0), "Dirt stacks to 64");
+        assertEquals(1, create().getItemLimit(wrap(container), 1), "Buckets stack to 1");
+        assertEquals(64, create().getItemLimit(wrap(container), 2), "Empty slots stack to 64 by default");
 
-        var err = assertThrows(LuaException.class, () -> create().getItemLimit(wrap(container), 0));
-        assertEquals("Slot out of range (between 1 and 3)", err.getMessage());
+        assertThrows(ScriptException.class, () -> create().getItemLimit(wrap(container), 3));
     }
 }

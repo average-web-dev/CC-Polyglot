@@ -66,15 +66,9 @@ public class CommandBlockPeripheral implements IPeripheral {
      * @return {@code true} once the command succeeded.
      * @throws ScriptException {@code ERR_COMMAND_FAILED} if the command failed.
      */
-<<<<<<< HEAD
     @ScriptFunction(mainThread = true)
     public final Outcome<Boolean> runCommand() throws ScriptException {
-        commandBlock.getCommandBlock().performCommand(commandBlock.getLevel());
-=======
-    @LuaFunction(mainThread = true)
-    public final Object[] runCommand() {
         commandBlock.getCommandBlock().performCommand((ServerLevel) commandBlock.getLevel());
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names)
         var result = commandBlock.getCommandBlock().getSuccessCount();
         if (result <= 0) throw ScriptError.state(COMMAND_FAILED, "Command failed").exception();
         return Outcome.done(true);

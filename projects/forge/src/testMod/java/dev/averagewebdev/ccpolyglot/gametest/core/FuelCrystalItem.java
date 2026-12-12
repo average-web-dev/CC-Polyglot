@@ -5,8 +5,11 @@
 package dev.averagewebdev.ccpolyglot.gametest.core;
 
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.entity.FuelValues;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,17 +24,16 @@ public class FuelCrystalItem extends Item {
     }
 
     @Override
-    public int getBurnTime(ItemStack stack, @Nullable RecipeType<?> recipeType) {
+    public int getBurnTime(ItemStack stack, @Nullable RecipeType<?> recipeType, FuelValues fuelValues) {
         return recipeType == RecipeType.SMELTING ? BURN_TIME : 0;
     }
 
     @Override
-    public boolean hasCraftingRemainingItem(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public ItemStack getCraftingRemainingItem(ItemStack stack) {
-        return stack.copyWithCount(1);
+    public ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+        return switch (instance) {
+            case ItemStack stack -> ItemStackTemplate.fromNonEmptyStack(stack.copyWithCount(1));
+            case ItemStackTemplate template -> template.withCount(1);
+            default -> new ItemStackTemplate(instance.typeHolder().value());
+        };
     }
 }

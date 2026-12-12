@@ -6,6 +6,7 @@ package dev.averagewebdev.ccpolyglot.client.render;
 
 import dev.averagewebdev.ccpolyglot.annotations.ForgeOverride;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 
@@ -17,8 +18,9 @@ import net.minecraft.world.phys.AABB;
  * interface method, so that the {@code getRenderBoundingBox(BlockEntity)} bridge method is generated on both loaders.
  *
  * @param <T> The type of block entity to render.
+ * @param <S> The type of the render state.
  */
-public interface BoundedBlockEntityRenderer<T extends BlockEntity> extends BlockEntityRenderer<T> {
+public interface BoundedBlockEntityRenderer<T extends BlockEntity, S extends BlockEntityRenderState> extends BlockEntityRenderer<T, S> {
     @ForgeOverride
     AABB getRenderBoundingBox(T blockEntity);
 }

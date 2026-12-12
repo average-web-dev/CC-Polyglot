@@ -41,7 +41,7 @@ final class UpgradeHandleImpl<U extends UpgradeBase> implements UpgradeHandle<U>
         var upgrade = holder.getUpgradeHolder();
         if (newItem.getCount() != 1) {
             throw new IllegalArgumentException(
-                "Error setting item for " + upgrade.key().location() + ": Item " + newItem + " must be of size 1."
+                "Error setting item for " + upgrade.key().identifier() + ": Item " + newItem + " must be of size 1."
             );
         }
 
@@ -49,7 +49,7 @@ final class UpgradeHandleImpl<U extends UpgradeBase> implements UpgradeHandle<U>
 
         if (!upgrade.value().isUpgradeItem(newItem)) {
             throw new IllegalArgumentException(
-                "Error setting item for " + upgrade.key().location() + ": Item " + newItem + " is not valid for this upgrade."
+                "Error setting item for " + upgrade.key().identifier() + ": Item " + newItem + " is not valid for this upgrade."
             );
         }
 

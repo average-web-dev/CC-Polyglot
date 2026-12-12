@@ -20,11 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
-<<<<<<< HEAD:projects/fabric/src/client/java/dev/averagewebdev/ccpolyglot/client/integration/rei/REICCPolyglot.java
- * REI integration for CC: Polyglot.
-=======
- * Client-side REI integration for CCPolyglot.
->>>>>>> f6c0248f6 (upstream mc-26.1 06abd03e9, mapped to CC: Polyglot names):projects/fabric/src/client/java/dev/averagewebdev/ccpolyglot/client/integration/rei/REICCPolyglotClient.java
+ * Client-side REI integration for CC: Polyglot.
  * <p>
  * This is Fabric-only for now - getting the common jar working outside of architectury is awkward.
  */

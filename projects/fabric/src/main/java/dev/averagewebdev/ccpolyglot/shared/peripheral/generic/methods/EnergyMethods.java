@@ -29,14 +29,14 @@ import java.util.Optional;
 public final class EnergyMethods extends AbstractEnergyMethods<EnergyStorage> {
     @Override
     @ScriptFunction(mainThread = true)
-    public int getEnergy(EnergyStorage energy) {
-        return (int) Math.min(Integer.MAX_VALUE, energy.getAmount());
+    public long getEnergy(EnergyStorage energy) {
+        return energy.getAmount();
     }
 
     @Override
     @ScriptFunction(mainThread = true)
-    public int getEnergyCapacity(EnergyStorage energy) {
-        return (int) Math.min(Integer.MAX_VALUE, energy.getCapacity());
+    public long getEnergyCapacity(EnergyStorage energy) {
+        return energy.getCapacity();
     }
 
     @SuppressWarnings("NullAway") // The sideless lookup takes a null direction.

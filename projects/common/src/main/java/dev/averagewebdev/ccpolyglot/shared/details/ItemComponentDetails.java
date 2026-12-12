@@ -10,9 +10,8 @@ import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JavaOps;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotTags;
 import dev.averagewebdev.ccpolyglot.api.scripting.ScriptObject;
-import dev.averagewebdev.ccpolyglot.shared.CommonHooks;
 import dev.averagewebdev.ccpolyglot.shared.config.Config;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.RegistryOps;
@@ -56,14 +55,12 @@ public final class ItemComponentDetails {
         public static final Components NONE = new Components(null, null, null);
     }
 
-    public static Components read(ItemStack stack) {
+    public static Components read(HolderLookup.Provider registries, ItemStack stack) {
         if (!Config.itemComponents) return Components.NONE;
         var patch = stack.getComponentsPatch();
         if (patch.isEmpty()) return Components.NONE;
 
-        @SuppressWarnings("deprecation")
-        var server = CommonHooks.getServer();
-        var ops = RegistryOps.create(JavaOps.INSTANCE, server == null ? RegistryAccess.EMPTY : server.registryAccess());
+        var ops = RegistryOps.create(JavaOps.INSTANCE, registries);
 
         Map<String, Object> components = new TreeMap<>();
         List<String> omitted = new ArrayList<>();
