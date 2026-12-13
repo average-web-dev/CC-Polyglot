@@ -4,6 +4,7 @@
 
 // Equipped items that move things into themselves (#124): a box pulling from its own side lost the items, as two copies
 // of the item were written back. Nothing may be lost or made, by side name or by id, for items, fluids and energy.
+// The item details say what each item holds.
 // Slots at the start: 0 a shulker box, 1 32 dirt, 2 a tank, 3 a lava bucket, 4 an empty cctest:battery; 2000 fuel.
 import peripheral from 'peripheral';
 import turtle from 'turtle';
@@ -23,10 +24,17 @@ function contents(box: Box): string {
     return [...box.list()].map(([slot, item]) => `${slot}: ${item.count}`).join(', ');
 }
 
+// holds: the box items, the tank and the lava bucket fluids, the battery energy, dirt nothing.
+let holds = (item: ItemDetail | null) => item?.holds === undefined ? '-'
+    : Object.entries(item.holds).filter(([, has]) => has).map(([what]) => what).join('+');
+test.eq('items - fluids fluids energy', [0, 1, 2, 3, 4].map((slot) => holds(turtle.getItemDetail(slot))).join(' '), 'holds');
+
 turtle.select(0);
 test.eq(true, turtle.equipLeft(), 'equip the box');
 turtle.select(2);
 test.eq(true, turtle.equipRight(), 'equip the tank');
+test.eq('items', holds(turtle.getEquippedLeft()), 'the equipped box holds items');
+test.eq('fluids', holds(turtle.getEquippedRight()), 'the equipped tank holds fluids');
 
 let box = find<Box>('inventory');
 test.eq(32, box.pullItemsFromTurtle(1), 'fill the box');

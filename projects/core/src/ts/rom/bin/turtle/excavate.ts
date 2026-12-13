@@ -9,12 +9,13 @@
 // The pit is <diameter> × <diameter> blocks: the column the turtle stands on and the ones in front and to the right,
 // starting at the layer below it. The turtle digs it layer by layer, empties its inventory into the chest behind the
 // start when it is full (and again at the end), burns fuel items when it runs low, and walks home when it is done,
-// at bedrock, when the fuel only just suffices for the way back, or when it cannot carry on. With shulker boxes (one
-// equipped beside the pickaxe or carried) what it digs goes into them, and it only walks home once they are full.
+// at bedrock, when the fuel only just suffices for the way back, or when it cannot carry on. With items that hold items
+// (shulker boxes, backpacks; one equipped beside the pickaxe or carried) what it digs goes into them, and it only walks
+// home once they are full.
 
 import { defineCommand } from 'util';
 import { fail, requireTurtle } from '/rom/lib/internal/program';
-import { Stash, isShulkerBox } from '/rom/lib/internal/turtle_stash';
+import { Stash, holdsItems } from '/rom/lib/internal/turtle_stash';
 import { SLOTS, Stop, canAfford, dropAll, emptySlot, move, refuelFor } from '/rom/lib/internal/turtle_work';
 
 export const command = defineCommand({
@@ -106,7 +107,7 @@ class Pit {
     }
 
     /**
-     * Empty the inventory and the shulker boxes into the chest behind the start (turtle at the start); the boxes stay.
+     * Empty the inventory and the boxes (internal/turtle_stash) into the chest behind the start (turtle at the start); the boxes stay.
      * Returns false if the chest is full.
      */
     unload(): boolean {
@@ -116,7 +117,7 @@ class Pit {
         this.face(2);
         let ok = true;
         for (let slot = 0; slot < SLOTS && ok; slot++) {
-            if (this.turtle.getItemCount(slot) === 0 || isShulkerBox(this.turtle.getItemDetail(slot)!.name)) continue;
+            if (this.turtle.getItemCount(slot) === 0 || holdsItems(this.turtle.getItemDetail(slot))) continue;
             this.turtle.select(slot);
             ok = dropAll(this.turtle);
         }
@@ -200,7 +201,7 @@ function sweep(pit: Pit, diameter: number): void {
     }
 }
 
-/** Push what was dug into the shulker boxes; once they (or the inventory, without boxes) are full, go unloading. */
+/** Push what was dug into the boxes (internal/turtle_stash); once they (or the inventory, without boxes) are full, go unloading. */
 function makeRoom(pit: Pit): void {
     pit.stash?.stow();
     if (emptySlot(pit.turtle) === -1) unloadTrip(pit);

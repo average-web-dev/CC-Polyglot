@@ -11,6 +11,7 @@
 ---@field maxDamage? number The damage the item takes before it breaks, if it can be damaged.
 ---@field durability? number The remaining durability between 0 and 1, when the item shows a durability bar.
 ---@field energy? ItemEnergy The energy the item holds, if it holds energy (FE).
+---@field holds? ItemHolds What the item holds (items, fluids, energy), if anything: equipped, it is the inventory, fluid_storage or energy_storage device.
 ---@field tags table<string, true> Every tag id the item has.
 ---@field itemGroups ItemGroup[] The creative tabs the item appears on.
 ---@field lore? string[] The lines of the item's lore.

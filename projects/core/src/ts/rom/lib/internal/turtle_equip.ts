@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // /rom/lib/internal/turtle_equip.ts — equipping an item for a moment: on a free side, else in place of what the other
-// side wears, which goes back on afterwards. Used by the shulker box stash and by `refuel` (energy items).
+// side wears, which goes back on afterwards. Used by the stash of boxes (internal/turtle_stash) and by `refuel` (energy items).
 
 import peripheral from 'peripheral';
 import system from 'system';
