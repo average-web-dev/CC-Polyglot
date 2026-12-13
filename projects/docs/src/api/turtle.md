@@ -431,6 +431,15 @@ The energy an item holds, in [item details](../reference/item-details.md).
 - `stored` (number): the energy stored, in FE.
 - `capacity` (number): the most energy it can hold, in FE.
 
+## ItemHolds {#ItemHolds}
+
+What an item holds, in [item details](../reference/item-details.md): equipped on a turtle, it is the `inventory`,
+`fluid_storage` or `energy_storage` device.
+
+- `items` (boolean): whether it holds items (a shulker box, another mod's backpack).
+- `fluids` (boolean): whether it holds fluids (a bucket, a tank).
+- `energy` (boolean): whether it holds energy (a battery, an energy tool).
+
 ## ItemGroup {#ItemGroup}
 
 A creative tab an item appears on, in [item details](../reference/item-details.md).
