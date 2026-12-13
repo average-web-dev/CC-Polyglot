@@ -199,6 +199,13 @@ An item that holds energy (a battery, an energy tool; Forge Energy or Tech Rebor
 
 A turtle charges from such an item through `refuel`, which equips it for a moment.
 
+## What an item holds
+An item that holds items, fluids or energy (a shulker box, another mod's backpack, a bucket, a tank, a battery) says
+which:
+ - `holds?: { items: boolean, fluids: boolean, energy: boolean }`: Equipped on a turtle, such an item is an
+   `inventory`, `fluid_storage` or `energy_storage` device. `excavate` and `stripmine` put what they dig into the
+   items that hold items.
+
 ## Attributes
 The attribute modifiers of an item (a sword's attack damage, armour's protection), as its tooltip shows them (`+7
 Attack Damage`), hidden ones too:

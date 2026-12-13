@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// stripmine with shulker boxes (internal/turtle_stash) in a simulated world (stripmine-world.ts): a box on a free
+// stripmine with shulker boxes and other items that hold items (internal/turtle_stash) in a simulated world (stripmine-world.ts): a box on a free
 // side, several of them, and swapped with the pickaxe when no side is free, resuming after the computer stopped at any
 // point of a swap. Run by StdioLibraryTest.
 
 import * as prelude from './prelude';
 import {
     PICKAXE, MODEM, isBox, makeWorld, OPTIONS, runJob, snapshot, chestText,
-    restartPoints, box, isEmptyBox, swapWorld,
+    restartPoints, box, isEmptyBox, swapWorld, BACKPACK,
     breathe,
 } from './stripmine-world';
 
@@ -32,6 +32,23 @@ runJob(clean);
     assert(isEmptyBox(w.right), 'the box is equipped and empty at the end');
     eq(w.left?.name, PICKAXE);
     eq(w.equips, 0, 'nothing was swapped');
+}
+
+{
+    // Another mod's backpack (an item that holds items) beside the pickaxe works as a box, and a carried one too.
+    let w = makeWorld();
+    w.boxSize = 1;
+    w.left = { name: PICKAXE, count: 1 };
+    w.right = { ...box(), name: BACKPACK };
+    w.slots[12] = { ...box(), name: BACKPACK };
+    let { outcome } = runJob(w);
+    eq(outcome.kind, 'done', outcome.message);
+    eq(chestText(w), chestText(clean), 'the chest holds what it holds without a backpack');
+    assert(w.boxMoves > 0, 'the ores went through the backpacks');
+    assert(w.equips >= 1, `the full backpack was swapped (${w.equips} equips)`);
+    let packs = [w.right, ...w.slots].filter((s) => s?.name === BACKPACK);
+    eq(packs.length, 2, 'both backpacks are still there');
+    assert(packs.every(isEmptyBox), 'both of them empty');
 }
 
 {

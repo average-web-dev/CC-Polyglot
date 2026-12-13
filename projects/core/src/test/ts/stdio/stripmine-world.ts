@@ -36,7 +36,8 @@ export const ITEM_TAGS: Record<string, string[]> = {
 };
 export const PICKAXE = 'minecraft:diamond_pickaxe';
 export const MODEM = 'cc_polyglot:wireless_modem_normal';
-export const isBox = (name: string) => /shulker_box$/.test(name);
+/** Items that hold items: shulker boxes and another mod's backpack. */
+export const isBox = (name: string) => /(shulker_box|backpack)$/.test(name);
 /** What a box's item detail says about its contents (the real `nbt` is a hash of the components). */
 export const boxNbt = (stack: Stack) => stack.contents?.some((s) => s !== null) ? `box:${JSON.stringify(stack.contents)}` : undefined;
 export const FUEL: Record<string, number> = { 'minecraft:coal': 80, 'minecraft:lava_bucket': 1000 };
@@ -221,7 +222,10 @@ export class World {
         let detail = (stack: Stack | null, detailed: boolean) => {
             if (stack === null) return null;
             let nbt = boxNbt(stack);
-            let basic = { name: stack.name, count: stack.count, ...(nbt === undefined ? {} : { nbt }) };
+            let basic = {
+                name: stack.name, count: stack.count, ...(nbt === undefined ? {} : { nbt }),
+                ...(isBox(stack.name) ? { holds: { items: true, fluids: false, energy: false } } : {}),
+            };
             return detailed ? { ...basic, tags: tagSet(ITEM_TAGS[stack.name] ?? []) } : basic;
         };
         let equip = (side: 'left' | 'right') => w.act(() => {
@@ -387,6 +391,7 @@ export async function breathe(): Promise<void> {
 // ── Shulker boxes ─────────────────────────────────────────────────────────────────
 
 export const box = (contents?: (Stack | null)[]): Stack => ({ name: 'minecraft:shulker_box', count: 1, ...(contents ? { contents } : {}) });
+export const BACKPACK = 'othermod:backpack';
 export const isEmptyBox = (stack: Stack | null) => stack !== null && isBox(stack.name) && !(stack.contents ?? []).some((s) => s !== null);
 
 /** No free side (a modem beside the pickaxe), one box carried and the inventory nearly full of diamonds. */

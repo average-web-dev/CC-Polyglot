@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: MPL-2.0
 
-// /rom/lib/internal/turtle_stash.ts — shulker boxes as the digging programs' storage (#86). "The pickaxe" is any mining
-// tool (`turtle.isMiningTool`), another mod's drill too. What is dug goes
-// straight into a box equipped on the side without the pickaxe (a `turtle_equipment` device with an `inventory`); a full box is swapped for
-// the next one the turtle carries (partly filled ones first). Without a free side (a modem or a compass there) the
-// pickaxe comes off for a moment once the inventory is full: a box takes its place, is filled and the pickaxe goes back.
-// At the start the programs empty every box into their chest.
+// /rom/lib/internal/turtle_stash.ts — equipped inventories as the digging programs' storage (#86): any item that holds
+// items (`holds.items` in its item details), a shulker box or another mod's backpack, called "box" below. "The pickaxe" is any mining
+// tool (`turtle.isMiningTool`), another mod's drill too. What is dug goes straight into a box equipped on the side
+// without the pickaxe (a `turtle_equipment` device with an `inventory`); a full box is swapped for the next one the
+// turtle carries (partly filled ones first). Without a free side (a modem or a compass there) the pickaxe comes off for
+// a moment once the inventory is full: a box takes its place, is filled and the pickaxe goes back. At the start the
+// programs empty every box into their chest.
 
 import peripheral from 'peripheral';
 import system from 'system';
@@ -25,7 +26,7 @@ export interface StorageDevice {
 }
 
 export interface StashOptions {
-    /** Items that stay in the turtle (buckets, a sealing stack …). Shulker boxes always stay. */
+    /** Items that stay in the turtle (buckets, a sealing stack …). Items that hold items always stay. */
     keep?: (name: string) => boolean;
     /** Runs before items are pushed: burn what the way home and the next stretch need, so the rest can go. */
     refuel?: () => void;
@@ -37,10 +38,9 @@ export interface StashOptions {
 /** How long to wait for the device of a box just equipped. */
 const DEVICE_TICKS = 10;
 
-const SHULKER_BOX = /^minecraft:([a-z_]+_)?shulker_box$/;
-
-export function isShulkerBox(name: string): boolean {
-    return SHULKER_BOX.test(name);
+/** Whether an item holds items, so that it is a box of the stash (a shulker box, another mod's backpack). */
+export function holdsItems(item: ItemDetail | null | undefined): boolean {
+    return item?.holds?.items === true;
 }
 
 function defaultDevice(side: Side): StorageDevice | undefined {
@@ -71,19 +71,18 @@ export class Stash {
         readonly swap: boolean,
         private readonly options: StashOptions,
     ) {
-        let keep = options.keep ?? (() => false);
-        this.keep = (name) => isShulkerBox(name) || keep(name);
+        this.keep = options.keep ?? (() => false);
         this.device = options.device ?? defaultDevice;
         this.wait = options.wait ?? ((ticks) => system.sleep(ticks));
     }
 
     /**
-     * The stash of a turtle that carries or wears a shulker box, or undefined. A swap the computer stopped in the
+     * The stash of a turtle that carries or wears an item that holds items, or undefined. A swap the computer stopped in the
      * middle of (a box on a side, the pickaxe in the inventory) is undone first.
      */
     static create(turtle: TurtleModule, options: StashOptions = {}): Stash | undefined {
         let equipped = (side: Side) => side === 'left' ? turtle.getEquippedLeft() : turtle.getEquippedRight();
-        let boxSide = (['left', 'right'] as const).find((side) => isShulkerBox(equipped(side)?.name ?? ''));
+        let boxSide = (['left', 'right'] as const).find((side) => holdsItems(equipped(side)) && !turtle.isMiningTool(side));
         let tool = (['left', 'right'] as const).find((side) => turtle.isMiningTool(side));
 
         if (tool === undefined && boxSide !== undefined) {
@@ -103,7 +102,7 @@ export class Stash {
 
         let carried = false;
         for (let slot = 0; slot < SLOTS && !carried; slot++) {
-            carried = turtle.getItemCount(slot) > 0 && isShulkerBox(turtle.getItemDetail(slot)!.name);
+            carried = turtle.getItemCount(slot) > 0 && holdsItems(turtle.getItemDetail(slot));
         }
         if (boxSide === undefined && !carried) return undefined;
         if (boxSide !== undefined) return new Stash(turtle, boxSide, false, options);
@@ -174,7 +173,7 @@ export class Stash {
                 let slot = -1;
                 for (let s = 0; s < SLOTS && slot === -1; s++) {
                     let item = turtle.getItemCount(s) > 0 ? turtle.getItemDetail(s) : null;
-                    if (item !== null && isShulkerBox(item.name) && item.nbt !== undefined && !tried.has(s)) slot = s;
+                    if (item !== null && item.nbt !== undefined && !tried.has(s) && holdsItems(item)) slot = s;
                 }
                 if (slot === -1) return true;
                 tried.add(slot);
@@ -196,7 +195,8 @@ export class Stash {
         let slots: number[] = [];
         for (let slot = 0; slot < SLOTS; slot++) {
             if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
-            if (!this.keep(this.turtle.getItemDetail(slot)!.name)) slots.push(slot);
+            let item = this.turtle.getItemDetail(slot)!;
+            if (!this.keep(item.name) && !holdsItems(item)) slots.push(slot);
         }
         return slots;
     }
@@ -284,14 +284,10 @@ export class Stash {
         }
     }
 
-    private equipped(): ItemDetail | null {
-        return this.side === 'left' ? this.turtle.getEquippedLeft() : this.turtle.getEquippedRight();
-    }
-
     /** Make sure a box is equipped and its device known: the one on the side, or the best one carried. */
     private open(): boolean {
         if (this.box !== undefined) return true;
-        if (!this.swap && isShulkerBox(this.equipped()?.name ?? '')) return this.connect();
+        if (!this.swap && this.device(this.side) !== undefined) return this.connect();
         let slot = this.choose();
         if (slot === -1) return false;
         if (this.swap) this.toolSlot = slot;
@@ -304,7 +300,7 @@ export class Stash {
         for (let slot = 0; slot < SLOTS; slot++) {
             if (slot === this.toolSlot || this.turtle.getItemCount(slot) === 0) continue;
             let item = this.turtle.getItemDetail(slot)!;
-            if (!isShulkerBox(item.name)) continue;
+            if (!holdsItems(item)) continue;
             if (item.nbt === undefined) {
                 if (empty === -1) empty = slot;
             } else if (!this.full.has(item.nbt)) {

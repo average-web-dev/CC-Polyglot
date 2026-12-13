@@ -23,9 +23,10 @@ fuel it finds is burnt when the fuel runs low.
 Filters are block or item ids (`minecraft:diamond_ore`) or tags (`c:ores`, `c:ores/diamond`; a leading `#` is
 allowed). Giving `--ore` or `--junk` replaces the default list; repeat the option for several.
 
-## Shulker boxes
+## Shulker boxes and backpacks
 
-A shulker box equipped on the side without the pickaxe, or carried in the inventory, is the turtle's storage: what it
+An item that holds items (a shulker box, another mod's backpack; `holds.items` in its item details), equipped on the side
+without the pickaxe or carried in the inventory, is the turtle's storage, called a box here: what it
 mines goes straight into the box after every dig, and it no longer walks to the chest when its inventory fills up.
 When the box is full, the turtle swaps it for the next box it carries on the same side (partly filled boxes first,
 then empty ones), and it only walks to the chest once no box has room. There it empties its inventory and then every

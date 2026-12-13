@@ -62,6 +62,8 @@ public class ItemDetails {
      * @param maxDamage         The damage the item takes before it breaks, if it can be damaged.
      * @param durability        The remaining durability between 0 and 1, when the item shows a durability bar.
      * @param energy            The energy the item holds, if it holds energy (FE).
+     * @param holds             What the item holds (items, fluids, energy), if anything: equipped, it is the
+     *                          {@code inventory}, {@code fluid_storage} or {@code energy_storage} device.
      * @param tags              Every tag id the item has.
      * @param itemGroups        The creative tabs the item appears on.
      * @param lore              The lines of the item's lore.
@@ -85,7 +87,8 @@ public class ItemDetails {
     @OpenFields
     public record ItemDetail(
         String name, int count, @Nullable String nbt, String displayName, int maxCount, @Nullable Integer damage,
-        @Nullable Integer maxDamage, @Nullable Double durability, @Nullable ItemEnergy energy, Set<String> tags,
+        @Nullable Integer maxDamage, @Nullable Double durability, @Nullable ItemEnergy energy, @Nullable ItemHolds holds,
+        Set<String> tags,
         List<ItemGroup> itemGroups, @Nullable List<String> lore, @Nullable List<ItemEnchantment> enchantments,
         @Nullable List<ItemPotionEffect> potionEffects, @Nullable Boolean unbreakable, @Nullable List<ItemAttribute> attributes,
         int componentCount, @Nullable Integer mapColor, @Nullable Integer mapColour,
@@ -101,6 +104,16 @@ public class ItemDetails {
      * @param capacity The most energy it can hold, in FE.
      */
     public record ItemEnergy(long stored, long capacity) {
+    }
+
+    /**
+     * What an item holds: a shulker box or another mod's backpack items, a bucket or a tank fluids, a battery energy.
+     *
+     * @param items  Whether it holds items.
+     * @param fluids Whether it holds fluids.
+     * @param energy Whether it holds energy.
+     */
+    public record ItemHolds(boolean items, boolean fluids, boolean energy) {
     }
 
     /**
@@ -184,7 +197,10 @@ public class ItemDetails {
      */
     public static ItemDetail of(HolderLookup.Provider registries, ItemStack stack, boolean detailed) {
         var damageable = stack.isDamageableItem();
-        var energy = PlatformHelper.get().getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1)));
+        var platform = PlatformHelper.get();
+        var energy = platform.getEnergyStorage(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1)));
+        var holdsItems = platform.getContainer(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1))) != null;
+        var holdsFluids = platform.getFluidContainer(PlatformHelper.ItemReference.readOnly(stack.copyWithCount(1))) != null;
         var lore = stack.get(DataComponents.LORE);
         var enchants = getAllEnchants(stack);
         var effects = getAllEffects(stack);
@@ -200,6 +216,7 @@ public class ItemDetails {
             damageable ? stack.getDamageValue() : null, damageable ? stack.getMaxDamage() : null,
             stack.getItem().isBarVisible(stack) ? stack.getItem().getBarWidth(stack) / 13.0 : null,
             energy == null ? null : new ItemEnergy(energy.getEnergyStored(), energy.getMaxEnergyStored()),
+            holdsItems || holdsFluids || energy != null ? new ItemHolds(holdsItems, holdsFluids, energy != null) : null,
             DetailHelpers.getTags(stack), getItemGroups(stack),
             lore == null || lore.lines().isEmpty() ? null : lore.lines().stream().map(Component::getString).toList(),
             enchants.isEmpty() ? null : enchants, effects.isEmpty() ? null : effects,

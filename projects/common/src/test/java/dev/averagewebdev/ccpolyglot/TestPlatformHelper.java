@@ -202,13 +202,13 @@ public class TestPlatformHelper extends AbstractCCPolyglotAPI implements Platfor
     @Nullable
     @Override
     public ItemContainer getContainer(ItemReference item) {
-        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+        return null;
     }
 
     @Nullable
     @Override
     public FluidContainer getFluidContainer(ItemReference item) {
-        throw new UnsupportedOperationException("Cannot interact with the world inside tests");
+        return null;
     }
 
     @Nullable

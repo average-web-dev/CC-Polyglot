@@ -18,6 +18,11 @@ interface ItemDetail {
     durability?: number;
     /** The energy the item holds, if it holds energy (FE). */
     energy?: ItemEnergy;
+    /**
+     * What the item holds (items, fluids, energy), if anything: equipped, it is the inventory, fluid_storage or
+     * energy_storage device.
+     */
+    holds?: ItemHolds;
     /** Every tag id the item has. */
     tags: Set<string>;
     /** The creative tabs the item appears on. */
