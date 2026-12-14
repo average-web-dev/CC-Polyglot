@@ -12,6 +12,7 @@ import dev.averagewebdev.ccpolyglot.api.scripting.value.ListValue;
 import dev.averagewebdev.ccpolyglot.api.scripting.value.ScriptValue;
 import dev.averagewebdev.ccpolyglot.core.command.CommandCompleter;
 import dev.averagewebdev.ccpolyglot.core.command.CommandHelp;
+import dev.averagewebdev.ccpolyglot.core.command.CommandManifest;
 import dev.averagewebdev.ccpolyglot.core.command.CommandParser;
 import dev.averagewebdev.ccpolyglot.core.command.CommandSpec;
 import org.jspecify.annotations.Nullable;
@@ -43,28 +44,44 @@ public class CommandLineAPI implements IComputerAPI {
     }
 
     /**
+     * How a definition is read.
+     *
+     * @param tables Whether the definition comes from a language whose tables are lists and maps at once and have no
+     *               order (Lua): options and subcommands go by name, an empty table where a list is expected is one.
+     */
+    public record DefineOptions(@Nullable Boolean tables) {
+        boolean isTables() {
+            return Boolean.TRUE.equals(tables);
+        }
+    }
+
+    /**
      * Check a definition and make the command.
      *
      * @param definition The definition as data (functions, null and commands as markers; see {@link CommandSpec}).
      * @param options    How to read it.
      * @return The command, or what is wrong.
-     * @cc-r.options
      */
-    /**
-     * @param tables Whether the definition comes from a language whose tables are lists and maps at once and have no
-     *               order (Lua): options and subcommands go by name, an empty table where a list is expected is one.
-     */
-    public record DefineOptions(@Nullable Boolean tables) {
-    }
-
     @ScriptFunction
     public final Defined define(ScriptValue definition, Optional<DefineOptions> options) {
-        var tables = options.map(o -> Boolean.TRUE.equals(o.tables())).orElse(false);
         try {
-            return new Defined(new CommandHandle(CommandSpec.read(definition, tables)), null);
+            return new Defined(new CommandHandle(CommandSpec.read(definition, options.map(DefineOptions::isTables).orElse(false))), null);
         } catch (CommandSpec.DefinitionException e) {
             return new Defined(null, e.error());
         }
+    }
+
+    /**
+     * A definition as a manifest entry (the JSON of {@code /rom/commands.json}'s entries and of a completions file):
+     * functions are left out and make it {@code "dynamic": true}.
+     *
+     * @param definition The definition as data, as for {@link #define}.
+     * @param options    How to read it ({@code tables}: object keys by name).
+     * @return The entry as JSON.
+     */
+    @ScriptFunction
+    public final String manifest(ScriptValue definition, Optional<DefineOptions> options) {
+        return CommandManifest.entry(definition, options.map(DefineOptions::isTables).orElse(false));
     }
 
     /** The items of a list (an empty object too: a Lua table without entries could be either). */

@@ -474,7 +474,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (`validate`, `complete`; Java asks for a verdict or candidates by slot) and prints, exits and raises in its own
     words. Lua's wrapper is `internal/define_command.lua` (`util.defineCommand`; `command:parse()`, `args:get(name)`,
     lists from 1 in its messages): a Lua table has no order, so it asks Java to read the definition with `tables`
-    (options and subcommands by name, an empty table where a list is expected is one);
+    (options and subcommands by name, an empty table where a list is expected is one). Bash completes a program
+    from the ROM's manifest, a completions file (`/etc/completions/<name>.json`, written by the builtin
+    `complete <program>`), a JavaScript program's module, or else by running the program in completion mode
+    (`internal/shell/metadata.ts`: only a source that mentions `defineCommand`, `POLYGLOT_COMPLETE=candidates` or
+    `definition`, killed after 2 s); `parse()` then prints the candidates or the entry (native `manifest`) and exits;
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and

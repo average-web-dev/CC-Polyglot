@@ -22,6 +22,10 @@ local native = require("internal/command")
 local errors = require("internal/errors")
 
 local EXIT_USAGE = 2
+--- Completion mode (bash, for a program it cannot read the definition of): "candidates" or "definition"; see
+--- internal/shell/metadata.ts.
+local COMPLETE_ENV = "POLYGLOT_COMPLETE"
+local COMPLETE_HIDDEN_ENV = "POLYGLOT_COMPLETE_HIDDEN"
 local HELP_WIDTH = 79
 local KIND = "$kind"
 
@@ -125,9 +129,11 @@ end
 local function new(definition)
     local functions = {}
     local data = toData(definition, functions)
-    local defined = native.define(data == nil and { [KIND] = "null" } or data, { tables = true })
+    if data == nil then data = { [KIND] = "null" } end
+    local defined = native.define(data, { tables = true })
     if defined.error ~= nil then raise(definition, defined.error) end
-    return setmetatable({ definition = definition, _native = defined.command, _functions = functions }, Command)
+    return setmetatable({ definition = definition, _native = defined.command, _functions = functions, _data = data },
+        Command)
 end
 
 --- `Usage: name [options] <a> [b...]`.
@@ -183,6 +189,8 @@ end
 --- Parse the command line (default: the program's arguments). `--help` / `-h` prints the help and ends the program
 --- (exit code 0); a wrong command line prints `prog: message` and the usage on stderr and ends it with exit code 2.
 function Command:parse(argv)
+    local mode = process.env[COMPLETE_ENV]
+    if mode == "candidates" or mode == "definition" then self:_completionMode(mode, argv or programArgs()) end
     local outcome = self:tryParse(argv)
     if outcome.ok then return outcome.args end
     if outcome.help ~= nil then
@@ -191,6 +199,20 @@ function Command:parse(argv)
     end
     report(outcome.error)
     process.exit(EXIT_USAGE)
+end
+
+--- Completion mode: print the candidates for the last word, or the definition, and exit.
+function Command:_completionMode(mode, argv)
+    if mode == "definition" then
+        process.stdout:write(native.manifest(self._data, { tables = true }) .. "\n")
+    else
+        local words = {}
+        for i, word in ipairs(argv) do words[i] = tostring(word) end
+        local partial = table.remove(words) or ""
+        local candidates = self:complete(words, partial, { showHidden = process.env[COMPLETE_HIDDEN_ENV] == "1" })
+        if #candidates > 0 then process.stdout:write(table.concat(candidates, "\n") .. "\n") end
+    end
+    process.exit(0)
 end
 
 --- Report a wrong command line found by the program itself (`prog: message`, the usage) and exit with code 2.

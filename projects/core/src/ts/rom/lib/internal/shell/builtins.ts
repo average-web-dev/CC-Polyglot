@@ -16,6 +16,7 @@ import { quote } from '/rom/lib/internal/shell/syntax';
 import type { Shell, ShellJob } from '/rom/lib/internal/shell/shell';
 import type { OutputStream } from '/rom/lib/internal/tty';
 import { ExitCode } from '/rom/lib/internal/constants';
+import { COMPLETE_ENV, COMPLETE_HIDDEN_ENV, COMPLETIONS_DIR, programName } from '/rom/lib/internal/shell/metadata';
 
 /** Where a builtin writes. */
 export interface Io {
@@ -163,6 +164,44 @@ const wait = defineCommand({
     description: 'Wait until jobs (default: all) have ended; the status is the last one\'s.',
     positionals: [{ name: 'job', variadic: true, complete: completeJobs }],
 });
+
+const complete = defineCommand({
+    name: 'complete',
+    description: 'Keep programs\' command lines for Tab completion: run each program once (with '
+        + `${COMPLETE_ENV}=definition, which makes command.parse() print its definition) and write the definition to `
+        + `${COMPLETIONS_DIR}/<name>.json, so that the shell completes it without running it. Without programs, list `
+        + 'the kept ones.',
+    options: { remove: { short: 'r', description: 'Remove the kept definitions' } },
+    positionals: [{ name: 'program', variadic: true, complete: 'program' }],
+    examples: ['complete mytool', 'complete -r mytool'],
+});
+
+/** Run `program` for its definition and keep it in the completions directory. */
+function keepCompletion(program: string, io: Io): boolean {
+    let path = program.includes('/') ? resolvePath(program) : findProgram(program);
+    if (path === undefined) {
+        io.err(`bash: complete: ${program}: not found\n`);
+        return false;
+    }
+    let childEnv: Record<string, string> = {};
+    for (let [name, value] of Object.entries(process.env)) if (value !== undefined) childEnv[name] = value;
+    childEnv[COMPLETE_ENV] = 'definition';
+    delete childEnv[COMPLETE_HIDDEN_ENV];
+    let result = spawnSync(path, [], { stdio: 'pipe', env: childEnv });
+    let entry: unknown;
+    try {
+        entry = result.status === 0 ? JSON.parse(result.stdout) : undefined;
+    } catch {
+        entry = undefined;
+    }
+    if (entry === null || typeof entry !== 'object' || typeof (entry as { definition?: unknown }).definition !== 'object') {
+        io.err(`bash: complete: ${program}: no command definition (does it call command.parse()?)\n`);
+        return false;
+    }
+    fs.mkdirSync(COMPLETIONS_DIR, { recursive: true });
+    fs.writeFileSync(`${COMPLETIONS_DIR}/${programName(path)}.json`, JSON.stringify(entry) + '\n');
+    return true;
+}
 
 const trueCommand = defineCommand({ name: 'true', description: 'Do nothing, successfully (status 0).' });
 const falseCommand = defineCommand({ name: 'false', description: 'Do nothing, unsuccessfully (status 1).' });
@@ -428,6 +467,34 @@ export const builtins: Record<string, Builtin> = {
         if (result.stderr !== '') io.err(result.stderr);
         return result.status ?? 1;
     } },
+    complete: builtin(complete, (args, io) => {
+        let programs: string[] = args.positionals.program;
+        if (programs.length === 0) {
+            let names: string[] = [];
+            try {
+                names = (fs.readdirSync(COMPLETIONS_DIR) as string[]).filter((name) => name.endsWith('.json'));
+            } catch {
+                // No directory: nothing kept.
+            }
+            for (let name of names.sort()) io.out(`complete ${name.slice(0, -'.json'.length)}\n`);
+            return 0;
+        }
+        let status = 0;
+        for (let program of programs) {
+            if (args.get('remove')) {
+                let file = `${COMPLETIONS_DIR}/${programName(program)}.json`;
+                if (fs.existsSync(file)) {
+                    fs.rmSync(file);
+                } else {
+                    io.err(`bash: complete: ${program}: no completion kept\n`);
+                    status = 1;
+                }
+            } else if (!keepCompletion(program, io)) {
+                status = 1;
+            }
+        }
+        return status;
+    }),
     true: builtin(trueCommand, () => 0),
     false: builtin(falseCommand, () => 1),
 };
