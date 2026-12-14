@@ -33,6 +33,16 @@ import native from 'internal/command';
 import { ERR_INVALID_ARG_TYPE, ERR_INVALID_ARG_VALUE } from '/rom/lib/internal/errors';
 import { ExitCode } from '/rom/lib/internal/constants';
 
+/**
+ * The environment variable that runs a program in completion mode (bash, for a program it cannot read the definition
+ * of): `candidates` (the arguments are the words before the one being completed, then that word; parse() prints the
+ * candidates, one per line, and exits) or `definition` (parse() prints the definition as a manifest entry and exits).
+ */
+export const COMPLETE_ENV = 'POLYGLOT_COMPLETE';
+
+/** Set to 1 in completion mode when names starting with a dot are candidates. */
+export const COMPLETE_HIDDEN_ENV = 'POLYGLOT_COMPLETE_HIDDEN';
+
 type Definition = CommandDefinition;
 type Callback = (...args: never[]) => unknown;
 
@@ -152,6 +162,7 @@ class CommandImpl {
     readonly definition: Definition;
     #native: NativeCommand;
     #functions: Callback[];
+    #data: unknown;
 
     constructor(definition: Definition) {
         let functions: Callback[] = [];
@@ -161,6 +172,7 @@ class CommandImpl {
         this.definition = definition;
         this.#native = defined.command!;
         this.#functions = functions;
+        this.#data = data;
     }
 
     /** The program's name: the definition's, else the running program's file name. */
@@ -215,6 +227,8 @@ class CommandImpl {
      * (exit code 0); a wrong command line prints `prog: message` and the usage on stderr and ends it with exit code 2.
      */
     parse(argv: string[] = process.argv.slice(2)): ArgsImpl {
+        let mode = process.env[COMPLETE_ENV];
+        if (mode === 'candidates' || mode === 'definition') this.#completionMode(mode, argv);
         let outcome = this.tryParse(argv);
         if (outcome.ok) return outcome.args;
         if ('help' in outcome) {
@@ -229,6 +243,19 @@ class CommandImpl {
     fail(message: string): never {
         this.#report(new UsageError(message, this.name, this.usage()));
         process.exit(ExitCode.USAGE);
+    }
+
+    /** Completion mode: print the candidates for the last word, or the definition, and exit. */
+    #completionMode(mode: 'candidates' | 'definition', argv: string[]): never {
+        if (mode === 'definition') {
+            process.stdout.write(native.manifest(this.#data === undefined ? { $kind: 'null' } : this.#data) + '\n');
+        } else {
+            let words = argv.map(String);
+            let partial = words.pop() ?? '';
+            let candidates = this.complete(words, partial, { showHidden: process.env[COMPLETE_HIDDEN_ENV] === '1' });
+            if (candidates.length > 0) process.stdout.write(candidates.join('\n') + '\n');
+        }
+        process.exit(0);
     }
 
     #report(error: UsageError): void {

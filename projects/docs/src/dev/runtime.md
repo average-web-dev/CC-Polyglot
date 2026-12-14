@@ -417,6 +417,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
   as in CC.
 - A handle's methods take `:` (`pipe:write(text)`; the bridge drops the handle when it comes first) and still `.`, as
   in CC (Q27). Modules take `.`.
+- Lua counts from 1 (Q25, `LuaBridge.INDEX_BASE`): its native calls pass base 1 (`ValueArguments`), so the
+  generator shifts `@Index` arguments and results; `LuaGuest.dispatchEvent` shifts the `@Index` arguments of native
+  events (`IndexShift.event`), and an index's range error shows its bounds from 1 (`IndexShift.rangeError`:
+  `bad argument #1 to 'select' (must be >= 1 and <= 16)`). The Lua ROM libraries shift the positions of their own
+  (JS) counterparts themselves.
 - `LuaValues` converts the value model. Lists are tables from 1: a table with only the keys `1..n`, or an empty one
   whose metatable has a true `__list`. Other tables are maps with string keys. Metamethods never run.
 - Text crosses the neutral boundary as UTF-8 (design question Q11 of Phase 20):
@@ -474,7 +479,11 @@ Lua is the second built-in language (other languages come from addon mods). It r
     (`validate`, `complete`; Java asks for a verdict or candidates by slot) and prints, exits and raises in its own
     words. Lua's wrapper is `internal/define_command.lua` (`util.defineCommand`; `command:parse()`, `args:get(name)`,
     lists from 1 in its messages): a Lua table has no order, so it asks Java to read the definition with `tables`
-    (options and subcommands by name, an empty table where a list is expected is one);
+    (options and subcommands by name, an empty table where a list is expected is one). Bash completes a program
+    from the ROM's manifest, a completions file (`/etc/completions/<name>.json`, written by the builtin
+    `complete <program>`), a JavaScript program's module, or else by running the program in completion mode
+    (`internal/shell/metadata.ts`: only a source that mentions `defineCommand`, `POLYGLOT_COMPLETE=candidates` or
+    `definition`, killed after 2 s); `parse()` then prints the candidates or the entry (native `manifest`) and exits;
   - `string.rep` and `table.concat` refuse strings longer than `max_string_length`. Concatenation with `..` is
     not limited: Cobalt has no hook for it, so a doubling loop is stopped by the heap guard, not by the limit.
 - CraftOS (20.2) is CC's Lua ROM, restored from the tag `lua-rom-last` into `projects/core/src/lua/craftos/` and

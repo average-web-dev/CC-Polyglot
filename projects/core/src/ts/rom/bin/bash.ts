@@ -23,7 +23,7 @@ import { programNames } from '/rom/lib/internal/path';
 import { Shell } from '/rom/lib/internal/shell/shell';
 import { builtins, setCompletionShell } from '/rom/lib/internal/shell/builtins';
 import { completionPoint, quote } from '/rom/lib/internal/shell/syntax';
-import { commandAt, commandOf } from '/rom/lib/internal/shell/metadata';
+import { completionAt, completionOf } from '/rom/lib/internal/shell/metadata';
 import { completeKind } from '/rom/lib/internal/completion';
 import { setting, motdConfig } from '/rom/lib/internal/shell/settings';
 import { motdText } from '/rom/lib/internal/shell/motd';
@@ -107,13 +107,13 @@ function absolute(path: string): string {
 
 /**
  * readline completer: the command name, a redirect's file, or a program's arguments from its `command` metadata
- * (files for a program without one). Names are quoted as the line needs them; a single complete candidate gets a
- * trailing space.
+ * (files for a program without one; a promise when the program runs in completion mode). Names are quoted as the
+ * line needs them; a single complete candidate gets a trailing space.
  */
-export function completer(line: string): [string[], string] {
+export function completer(line: string): [string[], string] | Promise<[string[], string]> {
     let point = completionPoint(line);
     let ctx = { cwd: process.cwd(), showHidden: setting('autocompleteHidden') };
-    let candidates: string[];
+    let candidates: string[] | Promise<string[]>;
     if (point.redirect) {
         candidates = completeKind('file', point.partial, { ...ctx, words: [] });
     } else if (point.words.length === 0) {
@@ -124,11 +124,17 @@ export function completer(line: string): [string[], string] {
         let name = point.words[0]!;
         let builtin = builtins[name];
         let metadata = builtin !== undefined ? builtin.command
-            : name.includes('/') ? commandAt(absolute(name)) : commandOf((setting('aliases')[name] ?? name).split(' ')[0]!);
+            : name.includes('/') ? completionAt(absolute(name)) : completionOf((setting('aliases')[name] ?? name).split(' ')[0]!);
         candidates = metadata !== undefined
             ? metadata.complete(point.words.slice(1), point.partial, ctx)
             : completeKind('file', point.partial, { ...ctx, words: point.words.slice(1) });
     }
+    if (Array.isArray(candidates)) return forReadline(point, candidates);
+    return candidates.then((list) => forReadline(point, list));
+}
+
+/** The candidates as readline shows them. */
+function forReadline(point: ReturnType<typeof completionPoint>, candidates: string[]): [string[], string] {
     let completeOn = point.raw;
     let shown = candidates.map((candidate) => quote(candidate));
     // Plain paths: list the names in the directory, and complete only the last part.
