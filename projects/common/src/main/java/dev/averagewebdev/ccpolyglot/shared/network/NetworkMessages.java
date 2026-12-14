@@ -7,6 +7,7 @@ package dev.averagewebdev.ccpolyglot.shared.network;
 import dev.averagewebdev.ccpolyglot.api.CCPolyglotAPI;
 import dev.averagewebdev.ccpolyglot.shared.network.client.*;
 import dev.averagewebdev.ccpolyglot.shared.network.server.*;
+import dev.averagewebdev.ccpolyglot.shared.network.server.PlayerAttackAirServerMessage;
 import dev.averagewebdev.ccpolyglot.shared.platform.PlatformHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -29,6 +30,7 @@ public final class NetworkMessages {
     public static final CustomPacketPayload.Type<KeyEventServerMessage> KEY_EVENT = registerServerbound("key_event", KeyEventServerMessage.STREAM_CODEC);
     public static final CustomPacketPayload.Type<MouseEventServerMessage> MOUSE_EVENT = registerServerbound("mouse_event", MouseEventServerMessage.STREAM_CODEC);
     public static final CustomPacketPayload.Type<PocketActionServerMessage> POCKET_ACTION = registerServerbound("pocket_action", PocketActionServerMessage.STREAM_CODEC);
+    public static final CustomPacketPayload.Type<PlayerAttackAirServerMessage> PLAYER_ATTACK_AIR = registerServerbound("player_attack_air", PlayerAttackAirServerMessage.STREAM_CODEC);
     public static final CustomPacketPayload.Type<PasteEventComputerMessage> PASTE_EVENT = registerServerbound("paste_event", PasteEventComputerMessage.STREAM_CODEC);
     public static final CustomPacketPayload.Type<UploadFileMessage> UPLOAD_FILE = register(serverMessages, "upload_file", UploadFileMessage.STREAM_CODEC);
 

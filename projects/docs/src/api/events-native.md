@@ -90,6 +90,40 @@ A full pipe has room again (or ended): its writers may go on. Gives the pipe.
 
 A pipe a program waits on can be read: it has data, its input ended or it was closed. Gives the pipe.
 
+## player_attack {#player_attack}
+
+The player carrying the pocket computer left-clicked: started to dig a block, attacked an entity, or swung into the air.
+Gives the main hand's slot, the item's id (`null` for an empty hand), whether they sneak and the
+[target](./player.md#PlayerTarget) (`null` for the air). Needs the player upgrade ([player events](./player.md#events)).
+
+## player_burning {#player_burning}
+
+The player carrying the pocket computer started or stopped burning. Gives whether they burn now. Needs the player
+upgrade.
+
+## player_damage {#player_damage}
+
+The player carrying the pocket computer took damage. Gives the damage after armour in half hearts, the damage type
+(`"minecraft:on_fire"`, …), the attacker's entity type (`null` without one; never a name) and the health left. Needs
+the player upgrade.
+
+## player_effect {#player_effect}
+
+An effect of the player carrying the pocket computer was `"added"`, `"removed"` (also when it ran out) or `"changed"`
+(another level, more time). Gives the effect, the change, its level from 0 and the ticks left (`-1` for ever, 0 when
+removed). Needs the player upgrade.
+
+## player_inventory {#player_inventory}
+
+Items in the inventory of the player carrying the pocket computer changed: moved, dropped, picked up, used up. At most
+once per tick, with the slots that changed. Needs the player upgrade.
+
+## player_use {#player_use}
+
+The player carrying the pocket computer right-clicked: a block, an entity, or the air with the item in their hand.
+Gives the hand (`"main"` or `"off"`), its slot, the item's id (`null` for an empty hand), whether they sneak and the
+[target](./player.md#PlayerTarget) (`null` for the air). One click gives one event. Needs the player upgrade.
+
 ## pocket_action {#pocket_action}
 
 The player holding the pocket computer pressed an action key that a process registered

@@ -167,6 +167,72 @@ import system from 'system';
 system.on('pipe_readable', (pipe) => console.log(`pipe ${pipe} can be read`));
 ```
 
+## player_attack {#player_attack}
+
+```ts
+import system from 'system';
+
+system.on('player_attack', (slot, item, sneaking, target) => {
+    if (target == null) console.log('A swing into the air');
+    else if (target.kind === 'entity') console.log(`Hit a ${target.entity!.name} with ${item ?? 'the bare hand'}`);
+});
+```
+
+## player_burning {#player_burning}
+
+```ts
+import player from 'player';
+import system from 'system';
+
+// Put on the fire protection chestplate from slot 20 (38 is the chest slot) while burning, and back after.
+system.on('player_burning', (burning) => player.swapItems(20, 38));
+```
+
+## player_damage {#player_damage}
+
+```ts
+import system from 'system';
+
+system.on('player_damage', (amount, source, attacker, health) => {
+    if (health < 6) console.log(`Low health after ${amount} damage from ${attacker ?? source}!`);
+});
+```
+
+## player_effect {#player_effect}
+
+```ts
+import system from 'system';
+
+system.on('player_effect', (name, change, amplifier, duration) => {
+    if (change === 'removed') console.log(`${name} wore off`);
+    else console.log(`${name} ${amplifier + 1} for ${duration / 20} s`);
+});
+```
+
+## player_inventory {#player_inventory}
+
+```ts
+import player from 'player';
+import system from 'system';
+
+system.on('player_inventory', (slots) => {
+    for (const slot of slots) {
+        const item = player.getItemDetail(slot);
+        if (item?.durability !== undefined && item.durability < 0.1) console.log(`The item in slot ${slot} is nearly broken`);
+    }
+});
+```
+
+## player_use {#player_use}
+
+```ts
+import system from 'system';
+
+system.on('player_use', (hand, slot, item, sneaking, target) => {
+    if (sneaking && target?.kind === 'block') console.log(`${target.block!.name}, ${target.distance.toFixed(1)} blocks away`);
+});
+```
+
 ## pocket_action {#pocket_action}
 
 ```ts

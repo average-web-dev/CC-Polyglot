@@ -13,6 +13,7 @@ import dev.averagewebdev.ccpolyglot.shared.computer.core.ServerComputer;
 import dev.averagewebdev.ccpolyglot.shared.network.client.PocketComputerDataMessage;
 import dev.averagewebdev.ccpolyglot.shared.network.server.ServerNetworking;
 import dev.averagewebdev.ccpolyglot.shared.pocket.peripherals.PocketEquipment;
+import dev.averagewebdev.ccpolyglot.shared.pocket.player.PlayerWatcher;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +48,7 @@ public final class PocketBrain implements IPocketAccess {
     private final Slot bottom;
     private int colour = -1;
     private int lightColour = -1;
+    private final PlayerWatcher playerWatcher = new PlayerWatcher();
 
     public PocketBrain(
         PocketHolder holder, @Nullable UpgradeData<IPocketUpgrade> top, @Nullable UpgradeData<IPocketUpgrade> bottom,
@@ -88,6 +90,15 @@ public final class PocketBrain implements IPocketAccess {
      */
     public PocketServerComputer computer() {
         return computer;
+    }
+
+    /**
+     * What this pocket computer last saw of the player carrying it, for the player events (#104 P6).
+     *
+     * @return The watcher.
+     */
+    public PlayerWatcher playerWatcher() {
+        return playerWatcher;
     }
 
     /**
