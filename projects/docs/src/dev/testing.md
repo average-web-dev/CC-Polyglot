@@ -124,7 +124,8 @@ fun Some_test(context: GameTestHelper) = context.sequence {
 
 A test that needs a program on a computer labels the computer and puts the program into
 `projects/common/src/testMod/ts/computer/tests/<label>.ts`; the computer runs it with `startup.ts` as its init, which
-reports back to the test.
+reports back to the test. A Lua program goes into `projects/common/src/testMod/lua/computer/tests/<label>.lua`
+instead: `startup.ts` runs it as a child, and it passes when it exits with 0 (its error output is the failure).
 
 ## Test programs
 
@@ -137,7 +138,8 @@ compiled by the same pipeline. Write new ones in TS, not JS:
 - `projects/common/src/testMod/ts/computer/` (`startup.ts`, `tests/<computer label>.ts`) →
   `:common:transpileTestModTypeScript` → `common/build/generated/testModJs/computer`, which the gametest runs copy
   onto the test computers (system property `cctest.computer-sources`; the `runGametest*`/`runTestClient` tasks
-  depend on the transpile task). `types/test.d.ts` declares the `test` global that `startup.ts` defines.
+  depend on the transpile task). `types/test.d.ts` declares the `test` global that `startup.ts` defines. The Lua test
+  programs in `projects/common/src/testMod/lua/computer/` are copied as they are into the same output.
 - The Lua ROM libraries (20.L) have twins of the library tests in Lua: `projects/core/src/test/lua/stdio/<module>.lua`,
   on the test classpath as `lua-fixtures/stdio/…`. `StdioLuaLibraryTest` mounts each as `/test.lua` next to
   `/prelude.lua` (`eq`, `ok`, `throws`) and runs it as a child of a JS `/test.js` (`spawnSync`); the test fails when
@@ -166,4 +168,4 @@ compiled by the same pipeline. Write new ones in TS, not JS:
   `/rom/os/init.js`, so it runs without the ROM's globals (what `GraalJSSandboxTest` checks).
 - `ManagedComputers` boots the labelled gametest computers with `/startup.js` (`startup.ts`) as their init in place
   of the firmware's choice: it defines the `test` global and imports `/tests/<label>.js`, which may use top-level
-  `await`. Unlabelled ones boot the JS OS.
+  `await`, or else runs `/tests/<label>.lua` as a child (exit code 0 passes). Unlabelled ones boot the JS OS.

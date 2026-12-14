@@ -52,8 +52,7 @@ const testApi: TestGlobal = {
     if (test.isFinished()) return;
 
     let path = '/tests/' + label + '.js';
-    // Not every computer in a test structure runs a test program: those without one just stay idle.
-    if (!fs.existsSync(path)) return;
+    let lua = '/tests/' + label + '.lua';
 
     const failed = (e: unknown) => test.fail(e != null && (e as Error).message !== undefined ? (e as Error).message : String(e));
     const passed = () => {
@@ -61,7 +60,19 @@ const testApi: TestGlobal = {
         test.ok();
     };
 
-    import(path).then(passed, failed);
+    if (fs.existsSync(path)) {
+        import(path).then(passed, failed);
+    } else if (fs.existsSync(lua)) {
+        // A Lua test program runs as a child: it passes when it exits with 0, its error output is the failure.
+        let child = require('child_process').spawn(lua, [], { stdio: ['ignore', 'inherit', 'pipe'] });
+        let errors = '';
+        child.stderr!.on('data', (chunk: string) => { errors += chunk; });
+        child.on('close', (code: number | null) => {
+            if (code === 0) passed();
+            else failed(errors !== '' ? errors.trimEnd() : lua + ' exited with ' + code);
+        });
+    }
+    // Not every computer in a test structure runs a test program: those without one just stay idle.
 })();
 
 export {};

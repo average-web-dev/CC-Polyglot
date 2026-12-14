@@ -1257,7 +1257,14 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     keys, so that a table keyed 1..n does not reach the native as a list, and gives them back as numbers. `rs` is
     `redstone`. Consoles count from 1 (`screen`'s `@Index`). A twin of `stdio/redstone.ts` with `rs` and the
     consoles (`src/test/lua/stdio/redstone.lua`).
-  - [ ] **L4c, `pocket`, `commands`** (+ `commands/async`; Lua gametests).
+  - [x] **L4c, `pocket`, `commands`:** `pocket` wraps the native (actions numbered 1–4 in every language, as in JS:
+    key names, not indices). `commands` wraps the native, with `spawn` → `CommandProcess` / `CommandOutputStream` as
+    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`), the
+    second and last `x/async` after `peripheral/async`. `CommandError` and `BlockInfo` are declared in the Lua stub
+    (`stack` → `traceback`, no `cause`, as `FsError`). Lua gametests: `startup.ts` runs `/tests/<label>.lua` as a
+    child when there is no `.js` (exit 0 passes; `src/testMod/lua/computer/tests/`, copied by
+    `transpileTestModTypeScript`); `Pocket_Computer_Test.Action_key_lua`, `Devices_Test.Exec_lua` (structure
+    `devices_test.exec_lua`, a copy of `exec`'s).
   - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay

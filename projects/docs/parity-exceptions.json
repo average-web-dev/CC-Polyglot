@@ -4,8 +4,6 @@
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
         "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
         "turtle": "L4: not written in Lua yet.",
-        "pocket": "L4: not written in Lua yet.",
-        "commands": "L4: not written in Lua yet.",
         "dgram": "L5: not written in Lua yet.",
         "dns": "L5: not written in Lua yet.",
         "rednet": "L5: not written in Lua yet.",
@@ -47,7 +45,8 @@
         "types#InspectOptions.showProxy": "JS's Proxy; Lua's counterpart, a metatable, is not shown.",
         "types#InspectOptions.customInspect": "JS's util.inspect.custom; in Lua a table's __tostring is what inspect shows.",
         "tty#ReadStream.removeListenersOf": "Job control's: a JS process holds the shell's jobs, whose listeners it removes per owner; a Lua process runs one program, whose listeners removeAllListeners removes.",
-        "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener."
+        "types#TtyReadStreamOptions.owner": "Job control's (see tty#ReadStream.removeListenersOf): a Lua process runs one program, the owner of every listener.",
+        "types#CommandError.cause": "Lua's error objects have no cause (Q26 of 20.L): an error raised while handling another one is raised as it is."
     },
     "renamed": {
         "types#PipeHandle.end": {
@@ -73,6 +72,10 @@
         "types#PipeWritable.end": {
             "lua": "close",
             "reason": "end is a Lua keyword: stream:end() would not parse (as tty#WriteStream.end)."
+        },
+        "types#CommandError.stack": {
+            "lua": "traceback",
+            "reason": "Lua's error objects carry Lua's stack traceback as traceback (Q26 of 20.L); stack is JS's name for it."
         }
     }
 }

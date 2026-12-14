@@ -474,7 +474,9 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `readline` (L3d: over the same `LineEditor`; positions from 1, `readline/async`'s `question` waits in the task),
     `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
     `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
-    `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
+    `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
+    `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`). `console`
+    is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).
