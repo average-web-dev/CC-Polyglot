@@ -10,7 +10,7 @@ import net.minecraft.gametest.framework.GameTestHelper
 
 /**
  * The networking of M5 (`dgram`, `dns`, `rednet`, `ping`, `rednet-repeat`, `gps`) between several computers. The
- * computers have ids 2 to 12, so that their addresses differ (see CCTestCommand); the test programs are in
+ * computers have ids 2 to 14, so that their addresses differ (see CCTestCommand); the test programs are in
  * `ts/computer/tests/net_test.*.ts`.
  */
 class Net_Test {
@@ -27,6 +27,17 @@ class Net_Test {
     }
 
     /**
+     * The same wire format from JS and Lua: dgram values, a hostname lookup, rednet and a GPS answer between a JS
+     * computer and a Lua one, in both directions (`net_test.lua_wire.js.ts`, `lua/computer/tests/net_test.lua_wire.lua.lua`).
+     * A wired network of their own: the GPS hosts would answer the wireless clients of [Gps].
+     */
+    @GameTest(timeoutTicks = LUA_NETWORK)
+    fun Lua_wire(helper: GameTestHelper) = helper.sequence {
+        thenComputerOk("js")
+        thenComputerOk("lua")
+    }
+
+    /**
      * `gps locate` with four hosts finds the client's modem, also one that is not in the plane of the first three hosts
      * (their two mirrored answers are told apart by the fourth).
      */
@@ -39,3 +50,6 @@ class Net_Test {
 
 /** Cold ROM starts and datagrams that are repeated until they are answered. */
 private const val NETWORK: Int = Timeouts.SECOND * 120
+
+/** A cold Lua start and a JS netd beside it take real time, in which the game ticks run fast. */
+private const val LUA_NETWORK: Int = Timeouts.SECOND * 600

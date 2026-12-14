@@ -16,6 +16,9 @@ position; from the distances to them, a computer, turtle or pocket computer work
 block measures from the computer it is attached to, a turtle's or pocket computer's modem from the turtle or the
 player. Locating waits for the answers, so it is in the promise flavour (`gps/promises`).
 
+In Lua `locate` is in `gps/async` and waits in the calling task; until Lua has `geometry`, the position is a plain
+table `{ x, y, z }`.
+
 ## GPS_PORT {#GPS_PORT}
 
 The port the hosts listen on: 65534.

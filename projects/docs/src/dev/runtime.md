@@ -367,7 +367,9 @@ answer the lookup for every language, so no language reads the JSON files.
 modem messages on one channel (`internal/net` `CHANNEL`) through the computer's side modems; the address is the
 computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answers echo (port 7) and hostname
 queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
-Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–12.
+Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
+Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
+wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS).
 
 ## Turtle command queue
 
@@ -475,9 +477,13 @@ Lua is the second built-in language (other languages come from addon mods). It r
     `child_process` (L3e: over `internal/kernel`; children in any language, no job control: one program per process),
     `peripheral` (L4a: a wrapped device's methods take a colon, its positions count from 1, also through `call`;
     `peripheral/async`), `redstone` / `rs` and `screen` (L4b: bundled channels keyed by dye id, consoles from 1),
-    `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`), and `json`
-    (Lua only, lua-cjson's API over Java's `core/json`; JS has its built-in `JSON`). `console` is JS-specific (the
-    user's decision): Lua prints with `print` / `io.write`. A JS module's
+    `pocket`, `commands` (+ `commands/async`; L4c: `spawn` gives a `CommandProcess`, an `EventEmitter`), `turtle`
+    (L4d: slots from 1, `turtle/async`), `storage` (+ `storage/async`; L5a: the files are Java's `internal/storage`,
+    shared with JS), `config` (L5b: the checks are Java's `internal/config`, a key's `validate` stays in the language;
+    the files and `config_change` are shared with JS), `service` (+ `service/async`; L5c: a client of the JS manager in
+    the root process, over the same kernel messages), and `json` (Lua only, lua-cjson's API over Java's `core/json`; JS has
+    its built-in `JSON`). `console` is JS-specific (the user's decision): Lua prints with `print` / `io.write`. A JS
+    module's
     `/promises` flavour is `/async` in Lua, whose functions wait in a task (`async.await`) and return the value or
     raise the error; the callback forms keep
     Node's error-first callbacks (`internal/loop.call`, which passes even an argument error to the callback, later).

@@ -316,6 +316,8 @@ val runGametestWithCCTweaked = tasks.named<JavaExec>("runGametestWithCCTweaked")
 // Every game test run copies the compiled test computer programs into its world.
 tasks.matching { it.name.startsWith("runGametest") || it.name == "runTestClient" }.configureEach {
     dependsOn(":common:transpileTestModTypeScript")
+    // An input, so a changed test program (TypeScript or Lua) runs the tests again after a green run.
+    inputs.dir(project(":common").layout.buildDirectory.dir("generated/testModJs")).withPropertyName("testComputers")
 }
 // A computer that never goes idle stops the gametest server ticking (it waits for idle computers): fail instead of
 // hanging. A whole run takes a few minutes.

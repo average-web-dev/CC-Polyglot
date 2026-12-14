@@ -13,7 +13,7 @@ SPDX-License-Identifier: MPL-2.0
 
 A program's state that survives restarts: values that are replaced as a whole, journals that grow line by line, and
 locks for work two processes must not do at once. The module comes in a blocking and a promise flavour
-(`storage/promises`).
+(`storage/promises`; in Lua `storage/async`, which waits in the task). Both languages keep the same files.
 
 A relative name is a file under `/var/lib` (`.json` for a value, `.log` for a journal); an absolute path is used as it
 is. Values are stored as JSON, indented on request for a file people edit by hand.

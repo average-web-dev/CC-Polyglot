@@ -2402,6 +2402,10 @@ class Turtle_Test {
     @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
     fun Mining_tool_slot(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
 
+    /** [Mining_tool_slot] for a Lua program: slots count from 1 (`lua/computer/tests/turtle_test.mining_tool_slot_lua.lua`). */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Mining_tool_slot_lua(helper: GameTestHelper) = helper.sequence { thenComputerOk() }
+
     /**
      * A turtle charges its energy tool from its own energy before digging: the drill gets all of the turtle's 1000 FE
      * (it takes up to 10 000) and uses 100 of them for the stone. `isMiningTool` asks sides and slots.

@@ -1239,9 +1239,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     control (one program per Lua process; the shell keeps it): a child with the parent's terminal does not take its
     modes. A pipe's `ReadStream` has `setRawMode` / `isRaw` and a `Writable` `hasColors` (as JS's pipe streams). A
     twin of `stdio/child_process.ts` (`src/test/lua/stdio/child_process.lua`, with a Lua child).
-- [ ] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
-  `peripheral` and `commands`, whose calls wait (methods on the server's main thread, commands); the others return at
-  once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not compare these).
+- [x] **L4, devices:** `peripheral`, `redstone`, `rs`, `turtle`, `pocket`, `commands`, `screen`. `x/async` only for
+  `peripheral`, `commands` and `turtle`, whose calls wait (methods on the server's main thread, commands, a turtle's
+  ticks): a blocking native call parks the whole process (`HostProcess.park`), an `x/async` call only its task. The
+  others return at once, so Lua has no `redstone/async` & co. (JS has their `/promises`; the parity check does not
+  compare these).
   - [x] **L4a, `peripheral`:** `peripheral.lua` and `peripheral/async.lua` (calls wait in the task over `loop.call`).
     A wrapped device's methods take a colon (`modem:open(1)`, as the generated device stubs and the handles), with
     the fields `id`, `uuid`, `type` and `types`; positions (slots) count from 1 through `wrap` and `call` alike (the
@@ -1259,13 +1261,17 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     consoles (`src/test/lua/stdio/redstone.lua`).
   - [x] **L4c, `pocket`, `commands`:** `pocket` wraps the native (actions numbered 1–4 in every language, as in JS:
     key names, not indices). `commands` wraps the native, with `spawn` → `CommandProcess` / `CommandOutputStream` as
-    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`), the
-    second and last `x/async` after `peripheral/async`. `CommandError` and `BlockInfo` are declared in the Lua stub
+    `EventEmitter`s (methods with a colon); `commands/async` has the forms that wait in a task (`loop.call`). `CommandError` and `BlockInfo` are declared in the Lua stub
     (`stack` → `traceback`, no `cause`, as `FsError`). Lua gametests: `startup.ts` runs `/tests/<label>.lua` as a
     child when there is no `.js` (exit 0 passes; `src/testMod/lua/computer/tests/`, copied by
     `transpileTestModTypeScript`); `Pocket_Computer_Test.Action_key_lua`, `Devices_Test.Exec_lua` (structure
     `devices_test.exec_lua`, a copy of `exec`'s).
-  - [ ] **L4d, `turtle`:** after #118 (the turtle API changes there).
+  - [x] **L4d, `turtle`:** the native (with #118's burner: `burn`, `fillBurner`, `emptyBurner`, `getBurner`,
+    `setBurnerMode`) and the energy helpers `absorbUntil` / `transferUntil` / `chargeToFull` / `drainEmpty`. Slots
+    count from 1 through the native's `@Index`. `turtle/async` waits in the task (`loop.call`; its energy helpers sleep
+    with `async.sleep`): a turtle command takes ticks, and a blocking one parks the whole process. Gametest
+    `Turtle_Test.Mining_tool_slot_lua` (structure `turtle_test.mining_tool_slot_lua`, a copy of `mining_tool_slot`'s):
+    slots from 1, `isMiningTool`'s overloads, the error codes, another task running while `turtle/async` turns.
   - Positions in a string get `@Index` with the module that has them in Lua (`snbt`'s error position, `util`;
     `readline`'s cursor got it with L3d): Lua counts characters from 1, as `string.find` / `string.sub` (Q25). `fs` handle positions stay
     byte offsets without `@Index`, 0 in Lua too, as Lua's `file:seek` and CC.
@@ -1278,8 +1284,49 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   holes / NaN / cycles / bad UTF-8 are errors; `decode` raises a SyntaxError `ERR_JSON_PARSE` with `position` (a byte
   from 1), `line` and `column`. A module exception in the parity list: JS has its built-in `JSON`. L6: a Lua
   `response:json()` goes through `LuaJson` too. Tests `core/json/JsonTest`, `src/test/lua/stdio/json.lua`.
-- [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
-  the validation of `config` move to Java.
+- [x] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
+  the validation of `config` move to Java. Plan (approved): L5a `storage`, L5b `config`, L5c `service` (the client in
+  Lua, the manager stays JS), L5d the network modules in Lua with a JS ↔ Lua gametest of the wire format (dgram,
+  rednet, dns hostnames, gps). Values cross to Java as JSON text (Q1: no null, no empty list in the value model);
+  `internal/net` and gps's trilateration in Lua (Q2, Q3); `/async` for storage, service, dns, rednet, gps (Q4).
+  - [x] **L5a, `storage`:** the files move to Java's `internal/storage` (`StorageAPI`: names, atomic replacement
+    and the fallback after a restart, journals and their cut, lock files with the abandoned-lock rules and the
+    per-process blocking / promise distinction); `lock` tries once, each language waits (`system.sleep` blocking, a
+    timer in promise / task work) and calls the caller's function. Values and entries cross as JSON text. JS keeps its
+    generator-based flavours over it; Lua's `storage` / `storage/async` share `internal/storage_core.lua`, handles
+    with colon methods, `StorageError` an error table (no class: a parity member exception). Tests: `stdio/storage.ts`
+    unchanged, its twin `src/test/lua/stdio/storage.lua` with a JS process racing a Lua one.
+  - [x] **L5b, `config`:** the checks move to Java's `internal/config` (`ConfigAPI`, no state: names and keys, the
+    options a schema may have, whether a value fits an option, the `config` program's text → value); options and
+    values cross as JSON text (`core/json/JsonTree`, shared with `StorageAPI`). A key's own `validate` and the
+    finiteness of numbers stay in the language. Lua's `config` is the same module over Lua's `storage` and the
+    `config_change` bus event, so both languages share the files and hear each other's changes; handles with colon
+    methods, `config.Config.new`, keys sorted (a table has no order), an empty table is an empty list where the type
+    is one; `ConfigError` an error table (a parity member exception). `extract-lua.mjs` drops a `type` field only of
+    device classes now. Tests: `stdio/config.ts` unchanged, its twin `src/test/lua/stdio/config.lua` with the JS
+    `config` program and a JS listener.
+  - [x] **L5c, `service`:** the client in Lua (`service`, `service/async`); the manager stays JS in the root process.
+    `internal/service_client.lua` speaks its protocol (kernel messages to pid 0, `{ service = { id, op, name } }`),
+    waiting by blocking the process or in a task (a keep-alive handle while it waits). Units are checked as the
+    manager does before `register` writes them (Lua's `json`); `unregister` / `enable` ask the manager whether the
+    unit exists. A Lua service's `stop` listeners run one after another in the SIGTERM task (they may wait), then it
+    ends. Test: `src/test/lua/stdio/services.lua` (Lua services under the JS manager, a JS service from Lua). Found on
+    the way: `StdioLuaLibraryTest`'s runners that wait for test.lua asynchronously did not wait (the test's init
+    shut the computer down once the runner module loaded), which hid that `peripheral.wrap` in Lua had no methods:
+    `PeripheralAPI.getMethods` returned its key set, which reached scripts as a set; now a list.
+  - [x] **L5d, the network modules:** `dgram`, `dns` (+ `dns/async`), `rednet` (+ `rednet/async`), `gps` (+
+    `gps/async`) in Lua over `internal/net.lua` (the packet on channel 65533, dedupe by `(src, id)`, the modem
+    selection of `net.modems`, the loopback through the bus event `net_loopback`, the repeater), `internal/hostname`,
+    `internal/lookup`, `internal/rednet` and `internal/gps` (the same trilateration). The wire is JS's, so JS and Lua
+    programs and computers talk to each other; a socket is a `dgram.Socket` (an `events.EventEmitter`) with colon
+    methods, `gps.locate` returns a plain `{ x, y, z }` until L6 brings `geometry`. `os.hostname` uses
+    `internal/hostname`. The answers of a computer (echo, hostname queries) stay the OS's `internal/netd` (JS). Tests:
+    `src/test/lua/stdio/net.lua` (twin of `net.ts`, with a JS program on the same computer) and `net-modem.lua` (twin
+    of `net-modem.ts`, FakeModem); gametest `Net_Test.Lua_wire` (a JS and a Lua computer, ids 13 and 14, on a wired
+    network of their own: dgram values, hostnames, rednet and a GPS answer in both directions). `extract-lua.mjs` marks members inherited from a module's
+    public class (`events.EventEmitter`) as the TS extractor does, so they need no section of their own. Found on the
+    way: `runGametest` did not have the compiled test programs as an input (a changed one did not run again after a
+    green run); it has now.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
 
 ### 20.3 — Translating the APIs onto our native APIs

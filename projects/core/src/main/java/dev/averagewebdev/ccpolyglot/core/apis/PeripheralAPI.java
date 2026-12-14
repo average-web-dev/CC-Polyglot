@@ -79,8 +79,9 @@ public class PeripheralAPI implements IComputerAPI, IAPIEnvironment.IPeripheralC
             return this.type.equals(type) || additionalTypes.contains(type);
         }
 
-        private Collection<String> getMethods() {
-            return methodMap.keySet();
+        /** A list, not the key set: a set would reach scripts as a Set (in Lua a table of keys), not as the list. */
+        private List<String> getMethods() {
+            return List.copyOf(methodMap.keySet());
         }
 
         private synchronized boolean isAttached() {

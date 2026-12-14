@@ -124,6 +124,48 @@ interface StoragePromisesModule {
     lock<R>(name: string, fn: () => R | Promise<R>, options?: LockOptions): Promise<R>;
 }
 
+/** What one try for a lock found (`internal/storage`). */
+interface NativeLockAttempt {
+    /**
+     * `acquired` (unlock it when done), `entered` (held by the caller's own blocking work: go on, do not unlock),
+     * `busy` (wait and try again) or `blocked` (held by the caller's own promise work: a blocking caller fails at once).
+     */
+    state: "acquired" | "entered" | "busy" | "blocked";
+    /** The process holding it, when known. */
+    holder?: number;
+}
+
+/**
+ * `internal/storage` (Java's `StorageAPI`): the files of `storage`, shared by every language's wrapper. Values and
+ * entries are JSON text (the value model has no null and no empty list); `lock` tries once, the wrappers wait.
+ */
+interface NativeStorageAPI {
+    readonly DIR: string;
+    readonly DEFAULT_LOCK_TIMEOUT: number;
+    /** The file of a value: an absolute path normalised, a relative name `/var/lib/<name>.json`. */
+    valueFile(name: string): string;
+    /** The file of a journal: as `valueFile`, with `.log`. */
+    journalFile(name: string): string;
+    /** The value's JSON text (the file's, else a complete replacement), or undefined; `ERR_STORAGE_INVALID`. */
+    get(file: string): string | undefined;
+    /** Replace the value atomically with this JSON text. */
+    set(file: string, text: string): void;
+    /** Remove the file and a left-over replacement. */
+    delete(file: string): void;
+    /** Try once to take the lock of `file` for the calling process. */
+    lock(file: string, async: boolean): NativeLockAttempt;
+    unlock(file: string): void;
+    /** The newest `limit` entries, oldest first (with `json`, lines that are not JSON left out). */
+    readJournal(file: string, limit: number | null, json: boolean): string[];
+    /** Append entries (one line each), cutting back once 25 % over `limit`; the caller holds the lock. */
+    appendJournal(file: string, entries: readonly string[], limit: number | null, json: boolean): void;
+    /** Replace the entries atomically, keeping the newest `limit`; the caller holds the lock. */
+    rewriteJournal(file: string, entries: readonly string[], limit: number | null): void;
+}
+
+/** Meant for ROM library code (`/rom/lib`). */
+declare module "internal/storage" { const storage: NativeStorageAPI; export = storage; }
+
 declare function require(id: "storage"): StorageModule;
 declare function require(id: "storage/promises"): StoragePromisesModule;
 declare module "storage" { const storage: StorageModule; export = storage; }

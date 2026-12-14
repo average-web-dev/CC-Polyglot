@@ -152,5 +152,23 @@ interface CustomEventMap {
     config_change: [change: ConfigChange];
 }
 
+/**
+ * `internal/config` (Java's `ConfigAPI`): the checks of `config`, shared by every language's wrapper. Options and
+ * values are JSON text (the value model has no null and no empty list); failures are `ERR_CONFIG_INVALID`.
+ */
+interface NativeConfigAPI {
+    checkName(name: string): void;
+    checkKey(path: string, key: string): void;
+    /** A known type, and a default that fits (the option's own `validate` is the wrapper's). */
+    checkOption(path: string, option: string): void;
+    /** Why the value (undefined: none) does not fit the option, or undefined. */
+    problem(option: string, value?: string): string | undefined;
+    /** The text as a value of the type, as JSON (what the `config` program does with its argument). */
+    parse(path: string, type: ConfigOption["type"], text: string): string;
+}
+
+/** Meant for ROM library code (`/rom/lib`). */
+declare module "internal/config" { const config: NativeConfigAPI; export = config; }
+
 declare function require(id: "config"): ConfigModule;
 declare module "config" { const config: ConfigModule; export = config; }

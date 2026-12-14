@@ -24,6 +24,10 @@ whether it was broadcast.
 The sender's address can be forged by anyone on the network: it proves nothing. The network is no place for secrets
 or for anything that must be authentic.
 
+JS and Lua programs use the same datagrams, also between computers: a Lua table that is a list arrives as an array, an
+array as a list. In Lua the socket's methods are called with a colon (`socket:send(…)`), the class is `dgram.Socket`
+(`dgram.Socket.new`), and the callbacks run as tasks of their own.
+
 ## createSocket {#createSocket}
 
 Makes a socket, optionally with a function for its messages. The type (`udp4` by convention) is ignored; with

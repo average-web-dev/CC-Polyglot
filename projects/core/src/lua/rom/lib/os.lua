@@ -7,42 +7,14 @@
 
 local system = require("system")
 local env = require("env")
-local fs = require("fs")
 
 local M = { EOL = "\n" }
 
 --- The operating system's constants: the signals by name (`constants.signals.SIGTERM` is 15).
 M.constants = { signals = system.Signal }
 
-local VALID = "^[A-Za-z0-9][A-Za-z0-9._-]*$"
-
-local function isValidHostname(name)
-    if #name > 63 or not string.find(name, VALID) then return false end
-    local key = string.lower(name)
-    return not string.find(name, "^%d+$") and key ~= "localhost" and key ~= "broadcast"
-end
-
-local function firstLine(file)
-    local ok, text = pcall(fs.readFileSync, file, "utf8")
-    if not ok then return nil end
-    for line in string.gmatch(text, "[^\n]+") do
-        local trimmed = string.match(line, "^%s*(.-)%s*$")
-        if trimmed ~= "" and string.sub(trimmed, 1, 1) ~= "#" then return trimmed end
-    end
-    return nil
-end
-
 --- The computer's hostname: /etc/hostname, else its label, else `computer-<id>`.
-function M.hostname()
-    local stored = firstLine("/etc/hostname")
-    if stored ~= nil and isValidHostname(stored) then return stored end
-    local label = system.getComputerLabel()
-    if label ~= nil then
-        local name = string.gsub(string.match(label, "^%s*(.-)%s*$"), "%s+", "-")
-        if isValidHostname(name) then return name end
-    end
-    return "computer-" .. system.getComputerID()
-end
+M.hostname = require("internal/hostname").hostname
 
 --- Seconds since the computer started.
 function M.uptime() return system.clock() end
