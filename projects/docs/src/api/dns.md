@@ -15,6 +15,9 @@ Names for computers, as Node.js's `dns` has them for hosts: a hostname becomes a
 id, as `localhost`, as this computer's hostname (`/etc/hostname`), in `/etc/hosts`, and then by asking the network,
 where every computer answers for its own name (port 53). The module calls back; its promise flavour is `dns/promises`.
 
+In Lua the flavour that waits is `dns/async` (`dns.async`), and `resolve` waits in the calling task; `lookup`'s
+callback runs as a task of its own.
+
 ## lookup {#lookup}
 
 The id of a hostname, with family 0 (there are no IP families), or every answer (waiting for the whole timeout). Waits

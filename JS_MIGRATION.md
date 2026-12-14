@@ -1284,7 +1284,7 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   holes / NaN / cycles / bad UTF-8 are errors; `decode` raises a SyntaxError `ERR_JSON_PARSE` with `position` (a byte
   from 1), `line` and `column`. A module exception in the parity list: JS has its built-in `JSON`. L6: a Lua
   `response:json()` goes through `LuaJson` too. Tests `core/json/JsonTest`, `src/test/lua/stdio/json.lua`.
-- [ ] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
+- [x] **L5, network and state:** `dgram`, `dns`, `rednet`, `gps`, `storage`, `config`, `service`; `storage` and
   the validation of `config` move to Java. Plan (approved): L5a `storage`, L5b `config`, L5c `service` (the client in
   Lua, the manager stays JS), L5d the network modules in Lua with a JS ↔ Lua gametest of the wire format (dgram,
   rednet, dns hostnames, gps). Values cross to Java as JSON text (Q1: no null, no empty list in the value model);
@@ -1314,6 +1314,19 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     the way: `StdioLuaLibraryTest`'s runners that wait for test.lua asynchronously did not wait (the test's init
     shut the computer down once the runner module loaded), which hid that `peripheral.wrap` in Lua had no methods:
     `PeripheralAPI.getMethods` returned its key set, which reached scripts as a set; now a list.
+  - [x] **L5d, the network modules:** `dgram`, `dns` (+ `dns/async`), `rednet` (+ `rednet/async`), `gps` (+
+    `gps/async`) in Lua over `internal/net.lua` (the packet on channel 65533, dedupe by `(src, id)`, the modem
+    selection of `net.modems`, the loopback through the bus event `net_loopback`, the repeater), `internal/hostname`,
+    `internal/lookup`, `internal/rednet` and `internal/gps` (the same trilateration). The wire is JS's, so JS and Lua
+    programs and computers talk to each other; a socket is a `dgram.Socket` (an `events.EventEmitter`) with colon
+    methods, `gps.locate` returns a plain `{ x, y, z }` until L6 brings `geometry`. `os.hostname` uses
+    `internal/hostname`. The answers of a computer (echo, hostname queries) stay the OS's `internal/netd` (JS). Tests:
+    `src/test/lua/stdio/net.lua` (twin of `net.ts`, with a JS program on the same computer) and `net-modem.lua` (twin
+    of `net-modem.ts`, FakeModem); gametest `Net_Test.Lua_wire` (a JS and a Lua computer, ids 13 and 14, on a wired
+    network of their own: dgram values, hostnames, rednet and a GPS answer in both directions). `extract-lua.mjs` marks members inherited from a module's
+    public class (`events.EventEmitter`) as the TS extractor does, so they need no section of their own. Found on the
+    way: `runGametest` did not have the compiled test programs as an input (a changed one did not run again after a
+    green run); it has now.
 - [ ] **L6, later:** `canvas`, `image`, `audio`, `color`, `geometry`, `snbt`; Lua's answer to the web globals.
 
 ### 20.3 — Translating the APIs onto our native APIs

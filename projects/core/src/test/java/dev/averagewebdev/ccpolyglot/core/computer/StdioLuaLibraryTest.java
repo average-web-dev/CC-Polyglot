@@ -159,6 +159,21 @@ class StdioLuaLibraryTest {
         run("child_process.lua");
     }
 
+    /** The twin of StdioLibraryTest.net: hostnames, dns, dgram (also to a JS program), rednet and GPS over the loopback. */
+    @Test
+    void net() {
+        run("net.lua");
+    }
+
+    /** The twin of StdioLibraryTest.netModems: modems (FakeModem), distances, foreign modems, reopening, full channels. */
+    @Test
+    void netModems() {
+        run("net-modem.lua", DEVICES_RUNNER, x -> {
+            x.getEnvironment().setPeripheral(ComputerSide.TOP, new FakeModem(true));
+            x.getEnvironment().setPeripheral(ComputerSide.LEFT, new FakeModem(false));
+        });
+    }
+
     /** The twin of StdioLibraryTest.services: Lua's service client and Lua services under the JS manager. */
     @Test
     void services() {

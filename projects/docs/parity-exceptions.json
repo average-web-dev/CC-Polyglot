@@ -3,10 +3,6 @@
         "async": "Language-specific (Q23 of 20.L): Lua's async is after Neovim's vim.async, JS keeps run(generatorFn) and has async / await, Promise.all and AbortSignal.",
         "console": "JS-specific: Lua prints with print / io.write (io.stderr:write for errors); util.format and util.inspect write values in Lua's syntax.",
         "globals": "L2 (Q20): Lua's globals are its standard library plus process, require and the timers; the web globals wait for L6.",
-        "dgram": "L5: not written in Lua yet.",
-        "dns": "L5: not written in Lua yet.",
-        "rednet": "L5: not written in Lua yet.",
-        "gps": "L5: not written in Lua yet.",
         "canvas": "L6: not written in Lua yet.",
         "image": "L6: not written in Lua yet.",
         "audio": "L6: not written in Lua yet.",
@@ -22,6 +18,7 @@
         "types#AbortSignalLike": "L6: AbortSignal comes with Lua's answer to the web globals; until then the helpers take no signal.",
         "types#StaticEventEmitterOptions": "L6: its only option is the AbortSignal (see AbortSignalLike).",
         "types#TimerOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals.",
+        "types#SocketOptions.signal": "L6: AbortSignal comes with Lua's answer to the web globals; until then a socket is closed with close().",
         "types#EventIterator": "Lua's form of events.on: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "types#IntervalIterator": "Lua's form of timers.async.setInterval: an iterator for a for loop (with close), where JS returns an async iterator (for await).",
         "util#inherits": "JS's prototypes: a Lua class inherits with setmetatable(Sub, { __index = Base }).",
@@ -59,6 +56,10 @@
         "timers#promises": {
             "lua": "async",
             "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): timers.async is timers/async."
+        },
+        "dns#promises": {
+            "lua": "async",
+            "reason": "A JS module's /promises flavour is /async in Lua (Q22 of 20.L): dns.async is dns/async."
         },
         "tty#WriteStream.end": {
             "lua": "WriteStream.close",

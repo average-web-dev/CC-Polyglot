@@ -367,7 +367,9 @@ answer the lookup for every language, so no language reads the JSON files.
 modem messages on one channel (`internal/net` `CHANNEL`) through the computer's side modems; the address is the
 computer id, `(src, id)` dedupes copies, `ttl` bounds repeaters. Every OS answers echo (port 7) and hostname
 queries (port 53) through `internal/netd`; without the OS a test calls `require('/rom/lib/internal/netd').start()`.
-Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–12.
+Datagrams to the own computer use the event `net_loopback`. Gametests with several computers use ids 2–14.
+Lua's `dgram`, `dns`, `rednet` and `gps` (L5d) are the same layer written in Lua (`internal/net.lua` & co.) on the same
+wire, so JS and Lua programs talk to each other; the answers of a computer stay the OS's (`internal/netd`, JS).
 
 ## Turtle command queue
 
