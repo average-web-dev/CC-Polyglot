@@ -209,6 +209,16 @@ class StdioLuaLibraryTest {
         run("url.lua");
     }
 
+    @Test
+    void color() {
+        run("color.lua");
+    }
+
+    @Test
+    void geometry() {
+        run("geometry.lua");
+    }
+
     /** The twin of the redstone part of StdioLibraryTest (bundled cables), with rs and the screen's consoles. */
     @Test
     void redstone() {

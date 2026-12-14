@@ -1222,7 +1222,8 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
     (`src/test/lua/stdio/tty.lua`), `StdioLuaTest.lua_programs_read_standard_input`.
   - [x] **L3c, `term`:** `term.lua`, `Term.new([tty])` over a `tty.TTY` or the process's streams; positions from 1
     (`setCursorPos({ x = 1, y = 1 })` is the top left, mouse input from 1), colours the indices 0–15 as in JS, palette
-    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6). On a pipe or a file `getPaletteColor` is nil
+    colours as tables `{ r, g, b, a? }` until `color` comes to Lua (L6; since L6f `color`s, set from anything
+    `color.from` takes). On a pipe or a file `getPaletteColor` is nil
     and the size a screen's (51 × 19). A twin of the Term part of `stdio/tty.ts` (`src/test/lua/stdio/term.lua`).
   - [x] **L3d, `readline`:** the line editor moved to Java (Q21): `core/tty/LineEditor` behind the native
     `internal/lineeditor` (the line and cursor, the editing keys, history browsing and what enters the history, Tab
@@ -1373,6 +1374,11 @@ CC: Tweaked code: an OS / program of its own, run as `craftos` or booted (20.8),
   - [ ] **Open: `Set-Cookie`** (JS and Lua, to be solved in Java): the HTTP client joins repeated response headers
     with `, `, which breaks `Set-Cookie` (a cookie's `Expires` has a comma). Keep them apart in Java (a list per
     name, or `Set-Cookie` alone), then `Headers.getSetCookie()` and Lua's headers can give them one by one.
+  - [x] L6f: `color` (LÖVE's colours with CC's names: `color.new` / `from` / `isColor`, the colour a table of its
+    channels with JS's methods, `toHex` for `toString`, `==` / `+` / `tostring`; `color.dye.lightBlue` …, Minecraft's
+    ids) and `geometry` (CC's `vector` with cpml's operators: `geometry.vector` / `point` / `between`, the directions
+    and `ORIGIN` as module constants, CC's `unm` / `tostring` beside JS's names, `p + v`, `b - a`, `2 * v`, `-v`).
+    `term`'s palette colours are `color`s, `gps.locate` gives a `geometry` point. Tests `color.lua`, `geometry.lua`.
 - [ ] **L7, after L6 (the coordinator's decision, 2026-12-14):** L1–L5 in Lua's form, after the review
   `p20-lua-form-review.md` of the coordinating session. First the error style of Q1 in `fs`, `storage`, `dns`,
   `child_process`; then the small items (callbacks out, `events` trimmed, `arg`, `dns`, `rednet`, `path`, `util`, the

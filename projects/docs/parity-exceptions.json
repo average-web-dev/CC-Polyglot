@@ -7,8 +7,6 @@
         "image": "L6: not written in Lua yet.",
         "audio": "L6: not written in Lua yet.",
         "audio/dfpwm": "L6: not written in Lua yet.",
-        "color": "L6: not written in Lua yet.",
-        "geometry": "L6: not written in Lua yet.",
         "snbt": "L6: not written in Lua yet.",
         "json": "Lua only: JavaScript has its built-in JSON (JSON.parse, JSON.stringify); Lua's json follows lua-cjson.",
         "hex": "Lua only: JavaScript has Uint8Array's toHex and fromHex (ES2026), built into the language, which the type model places under no module; Lua's hex follows basexx.",
@@ -208,6 +206,47 @@
                 "types#WebSocketOptions"
             ],
             "reason": "Lua's form after lua-websockets and lua-http's websocket: websocket.connect gives a connection with send, receive and close and no events; websocket/async waits in a task."
+        },
+        "color#Color": {
+            "lua": [
+                "color#new",
+                "color#from",
+                "color#isColor",
+                "types#Color"
+            ],
+            "reason": "Lua's form after LÖVE's colours: color.new and color.from make a colour, a table of its channels with the same methods; tostring(c) and c:toHex() are toString / toJSON, ==, + and tostring work on it."
+        },
+        "color#Dye": {
+            "lua": [
+                "color#dye",
+                "types#DyeIds"
+            ],
+            "reason": "CC-style lower-case constants (color.dye.lightBlue), Minecraft's ids as in JS."
+        },
+        "geometry#Vector": {
+            "lua": [
+                "geometry#vector",
+                "geometry#between",
+                "geometry#isVector",
+                "geometry#ZERO",
+                "geometry#UP",
+                "geometry#DOWN",
+                "geometry#NORTH",
+                "geometry#SOUTH",
+                "geometry#EAST",
+                "geometry#WEST",
+                "types#Vector"
+            ],
+            "reason": "Lua's form after CC's vector with cpml's operators: geometry.vector(x, y, z) (or a table) makes a vector with the same methods (CC's unm and tostring for negate and toString) and the operators + - * / and unary -; the directions are module constants."
+        },
+        "geometry#Point": {
+            "lua": [
+                "geometry#point",
+                "geometry#isPoint",
+                "geometry#ORIGIN",
+                "types#Point"
+            ],
+            "reason": "geometry.point(x, y, z) (or a table) makes a point with the same methods; p + v, p - v and b - a (a vector) as operators."
         }
     }
 }

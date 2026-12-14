@@ -11,6 +11,7 @@
 local config = require("config")
 local dgram = require("dgram")
 local async = require("internal/async")
+local geometry = require("geometry")
 
 local M = {}
 
@@ -134,7 +135,7 @@ function M.locate(timeout)
                 settle({ point = nil, reason = "ambiguous", hosts = #fixes })
             else
                 local p = candidates[1]
-                settle({ point = { x = p[1], y = p[2], z = p[3] }, hosts = #fixes })
+                settle({ point = geometry.point(p[1], p[2], p[3]), hosts = #fixes })
             end
         end
         socket:on("error", finish)

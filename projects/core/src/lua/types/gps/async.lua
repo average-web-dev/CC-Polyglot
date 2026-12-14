@@ -9,10 +9,9 @@
 ---@field GPS_PORT 65534
 local gps = {}
 
----Where this computer is, `{ x, y, z }`, or nil (no or too few hosts answered in time). Lua has no `geometry` yet
----(L6): the point is a plain table.
+---Where this computer is, a `geometry` point, or nil (no or too few hosts answered in time).
 ---@param options? LocateOptions
----@return { x: number, y: number, z: number }|nil
+---@return Point|nil
 function gps.locate(options) end
 
 return gps

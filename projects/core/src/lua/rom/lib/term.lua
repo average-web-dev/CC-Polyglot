@@ -11,6 +11,7 @@
 local keys = require("internal/keys")
 local CSI = require("internal/csi")
 local errors = require("internal/errors")
+local color = require("color")
 local validators = require("internal/validators")
 local system = require("internal/system")
 
@@ -109,16 +110,20 @@ end
 
 -- ── Palette ──────────────────────────────────────────────────────────────────────
 
---- Let colour `index` show `color` (`{ r, g, b, a? }`, channels 0–255, alpha 0–1) on the whole TTY.
-function Term:setPaletteColor(index, color)
-    self:_out(CSI.setPaletteColor(index, color))
+--- Let colour `index` show `value` (anything `color.from` takes: a colour, `"#rrggbb"`, `0xRRGGBB`, `{ r, g, b, a? }`)
+--- on the whole TTY.
+function Term:setPaletteColor(index, value)
+    local c, err = color.from(value)
+    if c == nil then errors.raise(err) end
+    self:_out(CSI.setPaletteColor(index, c))
 end
 
---- What colour `index` shows on the device (`{ r, g, b, a }`), or nil on a virtual TTY.
+--- What colour `index` shows on the device (a `color`), or nil on a virtual TTY.
 function Term:getPaletteColor(index)
     validators.validateInteger(index, "index", 0, 15)
     if self._output.getPaletteColor == nil then return nil end -- a pipe or a file
-    return self._output:getPaletteColor(index)
+    local c = self._output:getPaletteColor(index)
+    return c and color.from(c)
 end
 
 --- Let colour `index` (or every colour) show its default again.

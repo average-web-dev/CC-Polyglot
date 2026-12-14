@@ -21,7 +21,7 @@ socket:bind(gps.GPS_PORT)   -- what a GPS host listens on
 ```lua
 local gps = require('gps/async')
 
-local position = gps.locate({ timeout = 2 })
+local position = gps.locate({ timeout = 2 })   -- a geometry point
 if position == nil then
     io.stderr:write('No GPS fix: are four hosts in range?\n')
 else
