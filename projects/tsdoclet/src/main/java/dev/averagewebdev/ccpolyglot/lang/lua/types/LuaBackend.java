@@ -342,7 +342,9 @@ public final class LuaBackend {
         for (var module : model.modules()) {
             if (module.functions().isEmpty()) continue;
             if (module.kind() == ModuleDef.Kind.PERIPHERAL || module.kind() == ModuleDef.Kind.PERIPHERAL_METHODS) {
-                byId.put(module.id(), module.name());
+                // Several classes may share a type (the wired modem extends the modem): pick one that does not depend
+                // on the order the doclet lists them in.
+                byId.merge(module.id(), module.name(), (a, b) -> a.compareTo(b) <= 0 ? a : b);
             }
             if (module.kind() == ModuleDef.Kind.PERIPHERAL_METHODS) genericIds.add(module.id());
         }
