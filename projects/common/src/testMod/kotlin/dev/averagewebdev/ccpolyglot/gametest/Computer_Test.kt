@@ -29,6 +29,7 @@ import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.lwjgl.glfw.GLFW
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
@@ -211,6 +212,24 @@ class Computer_Test {
             command("ccpolyglot log off @c[instance=${computer.instanceUUID}]")
             assertFalse(computer.isLogging, "the computer stopped logging")
             computer.shutdown()
+        }
+    }
+
+    /**
+     * A computer that fails and then shuts down before the server checks it keeps its failure: [thenComputerOk] reports
+     * the message, not a timeout (#130).
+     */
+    @GameTest(timeoutTicks = Timeouts.COMPUTER_TIMEOUT)
+    fun Fail_survives_shutdown(context: GameTestHelper) = context.sequence {
+        val label = "computer_test.fail_survives_shutdown"
+        thenWaitUntil {
+            if (!ComputerState.hasShutDown(label)) throw GameTestAssertException("Computer '$label' has not shut down yet.")
+        }
+        thenExecute {
+            val state = ComputerState.get(label) ?: throw GameTestAssertException("The state of '$label' is gone.")
+            assertTrue(state.isDone(ComputerState.DONE), "the computer reached DONE")
+            val error = assertThrows(GameTestAssertException::class.java) { state.check(ComputerState.DONE) }
+            assertEquals("the failure before the shutdown", error.message)
         }
     }
 }
